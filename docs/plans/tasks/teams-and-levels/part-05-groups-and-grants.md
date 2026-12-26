@@ -15,6 +15,11 @@ A team decides once who gets what, and a diagram can differ.
 
 - Everyone has no rows in `user_group_members`; it is read from `team_members`.
 - Diagrams in a team can only be made in part 6; tests insert them until then.
+- From part 4: `team_roles.rs` and `team_route_roles.rs` had not run anywhere; read them in CI first on both databases, above all the races of TM-02.4.
+- Every write that gives something (a grant to a person or group, a place in a group) locks the team's row before the diagram's and asks inside that transaction whether the person is in the team, or a removal at the same moment leaves a grant behind. Test this race for a grant, on both databases.
+- A grant to somebody who is neither in the diagram's team nor its guest must not be a way around invitations or a way to learn who has an account: take the answer from D24 and TM-04 to TM-06, and if they do not give one, refuse as for an unknown user and write a decision.
+- A user group of another team is refused in the same way as an unknown one.
+- Begin with the check runs of the branch's newest commit (the handover after `616523fb`; its push cancels the run of the one before).
 
 ## Code
 
