@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import type { Locator, Page } from "@playwright/test";
 
+import { reopenLastDiagramStorageState } from "../e2e/first-visit-answered";
 import { openSwitchDiagram, switchChoices } from "../e2e/switch-diagram-pages";
 import { admin, member, openSignUpThroughApi, setUpThroughApi, signInPage } from "./account-steps";
 import { cardGrid, cardOf, expectCardNames, storeDiagram } from "./dashboard-pages";
@@ -96,48 +97,59 @@ test("DM-06.1 / opens the place used last, whose address then says so, and Favor
   await expectPlace(page, "Shop", ["Orders"]);
   await expect(page).toHaveURL(`${server.origin}/?team=${shopId}`);
 
-  await page.getByRole("button", { name: "Favorites" }).click();
+  await page.getByRole("button", { name: "Favorites", exact: true }).click();
   await expect(page).toHaveURL(`${server.origin}/?team=${shopId}&view=favorites`);
   await expect(page.locator("[data-dashboard-no-favorites]")).toBeVisible();
   await page.goBack();
   await expectPlace(page, "Shop", ["Orders"]);
 });
 
-test("DM-06.1 a diagram opened from a team's list leads back to that list, also after a reload", async ({
-  page,
-  server,
-}) => {
-  const { shopId, ordersId } = await setUpTwoTeams(page);
-  await page.goto("/");
-  await choosePlace(page, "Shop");
-  await cardOf(page, ordersId).getByRole("link").click();
-  await expect(editorTitle(page)).toHaveText("Orders");
+test.describe("with Reopen last diagram on, as it is by default", () => {
+  test.use({
+    storageState: async ({ server }, use) => {
+      await use(reopenLastDiagramStorageState(server.origin));
+    },
+  });
 
-  await page.goBack();
-  await expect(page).toHaveURL(`${server.origin}/?team=${shopId}`);
-  await expectPlace(page, "Shop", ["Orders"]);
-  // The address names a place, so the reload does not reopen the diagram open last (PG-08.9).
-  await page.reload();
-  await expectPlace(page, "Shop", ["Orders"]);
+  test("DM-06.1 a diagram opened from a team's list leads back to that list, also after a reload", async ({
+    page,
+    server,
+  }) => {
+    const { shopId, ordersId } = await setUpTwoTeams(page);
+    await page.goto("/");
+    await choosePlace(page, "Shop");
+    await cardOf(page, ordersId).getByRole("link").click();
+    await expect(editorTitle(page)).toHaveText("Orders");
 
-  await cardOf(page, ordersId).getByRole("link").click();
-  await page.getByRole("link", { name: "Back to your diagrams" }).click();
-  await expect(page).toHaveURL(`${server.origin}/?team=${shopId}`);
-  await expectPlace(page, "Shop", ["Orders"]);
-});
+    await page.goBack();
+    await expect(page).toHaveURL(`${server.origin}/?team=${shopId}`);
+    await expectPlace(page, "Shop", ["Orders"]);
+    // The address names a place, so the reload does not reopen the diagram open last (PG-08.9).
+    await page.reload();
+    await expectPlace(page, "Shop", ["Orders"]);
 
-test("DM-06.1 the diagram open last reopens from another place than the one shown last", async ({
-  page,
-  server,
-}) => {
-  const { ordersId } = await setUpTwoTeams(page);
-  await page.goto("/");
-  await expectPlace(page, "Personal", ["Notes"]);
-  await page.goto(`/d/${ordersId}`);
-  await expect(editorTitle(page)).toHaveText("Orders");
-  await page.goto("/");
-  await expect(page).toHaveURL(`${server.origin}/d/${ordersId}`);
-  await expect(editorTitle(page)).toHaveText("Orders");
+    await cardOf(page, ordersId).getByRole("link").click();
+    await page.getByRole("link", { name: "Back to your diagrams" }).click();
+    await expect(page).toHaveURL(`${server.origin}/?team=${shopId}`);
+    await expectPlace(page, "Shop", ["Orders"]);
+  });
+
+  test("DM-06.1 the diagram open last reopens from another place than the one shown last", async ({
+    page,
+    server,
+  }) => {
+    const { ordersId } = await setUpTwoTeams(page);
+    await page.goto("/");
+    await expectPlace(page, "Personal", ["Notes"]);
+    await page.goto(`/d/${ordersId}`);
+    await expect(editorTitle(page)).toHaveText("Orders");
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("dbtablesketch.last-diagram")))
+      .toBe(ordersId);
+    await page.goto("/");
+    await expect(page).toHaveURL(`${server.origin}/d/${ordersId}`);
+    await expect(editorTitle(page)).toHaveText("Orders");
+  });
 });
 
 test("DM-06.1 a team one was removed from, and one that never was, both show Personal", async ({
