@@ -14,6 +14,11 @@ A field goes back only while it still has the value the step gave it.
 ## Known facts
 
 - Most updates replace the whole object (`table.update`, `column.update`, `note.update`), so before and after are whole objects and the fields that differ are found when undoing.
+- Do not wait for CI at the end of this part (README, Rules); step 4 of this file is older than that rule.
+- The step "Undo speed of the native core (RT-05.7)" of the job `rust (ubuntu-latest)` gives the numbers after part 1. Read them in the run of the handover commit, which has the same code, and write them into Handoff beside those from before: undo 11.9 ms and whole requests 1,909 / 73.8 / 1,912 ms. Undo may take at most 10% longer.
+- `core.wasm` has 860 bytes left (453,140 of 454,000, D4). Make new code small first; when it still needs more, raise `coreGzipBytes` with the numbers in Decisions.
+- `ObjectChange::take_back` puts the whole `before` back today: this part makes that right when somebody else changed the object meanwhile.
+- Begin with the check runs of the branch's newest commit (the handover after `222dab34`; its push cancels the run of the one before).
 
 ## Code
 
