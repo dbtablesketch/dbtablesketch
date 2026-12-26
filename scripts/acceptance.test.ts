@@ -152,6 +152,24 @@ describe("reading", () => {
     expect(isPassedBy("not CV-08.1 a table (at 100%) is found (real) in dark")).toBe(false);
   });
 
+  test("DR-06.2 a %s in a title of test.each stands for any text, and a plain percent does not", () => {
+    const testOf = (title: string) =>
+      typescriptTests(
+        "apps/web/src/lib/schemas.test.ts",
+        `  test.each(dialects)(\n    "${title}",\n    async () => {},`,
+      )[0]!;
+    const isPassedBy = (title: string, name: string) =>
+      testPassed(testOf(title), [{ name, passed: true, suite: "vitest" }]);
+    const title = "DB-09.6 the schemas of a %s script are kept";
+    expect(isPassedBy(title, "schemas > DB-09.6 the schemas of a sqlserver script are kept")).toBe(
+      true,
+    );
+    expect(isPassedBy(title, "schemas > DB-09.6 the schemas of a sqlserver script are lost")).toBe(
+      false,
+    );
+    expect(isPassedBy("DB-09.6 drawn at 35% or less", "DB-09.6 drawn at 35 or less")).toBe(false);
+  });
+
   test("DR-06.1 results match Bun titles, Vitest suite paths and Rust function paths", () => {
     const bunTest = {
       id: "TB-11.1",

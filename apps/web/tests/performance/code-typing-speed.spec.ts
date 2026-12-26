@@ -50,6 +50,7 @@ type RecorderWindow = { typingRecorder: TypingRecorder };
 
 /** Keeps the tasks over 50 ms and, for their causes, the scripts of the long frames. */
 function startRecorder(): void {
+  performance.mark("round starts");
   type FrameEntry = PerformanceEntry & {
     scripts: (PerformanceEntry & {
       invoker: string;
@@ -107,6 +108,7 @@ async function typeAndMeasure(page: Page, attempt: number): Promise<TypingRound>
         name: stepName,
         startedAt,
       });
+      performance.mark(`step ${stepName}`);
     }, name);
   const table = 1000 + attempt;
   await putCursorBehind(page, `// Records of kind ${table}`);
@@ -136,6 +138,7 @@ async function typeAndMeasure(page: Page, attempt: number): Promise<TypingRound>
   return page.evaluate(() => {
     const { typingRecorder } = window as unknown as RecorderWindow;
     typingRecorder.stop();
+    performance.mark("round ends");
     const { steps, longTasks, longFrames } = typingRecorder;
     return { steps, longTasks, longFrames };
   });
@@ -198,3 +201,57 @@ test(`CM-03.6 typing in a DBML text of ${tableTotal} tables makes no main-thread
   });
   expect(isWithinBudget(attempts.at(-1)!), line).toBe(true);
 });
+
+// Fails nothing: how much room is left on a computer half as fast, so that a later change shows. A
+// runner's own speed varies, so the browser slows the page itself (#1079).
+test("the longest tasks of typing on a page slowed to half speed, for the log", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const filePath = testInfo.outputPath("large.dbml");
+  writeFileSync(filePath, generateLargeDbml(tableTotal));
+  const { baseURL, viewport, storageState } = testInfo.project.use;
+  const context = await browser.newContext({ baseURL, viewport, storageState });
+  try {
+    const page = await context.newPage();
+    // Kept open: the slowdown ends with its session.
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setCPUThrottlingRate", { rate: 2 });
+    await openLargeCode(page, filePath);
+    await browser.startTracing(page, {
+      categories: ["blink.user_timing", "disabled-by-default-devtools.timeline"],
+    });
+    await typeAndMeasure(page, 0);
+    await typeAndMeasure(page, 1);
+    const { traceEvents } = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
+      traceEvents: TraceEvent[];
+    };
+    console.log(`Longest tasks of typing at half speed: ${longestTasksOf(traceEvents)}`);
+  } finally {
+    await context.close();
+  }
+});
+
+type TraceEvent = { name: string; ts: number; dur?: number; pid: number; tid: number };
+
+/** The five longest tasks of the page's main thread while typing, each with the step it began in. */
+function longestTasksOf(events: readonly TraceEvent[]): string {
+  const marks = events
+    .filter(({ name }) => name.startsWith("step ") || name.startsWith("round "))
+    .sort((first, second) => first.ts - second.ts);
+  return events
+    .flatMap(({ name, ts, dur = 0, pid, tid }) => {
+      const step = marks.findLast((mark) => mark.ts <= ts);
+      const isTyping = step && step.name !== "round ends" && step.pid === pid && step.tid === tid;
+      return name === "RunTask" && isTyping
+        ? [{ milliseconds: dur / 1000, after: (ts - step.ts) / 1000, stepName: step.name }]
+        : [];
+    })
+    .sort((first, second) => second.milliseconds - first.milliseconds)
+    .slice(0, 5)
+    .map(
+      ({ milliseconds, after, stepName }) =>
+        `${milliseconds.toFixed(1)} ms (${after.toFixed(0)} ms after "${stepName}")`,
+    )
+    .join(", ");
+}

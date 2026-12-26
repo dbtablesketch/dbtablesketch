@@ -10,6 +10,8 @@ import type {
   RenderData,
 } from "@dbtablesketch/core-protocol";
 
+import { isSame } from "./is-same.ts";
+
 function meets(box: { x: number; y: number; w: number; h: number }, rect: Rect): boolean {
   return (
     box.x <= rect.x + rect.w &&
@@ -17,23 +19,6 @@ function meets(box: { x: number; y: number; w: number; h: number }, rect: Rect):
     box.y <= rect.y + rect.h &&
     box.y + box.h >= rect.y
   );
-}
-
-/** Each cached object's JSON, made once: a pan compares the same cached objects many times. */
-const cachedJson = new WeakMap<RenderData, string>();
-
-function jsonOf(data: RenderData): string {
-  let json = cachedJson.get(data);
-  if (json === undefined) {
-    json = JSON.stringify(data);
-    cachedJson.set(data, json);
-  }
-  return json;
-}
-
-/** Whether two render data objects say the same; they are small, flat JSON from the core. */
-function isSameRenderData(first: RenderData, second: RenderData): boolean {
-  return first.kind === second.kind && jsonOf(first) === JSON.stringify(second);
 }
 
 export class RenderCache {
@@ -56,7 +41,7 @@ export class RenderCache {
     this.objects = new Map(
       render.map((data) => {
         const cached = previous.get(data.id);
-        return [data.id, cached && isSameRenderData(cached, data) ? cached : data];
+        return [data.id, cached && isSame(cached, data) ? cached : data];
       }),
     );
   }

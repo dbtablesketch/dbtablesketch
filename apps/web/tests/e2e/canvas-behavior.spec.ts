@@ -21,7 +21,9 @@ import {
   lines,
   note,
   openSample,
+  panGroupControlsIntoView,
   selectedTables,
+  selectGroup,
   sides,
   tableCount,
   tableNames,
@@ -3204,12 +3206,6 @@ for (const side of sides) {
   test.describe(`groups and notes on the ${side} canvas`, () => {
     const notifications = (page: Page) => page.getByRole("region", { name: /^Notifications/ });
 
-    async function selectGroup(page: Page, groupId: string) {
-      const point = await groupHeaderPoint(page, groupId);
-      await page.mouse.click(point.x, point.y);
-      await expect(groupHeader(page, groupId)).toHaveAttribute("aria-pressed", "true");
-    }
-
     test(`GR-09.1 selecting a group shows its palette toggle, which opens and closes its toolbar with the 12 colors, Rename and Delete (${side})`, async ({
       page,
     }) => {
@@ -3218,6 +3214,7 @@ for (const side of sides) {
       await expect(toggle).toHaveCount(0);
       await selectGroup(page, "sales");
       await expect(toggle).toBeVisible();
+      await panGroupControlsIntoView(page, "sales");
       await toggle.click();
       const toolbar = page.locator('[role="toolbar"][data-group-controls="sales"]');
       await expect(toolbar.getByRole("radio")).toHaveCount(12);
@@ -3233,6 +3230,7 @@ for (const side of sides) {
     }) => {
       await openSample(page, side);
       await selectGroup(page, "sales");
+      await panGroupControlsIntoView(page, "sales");
       await page.locator('button[data-group-controls="sales"]').click();
       await page
         .locator('[role="toolbar"][data-group-controls="sales"]')
@@ -3342,6 +3340,7 @@ for (const side of sides) {
       await page.keyboard.press("Delete");
       await page.keyboard.press("Backspace");
       await expect(groupRegion(page, "sales")).toBeVisible();
+      await panGroupControlsIntoView(page, "sales");
       await page.locator('button[data-group-controls="sales"]').click();
       await page
         .locator('[role="toolbar"][data-group-controls="sales"]')

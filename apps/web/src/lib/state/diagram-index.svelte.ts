@@ -1,13 +1,14 @@
 // DiagramIndex (11-ui-architecture.md, State): the light index of every table, group and note
 // (`index.get`), then patched from `changed.index` and `changed.removed`. It carries names and
 // boxes, so the tables panel, fit to view, unique names and keyboard order see every object, not
-// only the ones on screen. One `$state.raw` map, replaced on every change.
+// only the ones on screen. One `$state.raw` map, replaced when a change says something new of them.
 import type { EventPayload, Id, IndexEntry, Rect } from "@dbtablesketch/core-protocol";
 import { getContext, setContext } from "svelte";
 
 import { groupHeaderHeight, groupPadding } from "#lib/features/canvas-ui/table-geometry.ts";
 
 import type { CoreSession } from "./core-session.svelte.ts";
+import { isSame } from "./is-same.ts";
 
 const contextKey = Symbol("diagram-index");
 
@@ -39,26 +40,45 @@ export class DiagramIndex {
     this.entries = new Map(entries.map((entry) => [entry.id, entry]));
   }
 
+  /**
+   * Takes a change. An entry that says the same as before is kept, and so is the whole map when all
+   * of them do (a column's new name), so nothing made from thousands of entries is made again
+   * (CM-03.6).
+   */
   applyChange(change: EventPayload<"changed">): void {
     if (change.index.length === 0 && change.removed.length === 0) {
       return;
     }
-    const changedIds = new Set(change.index.map((entry) => entry.id));
-    const removedIds = new Set(change.removed);
+    const changed = change.index.map((entry) => {
+      const known = this.entries.get(entry.id);
+      return known && isSame(known, entry) ? known : entry;
+    });
+    const entries = this.#entriesAfter(changed, change.removed);
+    const shown = this.entries.values();
+    if (
+      entries.size !== this.entries.size ||
+      [...entries.values()].some((entry) => entry !== shown.next().value)
+    ) {
+      this.entries = entries;
+    }
+  }
+
+  #entriesAfter(changed: readonly IndexEntry[], removed: readonly Id[]): Map<Id, IndexEntry> {
+    const changedIds = new Set(changed.map((entry) => entry.id));
+    const removedIds = new Set(removed);
     if ([...this.entries.keys()].every((id) => changedIds.has(id) || removedIds.has(id))) {
       // Every object changed (a restored version, VH-04.2): the change is the whole index, in
       // the diagram's order, which objects that stayed may have a new place in.
-      this.entries = new Map(change.index.map((entry) => [entry.id, entry]));
-      return;
+      return new Map(changed.map((entry) => [entry.id, entry]));
     }
     const entries = new Map(this.entries);
-    for (const entry of change.index) {
+    for (const entry of changed) {
       entries.set(entry.id, entry);
     }
-    for (const id of change.removed) {
+    for (const id of removed) {
       entries.delete(id);
     }
-    this.entries = withGroupOrder(entries, change.index);
+    return withGroupOrder(entries, changed);
   }
 
   get(id: Id): IndexEntry | undefined {
