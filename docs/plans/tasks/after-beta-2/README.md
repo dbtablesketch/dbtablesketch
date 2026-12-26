@@ -78,6 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- In progress (part 2, 2026-12-26): items 1, 2 and 3 of the Code section are built and pushed; the `performance` job of that commit decides whether item 4 is needed. Part 1's Handoff below stands until then.
 - Done: part 1. `code-typing-speed.spec.ts` has a second, temporary test, "what fills the longest tasks of typing (#1079)", which fails nothing. It opens three usual pages, three at a throttling rate of 2, one more with a CPU profile and one with a heap profile. The app's own files are as they were.
 - Measured on `5769b7d5` (performance job 160697660490, passed). Longest task of each page, first and second typing: usual 21.1 and 20.4, 22.4 and 25.9, 26.2 and 30.7 ms; slowed 52.9 and 51.6, 52.3 and 40.6, 60.1 and 49.6 ms. All three slowed pages break the limit, always after `_long`.
 - Three different tasks reach 50 ms on the slowed page, each on its own, so all three have to shrink:

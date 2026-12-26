@@ -1427,6 +1427,8 @@
   $effect(() => {
     void tableSearch.text;
     void index.entries;
+    // A column's new name leaves the index as it is.
+    void session.revision;
     untrack(() => tableSearch.refresh());
   });
 

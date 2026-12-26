@@ -112,6 +112,15 @@ describe("RenderCache", () => {
     expect((cache.objects.get("users") as TableRender).stub).toBeUndefined();
   });
 
+  test("PF-01.4 an answer keeps the objects that say the same and takes the others", () => {
+    const cache = new RenderCache();
+    cache.replace([table("users", 0), table("posts", 300)], rect, "full");
+    const users = cache.objects.get("users");
+    cache.replace([table("users", 0), table("posts", 400)], rect, "full");
+    expect(cache.objects.get("users")).toBe(users);
+    expect((cache.objects.get("posts") as TableRender).x).toBe(400);
+  });
+
   test("asks for the rectangle again when a table leaves it or a stub comes into it", () => {
     const cache = new RenderCache();
     cache.replace([table("users", 0), table("far", 5000, { stub: true })], rect, "full");

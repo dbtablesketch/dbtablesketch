@@ -79,6 +79,26 @@ describe("DiagramIndex", () => {
     expect(index.bounds()).toEqual({ x: 0, y: 0, w: 240, h: 60 });
   });
 
+  test("CM-03.6 keeps the whole index when a change says nothing new of it, and shows a rename or a move at once", () => {
+    const index = new DiagramIndex();
+    index.applyChange(change({ index: [entry("a", "users"), entry("b", "posts", 400)] }));
+    const { entries } = index;
+    // A column's new name sends its table's entry as it was; a removed line is no entry.
+    index.applyChange(change({ index: [entry("a", "users")], removed: ["line"] }));
+    expect(index.entries).toBe(entries);
+
+    index.applyChange(change({ index: [entry("a", "accounts"), entry("b", "posts", 400)] }));
+    expect(index.tables.map((table) => table.name)).toEqual(["accounts", "posts"]);
+    expect(index.get("b")).toBe(entries.get("b"));
+
+    index.applyChange(change({ index: [entry("b", "posts", 800)] }));
+    expect(index.get("b")?.x).toBe(800);
+
+    // The whole index in a new order (a restored version) is taken, though no entry changed.
+    index.applyChange(change({ index: [entry("b", "posts", 800), entry("a", "accounts")] }));
+    expect(index.tables.map((table) => table.id)).toEqual(["b", "a"]);
+  });
+
   test("TB-02.1 TB-12.1 the next table name is the first free table_N", () => {
     const index = new DiagramIndex();
     expect(index.nextTableName()).toBe("table_1");

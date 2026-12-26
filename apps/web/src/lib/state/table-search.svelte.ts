@@ -43,7 +43,10 @@ export class TableSearch {
     const sequence = ++this.#searchSequence;
     if (query === "") {
       this.matchingTableIds = null;
-      this.matchingColumnIds = new Set();
+      // Every drawn table reads it, so an edit without a search leaves it as it is (CM-03.6).
+      if (this.matchingColumnIds.size > 0) {
+        this.matchingColumnIds = new Set();
+      }
       return;
     }
     this.#searchTimer = setTimeout(async () => {

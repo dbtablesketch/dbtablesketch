@@ -50,6 +50,7 @@
   import type { RenderCache } from "#lib/state/render-cache.svelte.ts";
   import { useSelectionState } from "#lib/state/selection-state.svelte.ts";
   import { useTableSearch } from "#lib/state/table-search.svelte.ts";
+  import { WaitingWork } from "#lib/state/waiting-work.ts";
   import {
     clampZoom,
     maximumZoom,
@@ -363,6 +364,7 @@
    */
   function leaveAndJump(next: Viewport): void {
     const move = moveCount;
+    waitingDrawing.drop();
     drawGeneration += 1;
     leftObjects = renderCache.objects;
     // So the way back asks again too.
@@ -490,6 +492,14 @@
     isDrawingRectangles: boolean;
   };
   let builtFrom: BuildSource | null = null;
+  /**
+   * What an answer of the core brings to a large diagram is built in a task after the one that took
+   * it, and handed to Svelte Flow in the next, so that none grows long on a slow computer (CM-03.6).
+   */
+  const waitingDrawing = new WaitingWork();
+  /** Raised when the build that waited is due; the effect builds, so its errors are caught there. */
+  let dueBuildCount = $state(0);
+  let isBuildDue = false;
   let buildContext: BuildContext | null = null;
 
   function isSameSource(first: BuildSource, second: BuildSource): boolean {
@@ -507,7 +517,20 @@
     );
   }
 
+  /** Whether only an answer of the core changed a large diagram, and no gesture holds a table. */
+  function canBuildWait(source: BuildSource): boolean {
+    if (!builtFrom || index.tables.length <= mostTablesOfSmallView || localBoxes.size > 0) {
+      return false;
+    }
+    const { objects, indexEntries, level } = builtFrom;
+    return (
+      !isSameSource(builtFrom, source) &&
+      isSameSource(builtFrom, { ...source, objects, indexEntries, level })
+    );
+  }
+
   $effect(() => {
+    void dueBuildCount;
     const source: BuildSource = {
       objects: renderCache.objects,
       indexEntries: index.entries,
@@ -523,10 +546,21 @@
     const selectedIds = selection.selectedIdSet;
     const selectedRelationshipId = selection.selectedRelationshipId;
     untrack(() => {
+      const isDue = isBuildDue;
+      isBuildDue = false;
       if (leftObjects === source.objects) {
         return;
       }
       leftObjects = null;
+      const isInSteps = canBuildWait(source);
+      if (isInSteps && !isDue) {
+        void waitingDrawing.start(() => {
+          isBuildDue = true;
+          dueBuildCount += 1;
+        });
+        return;
+      }
+      waitingDrawing.drop();
       // A change of selection alone builds again only the tables it changed and their lines,
       // and swaps them in where they are shown (PF-01.5), unless a large view is still filling in.
       if (buildContext && builtFrom && isSameSource(builtFrom, source) && !isFillingIn) {
@@ -570,7 +604,22 @@
       reusablePlainLines = built.reusablePlainLines;
       builtFrom = source;
       buildContext = built.context;
-      showInBatches(built.nodes, built.edges, built.plainLines);
+      const show = () => showInBatches(built.nodes, built.edges, built.plainLines);
+      if (!isInSteps) {
+        show();
+        return;
+      }
+      // Steps of an older build end here, and a new selection before then builds again.
+      drawGeneration += 1;
+      isFillingIn = true;
+      void waitingDrawing.start(() => {
+        if (localBoxes.size > 0) {
+          // A gesture began meanwhile: built again with its boxes, at once.
+          dueBuildCount += 1;
+        } else {
+          show();
+        }
+      });
     });
   });
 
@@ -2458,6 +2507,7 @@
     if (throttleTimer) {
       clearTimeout(throttleTimer);
     }
+    waitingDrawing.drop();
     drawGeneration += 1;
   });
 
