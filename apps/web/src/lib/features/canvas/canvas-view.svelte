@@ -110,6 +110,7 @@
     areTouching,
     drawingOrder,
     linesPerTable,
+    linesShownWithTables,
     linesTouching,
     stopWaiting,
     firstStepSize,
@@ -839,7 +840,12 @@
       const areTablesShown = (firstId: Id, secondId: Id) =>
         !waitingNodeIds.has(firstId) && !waitingNodeIds.has(secondId);
       showTables();
-      edges = allEdges.filter((edge) => areTablesShown(edge.source, edge.target));
+      // Lines an earlier build left waiting keep waiting: this one's steps bring them.
+      const shownLineIds = new Set([...edges, ...plainLines].map((line) => line.id));
+      const addedNodeIds = new Set(added.map((node) => node.id));
+      const linesWithTables = () =>
+        linesShownWithTables(allEdges, shownLineIds, addedNodeIds, waitingNodeIds);
+      edges = linesWithTables();
       const showPlainLines = () => {
         const shownLines = allPlainLines.filter(({ relationship: { from, to } }) =>
           areTablesShown(from.table_id, to.table_id),
@@ -879,7 +885,7 @@
           // In the order of the build, so nothing that is drawn moves in the page.
           showTables();
           if (shownCount <= countInArea) {
-            const shownLines = allEdges.filter((edge) => areTablesShown(edge.source, edge.target));
+            const shownLines = linesWithTables();
             if (!isSameList(shownLines, edges)) {
               edges = shownLines;
             }

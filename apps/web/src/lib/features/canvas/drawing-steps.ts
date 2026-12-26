@@ -124,3 +124,23 @@ export function linesTouching<Line extends PlacedLine>(
     );
   });
 }
+
+/**
+ * The lines to show beside the tables shown so far: those on the page already, and those of tables
+ * this build adds, once both ends are there. Any other line waits for the line steps, also when its
+ * tables are long there: a build that comes in the middle of those steps would otherwise draw all
+ * that are left at once.
+ */
+export function linesShownWithTables<Line extends PlacedLine & { id: string }>(
+  lines: readonly Line[],
+  shownLineIds: ReadonlySet<string>,
+  addedTableIds: ReadonlySet<string>,
+  waitingTableIds: ReadonlySet<string>,
+): Line[] {
+  return lines.filter(
+    ({ id, source, target }) =>
+      !waitingTableIds.has(source) &&
+      !waitingTableIds.has(target) &&
+      (shownLineIds.has(id) || addedTableIds.has(source) || addedTableIds.has(target)),
+  );
+}

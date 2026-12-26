@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import {
   areTouching,
   drawingOrder,
+  linesShownWithTables,
   linesTouching,
   nextStepSize,
   rectangleAround,
@@ -74,4 +75,38 @@ test("CM-03.6 a glide's area holds where it is, where it ends and what lies betw
   expect(
     rectangleAround({ x: 0, y: 500, w: 100, h: 100 }, { x: 900, y: 0, w: 100, h: 100 }),
   ).toEqual({ x: 0, y: 0, w: 1000, h: 600 });
+});
+
+const lineBetween = (id: string, source: string, target: string) => ({ id, source, target });
+const shownLine = lineBetween("shown", "users", "posts");
+const waitingLine = lineBetween("waiting", "users", "tags");
+const none = new Set<string>();
+
+test("CM-03.6 a new answer in the line steps leaves the waiting lines waiting", () => {
+  const changedLine = { ...shownLine };
+  const shown = linesShownWithTables([changedLine, waitingLine], new Set(["shown"]), none, none);
+  expect(shown).toEqual([changedLine]);
+  expect(shown[0]).toBe(changedLine);
+});
+
+test("CM-03.6 a new answer in the line steps shows the lines of the tables it brings, once both are there", () => {
+  const lines = [
+    shownLine,
+    waitingLine,
+    lineBetween("to-new", "users", "orders"),
+    lineBetween("between-new", "orders", "items"),
+  ];
+  const added = new Set(["orders", "items"]);
+  const idsShown = (waitingTables: string[]) =>
+    idsOf(linesShownWithTables(lines, new Set(["shown"]), added, new Set(waitingTables)));
+  expect(idsShown(["orders", "items"])).toEqual(["shown"]);
+  expect(idsShown(["items"])).toEqual(["shown", "to-new"]);
+  expect(idsShown([])).toEqual(["shown", "to-new", "between-new"]);
+});
+
+test("CM-03.6 a line a new answer removes goes at once", () => {
+  const shownLineIds = new Set(["shown", "removed"]);
+  expect(linesShownWithTables([shownLine, waitingLine], shownLineIds, none, none)).toEqual([
+    shownLine,
+  ]);
 });
