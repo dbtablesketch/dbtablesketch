@@ -67,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-26.
 - [x] Part 1 Typing measured on a slow computer
 - [x] Part 2 A shorter pause
-- [ ] Part 3 Less thrown away while drawing
+- [x] Part 3 Less thrown away while drawing (one condition not fully met: a usual page may still have one task over 35 ms that is all, or mostly, the browser's collection; see Handoff)
 - [ ] Part 4 A group toolbar that stays
 
 ## Decisions
@@ -77,39 +77,44 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-26, adviser): part 2 is split: the two tasks of script (A and B) and the collection of memory (C) are a part each. Reason: part 1 found three causes that each reach 50 ms alone.
 - D4 (2026-12-26, part 2): the panels' lists stay in the task that takes the answer; only the canvas waits. Reason: with the index kept whole they are not made at all for a column's new name, and without the canvas's build that task is not over about 15 ms on a slowed page.
 - D5 (2026-12-26, part 2): nothing finishes the waiting build early. Reason: only the canvas reads its nodes and lines; exports, thumbnails and undo read the core, the light index or the render cache, which are never late. Work that waits is dropped by a newer answer, a jump, a gesture's build or the end of the canvas.
+- D6 (2026-12-26, part 3): a step's size follows the time its own work takes; its frame only halves it, when longer than 34 ms. Reason: on a slowed page every frame is long, so steps fell to one table each and the drawing took up to 186 of them.
+- D7 (2026-12-26, part 3): after a jump come the tables in view (with the lines between them), then the other tables in batches of 150, then the lines to those, and with the last step the lines that do not reach the view. Reason: Svelte Flow makes its maps of all nodes, or of all lines, again for each new list, and goes through every line it has in each step.
 
 ## Handoff
 
-- Part 3 under way. `6489c3d9` (tables in view, the others in large batches, then the lines alone) measured in performance job 160716025543: slowed pages 37.8, 38.5 and 46.7 ms at most, usual ones 28.7, 31.6 and 36.5; steps after the jump 101 to 108 slowed (134 to 186 before) and 59 to 66 usual (about 90). The commit after it hands over the lines that do not reach the view last; all JavaScript is 829,682 bytes, not measured yet. What follows is part 2's handover.
-- Done: part 2, in `9232d487`. Tasks A and B are under 40 ms in both typings of all three slowed pages (performance job 160706943420, passed).
-- What changed:
-  1. `DiagramIndex.applyChange` keeps an entry, and the whole map, when a change says nothing new of it. A column's new name then makes no minimap, issues or Tables list again. The Tables list search follows `session.revision` too, since a column's name no longer changes the index.
-  2. `canvas-view.svelte`: above `mostTablesOfSmallView` tables an answer of the core is built in a task of its own and handed to Svelte Flow in the next (`state/waiting-work.ts`, `canBuildWait`). A changed setting, or a gesture that holds a table, still draws at once. Item 4 of the Code section (tables, then lines) was not needed.
-  3. `RenderCache.replace` compares field by field with `state/is-same.ts`, moved there from the docs, without making JSON text. Its test changes every field of every kind of render data.
-- Measured on slowed pages 1, 2 and 3, in ms, from the traces:
+- Done: part 3, in `6489c3d9` and `546ec4f1`; the commit with this Handoff takes the measuring out. No task of the typing is over 50 ms on the slowed pages in two jobs in a row (160716025543 and 160722503188).
+- Not fully met: "usual pages none over 35 ms". One of three usual pages was over it in each job: 36.5 ms (22.9 of it collection), then 52.8 ms. The second is all V8's own: it ended a collection between two steps, in a task without any script, with 41.5 ms of marking left (about 10 of it waiting for its other threads). The page's long task observer does not report it, so CM-03.6 passed at its first try. The part file says to end with the numbers in this case; no limit was raised.
+- Longest task of each page, both typings, in ms:
 
-| Task | Part 1, slowed, first typing | Now, first typing | Part 1, second typing | Now, second typing |
-|---|---|---|---|---|
-| A. The edit's answer (about 300 ms after `_long`) | 46.8, 46.2, 60.1 | none over 15 | 51.6, 40.1, 49.6 | none over 15.2 |
-| B. The jump's answer (about 420 to 560 ms) | 48.2, 52.3, 43.1 | at most 20.3, 19.7, 20.4 | 29.5, 30.2, 30.1 | 26.5, 26.0, 30.3 |
+| Page | Part 2 | `6489c3d9` | `546ec4f1` |
+|---|---|---|---|
+| Usual 1, 2, 3 | 21.7, 28.5, 27.1 | 28.7, 31.6, 36.5 | 24.6, 52.8, 28.5 |
+| Slowed 1, 2, 3 | 41.8, 50.4, 47.3 | 37.8, 38.5, 46.7 | 33.1, 35.1, 43.6 |
 
-  The drawing steps right after B (560 to 720 ms) take 28.5 ms at most.
-- Still over 40 ms on the slowed pages, neither A nor B:
-  1. C, the full collection during the drawing steps (about 2,300 to 2,450 ms, first typing): 40.4, 50.4 and 47.3 ms, of it 30.6, 32.7 and 31.5 ms collection. Slowed page 2 still breaks the limit with it. This is part 3.
-  2. One frame of the second typing at about 452 ms: 41.8, 43.5 and 43.0 ms (part 1: 40.8, 40.6, 40.4). It is all the browser's own style, layout and paint (no script, no collection), after the table is selected; the profile's only app function in it is `scrollToTable` of the Tables list, 0.5 ms. Nothing was done about it.
-- With the CPU profile, which makes tasks longer: 50.7 ms once in the second typing (23.2 ms collection), and 44.5 ms in the code editor's own drawing when the cursor moves.
-- Usual pages: no task over 50 ms; the longest are 28.5 ms (18.7 ms collection) and 27.1 ms (all collection), 30.7 ms in part 1.
-- Other speeds in the same job, all within budget. PF-01 at 100% and 35%: no long task. Two numbers are worse than in part 1's single run but inside the spread of nine recent runs: CV-25.4 at 15% dropped 22.9% with 81 ms at most (runs: 18.9 to 39.0%, 77 to 158 ms), and presenting 2,000 tables at 15% dropped 2.3% with one frame of 67 ms (runs: 0 to 10.1%, 17 to 67 ms).
-- CM-03.6's 250 ms: the slowest edit was answered in 67 ms (71 in part 1). That test times the core's answer, not the drawing; the two tasks added after it are each under 31 ms on a slowed page.
-- For part 3, from part 1's heap profile (one typing, 262 MB made, sampled): Svelte Flow 85, the code editor's parser 52, `relationship-line.svelte` 23, `relationship-edge.svelte` 16, `showPart` and `drawStep` 13, `flow-elements.ts` 12, the core's answers 8, `render-cache.svelte.ts` 5. Each drawing step hands Svelte Flow new lists, and `adoptUserNodes`, `updateConnectionLookup` and `getLayoutedEdges` then make their maps again for everything drawn; that link is read from the code, not measured apart. The collection starts wherever the page happens to be. The last entry was measured before part 2 took the JSON text out.
-- Local files until the task ends, in `~/prefetch/dbtablesketch/after-beta-2/`: `artifact1/` (part 1) and `artifact2/` (part 2) with traces, profiles and source maps; `scripts/analyze.ts <artifact folder> <trace> trace <ms>` names the functions of long tasks; `perf-9232d487.log` is the job's log.
-- WebAssembly modules: `wasm-bindgen` is not installed on the laptop, so `build:wasm` fails. The modules CI built on `5769b7d5` (the same Rust code) are in `apps/web/src/lib/core/wasm-modules/`, which git ignores; the typecheck and the tests run with them.
-- Checks: Prettier, ESLint on the changed folders and the typecheck pass locally, and the unit tests too (CM-06.3 failed once with everything running at the same time and passed alone). On `9232d487` every check had passed except: acceptance. CI on the commit with this Handoff is open.
-- Sizes: all JavaScript is 829,390 of 830,000 bytes (829,173 before). Part 3 has 610 bytes; the Known facts of part 2 allow `totalGzipBytes` up to 832,000 when code taken out is not enough.
-- The temporary measuring test in `code-typing-speed.spec.ts` stays until part 3 is done. No limit was raised, no try added.
+- After the first typing's jump:
+
+| What | Part 2 | `546ec4f1` |
+|---|---|---|
+| Timer tasks of 1.5 ms or more (nearly all are steps), usual | 91 (page 1) | 54 to 60 |
+| The same, slowed | 134 to 186 | 90 to 97 |
+| Last step after the last letter, usual | 2.3 s (page 1) | 1.7 to 1.8 s |
+| The same, slowed | 3.7 s to over 5 s | 2.6 to 2.8 s |
+| Freed by the small collections, slowed | 120 to 142 MB | 82 to 95 MB |
+| Full collection, slowed | 28.7 to 29.8 ms | 20.6 to 30.0 ms |
+| Memory made by one typing (sampled) | 262 MB (part 1) | 204 MB |
+
+  The jump itself begins about 0.45 s after the last letter. Hand-overs were not counted apart: the timer tasks stand for them.
+- What changed: `showInBatches` in `canvas-view.svelte` (D7; what waits is kept in sets that only shrink; a list that did not change is not handed over) and `drawing-steps.ts` (`nextStepSize` by work, D6; `linesTouching`; `stopWaiting`), with unit tests. `areLinesWaiting` keeps a new answer in the middle of the steps from drawing all remaining lines at once. The path for more than 150 tables in view is as before.
+- Look: the same at rest. During a jump the lines to tables out of view now come after all tables in view; no line comes without its tables.
+- Not done: the frame of the second typing at about 450 ms (at most 29.4 to 40.1 ms now, 41.8 to 43.5 before), still the browser's own style, layout and paint, whose cause was not looked for.
+- Other speeds, in job 160722503188: PF-01 at 100% and 35% no long task and nothing dropped; 2,000 tables at 15%: 0.5% dropped, 1.8% with a selection, 0.0% presenting; CV-25.4 at 15%: 16.7% dropped, 70 ms at most (22.9% and 81 in part 2). In the job before, presenting at 15% had one task of 64 ms; runs of other branches have up to 79, and the budget is 110. An edit is answered in 63 ms at most.
+- `code-typing-speed.spec.ts` keeps one page slowed to half speed, which prints its five longest tasks ("Longest tasks of typing at half speed") and fails nothing. Unlike the observer it also counts tasks that are only collection.
+- Checks: Prettier, ESLint on the changed folders, the typecheck and the canvas unit tests pass locally. `bun run check` passes. On `6489c3d9` every e2e shard and pixel comparison passed; `acceptance` was cancelled by the next push. CI on the commit with this Handoff is open.
+- Sizes: all JavaScript is 829,682 of 830,000 bytes. Part 4 has 318 bytes; `totalGzipBytes` may go up to 832,000 when code taken out is not enough.
+- WebAssembly modules: `wasm-bindgen` is not installed on the laptop; the modules CI built are in `apps/web/src/lib/core/wasm-modules/` (git ignores them), and `bunx --bun vite build` in `apps/web`, then `bun scripts/bundle-size.ts`, gives the sizes.
+- Local files until the task ends, in `~/prefetch/dbtablesketch/after-beta-2/`: `artifact1/` to `artifact4/` (traces, profiles, source maps), `perf-<commit>.log`, and `scripts/`.
 - No changelog line: code mode is itself still under Unreleased.
-- Checked by the adviser on 2026-12-26: the diff read; the tasks of all pages read in the log of job 160706943420. A and B are under 31 ms, C is as before (40.4, 50.4 and 47.3 ms).
-- Left: part 3, then part 4.
-- Decisions: D4, D5.
-- Files: `canvas-view.svelte`, `diagram-editor.svelte`, `keep-unchanged-docs.ts`, and in `state/`: `diagram-index.svelte.ts`, `render-cache.svelte.ts`, `table-search.svelte.ts`, `is-same.ts`, `waiting-work.ts`, with their tests.
+- Left: part 4.
+- Decisions: D6, D7.
+- Files: `canvas-view.svelte`, `drawing-steps.ts`, `drawing-steps.test.ts`, `code-typing-speed.spec.ts`.
 - Open questions: none.

@@ -202,197 +202,56 @@ test(`CM-03.6 typing in a DBML text of ${tableTotal} tables makes no main-thread
   expect(isWithinBudget(attempts.at(-1)!), line).toBe(true);
 });
 
-// Temporary (#1079, part 2 takes it out): what fills the longest tasks of the typing, on the usual
-// page and on one whose main thread runs at half speed. Fails nothing.
-
-type TraceEvent = {
-  name: string;
-  ph: string;
-  ts: number;
-  dur?: number;
-  pid: number;
-  tid: number;
-  args?: { usedHeapSizeBefore?: number; usedHeapSizeAfter?: number };
-};
-type TimedEvent = TraceEvent & { dur: number };
-
-const isMemoryCollection = ({ name }: TraceEvent) =>
-  /^(MinorGC|MajorGC|V8\.GC|BlinkGC|CppGC)/.test(name);
-
-/** The time of each kind of work in a task without the work inside it, longest first. */
-function ownTimes(inside: readonly TimedEvent[]): [string, number][] {
-  const totals = new Map<string, number>();
-  const open: TimedEvent[] = [];
-  const add = (name: string, microseconds: number) =>
-    totals.set(name, (totals.get(name) ?? 0) + microseconds / 1000);
-  for (const event of inside) {
-    while (open.length > 0 && event.ts >= open.at(-1)!.ts + open.at(-1)!.dur) {
-      open.pop();
-    }
-    const parent = open.at(-1);
-    if (parent) {
-      add(parent.name, -event.dur);
-    }
-    add(event.name, event.dur);
-    open.push(event);
+// Fails nothing: how much room is left on a computer half as fast, so that a later change shows. A
+// runner's own speed varies, so the browser slows the page itself (#1079).
+test("the longest tasks of typing on a page slowed to half speed, for the log", async ({
+  browser,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  const filePath = testInfo.outputPath("large.dbml");
+  writeFileSync(filePath, generateLargeDbml(tableTotal));
+  const { baseURL, viewport, storageState } = testInfo.project.use;
+  const context = await browser.newContext({ baseURL, viewport, storageState });
+  try {
+    const page = await context.newPage();
+    // Kept open: the slowdown ends with its session.
+    const session = await context.newCDPSession(page);
+    await session.send("Emulation.setCPUThrottlingRate", { rate: 2 });
+    await openLargeCode(page, filePath);
+    await browser.startTracing(page, {
+      categories: ["blink.user_timing", "disabled-by-default-devtools.timeline"],
+    });
+    await typeAndMeasure(page, 0);
+    await typeAndMeasure(page, 1);
+    const { traceEvents } = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
+      traceEvents: TraceEvent[];
+    };
+    console.log(`Longest tasks of typing at half speed: ${longestTasksOf(traceEvents)}`);
+  } finally {
+    await context.close();
   }
-  return [...totals].sort((first, second) => second[1] - first[1]);
-}
+});
 
-/** Every task over 25 ms of the typing: its step, its own times and its collections of memory. */
-function describeTrace(events: readonly TraceEvent[]): string {
+type TraceEvent = { name: string; ts: number; dur?: number; pid: number; tid: number };
+
+/** The five longest tasks of the page's main thread while typing, each with the step it began in. */
+function longestTasksOf(events: readonly TraceEvent[]): string {
   const marks = events
     .filter(({ name }) => name.startsWith("step ") || name.startsWith("round "))
     .sort((first, second) => first.ts - second.ts);
-  const firstMark = marks[0];
-  if (!firstMark) {
-    return "  no marks in the trace";
-  }
-  const timed = events
-    .filter(
-      (event): event is TimedEvent =>
-        event.ph === "X" &&
-        event.dur !== undefined &&
-        event.pid === firstMark.pid &&
-        event.tid === firstMark.tid,
-    )
-    .sort((first, second) => first.ts - second.ts || second.dur - first.dur);
-  const stepOf = (task: TimedEvent) => marks.findLast((mark) => mark.ts <= task.ts);
-  const tasks = timed.filter(({ name, dur }) => name === "RunTask" && dur >= 25_000);
-  const described = tasks.flatMap((task) => {
-    const step = stepOf(task);
-    if (!step || step.name === "round ends") {
-      return [];
-    }
-    const inside = timed.filter(
-      (event) => event.ts >= task.ts && event.ts + event.dur <= task.ts + task.dur,
-    );
-    const times = ownTimes(inside)
-      .filter(([, milliseconds]) => milliseconds >= 0.5)
-      .map(([name, milliseconds]) => `${name} ${milliseconds.toFixed(1)}`);
-    let collectedUntil = 0;
-    const collections = inside.filter((event) => {
-      const isOutermost = isMemoryCollection(event) && event.ts >= collectedUntil;
-      if (isOutermost) {
-        collectedUntil = event.ts + event.dur;
-      }
-      return isOutermost;
-    });
-    const collected = collections.reduce((total, { dur }) => total + dur / 1000, 0);
-    const longCollections = collections
-      .filter(({ dur }) => dur >= 500)
-      .map(({ name, ts, dur, args }) => {
-        const { usedHeapSizeBefore: before, usedHeapSizeAfter: after } = args ?? {};
-        const freed =
-          before === undefined || after === undefined
-            ? ""
-            : ` (${(before / 1e6).toFixed(1)} to ${(after / 1e6).toFixed(1)} MB)`;
-        return `${name} ${(dur / 1000).toFixed(1)} at +${((ts - task.ts) / 1000).toFixed(1)}${freed}`;
-      });
-    return [
-      `  TASK ${(task.dur / 1000).toFixed(1)} ms, ${((task.ts - step.ts) / 1000).toFixed(0)} ms after "${step.name}", collections ${collected.toFixed(1)} ms`,
-      `    own times: ${times.join(" | ")}`,
-      `    collections: ${longCollections.join(" | ") || "none of 0.5 ms"}`,
-    ];
-  });
-  const jump = marks.find(({ name }) => name === "step pause after _long");
-  const steps = timed.filter(
-    ({ name, ts, dur }) =>
-      name === "TimerFire" && dur >= 1500 && ts >= jump!.ts && ts < jump!.ts + 5_200_000,
-  );
-  const lastStepAt = ((steps.at(-1)?.ts ?? jump!.ts) - jump!.ts) / 1000;
-  const collected = timed
-    .filter(({ name }) => name === "MinorGC" || name === "MajorGC")
+  return events
+    .flatMap(({ name, ts, dur = 0, pid, tid }) => {
+      const step = marks.findLast((mark) => mark.ts <= ts);
+      const isTyping = step && step.name !== "round ends" && step.pid === pid && step.tid === tid;
+      return name === "RunTask" && isTyping
+        ? [{ milliseconds: dur / 1000, after: (ts - step.ts) / 1000, stepName: step.name }]
+        : [];
+    })
+    .sort((first, second) => second.milliseconds - first.milliseconds)
+    .slice(0, 5)
     .map(
-      ({ name, ts, dur }) =>
-        `${name} ${(dur / 1000).toFixed(1)} at ${((ts - jump!.ts) / 1000).toFixed(0)}`,
-    );
-  const summary = `  after the jump ${steps.length} timer tasks, the last at ${lastStepAt.toFixed(0)} ms; ${collected.join(", ")}`;
-  return [summary, described.join("\n") || "  no task over 25 ms"].join("\n");
+      ({ milliseconds, after, stepName }) =>
+        `${milliseconds.toFixed(1)} ms (${after.toFixed(0)} ms after "${stepName}")`,
+    )
+    .join(", ");
 }
-
-type HeapProfileNode = {
-  callFrame: { functionName: string; url: string; lineNumber: number; columnNumber: number };
-  selfSize: number;
-  children: HeapProfileNode[];
-};
-
-/** The functions that made the most memory, collected since or not. */
-function describeAllocations(head: HeapProfileNode): string {
-  const sizes = new Map<string, number>();
-  const waiting = [head];
-  for (let node = waiting.pop(); node; node = waiting.pop()) {
-    const { functionName, url, lineNumber, columnNumber } = node.callFrame;
-    const place = `${functionName || "(anonymous)"} ${url.split("/").at(-1)}:${lineNumber + 1}:${columnNumber + 1}`;
-    sizes.set(place, (sizes.get(place) ?? 0) + node.selfSize);
-    waiting.push(...node.children);
-  }
-  const total = [...sizes.values()].reduce((sum, size) => sum + size, 0);
-  const largest = [...sizes]
-    .sort((first, second) => second[1] - first[1])
-    .slice(0, 40)
-    .map(([place, size]) => `    ${(size / 1e6).toFixed(1)} MB ${place}`);
-  return [`  ${(total / 1e6).toFixed(1)} MB made`, ...largest].join("\n");
-}
-
-const measuredPages = [
-  { kind: "usual", slowdown: 1, count: 3 },
-  { kind: "slowed", slowdown: 2, count: 3 },
-  // These two make every task longer, so their tasks only show where the time and memory go.
-  { kind: "slowed with a CPU profile", slowdown: 2, count: 1 },
-  { kind: "slowed with a heap profile", slowdown: 2, count: 1 },
-];
-
-test("what fills the longest tasks of typing (#1079)", async ({ browser }, testInfo) => {
-  test.setTimeout(900_000);
-  const filePath = testInfo.outputPath("large.dbml");
-  writeFileSync(filePath, generateLargeDbml(tableTotal));
-  for (const { kind, slowdown, count } of measuredPages) {
-    for (let pageNumber = 1; pageNumber <= count; pageNumber++) {
-      const { baseURL, viewport, storageState } = testInfo.project.use;
-      const context = await browser.newContext({ baseURL, viewport, storageState });
-      try {
-        const page = await context.newPage();
-        // Kept open: the slowdown ends with its session.
-        const session = await context.newCDPSession(page);
-        await session.send("Emulation.setCPUThrottlingRate", { rate: slowdown });
-        await openLargeCode(page, filePath);
-        const fileName = `${kind.replaceAll(" ", "-")}-${pageNumber}`;
-        if (kind.endsWith("heap profile")) {
-          await session.send("HeapProfiler.enable");
-          await session.send("HeapProfiler.startSampling", {
-            samplingInterval: 16_384,
-            includeObjectsCollectedByMajorGC: true,
-            includeObjectsCollectedByMinorGC: true,
-          });
-          await typeAndMeasure(page, 0);
-          const { profile } = await session.send("HeapProfiler.stopSampling");
-          writeFileSync(testInfo.outputPath(`${fileName}.heapprofile`), JSON.stringify(profile));
-          console.log(`Page ${fileName}:\n${describeAllocations(profile.head)}`);
-          continue;
-        }
-        await browser.startTracing(page, {
-          path: testInfo.outputPath(`${fileName}.json`),
-          categories: [
-            "blink.user_timing",
-            "devtools.timeline",
-            "disabled-by-default-devtools.timeline",
-            "v8",
-            "disabled-by-default-v8.gc",
-            "blink_gc",
-            ...(kind.endsWith("CPU profile") ? ["disabled-by-default-v8.cpu_profiler"] : []),
-          ],
-        });
-        const rounds = [await typeAndMeasure(page, 0), await typeAndMeasure(page, 1)];
-        const { traceEvents } = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
-          traceEvents: TraceEvent[];
-        };
-        console.log(
-          `Page ${fileName}: over 50 ms: ${rounds.map(describeRound).join("; second ")}\n${describeTrace(traceEvents)}`,
-        );
-      } finally {
-        await context.close();
-      }
-    }
-  }
-});
