@@ -1126,6 +1126,38 @@ export const messages = {
       return `You can try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
     },
   },
+  /** The invitation page (/invite, TM-01.3). */
+  invitationPage: {
+    title: "Invitation",
+    loading: "Reading the invitation...",
+    joinTeam: (teamName: string) => `Join ${teamName}`,
+    invitedBy: (inviterName: string, teamName: string) =>
+      `${inviterName} invited you to the team ${teamName}.`,
+    team: "Team",
+    inviter: "Invited by",
+    role: "Role",
+    roleNames: { member: "Member", admin: "Admin" },
+    email: "Invited email",
+    signInOrCreate: "Sign in with the invited email, or create an account for it.",
+    signInOnly:
+      "Sign in with the invited email. Creating an account is closed on this server: ask its admin for one.",
+    emailHint: "The account gets the invited email.",
+    back: "Back",
+    signedInAs: (email: string) => `You are signed in as ${email}.`,
+    join: "Join",
+    joining: "Joining...",
+    joined: (teamName: string) => `You joined ${teamName}.`,
+    otherAccount: (invitedEmail: string, email: string) =>
+      `This invitation is for ${invitedEmail}, and you are signed in as ${email}. Sign out to use the invited email.`,
+    signOut: "Sign out",
+    signingOut: "Signing out...",
+    notNow: "Not now",
+    notFound:
+      "This invitation does not work. It may have been used, withdrawn or replaced, or it is older than 7 days. Ask for a new one.",
+    openApp: "Open the app",
+    failed: "The invitation could not be read.",
+    tryAgain: "Try again",
+  },
   /** The server build's settings pages (/settings/..., SV-05.1, AC-01.5). */
   settingsPages: {
     open: "Settings",

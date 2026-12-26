@@ -1,0 +1,241 @@
+<script lang="ts">
+  // The invitation page (TM-01.3 to TM-01.5): what the invitation is about, then what the person can
+  // do with it. Signed out: Sign in or Create account; signed in with the invited email: Join; with
+  // another one: Sign out. The app at /invite and the design preview both show it.
+  import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
+  import { tick } from "svelte";
+
+  import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
+
+  import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
+  import AccountPageFrame from "#lib/features/accounts/account-page-frame.svelte";
+  import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import { messages } from "#lib/i18n/en.ts";
+
+  import type { InvitationState } from "./invitation-state.svelte.ts";
+
+  type Props = {
+    invitationState: InvitationState;
+    /** The sign-in page, which leads back here. */
+    signInHref: string;
+    /** Where the person goes from a link that opens nothing. */
+    appHref: string;
+  };
+
+  let { invitationState, signInHref, appHref }: Props = $props();
+
+  const labels = messages.invitationPage;
+  const accountLabels = messages.accountPages;
+
+  const view = $derived(invitationState.view);
+  const invitation = $derived("invitation" in view ? view.invitation : null);
+  const isBusy = $derived(invitationState.runningAction !== null);
+  const isCreatingAccount = $derived(invitationState.runningAction === "create-account");
+
+  let hasChosenCreateAccount = $state(false);
+  const isFormOpen = $derived(
+    hasChosenCreateAccount && view.kind === "signed-out" && view.invitation.canCreateAccount,
+  );
+  let name = $state("");
+  let password = $state("");
+
+  let nameInput = $state<HTMLInputElement | null>(null);
+  let emailInput = $state<HTMLInputElement | null>(null);
+  let passwordInput = $state<HTMLInputElement | null>(null);
+  /** What the page is about now, which takes focus when the pressed button is gone. */
+  let currentStep = $state<HTMLElement | null>(null);
+
+  const details = $derived(
+    invitation === null
+      ? []
+      : [
+          { label: labels.team, value: invitation.teamName },
+          { label: labels.inviter, value: invitation.inviterName },
+          { label: labels.role, value: labels.roleNames[invitation.role] },
+          { label: labels.email, value: invitation.email },
+        ],
+  );
+
+  /** Runs an action; when it leads to another step, focus goes there. */
+  async function runAndFollow(action: () => Promise<void>) {
+    const kindBefore = view.kind;
+    await action();
+    await tick();
+    if (view.kind !== kindBefore) {
+      currentStep?.focus();
+    }
+  }
+
+  async function openForm() {
+    hasChosenCreateAccount = true;
+    await tick();
+    nameInput?.focus();
+  }
+
+  async function closeForm() {
+    hasChosenCreateAccount = false;
+    password = "";
+    invitationState.clearProblems();
+    await tick();
+    currentStep?.focus();
+  }
+
+  async function submitForm(event: SubmitEvent) {
+    event.preventDefault();
+    await runAndFollow(() => invitationState.createAccount({ name, password }));
+    if (view.kind !== "signed-out") {
+      hasChosenCreateAccount = false;
+      password = "";
+    } else if (!isFormOpen) {
+      // Creating accounts was closed meanwhile.
+      currentStep?.focus();
+    } else if (invitationState.fieldErrors.name) {
+      nameInput?.focus();
+    } else if (invitationState.fieldErrors.email) {
+      emailInput?.focus();
+    } else if (invitationState.fieldErrors.password) {
+      passwordInput?.focus();
+    }
+  }
+</script>
+
+{#snippet notNowButton()}
+  <Button variant="ghost" class="w-full" disabled={isBusy} onclick={() => invitationState.decline()}
+    >{labels.notNow}</Button
+  >
+{/snippet}
+
+<AccountPageFrame
+  title={invitation === null ? labels.title : labels.joinTeam(invitation.teamName)}
+  description={invitation === null
+    ? ""
+    : labels.invitedBy(invitation.inviterName, invitation.teamName)}
+>
+  <div class="grid grid-cols-[minmax(0,1fr)] gap-4" data-invitation-view={view.kind}>
+    {#if invitation !== null}
+      <dl class="grid gap-2 rounded-md border p-3 text-sm">
+        {#each details as detail (detail.label)}
+          <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
+            <dt class="text-muted-foreground">{detail.label}</dt>
+            <dd class="font-medium break-words">{detail.value}</dd>
+          </div>
+        {/each}
+      </dl>
+    {/if}
+    {#if invitationState.problem}
+      <FormProblem lines={invitationState.problem} />
+    {/if}
+
+    {#if view.kind === "loading"}
+      <p class="text-sm text-muted-foreground" role="status">{labels.loading}</p>
+    {:else if view.kind === "not-found"}
+      <p bind:this={currentStep} tabindex="-1" class="text-sm outline-none">{labels.notFound}</p>
+      <Button variant="outline" class="w-full" href={appHref}>{labels.openApp}</Button>
+    {:else if view.kind === "failed"}
+      <FormProblem lines={[labels.failed, view.reason]} />
+      <Button
+        variant="outline"
+        class="w-full"
+        onclick={() => void runAndFollow(() => invitationState.tryAgain())}
+        >{labels.tryAgain}</Button
+      >
+    {:else if isFormOpen}
+      <form class="grid gap-4" onsubmit={submitForm} novalidate>
+        <AccountFormField
+          id="name"
+          label={accountLabels.nameLabel}
+          autocomplete="name"
+          bind:value={name}
+          bind:input={nameInput}
+          error={invitationState.fieldErrors.name?.message}
+          isDisabled={isBusy}
+        />
+        <AccountFormField
+          id="email"
+          type="email"
+          label={accountLabels.emailLabel}
+          autocomplete="username"
+          hint={labels.emailHint}
+          value={view.invitation.email}
+          bind:input={emailInput}
+          error={invitationState.fieldErrors.email?.message}
+          isReadOnly
+        />
+        <AccountFormField
+          id="password"
+          type="password"
+          label={accountLabels.passwordLabel}
+          autocomplete="new-password"
+          hint={accountLabels.newPasswordHint}
+          bind:value={password}
+          bind:input={passwordInput}
+          error={invitationState.fieldErrors.password?.message}
+          isDisabled={isBusy}
+        />
+        <div class="mt-2 grid gap-2">
+          <Button type="submit" class="w-full" disabled={isBusy} aria-busy={isCreatingAccount}>
+            {#if isCreatingAccount}
+              <LoaderCircleIcon aria-hidden="true" class="animate-spin" />{accountLabels.signingUp}
+            {:else}
+              {accountLabels.signUp}
+            {/if}
+          </Button>
+          <Button variant="ghost" class="w-full" disabled={isBusy} onclick={() => void closeForm()}
+            >{labels.back}</Button
+          >
+        </div>
+      </form>
+    {:else if view.kind === "signed-out"}
+      <p bind:this={currentStep} tabindex="-1" class="text-sm outline-none">
+        {view.invitation.canCreateAccount ? labels.signInOrCreate : labels.signInOnly}
+      </p>
+      <div class="grid gap-2">
+        <Button class="w-full" href={signInHref}>{accountLabels.signIn}</Button>
+        {#if view.invitation.canCreateAccount}
+          <Button variant="outline" class="w-full" onclick={() => void openForm()}
+            >{accountLabels.signUp}</Button
+          >
+        {/if}
+        {@render notNowButton()}
+      </div>
+    {:else if view.kind === "signed-in"}
+      <p bind:this={currentStep} tabindex="-1" class="text-sm break-words outline-none">
+        {labels.signedInAs(view.email)}
+      </p>
+      <div class="grid gap-2">
+        <Button
+          class="w-full"
+          disabled={isBusy}
+          aria-busy={isBusy}
+          onclick={() => void runAndFollow(() => invitationState.join())}
+        >
+          {#if isBusy}
+            <LoaderCircleIcon aria-hidden="true" class="animate-spin" />{labels.joining}
+          {:else}
+            {labels.join}
+          {/if}
+        </Button>
+        {@render notNowButton()}
+      </div>
+    {:else}
+      <p bind:this={currentStep} tabindex="-1" class="text-sm break-words outline-none">
+        {labels.otherAccount(view.invitation.email, view.email)}
+      </p>
+      <div class="grid gap-2">
+        <Button
+          class="w-full"
+          disabled={isBusy}
+          aria-busy={isBusy}
+          onclick={() => void runAndFollow(() => invitationState.signOut())}
+        >
+          {#if isBusy}
+            <LoaderCircleIcon aria-hidden="true" class="animate-spin" />{labels.signingOut}
+          {:else}
+            {labels.signOut}
+          {/if}
+        </Button>
+        {@render notNowButton()}
+      </div>
+    {/if}
+  </div>
+</AccountPageFrame>

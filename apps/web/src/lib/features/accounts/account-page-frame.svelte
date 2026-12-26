@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The frame of the setup, sign-in and sign-up pages: the app's mark and name, then one narrow card with
+  // The frame of the setup, sign-in, sign-up and invitation pages: the app's mark and name, then one narrow card with
   // the page's heading, description and form, readable at 320 px wide, and a footer with the source
   // link, so a visitor who has not signed in can reach the server's source (SV-09.2).
   import type { Snippet } from "svelte";
@@ -10,6 +10,7 @@
 
   type Props = {
     title: string;
+    /** The line below the heading; an empty one is left out. */
     description: string;
     children: Snippet;
   };
@@ -28,8 +29,10 @@
     <span class="font-semibold tracking-tight">{messages.appName}</span>
   </header>
   <main class="w-full max-w-sm rounded-lg border bg-card p-5 shadow-xs sm:p-6">
-    <h1 class="text-xl font-semibold tracking-tight">{title}</h1>
-    <p class="mt-1 text-sm text-muted-foreground">{description}</p>
+    <h1 class="text-xl font-semibold tracking-tight break-words">{title}</h1>
+    {#if description}
+      <p class="mt-1 text-sm break-words text-muted-foreground">{description}</p>
+    {/if}
     <div class="mt-6">
       {@render children()}
     </div>

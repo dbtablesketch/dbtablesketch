@@ -703,6 +703,34 @@ async fn signed_out_visitors_to_a_page_are_sent_to_sign_in_with_the_page() {
     }
 }
 
+// AC: TM-01.3
+#[tokio::test]
+async fn the_invitation_page_opens_signed_out_and_asks_not_to_be_listed() {
+    let server = TestServer::start("invitation-page").await;
+    let before_setup = server.send("GET", "/invite", None, &[]).await;
+    assert_eq!(location(&before_setup), "/setup");
+
+    let session_token = server.set_up_admin().await;
+    let cookie = cookie_header(&session_token);
+    let signed_in_headers = [(COOKIE.as_str(), cookie.as_str())];
+    for headers in [&[][..], &signed_in_headers[..]] {
+        let response = server.send("GET", "/invite", None, headers).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["x-robots-tag"], "noindex");
+        assert!(body_text(response).await.contains(INDEX_MARKER));
+    }
+
+    // Only the page itself is open, not one that starts alike or is below it.
+    for (path, expected_location) in [
+        ("/invited", "/login?next=%2Finvited"),
+        ("/invite/more", "/login?next=%2Finvite%2Fmore"),
+    ] {
+        let response = server.send("GET", path, None, &[]).await;
+        assert_eq!(location(&response), expected_location, "{path}");
+        assert!(response.headers().get("x-robots-tag").is_none(), "{path}");
+    }
+}
+
 // AC: IM-12.1
 #[tokio::test]
 async fn the_tools_pages_open_signed_out_but_not_before_setup() {
