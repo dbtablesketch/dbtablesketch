@@ -104,6 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D14 (2026-12-27, part 7): `totalGzipBytes` from 830,000 to 840,000. Reason: the switch of `invitations_create_accounts` makes it 830,032 (829,787 before), and parts 8 to 10 bring the screens.
 - D15 (2026-12-27, part 8): the states of the invitation page in the preview have addresses of their own, `/design-preview/invitation/<state>`, not `?show=`. Reason: the other preview pages outside the editor have it so.
 - D16 (2026-12-27, part 8): the page has Not now, which forgets the token in this tab; the link itself still works. Reason: the part asks that the token goes when the person says no, and a refusal the server stores is in no criterion.
+- D17 (2026-12-27, part 9): the Docker image's `compressedBytes` from 17,670,000 to 19,490,000, by the rule of its `$comment` (measured plus about 10%, up to the next 10 kB). Reason: the image is 17,709,353 bytes on `539e8866`, 17,644,735 on `26092dfa` and 17,440,313 on `develop` (`a303f2f8`); no dependency was added, the binary has no symbols, and the design preview was in the image of `develop` too, so the growth is the code of teams and its app files.
 
 ## Handoff
 
