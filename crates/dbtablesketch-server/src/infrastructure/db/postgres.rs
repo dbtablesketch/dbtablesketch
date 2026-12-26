@@ -476,9 +476,9 @@ impl DiagramRepository for PostgresDatabase {
         let list_fields = &new_diagram.list_fields;
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
-            "INSERT INTO diagrams (id, owner_user_id, revision, document, name, description, \
-             dialect, table_count, created_at, updated_at) \
-             VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO diagrams (id, owner_user_id, creator_user_id, revision, document, name, \
+             description, dialect, table_count, created_at, updated_at) \
+             VALUES ($1, $2, $2, 1, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
         .bind(&new_diagram.owner_user_id)

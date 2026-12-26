@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use sqlx::SqlitePool;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+use sqlx::{ConnectOptions, Connection, Row, SqliteConnection, SqlitePool};
 use time::OffsetDateTime;
 
 use super::{
@@ -80,7 +80,7 @@ impl SqliteDatabase {
 }
 
 /// Creates the data folder when it is missing, opens (or creates) the app database, applies every
-/// migration from `migrations/sqlite/` on the writer, then opens the readers. Runs before the
+/// migration from `migrations/sqlite/`, then opens the writer and the readers. Runs before the
 /// server listens; a database migrated by a newer version is an error.
 pub async fn open_sqlite_database(settings: &Settings) -> Result<SqliteDatabase, DatabaseError> {
     create_folder(&settings.data_dir)?;
@@ -91,6 +91,8 @@ pub async fn open_sqlite_database(settings: &Settings) -> Result<SqliteDatabase,
     {
         create_folder(database_folder)?;
     }
+
+    migrate_sqlite_file(&database_path).await?;
 
     let writer_options = SqliteConnectOptions::new()
         .filename(&database_path)
@@ -111,14 +113,6 @@ pub async fn open_sqlite_database(settings: &Settings) -> Result<SqliteDatabase,
             source,
         })?;
 
-    SQLITE_MIGRATOR.run(&writer).await.map_err(|source| {
-        migration_error(
-            source,
-            &SQLITE_MIGRATOR,
-            database_path.display().to_string(),
-        )
-    })?;
-
     // The file is in WAL mode now, which readers keep without setting it.
     let reader_options = SqliteConnectOptions::new()
         .filename(&database_path)
@@ -136,6 +130,63 @@ pub async fn open_sqlite_database(settings: &Settings) -> Result<SqliteDatabase,
         })?;
 
     Ok(SqliteDatabase { writer, readers })
+}
+
+/// Creates the database file when it is missing and applies the migrations, on a connection of its
+/// own with foreign keys off: a migration that builds a table again drops the old one, which with
+/// foreign keys on deletes every row that refers to it, and the setting cannot change inside a
+/// migration's transaction. Afterwards every reference is checked, at each start, so a database
+/// with a broken one is never served.
+async fn migrate_sqlite_file(database_path: &Path) -> Result<(), DatabaseError> {
+    let open_error = |source| DatabaseError::Open {
+        path: database_path.to_path_buf(),
+        source,
+    };
+    let mut connection = SqliteConnectOptions::new()
+        .filename(database_path)
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Wal)
+        .busy_timeout(SQLITE_BUSY_TIMEOUT)
+        .foreign_keys(false)
+        .connect()
+        .await
+        .map_err(open_error)?;
+
+    let migrated = apply_sqlite_migrations(&mut connection, database_path).await;
+    let closed = connection.close().await.map_err(open_error);
+    migrated.and(closed)
+}
+
+/// Applies the migrations on `connection`, then looks for a row that refers to a missing one.
+async fn apply_sqlite_migrations(
+    connection: &mut SqliteConnection,
+    database_path: &Path,
+) -> Result<(), DatabaseError> {
+    SQLITE_MIGRATOR
+        .run(&mut *connection)
+        .await
+        .map_err(|source| {
+            migration_error(
+                source,
+                &SQLITE_MIGRATOR,
+                database_path.display().to_string(),
+            )
+        })?;
+    let broken_reference = sqlx::query("PRAGMA foreign_key_check")
+        .fetch_optional(&mut *connection)
+        .await
+        .and_then(|row| row.map(|row| row.try_get::<String, _>("table")).transpose())
+        .map_err(|source| DatabaseError::Open {
+            path: database_path.to_path_buf(),
+            source,
+        })?;
+    match broken_reference {
+        Some(table) => Err(DatabaseError::BrokenReference {
+            path: database_path.to_path_buf(),
+            table,
+        }),
+        None => Ok(()),
+    }
 }
 
 /// The database file: the path in `sqlite://<path>`, or `dbtablesketch.sqlite3` in the data
@@ -462,11 +513,12 @@ impl DiagramRepository for SqliteDatabase {
         let list_fields = &new_diagram.list_fields;
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
-            "INSERT INTO diagrams (id, owner_user_id, revision, document, name, description, \
-             dialect, table_count, created_at, updated_at) \
-             VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO diagrams (id, owner_user_id, creator_user_id, revision, document, name, \
+             description, dialect, table_count, created_at, updated_at) \
+             VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
+        .bind(&new_diagram.owner_user_id)
         .bind(&new_diagram.owner_user_id)
         .bind(&new_diagram.document)
         .bind(&list_fields.name)

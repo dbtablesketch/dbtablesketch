@@ -310,6 +310,18 @@ pub enum DatabaseError {
         /// Why it failed.
         source: MigrateError,
     },
+    /// A row of the SQLite file refers to a row that is not there. Startup stops rather than serve
+    /// a database that lost data.
+    #[error(
+        "the app database {} is damaged: a row in {table} refers to a row that does not exist; restore it from a backup",
+        .path.display()
+    )]
+    BrokenReference {
+        /// The database file.
+        path: PathBuf,
+        /// The table with the row.
+        table: String,
+    },
     /// The database holds a migration newer than any this build has, so a newer version of the
     /// server migrated it (SV-07.3). Startup stops rather than run on a schema it does not know.
     #[error(

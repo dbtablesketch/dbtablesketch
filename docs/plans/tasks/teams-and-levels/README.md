@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 The tables
+- [x] Part 1 The tables (2026-12-27; CI on its commit still open)
 - [ ] Part 2 One function for levels
 - [ ] Part 3 Every route has a row
 - [ ] Part 4 Teams and roles
@@ -93,9 +93,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 10.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1. Migration `0012_teams.sql` on both databases makes every table of Teams and access, `users.suspended_at` and `users.last_sign_in_at`, and gives `diagrams` its `team_id`, `folder_id` and `creator_user_id`; the check `diagrams_one_place` holds exactly one of team and owner. A new diagram stores its creator too. TM-03.8 has three tests in `tests/teams_migration.rs`, which compare every row of the seven tables around `diagrams`; with foreign keys on during the migration they fail (tried: `diagram_versions` keeps 0 of 3 rows).
+- SQLite: `migrate_sqlite_file` applies migrations on a connection of its own with foreign keys off, then runs `PRAGMA foreign_key_check` at every start; a broken reference stops the server (`DatabaseError::BrokenReference`).
+- Checks: on the laptop the server tests on SQLite, clippy, `cargo fmt --check` and `bun run check` passed. **The PostgreSQL migration has not run yet**: there is no PostgreSQL on the laptop, and CI on part 1's commit was still open at the end of the part.
+- Left: parts 2 to 10.
+- For part 2: read the check runs of part 1's commit first, above all `server tests (PostgreSQL 15)`. Then:
+  - `team_members`, `user_group_members`, `diagram_user_grants` and `diagram_group_grants` each have an index by the person or group. Everyone has no rows in `user_group_members`; `user_groups.is_everyone` marks it, one for each team.
+  - `diagrams.owner_user_id` can now be null. `tag` in both adapters still stores `owner_user_id` as a version's author, so it needs the person who tags.
+  - A new test file that opens a database goes into `databaseTestFiles` in `scripts/ci/server-tests-on-both-databases.ts`.
+- For part 4: no foreign key ties `user_group_members` or a grant to `team_members`, so ending a membership deletes them in its own transaction.
+- For later tasks: `embed_tokens.session_id` refers to `sessions.token_hash`, the only key `sessions` has. The table checks of `invitations` allow every role and level; that a guest gets view or comment only, and that nobody is invited as an owner, is for the service.
+- Test helpers: `old_test_database(name, last_migration)` with `upgrade()`, and `TestDatabase::refuses(sql)`, in `tests/common/test_database.rs`.
 - Decisions: D1 to D3.
-- Files: none yet.
+- Files: `migrations/{sqlite,postgres}/0012_teams.sql`, `src/infrastructure/db/`, `tests/teams_migration.rs`, `tests/common/test_database.rs`, all in `crates/dbtablesketch-server/`.
 - Open questions: none.
