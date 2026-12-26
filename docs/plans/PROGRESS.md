@@ -246,7 +246,8 @@ in [HISTORY.md](HISTORY.md).
   0.3.0 is merged. Next, in this order: its beta, which is `0.1.0-beta.2`
   by the rules of `08-releases.md`. Its dry run was refused on 2026-12-26:
   the notes are 69,675 characters and a pull request description takes
-  65,536, so that is mended first. Then the features it ships marked
+  65,536. Mended on `fix/long-release-notes` (#275): the pull request then
+  says where the notes are, the release has them whole. Then the features it ships marked
   Accepted, and a docs task for what came since #1048. Milestone 0.4.0 follows in the order of `03-feature-scope.md`:
   `teams-and-levels` and `own-undo` first.
 - Identity columns and switching diagrams merged and folded (#1086 for #37,

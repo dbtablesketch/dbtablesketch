@@ -12,7 +12,9 @@ import {
   planReleasePullRequest,
   pullRequestBodyLimit,
   readReleaseBody,
+  releaseBodyLimit,
   releaseBodyProblem,
+  releasePullRequestDescription,
   type ReleaseReadiness,
 } from "./release-decisions";
 
@@ -89,12 +91,27 @@ describe("Prepare release: the pull request", () => {
     expect(() => readReleaseBody(changelog, "0.2.0")).toThrow("no [0.2.0] section");
   });
 
-  test("DR-04.1 notes past the pull request description limit are refused, never cut", () => {
+  test("DR-04.1 notes past the limit of a release are refused, never cut", () => {
     expect(releaseBodyProblem(unreleasedSection)).toBeNull();
-    expect(releaseBodyProblem("x".repeat(pullRequestBodyLimit))).toBeNull();
-    expect(releaseBodyProblem("x".repeat(pullRequestBodyLimit + 1))).toBe(
-      "The release notes are 65537 characters, past the 65536 character pull request description limit",
+    expect(releaseBodyProblem("x".repeat(releaseBodyLimit))).toBeNull();
+    expect(releaseBodyProblem("x".repeat(releaseBodyLimit + 1))).toBe(
+      "The release notes are 125001 characters, past the 125000 character limit of a release",
     );
+  });
+
+  test("DR-04.1 the description is the notes, or says where they are when they do not fit", () => {
+    const longestDescription = "x".repeat(pullRequestBodyLimit);
+    expect(releasePullRequestDescription(unreleasedSection, "0.1.0-beta.2")).toBe(
+      unreleasedSection,
+    );
+    expect(releasePullRequestDescription(longestDescription, "0.1.0-beta.2")).toBe(
+      longestDescription,
+    );
+    const description = releasePullRequestDescription(`${longestDescription}x`, "0.1.0-beta.2");
+    expect(description).toStartWith("Release 0.1.0-beta.2.");
+    expect(description).toContain("The release notes are 65537 characters");
+    expect(description).toContain("`CHANGELOG.md`");
+    expect(description.length).toBeLessThan(500);
   });
 
   test("DR-04.1 empty notes are refused", () => {

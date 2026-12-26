@@ -2,7 +2,8 @@
 # develop. It refuses while CI on develop's head is not green, a code scanning alert is open or
 # a release is in progress; otherwise it writes the next version into every version copy and
 # opens `chore:[REL-N] release <version>` from `release/v<version>` into develop, with the
-# release notes (the [Unreleased] section for a beta) word for word as its description.
+# release notes (the [Unreleased] section for a beta) word for word as its description, or with
+# where to read them when they are longer than a description may be.
 # Merging that pull request lets Publish beta (or, for a stable, Promote stable) take over.
 #
 # `dry_run` (the default) only prints the version, the notes and the pull request plan.
@@ -81,7 +82,7 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
       # The whole dry run: the version, the notes, the pull request plan and the changed files.
-      # The plan refuses notes past the pull request description limit, never cuts them.
+      # The plan refuses notes past the limit of a release, never cuts them.
       - name: Print the version, the release notes and the pull request
         id: print
         run: |
@@ -91,6 +92,8 @@ jobs:
             cat "$RUNNER_TEMP/release-notes.md"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           bun scripts/release/release.ts release-pull-request "$VERSION"
+          bun scripts/release/release.ts release-description "$VERSION" > "$RUNNER_TEMP/description.md"
+          echo "The description is $(wc -c < "$RUNNER_TEMP/description.md") bytes."
           git diff --stat
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -102,7 +105,7 @@ jobs:
           git switch --create "$HEAD_BRANCH"
           git commit --all --message "$TITLE"
           git push "https://x-access-token:${GH_TOKEN}@${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}.git" "$HEAD_BRANCH"
-          pull_request_url="$(gh pr create --base "$BASE_BRANCH" --head "$HEAD_BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/release-notes.md")"
+          pull_request_url="$(gh pr create --base "$BASE_BRANCH" --head "$HEAD_BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/description.md")"
           echo "Opened $pull_request_url" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
             echo "::notice::No RELEASE_TOKEN secret, so CI did not start: close and reopen $pull_request_url to start CI"

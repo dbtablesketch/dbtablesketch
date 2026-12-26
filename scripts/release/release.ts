@@ -3,6 +3,7 @@
 //     bun scripts/release/release.ts readiness                     (GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA)
 //     bun scripts/release/release.ts release-number
 //     bun scripts/release/release.ts release-body <version>
+//     bun scripts/release/release.ts release-description <version>
 //     bun scripts/release/release.ts release-pull-request <version>
 //     bun scripts/release/release.ts publish-trigger              (GITHUB_EVENT_NAME, CI_CONCLUSION, CI_EVENT)
 //     bun scripts/release/release.ts decide beta-publish|stable-promote|stable-publish
@@ -35,6 +36,7 @@ import {
   publicationWorkflows,
   readReleaseBody,
   releaseBodyProblem,
+  releasePullRequestDescription,
 } from "./release-decisions";
 
 const root = join(import.meta.dir, "..", "..");
@@ -193,6 +195,16 @@ async function main(args: string[]): Promise<void> {
         readReleaseBody(readRepositoryFile("CHANGELOG.md"), requireVersionArgument(rest[0])),
       );
       return;
+    case "release-description": {
+      const version = requireVersionArgument(rest[0]);
+      console.log(
+        releasePullRequestDescription(
+          readReleaseBody(readRepositoryFile("CHANGELOG.md"), version),
+          version,
+        ),
+      );
+      return;
+    }
     case "release-pull-request":
       printReleasePullRequest(requireVersionArgument(rest[0]));
       return;
@@ -213,7 +225,7 @@ async function main(args: string[]): Promise<void> {
       return;
     default:
       throw new Error(
-        "Commands: readiness, release-number, release-body <version>, release-pull-request <version>, publish-trigger, decide <workflow>, code-scanning <branch>, check-release-body <version> <file>, promote-pull-request <version>",
+        "Commands: readiness, release-number, release-body <version>, release-description <version>, release-pull-request <version>, publish-trigger, decide <workflow>, code-scanning <branch>, check-release-body <version> <file>, promote-pull-request <version>",
       );
   }
 }
