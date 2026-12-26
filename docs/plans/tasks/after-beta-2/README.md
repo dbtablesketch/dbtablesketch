@@ -107,6 +107,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Sizes: all JavaScript is 829,390 of 830,000 bytes (829,173 before). Part 3 has 610 bytes; the Known facts of part 2 allow `totalGzipBytes` up to 832,000 when code taken out is not enough.
 - The temporary measuring test in `code-typing-speed.spec.ts` stays until part 3 is done. No limit was raised, no try added.
 - No changelog line: code mode is itself still under Unreleased.
+- Checked by the adviser on 2026-12-26: the diff read; the tasks of all pages read in the log of job 160706943420. A and B are under 31 ms, C is as before (40.4, 50.4 and 47.3 ms).
 - Left: part 3, then part 4.
 - Decisions: D4, D5.
 - Files: `canvas-view.svelte`, `diagram-editor.svelte`, `keep-unchanged-docs.ts`, and in `state/`: `diagram-index.svelte.ts`, `render-cache.svelte.ts`, `table-search.svelte.ts`, `is-same.ts`, `waiting-work.ts`, with their tests.
