@@ -15,6 +15,12 @@ An invitation works once, for the invited email, and tells nobody else anything.
 
 - Sessions already store only a token's SHA-256 hash; `share_id.rs` makes random ids; `sign_in_limit.rs` counts attempts.
 - Instance settings are a registry (`instance/settings.rs`).
+- From part 6: `team_diagrams.rs` and `account_deletion_teams.rs` had not run anywhere; read them in CI first on both databases, and CodeQL.
+- `server e2e` was cancelled by the next push on every part so far, so the browser tests have not run on parts 2 to 6 at all. Start by reading it on the newest commit, and look again right before your push: if it is still running then, let it finish first (this one time, a few minutes), read it and fix what failed.
+- Accepting makes a membership, so it locks the team's row first, then judges the inviter's role as it is now and stores the membership in the same transaction. Account deletion starts again when a person came into a team meanwhile (`postgres/account_deletion.rs`); accepting while the account goes needs no more than that.
+- An invitation to a diagram is made in `people-and-guests`; the table is ready for it, build only the team's here.
+- Sign-up with an invitation must not say more than the page does: an email that has an account answers what D24 says, and the invited email is the only one it takes.
+- Begin with the check runs of the branch's newest commit (the handover after `44b78d06`; its push cancels the run of the one before).
 
 ## Code
 
