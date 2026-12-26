@@ -14,6 +14,9 @@ A new diagram route without a rule makes the tests fail.
 ## Known facts
 
 - axum's `Router` does not list its routes, so the table has to be ours and the router has to be built from it.
+- From part 2: its server tests had not run on PostgreSQL, so `tests/diagram_levels.rs` and the row locks are read in `server tests (PostgreSQL 15)` first; the end-to-end tests had not run on the new `access` field either.
+- No tests run on the laptop (owner, 2026-12-27), so "shown once by hand" in Done when is done by a commit to the branch that CI fails on, or better by a small test that builds the table without one row and expects the failure.
+- Begin with the check runs of the branch's newest commit (the handover after `b50dff27`; its push cancels the run of the one before).
 
 ## Code
 
