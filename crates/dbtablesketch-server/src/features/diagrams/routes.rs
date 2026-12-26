@@ -2,12 +2,14 @@
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, put};
+use axum::http::Method;
+use axum::routing::get;
 
 use super::handlers::{
     add_favorite, create_diagram, delete_diagram, list_diagrams, read_diagram, read_thumbnail,
     remove_favorite, save_diagram, upload_thumbnail,
 };
+use crate::features::access::route_rules::{DiagramRouter, ROUTE_RULES};
 use crate::state::AppState;
 
 /// The largest document the diagram endpoints take unless `DBTABLESKETCH_MAX_DIAGRAM_BYTES` says
@@ -28,21 +30,22 @@ pub const THUMBNAIL_BODY_LIMIT_BYTES: usize = 256 * 1024;
 /// is the one that counts. `PUT` and `DELETE /diagrams/{diagram_id}/favorite` (DM-10.1) mark and
 /// unmark the diagram as one of the user's favorites, without a body.
 pub fn diagram_routes(max_diagram_bytes: usize) -> Router<AppState> {
+    let one_diagram_routes = DiagramRouter::from_rules(ROUTE_RULES)
+        .route(Method::GET, "", read_diagram)
+        .route(Method::PUT, "", save_diagram)
+        .route(Method::DELETE, "", delete_diagram)
+        .route(Method::PUT, "/favorite", add_favorite)
+        .route(Method::DELETE, "/favorite", remove_favorite)
+        .route(Method::GET, "/thumbnail", read_thumbnail)
+        .route_with_body_limit(
+            Method::PUT,
+            "/thumbnail",
+            THUMBNAIL_BODY_LIMIT_BYTES,
+            upload_thumbnail,
+        )
+        .into_router();
     Router::new()
         .route("/diagrams", get(list_diagrams).post(create_diagram))
-        .route(
-            "/diagrams/{diagram_id}",
-            get(read_diagram).put(save_diagram).delete(delete_diagram),
-        )
-        .route(
-            "/diagrams/{diagram_id}/favorite",
-            put(add_favorite).delete(remove_favorite),
-        )
-        .route(
-            "/diagrams/{diagram_id}/thumbnail",
-            put(upload_thumbnail)
-                .layer(DefaultBodyLimit::max(THUMBNAIL_BODY_LIMIT_BYTES))
-                .get(read_thumbnail),
-        )
+        .merge(one_diagram_routes)
         .layer(DefaultBodyLimit::max(max_diagram_bytes))
 }

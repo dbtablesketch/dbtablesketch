@@ -3,6 +3,7 @@
 //! both databases (SV-07.5). Tests read and change rows through it with `?` placeholders, which it
 //! numbers (`$1`, `$2`) for PostgreSQL.
 
+use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -642,6 +643,55 @@ impl TestDatabase {
     /// Every row a query of text columns answers, each row's columns in order.
     pub async fn text_rows(&self, sql: &'static str, values: &[&str]) -> Vec<Vec<String>> {
         self.connections.text_rows(sql, values).await
+    }
+
+    /// Every row of every table, by the table's name, each row as one text with all its columns and
+    /// the rows in the order of these texts, to tell whether a request changed anything.
+    pub async fn contents(&self) -> BTreeMap<String, Vec<String>> {
+        let table_names_sql = match self.kind() {
+            TestDatabaseKind::Sqlite => {
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            }
+            TestDatabaseKind::Postgres => {
+                "SELECT CAST(table_name AS TEXT) FROM information_schema.tables \
+                 WHERE table_schema = 'public'"
+            }
+        };
+        let mut contents = BTreeMap::new();
+        for table_name_row in self.text_rows(table_names_sql, &[]).await {
+            let table_name = table_name_row[0].clone();
+            let mut rows = self.table_rows(&table_name).await;
+            rows.sort();
+            contents.insert(table_name, rows);
+        }
+        contents
+    }
+
+    /// Every row of one table as text. The name comes from the database itself.
+    async fn table_rows(&self, table_name: &str) -> Vec<String> {
+        match &self.connections {
+            TestConnections::Sqlite(pool) => {
+                let quoted_columns: Vec<String> = self
+                    .text_rows("SELECT name FROM pragma_table_info(?)", &[table_name])
+                    .await
+                    .iter()
+                    .map(|column_row| format!("quote(\"{}\")", column_row[0]))
+                    .collect();
+                let row_text = quoted_columns.join(" || ', ' || ");
+                sqlx::query_scalar(AssertSqlSafe(format!(
+                    "SELECT {row_text} FROM \"{table_name}\""
+                )))
+                .fetch_all(pool)
+                .await
+                .expect("the table is read")
+            }
+            TestConnections::Postgres(pool) => sqlx::query_scalar(AssertSqlSafe(format!(
+                "SELECT CAST(stored_row AS TEXT) FROM \"{table_name}\" AS stored_row"
+            )))
+            .fetch_all(pool)
+            .await
+            .expect("the table is read"),
+        }
     }
 
     /// The first column of the one row a query of text columns answers.

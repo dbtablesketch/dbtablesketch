@@ -3,4 +3,5 @@
 
 pub mod level;
 pub mod repository;
+pub mod route_rules;
 pub mod service;

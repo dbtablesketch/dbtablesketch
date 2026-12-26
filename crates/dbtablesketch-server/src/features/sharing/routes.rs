@@ -1,13 +1,14 @@
 //! The sharing endpoints' paths, merged into the API at `/api`.
 
 use axum::Router;
-use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post, put};
+use axum::http::Method;
+use axum::routing::get;
 
 use super::handlers::{
     list_shared_versions, make_new_link, read_share_image, read_shared_diagram,
     read_shared_version, set_visibility, upload_share_image,
 };
+use crate::features::access::route_rules::{DiagramRouter, ROUTE_RULES};
 use crate::state::AppState;
 
 /// The largest body changing the visibility takes: 1 KiB, far above `{"visibility":"private"}`.
@@ -33,16 +34,23 @@ pub const SHARE_ID_PATH_PREFIXES: [&str; 3] =
 /// (SH-01.2) with its `image.png` (SH-04.3) and `versions` (VH-06.2), which answer 405 to any other
 /// method (SH-01.4).
 pub fn sharing_routes() -> Router<AppState> {
+    let one_diagram_routes = DiagramRouter::from_rules(ROUTE_RULES)
+        .route_with_body_limit(
+            Method::PUT,
+            "/visibility",
+            VISIBILITY_BODY_LIMIT_BYTES,
+            set_visibility,
+        )
+        .route(Method::POST, "/share-link", make_new_link)
+        .route_with_body_limit(
+            Method::PUT,
+            "/share-image",
+            SHARE_IMAGE_BODY_LIMIT_BYTES,
+            upload_share_image,
+        )
+        .into_router();
     Router::new()
-        .route(
-            "/diagrams/{diagram_id}/visibility",
-            put(set_visibility).layer(DefaultBodyLimit::max(VISIBILITY_BODY_LIMIT_BYTES)),
-        )
-        .route("/diagrams/{diagram_id}/share-link", post(make_new_link))
-        .route(
-            "/diagrams/{diagram_id}/share-image",
-            put(upload_share_image).layer(DefaultBodyLimit::max(SHARE_IMAGE_BODY_LIMIT_BYTES)),
-        )
+        .merge(one_diagram_routes)
         .route("/shared/{share_id}", get(read_shared_diagram))
         .route("/shared/{share_id}/image.png", get(read_share_image))
         .route("/shared/{share_id}/versions", get(list_shared_versions))
