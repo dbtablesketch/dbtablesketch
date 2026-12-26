@@ -14,6 +14,11 @@ A diagram lives in one place, and lists show only what a person may open.
 ## Known facts
 
 - `POST /api/diagrams` stores the document's own id, unique across everybody; `delete_account` relies on the cascade of `owner_user_id`.
+- From part 5: `user_groups.rs`, `diagram_grants.rs` and the changed `create` had not run anywhere; read them in CI first on both databases, and CodeQL.
+- Deleting a team and deleting an account lock every team they touch `FOR UPDATE` first, in the order of the team ids, so two of them cannot wait for each other in a circle; then what hangs on it, in the order Handoff gives.
+- A team that goes takes its diagrams along, so their versions, favorites, thumbnails and share images go too; the test counts the rows of every table, as TM-03.8's does.
+- The 2,000 diagrams of the list's query plan are measured in CI, not on the laptop.
+- Begin with the check runs of the branch's newest commit (the handover after `d03e9153`; its push cancels the run of the one before).
 
 ## Code
 
