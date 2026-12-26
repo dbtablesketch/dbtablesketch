@@ -80,6 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 3 under way: the steps after a jump hand Svelte Flow the tables in view, then the others in large batches, then the lines alone (`canvas-view.svelte`, `drawing-steps.ts`); all JavaScript is 829,662 bytes. Not measured yet: the numbers come from the `performance` job of this commit. What follows is part 2's handover.
 - Done: part 2, in `9232d487`. Tasks A and B are under 40 ms in both typings of all three slowed pages (performance job 160706943420, passed).
 - What changed:
   1. `DiagramIndex.applyChange` keeps an entry, and the whole map, when a change says nothing new of it. A column's new name then makes no minimap, issues or Tables list again. The Tables list search follows `session.revision` too, since a column's name no longer changes the index.

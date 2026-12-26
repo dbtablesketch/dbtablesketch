@@ -109,6 +109,9 @@
   import {
     areTouching,
     drawingOrder,
+    linesPerTable,
+    linesTouching,
+    stopWaiting,
     firstStepSize,
     nextStepSize,
     rectangleAround,
@@ -213,6 +216,8 @@
   let drawGeneration = 0;
   /** Nodes are still being added, a step or a batch per frame. */
   let isFillingIn = false;
+  /** Whether steps are still bringing lines, so that the next build goes on in steps too. */
+  let areLinesWaiting = false;
   /** What was drawn before a jump to a part it has nothing of; the core's next answer replaces it. */
   let leftObjects: RenderCache["objects"] | null = null;
 
@@ -793,18 +798,6 @@
     );
     const added = fromBuild.filter((node) => !shownPositions.has(node.id));
     const allNodes = [...kept, ...added];
-    /** Shows the first of the new nodes with the lines whose tables are both there. */
-    const showPart = (addedNodes: readonly CanvasNode[]) => {
-      const partial = [...kept, ...addedNodes];
-      const partialIds = new Set(partial.map((node) => node.id));
-      nodes = partial;
-      edges = allEdges.filter((edge) => partialIds.has(edge.source) && partialIds.has(edge.target));
-      plainLines = allPlainLines.filter(
-        (plainLine) =>
-          partialIds.has(plainLine.relationship.from.table_id) &&
-          partialIds.has(plainLine.relationship.to.table_id),
-      );
-    };
     const showAll = () => {
       // An answer that changed nothing on the canvas (a pan inside what is drawn already) leaves
       // Svelte Flow alone, so it does not walk every node and line again (PF-01.4).
@@ -818,6 +811,7 @@
         plainLines = allPlainLines;
       }
       isFillingIn = false;
+      areLinesWaiting = false;
       canvas.drawingProgress = null;
     };
     const view = viewport.viewRect();
@@ -827,7 +821,7 @@
     // A small view is drawn at once.
     if (
       builtNodes.length <= mostTablesOfSmallView ||
-      (added.length <= nodesPerBatch && countInArea <= firstStepSize)
+      (!areLinesWaiting && added.length <= nodesPerBatch && countInArea <= firstStepSize)
     ) {
       showAll();
       return;
@@ -835,33 +829,105 @@
     if (countInArea <= nodesPerBatch) {
       isFillingIn = true;
       canvas.drawingProgress = null;
-      showPart([]);
+      areLinesWaiting = true;
+      // What waits only gets smaller, and a list that stays the same is not handed over: Svelte
+      // Flow makes its maps of all nodes, or of all lines, again for each new list (CM-03.6).
+      const waitingNodeIds = new Set(ordered.map((node) => node.id));
+      const showTables = () => {
+        nodes = allNodes.filter((node) => !waitingNodeIds.has(node.id));
+      };
+      const areTablesShown = (firstId: Id, secondId: Id) =>
+        !waitingNodeIds.has(firstId) && !waitingNodeIds.has(secondId);
+      showTables();
+      edges = allEdges.filter((edge) => areTablesShown(edge.source, edge.target));
+      const showPlainLines = () => {
+        const shownLines = allPlainLines.filter(({ relationship: { from, to } }) =>
+          areTablesShown(from.table_id, to.table_id),
+        );
+        if (!isSameList(shownLines, plainLines)) {
+          plainLines = shownLines;
+        }
+      };
+      showPlainLines();
       let shownCount = 0;
       let stepSize = firstStepSize;
       let steppedAt: number | null = null;
+      let workMilliseconds = 0;
+      let waitingLines: Set<RelationshipEdge> | null = null;
+      let linesInView: RelationshipEdge[] = [];
+      const showLines = () => {
+        edges = allEdges.filter((edge) => !waitingLines!.has(edge));
+      };
       // In a task apart from the frame's drawing, so that neither waits for the other.
       const drawStep = (time: number) => {
         if (generation !== drawGeneration) {
           return;
         }
         if (steppedAt !== null) {
-          stepSize = nextStepSize(stepSize, time - steppedAt);
+          stepSize = nextStepSize(stepSize, time - steppedAt, workMilliseconds);
         }
         steppedAt = time;
-        shownCount += stepSize;
-        if (shownCount >= ordered.length) {
-          showAll();
-          return;
+        const startedAt = performance.now();
+        if (shownCount < ordered.length) {
+          // The tables in view a few at a time; the others are not put on the page, so many at once.
+          const nextCount =
+            shownCount < countInArea
+              ? Math.min(countInArea, shownCount + stepSize)
+              : shownCount + nodesPerBatch;
+          stopWaiting(
+            waitingNodeIds,
+            ordered.slice(shownCount, nextCount).map((node) => node.id),
+          );
+          shownCount = nextCount;
+          // In the order of the build, so nothing that is drawn moves in the page.
+          showTables();
+          if (shownCount <= countInArea) {
+            const shownLines = allEdges.filter((edge) => areTablesShown(edge.source, edge.target));
+            if (!isSameList(shownLines, edges)) {
+              edges = shownLines;
+            }
+            showPlainLines();
+          }
+        } else if (!waitingLines) {
+          // The lines to tables out of view come last: first all those that do not reach the view.
+          const shownLines = new Set(edges);
+          linesInView = linesTouching(
+            allEdges.filter((edge) => !shownLines.has(edge)),
+            allNodes,
+            area,
+          );
+          waitingLines = new Set(linesInView);
+          stepSize = firstStepSize;
+          showLines();
+          showPlainLines();
+        } else {
+          stopWaiting(waitingLines, linesInView.splice(0, stepSize * linesPerTable));
+          if (waitingLines.size === 0) {
+            showAll();
+            return;
+          }
+          showLines();
         }
-        const waitingNodes = new Set(ordered.slice(shownCount));
-        // In the order of the build, so nothing that is drawn moves in the page.
-        showPart(added.filter((node) => !waitingNodes.has(node)));
+        void tick().then(() => (workMilliseconds = performance.now() - startedAt));
         afterFrame(drawStep);
       };
       afterFrame(drawStep);
       return;
     }
+    /** Shows the first of the new nodes with the lines whose tables are both there. */
+    const showPart = (addedNodes: readonly CanvasNode[]) => {
+      const partial = [...kept, ...addedNodes];
+      const partialIds = new Set(partial.map((node) => node.id));
+      nodes = partial;
+      edges = allEdges.filter((edge) => partialIds.has(edge.source) && partialIds.has(edge.target));
+      plainLines = allPlainLines.filter(
+        (plainLine) =>
+          partialIds.has(plainLine.relationship.from.table_id) &&
+          partialIds.has(plainLine.relationship.to.table_id),
+      );
+    };
     isFillingIn = true;
+    areLinesWaiting = false;
     let drawn = 0;
     const drawBatch = () => {
       if (generation !== drawGeneration) {

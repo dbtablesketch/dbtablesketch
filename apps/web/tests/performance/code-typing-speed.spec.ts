@@ -295,7 +295,20 @@ function describeTrace(events: readonly TraceEvent[]): string {
       `    collections: ${longCollections.join(" | ") || "none of 0.5 ms"}`,
     ];
   });
-  return described.join("\n") || "  no task over 25 ms";
+  const jump = marks.find(({ name }) => name === "step pause after _long");
+  const steps = timed.filter(
+    ({ name, ts, dur }) =>
+      name === "TimerFire" && dur >= 1500 && ts >= jump!.ts && ts < jump!.ts + 5_200_000,
+  );
+  const lastStepAt = ((steps.at(-1)?.ts ?? jump!.ts) - jump!.ts) / 1000;
+  const collected = timed
+    .filter(({ name }) => name === "MinorGC" || name === "MajorGC")
+    .map(
+      ({ name, ts, dur }) =>
+        `${name} ${(dur / 1000).toFixed(1)} at ${((ts - jump!.ts) / 1000).toFixed(0)}`,
+    );
+  const summary = `  after the jump ${steps.length} timer tasks, the last at ${lastStepAt.toFixed(0)} ms; ${collected.join(", ")}`;
+  return [summary, described.join("\n") || "  no task over 25 ms"].join("\n");
 }
 
 type HeapProfileNode = {

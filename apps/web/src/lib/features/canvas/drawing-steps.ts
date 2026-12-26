@@ -5,25 +5,33 @@ import type { Rect } from "@dbtablesketch/core-protocol";
 
 /** Tables in the first step, and always added at once when there are no more. */
 export const firstStepSize = 2;
-/** The browser's largest cleaning up (about 25 ms) still fits beside a step of this many. */
+/** Never more in a step, however short its work. */
 const largestStepSize = 24;
-/** A frame shorter than this had room for more. */
-const shortFrameMilliseconds = 20;
+/** Lines in a step for each table it could have: a line costs the page much less. */
+export const linesPerTable = 4;
 /** A frame longer than this missed more than one, so it had far too many. */
 const longFrameMilliseconds = 34;
+/** A step whose own work is shorter than this has room for more. */
+const shortWorkMilliseconds = 7;
+/** With more work than this, a full cleaning up (33 ms on a slow computer) no longer fits. */
+const longWorkMilliseconds = 13;
 
 /**
- * The size of the next step, from the last one's and how long its frame took. It changes by one
- * table, so a step stays near one frame's work, and the browser's cleaning up (about 20 ms on a slow
- * computer, at any time) still fits beside it.
+ * The size of the next step, from the last one's, how long its frame took and how long its own work.
+ * The work decides when it grows, not the frame: on a slow computer every frame is long, and steps
+ * of one table each made Svelte Flow go through the whole drawing hundreds of times.
  */
-export function nextStepSize(lastStepSize: number, frameMilliseconds: number): number {
-  if (frameMilliseconds < shortFrameMilliseconds) {
-    return Math.min(largestStepSize, lastStepSize + 1);
+export function nextStepSize(
+  lastStepSize: number,
+  frameMilliseconds: number,
+  workMilliseconds: number,
+): number {
+  if (frameMilliseconds > longFrameMilliseconds || workMilliseconds > longWorkMilliseconds) {
+    return Math.max(1, Math.floor(lastStepSize / 2));
   }
-  const smallerStepSize =
-    frameMilliseconds > longFrameMilliseconds ? Math.floor(lastStepSize / 2) : lastStepSize - 1;
-  return Math.max(1, smallerStepSize);
+  return workMilliseconds < shortWorkMilliseconds
+    ? Math.min(largestStepSize, lastStepSize + 1)
+    : lastStepSize;
 }
 
 /** Whether two rectangles have a point in common. */
@@ -80,4 +88,39 @@ export function drawingOrder<Element extends PlacedNode>(
     ordered: [...inArea.map(({ node }) => node), ...elsewhere],
     countInArea: inArea.length,
   };
+}
+
+/** Takes what a step shows out of what still waits, in place: a new set for each step is thrown away. */
+export function stopWaiting<Element>(waiting: Set<Element>, shown: readonly Element[]): void {
+  for (const element of shown) {
+    waiting.delete(element);
+  }
+}
+
+type PlacedLine = { source: string; target: string; data?: { visibleSpan?: unknown } };
+
+/**
+ * The lines that may cross the area: those whose two tables' common box touches it, as Svelte Flow
+ * decides it, and every line that runs outside that box.
+ */
+export function linesTouching<Line extends PlacedLine>(
+  lines: readonly Line[],
+  nodes: readonly (PlacedNode & { id: string })[],
+  area: Rect,
+): Line[] {
+  const boxes = new Map(
+    nodes.map(({ id, position: { x, y }, width = 0, height = 0 }) => [
+      id,
+      { x, y, w: width, h: height },
+    ]),
+  );
+  return lines.filter(({ source, target, data }) => {
+    const sourceBox = boxes.get(source);
+    const targetBox = boxes.get(target);
+    return (
+      sourceBox !== undefined &&
+      targetBox !== undefined &&
+      (data?.visibleSpan !== undefined || areTouching(rectangleAround(sourceBox, targetBox), area))
+    );
+  });
 }
