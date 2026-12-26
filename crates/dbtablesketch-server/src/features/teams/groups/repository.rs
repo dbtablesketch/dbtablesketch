@@ -1,0 +1,69 @@
+//! The port user groups are stored behind.
+
+use async_trait::async_trait;
+
+use super::user_group::{GroupChange, UserGroup};
+use crate::error::AppError;
+use crate::features::teams::role::RoleCheck;
+
+/// A user group with the ids of the people in it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UserGroupWithMembers {
+    /// The group.
+    pub group: UserGroup,
+    /// Who is in it: for Everyone, every member of the team.
+    pub member_user_ids: Vec<String>,
+}
+
+/// Where user groups are stored. Every write is refused as [`RoleCheck::judge`] does and holds the
+/// team locked, so it never misses a change of the team's members or of another group.
+#[async_trait]
+pub trait UserGroupRepository: Send + Sync {
+    /// The team's groups, in no order. Whoever asks was checked before.
+    async fn list_groups(&self, team_id: &str) -> Result<Vec<UserGroupWithMembers>, AppError>;
+
+    /// Stores a new group without members, refused when its name is taken.
+    async fn create_group(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        new_group: &UserGroup,
+    ) -> Result<(), AppError>;
+
+    /// Changes a group and answers it as it is now, refused as [`GroupChange::apply`] does. The
+    /// diagrams that are there keep their grants (TM-05.4).
+    async fn change_group(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        group_id: &str,
+        change: GroupChange,
+    ) -> Result<UserGroup, AppError>;
+
+    /// Deletes a group with its grants and its members' places in it. This and the two below refuse
+    /// Everyone.
+    async fn delete_group(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        group_id: &str,
+    ) -> Result<(), AppError>;
+
+    /// Puts a member of the team into a group; anybody else answers [`AppError::NotInTeam`].
+    async fn add_group_member(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        group_id: &str,
+        member_user_id: &str,
+    ) -> Result<(), AppError>;
+
+    /// Takes a person out of a group, also one who is not in it.
+    async fn remove_group_member(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        group_id: &str,
+        member_user_id: &str,
+    ) -> Result<(), AppError>;
+}

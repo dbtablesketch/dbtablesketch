@@ -5,7 +5,7 @@
 
 mod common;
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::teams::role::{
     ROLE_TOO_LOW_MESSAGE, TEAM_NOT_FOUND_MESSAGE, TeamRole,
 };
@@ -23,17 +23,35 @@ const COLLEAGUE_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000003";
 /// A second owner, whom the requests of row B6 are about.
 const SECOND_OWNER_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000004";
 
+/// A group of the team with the colleague in it.
+const EDITORS_GROUP_ID: &str = "editors";
+
+/// A group of the team without members, so a refused request to join it can be seen to do nothing.
+const EMPTY_GROUP_ID: &str = "empty";
+
 /// A valid body for a line of the table and what it answers whoever may send it. A new line needs
 /// one here.
 fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
     match (rule.method.as_str(), rule.path) {
-        ("GET", "" | "/members") => (None, StatusCode::OK),
+        ("GET", "" | "/members" | "/groups") => (None, StatusCode::OK),
         ("PATCH", "") => (
             Some(json!({ "name": "Renamed" }).to_string()),
             StatusCode::OK,
         ),
         ("PATCH", "/members/{user_id}") => (Some(role_body("admin")), StatusCode::OK),
         ("DELETE", "/members/me" | "/members/{user_id}") => (None, StatusCode::NO_CONTENT),
+        ("POST", "/groups") => (
+            Some(json!({ "name": "Reviewers", "default_level": "comment" }).to_string()),
+            StatusCode::CREATED,
+        ),
+        ("PATCH", "/groups/{group_id}") => (
+            Some(json!({ "name": "Writers", "default_level": null }).to_string()),
+            StatusCode::OK,
+        ),
+        ("DELETE", "/groups/{group_id}")
+        | ("PUT" | "DELETE", "/groups/{group_id}/members/{user_id}") => {
+            (None, StatusCode::NO_CONTENT)
+        }
         (method, path) => panic!("add a request for {method} {TEAM_PATH}{path} to this test"),
     }
 }
@@ -46,6 +64,21 @@ async fn start_with_colleagues(test_name: &str) -> TeamServer {
     team_server
         .add_person(SECOND_OWNER_USER_ID, "shaw@example.com", "owner")
         .await;
+    for (group_id, name) in [(EDITORS_GROUP_ID, "Editors"), (EMPTY_GROUP_ID, "Empty")] {
+        team_server
+            .change(
+                "INSERT INTO user_groups (id, team_id, name, default_level, is_everyone) \
+                 VALUES (?, ?, ?, 'edit', FALSE)",
+                &[group_id, &team_server.team_id, name],
+            )
+            .await;
+    }
+    team_server
+        .change(
+            "INSERT INTO user_group_members (group_id, user_id) VALUES (?, ?)",
+            &[EDITORS_GROUP_ID, COLLEAGUE_USER_ID],
+        )
+        .await;
     team_server
 }
 
@@ -56,8 +89,14 @@ async fn member_sends(team_server: &TeamServer, rule: &TeamRouteRule, team_id: &
     } else {
         COLLEAGUE_USER_ID
     };
+    let group_id = if rule.method == Method::PUT {
+        EMPTY_GROUP_ID
+    } else {
+        EDITORS_GROUP_ID
+    };
     let path = format!("/api{TEAM_PATH}{}", rule.path)
         .replace("{team_id}", team_id)
+        .replace("{group_id}", group_id)
         .replace("{user_id}", concerned_user_id);
     assert!(!path.contains('{'), "fill in every id of {path}");
     let (body, _) = example_request(rule);

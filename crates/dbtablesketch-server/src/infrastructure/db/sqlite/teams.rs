@@ -20,6 +20,24 @@ impl SqliteDatabase {
         self.writer.begin().await.map_err(AppError::internal)
     }
 
+    /// Starts a write on a team for a person who needs a role in it, refused as
+    /// [`RoleCheck::judge`] does, and answers the role they have.
+    pub(super) async fn begin_checked_team_write(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+    ) -> Result<(Transaction<'static, Sqlite>, TeamRole), AppError> {
+        let mut transaction = self.begin_team_write().await?;
+        let role = sqlx::query_scalar::<_, String>(team_sql::SELECT_ROLE)
+            .bind(team_id)
+            .bind(role_check.user_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let role = role_check.judge(role.as_deref().map(stored_role).transpose()?)?;
+        Ok((transaction, role))
+    }
+
     /// Starts a change of a member, refused as [`MemberChangeCheck::judge`] does.
     async fn begin_member_change(
         &self,
@@ -109,14 +127,7 @@ impl TeamRepository for SqliteDatabase {
         team_id: &str,
         name: &str,
     ) -> Result<TeamRole, AppError> {
-        let mut transaction = self.begin_team_write().await?;
-        let role = sqlx::query_scalar::<_, String>(team_sql::SELECT_ROLE)
-            .bind(team_id)
-            .bind(role_check.user_id)
-            .fetch_optional(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        let role = role_check.judge(role.as_deref().map(stored_role).transpose()?)?;
+        let (mut transaction, role) = self.begin_checked_team_write(role_check, team_id).await?;
         sqlx::query(team_sql::UPDATE_TEAM_NAME)
             .bind(name)
             .bind(team_id)

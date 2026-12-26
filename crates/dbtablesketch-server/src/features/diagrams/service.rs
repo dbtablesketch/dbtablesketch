@@ -110,7 +110,8 @@ impl DiagramService {
             .diagrams
             .create(NewDiagram {
                 id: checked_document.id.clone(),
-                owner_user_id: owner.id.clone(),
+                creator_user_id: owner.id.clone(),
+                team_id: None,
                 document: checked_document.text,
                 list_fields: checked_document.list_fields,
                 created_at: self.clock.now(),

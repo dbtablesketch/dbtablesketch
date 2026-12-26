@@ -61,7 +61,8 @@ async fn database_with_diagrams(test_name: &str) -> TestDatabase {
             .diagrams
             .create(NewDiagram {
                 id: diagram_id.to_owned(),
-                owner_user_id: OWNER_USER_ID.to_owned(),
+                creator_user_id: OWNER_USER_ID.to_owned(),
+                team_id: None,
                 document: document_text(1),
                 list_fields: list_fields(),
                 created_at: fixed_now(),

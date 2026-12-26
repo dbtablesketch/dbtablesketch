@@ -90,7 +90,8 @@ fn new_diagram(
 ) -> NewDiagram {
     NewDiagram {
         id: diagram_id.to_owned(),
-        owner_user_id: owner_user_id.to_owned(),
+        creator_user_id: owner_user_id.to_owned(),
+        team_id: None,
         document: document_text(diagram_id, name),
         list_fields: list_fields(name, 1),
         created_at,

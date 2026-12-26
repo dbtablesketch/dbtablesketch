@@ -32,7 +32,7 @@ impl FromRef<AppState> for TeamService {
 impl TeamService {
     /// Makes a team the user owns, with its group Everyone (TM-01.1).
     pub async fn create(&self, user: &User, name: &str) -> Result<Team, AppError> {
-        let name = checked_team_name(name)?;
+        let name = checked_name(name)?;
         let now = self.clock.now();
         let team = Team {
             id: uuid_v7_at(now),
@@ -68,7 +68,7 @@ impl TeamService {
     /// Gives the team another name, under the rule of [`TeamService::create`]. The name is checked
     /// before the storage is asked.
     pub async fn rename(&self, user: &User, team_id: &str, name: &str) -> Result<Team, AppError> {
-        let name = checked_team_name(name)?;
+        let name = checked_name(name)?;
         let role = self
             .teams
             .rename(RoleCheck::new(&user.id, TeamRole::Admin), team_id, &name)
@@ -125,8 +125,8 @@ impl TeamService {
     }
 }
 
-/// The name trimmed when it has 1 to 100 characters, as a person's name; otherwise `invalid_fields`.
-fn checked_team_name(name: &str) -> Result<String, AppError> {
+/// The name of a team or of a user group, trimmed when it has 1 to 100 characters, as a person's name; otherwise `invalid_fields`.
+pub(super) fn checked_name(name: &str) -> Result<String, AppError> {
     match name_field_error(name) {
         Some(field_error) => Err(AppError::InvalidFields(vec![field_error])),
         None => Ok(name.trim().to_owned()),

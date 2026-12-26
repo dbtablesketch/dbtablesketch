@@ -45,6 +45,15 @@
 //! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3).
 //! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
 //!   (TM-02.4).
+//! - `invalid_level` (422): a level on a diagram, or a group's default level, is none of `view`,
+//!   `comment`, `edit` and `admin` (TM-04.1, TM-05.4).
+//! - `not_in_team` (422): a grant on a diagram, or a place in a user group, for somebody who is not
+//!   in the team, whether or not they have an account, or for a group of another team (TM-04.2,
+//!   TM-05.3).
+//! - `group_name_taken` (409): the team has a user group with this name, compared without case
+//!   (TM-05.2).
+//! - `built_in_group` (409): the group Everyone is renamed, deleted or given other members
+//!   (TM-05.1).
 //! - `body_too_large` (413): the body is larger than the endpoint takes.
 //! - `diagram_too_large` (413): a diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`
 //!   (SV-05.8).
@@ -196,6 +205,20 @@ pub enum AppError {
     /// A change that would leave a team without an owner: 409, code `last_owner` (TM-02.4).
     #[error("last owner")]
     LastOwner,
+    /// A level that is none of the four: 422, code `invalid_level` (TM-04.1, TM-05.4).
+    #[error("invalid level")]
+    InvalidLevel,
+    /// A grant or a place in a user group for a person or a group that is not in the team: 422, code
+    /// `not_in_team`, the same whether or not they exist (TM-04.2, TM-05.3).
+    #[error("not in the team")]
+    NotInTeam,
+    /// Another user group of the team has this name: 409, code `group_name_taken` (TM-05.2).
+    #[error("group name taken")]
+    GroupNameTaken,
+    /// The group Everyone keeps its name and its members and stays: 409, code `built_in_group`
+    /// (TM-05.1).
+    #[error("built-in group")]
+    BuiltInGroup,
     /// The body is larger than the endpoint takes: 413, code `body_too_large`.
     #[error("body too large")]
     BodyTooLarge,
@@ -282,6 +305,10 @@ impl AppError {
             Self::DiagramPrivate => "diagram_private",
             Self::InvalidRole => "invalid_role",
             Self::LastOwner => "last_owner",
+            Self::InvalidLevel => "invalid_level",
+            Self::NotInTeam => "not_in_team",
+            Self::GroupNameTaken => "group_name_taken",
+            Self::BuiltInGroup => "built_in_group",
             Self::BodyTooLarge => "body_too_large",
             Self::DiagramTooLarge => "diagram_too_large",
             Self::UnsupportedMediaType { .. } => "unsupported_media_type",
@@ -308,6 +335,8 @@ impl AppError {
             | Self::InvalidVersion(_)
             | Self::InvalidVisibility
             | Self::InvalidRole
+            | Self::InvalidLevel
+            | Self::NotInTeam
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. }
@@ -320,6 +349,8 @@ impl AppError {
             | Self::AlreadySetUp
             | Self::LastAdmin
             | Self::LastOwner
+            | Self::GroupNameTaken
+            | Self::BuiltInGroup
             | Self::DiagramExists
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
@@ -365,6 +396,12 @@ impl AppError {
             Self::DiagramPrivate => "Make the diagram public to share it.",
             Self::InvalidRole => "A role in a team is owner, admin or member.",
             Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
+            Self::InvalidLevel => "A level is view, comment, edit or admin.",
+            Self::NotInTeam => "Only the team's own members and groups can be chosen.",
+            Self::GroupNameTaken => "The team has a group with this name already.",
+            Self::BuiltInGroup => {
+                "Everyone always holds the whole team: only its default level can be changed."
+            }
             Self::BodyTooLarge => "The request body is too large.",
             Self::DiagramTooLarge => "This diagram is larger than this server takes.",
             Self::UnsupportedMediaType { message } => message,

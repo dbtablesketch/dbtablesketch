@@ -43,6 +43,8 @@ macro_rules! diagram_levels_sql {
     };
 }
 
+mod grant_sql;
+mod group_sql;
 mod postgres;
 mod sqlite;
 mod team_sql;
@@ -63,6 +65,7 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::config::Settings;
 use crate::error::AppError;
+use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
@@ -75,6 +78,7 @@ use crate::features::sharing::repository::{
 };
 use crate::features::sharing::share_id::ShareId;
 use crate::features::snapshots::repository::SnapshotRepository;
+use crate::features::teams::groups::repository::UserGroupRepository;
 use crate::features::teams::repository::TeamRepository;
 use crate::features::versions::repository::{StoredVersion, VersionListEntry, VersionRepository};
 
@@ -93,8 +97,12 @@ pub struct AppDatabase {
     pub sessions: Arc<dyn SessionRepository>,
     /// Where a person's level on a diagram is read.
     pub access: Arc<dyn AccessRepository>,
+    /// Where grants on diagrams are stored.
+    pub grants: Arc<dyn GrantRepository>,
     /// Where teams and their members are stored.
     pub teams: Arc<dyn TeamRepository>,
+    /// Where the teams' user groups are stored.
+    pub user_groups: Arc<dyn UserGroupRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored.
@@ -134,7 +142,9 @@ impl From<SqliteDatabase> for AppDatabase {
             users: ports.clone(),
             sessions: ports.clone(),
             access: ports.clone(),
+            grants: ports.clone(),
             teams: ports.clone(),
+            user_groups: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -154,7 +164,9 @@ impl From<PostgresDatabase> for AppDatabase {
             users: ports.clone(),
             sessions: ports.clone(),
             access: ports.clone(),
+            grants: ports.clone(),
             teams: ports.clone(),
+            user_groups: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),

@@ -36,6 +36,7 @@ export const databaseTestFiles = [
   "database_choice",
   "diagram_api",
   "diagram_favorites",
+  "diagram_grants",
   "diagram_levels",
   "diagram_list",
   "diagram_repository",
@@ -63,6 +64,7 @@ export const databaseTestFiles = [
   "teams_migration",
   "update_check_api",
   "update_check_daily",
+  "user_groups",
   "version_api",
   "version_repository",
 ];

@@ -1,6 +1,8 @@
 //! The PostgreSQL app database: its connections, its migrations and the ports it implements, with
 //! the SQLite adapter's behavior value for value (decision D3 of the server-postgres plan).
 
+mod grants;
+mod groups;
 mod teams;
 
 use std::str::FromStr;
@@ -15,9 +17,9 @@ use time::OffsetDateTime;
 
 use super::{
     DatabaseError, DiagramListRow, PostgresUrl, SharedVersionListRow, SharedVersionRow,
-    StoredVersionRow, VersionListRow, diagram_access, highest_level, is_unique_violation,
-    migration_error, read_time, redacted_database_address, shared_version,
-    shared_version_list_entries, sort_newest_first, stored_time, stored_version,
+    StoredVersionRow, VersionListRow, diagram_access, grant_sql, highest_level,
+    is_unique_violation, migration_error, read_time, redacted_database_address, shared_version,
+    shared_version_list_entries, sort_newest_first, stored_time, stored_version, team_sql,
     version_list_entries,
 };
 use crate::error::AppError;
@@ -42,6 +44,7 @@ use crate::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository, StoredSnapshot,
 };
 use crate::features::snapshots::snapshot_id::SnapshotId;
+use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
@@ -75,30 +78,66 @@ impl PostgresDatabase {
     }
 
     /// Starts a write on a diagram for a person who needs a level on it, refused as
-    /// [`LevelCheck::judge`] does. First the diagram's row is locked, so writes on one diagram run
-    /// one after the other and never wait for each other in a circle. Then every row that gives
-    /// the person a level is read with a shared lock: a request that takes one away either came
-    /// first, and this finds it gone, or waits until this write is done.
+    /// [`check_level_for_write`] does.
     async fn begin_checked_write(
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
     ) -> Result<Transaction<'static, Postgres>, AppError> {
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        sqlx::query("SELECT id FROM diagrams WHERE id = $1 FOR UPDATE")
-            .bind(diagram_id)
+        check_level_for_write(&mut transaction, level_check, diagram_id).await?;
+        Ok(transaction)
+    }
+
+    /// Starts making a diagram in a team, refused as [`RoleCheck::judge`] does (row B2). The team is
+    /// locked with a shared lock, so nobody is removed from it and no default level changes until
+    /// the diagram has its grants.
+    async fn begin_diagram_in_team(
+        &self,
+        creator_user_id: &str,
+        team_id: &str,
+    ) -> Result<Transaction<'static, Postgres>, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        sqlx::query("SELECT id FROM teams WHERE id = $1 FOR SHARE")
+            .bind(team_id)
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(" FOR SHARE"))
-            .bind(diagram_id)
-            .bind(level_check.user_id)
-            .fetch_all(&mut *transaction)
+        let role = sqlx::query_scalar::<_, String>(team_sql::SELECT_ROLE)
+            .bind(team_id)
+            .bind(creator_user_id)
+            .fetch_optional(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        level_check.judge(highest_level(levels)?)?;
+        RoleCheck::new(creator_user_id, TeamRole::Member)
+            .judge(role.as_deref().map(team_sql::stored_role).transpose()?)?;
         Ok(transaction)
     }
+}
+
+/// Asks for a level on a diagram inside a write's transaction, refused as [`LevelCheck::judge`]
+/// does. First the diagram's row is locked, so writes on one diagram run one after the other and
+/// never wait for each other in a circle. Then every row that gives the person a level is read with
+/// a shared lock: a request that takes one away either came first, and this finds it gone, or waits
+/// until this write is done.
+async fn check_level_for_write(
+    transaction: &mut Transaction<'static, Postgres>,
+    level_check: LevelCheck<'_>,
+    diagram_id: &str,
+) -> Result<(), AppError> {
+    sqlx::query("SELECT id FROM diagrams WHERE id = $1 FOR UPDATE")
+        .bind(diagram_id)
+        .execute(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(" FOR SHARE"))
+        .bind(diagram_id)
+        .bind(level_check.user_id)
+        .fetch_all(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    level_check.judge(highest_level(levels)?)?;
+    Ok(())
 }
 
 /// Connects to the PostgreSQL database at `postgres_url`, trying again every second until
@@ -522,27 +561,53 @@ impl DiagramRepository for PostgresDatabase {
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError> {
         let created_at = stored_time(new_diagram.created_at)?;
         let list_fields = &new_diagram.list_fields;
+        let creator_user_id = new_diagram.creator_user_id.as_str();
+        let team_id = new_diagram.team_id.as_deref();
+        let owner_user_id = match team_id {
+            Some(_) => None,
+            None => Some(creator_user_id),
+        };
+        let mut transaction = match team_id {
+            Some(team_id) => self.begin_diagram_in_team(creator_user_id, team_id).await?,
+            None => self.pool.begin().await.map_err(AppError::internal)?,
+        };
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
-            "INSERT INTO diagrams (id, owner_user_id, creator_user_id, revision, document, name, \
-             description, dialect, table_count, created_at, updated_at) \
-             VALUES ($1, $2, $2, 1, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO diagrams (id, owner_user_id, team_id, creator_user_id, revision, \
+             document, name, description, dialect, table_count, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $10, $10) \
+             ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
-        .bind(&new_diagram.owner_user_id)
+        .bind(owner_user_id)
+        .bind(team_id)
+        .bind(creator_user_id)
         .bind(&new_diagram.document)
         .bind(&list_fields.name)
         .bind(&list_fields.description)
         .bind(&list_fields.dialect)
         .bind(list_fields.table_count)
         .bind(&created_at)
-        .bind(&created_at)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
         if inserted.rows_affected() == 0 {
             return Ok(CreateOutcome::AlreadyExists);
         }
+        if let Some(team_id) = team_id {
+            for (statement, second_value) in [
+                (grant_sql::INSERT_DEFAULT_GRANTS, team_id),
+                (grant_sql::INSERT_CREATOR_GRANT, creator_user_id),
+            ] {
+                sqlx::query(statement)
+                    .bind(&new_diagram.id)
+                    .bind(second_value)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            }
+        }
+        transaction.commit().await.map_err(AppError::internal)?;
         Ok(CreateOutcome::Created {
             revision: 1,
             updated_at: new_diagram.created_at,

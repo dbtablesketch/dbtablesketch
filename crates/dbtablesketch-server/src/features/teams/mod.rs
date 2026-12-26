@@ -2,6 +2,7 @@
 //! teams").
 
 pub mod dto;
+pub mod groups;
 pub mod handlers;
 pub mod repository;
 pub mod role;

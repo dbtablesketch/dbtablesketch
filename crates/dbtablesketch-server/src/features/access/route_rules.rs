@@ -21,7 +21,7 @@ pub enum RightsRow {
     Discuss,
     /// A3: change it, tag versions and delete one's own.
     Change,
-    /// A4: decide who can open it, delete another person's version, and delete the diagram.
+    /// A4: decide who has access and who can open it, delete another person's version, and delete the diagram.
     Administer,
 }
 
@@ -66,6 +66,26 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(Method::PUT, "/visibility", RightsRow::Administer),
     rule(Method::POST, "/share-link", RightsRow::Administer),
     rule(Method::PUT, "/share-image", RightsRow::Change),
+    rule(
+        Method::PUT,
+        "/access/users/{user_id}",
+        RightsRow::Administer,
+    ),
+    rule(
+        Method::DELETE,
+        "/access/users/{user_id}",
+        RightsRow::Administer,
+    ),
+    rule(
+        Method::PUT,
+        "/access/groups/{group_id}",
+        RightsRow::Administer,
+    ),
+    rule(
+        Method::DELETE,
+        "/access/groups/{group_id}",
+        RightsRow::Administer,
+    ),
 ];
 
 /// Builds a feature's routes below one diagram, each only when the table has a line for it.

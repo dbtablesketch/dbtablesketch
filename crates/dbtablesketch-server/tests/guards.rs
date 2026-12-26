@@ -41,7 +41,7 @@ const SEC_FETCH_SITE: &str = "sec-fetch-site";
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-const SIGNED_IN_API_ROUTES: [(&str, &str); 14] = [
+const SIGNED_IN_API_ROUTES: [(&str, &str); 24] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
     ("POST", "/api/diagrams/some-diagram/versions"),
@@ -56,6 +56,28 @@ const SIGNED_IN_API_ROUTES: [(&str, &str); 14] = [
     ("DELETE", "/api/teams/some-team/members/me"),
     ("PATCH", "/api/teams/some-team/members/some-user"),
     ("DELETE", "/api/teams/some-team/members/some-user"),
+    ("GET", "/api/teams/some-team/groups"),
+    ("POST", "/api/teams/some-team/groups"),
+    ("PATCH", "/api/teams/some-team/groups/some-group"),
+    ("DELETE", "/api/teams/some-team/groups/some-group"),
+    (
+        "PUT",
+        "/api/teams/some-team/groups/some-group/members/some-user",
+    ),
+    (
+        "DELETE",
+        "/api/teams/some-team/groups/some-group/members/some-user",
+    ),
+    ("PUT", "/api/diagrams/some-diagram/access/users/some-user"),
+    (
+        "DELETE",
+        "/api/diagrams/some-diagram/access/users/some-user",
+    ),
+    ("PUT", "/api/diagrams/some-diagram/access/groups/some-group"),
+    (
+        "DELETE",
+        "/api/diagrams/some-diagram/access/groups/some-group",
+    ),
 ];
 
 /// A server over a fresh app database, with a fixed clock, the counting hasher, and the public URL

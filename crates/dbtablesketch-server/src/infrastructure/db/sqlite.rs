@@ -1,5 +1,7 @@
 //! The SQLite app database: the file, its connections, the migrations and the ports it implements.
 
+mod grants;
+mod groups;
 mod teams;
 
 use std::path::{Path, PathBuf};
@@ -13,9 +15,9 @@ use time::OffsetDateTime;
 
 use super::{
     DatabaseError, DiagramListRow, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
-    VersionListRow, diagram_access, highest_level, is_unique_violation, migration_error, read_time,
-    shared_version, shared_version_list_entries, sort_newest_first, stored_time, stored_version,
-    version_list_entries,
+    VersionListRow, diagram_access, grant_sql, highest_level, is_unique_violation, migration_error,
+    read_time, shared_version, shared_version_list_entries, sort_newest_first, stored_time,
+    stored_version, version_list_entries,
 };
 use crate::config::Settings;
 use crate::error::AppError;
@@ -40,6 +42,7 @@ use crate::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository, StoredSnapshot,
 };
 use crate::features::snapshots::snapshot_id::SnapshotId;
+use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
@@ -551,28 +554,56 @@ impl DiagramRepository for SqliteDatabase {
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError> {
         let created_at = stored_time(new_diagram.created_at)?;
         let list_fields = &new_diagram.list_fields;
+        let creator_user_id = new_diagram.creator_user_id.as_str();
+        let team_id = new_diagram.team_id.as_deref();
+        let owner_user_id = match team_id {
+            Some(_) => None,
+            None => Some(creator_user_id),
+        };
+        let mut transaction = match team_id {
+            Some(team_id) => {
+                let role_check = RoleCheck::new(creator_user_id, TeamRole::Member);
+                self.begin_checked_team_write(role_check, team_id).await?.0
+            }
+            None => self.writer.begin().await.map_err(AppError::internal)?,
+        };
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
-            "INSERT INTO diagrams (id, owner_user_id, creator_user_id, revision, document, name, \
-             description, dialect, table_count, created_at, updated_at) \
-             VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO diagrams (id, owner_user_id, team_id, creator_user_id, revision, \
+             document, name, description, dialect, table_count, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $10, $10) \
+             ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
-        .bind(&new_diagram.owner_user_id)
-        .bind(&new_diagram.owner_user_id)
+        .bind(owner_user_id)
+        .bind(team_id)
+        .bind(creator_user_id)
         .bind(&new_diagram.document)
         .bind(&list_fields.name)
         .bind(&list_fields.description)
         .bind(&list_fields.dialect)
         .bind(list_fields.table_count)
         .bind(&created_at)
-        .bind(&created_at)
-        .execute(&self.writer)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
         if inserted.rows_affected() == 0 {
             return Ok(CreateOutcome::AlreadyExists);
         }
+        if let Some(team_id) = team_id {
+            for (statement, second_value) in [
+                (grant_sql::INSERT_DEFAULT_GRANTS, team_id),
+                (grant_sql::INSERT_CREATOR_GRANT, creator_user_id),
+            ] {
+                sqlx::query(statement)
+                    .bind(&new_diagram.id)
+                    .bind(second_value)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            }
+        }
+        transaction.commit().await.map_err(AppError::internal)?;
         Ok(CreateOutcome::Created {
             revision: 1,
             updated_at: new_diagram.created_at,

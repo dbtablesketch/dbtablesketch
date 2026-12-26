@@ -25,8 +25,10 @@ pub struct DiagramListFields {
 pub struct NewDiagram {
     /// The document's `id`, a UUID v7 the editor made; the key across every user.
     pub id: String,
-    /// The user the diagram belongs to.
-    pub owner_user_id: String,
+    /// The user who makes the diagram, and whom it belongs to outside a team.
+    pub creator_user_id: String,
+    /// The team the diagram is made in, `None` for the creator's own diagrams.
+    pub team_id: Option<String>,
     /// The document as text, exactly as the editor sent it.
     pub document: String,
     /// The fields the list shows, read from the document.
@@ -139,7 +141,9 @@ pub enum ThumbnailOutcome {
 #[async_trait]
 pub trait DiagramRepository: Send + Sync {
     /// Stores a new diagram at revision 1, or answers `AlreadyExists` when its id is taken by any
-    /// user's diagram (decision D2).
+    /// user's diagram (decision D2). In a team it also stores, in the same transaction, what each
+    /// user group gets by default (TM-05.4) and admin for the creator (TM-02.5); a creator who is not
+    /// in the team is refused as [`crate::features::teams::role::RoleCheck::judge`] does.
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError>;
 
     /// The diagram with this id and its document.

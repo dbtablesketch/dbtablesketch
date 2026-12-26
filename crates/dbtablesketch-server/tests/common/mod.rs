@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use dbtablesketch_server::assets::EmbeddedFolder;
 use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::grants::repository::{GrantRepository, Grantee};
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::access::repository::AccessRepository;
 use dbtablesketch_server::features::accounts::repository::{
@@ -50,6 +51,10 @@ use dbtablesketch_server::features::snapshots::repository::{
 };
 use dbtablesketch_server::features::snapshots::snapshot_id::SnapshotId;
 use dbtablesketch_server::features::snapshots::snapshot_limit::SnapshotLimiter;
+use dbtablesketch_server::features::teams::groups::repository::{
+    UserGroupRepository, UserGroupWithMembers,
+};
+use dbtablesketch_server::features::teams::groups::user_group::{GroupChange, UserGroup};
 use dbtablesketch_server::features::teams::repository::{
     NewTeam, Team, TeamMember, TeamRepository,
 };
@@ -550,6 +555,89 @@ impl AccessRepository for NoAccessRepository {
     }
 }
 
+/// A grant store that keeps nothing, for the router tests over fakes: every diagram is missing.
+pub struct NoGrantRepository;
+
+#[async_trait]
+impl GrantRepository for NoGrantRepository {
+    async fn set_grant(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _grantee: Grantee<'_>,
+        _level: AccessLevel,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn remove_grant(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _grantee: Grantee<'_>,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+}
+
+/// A user group store that keeps nothing, for the router tests over fakes: every team is missing.
+pub struct NoUserGroupRepository;
+
+#[async_trait]
+impl UserGroupRepository for NoUserGroupRepository {
+    async fn list_groups(&self, _team_id: &str) -> Result<Vec<UserGroupWithMembers>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn create_group(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _new_group: &UserGroup,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn change_group(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+        _change: GroupChange,
+    ) -> Result<UserGroup, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn delete_group(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn add_group_member(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+        _member_user_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn remove_group_member(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+        _member_user_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -771,7 +859,9 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),
         access: Arc::new(NoAccessRepository),
+        grants: Arc::new(NoGrantRepository),
         teams: Arc::new(NoTeamRepository),
+        user_groups: Arc::new(NoUserGroupRepository),
         diagrams: Arc::new(NoDiagramRepository),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),

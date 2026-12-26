@@ -23,7 +23,7 @@ const MEMBER_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000002";
 /// A diagram id nobody has.
 const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
 
-/// The library of the server's owner with something for every route to find: a thumbnail, the
+/// The library of the server's owner, in a team, with something for every route to find: a thumbnail, the
 /// member's star, a version of the owner's and one of the member's.
 struct RouteServer {
     server: SharingServer,
@@ -103,6 +103,16 @@ fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             ExampleRequest::with_body("image/png", fake_png(64, 1), StatusCode::NO_CONTENT)
                 .with_query("?revision=1")
         }
+        ("PUT", "/access/users/{user_id}" | "/access/groups/{group_id}") => {
+            ExampleRequest::with_body(
+                "application/json",
+                json!({ "level": "comment" }).to_string(),
+                StatusCode::OK,
+            )
+        }
+        ("DELETE", "/access/users/{user_id}" | "/access/groups/{group_id}") => {
+            ExampleRequest::without_body(StatusCode::NO_CONTENT)
+        }
         (method, path) => panic!("add a request for {method} {DIAGRAM_PATH}{path} to this test"),
     }
 }
@@ -146,7 +156,33 @@ impl RouteServer {
             .send(thumbnail_rule, LIBRARY_ID, &route_server.server.owner_token)
             .await;
         assert_eq!(uploaded.status, StatusCode::NO_CONTENT);
+        route_server.move_into_a_team().await;
         route_server
+    }
+
+    /// Puts the library into a team of its owner, with a colleague and a user group that both can
+    /// view it. The member who sends the requests is not in the team.
+    async fn move_into_a_team(&self) {
+        let database = &self.server.database;
+        for sql in [
+            "INSERT INTO teams (id, name) VALUES ('team', 'Shop')",
+            "INSERT INTO team_members (team_id, user_id, role) \
+             SELECT 'team', owner_user_id, 'owner' FROM diagrams",
+            "UPDATE diagrams SET team_id = 'team', owner_user_id = NULL",
+            "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) \
+             VALUES ('colleague', 'Mary Shaw', 'mary@example.com', 'unused', 'member', \
+             '2026-12-13T09:30:00Z', '2026-12-13T09:30:00Z')",
+            "INSERT INTO team_members (team_id, user_id, role) \
+             VALUES ('team', 'colleague', 'member')",
+            "INSERT INTO user_groups (id, team_id, name, is_everyone) \
+             VALUES ('readers', 'team', 'Readers', FALSE)",
+            "INSERT INTO diagram_user_grants (diagram_id, user_id, level) \
+             SELECT id, 'colleague', 'view' FROM diagrams",
+            "INSERT INTO diagram_group_grants (diagram_id, group_id, level) \
+             SELECT id, 'readers', 'view' FROM diagrams",
+        ] {
+            database.execute(sql, &[]).await;
+        }
     }
 
     /// Gives the member this level by a direct grant.
@@ -171,7 +207,9 @@ impl RouteServer {
         };
         let path = format!("/api{DIAGRAM_PATH}{}{}", rule.path, example.query)
             .replace("{diagram_id}", diagram_id)
-            .replace("{version_id}", version_id);
+            .replace("{version_id}", version_id)
+            .replace("{user_id}", "colleague")
+            .replace("{group_id}", "readers");
         assert!(!path.contains('{'), "fill in every id of {path}");
         let mut request = Request::builder()
             .method(rule.method.clone())

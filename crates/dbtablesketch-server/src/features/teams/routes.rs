@@ -4,6 +4,9 @@ use axum::Router;
 use axum::http::Method;
 use axum::routing::get;
 
+use super::groups::handlers::{
+    add_group_member, change_group, create_group, delete_group, list_groups, remove_group_member,
+};
 use super::handlers::{
     change_role, create_team, leave_team, list_members, list_teams, read_team, remove_member,
     rename_team,
@@ -20,6 +23,20 @@ pub fn team_routes() -> Router<AppState> {
         .route(Method::DELETE, "/members/me", leave_team)
         .route(Method::PATCH, "/members/{user_id}", change_role)
         .route(Method::DELETE, "/members/{user_id}", remove_member)
+        .route(Method::GET, "/groups", list_groups)
+        .route(Method::POST, "/groups", create_group)
+        .route(Method::PATCH, "/groups/{group_id}", change_group)
+        .route(Method::DELETE, "/groups/{group_id}", delete_group)
+        .route(
+            Method::PUT,
+            "/groups/{group_id}/members/{user_id}",
+            add_group_member,
+        )
+        .route(
+            Method::DELETE,
+            "/groups/{group_id}/members/{user_id}",
+            remove_group_member,
+        )
         .into_router();
     Router::new()
         .route("/teams", get(list_teams).post(create_team))

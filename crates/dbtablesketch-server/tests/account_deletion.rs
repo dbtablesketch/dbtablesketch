@@ -136,7 +136,8 @@ async fn database_with_two_accounts(test_name: &str) -> TestDatabase {
 fn new_diagram(owner_user_id: &str, diagram_id: &str) -> NewDiagram {
     NewDiagram {
         id: diagram_id.to_owned(),
-        owner_user_id: owner_user_id.to_owned(),
+        creator_user_id: owner_user_id.to_owned(),
+        team_id: None,
         document: format!(
             "{{\"format_version\":1,\"id\":\"{diagram_id}\",\"name\":\"Online shop\",\"tables\":[]}}"
         ),

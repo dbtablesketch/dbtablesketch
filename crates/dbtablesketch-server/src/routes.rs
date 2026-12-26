@@ -13,6 +13,7 @@ use axum::routing::get;
 
 use crate::assets::{AppFile, INDEX_FILE, cache_control_for, content_type_for};
 use crate::error::AppError;
+use crate::features::access::grants::routes::grant_routes;
 use crate::features::accounts::account_routes;
 use crate::features::auth::auth_routes;
 use crate::features::auth::current_user::{CurrentUser, send_renewed_session_cookie};
@@ -120,6 +121,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(diagram_routes(state.max_diagram_bytes))
         .merge(version_routes())
         .merge(sharing_routes())
+        .merge(grant_routes())
         .merge(team_routes())
         .merge(snapshot_routes(state.max_diagram_bytes))
         .merge(instance_routes())

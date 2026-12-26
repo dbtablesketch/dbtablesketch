@@ -13,11 +13,11 @@ pub const TEAM_PATH: &str = "/teams/{team_id}";
 /// lowest role that may.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TeamRightsRow {
-    /// B1: see the team and its members.
+    /// B1: see the team, its members and its user groups.
     See,
     /// B3: leave the team.
     Leave,
-    /// B5: rename the team, and change or remove members who are no owners.
+    /// B5: rename the team, change or remove members who are no owners, and run its user groups.
     Manage,
     /// B6: make or unmake an owner, and remove one.
     ManageOwners,
@@ -59,6 +59,20 @@ pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
         Method::DELETE,
         "/members/{user_id}",
         TeamRightsRow::ManageOwners,
+    ),
+    rule(Method::GET, "/groups", TeamRightsRow::See),
+    rule(Method::POST, "/groups", TeamRightsRow::Manage),
+    rule(Method::PATCH, "/groups/{group_id}", TeamRightsRow::Manage),
+    rule(Method::DELETE, "/groups/{group_id}", TeamRightsRow::Manage),
+    rule(
+        Method::PUT,
+        "/groups/{group_id}/members/{user_id}",
+        TeamRightsRow::Manage,
+    ),
+    rule(
+        Method::DELETE,
+        "/groups/{group_id}/members/{user_id}",
+        TeamRightsRow::Manage,
     ),
 ];
 

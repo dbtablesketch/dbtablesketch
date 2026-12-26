@@ -1,6 +1,8 @@
 //! A server with a team, for the team tests: its owner, who is the owner of the sharing server, and
 //! another signed-in user, whose role in the team each test decides.
 
+use std::time::Duration;
+
 use axum::http::{Method, StatusCode};
 use serde_json::json;
 
@@ -115,6 +117,84 @@ impl TeamServer {
         .await;
     }
 
+    /// Makes a user group through the API as the owner, with this default level or none, and answers
+    /// its id.
+    pub async fn create_group(&self, name: &str, default_level: Option<&str>) -> String {
+        let body = json!({ "name": name, "default_level": default_level }).to_string();
+        let created = self
+            .owner_sends(Method::POST, &self.team_path("/groups"), Some(&body))
+            .await;
+        assert_eq!(created.status, StatusCode::CREATED, "{name}");
+        created.json()["id"]
+            .as_str()
+            .expect("a group has an id")
+            .to_owned()
+    }
+
+    /// Puts a person into a group through the API as the owner.
+    pub async fn join_group(&self, group_id: &str, user_id: &str) {
+        let answer = self
+            .owner_sends(
+                Method::PUT,
+                &self.team_path(&format!("/groups/{group_id}/members/{user_id}")),
+                None,
+            )
+            .await;
+        assert_eq!(answer.status, StatusCode::NO_CONTENT);
+    }
+
+    /// Gives a person (`users/{id}`) or a group (`groups/{id}`) this level on the library through
+    /// the API as the owner.
+    pub async fn owner_grants(&self, grantee_path: &str, level: &str) -> Answer {
+        self.owner_sends(
+            Method::PUT,
+            &grant_path(grantee_path),
+            Some(&level_body(level)),
+        )
+        .await
+    }
+
+    /// Sends a removal of the member and a request of the owner that gives them something while
+    /// another transaction holds the team, so both have started before either can go on. The
+    /// removal starts a moment earlier when `is_removal_first`, otherwise the other one does. Answers the statuses of the removal and of the other
+    /// request.
+    pub async fn remove_member_during(
+        &self,
+        is_removal_first: bool,
+        path: &str,
+        body: Option<&str>,
+    ) -> [StatusCode; 2] {
+        let holding = self
+            .server
+            .database
+            .execute_uncommitted(
+                "UPDATE teams SET name = name WHERE id = ?",
+                &[&self.team_id],
+            )
+            .await;
+        let head_start = Duration::from_millis(100);
+        let (removal_delay, giving_delay) = if is_removal_first {
+            (Duration::ZERO, head_start)
+        } else {
+            (head_start, Duration::ZERO)
+        };
+        let removal_path = self.team_path(&format!("/members/{MEMBER_USER_ID}"));
+        let removal = async {
+            tokio::time::sleep(removal_delay).await;
+            self.owner_sends(Method::DELETE, &removal_path, None).await
+        };
+        let giving = async {
+            tokio::time::sleep(giving_delay).await;
+            self.owner_sends(Method::PUT, path, body).await
+        };
+        let let_go_later = async {
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            holding.commit().await;
+        };
+        let (removed, given, ()) = tokio::join!(removal, giving, let_go_later);
+        [removed.status, given.status]
+    }
+
     /// The team's path with `rest` after it.
     pub fn team_path(&self, rest: &str) -> String {
         format!("/api/teams/{}{rest}", self.team_id)
@@ -142,6 +222,15 @@ impl TeamServer {
         let access = answer.json()["access"].clone();
         Some(access.as_str().expect("access is a level").to_owned())
     }
+}
+
+pub fn level_body(level: &str) -> String {
+    json!({ "level": level }).to_string()
+}
+
+/// The path of a grant on the library, for `users/{id}` or `groups/{id}`.
+pub fn grant_path(grantee_path: &str) -> String {
+    format!("{}/access/{grantee_path}", diagram_path())
 }
 
 pub fn role_body(role: &str) -> String {
