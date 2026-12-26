@@ -129,6 +129,10 @@ jobs:
         run: |
           cargo nextest run --locked --profile ci --no-tests=pass
           cargo test --doc --locked
+      # Printed, not judged: the time to delete 2,000 tables and take it back depends on the runner.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Undo speed of the native core (RT-05.7)
+        run: cargo run --release -p dbtablesketch-core --example undo_speed --locked
       # The conformance suite against the native Rust core, through its harness binary (CR-03.3).
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         name: Conformance suite against the native Rust core (CR-03.3)

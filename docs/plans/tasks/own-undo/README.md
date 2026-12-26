@@ -81,8 +81,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
+- Done: part 1, step 1 only: `crates/dbtablesketch-core/examples/undo_speed.rs` and its step in
+  the Ubuntu `rust` job, on the recorder as it was. Its numbers are in that job's log.
+- Left: the rest of part 1, then parts 2 to 5.
 - For part 1: start from this README and the part's Code section.
 - Decisions: D1 to D3.
 - Files: none yet.
