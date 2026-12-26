@@ -54,7 +54,8 @@ search.
 Ctrl+K (Cmd+K) opens the **Command palette**, which also finds actions. Type
 a few letters, choose with the arrow keys and press Enter: an action runs,
 and a table or column opens in the Tables list and moves to the middle of
-the view.
+the view. It also finds
+[your other diagrams](./saving.md#go-to-another-diagram) by name.
 
 ## Choose what tables show
 

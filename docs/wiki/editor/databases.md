@@ -27,6 +27,11 @@ diagram is converted, and one undo takes it back:
   MariaDB, a type with a name on PostgreSQL, and text with a check on SQL
   Server and SQLite.
 - **Unsigned** is lost where the database does not have it.
+- **Identity** on SQL Server and auto increment on the others become each
+  other. The other databases have no place for a
+  [seed and increment](./columns.md#identity-on-sql-server) other than 1, so
+  such a column is listed in the Issues panel. So is one that no longer counts
+  because the new database cannot count in its type, such as a `decimal`.
 - **Schemas** exist on PostgreSQL and SQL Server only. On the others they
   are hidden and left out of the SQL. The diagram keeps them, so they are
   back when you switch back.
