@@ -11,13 +11,13 @@ Format copied from our SendMock project.
 
 | | |
 | --- | --- |
-| **Stage** | Phase 2, milestone 0.3.0; the first beta is out since 2026-12-24 (planning complete 2026-11-29; Phase 0 done, reviewed against its plan 2026-12-10, #512) |
+| **Stage** | Phase 2, milestone 0.3.0; two betas are out, the latest of 2026-12-26 (planning complete 2026-11-29; Phase 0 done, reviewed against its plan 2026-12-10, #512) |
 | **Current phase** | Development resumed 2026-12-05 with the split-plan process (plan folders, a model per part, parts as GitHub sub-issues). Phase 0 merged (W1 to W10); Phase 1 canvas work under way: the real canvas matches the design preview slice by slice (latest: website tests, #501); work runs as small parts on one branch per task, each part a fresh session the adviser starts in an Orca tab (owner, 2026-12-03); the core handoff merged (#459: SQL on real databases, the import and export dialogs and image export on the real editor, crash recovery); saving merged (#480: Save as with This device, Browser or Download, linked folders and files, autosave, open choices, copy into a diagram); Help > About and newer files read-only merged (#489); offline after load and Pages deep links merged (#496: PG-10.1 and PG-10.2, so PG-10 has every criterion ticked); website tests merged (#501: WS-10.1 to WS-10.3, a Lighthouse budget on the landing page); `website live` green again (#505); Phase 0 reviewed against `12-phase-0.md` (#512: 83 promises, the doc's 22 out-of-date points fixed, 3 gaps filed as #513 to #515); D11 and D12 details decided 2026-12-10 (owner); the memory and performance panel merged (#523: PF-02.1 to PF-02.3); tables drawn as rectangles below 15% zoom on large diagrams merged (#529: PF-01.6, and a large diagram keeps its saved view); the acceptance check reads the Playwright, Rust and website test results merged (#536, review gap #514); the dialect criteria merged (#540: DB-04 to DB-08, a `?driver=` link, every built-in type found when typed); schema issues merged (#546: EX-12, the core's twelve issue codes tested, the Issues panel by table); hosted database dumps merged (#556: DB-03, Supabase, Neon, RDS and PlanetScale dumps import with their dialect); performance budgets merged (#557: PF-03, a 1 MB SQL import under 1 s and the bundle size checked in CI); locate and search merged (#570: CV-08, NV-07.1, reworded to the preview), the menu bar and left panel merged (#571: NV-05, NV-01.1, File > New diagram); notes export and tooltips merged (#572: SN-05, NV-06, a shared `InfoTooltip` on both pages), arrange and undo merged (#577: SE-10, SE-04, tests only); the light and dark theme merged (#581: TH-01, the warning and destructive colors the owner approved), keyboard layouts merged (#585: NV-09.2, shortcuts follow the printed character); the release workflows merged (#598: DR-04.1, DR-04.3, DR-04.4; Prepare release, Publish beta, Promote stable, Publish stable, dry runs checked); large diagram rendering merged (#591: PF-01.1, PF-01.2, PF-01.3, PF-01.5; the preview's Table names only card below 25%, the Issues panel windowed, line ends under 500 lines); keyboard and screen readers merged (#604: TH-04.1 to TH-04.5; Tab between tables with a pan, Enter opens the Tables list, F6 between regions, named tables, one live region for every change, axe on every screen and dialog in both themes); canvas pixel parity merged (#614: CV-19.3, CO-12.4, RL-08.2; the open table's Show comment fields and Show link details; CV-19.4 ticked in #625 with D7 taken, the index rows a recorded difference); a steady pan at 2,000 tables merged (#617, #623: PF-01.4 and PF-01.5 pass three runs in a row with no task over 50 ms, no budget raised); the design preview's extra warnings, fixes and link suggestion merged (#630 for #615: EX-12.4, EX-12.5, RL-01.3; three more core warnings, the Issues panel's one-click fixes, "Link to ...?" in the Tables list, a leaner issue badge); the landing page for the first beta merged (#636 for #280: WS-02.1 to WS-02.3; only what works today, no Self-host until the Docker image, the GitHub Pages guide removed from the docs and WS-05.2 unticked, owner 2026-12-12); a MariaDB diagram exports SQL again (#640 for #638, Q2 of the landing page plan); what is left for 0.1.0 is the owner's: the first beta (Next up 1), set aside by the owner on 2026-12-12 ("skip this for now, move on next"); the live site's Cloudflare Web Analytics stays on (owner, 2026-12-16), WS-02.2 reworded and ticked again (#739); milestone 0.2.0 (Phase 1b, server mode) started with spike #306: sqlparser-rs reads real MySQL and PostgreSQL dumps, D3's SQL DDL parsing row decided (sqlparser-rs with named workarounds); spike #307 done: D10's WASM build settings and D11's split and 2 MB gzip target confirmed; the Chromium jobs on Ubuntu 24.04 (#549); e2e runs only in CI, in five shards (#428); finished work is in [HISTORY.md](HISTORY.md) |
-| **Latest release** | `0.1.0-beta.1` (2026-12-24), a pre-release: Linux and Windows files, the Docker image as `beta`; macOS files follow when GitHub has a Mac |
-| **Next release** | a beta at the end of milestone 0.3.0 (the adviser publishes it; owner, 2026-12-24) |
+| **Latest release** | `0.1.0-beta.2` (2026-12-26, #1090), a pre-release with all of milestone 0.3.0: Linux and Windows files, the Docker image as `beta`; macOS files follow when GitHub has a Mac |
+| **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 187 / 278 features accepted, 853 / 1092 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 278 features accepted, 853 / 1092 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -242,19 +242,23 @@ Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
 - Phase 2 building, one task, one worktree and one part session at a time
-  (owner, 2026-12-25: "go one by one at a time"). Every task of milestone
-  0.3.0 is merged. Next, in this order: its beta, which is `0.1.0-beta.2`
-  by the rules of `08-releases.md`. Its dry run was refused on 2026-12-26:
-  the notes are 69,675 characters and a pull request description takes
-  65,536. Mended on `fix/long-release-notes` (#275): the pull request then
-  says where the notes are, the release has them whole. Then the features it ships marked
-  Accepted, and a docs task for what came since #1048. Milestone 0.4.0 follows in the order of `03-feature-scope.md`:
-  `teams-and-levels` and `own-undo` first.
+  (owner, 2026-12-25: "go one by one at a time"). Milestone 0.3.0 is out as
+  `0.1.0-beta.2`. Next, in this order: typing in large code on a slow runner
+  (#1079, open again), a docs task for what came since #1048, then milestone
+  0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels` and
+  `own-undo` first.
+- The second beta, `0.1.0-beta.2`, is published (#1090, 2026-12-26): notes,
+  files, checksums, attestations, the image and the live app checked. The 51
+  features it completes are Accepted; CM-03 waits for #1079, since CM-03.6
+  failed on `develop` that day (71 ms) and passed when run again. Notes too
+  long for a pull request no longer stop a release (#1089).
+  `gh workflow run release.yml -f tag=v0.1.0-beta.2` adds the macOS files
+  once GitHub has Macs. CV-25.4 missed its limit once too (42.3% of 42%).
 - Identity columns and switching diagrams merged and folded (#1086 for #37,
   #101 and #1079, part issues #1082 to #1085; plan in
-  `archive/identity-and-switching/`, choices in its D1 to D9). CM-03.6 has
-  a margin now (at most 37 ms in three runs), so a failure of it is read,
-  not only run again. For the owner: a look at `/d/online-shop`, whose
+  `archive/identity-and-switching/`, choices in its D1 to D9). CM-03.6 had
+  at most 37 ms in three runs then; a failure of it is read, not only run
+  again. For the owner: a look at `/d/online-shop`, whose
   database menu now has SQL Server and whose File menu has Switch diagram.
   All JavaScript is at 829,173 of 830,000 bytes and `core.wasm` at 451,677
   of 452,000, so the next feature raises both limits a little.
@@ -281,8 +285,7 @@ in [HISTORY.md](HISTORY.md).
   install channels for 1.0.0.
 - The first beta, `0.1.0-beta.1`, is published (#976, 2026-12-24): notes,
   files, checksums, attestations and the image checked. Features shipped in
-  it with every criterion ticked are Accepted; IM-05 waits for the
-  next beta, which ships #461's fix. `gh workflow run release.yml
+  it with every criterion ticked are Accepted. `gh workflow run release.yml
   -f tag=v0.1.0-beta.1` adds the macOS files once GitHub has Macs. **Before
   1.0.0 macOS must pass.** A test that names version 0.0.0 fails only on a
   release branch: read the version instead.
@@ -721,3 +724,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-26: Merged identity columns and switching diagrams (#1086, four
   parts): 10 criteria ticked, 853 / 1092; archived, the roadmap synced. Milestone
   0.3.0 has every task merged.
+- 2026-12-26: Published the second beta, `0.1.0-beta.2` (#1089, #1090): 51
+  features Accepted, 238 / 278.
