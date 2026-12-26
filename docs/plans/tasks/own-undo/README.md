@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/own-undo` | 2026-12-27 |
 | Branch | `feat/own-undo` from `origin/develop` at `c710327f`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#1054] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-27 |
+| Pull request | #1117 (draft; part 5 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #1054 (RT-05); part sub-issues #1112 to #1116 (label `part`) | 2026-12-27 |
 | Criteria | RT-05.1 to RT-05.7; RT-05.1 and RT-05.5 are ticked only after `live-editor`, which brings the other person into the editor (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
