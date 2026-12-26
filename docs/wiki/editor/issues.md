@@ -26,6 +26,8 @@ An error is something a database would refuse:
 - a check without an expression, or two checks with the same name in one
   table
 - something that points to an object that does not exist
+- on SQL Server, a table with more than one
+  [identity column](./columns.md#identity-on-sql-server)
 - on SQL Server, foreign keys whose cascades reach one table by two paths,
   or in a circle. Change **On delete** or **On update** of one of them to
   **no action**.

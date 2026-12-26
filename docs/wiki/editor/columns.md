@@ -68,7 +68,8 @@ this database:
   put it in single quotes: `'now()'`.
 - **Auto increment**, called **Identity (auto increment)** on PostgreSQL and
   SQL Server: the column counts up by itself. On SQLite only an `integer`
-  column that is the whole primary key can do this.
+  column that is the whole primary key can do this. See
+  [Identity on SQL Server](#identity-on-sql-server) for its start and step.
 - **Unsigned**, for number types on MySQL and MariaDB.
 - **Check**: a rule for the column, such as `price > 0`, with a name if you
   like. **Add check** adds another. If you rename the column, its name
@@ -76,6 +77,24 @@ this database:
 
 On the canvas, `AI` marks a column that counts up, `=` one with a default
 and `CK` one with a check. Point at a mark to read more.
+
+### Identity on SQL Server
+
+On SQL Server, **Identity** is there for `tinyint`, `smallint`, `int`,
+`bigint`, and for `decimal` and `numeric` without decimals. `(1,1)` beside it
+says where the column starts to count and by how much it goes up. Click it to
+change them:
+
+- **Seed** is the first value. **Increment** is the step.
+- Both are whole numbers and can be negative. The increment cannot be 0.
+- Press Enter or leave the fields to save, or Escape to keep what was there.
+
+The `AI` mark on the canvas then says, for example, `IDENTITY(100,5)`, and SQL
+export writes the same.
+
+A table can have one identity column. If you turn on a second one, a message
+names the one that is there. An imported script with two is an error in the
+[Issues panel](./issues.md#errors).
 
 ## Enum values
 

@@ -127,6 +127,19 @@ you drop a file to open it in a new tab.
 The app opens the diagram you had open last. To get back to the list,
 choose **File > Close** or click the logo at the top left.
 
+### Go to another diagram
+
+**File > Switch diagram** goes straight to another diagram, without the list
+in between. It has the 10 you saved last, each with its database and when it
+was saved. **All diagrams** goes to the list.
+
+To find one by name, press Ctrl+K (Cmd+K on a Mac) and type a part of it. Your
+diagrams are under **Diagrams**, below the actions, tables and columns.
+
+If the open diagram has unsaved changes, the app asks or saves first, as when
+you [close it](#you-are-leaving-with-unsaved-changes). The browser's Back
+button returns to the diagram you came from.
+
 ## Name, copy and delete
 
 - **Rename** a diagram from the `...` menu on its card, or in **File >

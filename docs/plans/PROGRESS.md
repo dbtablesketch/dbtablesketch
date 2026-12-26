@@ -243,8 +243,8 @@ in [HISTORY.md](HISTORY.md).
 
 - Phase 2 building, one task, one worktree and one part session at a time
   (owner, 2026-12-25: "go one by one at a time"). Milestone 0.3.0 is out as
-  `0.1.0-beta.2`. Next, in this order: a docs task for what came since #1048,
-  then milestone 0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels` and
+  `0.1.0-beta.2`, and the user docs describe all of it (#281). Next:
+  milestone 0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels` and
   `own-undo` first.
 - The second beta, `0.1.0-beta.2`, is published (#1090, 2026-12-26): notes,
   files, checksums, attestations, the image and the live app checked. The 51
@@ -736,3 +736,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   on real databases only.
 - 2026-12-27: Merged the repairs after the second beta (#1095, four parts);
   archived. No criterion ticked.
+- 2026-12-27: The user docs brought up to `0.1.0-beta.2`: Switch diagram,
+  identity columns on SQL Server, the versions in the install steps.
