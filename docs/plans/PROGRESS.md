@@ -243,9 +243,11 @@ in [HISTORY.md](HISTORY.md).
 
 - Phase 2 building, one task, one worktree and one part session at a time
   (owner, 2026-12-25: "go one by one at a time"). Every task of milestone
-  0.3.0 is merged. Next, in this order: its beta (a dry run first), the
-  features it ships marked Accepted, and a docs task for what came since
-  #1048. Milestone 0.4.0 follows in the order of `03-feature-scope.md`:
+  0.3.0 is merged. Next, in this order: its beta, which is `0.1.0-beta.2`
+  by the rules of `08-releases.md`. Its dry run was refused on 2026-12-26:
+  the notes are 69,675 characters and a pull request description takes
+  65,536, so that is mended first. Then the features it ships marked
+  Accepted, and a docs task for what came since #1048. Milestone 0.4.0 follows in the order of `03-feature-scope.md`:
   `teams-and-levels` and `own-undo` first.
 - Identity columns and switching diagrams merged and folded (#1086 for #37,
   #101 and #1079, part issues #1082 to #1085; plan in
@@ -716,5 +718,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-26: `taiki-e/install-action` 2.91.7 in CI, in place of Dependabot's
   #1073.
 - 2026-12-26: Merged identity columns and switching diagrams (#1086, four
-  parts): 10 criteria ticked, 853 / 1092; archived. Milestone 0.3.0 has
-  every task merged.
+  parts): 10 criteria ticked, 853 / 1092; archived, the roadmap synced. Milestone
+  0.3.0 has every task merged.
