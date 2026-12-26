@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 187 / 278 features, 843 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 187 / 278 features, 853 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing and discussions of Phase 3; later phases get theirs before they start.
 
@@ -149,7 +149,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [CO-04](01-canvas-editor.md#co-04-attributes-panel) | Attributes panel | Phase 1 | 3 | Accepted 2026-12-24 |
 | [CO-05](01-canvas-editor.md#co-05-default-value-with-inferred-kind) | Default value with inferred kind | Phase 1 | 3 | Accepted 2026-12-24 |
 | [CO-06](01-canvas-editor.md#co-06-auto-increment) | Auto increment | Phase 1 | 2 | Accepted 2026-12-24 |
-| [CO-07](01-canvas-editor.md#co-07-identity) | Identity | Phase 2 | 6 | Not started |
+| [CO-07](01-canvas-editor.md#co-07-identity) | Identity | Phase 2 | 6 | In progress |
 | [CO-08](01-canvas-editor.md#co-08-unsigned) | Unsigned | Phase 1 | 1 | Accepted 2026-12-24 |
 | [CO-09](01-canvas-editor.md#co-09-enum-values) | Enum values | Phase 1 | 6 | Accepted 2026-12-24 |
 | [CO-10](01-canvas-editor.md#co-10-set-values) | Set values | Phase 1 | 1 | Accepted 2026-12-24 |
@@ -227,7 +227,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [NV-05](01-canvas-editor.md#nv-05-menu-bar) | Menu bar | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-06](01-canvas-editor.md#nv-06-click-tooltips) | Click tooltips | Phase 1 | 1 | Accepted 2026-12-24 |
 | [NV-07](01-canvas-editor.md#nv-07-search) | Search | Phase 1 | 2 | Accepted 2026-12-24 |
-| [NV-08](01-canvas-editor.md#nv-08-switch-between-diagrams) | Switch between diagrams | Phase 2 | 4 | Not started |
+| [NV-08](01-canvas-editor.md#nv-08-switch-between-diagrams) | Switch between diagrams | Phase 2 | 4 | In progress |
 | [NV-09](01-canvas-editor.md#nv-09-shortcut-scopes) | Shortcut scopes | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-11](01-canvas-editor.md#nv-11-keyboard-shortcuts-sheet) | Keyboard shortcuts sheet | Phase 1 | 1 | Accepted 2026-12-24 |
 | [DM-01](02-diagrams-and-storage.md#dm-01-dashboard-listing-diagrams) | Dashboard listing diagrams | Phase 1b | 8 | Accepted 2026-12-24 |

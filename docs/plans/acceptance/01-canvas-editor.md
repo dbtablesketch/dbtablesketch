@@ -355,12 +355,12 @@ Phase 1.
 
 Phase 2, static and server mode, SQL Server diagrams (DB-15). Plan: [02-feature-inventory.md](../02-feature-inventory.md#3-columns).
 
-- [ ] CO-07.1 On a SQL Server diagram the attributes row (CO-04.2) offers Identity, in place of auto increment, for `tinyint`, `smallint`, `int`, `bigint` and `decimal` or `numeric` with scale 0, and for no other type; turning it on stores `identity: { "seed": 1, "increment": 1 }` and turning it off stores `null`; each is one undo step.
-- [ ] CO-07.2 An identity column shows its seed and increment as `(1,1)` in its attributes row; clicking them opens a seed field and an increment field that take whole numbers, refuse an increment of 0 with a message, and commit as one undo step. The design preview gets this control first for the owner's look.
-- [ ] CO-07.3 The canvas marks an identity column with the auto increment badge (CO-04.3), whose tooltip shows `IDENTITY(seed, increment)`, for example `IDENTITY(100,5)`.
-- [ ] CO-07.4 A table takes one identity column: turning Identity on for a second column is refused with a message, and an imported or opened diagram with two is listed in the Issues panel as an error.
-- [ ] CO-07.5 SQL Server export writes `IDENTITY(seed, increment)` after the type (`[id] int IDENTITY(100,5) NOT NULL`), and the SQL Server import reads it back with the same seed and increment (a round trip test on a fixture).
-- [ ] CO-07.6 Changing the dialect (DB-14) from SQL Server turns an identity column into an auto increment one, and lists it in the Issues panel when its seed or increment was not 1; changing to SQL Server turns auto increment on an integer column into `IDENTITY(1,1)`.
+- [x] CO-07.1 On a SQL Server diagram the attributes row (CO-04.2) offers Identity, in place of auto increment, for `tinyint`, `smallint`, `int`, `bigint` and `decimal` or `numeric` with scale 0, and for no other type; turning it on stores `identity: { "seed": 1, "increment": 1 }` and turning it off stores `null`; each is one undo step. (#1086)
+- [x] CO-07.2 An identity column shows its seed and increment as `(1,1)` in its attributes row; clicking them opens a seed field and an increment field that take whole numbers, refuse an increment of 0 with a message, and commit as one undo step. The design preview gets this control first for the owner's look. (#1086)
+- [x] CO-07.3 The canvas marks an identity column with the auto increment badge (CO-04.3), whose tooltip shows `IDENTITY(seed, increment)`, for example `IDENTITY(100,5)`. (#1086)
+- [x] CO-07.4 A table takes one identity column: turning Identity on for a second column is refused with a message, and an imported or opened diagram with two is listed in the Issues panel as an error. (#1086)
+- [x] CO-07.5 SQL Server export writes `IDENTITY(seed, increment)` after the type (`[id] int IDENTITY(100,5) NOT NULL`), and the SQL Server import reads it back with the same seed and increment (a round trip test on a fixture). (#1086)
+- [x] CO-07.6 Changing the dialect (DB-14) from SQL Server turns an identity column into an auto increment one, and lists it in the Issues panel when its seed or increment was not 1; changing to SQL Server turns auto increment on an integer column into `IDENTITY(1,1)`. (#1086)
 
 ## CO-08 Unsigned
 
@@ -942,10 +942,10 @@ Phase 1.
 
 Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#10-panels-and-navigation), decision: [D23](../04-decisions.md#d23-version-history). The design preview gets the submenu first for the owner's look.
 
-- [ ] NV-08.1 File > Switch diagram lists up to 10 other diagrams, newest edited first, with their name and dialect (browser storage in static mode and on `/draw`, the user's diagrams from SV-06.6 in server mode), and All diagrams, which goes to the diagram list; choosing one opens it in the same tab at `/d/<id>`, and the browser's Back returns to the diagram before (Playwright on both builds).
-- [ ] NV-08.2 The command palette (NV-03) also lists diagrams whose name holds the typed text, ignoring case as NV-07.2, in a Diagrams group, and Enter opens the chosen one as NV-08.1 does.
-- [ ] NV-08.3 Switching with unsaved changes does what leaving the editor does: static mode asks Save, Don't save or Cancel (PG-08.7); server mode saves first with autosave on and asks with it off (DM-03.6); Cancel stays on the diagram.
-- [ ] NV-08.4 Switching to a diagram open in another tab opens it read-only with PG-08.6's banner, as opening it from the list does (Playwright, two pages on the static build).
+- [x] NV-08.1 File > Switch diagram lists up to 10 other diagrams, newest edited first, with their name and dialect (browser storage in static mode and on `/draw`, the user's diagrams from SV-06.6 in server mode), and All diagrams, which goes to the diagram list; choosing one opens it in the same tab at `/d/<id>`, and the browser's Back returns to the diagram before (Playwright on both builds). (#1086)
+- [x] NV-08.2 The command palette (NV-03) also lists diagrams whose name holds the typed text, ignoring case as NV-07.2, in a Diagrams group, and Enter opens the chosen one as NV-08.1 does. (#1086)
+- [x] NV-08.3 Switching with unsaved changes does what leaving the editor does: static mode asks Save, Don't save or Cancel (PG-08.7); server mode saves first with autosave on and asks with it off (DM-03.6); Cancel stays on the diagram. (#1086)
+- [x] NV-08.4 Switching to a diagram open in another tab opens it read-only with PG-08.6's banner, as opening it from the list does (Playwright, two pages on the static build). (#1086)
 
 Later: help docs search in the command palette, over the user docs written for the first stable release (Phase 4b, NV-08).
 
