@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 278 features, 853 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 278 features, 878 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing and discussions of Phase 3; later phases get theirs before they start.
 
@@ -235,7 +235,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DM-03](02-diagrams-and-storage.md#dm-03-save-button-and-autosave) | Save button and autosave | Phase 1b | 7 | Accepted 2026-12-24 |
 | [DM-04](02-diagrams-and-storage.md#dm-04-make-a-copy) | Make a copy | Phase 1 | 2 | Accepted 2026-12-24 |
 | [DM-05](02-diagrams-and-storage.md#dm-05-diagram-settings-dialog) | Diagram settings dialog | Phase 1b | 7 | Accepted 2026-12-24 |
-| [DM-06](02-diagrams-and-storage.md#dm-06-several-teams) | Several teams | Phase 3 | 7 | Not started |
+| [DM-06](02-diagrams-and-storage.md#dm-06-several-teams) | Several teams | Phase 3 | 7 | In progress |
 | [DM-07](02-diagrams-and-storage.md#dm-07-launchpad) | Launchpad | Phase 1b | 6 | Accepted 2026-12-24 |
 | [DM-08](02-diagrams-and-storage.md#dm-08-diagram-name-and-description) | Diagram name and description | Phase 1b | 5 | Accepted 2026-12-24 |
 | [DM-09](02-diagrams-and-storage.md#dm-09-visibility-badge) | Visibility badge | Phase 2 | 4 | Accepted 2026-12-26 |
@@ -318,11 +318,11 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [SH-03](05-sharing-teams.md#sh-03-embeds) | Embeds | Phase 2 | 7 | Accepted 2026-12-26 |
 | [SH-04](05-sharing-teams.md#sh-04-links-for-pull-requests-and-readmes) | Links for pull requests and READMEs | Phase 2 | 5 | Accepted 2026-12-26 |
 | [SH-05](05-sharing-teams.md#sh-05-embeds-of-private-diagrams-for-signed-in-viewers) | Embeds of private diagrams for signed-in viewers | Phase 3 | 6 | Not started |
-| [TM-01](05-sharing-teams.md#tm-01-teams-members-and-invitations) | Teams, members and invitations | Phase 3 | 9 | Not started |
-| [TM-02](05-sharing-teams.md#tm-02-team-roles) | Team roles | Phase 3 | 6 | Not started |
-| [TM-03](05-sharing-teams.md#tm-03-access-levels-on-a-diagram) | Access levels on a diagram | Phase 3 | 8 | Not started |
-| [TM-04](05-sharing-teams.md#tm-04-grants-to-members-and-user-groups) | Grants to members and user groups | Phase 3 | 7 | Not started |
-| [TM-05](05-sharing-teams.md#tm-05-user-groups) | User groups | Phase 3 | 6 | Not started |
+| [TM-01](05-sharing-teams.md#tm-01-teams-members-and-invitations) | Teams, members and invitations | Phase 3 | 9 | In progress |
+| [TM-02](05-sharing-teams.md#tm-02-team-roles) | Team roles | Phase 3 | 6 | In progress |
+| [TM-03](05-sharing-teams.md#tm-03-access-levels-on-a-diagram) | Access levels on a diagram | Phase 3 | 8 | In progress |
+| [TM-04](05-sharing-teams.md#tm-04-grants-to-members-and-user-groups) | Grants to members and user groups | Phase 3 | 7 | In progress |
+| [TM-05](05-sharing-teams.md#tm-05-user-groups) | User groups | Phase 3 | 6 | In progress |
 | [TM-06](05-sharing-teams.md#tm-06-guests) | Guests | Phase 3 | 6 | Not started |
 | [TM-07](05-sharing-teams.md#tm-07-who-manages-access) | Who manages access | Phase 3 | 4 | Not started |
 | [TM-08](05-sharing-teams.md#tm-08-single-sign-on) | Single sign-on | Phase 3 | 9 | Not started |
