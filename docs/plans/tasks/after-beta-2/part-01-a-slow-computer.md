@@ -13,6 +13,7 @@ The pause of a slow computer is measured the same way in every run, and what fil
 
 ## Known facts
 
+- This part measures, so it waits for the `performance` job of its own pushes and reads its log; it need not wait for the other checks (adviser, 2026-12-26).
 - On `c79c40bb` (job 160626182440) both pages had a task of 71 ms after `_long`. 61 ms of the first are in the frame callback of `state/after-frame.ts`, which only starts a timer, so the time is probably not in our code. Not proven: the browser collecting memory.
 - `git show 60b67978:apps/web/tests/performance/code-typing-speed.spec.ts` has the tracing that part 1 of `identity-and-switching` used and took out again: `describeTrace` lists every long task with what is in it.
 - Playwright runs only in CI. A push to the branch runs `performance` in about 8 minutes, so put several questions into one run.

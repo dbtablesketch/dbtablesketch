@@ -13,6 +13,7 @@ Typing in the text of 2,000 tables passes its limit on a computer half as fast.
 
 ## Known facts
 
+- This part measures, so it waits for the `performance` job of its own pushes and reads its log; it need not wait for the other checks (adviser, 2026-12-26).
 - `showPart` makes new arrays of all nodes and edges and new sets of their ids in every step, up to some hundred steps for each jump.
 - The adviser details this part from what part 1 finds.
 
