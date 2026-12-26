@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The tables (2026-12-27; its PostgreSQL run in CI passed)
 - [x] Part 2 One function for levels (2026-12-27; its PostgreSQL run in CI passed)
 - [x] Part 3 Every route has a row (2026-12-27; its PostgreSQL run in CI passed)
-- [x] Part 4 Teams and roles (2026-12-27; CI on its commit still open)
+- [x] Part 4 Teams and roles (2026-12-27; in CI every test but one passed on PostgreSQL, that test and three CodeQL findings were fixed at the start of part 5)
 - [ ] Part 5 Groups and grants
 - [ ] Part 6 Diagrams in a team
 - [ ] Part 7 Invitations

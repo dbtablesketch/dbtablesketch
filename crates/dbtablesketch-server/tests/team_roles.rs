@@ -131,7 +131,7 @@ async fn tm_01_1_a_team_name_has_1_to_100_characters_after_trimming() {
             assert_eq!(answer.json()["error"]["fields"]["name"]["code"], code);
         }
         let answer = team_server
-            .owner_sends(method.clone(), path, Some("[]"))
+            .owner_sends(method.clone(), path, Some("\"Shop\""))
             .await;
         assert_error(&answer, StatusCode::BAD_REQUEST, "invalid_json", path);
     }
@@ -268,11 +268,11 @@ async fn tm_02_3_nobody_below_an_owner_makes_or_changes_one_or_raises_themselves
     ] {
         team_server.set_role(MEMBER_USER_ID, role).await;
         let contents_before = team_server.server.database.contents().await;
-        for (method, path, body) in requests {
+        for (request_index, (method, path, body)) in requests.iter().enumerate() {
             let answer = team_server
                 .member_sends(method.clone(), path, body.map(String::as_str))
                 .await;
-            let case = format!("{role}: {method} {path} {body:?}");
+            let case = format!("{role}: request {request_index}, {method} {body:?}");
             assert_error(&answer, StatusCode::FORBIDDEN, "forbidden", &case);
         }
         assert!(
@@ -300,14 +300,14 @@ async fn an_unknown_role_and_somebody_who_is_not_in_the_team_change_nothing() {
     }
     // A user who has an account and an id nobody has answer alike.
     let mut refusals = Vec::new();
-    for user_id in [MEMBER_USER_ID, "nobody"] {
+    for (user_id, case) in [(MEMBER_USER_ID, "with an account"), ("nobody", "unknown")] {
         let path = members_path(&team_server, user_id);
         let changed = team_server
             .owner_sends(Method::PATCH, &path, Some(&role_body("admin")))
             .await;
         let removed = team_server.owner_sends(Method::DELETE, &path, None).await;
         for answer in [changed, removed] {
-            assert_error(&answer, StatusCode::NOT_FOUND, "not_found", user_id);
+            assert_error(&answer, StatusCode::NOT_FOUND, "not_found", case);
             refusals.push(answer);
         }
     }
@@ -323,16 +323,19 @@ async fn tm_02_4_the_last_owner_stays_until_there_is_another() {
     let own_path = members_path(&team_server, &team_server.owner_user_id);
     let leave_path = team_server.team_path("/members/me");
     let contents_before = team_server.server.database.contents().await;
-    for (method, path, body) in [
+    for (request_index, (method, path, body)) in [
         (Method::DELETE, &leave_path, None),
         (Method::DELETE, &own_path, None),
         (Method::PATCH, &own_path, Some(role_body("admin"))),
         (Method::PATCH, &own_path, Some(role_body("member"))),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let answer = team_server
             .owner_sends(method.clone(), path, body.as_deref())
             .await;
-        let case = format!("{method} {path} {body:?}");
+        let case = format!("request {request_index}, {method} {body:?}");
         assert_error(&answer, StatusCode::CONFLICT, "last_owner", &case);
     }
     assert!(team_server.server.database.contents().await == contents_before);

@@ -202,17 +202,20 @@ mod tests {
                 ("linus", Owner),
                 ("mary", Member),
             ];
-            for (member_user_id, change) in [
+            for (request_index, (member_user_id, change)) in [
                 ("mary", MemberChange::SetRole(Owner)),
                 ("ada", MemberChange::SetRole(Owner)),
                 ("grace", MemberChange::SetRole(Owner)),
                 ("grace", MemberChange::SetRole(Admin)),
                 ("grace", MemberChange::Remove),
-            ] {
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 assert_eq!(
                     judge("ada", member_user_id, change, &roles),
                     expected,
-                    "{role:?}: {change:?} of {member_user_id}"
+                    "{role:?}: request {request_index}, {change:?}"
                 );
             }
         }
