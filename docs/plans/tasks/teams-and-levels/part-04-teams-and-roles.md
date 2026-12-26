@@ -14,6 +14,10 @@ A team can be made, run and left, and it never loses its last owner.
 ## Known facts
 
 - SQLite has one writer; on PostgreSQL two owners who demote each other need a lock on the team's row.
+- From part 3: `tests/diagram_route_levels.rs` and the unit tests in `route_rules.rs` had not run anywhere; read them in CI first, on both databases. `ROUTE_RULES` is only for paths below a diagram, so the team routes get a table of their own in the same way (a route without a row must fail).
+- TM-03.7's team half is tested here: the instance admin outside a team gets 404 on every route of it, equal byte for byte to an unknown team.
+- What ends with a membership is deleted in one transaction in the order Handoff gives (direct grants, group grants, group members, team members), after the lock on the team's row.
+- Begin with the check runs of the branch's newest commit (the handover after `8163a5bc`; its push cancels the run of the one before).
 
 ## Code
 
