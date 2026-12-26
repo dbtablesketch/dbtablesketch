@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Teams and roles (2026-12-27; in CI every test but one passed on PostgreSQL, that test and three CodeQL findings were fixed at the start of part 5)
 - [x] Part 5 Groups and grants (2026-12-27; CI on its commit still open)
 - [x] Part 6 Diagrams in a team (2026-12-27; every check on `26092dfa` passed, `server e2e` too)
-- [x] Part 7 Invitations (2026-12-27; CI on its commit still open)
+- [x] Part 7 Invitations (2026-12-27; in CI one of its tests failed on every database, since it counted a renewed session as a change; fixed at the start of part 8)
 - [ ] Part 8 The invitation page
 - [ ] Part 9 Team settings
 - [ ] Part 10 The place switcher

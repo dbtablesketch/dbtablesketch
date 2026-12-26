@@ -496,6 +496,11 @@ async fn tm_01_6_every_invitation_that_does_not_work_answers_one_body() {
     let opened = send_signed_out(&team_server, READ_PATH, &token_body(&expiring_token)).await;
     assert_eq!(opened.status, StatusCode::OK);
     team_server.server.clock.set(expires_at);
+    // The first request after days renews the member's session, which is no work of the invitation.
+    let renewed = team_server
+        .member_sends(Method::GET, "/api/auth/session", None)
+        .await;
+    assert_eq!(renewed.status, StatusCode::OK);
     assert_opens_nothing(
         &team_server,
         &expiring_token,
