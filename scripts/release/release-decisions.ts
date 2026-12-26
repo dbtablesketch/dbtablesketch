@@ -23,6 +23,9 @@ export type ReleaseReadiness = {
 /** GitHub's limit on a pull request description, in characters. */
 export const pullRequestBodyLimit = 65536;
 
+/** GitHub's limit on a release's body, in characters. */
+export const releaseBodyLimit = 125000;
+
 /** Tags that name a release (`v0.1.0`, `v0.1.0-beta.1`). */
 function releaseTagNames(existingTagNames: string[]): string[] {
   return existingTagNames.filter(
@@ -115,17 +118,32 @@ export function readReleaseBody(changelog: string, version: string): string {
 }
 
 /**
- * Why the notes cannot be a pull request description, or null when they can. The description
- * is the section word for word, so notes past the limit are refused, never cut (D7).
+ * Why the notes cannot be a release's body, or null when they can. The body is the section word
+ * for word, so notes past the limit are refused, never cut (D7).
  */
 export function releaseBodyProblem(body: string): string | null {
   if (body.trim() === "") {
     return "The release notes are empty; add the changes under [Unreleased] in CHANGELOG.md";
   }
-  if (body.length > pullRequestBodyLimit) {
-    return `The release notes are ${body.length} characters, past the ${pullRequestBodyLimit} character pull request description limit`;
+  if (body.length > releaseBodyLimit) {
+    return `The release notes are ${body.length} characters, past the ${releaseBodyLimit} character limit of a release`;
   }
   return null;
+}
+
+/**
+ * The release pull request's description (DR-04.1): the notes word for word, or, when they are
+ * longer than a description may be, where to read them. The published release has them whole.
+ */
+export function releasePullRequestDescription(body: string, version: string): string {
+  if (body.length <= pullRequestBodyLimit) {
+    return body;
+  }
+  return [
+    `Release ${version}.`,
+    "",
+    `The release notes are ${body.length} characters, more than a pull request description can hold. They are in \`CHANGELOG.md\` on this branch, and the published release has them word for word.`,
+  ].join("\n");
 }
 
 /** The workflows that act on the version in the code once CI passed on it. */
