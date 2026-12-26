@@ -17,7 +17,8 @@ pub enum TeamRightsRow {
     See,
     /// B3: leave the team.
     Leave,
-    /// B5: rename the team, change or remove members who are no owners, and run its user groups.
+    /// B5: rename the team, change or remove members who are no owners, and run its user groups and
+    /// invitations.
     Manage,
     /// B6: make or unmake an owner, remove one, and delete the team.
     ManageOwners,
@@ -74,6 +75,13 @@ pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
     rule(
         Method::DELETE,
         "/groups/{group_id}/members/{user_id}",
+        TeamRightsRow::Manage,
+    ),
+    rule(Method::GET, "/invitations", TeamRightsRow::Manage),
+    rule(Method::POST, "/invitations", TeamRightsRow::Manage),
+    rule(
+        Method::DELETE,
+        "/invitations/{invitation_id}",
         TeamRightsRow::Manage,
     ),
 ];

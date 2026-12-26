@@ -34,19 +34,25 @@ pub struct SessionToken(String);
 impl SessionToken {
     /// A new random token.
     fn generate() -> Result<Self, AppError> {
-        let mut token = String::with_capacity(SESSION_TOKEN_BYTES * 2);
-        for _ in 0..SESSION_TOKEN_BYTES / 8 {
-            let random_number = getrandom::u64()
-                .map_err(|_| AppError::internal("the operating system gave no random bytes"))?;
-            token.push_str(&format!("{random_number:016x}"));
-        }
-        Ok(Self(token))
+        Ok(Self(random_token_text()?))
     }
 
     /// The token as the cookie holds it.
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// [`SESSION_TOKEN_BYTES`] random bytes from the operating system as lowercase hex: the secret of a
+/// session's cookie and of an invitation's link (TM-01.2).
+pub(crate) fn random_token_text() -> Result<String, AppError> {
+    let mut token = String::with_capacity(SESSION_TOKEN_BYTES * 2);
+    for _ in 0..SESSION_TOKEN_BYTES / 8 {
+        let random_number = getrandom::u64()
+            .map_err(|_| AppError::internal("the operating system gave no random bytes"))?;
+        token.push_str(&format!("{random_number:016x}"));
+    }
+    Ok(token)
 }
 
 /// The SHA-256 of a token as 64 lowercase hex characters: what the `sessions` table stores

@@ -17,7 +17,7 @@ use crate::infrastructure::db::team_sql::{
 impl PostgresDatabase {
     /// Starts a write on a team, whose row it locks first: changes of one team's members run one
     /// after the other, so two owners who demote each other never both count two (TM-02.4).
-    async fn begin_team_write(
+    pub(super) async fn begin_team_write(
         &self,
         team_id: &str,
     ) -> Result<Transaction<'static, Postgres>, AppError> {

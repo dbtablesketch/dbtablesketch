@@ -47,6 +47,7 @@ mod account_deletion_sql;
 mod diagram_list_sql;
 mod grant_sql;
 mod group_sql;
+mod invitation_sql;
 mod postgres;
 mod sqlite;
 mod team_sql;
@@ -75,6 +76,7 @@ use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
+use crate::features::invitations::repository::InvitationRepository;
 use crate::features::sharing::repository::{
     DiagramAccess, SharedVersion, SharedVersionListEntry, SharingRepository, Visibility,
 };
@@ -105,6 +107,8 @@ pub struct AppDatabase {
     pub teams: Arc<dyn TeamRepository>,
     /// Where the teams' user groups are stored.
     pub user_groups: Arc<dyn UserGroupRepository>,
+    /// Where invitations are stored.
+    pub invitations: Arc<dyn InvitationRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored.
@@ -147,6 +151,7 @@ impl From<SqliteDatabase> for AppDatabase {
             grants: ports.clone(),
             teams: ports.clone(),
             user_groups: ports.clone(),
+            invitations: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -169,6 +174,7 @@ impl From<PostgresDatabase> for AppDatabase {
             grants: ports.clone(),
             teams: ports.clone(),
             user_groups: ports.clone(),
+            invitations: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),

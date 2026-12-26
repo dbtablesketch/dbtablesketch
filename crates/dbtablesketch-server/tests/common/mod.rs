@@ -41,6 +41,10 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
+use dbtablesketch_server::features::invitations::invitation::TeamInvitation;
+use dbtablesketch_server::features::invitations::repository::{
+    InvitationRepository, NewTeamInvitation,
+};
 use dbtablesketch_server::features::sharing::repository::{
     NewShareIdOutcome, ShareImage, ShareImageOutcome, SharedDiagram, SharedVersion,
     SharedVersionListEntry, SharingRepository,
@@ -638,6 +642,48 @@ impl UserGroupRepository for NoUserGroupRepository {
     }
 }
 
+/// An invitation store that keeps nothing, for the router tests over fakes: every team and every
+/// invitation is missing.
+pub struct NoInvitationRepository;
+
+#[async_trait]
+impl InvitationRepository for NoInvitationRepository {
+    async fn invite(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _new_invitation: NewTeamInvitation,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn list_invitations(&self, _team_id: &str) -> Result<Vec<TeamInvitation>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn revoke(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _invitation_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn find_invitation(&self, _token_hash: &str) -> Result<Option<TeamInvitation>, AppError> {
+        Ok(None)
+    }
+
+    async fn accept(
+        &self,
+        _token_hash: &str,
+        _user_id: &str,
+        _now: OffsetDateTime,
+    ) -> Result<Team, AppError> {
+        Err(AppError::InvitationNotFound)
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -875,6 +921,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         grants: Arc::new(NoGrantRepository),
         teams: Arc::new(NoTeamRepository),
         user_groups: Arc::new(NoUserGroupRepository),
+        invitations: Arc::new(NoInvitationRepository),
         diagrams: Arc::new(NoDiagramRepository),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),

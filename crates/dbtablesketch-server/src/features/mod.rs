@@ -7,6 +7,7 @@ pub mod diagrams;
 pub(crate) mod entity_tag;
 pub mod health;
 pub mod instance;
+pub mod invitations;
 pub mod playground;
 pub mod sharing;
 pub mod snapshots;

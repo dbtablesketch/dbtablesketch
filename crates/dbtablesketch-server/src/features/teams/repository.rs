@@ -90,7 +90,7 @@ pub trait TeamRepository: Send + Sync {
 
     /// Removes a member, and in the same transaction their direct grants on the team's diagrams,
     /// their places in its user groups and the invitations they made for the team or its diagrams
-    /// (TM-01.7). The diagrams they made stay.
+    /// or could still use to join it again (TM-01.7). The diagrams they made stay.
     async fn remove_member(
         &self,
         user_id: &str,

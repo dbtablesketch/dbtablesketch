@@ -4,6 +4,7 @@
 mod account_deletion;
 mod grants;
 mod groups;
+mod invitations;
 mod teams;
 
 use std::str::FromStr;

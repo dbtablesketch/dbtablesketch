@@ -42,7 +42,8 @@
 //!   (SH-01.1).
 //! - `diagram_private` (409): a new link or a share image for a diagram that is private, so has
 //!   neither (SH-02.4, SH-04.2).
-//! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3).
+//! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3), or an
+//!   invitation's is neither `admin` nor `member` (TM-01.2).
 //! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
 //!   (TM-02.4).
 //! - `invalid_level` (422): a level on a diagram, or a group's default level, is none of `view`,
@@ -54,6 +55,9 @@
 //!   (TM-05.2).
 //! - `built_in_group` (409): the group Everyone is renamed, deleted or given other members
 //!   (TM-05.1).
+//! - `invitation_not_found` (404): no invitation that works has this token, whether it was used,
+//!   replaced or revoked, has expired, lost its maker's right to invite or never was (TM-01.6).
+//! - `invitation_email_mismatch` (403): the signed-in user's email is not the invited one (TM-01.4).
 //! - `body_too_large` (413): the body is larger than the endpoint takes.
 //! - `diagram_too_large` (413): a diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`
 //!   (SV-05.8).
@@ -202,9 +206,13 @@ pub enum AppError {
     /// SH-04.2).
     #[error("diagram private")]
     DiagramPrivate,
-    /// A role in a team that is none of the three: 422, code `invalid_role` (TM-02.3).
+    /// A role in a team that is none of those the endpoint takes: 422, code `invalid_role` (TM-01.2,
+    /// TM-02.3).
     #[error("invalid role")]
-    InvalidRole,
+    InvalidRole {
+        /// Which roles the endpoint takes.
+        message: &'static str,
+    },
     /// A change that would leave a team without an owner: 409, code `last_owner` (TM-02.4).
     #[error("last owner")]
     LastOwner,
@@ -229,6 +237,14 @@ pub enum AppError {
     /// (TM-05.1).
     #[error("built-in group")]
     BuiltInGroup,
+    /// No invitation that works has this token: 404, code `invitation_not_found`, the same whatever
+    /// became of it (TM-01.6).
+    #[error("invitation not found")]
+    InvitationNotFound,
+    /// An invitation for another email than the signed-in user's: 403, code
+    /// `invitation_email_mismatch` (TM-01.4).
+    #[error("invitation email mismatch")]
+    InvitationEmailMismatch,
     /// The body is larger than the endpoint takes: 413, code `body_too_large`.
     #[error("body too large")]
     BodyTooLarge,
@@ -313,12 +329,14 @@ impl AppError {
             Self::InvalidVersion(_) => "invalid_version",
             Self::InvalidVisibility => "invalid_visibility",
             Self::DiagramPrivate => "diagram_private",
-            Self::InvalidRole => "invalid_role",
+            Self::InvalidRole { .. } => "invalid_role",
             Self::LastOwner | Self::LastOwnerOfTeams { .. } => "last_owner",
             Self::InvalidLevel => "invalid_level",
             Self::NotInTeam => "not_in_team",
             Self::GroupNameTaken => "group_name_taken",
             Self::BuiltInGroup => "built_in_group",
+            Self::InvitationNotFound => "invitation_not_found",
+            Self::InvitationEmailMismatch => "invitation_email_mismatch",
             Self::BodyTooLarge => "body_too_large",
             Self::DiagramTooLarge => "diagram_too_large",
             Self::UnsupportedMediaType { .. } => "unsupported_media_type",
@@ -335,7 +353,7 @@ impl AppError {
     /// The HTTP status the API answers with.
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::NotFound { .. } => StatusCode::NOT_FOUND,
+            Self::NotFound { .. } | Self::InvitationNotFound => StatusCode::NOT_FOUND,
             Self::InvalidJson => StatusCode::BAD_REQUEST,
             Self::InvalidFields(_)
             | Self::WrongPassword
@@ -344,7 +362,7 @@ impl AppError {
             | Self::FormatTooNew
             | Self::InvalidVersion(_)
             | Self::InvalidVisibility
-            | Self::InvalidRole
+            | Self::InvalidRole { .. }
             | Self::InvalidLevel
             | Self::NotInTeam
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
@@ -352,6 +370,7 @@ impl AppError {
             Self::Forbidden { .. }
             | Self::CrossOrigin
             | Self::SignUpClosed
+            | Self::InvitationEmailMismatch
             | Self::SetupTokenInvalid
             | Self::PlaygroundClosed => StatusCode::FORBIDDEN,
             Self::SetupRequired
@@ -405,7 +424,7 @@ impl AppError {
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::InvalidVisibility => "A diagram is either private or public.",
             Self::DiagramPrivate => "Make the diagram public to share it.",
-            Self::InvalidRole => "A role in a team is owner, admin or member.",
+            Self::InvalidRole { message } => message,
             Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
             Self::LastOwnerOfTeams { .. } => {
                 "You are the only owner of a team with other members. Make somebody else an owner first."
@@ -416,6 +435,10 @@ impl AppError {
             Self::BuiltInGroup => {
                 "Everyone always holds the whole team: only its default level can be changed."
             }
+            Self::InvitationNotFound => {
+                "This invitation does not work any more. Ask for a new one."
+            }
+            Self::InvitationEmailMismatch => "This invitation is for another email address.",
             Self::BodyTooLarge => "The request body is too large.",
             Self::DiagramTooLarge => "This diagram is larger than this server takes.",
             Self::UnsupportedMediaType { message } => message,

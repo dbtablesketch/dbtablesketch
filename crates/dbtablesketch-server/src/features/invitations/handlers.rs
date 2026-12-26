@@ -1,0 +1,132 @@
+//! The invitation endpoints: parse, call the service, answer. A token comes in a body only, never
+//! in a path or a query, so no log or proxy holds it.
+
+use axum::Json;
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::Response;
+
+use super::app_url::AppUrl;
+use super::dto::{
+    InvitationTokenRequest, InviteRequest, InvitedSignUpRequest, MadeInvitationBody,
+    OpenedInvitationBody, PendingInvitationBody,
+};
+use super::service::{InvitationService, InvitedSignUpInput};
+use super::token::InvitationToken;
+use crate::error::AppError;
+use crate::features::auth::client_address::ClientAddress;
+use crate::features::auth::cookie::SessionCookies;
+use crate::features::auth::current_user::CurrentUser;
+use crate::features::auth::handlers::signed_in_answer;
+use crate::features::auth::session_service::SessionService;
+use crate::features::teams::dto::TeamBody;
+
+/// `POST /api/teams/{team_id}/invitations` (TM-01.2): 201 with the invitation and its link; 400
+/// `invalid_json`, 422 `invalid_fields` or `invalid_role`, 403 `forbidden`.
+pub async fn invite(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    AppUrl(app_url): AppUrl,
+    Path(team_id): Path<String>,
+    request: Result<Json<InviteRequest>, JsonRejection>,
+) -> Result<(StatusCode, Json<MadeInvitationBody>), AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    let made = invitation_service
+        .invite(&current_user.user, &team_id, &request.email, &request.role)
+        .await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(MadeInvitationBody::new(made, &app_url)?),
+    ))
+}
+
+/// `GET /api/teams/{team_id}/invitations`: 200 with the pending invitations by email, without
+/// their links; 403 `forbidden`.
+pub async fn list_invitations(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    Path(team_id): Path<String>,
+) -> Result<Json<Vec<PendingInvitationBody>>, AppError> {
+    let invitations = invitation_service
+        .list(&current_user.user, &team_id)
+        .await?;
+    let bodies = invitations
+        .into_iter()
+        .map(PendingInvitationBody::from_invitation)
+        .collect::<Result<_, AppError>>()?;
+    Ok(Json(bodies))
+}
+
+/// `DELETE /api/teams/{team_id}/invitations/{invitation_id}`: 204, also when there is none; 403
+/// `forbidden`.
+pub async fn revoke_invitation(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    Path((team_id, invitation_id)): Path<(String, String)>,
+) -> Result<StatusCode, AppError> {
+    invitation_service
+        .revoke(&current_user.user, &team_id, &invitation_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /api/invitations/read` (TM-01.3), which needs no session: 200 with what the invitation is
+/// about; 400 `invalid_json`, 404 `invitation_not_found`.
+pub async fn read_invitation(
+    State(invitation_service): State<InvitationService>,
+    request: Result<Json<InvitationTokenRequest>, JsonRejection>,
+) -> Result<Json<OpenedInvitationBody>, AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    let opened = invitation_service
+        .read(&InvitationToken::from_request(request.token))
+        .await?;
+    Ok(Json(opened.into()))
+}
+
+/// `POST /api/invitations/accept` (TM-01.4, TM-01.6): 200 with the team the person is in now; 400
+/// `invalid_json`, 404 `invitation_not_found`, 403 `invitation_email_mismatch`.
+pub async fn accept_invitation(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    request: Result<Json<InvitationTokenRequest>, JsonRejection>,
+) -> Result<Json<TeamBody>, AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    let team = invitation_service
+        .accept(
+            &current_user.user,
+            &InvitationToken::from_request(request.token),
+        )
+        .await?;
+    Ok(Json(team.into()))
+}
+
+/// `POST /api/invitations/sign-up` (TM-01.5): 201 with the new member, signed in (SV-04.4's
+/// cookie); 403 `sign_up_closed` and 429 `too_many_sign_ins` before the body is read, then 400
+/// `invalid_json`, 404 `invitation_not_found`, 422 `invalid_fields` and 409 `email_taken`.
+pub async fn sign_up_with_invitation(
+    State(invitation_service): State<InvitationService>,
+    State(session_service): State<SessionService>,
+    State(session_cookies): State<SessionCookies>,
+    ClientAddress(client_address): ClientAddress,
+    request: Result<Json<InvitedSignUpRequest>, JsonRejection>,
+) -> Result<Response, AppError> {
+    invitation_service
+        .ensure_sign_up_allowed(client_address)
+        .await?;
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    let user = invitation_service
+        .sign_up(InvitedSignUpInput {
+            token: InvitationToken::from_request(request.token),
+            name: request.name,
+            password: request.password,
+            client_address,
+        })
+        .await?;
+    let started_session = session_service.start_session(user).await?;
+    Ok(signed_in_answer(
+        StatusCode::CREATED,
+        started_session,
+        session_cookies,
+    ))
+}

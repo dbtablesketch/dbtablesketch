@@ -11,6 +11,9 @@ use crate::error::FieldError;
 /// Whether visitors may create an account on the sign-up page (SV-05.5, SV-05.6).
 pub const SIGN_UP_OPEN_KEY: &str = "sign_up_open";
 
+/// Whether an invitation to a team makes an account while public sign-up is off (TM-01.5).
+pub const INVITATIONS_CREATE_ACCOUNTS_KEY: &str = "invitations_create_accounts";
+
 /// Whether everyone who can reach the server may draw at `/draw` without an account (PG-01.5).
 pub const PLAYGROUND_OPEN_KEY: &str = "playground_open";
 
@@ -46,6 +49,11 @@ pub const INSTANCE_SETTINGS: &[SettingDefinition] = &[
         key: SIGN_UP_OPEN_KEY,
         default_value: sign_up_open_default,
         check: check_sign_up_open,
+    },
+    SettingDefinition {
+        key: INVITATIONS_CREATE_ACCOUNTS_KEY,
+        default_value: invitations_create_accounts_default,
+        check: check_invitations_create_accounts,
     },
     SettingDefinition {
         key: PLAYGROUND_OPEN_KEY,
@@ -120,6 +128,8 @@ impl UpdateCheckMode {
 pub struct InstanceSettings {
     /// Whether visitors may create an account (SV-05.6).
     pub sign_up_open: bool,
+    /// Whether an invited person may create an account while visitors may not (TM-01.5).
+    pub invitations_create_accounts: bool,
     /// Whether `/draw` is open to everyone (PG-01.5).
     pub playground_open: bool,
     /// The most tables a playground diagram may have, `None` for no cap (PG-02.1).
@@ -131,6 +141,11 @@ pub struct InstanceSettings {
 }
 
 impl InstanceSettings {
+    /// Whether a person with an invitation may create an account (TM-01.5).
+    pub fn is_invited_sign_up_open(&self) -> bool {
+        self.sign_up_open || self.invitations_create_accounts
+    }
+
     /// The settings from every key's value, as [`setting_values`] answers them.
     pub fn from_values(values: &Map<String, Value>) -> Self {
         Self {
@@ -138,6 +153,10 @@ impl InstanceSettings {
                 .get(SIGN_UP_OPEN_KEY)
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            invitations_create_accounts: values
+                .get(INVITATIONS_CREATE_ACCOUNTS_KEY)
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
             playground_open: values
                 .get(PLAYGROUND_OPEN_KEY)
                 .and_then(Value::as_bool)
@@ -180,6 +199,14 @@ fn sign_up_open_default() -> Value {
 
 fn check_sign_up_open(value: &Value) -> Result<(), FieldError> {
     check_boolean(SIGN_UP_OPEN_KEY, value)
+}
+
+fn invitations_create_accounts_default() -> Value {
+    Value::Bool(true)
+}
+
+fn check_invitations_create_accounts(value: &Value) -> Result<(), FieldError> {
+    check_boolean(INVITATIONS_CREATE_ACCOUNTS_KEY, value)
 }
 
 fn playground_open_default() -> Value {
@@ -264,6 +291,7 @@ mod tests {
             Value::Object(values.clone()),
             json!({
                 "sign_up_open": false,
+                "invitations_create_accounts": true,
                 "playground_open": true,
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
@@ -274,6 +302,7 @@ mod tests {
             InstanceSettings::from_values(&values),
             InstanceSettings {
                 sign_up_open: false,
+                invitations_create_accounts: true,
                 playground_open: true,
                 playground_table_cap: None,
                 snapshot_expiry: false,
@@ -295,6 +324,7 @@ mod tests {
             Value::Object(values),
             json!({
                 "sign_up_open": true,
+                "invitations_create_accounts": true,
                 "playground_open": true,
                 "playground_table_cap": null,
                 "snapshot_expiry": false,

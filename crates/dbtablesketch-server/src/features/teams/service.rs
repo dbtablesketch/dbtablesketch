@@ -118,7 +118,9 @@ impl TeamService {
         member_user_id: &str,
         role_text: &str,
     ) -> Result<TeamMember, AppError> {
-        let new_role = TeamRole::parse(role_text).ok_or(AppError::InvalidRole)?;
+        let new_role = TeamRole::parse(role_text).ok_or(AppError::InvalidRole {
+            message: "A role in a team is owner, admin or member.",
+        })?;
         self.teams
             .change_role(&user.id, team_id, member_user_id, new_role)
             .await

@@ -29,11 +29,14 @@ const EDITORS_GROUP_ID: &str = "editors";
 /// A group of the team without members, so a refused request to join it can be seen to do nothing.
 const EMPTY_GROUP_ID: &str = "empty";
 
+/// A pending invitation to the team, so a refused request to revoke it can be seen to do nothing.
+const INVITATION_ID: &str = "pending";
+
 /// A valid body for a line of the table and what it answers whoever may send it. A new line needs
 /// one here.
 fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
     match (rule.method.as_str(), rule.path) {
-        ("GET", "" | "/members" | "/groups") => (None, StatusCode::OK),
+        ("GET", "" | "/members" | "/groups" | "/invitations") => (None, StatusCode::OK),
         ("PATCH", "") => (
             Some(json!({ "name": "Renamed" }).to_string()),
             StatusCode::OK,
@@ -56,6 +59,11 @@ fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
         | ("PUT" | "DELETE", "/groups/{group_id}/members/{user_id}") => {
             (None, StatusCode::NO_CONTENT)
         }
+        ("POST", "/invitations") => (
+            Some(json!({ "email": "new@example.com", "role": "member" }).to_string()),
+            StatusCode::CREATED,
+        ),
+        ("DELETE", "/invitations/{invitation_id}") => (None, StatusCode::NO_CONTENT),
         (method, path) => panic!("add a request for {method} {TEAM_PATH}{path} to this test"),
     }
 }
@@ -84,6 +92,17 @@ async fn start_with_colleagues(test_name: &str) -> TeamServer {
         )
         .await;
     team_server
+        .change(
+            "INSERT INTO invitations (id, token_hash, email, invited_by, expires_at, team_id, role) \
+             VALUES (?, 'hash', 'invited@example.com', ?, '2026-12-20T09:30:00Z', ?, 'member')",
+            &[
+                INVITATION_ID,
+                &team_server.owner_user_id,
+                &team_server.team_id,
+            ],
+        )
+        .await;
+    team_server
 }
 
 /// The member's request for this line of the table on this team.
@@ -101,6 +120,7 @@ async fn member_sends(team_server: &TeamServer, rule: &TeamRouteRule, team_id: &
     let path = format!("/api{TEAM_PATH}{}", rule.path)
         .replace("{team_id}", team_id)
         .replace("{group_id}", group_id)
+        .replace("{invitation_id}", INVITATION_ID)
         .replace("{user_id}", concerned_user_id);
     assert!(!path.contains('{'), "fill in every id of {path}");
     let (body, _) = example_request(rule);

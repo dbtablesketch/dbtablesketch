@@ -2,7 +2,8 @@
 //! of the session endpoints run over the real router, a real database (SQLite, or PostgreSQL when
 //! `DBTABLESKETCH_TEST_DATABASE_URL` is set) and the argon2id hasher,
 //! with every log line at `trace` captured from every thread. No response body and no log line
-//! may hold the password, its hash, a session token, the setup token or the database's password. No assertion message
+//! may hold the password, its hash, a session token, the setup token or the database's password, and
+//! an invitation's token is only in the answer that makes its link (TM-01.2). No assertion message
 //! prints a secret: a failure names which secret and where.
 
 mod common;
@@ -134,6 +135,78 @@ impl TestServer {
     }
 }
 
+/// Makes a team and an invitation to it, then sends the invitation's token everywhere it is taken,
+/// in a body that is no JSON too. Drops the one answer that may hold the token and answers it.
+async fn send_with_an_invitation(server: &TestServer, session_token: &str) -> String {
+    let last_body = || {
+        let mut bodies = server
+            .bodies
+            .lock()
+            .expect("the bodies lock is not poisoned");
+        bodies.pop().expect("an answer was kept")
+    };
+    let team = json!({ "name": "Shop" }).to_string();
+    let (status, _) = server
+        .send("POST", "/api/teams", Some(team), Some(session_token))
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let team: serde_json::Value =
+        serde_json::from_str(&last_body()).expect("the team's body is JSON");
+    let team_id = team["id"].as_str().expect("a team has an id");
+
+    let invitations_path = format!("/api/teams/{team_id}/invitations");
+    let invitation = json!({ "email": "new@example.com", "role": "member" }).to_string();
+    let (status, _) = server
+        .send(
+            "POST",
+            &invitations_path,
+            Some(invitation),
+            Some(session_token),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let made: serde_json::Value =
+        serde_json::from_str(&last_body()).expect("the invitation's body is JSON");
+    let (_, token) = made["link"]
+        .as_str()
+        .and_then(|link| link.split_once('#'))
+        .expect("the token is behind the link's #");
+
+    let token_body = json!({ "token": token }).to_string();
+    let broken_json = format!(r#"{{"token":"{token}""#);
+    for (method, path, body, expected_status) in [
+        ("GET", invitations_path.as_str(), None, StatusCode::OK),
+        (
+            "POST",
+            "/api/invitations/read",
+            Some(token_body.clone()),
+            StatusCode::OK,
+        ),
+        (
+            "POST",
+            "/api/invitations/read",
+            Some(broken_json),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            "POST",
+            "/api/invitations/accept",
+            Some(token_body.clone()),
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            "POST",
+            "/api/invitations/sign-up",
+            Some(token_body),
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+    ] {
+        let (status, _) = server.send(method, path, body, Some(session_token)).await;
+        assert_eq!(status, expected_status, "{method} {path}");
+    }
+    token.to_owned()
+}
+
 /// The token of the answer's session cookie, when it sets one with a value.
 fn session_token_of(response: &Response) -> Option<String> {
     let set_cookie = response.headers().get(SET_COOKIE)?.to_str().ok()?;
@@ -158,7 +231,7 @@ fn assert_nowhere(what_is_checked: &str, secret: &str, bodies: &[String], logs: 
     }
 }
 
-// AC: SV-04.6
+// AC: SV-04.6, TM-01.2
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn no_answer_or_log_line_holds_a_password_its_hash_or_a_token() {
     let captured_logs = CapturedLogs::default();
@@ -250,6 +323,8 @@ async fn no_answer_or_log_line_holds_a_password_its_hash_or_a_token() {
         )
         .await;
     assert_eq!(status, StatusCode::OK);
+    let invitation_token = send_with_an_invitation(&server, &sign_in_session_token).await;
+
     let (status, _) = server
         .send(
             "POST",
@@ -285,12 +360,12 @@ async fn no_answer_or_log_line_holds_a_password_its_hash_or_a_token() {
         .expect("the bodies lock is not poisoned")
         .clone();
 
-    assert_eq!(bodies.len(), 10, "every answer's body is kept");
+    assert_eq!(bodies.len(), 15, "every answer's body is kept");
     assert!(
         logs.lines()
             .filter(|line| line.contains(REQUEST_LOG_TARGET))
             .count()
-            >= 10,
+            >= 17,
         "the capture sees the request lines"
     );
     assert!(
@@ -309,6 +384,7 @@ async fn no_answer_or_log_line_holds_a_password_its_hash_or_a_token() {
         &logs,
     );
     assert_nowhere("setup token", &setup_token, &bodies, &logs);
+    assert_nowhere("invitation token", &invitation_token, &bodies, &logs);
     // SV-07.8: on PostgreSQL the URL can hold a password.
     if let Some(database_password) = server.database.database_password() {
         assert_nowhere("database password", &database_password, &bodies, &logs);

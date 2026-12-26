@@ -49,6 +49,7 @@ describe("the instance settings client", () => {
 
     expect(await client.readSettings()).toEqual({
       isSignUpOpen: false,
+      canInvitationsCreateAccounts: true,
       isPlaygroundOpen: false,
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
@@ -65,6 +66,7 @@ describe("the instance settings client", () => {
 
     expect(await client.readSettings()).toEqual({
       isSignUpOpen: false,
+      canInvitationsCreateAccounts: true,
       isPlaygroundOpen: true,
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
@@ -81,6 +83,7 @@ describe("the instance settings client", () => {
 
     expect(await client.saveSettings({ isSignUpOpen: true, updateCheck: "daily" })).toEqual({
       isSignUpOpen: true,
+      canInvitationsCreateAccounts: true,
       isPlaygroundOpen: true,
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
@@ -120,6 +123,18 @@ describe("the instance settings client", () => {
 
     expect((await client.saveSettings({ isSnapshotExpiryOn: true })).isSnapshotExpiryOn).toBe(true);
     expect(JSON.parse(String(requests[0]?.init.body))).toEqual({ snapshot_expiry: true });
+  });
+
+  test("TM-01.5 accounts by invitation are read and saved under their API key", async () => {
+    const { client, requests } = fakeFetch([
+      jsonResponse(200, { invitations_create_accounts: false }),
+    ]);
+
+    const savedSettings = await client.saveSettings({ canInvitationsCreateAccounts: false });
+    expect(savedSettings.canInvitationsCreateAccounts).toBe(false);
+    expect(JSON.parse(String(requests[0]?.init.body))).toEqual({
+      invitations_create_accounts: false,
+    });
   });
 
   test("SV-05.1 a refused value comes back under its API key", async () => {

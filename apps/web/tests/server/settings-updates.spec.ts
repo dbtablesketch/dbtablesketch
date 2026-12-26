@@ -98,6 +98,7 @@ test("SV-08.1 a new instance has the update check off and the admin picks daily"
   const savedSettings = await request.get("/api/instance/settings");
   expect(await savedSettings.json()).toEqual({
     sign_up_open: false,
+    invitations_create_accounts: true,
     playground_open: true,
     playground_table_cap: null,
     snapshot_expiry: false,

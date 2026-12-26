@@ -17,7 +17,7 @@ use crate::infrastructure::db::team_sql::{
 impl SqliteDatabase {
     /// Starts a write on a team. The one writer connection belongs to this transaction until it
     /// ends, so changes of a team's members run one after the other (TM-02.4).
-    async fn begin_team_write(&self) -> Result<Transaction<'static, Sqlite>, AppError> {
+    pub(super) async fn begin_team_write(&self) -> Result<Transaction<'static, Sqlite>, AppError> {
         self.writer.begin().await.map_err(AppError::internal)
     }
 
