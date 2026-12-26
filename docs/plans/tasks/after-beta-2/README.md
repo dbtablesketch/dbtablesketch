@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 Typing measured on a slow computer
 - [x] Part 2 A shorter pause
 - [x] Part 3 Less thrown away while drawing (one condition not fully met: a usual page may still have one task over 35 ms that is all, or mostly, the browser's collection; see Handoff)
-- [ ] Part 4 A group toolbar that stays
+- [x] Part 4 A group toolbar that stays (the app always placed it once; the tests now bring it into view first, see D8)
 
 ## Decisions
 
@@ -84,11 +84,16 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 4 is running: the cause of #1087 is found and the tests are changed; CI on that commit, the speed comparison and the pull request's description are open.
+- Done: part 4. The cause of #1087 is found and the tests that met it are mended (`7bffaedf`: every e2e shard and pixel comparison passed, the groups' unchanged). CI on the commit with this Handoff was open when it was written; the pull request is marked ready only once all its checks have passed.
 - Cause, from the kept trace of job 160420572250: the styles that place the toolbar and the view are the same in every snapshot. `scrollLeft` of `.svelte-flow__wrapper` was 428, then 379, then 428 px between the tries, which is the 49 px. In this test the Sales group reaches past the canvas's right edge, so its toggle and toolbar are out of view. Playwright scrolls the wrapper (`overflow: hidden`, which scripts can still scroll) to reach them, and Svelte Flow undoes every scroll of it (`wrapperOnScroll` in its `Wrapper.svelte`). A click between the two reaches the empty canvas.
 - A person with a mouse does not meet it: the toolbar cannot be clicked while it is out of view, and in view nothing scrolls.
-- What changed, tests only: `panGroupControlsIntoView` (pans with the wheel, as a trackpad does) and `selectGroup` in `canvas-behavior-pages.ts`, used before the three clicks on the toggle in `canvas-behavior.spec.ts` (GR-05.1, GR-09.1, GR-09.2); the new `canvas-group-toolbar.spec.ts` reads the toolbar's place in each frame for a second on both pages, then presses Delete group with a plain mouse click.
-- For the adviser: a control out of view that gets the focus from the keyboard stays out of view on the real canvas, since Svelte Flow undoes the browser's scroll; the preview is a real scroll container and should keep it. Read from the code, not tried. Making the canvas follow the focus would change what the app does, so it is not done here.
-- Parts 1 to 3 are in the commits up to `6de62bd7`; their numbers are in this file's history (`git show 6de62bd7:docs/plans/tasks/after-beta-2/README.md`). Still open from part 3: one of three usual pages may have a task over 35 ms that is mostly the browser's own collection.
+- What changed, tests only: `panGroupControlsIntoView` (pans with the wheel, as a trackpad does) before the three clicks on the toggle in `canvas-behavior.spec.ts` (GR-05.1, GR-09.1, GR-09.2), and `selectGroup` moved to the helpers. The new `canvas-group-toolbar.spec.ts` reads the toolbar's place in each frame for a second on both pages, finds one place, then presses Delete group with a plain mouse click. It holds for the app as it was, so it guards the place and does not reproduce the old failure. `design-parity.spec.ts` clicks the same toggle without the pan; #1087 names no failure of it and it is left as it is.
+- Speed first, as asked: the repair of part 3 is not slow. Job 160735853276 (same app code as `b22e5ed4`), 2,000 tables at 15%: 2.7% dropped, 3.1% with a selection, 1.3% presenting, 33 ms at most and no long task, against 12.1%, 18.7% and 11.0% on the slow runner of `b22e5ed4`. The core's first reading took 652 ms and its slowest edit 66 ms (932 and 106 there). The slowed page's longest tasks: 42.6, 41.2, 35.7, 32.2 and 32.1 ms. CM-03.6 passed at its first try.
+- `acceptance` failed on `7bffaedf`, where it ran to its end (the 12 runs before it were cancelled by the next push): DB-09.6 "has no passing test". `scripts/acceptance.ts` did not know the `%s` of a `test.each` title, so its Vitest test never matched; the Rust test covers it, but a pull request without Rust changes does not run that, and DB-09 is Accepted only since 2026-12-26. `%s` and its like now stand for any text, with a unit test; checked against the reports of the failed run.
+- Left: nothing in this plan. For the adviser: a control out of view that gets the focus from the keyboard should stay out of view on the real canvas, since Svelte Flow undoes the browser's scroll, while the preview is a real scroll container. Read from the code, not tried. Following the focus would change what the app does, so it is not done here.
+- Still open from part 3: one of three usual pages may have a task over 35 ms that is mostly the browser's own collection. The numbers of parts 1 to 3 are in `git show 6de62bd7:docs/plans/tasks/after-beta-2/README.md`.
 - Sizes: no app code changed in part 4, so all JavaScript stays at 829,769 of 830,000 bytes.
-- No changelog line: nothing a user sees changed.
+- No changelog line: nothing a user sees changed in part 4.
+- Decisions: D8.
+- Files: `canvas-behavior-pages.ts`, `canvas-behavior.spec.ts`, `canvas-group-toolbar.spec.ts`, `scripts/acceptance.ts`, `scripts/acceptance.test.ts`.
+- Open questions: none.

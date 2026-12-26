@@ -288,10 +288,10 @@ export function junitResults(xml: string, reportFile = ""): TestResult[] {
 }
 
 /**
- * `${side}` in a title that is a template, or `$command` in one of `test.each`, whose text only the
- * run knows.
+ * `${side}` in a title that is a template, or `$command` or `%s` in one of `test.each`, whose text
+ * only the run knows.
  */
-const titleInterpolation = /\$\{[^}]*\}|\$[a-zA-Z_][\w.]*/;
+const titleInterpolation = /\$\{[^}]*\}|\$[a-zA-Z_][\w.]*|%[sdifjoO#]/;
 
 /**
  * Whether a reported name is the test's title, alone or after its describe blocks. In a title that
