@@ -118,6 +118,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - WebAssembly modules: `wasm-bindgen` is not installed on the laptop; the modules CI built are in `apps/web/src/lib/core/wasm-modules/` (git ignores them), and `bunx --bun vite build` in `apps/web`, then `bun scripts/bundle-size.ts`, gives the sizes.
 - Local files until the task ends, in `~/prefetch/dbtablesketch/after-beta-2/`: `artifact1/` to `artifact4/` (traces, profiles, source maps), `perf-<commit>.log`, and `scripts/`.
 - No changelog line: code mode is itself still under Unreleased.
+- Checked by the adviser on 2026-12-26: the diff and the repair `b22e5ed4` read; the numbers read in the logs of jobs 160716025543, 160722503188 and 160729468450.
 - Left: part 4.
 - Decisions: D6, D7.
 - Files: `canvas-view.svelte`, `drawing-steps.ts`, `drawing-steps.test.ts`, `code-typing-speed.spec.ts`.

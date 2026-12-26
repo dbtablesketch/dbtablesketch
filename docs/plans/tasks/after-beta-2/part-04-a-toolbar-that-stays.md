@@ -14,6 +14,14 @@ The group's toolbar does not move under the pointer once it is open.
 
 - In job 160420572250 the click on Delete group reached the empty canvas while the toolbar's place jumped by 49 px; the test failed twice in that run and passed in the next.
 - The toolbar is in `apps/web/src/lib/features/canvas-ui/group-region.svelte` (`data-group-controls`), which both pages render; the real page's node is `features/canvas/nodes/group-region-node.svelte`.
+- **First compare the speed**: read the `performance` job of this branch's newest commit (same app code as `b22e5ed4`). On `b22e5ed4` pans of 2,000 tables at 15% dropped 11 to 19%, against 0 to 3% in the two jobs before, on a runner whose core answers took 1.5 times as long. When the new job has a fast core (first reading about 640 ms) and pans still drop over 8%, the repair of part 3 slows them: find it, before the toolbar. Otherwise write one line with both numbers in Handoff and go on.
+- This is the last part: it waits for every check on the head commit, then writes the description and runs `gh pr ready`. No AI names or trailers in it.
+- The failing click is in job 160420572250 (`e2e (app 1/6)` of `83108503`); its log is kept as `~/prefetch/dbtablesketch/identity-and-switching/gr05.log`. The test is `canvas-behavior.spec.ts` GR-05.1 (`selectGroup`, then the button with `data-group-controls="sales"`, then Delete group in the toolbar).
+- Find the cause from the code before changing anything: what places the toolbar (`group-region.svelte`), and what changes that place within about a second after it opens. Things to look at: the group's region growing or shrinking by a row, the Tables list or the status bar changing the canvas's size, a scroll into view by focus, the canvas moving to the selection.
+- The look and the place at rest stay as they are on both pages; the pixel comparisons of groups say so. When the design preview itself moves the toolbar, mend it in the shared component, so both stay alike.
+- The new test reads the place each frame for a second (`requestAnimationFrame` in the page) and compares; no fixed waits before a click.
+- Sizes: 829,769 of 830,000 bytes; `totalGzipBytes` may go up to 832,000 at most when taking code out is not enough.
+- Begin with the check runs of the branch's newest commit (the handover after `6a944082`; its push cancels the run of the one before).
 
 ## Code
 
