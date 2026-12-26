@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 187 / 278 features, 853 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 278 features, 853 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing and discussions of Phase 3; later phases get theirs before they start.
 
@@ -149,7 +149,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [CO-04](01-canvas-editor.md#co-04-attributes-panel) | Attributes panel | Phase 1 | 3 | Accepted 2026-12-24 |
 | [CO-05](01-canvas-editor.md#co-05-default-value-with-inferred-kind) | Default value with inferred kind | Phase 1 | 3 | Accepted 2026-12-24 |
 | [CO-06](01-canvas-editor.md#co-06-auto-increment) | Auto increment | Phase 1 | 2 | Accepted 2026-12-24 |
-| [CO-07](01-canvas-editor.md#co-07-identity) | Identity | Phase 2 | 6 | In progress |
+| [CO-07](01-canvas-editor.md#co-07-identity) | Identity | Phase 2 | 6 | Accepted 2026-12-26 |
 | [CO-08](01-canvas-editor.md#co-08-unsigned) | Unsigned | Phase 1 | 1 | Accepted 2026-12-24 |
 | [CO-09](01-canvas-editor.md#co-09-enum-values) | Enum values | Phase 1 | 6 | Accepted 2026-12-24 |
 | [CO-10](01-canvas-editor.md#co-10-set-values) | Set values | Phase 1 | 1 | Accepted 2026-12-24 |
@@ -158,11 +158,11 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [CO-13](01-canvas-editor.md#co-13-reorder-columns) | Reorder columns | Phase 1 | 3 | Accepted 2026-12-24 |
 | [CO-14](01-canvas-editor.md#co-14-delete-a-column) | Delete a column | Phase 1 | 2 | Accepted 2026-12-24 |
 | [CO-15](01-canvas-editor.md#co-15-type-change-clears-attributes) | Type change clears attributes | Phase 1 | 1 | Accepted 2026-12-24 |
-| [CO-16](01-canvas-editor.md#co-16-copy-a-link-to-a-column) | Copy a link to a column | Phase 2 | 2 | In progress |
+| [CO-16](01-canvas-editor.md#co-16-copy-a-link-to-a-column) | Copy a link to a column | Phase 2 | 2 | Accepted 2026-12-26 |
 | [CO-17](01-canvas-editor.md#co-17-selected-column-highlight) | Selected column highlight | Phase 1 | 1 | Accepted 2026-12-24 |
 | [CO-18](01-canvas-editor.md#co-18-default-lengths-and-default-column-type) | Default lengths and default column type | Phase 1 | 2 | Accepted 2026-12-24 |
 | [CO-19](01-canvas-editor.md#co-19-clipboard-in-text-fields) | Clipboard in text fields | Phase 1 | 1 | Accepted 2026-12-24 |
-| [CO-20](01-canvas-editor.md#co-20-check-constraints) | CHECK constraints | Phase 2 | 7 | In progress |
+| [CO-20](01-canvas-editor.md#co-20-check-constraints) | CHECK constraints | Phase 2 | 7 | Accepted 2026-12-26 |
 | [CO-21](01-canvas-editor.md#co-21-column-templates) | Column templates | Phase 1 | 1 | Accepted 2026-12-24 |
 | [DB-01](01-canvas-editor.md#db-01-diagram-dialect) | Diagram dialect | Phase 1 | 1 | Accepted 2026-12-24 |
 | [DB-02](01-canvas-editor.md#db-02-mariadb-listed-as-supported) | MariaDB listed as supported | Phase 2 | 4 | Accepted 2026-12-24 |
@@ -172,11 +172,11 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DB-06](01-canvas-editor.md#db-06-type-catalog) | Type catalog | Phase 1 | 2 | Accepted 2026-12-24 |
 | [DB-07](01-canvas-editor.md#db-07-explicit-types) | Explicit types | Phase 1 | 1 | Accepted 2026-12-24 |
 | [DB-08](01-canvas-editor.md#db-08-dialect-detection-hints) | Dialect detection hints | Phase 1 | 1 | Accepted 2026-12-24 |
-| [DB-09](01-canvas-editor.md#db-09-schemas) | Schemas | Phase 2 | 7 | In progress |
+| [DB-09](01-canvas-editor.md#db-09-schemas) | Schemas | Phase 2 | 7 | Accepted 2026-12-26 |
 | [DB-10](01-canvas-editor.md#db-10-sqlite) | SQLite | Phase 2 | 8 | Accepted 2026-12-24 |
 | [DB-11](01-canvas-editor.md#db-11-mariadb-as-its-own-dialect) | MariaDB as its own dialect | Phase 2 | 4 | Accepted 2026-12-24 |
 | [DB-14](01-canvas-editor.md#db-14-change-the-diagrams-dialect) | Change the diagram's dialect | Phase 1 | 2 | Accepted 2026-12-24 |
-| [DB-15](01-canvas-editor.md#db-15-sql-server-as-a-diagram-dialect) | SQL Server as a diagram dialect | Phase 2 | 9 | In progress |
+| [DB-15](01-canvas-editor.md#db-15-sql-server-as-a-diagram-dialect) | SQL Server as a diagram dialect | Phase 2 | 9 | Accepted 2026-12-26 |
 | [IX-01](01-canvas-editor.md#ix-01-single-column-index-from-the-key-type) | Single-column index from the key type | Phase 1 | 1 | Accepted 2026-12-24 |
 | [IX-02](01-canvas-editor.md#ix-02-composite-index) | Composite index | Phase 1 | 2 | Accepted 2026-12-24 |
 | [IX-03](01-canvas-editor.md#ix-03-index-section) | Index section | Phase 1 | 1 | Accepted 2026-12-24 |
@@ -227,7 +227,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [NV-05](01-canvas-editor.md#nv-05-menu-bar) | Menu bar | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-06](01-canvas-editor.md#nv-06-click-tooltips) | Click tooltips | Phase 1 | 1 | Accepted 2026-12-24 |
 | [NV-07](01-canvas-editor.md#nv-07-search) | Search | Phase 1 | 2 | Accepted 2026-12-24 |
-| [NV-08](01-canvas-editor.md#nv-08-switch-between-diagrams) | Switch between diagrams | Phase 2 | 4 | In progress |
+| [NV-08](01-canvas-editor.md#nv-08-switch-between-diagrams) | Switch between diagrams | Phase 2 | 4 | Accepted 2026-12-26 |
 | [NV-09](01-canvas-editor.md#nv-09-shortcut-scopes) | Shortcut scopes | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-11](01-canvas-editor.md#nv-11-keyboard-shortcuts-sheet) | Keyboard shortcuts sheet | Phase 1 | 1 | Accepted 2026-12-24 |
 | [DM-01](02-diagrams-and-storage.md#dm-01-dashboard-listing-diagrams) | Dashboard listing diagrams | Phase 1b | 8 | Accepted 2026-12-24 |
@@ -238,28 +238,28 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DM-06](02-diagrams-and-storage.md#dm-06-several-teams) | Several teams | Phase 3 | 7 | Not started |
 | [DM-07](02-diagrams-and-storage.md#dm-07-launchpad) | Launchpad | Phase 1b | 6 | Accepted 2026-12-24 |
 | [DM-08](02-diagrams-and-storage.md#dm-08-diagram-name-and-description) | Diagram name and description | Phase 1b | 5 | Accepted 2026-12-24 |
-| [DM-09](02-diagrams-and-storage.md#dm-09-visibility-badge) | Visibility badge | Phase 2 | 4 | In progress |
+| [DM-09](02-diagrams-and-storage.md#dm-09-visibility-badge) | Visibility badge | Phase 2 | 4 | Accepted 2026-12-26 |
 | [DM-10](02-diagrams-and-storage.md#dm-10-favorite-diagrams) | Favorite diagrams | Phase 1b | 4 | Accepted 2026-12-24 |
 | [DM-11](02-diagrams-and-storage.md#dm-11-diagram-cards) | Diagram cards | Phase 1b | 6 | Accepted 2026-12-24 |
-| [PG-01](02-diagrams-and-storage.md#pg-01-server-playground-without-an-account) | Server playground without an account | Phase 2 | 5 | In progress |
-| [PG-02](02-diagrams-and-storage.md#pg-02-optional-table-cap-in-the-playground) | Optional table cap in the playground | Phase 2 | 4 | In progress |
-| [PG-03](02-diagrams-and-storage.md#pg-03-save-a-playground-diagram-to-an-account) | Save a playground diagram to an account | Phase 2 | 4 | In progress |
-| [PG-04](02-diagrams-and-storage.md#pg-04-open-a-diagram-from-a-link) | Open a diagram from a link | Phase 2 | 6 | In progress |
-| [PG-05](02-diagrams-and-storage.md#pg-05-optional-expiry-for-snapshot-links) | Optional expiry for snapshot links | Phase 2 | 4 | In progress |
-| [PG-06](02-diagrams-and-storage.md#pg-06-imports-without-an-account) | Imports without an account | Phase 2 | 2 | In progress |
-| [PG-07](02-diagrams-and-storage.md#pg-07-snapshot-links-without-an-account) | Snapshot links without an account | Phase 2 | 6 | In progress |
+| [PG-01](02-diagrams-and-storage.md#pg-01-server-playground-without-an-account) | Server playground without an account | Phase 2 | 5 | Accepted 2026-12-26 |
+| [PG-02](02-diagrams-and-storage.md#pg-02-optional-table-cap-in-the-playground) | Optional table cap in the playground | Phase 2 | 4 | Accepted 2026-12-26 |
+| [PG-03](02-diagrams-and-storage.md#pg-03-save-a-playground-diagram-to-an-account) | Save a playground diagram to an account | Phase 2 | 4 | Accepted 2026-12-26 |
+| [PG-04](02-diagrams-and-storage.md#pg-04-open-a-diagram-from-a-link) | Open a diagram from a link | Phase 2 | 6 | Accepted 2026-12-26 |
+| [PG-05](02-diagrams-and-storage.md#pg-05-optional-expiry-for-snapshot-links) | Optional expiry for snapshot links | Phase 2 | 4 | Accepted 2026-12-26 |
+| [PG-06](02-diagrams-and-storage.md#pg-06-imports-without-an-account) | Imports without an account | Phase 2 | 2 | Accepted 2026-12-26 |
+| [PG-07](02-diagrams-and-storage.md#pg-07-snapshot-links-without-an-account) | Snapshot links without an account | Phase 2 | 6 | Accepted 2026-12-26 |
 | [PG-08](02-diagrams-and-storage.md#pg-08-save-to-browser-storage) | Save to browser storage | Phase 1 | 9 | Accepted 2026-12-24 |
 | [PG-09](02-diagrams-and-storage.md#pg-09-open-upload-and-save-to-file) | Open, upload and save to file | Phase 1 | 10 | Accepted 2026-12-24 |
 | [PG-10](02-diagrams-and-storage.md#pg-10-static-mode-on-github-pages) | Static mode on GitHub Pages | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PG-11](02-diagrams-and-storage.md#pg-11-save-as-dialog) | Save as dialog | Phase 1 | 4 | Accepted 2026-12-24 |
 | [PG-17](02-diagrams-and-storage.md#pg-17-autosave-for-browser-and-linked-files) | Autosave for browser and linked files | Phase 1 | 4 | Accepted 2026-12-24 |
 | [VH-01](02-diagrams-and-storage.md#vh-01-tag-a-version) | Tag a version | Phase 2 | 5 | Accepted 2026-12-24 |
-| [VH-02](02-diagrams-and-storage.md#vh-02-history-panel) | History panel | Phase 2 | 4 | In progress |
-| [VH-03](02-diagrams-and-storage.md#vh-03-preview-a-version) | Preview a version | Phase 2 | 3 | In progress |
+| [VH-02](02-diagrams-and-storage.md#vh-02-history-panel) | History panel | Phase 2 | 4 | Accepted 2026-12-26 |
+| [VH-03](02-diagrams-and-storage.md#vh-03-preview-a-version) | Preview a version | Phase 2 | 3 | Accepted 2026-12-26 |
 | [VH-04](02-diagrams-and-storage.md#vh-04-restore-a-version) | Restore a version | Phase 2 | 4 | Accepted 2026-12-24 |
-| [VH-05](02-diagrams-and-storage.md#vh-05-canvas-compare-mode) | Canvas compare mode | Phase 2 | 4 | In progress |
-| [VH-06](02-diagrams-and-storage.md#vh-06-version-history-of-a-public-diagram) | Version history of a public diagram | Phase 2 | 3 | In progress |
-| [VH-08](02-diagrams-and-storage.md#vh-08-compare-two-versions-side-by-side) | Compare two versions side by side | Phase 2 | 3 | In progress |
+| [VH-05](02-diagrams-and-storage.md#vh-05-canvas-compare-mode) | Canvas compare mode | Phase 2 | 4 | Accepted 2026-12-26 |
+| [VH-06](02-diagrams-and-storage.md#vh-06-version-history-of-a-public-diagram) | Version history of a public diagram | Phase 2 | 3 | Accepted 2026-12-26 |
+| [VH-08](02-diagrams-and-storage.md#vh-08-compare-two-versions-side-by-side) | Compare two versions side by side | Phase 2 | 3 | Accepted 2026-12-26 |
 | [AC-01](02-diagrams-and-storage.md#ac-01-sign-up-log-in-profile-manage-account) | Sign up, log in, profile, manage account | Phase 1b | 8 | Accepted 2026-12-24 |
 | [AC-02](02-diagrams-and-storage.md#ac-02-delete-account) | Delete account | Phase 1b | 5 | Accepted 2026-12-24 |
 | [AC-05](02-diagrams-and-storage.md#ac-05-password-reset-by-email) | Password reset by email | Phase 3 | 6 | Not started |
@@ -268,14 +268,14 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [IM-02](03-import-export.md#im-02-format-detection) | Format detection | Phase 1 | 1 | Accepted 2026-12-24 |
 | [IM-03](03-import-export.md#im-03-name-clashes-and-undo) | Name clashes and undo | Phase 1 | 3 | Accepted 2026-12-24 |
 | [IM-04](03-import-export.md#im-04-import-log) | Import log | Phase 1 | 1 | Accepted 2026-12-24 |
-| [IM-05](03-import-export.md#im-05-sql-ddl-import) | SQL DDL import | Phase 1 | 6 | In progress |
+| [IM-05](03-import-export.md#im-05-sql-ddl-import) | SQL DDL import | Phase 1 | 6 | Accepted 2026-12-26 |
 | [IM-06](03-import-export.md#im-06-skipped-statements-and-size-limit) | Skipped statements and size limit | Phase 1 | 2 | Accepted 2026-12-24 |
 | [IM-07](03-import-export.md#im-07-importer-edge-cases) | Importer edge cases | Phase 1 | 1 | Accepted 2026-12-24 |
 | [IM-08](03-import-export.md#im-08-dump-commands-in-the-import-help) | Dump commands in the import help | Phase 2 | 3 | Accepted 2026-12-24 |
 | [IM-09](03-import-export.md#im-09-dbml-import) | DBML import | Phase 2 | 7 | Accepted 2026-12-24 |
 | [IM-10](03-import-export.md#im-10-rails-schemarb-import) | Rails schema.rb import | Phase 2 | 7 | Accepted 2026-12-24 |
 | [IM-11](03-import-export.md#im-11-our-json-format-import) | Our JSON format import | Phase 2 | 5 | Accepted 2026-12-24 |
-| [IM-12](03-import-export.md#im-12-quick-tools-pages) | Quick tools pages | Phase 2 | 4 | In progress |
+| [IM-12](03-import-export.md#im-12-quick-tools-pages) | Quick tools pages | Phase 2 | 4 | Accepted 2026-12-26 |
 | [IM-13](03-import-export.md#im-13-imported-foreign-keys-link-to-existing-tables) | Imported foreign keys link to existing tables | Phase 2 | 4 | Accepted 2026-12-24 |
 | [IM-14](03-import-export.md#im-14-multi-step-import-dialog) | Multi-step import dialog | Phase 2 | 6 | Accepted 2026-12-24 |
 | [IM-16](03-import-export.md#im-16-import-from-github) | Import from GitHub | Phase 2 | 5 | Accepted 2026-12-24 |
@@ -284,39 +284,39 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [EX-06](03-import-export.md#ex-06-json-export) | JSON export | Phase 1 | 1 | Accepted 2026-12-24 |
 | [EX-07](03-import-export.md#ex-07-image-export) | Image export | Phase 1 | 5 | Accepted 2026-12-24 |
 | [EX-08](03-import-export.md#ex-08-svg-export) | SVG export | Phase 1 | 1 | Accepted 2026-12-24 |
-| [EX-03](03-import-export.md#ex-03-laravel-migrations) | Laravel migrations | Phase 2 | 6 | In progress |
-| [EX-04](03-import-export.md#ex-04-laravel-blueprint) | Laravel Blueprint | Phase 2 | 6 | In progress |
-| [EX-05](03-import-export.md#ex-05-adonisjs-migrations) | AdonisJS migrations | Phase 2 | 6 | In progress |
-| [EX-09](03-import-export.md#ex-09-data-dictionary-pdf) | Data dictionary PDF | Phase 2 | 3 | In progress |
+| [EX-03](03-import-export.md#ex-03-laravel-migrations) | Laravel migrations | Phase 2 | 6 | Accepted 2026-12-26 |
+| [EX-04](03-import-export.md#ex-04-laravel-blueprint) | Laravel Blueprint | Phase 2 | 6 | Accepted 2026-12-26 |
+| [EX-05](03-import-export.md#ex-05-adonisjs-migrations) | AdonisJS migrations | Phase 2 | 6 | Accepted 2026-12-26 |
+| [EX-09](03-import-export.md#ex-09-data-dictionary-pdf) | Data dictionary PDF | Phase 2 | 3 | Accepted 2026-12-26 |
 | [EX-10](03-import-export.md#ex-10-markdown-for-ai) | Markdown for AI | Phase 2 | 5 | Accepted 2026-12-24 |
-| [EX-11](03-import-export.md#ex-11-export-dialog-formats) | Export dialog formats | Phase 2 | 4 | In progress |
+| [EX-11](03-import-export.md#ex-11-export-dialog-formats) | Export dialog formats | Phase 2 | 4 | Accepted 2026-12-26 |
 | [EX-12](03-import-export.md#ex-12-schema-issue-detection) | Schema issue detection | Phase 1 | 5 | Accepted 2026-12-24 |
-| [DC-01](03-import-export.md#dc-01-docs-view-per-diagram) | Docs view per diagram | Phase 2 | 6 | In progress |
-| [DC-02](03-import-export.md#dc-02-one-page-per-table) | One page per table | Phase 2 | 5 | In progress |
-| [DC-03](03-import-export.md#dc-03-search-and-follow-foreign-keys) | Search and follow foreign keys | Phase 2 | 3 | In progress |
-| [DC-04](03-import-export.md#dc-04-copy-a-link-to-a-column) | Copy a link to a column | Phase 2 | 2 | In progress |
-| [DC-05](03-import-export.md#dc-05-data-dictionary-pdf) | Data dictionary PDF | Phase 2 | 5 | In progress |
-| [DC-06](03-import-export.md#dc-06-public-and-private-docs) | Public and private docs | Phase 2 | 4 | In progress |
-| [DC-07](03-import-export.md#dc-07-open-the-docs-from-the-editor) | Open the docs from the editor | Phase 2 | 3 | In progress |
-| [TL-01](03-import-export.md#tl-01-sql-formatter) | SQL formatter | Phase 2 | 6 | In progress |
-| [CM-01](04-code-mode.md#cm-01-split-view) | Split view | Phase 2 | 6 | In progress |
-| [CM-02](04-code-mode.md#cm-02-view-switch) | View switch | Phase 2 | 4 | In progress |
+| [DC-01](03-import-export.md#dc-01-docs-view-per-diagram) | Docs view per diagram | Phase 2 | 6 | Accepted 2026-12-26 |
+| [DC-02](03-import-export.md#dc-02-one-page-per-table) | One page per table | Phase 2 | 5 | Accepted 2026-12-26 |
+| [DC-03](03-import-export.md#dc-03-search-and-follow-foreign-keys) | Search and follow foreign keys | Phase 2 | 3 | Accepted 2026-12-26 |
+| [DC-04](03-import-export.md#dc-04-copy-a-link-to-a-column) | Copy a link to a column | Phase 2 | 2 | Accepted 2026-12-26 |
+| [DC-05](03-import-export.md#dc-05-data-dictionary-pdf) | Data dictionary PDF | Phase 2 | 5 | Accepted 2026-12-26 |
+| [DC-06](03-import-export.md#dc-06-public-and-private-docs) | Public and private docs | Phase 2 | 4 | Accepted 2026-12-26 |
+| [DC-07](03-import-export.md#dc-07-open-the-docs-from-the-editor) | Open the docs from the editor | Phase 2 | 3 | Accepted 2026-12-26 |
+| [TL-01](03-import-export.md#tl-01-sql-formatter) | SQL formatter | Phase 2 | 6 | Accepted 2026-12-26 |
+| [CM-01](04-code-mode.md#cm-01-split-view) | Split view | Phase 2 | 6 | Accepted 2026-12-26 |
+| [CM-02](04-code-mode.md#cm-02-view-switch) | View switch | Phase 2 | 4 | Accepted 2026-12-26 |
 | [CM-03](04-code-mode.md#cm-03-live-sync-from-code) | Live sync from code | Phase 2 | 8 | In progress |
-| [CM-04](04-code-mode.md#cm-04-live-sync-from-canvas) | Live sync from canvas | Phase 2 | 7 | In progress |
-| [CM-05](04-code-mode.md#cm-05-errors) | Errors | Phase 2 | 6 | In progress |
-| [CM-06](04-code-mode.md#cm-06-code-editor-features) | Code editor features | Phase 2 | 4 | In progress |
-| [CM-07](04-code-mode.md#cm-07-jump-between-code-and-canvas) | Jump between code and canvas | Phase 2 | 2 | In progress |
-| [CM-08](04-code-mode.md#cm-08-format-document) | Format document | Phase 2 | 2 | In progress |
-| [CM-09](04-code-mode.md#cm-09-import-fills-the-editor) | Import fills the editor | Phase 2 | 3 | In progress |
-| [CM-10](04-code-mode.md#cm-10-export-the-dbml-as-a-file) | Export the DBML as a file | Phase 2 | 3 | In progress |
-| [CM-11](04-code-mode.md#cm-11-shareable-dbml-link) | Shareable DBML link | Phase 2 | 3 | In progress |
-| [CM-12](04-code-mode.md#cm-12-relationship-names-and-cardinality-labels) | Relationship names and cardinality labels | Phase 2 | 3 | In progress |
-| [CM-13](04-code-mode.md#cm-13-where-relationships-are-written) | Where relationships are written | Phase 2 | 5 | In progress |
-| [CM-14](04-code-mode.md#cm-14-the-syntax-at-the-top-of-the-code) | The syntax at the top of the code | Phase 2 | 4 | In progress |
-| [SH-01](05-sharing-teams.md#sh-01-visibility) | Visibility | Phase 2 | 9 | In progress |
-| [SH-02](05-sharing-teams.md#sh-02-manage-access-dialog) | Manage access dialog | Phase 2 | 6 | In progress |
-| [SH-03](05-sharing-teams.md#sh-03-embeds) | Embeds | Phase 2 | 7 | In progress |
-| [SH-04](05-sharing-teams.md#sh-04-links-for-pull-requests-and-readmes) | Links for pull requests and READMEs | Phase 2 | 5 | In progress |
+| [CM-04](04-code-mode.md#cm-04-live-sync-from-canvas) | Live sync from canvas | Phase 2 | 7 | Accepted 2026-12-26 |
+| [CM-05](04-code-mode.md#cm-05-errors) | Errors | Phase 2 | 6 | Accepted 2026-12-26 |
+| [CM-06](04-code-mode.md#cm-06-code-editor-features) | Code editor features | Phase 2 | 4 | Accepted 2026-12-26 |
+| [CM-07](04-code-mode.md#cm-07-jump-between-code-and-canvas) | Jump between code and canvas | Phase 2 | 2 | Accepted 2026-12-26 |
+| [CM-08](04-code-mode.md#cm-08-format-document) | Format document | Phase 2 | 2 | Accepted 2026-12-26 |
+| [CM-09](04-code-mode.md#cm-09-import-fills-the-editor) | Import fills the editor | Phase 2 | 3 | Accepted 2026-12-26 |
+| [CM-10](04-code-mode.md#cm-10-export-the-dbml-as-a-file) | Export the DBML as a file | Phase 2 | 3 | Accepted 2026-12-26 |
+| [CM-11](04-code-mode.md#cm-11-shareable-dbml-link) | Shareable DBML link | Phase 2 | 3 | Accepted 2026-12-26 |
+| [CM-12](04-code-mode.md#cm-12-relationship-names-and-cardinality-labels) | Relationship names and cardinality labels | Phase 2 | 3 | Accepted 2026-12-26 |
+| [CM-13](04-code-mode.md#cm-13-where-relationships-are-written) | Where relationships are written | Phase 2 | 5 | Accepted 2026-12-26 |
+| [CM-14](04-code-mode.md#cm-14-the-syntax-at-the-top-of-the-code) | The syntax at the top of the code | Phase 2 | 4 | Accepted 2026-12-26 |
+| [SH-01](05-sharing-teams.md#sh-01-visibility) | Visibility | Phase 2 | 9 | Accepted 2026-12-26 |
+| [SH-02](05-sharing-teams.md#sh-02-manage-access-dialog) | Manage access dialog | Phase 2 | 6 | Accepted 2026-12-26 |
+| [SH-03](05-sharing-teams.md#sh-03-embeds) | Embeds | Phase 2 | 7 | Accepted 2026-12-26 |
+| [SH-04](05-sharing-teams.md#sh-04-links-for-pull-requests-and-readmes) | Links for pull requests and READMEs | Phase 2 | 5 | Accepted 2026-12-26 |
 | [SH-05](05-sharing-teams.md#sh-05-embeds-of-private-diagrams-for-signed-in-viewers) | Embeds of private diagrams for signed-in viewers | Phase 3 | 6 | Not started |
 | [TM-01](05-sharing-teams.md#tm-01-teams-members-and-invitations) | Teams, members and invitations | Phase 3 | 9 | Not started |
 | [TM-02](05-sharing-teams.md#tm-02-team-roles) | Team roles | Phase 3 | 6 | Not started |

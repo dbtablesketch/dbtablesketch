@@ -112,12 +112,14 @@ const statusValues = ["Not started", "In progress", "Accepted", "Dropped"];
  * in different jobs on different changes, so they are separate suites; so are the website's
  * end-to-end tests and the smoke spec against the Docker image, which run in their own workflows.
  * The Bun tests in the crates, of the built WebAssembly modules and the native core, run in the
- * jobs that build them.
+ * jobs that build them. The exporters' tests on a real database need one, so only the `sql` jobs run
+ * them.
  */
 export type TestSuite =
   | "bun"
   | "crates"
   | "vitest"
+  | "databases"
   | "playwright"
   | "performance"
   | "server"
@@ -127,12 +129,15 @@ export type TestSuite =
 
 export type NamedTest = { id: string; name: string; file: string; suite: TestSuite };
 
+/** Tests that need a real database (`sql-on-databases.test.ts`), skipped without one. */
+const databaseTestFile = /-on-databases?\.test\.[cm]?[jt]sx?$/;
+
 /**
  * The suite of a test file, from its path: Rust files are Rust; `.spec.ts` files are Playwright
  * (the website's, the app's performance tests, the app's tests against the real server, the
  * smoke spec against the Docker image or the app's end-to-end tests); other TypeScript
  * tests under `scripts/`, `website/` and `crates/` run with Bun, and those in the apps and
- * packages with Vitest.
+ * packages with Vitest, the ones that need a database in a suite of their own.
  */
 export function testFileSuite(file: string): TestSuite {
   if (file.endsWith(".rs")) {
@@ -156,7 +161,7 @@ export function testFileSuite(file: string): TestSuite {
   if (file.startsWith("scripts/") || file.startsWith("website/")) {
     return "bun";
   }
-  return "vitest";
+  return databaseTestFile.test(file) ? "databases" : "vitest";
 }
 
 /**
@@ -220,7 +225,8 @@ function decodeXml(text: string): string {
  * each test case; Playwright's class name is the spec file (`canvas-speed.spec.ts`), from the
  * performance suite when the report is `performance-junit.xml` (playwright.performance.config.ts)
  * and from the server suite when it is `server-e2e-junit.xml` (playwright.server.config.ts);
- * Vitest's class name is the test file (`src/file-format.test.ts`); a name with `::` and none
+ * Vitest's class name is the test file (`src/file-format.test.ts`), which also tells the tests that
+ * need a database; a name with `::` and none
  * of these is a Rust test path.
  */
 function resultSuite(attributes: string, name: string, reportFile: string): TestSuite | undefined {
@@ -247,7 +253,7 @@ function resultSuite(attributes: string, name: string, reportFile: string): Test
     return /(^|\/)server-e2e-junit\.xml$/.test(reportFile) ? "server" : "playwright";
   }
   if (/\.test\.[cm]?[jt]sx?$/.test(className)) {
-    return "vitest";
+    return databaseTestFile.test(className) ? "databases" : "vitest";
   }
   if (name.includes("::")) {
     return "rust";
@@ -258,7 +264,9 @@ function resultSuite(attributes: string, name: string, reportFile: string): Test
 /**
  * Test case results from a JUnit XML report: passed unless it has a failure, error or skip.
  * `reportFile` is the report's path, which tells the performance and server suites from the
- * end-to-end one.
+ * end-to-end one. The tests that need a database count only from the reports of the `sql` jobs
+ * (`databases-sql-junit.xml`): the ordinary Vitest run has none and skips them, so there they did
+ * not run.
  */
 export function junitResults(xml: string, reportFile = ""): TestResult[] {
   const results: TestResult[] = [];
@@ -271,6 +279,9 @@ export function junitResults(xml: string, reportFile = ""): TestResult[] {
     const name = decodeXml(encodedName);
     const passed = !/<(failure|error|skipped)\b/.test(body);
     const suite = resultSuite(attributes, name, reportFile);
+    if (suite === "databases" && !/(^|\/)databases-\w+-junit\.xml$/.test(reportFile)) {
+      continue;
+    }
     results.push(suite ? { name, passed, suite } : { name, passed });
   }
   return results;
