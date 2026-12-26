@@ -6,17 +6,19 @@ use std::time::Duration;
 use async_trait::async_trait;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
-use sqlx::{ConnectOptions, Connection, Row, SqliteConnection, SqlitePool};
+use sqlx::{ConnectOptions, Connection, Row, Sqlite, SqliteConnection, SqlitePool, Transaction};
 use time::OffsetDateTime;
 
 use super::{
     DatabaseError, DiagramListRow, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
-    VersionListRow, diagram_access, is_unique_violation, migration_error, read_time,
+    VersionListRow, diagram_access, highest_level, is_unique_violation, migration_error, read_time,
     shared_version, shared_version_list_entries, sort_newest_first, stored_time, stored_version,
     version_list_entries,
 };
 use crate::config::Settings;
 use crate::error::AppError;
+use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
@@ -37,7 +39,7 @@ use crate::features::snapshots::repository::{
 };
 use crate::features::snapshots::snapshot_id::SnapshotId;
 use crate::features::versions::repository::{
-    NewVersion, StoredVersion, TagOutcome, VersionListEntry, VersionRepository,
+    NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
 
 /// The app database's file in the data folder when no database setting is given (decision D6).
@@ -76,6 +78,25 @@ impl SqliteDatabase {
     pub async fn close(&self) {
         self.readers.close().await;
         self.writer.close().await;
+    }
+
+    /// Starts a write on a diagram for a person who needs a level on it, refused as
+    /// [`LevelCheck::judge`] does. The one writer connection belongs to this transaction until it
+    /// ends, so no source of the level goes in between.
+    async fn begin_checked_write(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<Transaction<'static, Sqlite>, AppError> {
+        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(""))
+            .bind(diagram_id)
+            .bind(level_check.user_id)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        level_check.judge(highest_level(levels)?)?;
+        Ok(transaction)
     }
 }
 
@@ -507,6 +528,23 @@ impl SessionRepository for SqliteDatabase {
 }
 
 #[async_trait]
+impl AccessRepository for SqliteDatabase {
+    async fn find_level(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+    ) -> Result<Option<AccessLevel>, AppError> {
+        let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(""))
+            .bind(diagram_id)
+            .bind(user_id)
+            .fetch_all(&self.readers)
+            .await
+            .map_err(AppError::internal)?;
+        highest_level(levels)
+    }
+}
+
+#[async_trait]
 impl DiagramRepository for SqliteDatabase {
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError> {
         let created_at = stored_time(new_diagram.created_at)?;
@@ -539,17 +577,12 @@ impl DiagramRepository for SqliteDatabase {
         })
     }
 
-    async fn find(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<StoredDiagram>, AppError> {
+    async fn find(&self, diagram_id: &str) -> Result<Option<StoredDiagram>, AppError> {
         let row = sqlx::query_as::<_, (String, i64, String, String, String, Option<String>)>(
             "SELECT id, revision, document, updated_at, visibility, share_id FROM diagrams \
-             WHERE id = ? AND owner_user_id = ?",
+             WHERE id = ?",
         )
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_optional(&self.readers)
         .await
         .map_err(AppError::internal)?;
@@ -567,19 +600,19 @@ impl DiagramRepository for SqliteDatabase {
 
     async fn save(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         base_revision: i64,
         change: DiagramChange,
     ) -> Result<SaveOutcome, AppError> {
         let list_fields = &change.list_fields;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         // One conditional statement: of two saves from the same base revision only the first
         // finds it (decision D5).
         let saved = sqlx::query_as::<_, (i64, String, Option<String>)>(
             "UPDATE diagrams SET document = ?, name = ?, description = ?, dialect = ?, \
              table_count = ?, revision = revision + 1, updated_at = ? \
-             WHERE id = ? AND owner_user_id = ? AND revision = ? RETURNING revision, \
-             visibility, share_id",
+             WHERE id = ? AND revision = ? RETURNING revision, visibility, share_id",
         )
         .bind(&change.document)
         .bind(&list_fields.name)
@@ -588,41 +621,36 @@ impl DiagramRepository for SqliteDatabase {
         .bind(list_fields.table_count)
         .bind(stored_time(change.updated_at)?)
         .bind(diagram_id)
-        .bind(owner_user_id)
         .bind(base_revision)
-        .fetch_optional(&self.writer)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if let Some((revision, visibility, share_id)) = saved {
-            return Ok(SaveOutcome::Saved {
-                revision,
-                updated_at: change.updated_at,
-                access: diagram_access(&visibility, share_id)?,
-            });
-        }
-        // No row changed: the diagram is missing, or another save moved its revision on.
-        let stored_revision = sqlx::query_scalar::<_, i64>(
-            "SELECT revision FROM diagrams WHERE id = ? AND owner_user_id = ?",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.readers)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(stored_revision) => SaveOutcome::RevisionConflict { stored_revision },
-            None => SaveOutcome::NotFound,
+        let Some((revision, visibility, share_id)) = saved else {
+            // No row changed: another save moved the revision on.
+            let stored_revision =
+                sqlx::query_scalar::<_, i64>("SELECT revision FROM diagrams WHERE id = ?")
+                    .bind(diagram_id)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            return Ok(SaveOutcome::RevisionConflict { stored_revision });
+        };
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(SaveOutcome::Saved {
+            revision,
+            updated_at: change.updated_at,
+            access: diagram_access(&visibility, share_id)?,
         })
     }
 
-    async fn delete(&self, owner_user_id: &str, diagram_id: &str) -> Result<bool, AppError> {
-        let deleted = sqlx::query("DELETE FROM diagrams WHERE id = ? AND owner_user_id = ?")
+    async fn delete(&self, level_check: LevelCheck<'_>, diagram_id: &str) -> Result<(), AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query("DELETE FROM diagrams WHERE id = ?")
             .bind(diagram_id)
-            .bind(owner_user_id)
-            .execute(&self.writer)
+            .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        Ok(deleted.rows_affected() > 0)
+        transaction.commit().await.map_err(AppError::internal)
     }
 
     async fn list(&self, owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError> {
@@ -671,6 +699,8 @@ impl DiagramRepository for SqliteDatabase {
                         thumbnail_revision,
                         is_favorite,
                         access: diagram_access(&visibility, share_id)?,
+                        // The list has only the user's own diagrams, whose owner has admin.
+                        level: AccessLevel::Admin,
                     })
                 },
             )
@@ -681,33 +711,20 @@ impl DiagramRepository for SqliteDatabase {
 
     async fn set_favorite(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         is_favorite: bool,
         now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        // The owner check and the change in one transaction, so a diagram deleted in between
-        // never gets a favorite row; the primary key keeps a second mark from adding one.
-        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
-        let is_owned = sqlx::query_scalar::<_, i64>(
-            "SELECT 1 FROM diagrams WHERE id = ? AND owner_user_id = ?",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?
-        .is_some();
-        if !is_owned {
-            return Ok(false);
-        }
+    ) -> Result<(), AppError> {
+        // The primary key keeps a second mark from adding a row.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         if is_favorite {
             sqlx::query(
                 "INSERT INTO diagram_favorites (diagram_id, user_id, created_at) \
                  VALUES (?, ?, ?) ON CONFLICT (diagram_id, user_id) DO NOTHING",
             )
             .bind(diagram_id)
-            .bind(owner_user_id)
+            .bind(level_check.user_id)
             .bind(stored_time(now)?)
             .execute(&mut *transaction)
             .await
@@ -715,72 +732,59 @@ impl DiagramRepository for SqliteDatabase {
         } else {
             sqlx::query("DELETE FROM diagram_favorites WHERE diagram_id = ? AND user_id = ?")
                 .bind(diagram_id)
-                .bind(owner_user_id)
+                .bind(level_check.user_id)
                 .execute(&mut *transaction)
                 .await
                 .map_err(AppError::internal)?;
         }
-        transaction.commit().await.map_err(AppError::internal)?;
-        Ok(true)
+        transaction.commit().await.map_err(AppError::internal)
     }
 
     async fn save_thumbnail(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         revision: i64,
         image: Vec<u8>,
         updated_at: OffsetDateTime,
     ) -> Result<ThumbnailOutcome, AppError> {
-        // One statement: the owner check, and a stored thumbnail replaced only by one of its own
-        // revision or a newer one, so a slow upload never replaces a newer thumbnail (SV-06.13).
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        // One statement: a stored thumbnail is replaced only by one of its own revision or a newer
+        // one, so a slow upload never replaces a newer thumbnail (SV-06.13).
         let stored = sqlx::query(
             "INSERT INTO diagram_thumbnails (diagram_id, revision, image, updated_at) \
-             SELECT id, ?, ?, ? FROM diagrams WHERE id = ? AND owner_user_id = ? \
+             VALUES (?, ?, ?, ?) \
              ON CONFLICT (diagram_id) DO UPDATE SET revision = excluded.revision, \
              image = excluded.image, updated_at = excluded.updated_at \
              WHERE diagram_thumbnails.revision <= excluded.revision",
         )
+        .bind(diagram_id)
         .bind(revision)
         .bind(image)
         .bind(stored_time(updated_at)?)
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&self.writer)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if stored.rows_affected() > 0 {
-            return Ok(ThumbnailOutcome::Saved);
+        if stored.rows_affected() == 0 {
+            // No row changed: a newer thumbnail is stored.
+            let stored_revision = sqlx::query_scalar::<_, i64>(
+                "SELECT revision FROM diagram_thumbnails WHERE diagram_id = ?",
+            )
+            .bind(diagram_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+            return Ok(ThumbnailOutcome::Outdated { stored_revision });
         }
-        // No row changed: the diagram is missing, or a newer thumbnail is stored.
-        let stored_revision = sqlx::query_scalar::<_, i64>(
-            "SELECT diagram_thumbnails.revision FROM diagram_thumbnails \
-             JOIN diagrams ON diagrams.id = diagram_thumbnails.diagram_id \
-             WHERE diagrams.id = ? AND diagrams.owner_user_id = ?",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.readers)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(stored_revision) => ThumbnailOutcome::Outdated { stored_revision },
-            None => ThumbnailOutcome::NotFound,
-        })
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ThumbnailOutcome::Saved)
     }
 
-    async fn find_thumbnail(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<Vec<u8>>, AppError> {
+    async fn find_thumbnail(&self, diagram_id: &str) -> Result<Option<Vec<u8>>, AppError> {
         sqlx::query_scalar::<_, Vec<u8>>(
-            "SELECT diagram_thumbnails.image FROM diagram_thumbnails \
-             JOIN diagrams ON diagrams.id = diagram_thumbnails.diagram_id \
-             WHERE diagrams.id = ? AND diagrams.owner_user_id = ?",
+            "SELECT image FROM diagram_thumbnails WHERE diagram_id = ?",
         )
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_optional(&self.readers)
         .await
         .map_err(AppError::internal)
@@ -791,40 +795,64 @@ impl DiagramRepository for SqliteDatabase {
 impl SharingRepository for SqliteDatabase {
     async fn make_public(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
-    ) -> Result<Option<ShareId>, AppError> {
+    ) -> Result<ShareId, AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         // One statement: of two requests at once, the second finds and keeps the first one's share
         // id (SH-01.1).
         let share_id = sqlx::query_scalar::<_, String>(
             "UPDATE diagrams SET visibility = 'public', share_id = COALESCE(share_id, ?) \
-             WHERE id = ? AND owner_user_id = ? RETURNING share_id",
+             WHERE id = ? RETURNING share_id",
         )
         .bind(new_share_id.as_str())
         .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.writer)
+        .fetch_one(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        Ok(share_id.map(ShareId::from_stored))
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ShareId::from_stored(share_id))
     }
 
-    async fn make_private(&self, owner_user_id: &str, diagram_id: &str) -> Result<bool, AppError> {
-        // The share image goes with the share id, in one transaction (SH-04.3). The diagram's row
-        // changes first, which waits for an upload that is storing an image, so it goes too.
-        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
-        let changed = sqlx::query(
-            "UPDATE diagrams SET visibility = 'private', share_id = NULL \
-             WHERE id = ? AND owner_user_id = ?",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        if changed.rows_affected() == 0 {
-            return Ok(false);
+    async fn make_private(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<(), AppError> {
+        // The share image goes with the share id, in one transaction (SH-04.3). An upload that is
+        // storing an image finished before this one started, so its image goes too.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query("UPDATE diagrams SET visibility = 'private', share_id = NULL WHERE id = ?")
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = ?")
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn replace_share_id(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        new_share_id: &ShareId,
+    ) -> Result<NewShareIdOutcome, AppError> {
+        // The share image goes with the old share id, as when the diagram is made private.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let replaced =
+            sqlx::query("UPDATE diagrams SET share_id = ? WHERE id = ? AND visibility = 'public'")
+                .bind(new_share_id.as_str())
+                .bind(diagram_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+        if replaced.rows_affected() == 0 {
+            return Ok(NewShareIdOutcome::Private);
         }
         sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = ?")
             .bind(diagram_id)
@@ -832,52 +860,7 @@ impl SharingRepository for SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(true)
-    }
-
-    async fn replace_share_id(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-        new_share_id: &ShareId,
-    ) -> Result<NewShareIdOutcome, AppError> {
-        // The share image goes with the old share id, as when the diagram is made private.
-        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
-        let replaced = sqlx::query(
-            "UPDATE diagrams SET share_id = ? \
-             WHERE id = ? AND owner_user_id = ? AND visibility = 'public'",
-        )
-        .bind(new_share_id.as_str())
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        if replaced.rows_affected() > 0 {
-            sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = ?")
-                .bind(diagram_id)
-                .execute(&mut *transaction)
-                .await
-                .map_err(AppError::internal)?;
-            transaction.commit().await.map_err(AppError::internal)?;
-            return Ok(NewShareIdOutcome::Replaced);
-        }
-        drop(transaction);
-        // No row changed: the diagram is missing or private.
-        let is_owned = sqlx::query_scalar::<_, i64>(
-            "SELECT 1 FROM diagrams WHERE id = ? AND owner_user_id = ?",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.readers)
-        .await
-        .map_err(AppError::internal)?
-        .is_some();
-        Ok(if is_owned {
-            NewShareIdOutcome::Private
-        } else {
-            NewShareIdOutcome::NotFound
-        })
+        Ok(NewShareIdOutcome::Replaced)
     }
 
     async fn find_shared(&self, share_id: &ShareId) -> Result<Option<SharedDiagram>, AppError> {
@@ -901,17 +884,17 @@ impl SharingRepository for SqliteDatabase {
 
     async fn save_share_image(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         revision: i64,
         share_image: ShareImage,
     ) -> Result<ShareImageOutcome, AppError> {
-        // One statement: the owner and visibility check, and a stored image replaced only by one of
-        // its own revision or a newer one (SH-04.2).
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        // One statement: the visibility check, and a stored image replaced only by one of its own
+        // revision or a newer one (SH-04.2).
         let stored = sqlx::query(
             "INSERT INTO diagram_share_images (diagram_id, revision, image, content_hash) \
-             SELECT id, ?, ?, ? FROM diagrams \
-             WHERE id = ? AND owner_user_id = ? AND visibility = 'public' \
+             SELECT id, ?, ?, ? FROM diagrams WHERE id = ? AND visibility = 'public' \
              ON CONFLICT (diagram_id) DO UPDATE SET revision = excluded.revision, \
              image = excluded.image, content_hash = excluded.content_hash \
              WHERE diagram_share_images.revision <= excluded.revision",
@@ -920,29 +903,25 @@ impl SharingRepository for SqliteDatabase {
         .bind(share_image.image)
         .bind(share_image.content_hash)
         .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&self.writer)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if stored.rows_affected() > 0 {
-            return Ok(ShareImageOutcome::Saved);
+        if stored.rows_affected() == 0 {
+            // No row changed: the diagram is private, or a newer image is stored.
+            let stored_revision = sqlx::query_scalar::<_, i64>(
+                "SELECT revision FROM diagram_share_images WHERE diagram_id = ?",
+            )
+            .bind(diagram_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+            return Ok(match stored_revision {
+                Some(stored_revision) => ShareImageOutcome::Outdated { stored_revision },
+                None => ShareImageOutcome::Private,
+            });
         }
-        // No row changed: the diagram is missing or private, or a newer image is stored.
-        let stored_revision = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT diagram_share_images.revision FROM diagrams \
-             LEFT JOIN diagram_share_images ON diagram_share_images.diagram_id = diagrams.id \
-             WHERE diagrams.id = ? AND diagrams.owner_user_id = ?",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.readers)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(Some(stored_revision)) => ShareImageOutcome::Outdated { stored_revision },
-            Some(None) => ShareImageOutcome::Private,
-            None => ShareImageOutcome::NotFound,
-        })
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ShareImageOutcome::Saved)
     }
 
     async fn find_share_image(&self, share_id: &ShareId) -> Result<Option<ShareImage>, AppError> {
@@ -1010,81 +989,61 @@ impl SharingRepository for SqliteDatabase {
 impl VersionRepository for SqliteDatabase {
     async fn tag(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         new_version: NewVersion,
     ) -> Result<TagOutcome, AppError> {
+        let mut transaction = self
+            .begin_checked_write(level_check, &new_version.diagram_id)
+            .await?;
         // One statement: the document copied is the one of the revision it checks (decision D4 of
         // the version-storage plan).
         let tagged = sqlx::query(
             "INSERT INTO diagram_versions \
              (id, diagram_id, author_user_id, name, note, revision, document, created_at) \
-             SELECT ?, id, owner_user_id, ?, ?, revision, document, ? FROM diagrams \
-             WHERE id = ? AND owner_user_id = ? AND revision = ?",
+             SELECT ?, id, ?, ?, ?, revision, document, ? FROM diagrams \
+             WHERE id = ? AND revision = ?",
         )
         .bind(&new_version.id)
+        .bind(level_check.user_id)
         .bind(&new_version.name)
         .bind(&new_version.note)
         .bind(stored_time(new_version.created_at)?)
         .bind(&new_version.diagram_id)
-        .bind(owner_user_id)
         .bind(new_version.revision)
-        .execute(&self.writer)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if tagged.rows_affected() > 0 {
-            return Ok(TagOutcome::Tagged);
+        if tagged.rows_affected() == 0 {
+            // No row stored: the diagram's stored revision is another one.
+            let stored_revision =
+                sqlx::query_scalar::<_, i64>("SELECT revision FROM diagrams WHERE id = ?")
+                    .bind(&new_version.diagram_id)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            return Ok(TagOutcome::RevisionConflict { stored_revision });
         }
-        // No row stored: the diagram is missing, or its stored revision is another one.
-        let stored_revision = sqlx::query_scalar::<_, i64>(
-            "SELECT revision FROM diagrams WHERE id = ? AND owner_user_id = ?",
-        )
-        .bind(&new_version.diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.readers)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(stored_revision) => TagOutcome::RevisionConflict { stored_revision },
-            None => TagOutcome::NotFound,
-        })
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(TagOutcome::Tagged)
     }
 
-    async fn list(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<Vec<VersionListEntry>>, AppError> {
+    async fn list(&self, diagram_id: &str) -> Result<Vec<VersionListEntry>, AppError> {
         let rows = sqlx::query_as::<_, VersionListRow>(
             "SELECT diagram_versions.id, diagram_versions.name, diagram_versions.note, \
              diagram_versions.revision, diagram_versions.created_at, users.name \
              FROM diagram_versions \
-             JOIN diagrams ON diagrams.id = diagram_versions.diagram_id \
              LEFT JOIN users ON users.id = diagram_versions.author_user_id \
-             WHERE diagrams.id = ? AND diagrams.owner_user_id = ?",
+             WHERE diagram_versions.diagram_id = ?",
         )
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_all(&self.readers)
         .await
         .map_err(AppError::internal)?;
-        if !rows.is_empty() {
-            return version_list_entries(rows).map(Some);
-        }
-        // No row: the diagram has no versions, or the owner has no such diagram.
-        let owned_diagram = sqlx::query_scalar::<_, String>(
-            "SELECT id FROM diagrams WHERE id = ? AND owner_user_id = ?",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.readers)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(owned_diagram.map(|_| Vec::new()))
+        version_list_entries(rows)
     }
 
     async fn find(
         &self,
-        owner_user_id: &str,
         diagram_id: &str,
         version_id: &str,
     ) -> Result<Option<StoredVersion>, AppError> {
@@ -1093,35 +1052,47 @@ impl VersionRepository for SqliteDatabase {
              diagram_versions.revision, diagram_versions.created_at, users.name, \
              diagram_versions.document \
              FROM diagram_versions \
-             JOIN diagrams ON diagrams.id = diagram_versions.diagram_id \
              LEFT JOIN users ON users.id = diagram_versions.author_user_id \
-             WHERE diagram_versions.id = ? AND diagrams.id = ? AND diagrams.owner_user_id = ?",
+             WHERE diagram_versions.id = ? AND diagram_versions.diagram_id = ?",
         )
         .bind(version_id)
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_optional(&self.readers)
         .await
         .map_err(AppError::internal)?;
         row.map(stored_version).transpose()
     }
 
-    async fn delete(
+    async fn find_author(
         &self,
-        owner_user_id: &str,
         diagram_id: &str,
         version_id: &str,
-    ) -> Result<bool, AppError> {
-        let deleted = sqlx::query(
-            "DELETE FROM diagram_versions WHERE id = ? AND diagram_id IN \
-             (SELECT id FROM diagrams WHERE id = ? AND owner_user_id = ?)",
+    ) -> Result<Option<VersionAuthor>, AppError> {
+        let author_user_id = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT author_user_id FROM diagram_versions WHERE id = ? AND diagram_id = ?",
         )
         .bind(version_id)
         .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&self.writer)
+        .fetch_optional(&self.readers)
         .await
         .map_err(AppError::internal)?;
+        Ok(author_user_id.map(|user_id| VersionAuthor { user_id }))
+    }
+
+    async fn delete(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        version_id: &str,
+    ) -> Result<bool, AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let deleted = sqlx::query("DELETE FROM diagram_versions WHERE id = ? AND diagram_id = ?")
+            .bind(version_id)
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)?;
         Ok(deleted.rows_affected() > 0)
     }
 }

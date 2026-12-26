@@ -48,7 +48,8 @@ const MEMBER_EMAIL: &str = "grace@example.com";
 const MEMBER_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000002";
 
 /// Every field of a list item, and nothing else: never the document.
-const LIST_ITEM_FIELDS: [&str; 12] = [
+const LIST_ITEM_FIELDS: [&str; 13] = [
+    "access",
     "created_at",
     "description",
     "dialect",
@@ -442,6 +443,7 @@ async fn the_list_gives_the_fields_read_from_the_document_and_the_users_favorite
             "updated_at": created_at,
             "visibility": "private",
             "share_id": null,
+            "access": "admin",
             "thumbnail_revision": null,
             "is_favorite": false,
         })]

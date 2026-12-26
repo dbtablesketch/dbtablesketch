@@ -5,11 +5,12 @@ use time::OffsetDateTime;
 
 use super::share_id::ShareId;
 use crate::error::AppError;
+use crate::features::access::level::LevelCheck;
 
 /// Who can open a diagram (SH-01).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Visibility {
-    /// Only its owner.
+    /// Only the people with a level on it (TM-03).
     Private,
     /// Anyone with its share id.
     Public,
@@ -66,9 +67,6 @@ pub enum NewShareIdOutcome {
     Replaced,
     /// The diagram is private, so it has no share id to replace; nothing changed.
     Private,
-    /// The user has no diagram with this id: it never existed, was deleted or belongs to another
-    /// user.
-    NotFound,
 }
 
 /// A public diagram as anyone with its share id reads it: nothing about its owner.
@@ -96,9 +94,6 @@ pub enum ShareImageOutcome {
     },
     /// The diagram is private, so it has no share image; nothing changed.
     Private,
-    /// The user has no diagram with this id: it never existed, was deleted or belongs to another
-    /// user.
-    NotFound,
 }
 
 /// A public diagram's image (SH-04).
@@ -133,29 +128,32 @@ pub struct SharedVersion {
 
 /// Where visibility and share ids are stored, next to the document. Nothing here changes a
 /// diagram's revision or `updated_at`. The methods that read through
-/// a share id take only that; every other one takes the owner, and another user's diagram answers
-/// exactly as a missing one.
+/// a share id take only that; every other one takes who asks and the level it needs, and judges
+/// both in its own transaction: a refusal is the error of [`LevelCheck::judge`], and nothing
+/// changed.
 #[async_trait]
 pub trait SharingRepository: Send + Sync {
-    /// Makes the owner's diagram public and answers its share id: the one it has when it is public
+    /// Makes the diagram public and answers its share id: the one it has when it is public
     /// already, else `new_share_id`. One statement, so two requests at once answer one share id.
-    /// `None` when the owner has no diagram with this id.
     async fn make_public(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
-    ) -> Result<Option<ShareId>, AppError>;
+    ) -> Result<ShareId, AppError>;
 
-    /// Makes the owner's diagram private and drops its share id and share image; `false` when the owner has no
-    /// diagram with this id.
-    async fn make_private(&self, owner_user_id: &str, diagram_id: &str) -> Result<bool, AppError>;
+    /// Makes the diagram private and drops its share id and share image.
+    async fn make_private(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<(), AppError>;
 
     /// Puts `new_share_id` in the place of a public diagram's share id and drops its share image
     /// (SH-02.4).
     async fn replace_share_id(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
     ) -> Result<NewShareIdOutcome, AppError>;
@@ -163,12 +161,12 @@ pub trait SharingRepository: Send + Sync {
     /// The public diagram this share id opens now.
     async fn find_shared(&self, share_id: &ShareId) -> Result<Option<SharedDiagram>, AppError>;
 
-    /// Stores the image as the share image of the owner's public diagram at `revision` unless a
+    /// Stores the image as the share image of the public diagram at `revision` unless a
     /// newer one is stored. An upload running while the diagram is made private never leaves an
     /// image behind.
     async fn save_share_image(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         revision: i64,
         share_image: ShareImage,
@@ -177,8 +175,8 @@ pub trait SharingRepository: Send + Sync {
     /// The image of the public diagram this share id opens now; `None` without one too.
     async fn find_share_image(&self, share_id: &ShareId) -> Result<Option<ShareImage>, AppError>;
 
-    /// The versions of the public diagram this share id opens now, newest `created_at` first and the
-    /// higher id first on a tie; `None` when it opens nothing.
+    /// The versions of the public diagram this share id opens now, newest `created_at` first and
+    /// the higher id first on a tie; `None` when it opens nothing.
     async fn list_shared_versions(
         &self,
         share_id: &ShareId,

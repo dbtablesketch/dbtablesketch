@@ -1,10 +1,12 @@
 //! The diagrams repository (SV-06) on a real database (SQLite, or PostgreSQL when
 //! `DBTABLESKETCH_TEST_DATABASE_URL` is set): create, find, save from a base revision, delete,
-//! list and the thumbnails, each scoped to the owner. These back SV-06.1 to SV-06.6, SV-06.13 and
+//! list and the thumbnails, each write judged by the level of who asks. These back SV-06.1 to SV-06.6, SV-06.13 and
 //! SV-06.14, whose API tests name them.
 
 mod common;
 
+use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListFields, DiagramRepository, NewDiagram, SaveOutcome,
     StoredDiagram, ThumbnailOutcome,
@@ -22,6 +24,18 @@ const OTHER_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000002";
 
 /// The diagram most tests store.
 const DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000d1";
+
+/// The owner's check that a write needs edit.
+const OWNER_EDITS: LevelCheck<'static> = LevelCheck {
+    user_id: OWNER_USER_ID,
+    needed_level: AccessLevel::Edit,
+};
+
+/// The owner's check that deleting the diagram needs admin.
+const OWNER_DELETES: LevelCheck<'static> = LevelCheck {
+    user_id: OWNER_USER_ID,
+    needed_level: AccessLevel::Admin,
+};
 
 /// A database with the owner and the other user stored.
 async fn database_with_two_users(test_name: &str) -> TestDatabase {
@@ -112,10 +126,10 @@ async fn create_owner_diagram(database: &TestDatabase) {
     );
 }
 
-/// The owner's diagram `DIAGRAM_ID` as stored now.
+/// The diagram `DIAGRAM_ID` as stored now.
 async fn find_owner_diagram(database: &TestDatabase) -> Option<StoredDiagram> {
     diagrams(database)
-        .find(OWNER_USER_ID, DIAGRAM_ID)
+        .find(DIAGRAM_ID)
         .await
         .expect("the diagram is read")
 }
@@ -183,11 +197,11 @@ async fn creating_a_diagram_with_an_id_any_user_has_answers_already_exists_and_k
     assert_eq!(stored.revision, 1);
     assert_eq!(stored.document, document_text(DIAGRAM_ID, "Online shop"));
     assert_eq!(stored.updated_at, fixed_now());
-    let other_user_find = diagrams(&database)
-        .find(OTHER_USER_ID, DIAGRAM_ID)
+    let other_user_list = diagrams(&database)
+        .list(OTHER_USER_ID)
         .await
-        .expect("the find runs");
-    assert_eq!(other_user_find, None);
+        .expect("the list is read");
+    assert!(other_user_list.is_empty());
 }
 
 #[tokio::test]
@@ -198,7 +212,7 @@ async fn saving_from_the_stored_revision_stores_revision_2_and_the_new_document(
 
     let outcome = diagrams(&database)
         .save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             1,
             renaming_change("Online shop v2", saved_at),
@@ -240,7 +254,7 @@ async fn saving_from_an_old_revision_answers_the_stored_revision_and_changes_not
     let first_saved_at = fixed_now() + Duration::minutes(1);
     diagrams(&database)
         .save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             1,
             renaming_change("Saved first", first_saved_at),
@@ -250,7 +264,7 @@ async fn saving_from_an_old_revision_answers_the_stored_revision_and_changes_not
 
     let outcome = diagrams(&database)
         .save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             1,
             renaming_change(
@@ -285,13 +299,13 @@ async fn two_saves_started_together_from_the_same_revision_give_one_saved_and_on
 
     let (first_outcome, second_outcome) = tokio::join!(
         repository.save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             1,
             renaming_change("First tab", fixed_now() + Duration::seconds(1)),
         ),
         repository.save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             1,
             renaming_change("Second tab", fixed_now() + Duration::seconds(2)),
@@ -318,37 +332,49 @@ async fn two_saves_started_together_from_the_same_revision_give_one_saved_and_on
 }
 
 #[tokio::test]
-async fn another_users_diagram_is_missing_to_save_find_and_delete() {
+async fn another_users_diagram_is_missing_to_save_star_and_delete() {
     let database = database_with_two_users("other-user").await;
     create_owner_diagram(&database).await;
     let repository = diagrams(&database);
 
-    let save_outcome = repository
+    let save_refusal = repository
         .save(
-            OTHER_USER_ID,
+            LevelCheck::new(OTHER_USER_ID, AccessLevel::Edit),
             DIAGRAM_ID,
             1,
             renaming_change("Not mine", fixed_now() + Duration::minutes(1)),
         )
         .await
-        .expect("the save runs");
-    let found = repository
-        .find(OTHER_USER_ID, DIAGRAM_ID)
+        .expect_err("the save is refused");
+    let star_refusal = repository
+        .set_favorite(
+            LevelCheck::new(OTHER_USER_ID, AccessLevel::View),
+            DIAGRAM_ID,
+            true,
+            fixed_now(),
+        )
         .await
-        .expect("the find runs");
-    let is_deleted = repository
-        .delete(OTHER_USER_ID, DIAGRAM_ID)
+        .expect_err("the star is refused");
+    let delete_refusal = repository
+        .delete(
+            LevelCheck::new(OTHER_USER_ID, AccessLevel::Admin),
+            DIAGRAM_ID,
+        )
         .await
-        .expect("the delete runs");
+        .expect_err("the delete is refused");
     let listed = repository
         .list(OTHER_USER_ID)
         .await
         .expect("the list is read");
 
-    assert_eq!(save_outcome, SaveOutcome::NotFound);
-    assert_eq!(found, None);
-    assert!(!is_deleted);
+    for refusal in [save_refusal, star_refusal, delete_refusal] {
+        assert!(matches!(refusal, AppError::NotFound { .. }), "{refusal:?}");
+    }
     assert!(listed.is_empty());
+    let favorite_count = database
+        .count("SELECT COUNT(*) FROM diagram_favorites", &[])
+        .await;
+    assert_eq!(favorite_count, 0);
     let stored = find_owner_diagram(&database)
         .await
         .expect("the owner's diagram is kept");
@@ -360,17 +386,17 @@ async fn another_users_diagram_is_missing_to_save_find_and_delete() {
 async fn a_missing_diagram_is_not_found_to_save() {
     let database = database_with_two_users("missing-save").await;
 
-    let outcome = diagrams(&database)
+    let refusal = diagrams(&database)
         .save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             1,
             renaming_change("Never created", fixed_now()),
         )
         .await
-        .expect("the save runs");
+        .expect_err("the save is refused");
 
-    assert_eq!(outcome, SaveOutcome::NotFound);
+    assert!(matches!(refusal, AppError::NotFound { .. }), "{refusal:?}");
 }
 
 #[tokio::test]
@@ -379,17 +405,16 @@ async fn a_deleted_diagram_is_no_longer_found() {
     create_owner_diagram(&database).await;
     let repository = diagrams(&database);
 
-    let is_deleted = repository
-        .delete(OWNER_USER_ID, DIAGRAM_ID)
+    repository
+        .delete(OWNER_DELETES, DIAGRAM_ID)
         .await
-        .expect("the delete runs");
-    let is_deleted_again = repository
-        .delete(OWNER_USER_ID, DIAGRAM_ID)
+        .expect("the diagram is deleted");
+    let refusal = repository
+        .delete(OWNER_DELETES, DIAGRAM_ID)
         .await
-        .expect("the second delete runs");
+        .expect_err("the second delete is refused");
 
-    assert!(is_deleted);
-    assert!(!is_deleted_again);
+    assert!(matches!(refusal, AppError::NotFound { .. }), "{refusal:?}");
     assert_eq!(find_owner_diagram(&database).await, None);
     assert_eq!(
         database.count("SELECT COUNT(*) FROM diagrams", &[]).await,
@@ -561,7 +586,7 @@ async fn save_owner_thumbnail(
 ) -> ThumbnailOutcome {
     diagrams(database)
         .save_thumbnail(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             revision,
             image.to_vec(),
@@ -574,7 +599,7 @@ async fn save_owner_thumbnail(
 /// The owner's diagram's stored thumbnail.
 async fn find_owner_thumbnail(database: &TestDatabase) -> Option<Vec<u8>> {
     diagrams(database)
-        .find_thumbnail(OWNER_USER_ID, DIAGRAM_ID)
+        .find_thumbnail(DIAGRAM_ID)
         .await
         .expect("the thumbnail is read")
 }
@@ -594,7 +619,7 @@ async fn a_thumbnail_is_replaced_by_its_own_revision_or_a_newer_one_and_never_by
     create_owner_diagram(&database).await;
     diagrams(&database)
         .save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             1,
             renaming_change("Renamed", fixed_now()),
@@ -646,7 +671,7 @@ async fn a_thumbnail_is_replaced_by_its_own_revision_or_a_newer_one_and_never_by
 }
 
 #[tokio::test]
-async fn another_users_or_a_missing_diagram_has_no_thumbnail_to_save_or_find() {
+async fn a_thumbnail_of_another_users_or_a_missing_diagram_is_refused() {
     let database = database_with_two_users("thumbnail-owner").await;
     create_owner_diagram(&database).await;
     assert_eq!(
@@ -662,16 +687,17 @@ async fn another_users_or_a_missing_diagram_has_no_thumbnail_to_save_or_find() {
             "0193b8a0-0000-7000-8000-0000000000ff",
         ),
     ] {
-        let outcome = diagrams(&database)
-            .save_thumbnail(user_id, diagram_id, 1, b"not theirs".to_vec(), fixed_now())
+        let refusal = diagrams(&database)
+            .save_thumbnail(
+                LevelCheck::new(user_id, AccessLevel::Edit),
+                diagram_id,
+                1,
+                b"not theirs".to_vec(),
+                fixed_now(),
+            )
             .await
-            .expect("the thumbnail statement runs");
-        assert_eq!(outcome, ThumbnailOutcome::NotFound, "{case}");
-        let found = diagrams(&database)
-            .find_thumbnail(user_id, diagram_id)
-            .await
-            .expect("the thumbnail is read");
-        assert_eq!(found, None, "{case}");
+            .expect_err("the thumbnail is refused");
+        assert!(matches!(refusal, AppError::NotFound { .. }), "{case}");
     }
     assert_eq!(
         find_owner_thumbnail(&database).await.as_deref(),
@@ -685,12 +711,11 @@ async fn deleting_a_diagram_deletes_its_thumbnail() {
     create_owner_diagram(&database).await;
     save_owner_thumbnail(&database, 1, b"image", 0).await;
 
-    let deleted = diagrams(&database)
-        .delete(OWNER_USER_ID, DIAGRAM_ID)
+    diagrams(&database)
+        .delete(OWNER_DELETES, DIAGRAM_ID)
         .await
         .expect("the diagram is deleted");
 
-    assert!(deleted);
     assert_eq!(
         database
             .count("SELECT COUNT(*) FROM diagram_thumbnails", &[])

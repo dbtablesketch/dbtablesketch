@@ -19,6 +19,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use dbtablesketch_server::assets::EmbeddedFolder;
 use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
+use dbtablesketch_server::features::access::repository::AccessRepository;
 use dbtablesketch_server::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
@@ -34,6 +36,7 @@ use dbtablesketch_server::features::diagrams::repository::{
     StoredDiagram, ThumbnailOutcome,
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
+use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
 use dbtablesketch_server::features::sharing::repository::{
@@ -53,7 +56,7 @@ use dbtablesketch_server::features::update_check::offer::PublishedRelease;
 use dbtablesketch_server::features::update_check::service::UpdateCheckState;
 use dbtablesketch_server::features::update_check::source::{ReleaseSource, ReleaseSourceProblem};
 use dbtablesketch_server::features::versions::repository::{
-    NewVersion, StoredVersion, TagOutcome, VersionListEntry, VersionRepository,
+    NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
@@ -388,6 +391,13 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
     }
 }
 
+/// The refusal every write on a diagram answers in the stores over no diagrams.
+fn diagram_not_found() -> AppError {
+    AppError::NotFound {
+        message: DIAGRAM_NOT_FOUND_MESSAGE.to_owned(),
+    }
+}
+
 /// A version store over no diagrams, for the router tests over fakes: every diagram and version is
 /// missing.
 pub struct NoVersionRepository;
@@ -396,36 +406,39 @@ pub struct NoVersionRepository;
 impl VersionRepository for NoVersionRepository {
     async fn tag(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _new_version: NewVersion,
     ) -> Result<TagOutcome, AppError> {
-        Ok(TagOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
-    async fn list(
-        &self,
-        _owner_user_id: &str,
-        _diagram_id: &str,
-    ) -> Result<Option<Vec<VersionListEntry>>, AppError> {
-        Ok(None)
+    async fn list(&self, _diagram_id: &str) -> Result<Vec<VersionListEntry>, AppError> {
+        Ok(Vec::new())
     }
 
     async fn find(
         &self,
-        _owner_user_id: &str,
         _diagram_id: &str,
         _version_id: &str,
     ) -> Result<Option<StoredVersion>, AppError> {
         Ok(None)
     }
 
+    async fn find_author(
+        &self,
+        _diagram_id: &str,
+        _version_id: &str,
+    ) -> Result<Option<VersionAuthor>, AppError> {
+        Ok(None)
+    }
+
     async fn delete(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _version_id: &str,
     ) -> Result<bool, AppError> {
-        Ok(false)
+        Err(diagram_not_found())
     }
 }
 
@@ -437,28 +450,28 @@ pub struct NoSharingRepository;
 impl SharingRepository for NoSharingRepository {
     async fn make_public(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
-    ) -> Result<Option<ShareId>, AppError> {
-        Ok(None)
+    ) -> Result<ShareId, AppError> {
+        Err(diagram_not_found())
     }
 
     async fn make_private(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
-    ) -> Result<bool, AppError> {
-        Ok(false)
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
     }
 
     async fn replace_share_id(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
     ) -> Result<NewShareIdOutcome, AppError> {
-        Ok(NewShareIdOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
     async fn find_shared(&self, _share_id: &ShareId) -> Result<Option<SharedDiagram>, AppError> {
@@ -467,12 +480,12 @@ impl SharingRepository for NoSharingRepository {
 
     async fn save_share_image(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _revision: i64,
         _share_image: ShareImage,
     ) -> Result<ShareImageOutcome, AppError> {
-        Ok(ShareImageOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
     async fn find_share_image(&self, _share_id: &ShareId) -> Result<Option<ShareImage>, AppError> {
@@ -518,6 +531,20 @@ impl SnapshotRepository for NoSnapshotRepository {
     }
 }
 
+/// Levels over no diagrams, for the router tests over fakes: nobody has any.
+pub struct NoAccessRepository;
+
+#[async_trait]
+impl AccessRepository for NoAccessRepository {
+    async fn find_level(
+        &self,
+        _user_id: &str,
+        _diagram_id: &str,
+    ) -> Result<Option<AccessLevel>, AppError> {
+        Ok(None)
+    }
+}
+
 /// A diagram store that keeps nothing, for the router tests over fakes: creating answers
 /// `Created` and every diagram, thumbnail and favorite is missing.
 pub struct NoDiagramRepository;
@@ -531,26 +558,26 @@ impl DiagramRepository for NoDiagramRepository {
         })
     }
 
-    async fn find(
-        &self,
-        _owner_user_id: &str,
-        _diagram_id: &str,
-    ) -> Result<Option<StoredDiagram>, AppError> {
+    async fn find(&self, _diagram_id: &str) -> Result<Option<StoredDiagram>, AppError> {
         Ok(None)
     }
 
     async fn save(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _base_revision: i64,
         _change: DiagramChange,
     ) -> Result<SaveOutcome, AppError> {
-        Ok(SaveOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
-    async fn delete(&self, _owner_user_id: &str, _diagram_id: &str) -> Result<bool, AppError> {
-        Ok(false)
+    async fn delete(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
     }
 
     async fn list(&self, _owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError> {
@@ -559,30 +586,26 @@ impl DiagramRepository for NoDiagramRepository {
 
     async fn set_favorite(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _is_favorite: bool,
         _now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        Ok(false)
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
     }
 
     async fn save_thumbnail(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _revision: i64,
         _image: Vec<u8>,
         _updated_at: OffsetDateTime,
     ) -> Result<ThumbnailOutcome, AppError> {
-        Ok(ThumbnailOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
-    async fn find_thumbnail(
-        &self,
-        _owner_user_id: &str,
-        _diagram_id: &str,
-    ) -> Result<Option<Vec<u8>>, AppError> {
+    async fn find_thumbnail(&self, _diagram_id: &str) -> Result<Option<Vec<u8>>, AppError> {
         Ok(None)
     }
 }
@@ -688,6 +711,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),
+        access: Arc::new(NoAccessRepository),
         diagrams: Arc::new(NoDiagramRepository),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),

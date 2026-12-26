@@ -1,5 +1,5 @@
-//! The sharing endpoints: parse, call the service, answer. The owner's three need a session (401
-//! `unauthenticated`); reading through a share id takes none and never looks for one.
+//! The sharing endpoints: parse, call the service, answer. Those by a diagram's id need a session
+//! (401 `unauthenticated`); reading through a share id takes none and never looks for one.
 
 use axum::Json;
 use axum::body::Bytes;
@@ -21,7 +21,8 @@ use crate::features::diagrams::handlers::image_rejection_error;
 use crate::features::entity_tag::answer_unless_held;
 
 /// `PUT /api/diagrams/{diagram_id}/visibility` (SH-01.1): 200 with `visibility` and `share_id`;
-/// 400 `invalid_json`, 422 `invalid_visibility`, 404 `not_found`, 413 `body_too_large`.
+/// 400 `invalid_json`, 422 `invalid_visibility`, 404 `not_found`, 403 `forbidden`, 413
+/// `body_too_large`.
 pub async fn set_visibility(
     State(sharing_service): State<SharingService>,
     current_user: CurrentUser,
@@ -41,7 +42,8 @@ pub async fn set_visibility(
 }
 
 /// `POST /api/diagrams/{diagram_id}/share-link` (SH-02.4), without a body: 200 with `visibility`
-/// and the new `share_id`; 409 `diagram_private`, 404 `not_found`.
+/// and the new `share_id`; 409 `diagram_private`, 404 `not_found`, 403
+/// `forbidden`.
 pub async fn make_new_link(
     State(sharing_service): State<SharingService>,
     current_user: CurrentUser,
@@ -71,9 +73,9 @@ pub async fn read_shared_diagram(
     })
 }
 
-/// `PUT /api/diagrams/{diagram_id}/share-image?revision=<n>` (SH-04.2): 204; 404 `not_found`, 409
-/// `diagram_private`, 415 `unsupported_media_type`, 413 `body_too_large`, 422 `invalid_fields`, 409
-/// `share_image_outdated` with the stored image's `revision`.
+/// `PUT /api/diagrams/{diagram_id}/share-image?revision=<n>` (SH-04.2): 204; 404 `not_found`, 403
+/// `forbidden`, 409 `diagram_private`, 415 `unsupported_media_type`, 413 `body_too_large`, 422
+/// `invalid_fields`, 409 `share_image_outdated` with the stored image's `revision`.
 pub async fn upload_share_image(
     State(sharing_service): State<SharingService>,
     current_user: CurrentUser,
@@ -117,8 +119,8 @@ pub async fn read_share_image(
     })
 }
 
-/// `GET /api/shared/{share_id}/versions` (VH-06.2): 200 with each version's `version_id`, `name` and
-/// `created_at`, newest first; the 404 of [`read_shared_diagram`].
+/// `GET /api/shared/{share_id}/versions` (VH-06.2): 200 with each version's `version_id`, `name`
+/// and `created_at`, newest first; the 404 of [`read_shared_diagram`].
 pub async fn list_shared_versions(
     State(sharing_service): State<SharingService>,
     share_id: Result<Path<String>, PathRejection>,

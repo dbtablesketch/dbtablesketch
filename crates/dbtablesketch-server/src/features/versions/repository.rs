@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use time::OffsetDateTime;
 
 use crate::error::AppError;
+use crate::features::access::level::LevelCheck;
 
 /// A version to tag, its name and note already checked. The document is not part of it: the
 /// storage copies the one it has (decision D4 of the version-storage plan).
@@ -33,9 +34,6 @@ pub enum TagOutcome {
         /// The revision stored now.
         stored_revision: i64,
     },
-    /// The user has no diagram with this id: it never existed, was deleted or belongs to another
-    /// user.
-    NotFound,
 }
 
 /// A version as the list shows it, without its document.
@@ -64,39 +62,51 @@ pub struct StoredVersion {
     pub document: String,
 }
 
-/// Where tagged versions are stored. Every method takes the diagram's owner, and another user's
-/// diagram answers exactly as a missing one. A stored version is never changed.
+/// Who tagged a version.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VersionAuthor {
+    /// The author's user id; `None` when their account was deleted.
+    pub user_id: Option<String>,
+}
+
+/// Where tagged versions are stored. A write takes who asks and the level it needs, and judges both
+/// in its own transaction: a refusal is the error of [`LevelCheck::judge`], and nothing changed. A
+/// read takes only ids, since the service asked for the level before. A stored version is never
+/// changed.
 #[async_trait]
 pub trait VersionRepository: Send + Sync {
-    /// Stores a copy of the diagram's document, with the owner as its author, when the stored
-    /// revision is the one to copy. The copy is one statement, so it is of exactly that revision.
+    /// Stores a copy of the diagram's document, with the person who asks as its author, when the
+    /// stored revision is the one to copy. The copy is one statement, so it is of exactly that
+    /// revision.
     async fn tag(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         new_version: NewVersion,
     ) -> Result<TagOutcome, AppError>;
 
     /// The diagram's versions, newest `created_at` first and the higher id first on a tie, without
-    /// documents; `None` when the owner has no diagram with this id.
-    async fn list(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<Vec<VersionListEntry>>, AppError>;
+    /// documents.
+    async fn list(&self, diagram_id: &str) -> Result<Vec<VersionListEntry>, AppError>;
 
-    /// The version with its document exactly as it was tagged; `None` when the owner's diagram has no
+    /// The version with its document exactly as it was tagged; `None` when the diagram has no
     /// version with this id.
     async fn find(
         &self,
-        owner_user_id: &str,
         diagram_id: &str,
         version_id: &str,
     ) -> Result<Option<StoredVersion>, AppError>;
 
-    /// Deletes one version; `false` when the owner's diagram has no version with this id.
+    /// Who tagged the version; `None` when the diagram has no version with this id.
+    async fn find_author(
+        &self,
+        diagram_id: &str,
+        version_id: &str,
+    ) -> Result<Option<VersionAuthor>, AppError>;
+
+    /// Deletes one version; `false` when the diagram has no version with this id.
     async fn delete(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         version_id: &str,
     ) -> Result<bool, AppError>;

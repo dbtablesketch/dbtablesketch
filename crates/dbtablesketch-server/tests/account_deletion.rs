@@ -5,6 +5,7 @@
 
 mod common;
 
+use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::accounts::repository::{MEMBER_ROLE, NewUser};
 use dbtablesketch_server::features::auth::repository::NewSession;
 use dbtablesketch_server::features::diagrams::repository::{
@@ -107,7 +108,7 @@ async fn database_with_two_accounts(test_name: &str) -> TestDatabase {
         .database
         .diagrams
         .save_thumbnail(
-            FIRST_USER_ID,
+            LevelCheck::new(FIRST_USER_ID, AccessLevel::Edit),
             FIRST_USER_DIAGRAM_IDS[0],
             1,
             b"thumbnail image".to_vec(),

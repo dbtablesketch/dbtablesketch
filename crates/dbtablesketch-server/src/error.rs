@@ -14,7 +14,8 @@
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
 //! - `forbidden` (403): the signed-in user may not do this, such as a user who is not the
-//!   instance admin changing the instance settings (SV-05.2).
+//!   instance admin changing the instance settings (SV-05.2), or a level on the diagram that is too
+//!   low (TM-03.1).
 //! - `cross_origin` (403): an unsafe API request (`POST`, `PUT`, `PATCH`, `DELETE`) came from
 //!   another site (SV-04.13).
 //! - `sign_up_closed` (403): sign-up while the instance admin has it off (SV-05.6).
@@ -113,8 +114,11 @@ pub enum AppError {
     #[error("unauthenticated")]
     Unauthenticated,
     /// The signed-in user may not do this: 403, code `forbidden`.
-    #[error("forbidden")]
-    Forbidden,
+    #[error("forbidden: {message}")]
+    Forbidden {
+        /// What the user lacks, for the person reading the answer.
+        message: &'static str,
+    },
     /// An unsafe API request from another site: 403, code `cross_origin`.
     #[error("cross-origin request")]
     CrossOrigin,
@@ -249,7 +253,7 @@ impl AppError {
             Self::InvalidFields(_) => "invalid_fields",
             Self::InvalidCredentials => "invalid_credentials",
             Self::Unauthenticated => "unauthenticated",
-            Self::Forbidden => "forbidden",
+            Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
             Self::SignUpClosed => "sign_up_closed",
             Self::EmailTaken => "email_taken",
@@ -294,7 +298,7 @@ impl AppError {
             | Self::InvalidVisibility
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
-            Self::Forbidden
+            Self::Forbidden { .. }
             | Self::CrossOrigin
             | Self::SignUpClosed
             | Self::SetupTokenInvalid
@@ -326,7 +330,7 @@ impl AppError {
             Self::InvalidFields(_) => "Some fields need changes.",
             Self::InvalidCredentials => "Email or password is incorrect.",
             Self::Unauthenticated => "Sign in to continue.",
-            Self::Forbidden => "Only the instance admin can do this.",
+            Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",
             Self::SignUpClosed => {
                 "Sign-up is closed on this instance. Ask its admin for an account."

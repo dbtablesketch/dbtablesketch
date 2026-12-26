@@ -1,6 +1,6 @@
 //! The rules of tagged versions (VH-01.3, VH-01.5, VH-02.2, VH-02.3, VH-03.3): a version has a
-//! name and may have a note, is a copy of the revision stored now, and belongs to the diagram's
-//! owner.
+//! name and may have a note, is a copy of the revision stored now, and is there for everybody
+//! who can open the diagram.
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -11,13 +11,14 @@ use super::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionListEntry, VersionRepository,
 };
 use crate::error::{AppError, FieldError};
+use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
-use crate::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use crate::state::AppState;
 
-/// The message a missing version answers with; a version of another diagram, and any version of
-/// another user's diagram, answers the same.
+/// The message a missing version answers with; a version of another diagram answers the
+/// same.
 pub const VERSION_NOT_FOUND_MESSAGE: &str = "No version has this id.";
 
 /// The most characters a version's name may have, after trimming (VH-01.1).
@@ -37,11 +38,12 @@ pub struct VersionInput {
     pub revision: i64,
 }
 
-/// Tags, lists, reads and deletes versions of the signed-in user's diagrams, with the ports it
+/// Tags, lists, reads and deletes versions of diagrams for the signed-in user, with the ports it
 /// needs.
 #[derive(Clone)]
 pub struct VersionService {
     versions: Arc<dyn VersionRepository>,
+    access: AccessService,
     clock: Arc<dyn Clock>,
 }
 
@@ -49,18 +51,19 @@ impl FromRef<AppState> for VersionService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             versions: state.versions.clone(),
+            access: AccessService::from_ref(state),
             clock: state.clock.clone(),
         }
     }
 }
 
 impl VersionService {
-    /// Tags the owner's stored document as a version (VH-01.3). The name and note are checked
-    /// before the storage is asked (`invalid_version`); a revision other than the stored one
-    /// answers `revision_conflict`. Nothing is stored on either.
+    /// Tags the stored document as a version by the user (VH-01.3), which needs edit. The name and
+    /// note are checked before the storage is asked (`invalid_version`); a revision other than the
+    /// stored one answers `revision_conflict`. Nothing is stored on either.
     pub async fn tag(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         input: VersionInput,
     ) -> Result<VersionListEntry, AppError> {
@@ -80,12 +83,12 @@ impl VersionService {
             note: input.note,
             revision: input.revision,
             created_at,
-            author_name: Some(owner.name.clone()),
+            author_name: Some(user.name.clone()),
         };
         let outcome = self
             .versions
             .tag(
-                &owner.id,
+                LevelCheck::new(&user.id, AccessLevel::Edit),
                 NewVersion {
                     id: tagged.id.clone(),
                     diagram_id: diagram_id.to_owned(),
@@ -101,48 +104,69 @@ impl VersionService {
             TagOutcome::RevisionConflict { stored_revision } => {
                 Err(AppError::RevisionConflict { stored_revision })
             }
-            TagOutcome::NotFound => Err(diagram_not_found()),
         }
     }
 
-    /// The versions of the owner's diagram, newest first, without their documents (VH-02.2);
-    /// another user's diagram answers as a missing one.
+    /// The diagram's versions, newest first, without their documents (VH-02.2), which needs view.
     pub async fn list(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
     ) -> Result<Vec<VersionListEntry>, AppError> {
-        self.versions
-            .list(&owner.id, diagram_id)
-            .await?
-            .ok_or_else(diagram_not_found)
+        self.access
+            .require_level(user, diagram_id, AccessLevel::View)
+            .await?;
+        self.versions.list(diagram_id).await
     }
 
-    /// One version with its document as it was tagged (VH-03.3).
+    /// One version with its document as it was tagged (VH-03.3), which needs view.
     pub async fn find(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         version_id: &str,
     ) -> Result<StoredVersion, AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::View)
+            .await?;
         self.versions
-            .find(&owner.id, diagram_id, version_id)
+            .find(diagram_id, version_id)
             .await?
             .ok_or_else(version_not_found)
     }
 
-    /// Deletes one version (VH-02.3); the diagram and its other versions stay.
+    /// Deletes one version (VH-02.3); the diagram and its other versions stay. One's own needs
+    /// edit, another person's admin (rows A3 and A4 of decision D24), and so does one whose
+    /// author's account is gone. A version never gets another author, so reading them before the
+    /// write is safe.
     pub async fn delete(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         version_id: &str,
     ) -> Result<(), AppError> {
-        if self
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Edit)
+            .await?;
+        let author = self
             .versions
-            .delete(&owner.id, diagram_id, version_id)
+            .find_author(diagram_id, version_id)
             .await?
-        {
+            .ok_or_else(version_not_found)?;
+        let needed_level = if author.user_id.as_ref() == Some(&user.id) {
+            AccessLevel::Edit
+        } else {
+            AccessLevel::Admin
+        };
+        let is_deleted = self
+            .versions
+            .delete(
+                LevelCheck::new(&user.id, needed_level),
+                diagram_id,
+                version_id,
+            )
+            .await?;
+        if is_deleted {
             Ok(())
         } else {
             Err(version_not_found())
@@ -176,13 +200,6 @@ fn note_field_error(note: &str) -> Option<FieldError> {
         code: "note_too_long",
         message: "Use at most 2,000 characters.",
     })
-}
-
-/// The 404 a missing diagram, and another user's, answers with.
-fn diagram_not_found() -> AppError {
-    AppError::NotFound {
-        message: DIAGRAM_NOT_FOUND_MESSAGE.to_owned(),
-    }
 }
 
 /// The 404 a missing version answers with.

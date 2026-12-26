@@ -3,6 +3,7 @@
 use std::sync::{Arc, LazyLock};
 
 use crate::assets::{AppAssets, EmbeddedApp};
+use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::guards::RememberedSetupState;
@@ -44,6 +45,8 @@ pub struct AppState {
     pub clock: Arc<dyn Clock>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
+    /// Where a person's level on a diagram is read (TM-03).
+    pub access: Arc<dyn AccessRepository>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored (VH-01).
@@ -103,6 +106,7 @@ impl AppState {
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
             sessions: database.sessions,
+            access: database.access,
             diagrams: database.diagrams,
             versions: database.versions,
             sharing: database.sharing,

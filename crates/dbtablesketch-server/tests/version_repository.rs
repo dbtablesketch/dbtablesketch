@@ -1,14 +1,16 @@
 //! The versions repository (VH-01 to VH-03) on a real database (SQLite, or PostgreSQL when
-//! `DBTABLESKETCH_TEST_DATABASE_URL` is set): tag, list, read and delete, each scoped to the
-//! diagram's owner.
+//! `DBTABLESKETCH_TEST_DATABASE_URL` is set): tag, list, read and delete, each
+//! write judged by the level of who asks.
 
 mod common;
 
+use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListFields, NewDiagram, SaveOutcome,
 };
 use dbtablesketch_server::features::versions::repository::{
-    NewVersion, TagOutcome, VersionListEntry, VersionRepository,
+    NewVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
 use time::{Duration, OffsetDateTime};
 
@@ -25,6 +27,12 @@ const DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000d1";
 
 /// A second diagram of the owner.
 const SECOND_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000d2";
+
+/// The owner's check that a write needs edit.
+const OWNER_EDITS: LevelCheck<'static> = LevelCheck {
+    user_id: OWNER_USER_ID,
+    needed_level: AccessLevel::Edit,
+};
 
 /// A database with both users and the owner's two diagrams, each at revision 1.
 async fn database_with_diagrams(test_name: &str) -> TestDatabase {
@@ -108,7 +116,7 @@ fn new_version(number: i64, revision: i64, created_at: OffsetDateTime) -> NewVer
 /// Tags `new_version` for the owner, which must store it.
 async fn tag_version(database: &TestDatabase, new_version: NewVersion) {
     let outcome = versions(database)
-        .tag(OWNER_USER_ID, new_version)
+        .tag(OWNER_EDITS, new_version)
         .await
         .expect("the tag runs");
     assert_eq!(outcome, TagOutcome::Tagged);
@@ -120,7 +128,7 @@ async fn save_next_revision(database: &TestDatabase, base_revision: i64) {
         .database
         .diagrams
         .save(
-            OWNER_USER_ID,
+            OWNER_EDITS,
             DIAGRAM_ID,
             base_revision,
             DiagramChange {
@@ -134,13 +142,12 @@ async fn save_next_revision(database: &TestDatabase, base_revision: i64) {
     assert!(matches!(outcome, SaveOutcome::Saved { .. }), "{outcome:?}");
 }
 
-/// The owner's list of the diagram's versions, which the owner must have.
+/// The diagram's list of versions.
 async fn list_versions(database: &TestDatabase) -> Vec<VersionListEntry> {
     versions(database)
-        .list(OWNER_USER_ID, DIAGRAM_ID)
+        .list(DIAGRAM_ID)
         .await
         .expect("the list is read")
-        .expect("the owner has the diagram")
 }
 
 /// The ids of the listed versions, in the list's order.
@@ -155,7 +162,7 @@ async fn listed_version_ids(database: &TestDatabase) -> Vec<String> {
 /// The document of the owner's version `number`.
 async fn find_version_document(database: &TestDatabase, number: i64) -> Option<String> {
     versions(database)
-        .find(OWNER_USER_ID, DIAGRAM_ID, &version_id(number))
+        .find(DIAGRAM_ID, &version_id(number))
         .await
         .expect("the version is read")
         .map(|version| version.document)
@@ -214,7 +221,7 @@ async fn vh_01_3_a_revision_other_than_the_stored_one_conflicts_and_stores_nothi
 
     for (revision, revision_label) in [(1, "an older revision"), (3, "a newer revision")] {
         let outcome = versions(&database)
-            .tag(OWNER_USER_ID, new_version(1, revision, fixed_now()))
+            .tag(OWNER_EDITS, new_version(1, revision, fixed_now()))
             .await
             .expect("the tag runs");
         assert_eq!(
@@ -265,7 +272,7 @@ async fn vh_02_2_the_list_has_every_field_newest_first_and_the_higher_id_first_o
 
     // One version is found with the same fields, and its document.
     let found = versions(&database)
-        .find(OWNER_USER_ID, DIAGRAM_ID, &version_id(1))
+        .find(DIAGRAM_ID, &version_id(1))
         .await
         .expect("the version is read")
         .expect("the version is stored");
@@ -302,6 +309,11 @@ async fn the_list_has_the_authors_name_of_now_and_none_without_an_author() {
     let listed = list_versions(&database).await;
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].author_name, None);
+    let author = versions(&database)
+        .find_author(DIAGRAM_ID, &version_id(1))
+        .await
+        .expect("the author is read");
+    assert_eq!(author, Some(VersionAuthor { user_id: None }));
     assert_eq!(
         find_version_document(&database, 1).await,
         Some(document_text(1))
@@ -310,7 +322,7 @@ async fn the_list_has_the_authors_name_of_now_and_none_without_an_author() {
 
 // AC: VH-02.2
 #[tokio::test]
-async fn vh_02_2_another_users_or_an_unknown_diagram_is_missing_to_every_method() {
+async fn vh_02_2_another_users_or_an_unknown_diagram_is_missing_to_tag_and_delete() {
     let database = database_with_diagrams("other-user").await;
     tag_version(&database, new_version(1, 1, fixed_now())).await;
     let repository = versions(&database);
@@ -319,32 +331,24 @@ async fn vh_02_2_another_users_or_an_unknown_diagram_is_missing_to_every_method(
         (OTHER_USER_ID, DIAGRAM_ID),
         (OWNER_USER_ID, "0193b8a0-0000-7000-8000-0000000000d9"),
     ] {
-        let tag_outcome = repository
+        let level_check = LevelCheck::new(user_id, AccessLevel::Edit);
+        let tag_refusal = repository
             .tag(
-                user_id,
+                level_check,
                 NewVersion {
                     diagram_id: diagram_id.to_owned(),
                     ..new_version(2, 1, fixed_now())
                 },
             )
             .await
-            .expect("the tag runs");
-        assert_eq!(tag_outcome, TagOutcome::NotFound);
-        let listed = repository
-            .list(user_id, diagram_id)
+            .expect_err("the tag is refused");
+        let delete_refusal = repository
+            .delete(level_check, diagram_id, &version_id(1))
             .await
-            .expect("the list is read");
-        assert_eq!(listed, None);
-        let version = repository
-            .find(user_id, diagram_id, &version_id(1))
-            .await
-            .expect("the find runs");
-        assert_eq!(version, None);
-        let is_deleted = repository
-            .delete(user_id, diagram_id, &version_id(1))
-            .await
-            .expect("the delete runs");
-        assert!(!is_deleted);
+            .expect_err("the delete is refused");
+        for refusal in [tag_refusal, delete_refusal] {
+            assert!(matches!(refusal, AppError::NotFound { .. }), "{refusal:?}");
+        }
     }
     assert_eq!(listed_version_ids(&database).await, [version_id(1)]);
 }
@@ -356,21 +360,26 @@ async fn a_version_of_another_diagram_is_missing_to_find_and_delete() {
     let repository = versions(&database);
 
     let version = repository
-        .find(OWNER_USER_ID, SECOND_DIAGRAM_ID, &version_id(1))
+        .find(SECOND_DIAGRAM_ID, &version_id(1))
         .await
         .expect("the find runs");
+    let author = repository
+        .find_author(SECOND_DIAGRAM_ID, &version_id(1))
+        .await
+        .expect("the author is read");
     let is_deleted = repository
-        .delete(OWNER_USER_ID, SECOND_DIAGRAM_ID, &version_id(1))
+        .delete(OWNER_EDITS, SECOND_DIAGRAM_ID, &version_id(1))
         .await
         .expect("the delete runs");
     let second_list = repository
-        .list(OWNER_USER_ID, SECOND_DIAGRAM_ID)
+        .list(SECOND_DIAGRAM_ID)
         .await
         .expect("the list is read");
 
     assert_eq!(version, None);
+    assert_eq!(author, None);
     assert!(!is_deleted);
-    assert_eq!(second_list, Some(Vec::new()));
+    assert_eq!(second_list, Vec::new());
     assert_eq!(listed_version_ids(&database).await, [version_id(1)]);
 }
 
@@ -391,7 +400,7 @@ async fn vh_02_3_deleting_one_version_keeps_the_others_even_of_the_same_name() {
 
     for (is_deleted, attempt) in [(true, "the first delete"), (false, "the second delete")] {
         let answer = versions(&database)
-            .delete(OWNER_USER_ID, DIAGRAM_ID, &version_id(2))
+            .delete(OWNER_EDITS, DIAGRAM_ID, &version_id(2))
             .await
             .expect("the delete runs");
         assert_eq!(answer, is_deleted, "{attempt}");
@@ -419,19 +428,17 @@ async fn vh_01_5_deleting_the_diagram_deletes_its_versions_and_no_others() {
     )
     .await;
 
-    let is_deleted = database
+    database
         .database
         .diagrams
-        .delete(OWNER_USER_ID, DIAGRAM_ID)
+        .delete(
+            LevelCheck::new(OWNER_USER_ID, AccessLevel::Admin),
+            DIAGRAM_ID,
+        )
         .await
-        .expect("the delete runs");
+        .expect("the diagram is deleted");
 
-    assert!(is_deleted);
-    let listed = versions(&database)
-        .list(OWNER_USER_ID, DIAGRAM_ID)
-        .await
-        .expect("the list is read");
-    assert_eq!(listed, None);
+    assert_eq!(list_versions(&database).await, Vec::new());
     assert_eq!(find_version_document(&database, 1).await, None);
     assert_eq!(stored_version_count(&database).await, 1);
 }

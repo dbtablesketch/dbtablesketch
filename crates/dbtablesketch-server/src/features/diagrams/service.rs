@@ -1,7 +1,7 @@
 //! The rules of stored diagrams (SV-06.1 to SV-06.7, SV-06.12 to SV-06.14, DM-10.1): each document
-//! is read with the core before it is stored, a diagram belongs to the user who created it, a save
-//! moves the revision on only from the revision stored now, a thumbnail never goes back to an older
-//! revision, and a favorite is the owner's own.
+//! is read with the core before it is stored, a user does with a diagram what their level allows
+//! (TM-03), a save moves the revision on only from the revision stored now, a thumbnail never goes
+//! back to an older revision, and a favorite is each user's own.
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -17,12 +17,15 @@ use super::repository::{
     NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::error::{AppError, FieldError};
+use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
 use crate::features::sharing::repository::DiagramAccess;
 use crate::state::AppState;
 
-/// The message a missing diagram answers with; another user's diagram answers the same (SV-06.6).
+/// The message a missing diagram answers with; one the user has no level on answers the same
+/// (SV-06.6).
 pub const DIAGRAM_NOT_FOUND_MESSAGE: &str = "No diagram has this id.";
 
 /// The one content type a thumbnail is stored with and answered with (SV-06.13, SV-06.14).
@@ -60,6 +63,15 @@ pub struct SavedDiagram {
     pub access: DiagramAccess,
 }
 
+/// A diagram as a user opens it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpenedDiagram {
+    /// The diagram with its document.
+    pub stored: StoredDiagram,
+    /// What the user may do with it.
+    pub level: AccessLevel,
+}
+
 /// A document read with the core and ready to store.
 pub(crate) struct CheckedDocument {
     /// The document's `id`.
@@ -70,11 +82,12 @@ pub(crate) struct CheckedDocument {
     pub(crate) list_fields: DiagramListFields,
 }
 
-/// Creates, reads, saves, deletes, lists and stars the signed-in user's diagrams, with the ports it
-/// needs.
+/// Creates, reads, saves, deletes, lists and stars diagrams for the signed-in user, with the ports
+/// it needs.
 #[derive(Clone)]
 pub struct DiagramService {
     diagrams: Arc<dyn DiagramRepository>,
+    access: AccessService,
     clock: Arc<dyn Clock>,
 }
 
@@ -82,6 +95,7 @@ impl FromRef<AppState> for DiagramService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             diagrams: state.diagrams.clone(),
+            access: AccessService::from_ref(state),
             clock: state.clock.clone(),
         }
     }
@@ -115,21 +129,31 @@ impl DiagramService {
         }
     }
 
-    /// The owner's diagram with its document as it was last saved (SV-06.2); another user's
-    /// diagram answers as a missing one.
-    pub async fn find(&self, owner: &User, diagram_id: &str) -> Result<StoredDiagram, AppError> {
+    /// The diagram with its document as it was last saved (SV-06.2), and the user's level on it
+    /// (TM-03.3), which is view at least; without one it answers as a missing diagram.
+    pub async fn find(&self, user: &User, diagram_id: &str) -> Result<OpenedDiagram, AppError> {
+        let level = self
+            .access
+            .require_level(user, diagram_id, AccessLevel::View)
+            .await?;
+        let stored = self.find_stored(diagram_id).await?;
+        Ok(OpenedDiagram { stored, level })
+    }
+
+    /// The stored diagram, for a user whose level was asked for before.
+    async fn find_stored(&self, diagram_id: &str) -> Result<StoredDiagram, AppError> {
         self.diagrams
-            .find(&owner.id, diagram_id)
+            .find(diagram_id)
             .await?
             .ok_or_else(diagram_not_found)
     }
 
-    /// Saves a new version from `base_revision` (SV-06.3); an older base revision answers
-    /// `revision_conflict` with the stored one and changes nothing (SV-06.4, decision D5). A
-    /// document whose `id` is not `diagram_id` is not this diagram's document (decision D7).
+    /// Saves a new version from `base_revision` (SV-06.3), which needs edit; an older base revision
+    /// answers `revision_conflict` with the stored one and changes nothing (SV-06.4, decision D5).
+    /// A document whose `id` is not `diagram_id` is not this diagram's document (decision D7).
     pub async fn save(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         base_revision: i64,
         document: Bytes,
@@ -141,7 +165,7 @@ impl DiagramService {
         let outcome = self
             .diagrams
             .save(
-                &owner.id,
+                LevelCheck::new(&user.id, AccessLevel::Edit),
                 diagram_id,
                 base_revision,
                 DiagramChange {
@@ -164,7 +188,6 @@ impl DiagramService {
             SaveOutcome::RevisionConflict { stored_revision } => {
                 Err(AppError::RevisionConflict { stored_revision })
             }
-            SaveOutcome::NotFound => Err(diagram_not_found()),
         }
     }
 
@@ -174,20 +197,23 @@ impl DiagramService {
         self.diagrams.list(&owner.id).await
     }
 
-    /// Stores `image` as the thumbnail of the owner's diagram at `revision` (SV-06.13). Checked in
-    /// this order: the diagram is the owner's (else 404 `not_found`), the content type is
+    /// Stores `image` as the diagram's thumbnail at `revision` (SV-06.13). Checked in this order:
+    /// the user has edit (else the refusal of [`LevelCheck::judge`]), the content type is
     /// `image/webp` (else 415), the body fits the route's limit (else the 413 in `image`), and the
     /// revision is one the diagram has had, from 1 to its current one (else 422). An upload for an
     /// older revision than the stored thumbnail's answers `thumbnail_outdated` and keeps it.
     pub async fn save_thumbnail(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         revision: Option<i64>,
         content_type: Option<&str>,
         image: Result<Bytes, AppError>,
     ) -> Result<(), AppError> {
-        let stored = self.find(owner, diagram_id).await?;
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Edit)
+            .await?;
+        let stored = self.find_stored(diagram_id).await?;
         if !is_content_type(content_type, THUMBNAIL_CONTENT_TYPE) {
             return Err(AppError::UnsupportedMediaType {
                 message: "Thumbnails must be WebP images.",
@@ -200,7 +226,7 @@ impl DiagramService {
         let outcome = self
             .diagrams
             .save_thumbnail(
-                &owner.id,
+                LevelCheck::new(&user.id, AccessLevel::Edit),
                 diagram_id,
                 revision,
                 image.to_vec(),
@@ -212,53 +238,48 @@ impl DiagramService {
             ThumbnailOutcome::Outdated { stored_revision } => {
                 Err(AppError::ThumbnailOutdated { stored_revision })
             }
-            ThumbnailOutcome::NotFound => Err(diagram_not_found()),
         }
     }
 
-    /// The stored thumbnail of the owner's diagram (SV-06.14); a diagram without one, and another
-    /// user's, answers as a missing diagram.
-    pub async fn find_thumbnail(
-        &self,
-        owner: &User,
-        diagram_id: &str,
-    ) -> Result<Vec<u8>, AppError> {
+    /// The diagram's stored thumbnail (SV-06.14), which needs view; a diagram without one answers
+    /// as a missing diagram.
+    pub async fn find_thumbnail(&self, user: &User, diagram_id: &str) -> Result<Vec<u8>, AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::View)
+            .await?;
         self.diagrams
-            .find_thumbnail(&owner.id, diagram_id)
+            .find_thumbnail(diagram_id)
             .await?
             .ok_or_else(diagram_not_found)
     }
 
-    /// Marks or unmarks the owner's diagram as a favorite (DM-10.1); sending the same twice
-    /// changes nothing more, and another user's diagram answers as a missing one.
+    /// Marks or unmarks the diagram as one of the user's favorites (DM-10.1), which needs view;
+    /// sending the same twice changes nothing more.
     pub async fn set_favorite(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         is_favorite: bool,
     ) -> Result<(), AppError> {
-        if self
-            .diagrams
-            .set_favorite(&owner.id, diagram_id, is_favorite, self.clock.now())
-            .await?
-        {
-            Ok(())
-        } else {
-            Err(diagram_not_found())
-        }
+        self.diagrams
+            .set_favorite(
+                LevelCheck::new(&user.id, AccessLevel::View),
+                diagram_id,
+                is_favorite,
+                self.clock.now(),
+            )
+            .await
     }
 
-    /// Deletes the owner's diagram (SV-06.5); another user's diagram answers as a missing one.
-    pub async fn delete(&self, owner: &User, diagram_id: &str) -> Result<(), AppError> {
-        if self.diagrams.delete(&owner.id, diagram_id).await? {
-            Ok(())
-        } else {
-            Err(diagram_not_found())
-        }
+    /// Deletes the diagram (SV-06.5), which needs admin.
+    pub async fn delete(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
+        self.diagrams
+            .delete(LevelCheck::new(&user.id, AccessLevel::Admin), diagram_id)
+            .await
     }
 }
 
-/// The 404 a missing diagram, and another user's, answers with.
+/// The 404 a missing diagram, and one the user has no level on, answers with.
 pub(crate) fn diagram_not_found() -> AppError {
     AppError::NotFound {
         message: DIAGRAM_NOT_FOUND_MESSAGE.to_owned(),

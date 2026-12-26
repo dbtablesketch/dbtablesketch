@@ -15,8 +15,7 @@ use super::dto::{
     CreatedDiagramBody, DiagramBody, DiagramListItemBody, SaveQuery, SavedDiagramBody,
     ThumbnailQuery, wire_time,
 };
-use super::repository::StoredDiagram;
-use super::service::{DiagramService, THUMBNAIL_CONTENT_TYPE};
+use super::service::{DiagramService, OpenedDiagram, THUMBNAIL_CONTENT_TYPE};
 use crate::error::{AppError, FieldError};
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::entity_tag::answer_unless_held;
@@ -62,42 +61,46 @@ pub async fn list_diagrams(
 }
 
 /// `GET /api/diagrams/{diagram_id}` (SV-06.2): 200 with `revision`, `updated_at`, `visibility`,
-/// `share_id` (SH-01.1) and the document as it was last saved, or 304 without a body when
-/// `If-None-Match` holds the `ETag`, as the docs left open ask (DC-01.4); 404 `not_found`.
+/// `share_id` (SH-01.1), the user's level as `access` (TM-03.3) and the document as it was last
+/// saved, or 304 without a body when `If-None-Match` holds the `ETag`, as the docs left open ask
+/// (DC-01.4); 404 `not_found`.
 pub async fn read_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
     Path(diagram_id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    let stored = diagram_service
+    let opened = diagram_service
         .find(&current_user.user, &diagram_id)
         .await?;
-    let entity_tag = stored_entity_tag(&stored);
+    let entity_tag = opened_entity_tag(&opened);
     answer_unless_held(&headers, &entity_tag, || {
+        let OpenedDiagram { stored, level } = opened;
         Ok(Json(DiagramBody {
             revision: stored.revision,
             updated_at: wire_time(stored.updated_at)?,
             access: stored.access.into(),
+            level,
             document: RawValue::from_string(stored.document).map_err(AppError::internal)?,
         }))
     })
 }
 
-/// The entity tag of an owner's diagram: its revision, and its share id while it is public, since
-/// the answer has that too and it changes without a save.
-fn stored_entity_tag(stored: &StoredDiagram) -> String {
-    let revision = stored.revision;
-    match &stored.access.share_id {
-        Some(share_id) => format!("W/\"{revision}-{}\"", share_id.as_str()),
-        None => format!("W/\"{revision}\""),
+/// The entity tag of an opened diagram: its revision, the user's level, and its share id while it
+/// is public, since the answer has those too and they change without a save.
+fn opened_entity_tag(opened: &OpenedDiagram) -> String {
+    let revision = opened.stored.revision;
+    let level = opened.level.as_str();
+    match &opened.stored.access.share_id {
+        Some(share_id) => format!("W/\"{revision}-{level}-{}\"", share_id.as_str()),
+        None => format!("W/\"{revision}-{level}\""),
     }
 }
 
 /// `PUT /api/diagrams/{diagram_id}?base_revision=<n>` (SV-06.3, SV-06.4): 200 with the next
-/// `revision`, `updated_at`, `visibility` and `share_id`; 409 `revision_conflict` with the stored `revision`, 404
-/// `not_found`, 422 `invalid_fields`, `invalid_document` or `format_too_new`, 413
-/// `body_too_large`.
+/// `revision`, `updated_at`, `visibility` and `share_id`; 409 `revision_conflict` with the stored
+/// `revision`, 404 `not_found`, 403 `forbidden`, 422 `invalid_fields`, `invalid_document` or
+/// `format_too_new`, 413 `body_too_large`.
 pub async fn save_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
@@ -122,7 +125,7 @@ pub async fn save_diagram(
     }))
 }
 
-/// `DELETE /api/diagrams/{diagram_id}` (SV-06.5): 204; 404 `not_found`.
+/// `DELETE /api/diagrams/{diagram_id}` (SV-06.5): 204; 404 `not_found`, 403 `forbidden`.
 pub async fn delete_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
@@ -160,8 +163,8 @@ pub async fn remove_favorite(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `PUT /api/diagrams/{diagram_id}/thumbnail?revision=<n>` (SV-06.13): 204; 404 `not_found`, 415
-/// `unsupported_media_type`, 413 `body_too_large`, 422 `invalid_fields`, 409
+/// `PUT /api/diagrams/{diagram_id}/thumbnail?revision=<n>` (SV-06.13): 204; 404 `not_found`, 403
+/// `forbidden`, 415 `unsupported_media_type`, 413 `body_too_large`, 422 `invalid_fields`, 409
 /// `thumbnail_outdated` with the stored thumbnail's `revision`.
 pub async fn upload_thumbnail(
     State(diagram_service): State<DiagramService>,
@@ -188,8 +191,9 @@ pub async fn upload_thumbnail(
 }
 
 /// `GET /api/diagrams/{diagram_id}/thumbnail` (SV-06.14): 200 with the stored WebP image; 404
-/// `not_found` when the diagram is not the user's or has no thumbnail. The dashboard adds the
-/// revision to the address to load a newer one, so the browser checks before it reuses its copy.
+/// `not_found` when the user has no level on the diagram or it has no thumbnail. The dashboard adds
+/// the revision to the address to load a newer one, so the browser checks before it reuses its
+/// copy.
 pub async fn read_thumbnail(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
@@ -210,8 +214,8 @@ pub async fn read_thumbnail(
     ))
 }
 
-/// An uploaded image over the route's limit answers 413 `body_too_large`; one whose body could not be
-/// read at all is an unexpected failure.
+/// An uploaded image over the route's limit answers 413 `body_too_large`; one whose body could not
+/// be read at all is an unexpected failure.
 pub(crate) fn image_rejection_error(rejection: BytesRejection) -> AppError {
     if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
         AppError::BodyTooLarge

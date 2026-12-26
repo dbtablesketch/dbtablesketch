@@ -74,8 +74,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [x] Part 1 The tables (2026-12-27; CI on its commit still open)
-- [ ] Part 2 One function for levels
+- [x] Part 1 The tables (2026-12-27; its PostgreSQL run in CI passed)
+- [x] Part 2 One function for levels (2026-12-27; CI on its commit still open)
 - [ ] Part 3 Every route has a row
 - [ ] Part 4 Teams and roles
 - [ ] Part 5 Groups and grants
@@ -93,18 +93,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1. Migration `0012_teams.sql` on both databases makes every table of Teams and access, `users.suspended_at` and `users.last_sign_in_at`, and gives `diagrams` its `team_id`, `folder_id` and `creator_user_id`; the check `diagrams_one_place` holds exactly one of team and owner. A new diagram stores its creator too. TM-03.8 has three tests in `tests/teams_migration.rs`, which compare every row of the seven tables around `diagrams`; with foreign keys on during the migration they fail (tried: `diagram_versions` keeps 0 of 3 rows).
-- SQLite: `migrate_sqlite_file` applies migrations on a connection of its own with foreign keys off, then runs `PRAGMA foreign_key_check` at every start; a broken reference stops the server (`DatabaseError::BrokenReference`).
-- Checks: on the laptop the server tests on SQLite, clippy, `cargo fmt --check` and `bun run check` passed. **The PostgreSQL migration has not run yet**: there is no PostgreSQL on the laptop, and CI on part 1's commit was still open at the end of the part.
-- Checked by the adviser on 2026-12-27: part 1, from its commit and its tests; the PostgreSQL run in CI was still open.
-- Left: parts 2 to 10.
-- For part 2: read the check runs of part 1's commit first, above all `server tests (PostgreSQL 15)`. Then:
-  - `team_members`, `user_group_members`, `diagram_user_grants` and `diagram_group_grants` each have an index by the person or group. Everyone has no rows in `user_group_members`; `user_groups.is_everyone` marks it, one for each team.
-  - `diagrams.owner_user_id` can now be null. `tag` in both adapters still stores `owner_user_id` as a version's author, so it needs the person who tags.
-  - A new test file that opens a database goes into `databaseTestFiles` in `scripts/ci/server-tests-on-both-databases.ts`.
-- For part 4: no foreign key ties `user_group_members` or a grant to `team_members`, so ending a membership deletes them in its own transaction.
+- Done: parts 1 and 2. `features/access/` holds the levels: `AccessLevel` (view, comment, edit, admin; no level is `None`), `LevelCheck::judge` (the one refusal: 404 as for an unknown id, 403 `forbidden` when too low), the port `AccessRepository` and `AccessService::require_level`. One query reads every source on both databases, `diagram_levels_sql!` in `infrastructure/db/mod.rs`.
+- How a route asks: a read calls `require_level`, then reads by the diagram's id alone. A write hands a `LevelCheck` to the repository, and `begin_checked_write` in both adapters judges it in the write's own transaction; the refusal comes back as the error, so the outcomes have no `NotFound` any more.
+- `access` is in `GET /api/diagrams/{diagram_id}` and in each entry of the list. The diagram's `ETag` has the level too, since it changes without a save. Deleting a version: one's own needs edit, another person's or one without an author needs admin. A version's author is who tagged it. On a diagram without a level the version routes now answer "No diagram has this id.", as for an unknown diagram.
+- Checks: CI on part 1's commits: `server tests (PostgreSQL 15)` passed, so its migration runs there; nothing had to be fixed. For part 2 the server tests on SQLite, clippy, `cargo fmt --check` and `bun run check` passed on the laptop. The new PostgreSQL statements were only prepared, and the level query run, in an in-process PostgreSQL; **the row locks and the server tests on PostgreSQL have not run yet**, and CI on part 2's commit was still open at the end of the part.
+- Left: parts 3 to 10.
+- For part 3: read the check runs of part 2's commit first, above all `server tests (PostgreSQL 15)` (`tests/diagram_levels.rs`, above all the test of a grant that ends while a save waits). A body that breaks its rule is still refused before the level is asked on `PUT` of a diagram (422), on tagging a version and on the visibility, also for an unknown id, so the table test needs valid bodies. `AppError::Forbidden` now takes its message. `diagram_levels.rs` has a server with a team and groups to copy from.
+- For parts 4 to 6: on PostgreSQL a write locks the diagram's row first and then, shared, the rows that gave the level (direct grant, group grant and membership, team membership). A request that takes access away needs no lock of its own, but one that deletes several of these in one transaction does it in this order: diagrams, direct grants, group grants, group members, team members. Another order can end in a deadlock, which PostgreSQL breaks with an error.
+- For part 4: no foreign key ties `user_group_members` or a grant to `team_members`, so ending a membership deletes them in its own transaction. The level query trusts that: it does not ask whether a group's member is still in the team.
+- For part 6: the list still has only Personal, where the level is always admin (set in both adapters' `list`); with teams it is worked out in the query.
 - For later tasks: `embed_tokens.session_id` refers to `sessions.token_hash`, the only key `sessions` has. The table checks of `invitations` allow every role and level; that a guest gets view or comment only, and that nobody is invited as an owner, is for the service.
-- Test helpers: `old_test_database(name, last_migration)` with `upgrade()`, and `TestDatabase::refuses(sql)`, in `tests/common/test_database.rs`.
+- Test helpers in `tests/common/test_database.rs`: `old_test_database(name, last_migration)` with `upgrade()`, `TestDatabase::refuses(sql)` and `TestDatabase::execute_uncommitted(sql, values)`, a statement in a transaction that stays open. A new test file that opens a database goes into `databaseTestFiles` in `scripts/ci/server-tests-on-both-databases.ts`.
 - Decisions: D1 to D3.
-- Files: `migrations/{sqlite,postgres}/0012_teams.sql`, `src/infrastructure/db/`, `tests/teams_migration.rs`, `tests/common/test_database.rs`, all in `crates/dbtablesketch-server/`.
+- Files: in `crates/dbtablesketch-server/`, `src/features/access/`, the repositories, services and handlers of `diagrams`, `versions` and `sharing`, `src/infrastructure/db/`, `tests/diagram_levels.rs`.
 - Open questions: none.

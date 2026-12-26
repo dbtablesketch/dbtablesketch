@@ -1,6 +1,48 @@
 //! The app database (decision D6): SQLite in the data folder by default, PostgreSQL when
 //! `DBTABLESKETCH_DATABASE_URL` names one, both through SQLx behind the same ports.
 
+/// The query for every level a person (`$2`) has on a diagram (`$1`), one row for each source that
+/// gives one (decision D24, Levels), the same on both databases: owning the personal diagram, being
+/// an owner or admin of its team, a direct grant (a guest's too), a grant to a user group the
+/// person is in, and one to a group Everyone, whose members are read from `team_members`. Being the
+/// instance admin, a public link and a team membership by itself give none. `$row_lock` ends each
+/// source's own query.
+macro_rules! diagram_levels_sql {
+    ($row_lock:literal) => {
+        concat!(
+            "SELECT level FROM (SELECT 'admin' AS level FROM diagrams \
+             WHERE diagrams.id = $1 AND diagrams.owner_user_id = $2",
+            $row_lock,
+            ") AS owned_diagram \
+             UNION ALL SELECT level FROM (SELECT 'admin' AS level FROM diagrams \
+             JOIN team_members ON team_members.team_id = diagrams.team_id \
+             WHERE diagrams.id = $1 AND team_members.user_id = $2 \
+             AND team_members.role IN ('owner', 'admin')",
+            $row_lock,
+            ") AS team_role \
+             UNION ALL SELECT level FROM (SELECT diagram_user_grants.level FROM diagram_user_grants \
+             WHERE diagram_user_grants.diagram_id = $1 AND diagram_user_grants.user_id = $2",
+            $row_lock,
+            ") AS user_grant \
+             UNION ALL SELECT level FROM (SELECT diagram_group_grants.level \
+             FROM diagram_group_grants \
+             JOIN user_group_members \
+             ON user_group_members.group_id = diagram_group_grants.group_id \
+             WHERE diagram_group_grants.diagram_id = $1 AND user_group_members.user_id = $2",
+            $row_lock,
+            ") AS group_grant \
+             UNION ALL SELECT level FROM (SELECT diagram_group_grants.level \
+             FROM diagram_group_grants \
+             JOIN user_groups ON user_groups.id = diagram_group_grants.group_id \
+             JOIN team_members ON team_members.team_id = user_groups.team_id \
+             WHERE diagram_group_grants.diagram_id = $1 AND user_groups.is_everyone \
+             AND team_members.user_id = $2",
+            $row_lock,
+            ") AS everyone_grant",
+        )
+    };
+}
+
 mod postgres;
 mod sqlite;
 
@@ -20,6 +62,8 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::config::Settings;
 use crate::error::AppError;
+use crate::features::access::level::AccessLevel;
+use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::{DiagramListEntry, DiagramRepository};
@@ -45,6 +89,8 @@ pub struct AppDatabase {
     pub users: Arc<dyn UserRepository>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
+    /// Where a person's level on a diagram is read.
+    pub access: Arc<dyn AccessRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored.
@@ -83,6 +129,7 @@ impl From<SqliteDatabase> for AppDatabase {
             setup: ports.clone(),
             users: ports.clone(),
             sessions: ports.clone(),
+            access: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -101,6 +148,7 @@ impl From<PostgresDatabase> for AppDatabase {
             setup: ports.clone(),
             users: ports.clone(),
             sessions: ports.clone(),
+            access: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -161,6 +209,17 @@ type DiagramListRow = (
     String,
     Option<String>,
 );
+
+/// The highest of the levels [`diagram_levels_sql`] answers, `None` without any.
+fn highest_level(levels: Vec<String>) -> Result<Option<AccessLevel>, AppError> {
+    let mut highest = None;
+    for level in levels {
+        let level = AccessLevel::parse(&level)
+            .ok_or_else(|| AppError::internal("a stored level is one of the four"))?;
+        highest = highest.max(Some(level));
+    }
+    Ok(highest)
+}
 
 /// A diagram's access from its `visibility` and `share_id` columns.
 fn diagram_access(visibility: &str, share_id: Option<String>) -> Result<DiagramAccess, AppError> {

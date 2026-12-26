@@ -8,6 +8,7 @@ use time::format_description::well_known::Rfc3339;
 
 use super::repository::DiagramListEntry;
 use crate::error::AppError;
+use crate::features::access::level::AccessLevel;
 use crate::features::sharing::dto::DiagramAccessBody;
 
 /// `POST /api/diagrams`'s 201 answer (SV-06.1).
@@ -43,6 +44,9 @@ pub struct DiagramBody {
     /// `visibility` and `share_id` (SH-01.1).
     #[serde(flatten)]
     pub access: DiagramAccessBody,
+    /// What the user asking may do with the diagram, as `access` (TM-03.3).
+    #[serde(rename = "access")]
+    pub level: AccessLevel,
     /// The document exactly as it was last saved.
     pub document: Box<RawValue>,
 }
@@ -74,6 +78,9 @@ pub struct DiagramListItemBody {
     /// `visibility` and `share_id` (SH-01.1).
     #[serde(flatten)]
     pub access: DiagramAccessBody,
+    /// What the user asking may do with the diagram, as `access` (TM-03.3).
+    #[serde(rename = "access")]
+    pub level: AccessLevel,
 }
 
 impl DiagramListItemBody {
@@ -91,6 +98,7 @@ impl DiagramListItemBody {
             thumbnail_revision: entry.thumbnail_revision,
             is_favorite: entry.is_favorite,
             access: entry.access.into(),
+            level: entry.level,
         })
     }
 }

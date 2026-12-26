@@ -502,6 +502,22 @@ pub fn numbered_placeholders(sql: &str) -> String {
     numbered
 }
 
+/// A transaction a test holds open (`TestDatabase::execute_uncommitted`).
+pub enum OpenTestTransaction {
+    Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
+    Postgres(sqlx::Transaction<'static, sqlx::Postgres>),
+}
+
+impl OpenTestTransaction {
+    pub async fn commit(self) {
+        match self {
+            OpenTestTransaction::Sqlite(transaction) => transaction.commit().await,
+            OpenTestTransaction::Postgres(transaction) => transaction.commit().await,
+        }
+        .expect("the transaction commits");
+    }
+}
+
 impl TestDatabase {
     /// Which database this is.
     pub fn kind(&self) -> TestDatabaseKind {
@@ -556,6 +572,42 @@ impl TestDatabase {
     /// Runs a statement with `?` placeholders bound to `values`; the number of rows it changed.
     pub async fn execute(&self, sql: &'static str, values: &[&str]) -> u64 {
         self.connections.execute(sql, values).await
+    }
+
+    /// Runs a statement as [`TestDatabase::execute`] does in a transaction that stays open, as the
+    /// one of a request that is not done yet.
+    pub async fn execute_uncommitted(
+        &self,
+        sql: &'static str,
+        values: &[&str],
+    ) -> OpenTestTransaction {
+        match &self.connections {
+            TestConnections::Sqlite(pool) => {
+                let mut transaction = pool.begin().await.expect("a transaction starts");
+                let mut query = sqlx::query(sql);
+                for value in values {
+                    query = query.bind(*value);
+                }
+                query
+                    .execute(&mut *transaction)
+                    .await
+                    .expect("the statement runs");
+                OpenTestTransaction::Sqlite(transaction)
+            }
+            TestConnections::Postgres(pool) => {
+                let mut transaction = pool.begin().await.expect("a transaction starts");
+                let numbered = numbered_placeholders(sql);
+                let mut query = sqlx::query(AssertSqlSafe(numbered));
+                for value in values {
+                    query = query.bind(*value);
+                }
+                query
+                    .execute(&mut *transaction)
+                    .await
+                    .expect("the statement runs");
+                OpenTestTransaction::Postgres(transaction)
+            }
+        }
     }
 
     /// Whether the database refuses a statement, by a constraint for example.

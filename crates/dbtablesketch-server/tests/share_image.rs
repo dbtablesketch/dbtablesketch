@@ -6,6 +6,8 @@ mod common;
 
 use axum::http::header::{ACCEPT_ENCODING, CACHE_CONTROL, CONTENT_TYPE, ETAG, SET_COOKIE};
 use axum::http::{Method, Request, StatusCode};
+use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::sharing::repository::{ShareImage, ShareImageOutcome};
 use dbtablesketch_server::features::sharing::routes::SHARE_IMAGE_BODY_LIMIT_BYTES;
 use serde_json::json;
@@ -199,16 +201,17 @@ async fn an_upload_that_reaches_the_storage_after_going_private_stores_nothing()
         content_hash: "hash".to_owned(),
     };
     let sharing = server.database.state().sharing;
-    for (diagram_id, expected_outcome) in [
-        (LIBRARY_ID, ShareImageOutcome::Private),
-        ("no-such-diagram", ShareImageOutcome::NotFound),
-    ] {
-        let outcome = sharing
-            .save_share_image(&owner_id, diagram_id, 1, share_image.clone())
-            .await
-            .expect("the storage answers");
-        assert_eq!(outcome, expected_outcome);
-    }
+    let owner_edits = LevelCheck::new(&owner_id, AccessLevel::Edit);
+    let outcome = sharing
+        .save_share_image(owner_edits, LIBRARY_ID, 1, share_image.clone())
+        .await
+        .expect("the storage answers");
+    assert_eq!(outcome, ShareImageOutcome::Private);
+    let refusal = sharing
+        .save_share_image(owner_edits, "no-such-diagram", 1, share_image)
+        .await
+        .expect_err("a missing diagram is refused");
+    assert!(matches!(refusal, AppError::NotFound { .. }), "{refusal:?}");
     assert_eq!(stored_image_count(&server).await, 0);
 }
 
