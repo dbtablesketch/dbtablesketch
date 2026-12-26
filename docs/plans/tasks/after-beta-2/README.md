@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
+- Done: part 1 has begun: `code-typing-speed.spec.ts` has a second, temporary test that prints what fills the tasks over 25 ms (usual, slowed, with a CPU profile and with a heap profile); its first run in CI is open.
 - Left: parts 1 to 3.
 - For part 1: start from this README and the part's Code section.
 - Decisions: D1 to D2.
