@@ -54,7 +54,7 @@
 
   import DashboardPage from "./dashboard-page.svelte";
   import { provideDashboardState, urlForView, viewFromUrl } from "./dashboard-state.svelte.ts";
-  import { addressOfPlace, placeOfAddress } from "./place-address.ts";
+  import { addressOfPlace, addressToCorrect, placeOfAddress } from "./place-address.ts";
   import PlaceSwitcher from "./place-switcher.svelte";
 
   let { serverStorage }: { serverStorage: ServerStorage } = $props();
@@ -111,19 +111,24 @@
       isPlaceEntered = namedPlace !== null;
     }
     // An address in the history without a place was Personal's: the place opened gets into it.
-    void openPlace(namedPlace ?? (type === "popstate" ? personalPlace : rememberedPlace()));
+    void openPlace(
+      namedPlace ?? (type === "popstate" ? personalPlace : rememberedPlace()),
+      address,
+    );
   });
 
   /** Shows the place, then says in the address which one it is: the asked one can be gone. */
-  async function openPlace(asked: AccountPlace) {
+  async function openPlace(asked: AccountPlace, askedAddress: URL) {
     openedPlaceCount += 1;
     const openedPlaceNumber = openedPlaceCount;
     await dashboard.openPlace(asked);
-    const address = currentAddress();
-    const placeAddress = addressOfPlace(dashboard.place, address);
-    if (openedPlaceNumber === openedPlaceCount && placeAddress.href !== address.href) {
+    if (openedPlaceNumber !== openedPlaceCount) {
+      return;
+    }
+    const corrected = addressToCorrect(askedAddress, currentAddress(), dashboard.place);
+    if (corrected !== null) {
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
-      await replaceState(placeAddress, page.state);
+      await replaceState(corrected, page.state);
     }
   }
 
