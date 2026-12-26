@@ -91,6 +91,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2026-12-27, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/teams-and-levels`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2026-12-27, adviser): the tables of `06-data-model.md` (Teams and access) are all made in this task's one migration, also those a later task fills (`folders`, `embed_tokens`). Reason: `03-feature-scope.md` says so, and one change of `diagrams` is safer than three.
 - D3 (2026-12-27, adviser): folders, guests, moving a diagram and the read-only editor are not built here. Reason: `people-and-guests` and `places-and-folders` have them.
+- D4 (2026-12-27, adviser): the rule against tests on the laptop is in `AGENTS.md` and `docs/plans/tasks/README.md` from this branch on. Reason: the owner's rule of 2026-12-27; every session reads those files.
 
 ## Handoff
 
@@ -106,6 +107,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 6: the list still has only Personal, where the level is always admin (set in both adapters' `list`); with teams it is worked out in the query.
 - For later tasks: `embed_tokens.session_id` refers to `sessions.token_hash`, the only key `sessions` has. The table checks of `invitations` allow every role and level; that a guest gets view or comment only, and that nobody is invited as an owner, is for the service.
 - Test helpers in `tests/common/test_database.rs`: `old_test_database(name, last_migration)` with `upgrade()`, `TestDatabase::refuses(sql)` and `TestDatabase::execute_uncommitted(sql, values)`, a statement in a transaction that stays open. A new test file that opens a database goes into `databaseTestFiles` in `scripts/ci/server-tests-on-both-databases.ts`.
-- Decisions: D1 to D3.
+- Decisions: D1 to D4.
 - Files: in `crates/dbtablesketch-server/`, `src/features/access/`, the repositories, services and handlers of `diagrams`, `versions` and `sharing`, `src/infrastructure/db/`, `tests/diagram_levels.rs`.
 - Open questions: none.
