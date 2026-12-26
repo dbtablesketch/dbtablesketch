@@ -1,0 +1,61 @@
+<script lang="ts">
+  // One team's page on a server, /settings/teams/<team id> (TM-02.6). The route makes it anew for
+  // another team.
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+
+  import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
+
+  import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
+  import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
+  import { messages } from "#lib/i18n/en.ts";
+  import { TeamsClient } from "#lib/server-api/teams-client.ts";
+
+  import { TeamSettingsState } from "./team-settings-state.svelte.ts";
+  import TeamSettings from "./team-settings.svelte";
+
+  let { teamId }: { teamId: string } = $props();
+
+  // svelte-ignore state_referenced_locally
+  const openedTeamId = teamId;
+  const labels = messages.teamSettings;
+  const teamsClient = new TeamsClient(messages.accountPages);
+  const session = useSettingsSession();
+
+  function openTeamList(words: string) {
+    toast.success(words);
+    void goto(resolve("/settings/teams"), { replaceState: true });
+  }
+
+  const teamState = new TeamSettingsState(
+    session.user?.id ?? "",
+    {
+      readTeam: () => teamsClient.readTeam(openedTeamId),
+      listMembers: () => teamsClient.listMembers(openedTeamId),
+      listInvitations: () => teamsClient.listInvitations(openedTeamId),
+      renameTeam: (name) => teamsClient.renameTeam(openedTeamId, name),
+      changeRole: (userId, role) => teamsClient.changeRole(openedTeamId, userId, role),
+      removeMember: (userId) => teamsClient.removeMember(openedTeamId, userId),
+      leaveTeam: () => teamsClient.leaveTeam(openedTeamId),
+      invite: (email, role) => teamsClient.invite(openedTeamId, email, role),
+      revokeInvitation: (invitationId) => teamsClient.revokeInvitation(openedTeamId, invitationId),
+      countDiagrams: () => teamsClient.countTeamDiagrams(openedTeamId),
+      deleteTeam: (confirmation) => teamsClient.deleteTeam(openedTeamId, confirmation),
+      onLeft: (team) => openTeamList(labels.left(team.name)),
+      onDeleted: (team) => openTeamList(labels.deleted(team.name)),
+      onSignedOut: () => void goToSignIn(),
+    },
+    { ...labels, unexpectedAnswer: messages.accountPages.unexpectedAnswer },
+  );
+  void teamState.load();
+
+  const pageName = $derived(
+    teamState.view.kind === "ready" ? teamState.view.team.name : labels.teams,
+  );
+</script>
+
+<svelte:head>
+  <title>{pageName} | {messages.settingsPages.title} | {messages.appName}</title>
+</svelte:head>
+
+<TeamSettings {teamState} teamListHref={resolve("/settings/teams")} />

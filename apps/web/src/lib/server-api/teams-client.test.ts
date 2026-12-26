@@ -1,4 +1,5 @@
-// The team endpoints' client on a fake `fetch`: the invitation page's requests (TM-01.3).
+// The team endpoints' client on a fake `fetch`: the invitation page's requests (TM-01.3) and those of
+// the team pages (TM-02.6).
 import { expect, test } from "vitest";
 
 import { TeamsClient } from "./teams-client.ts";
@@ -14,7 +15,7 @@ function clientAnswering(answer: () => Response) {
     sent.push({
       path: String(path),
       method: init?.method ?? "GET",
-      body: JSON.parse(String(init?.body)) as unknown,
+      body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown),
     });
     return answer();
   }) as typeof fetch;
@@ -70,4 +71,85 @@ test("TM-01.5 making the account sends no email, and joining sends the token in 
   expect(accept.sent).toEqual([
     { path: "/api/invitations/accept", method: "POST", body: { token } },
   ]);
+});
+
+test("TM-02.6 members and invitations are read below the team, in the app's own names", async () => {
+  const members = clientAnswering(() =>
+    Response.json([{ user_id: "bea", name: "Bea", email: "bea@example.com", role: "member" }]),
+  );
+  expect(await members.client.listMembers("shop/team")).toEqual([
+    { userId: "bea", name: "Bea", email: "bea@example.com", role: "member" },
+  ]);
+  expect(members.sent).toEqual([
+    { path: "/api/teams/shop%2Fteam/members", method: "GET", body: undefined },
+  ]);
+
+  const invitations = clientAnswering(() =>
+    Response.json([
+      {
+        id: "invitation",
+        email: "dan@example.com",
+        role: "admin",
+        inviter_name: "Ada",
+        expires_at: "2027-01-03T10:00:00Z",
+      },
+    ]),
+  );
+  expect(await invitations.client.listInvitations("shop")).toEqual([
+    {
+      id: "invitation",
+      email: "dan@example.com",
+      role: "admin",
+      inviterName: "Ada",
+      expiresAt: "2027-01-03T10:00:00Z",
+    },
+  ]);
+});
+
+test("TM-02.6 each change of a team is one request below it", async () => {
+  const { client, sent } = clientAnswering(() =>
+    Response.json({
+      user_id: "bea",
+      name: "Bea",
+      email: "bea@example.com",
+      role: "admin",
+      expires_at: "2027-01-03T10:00:00Z",
+      link: "https://example.com/invite#token",
+    }),
+  );
+  await client.createTeam("Shop");
+  await client.renameTeam("shop", "Store");
+  expect((await client.changeRole("shop", "bea", "admin")).userId).toBe("bea");
+  await client.removeMember("shop", "bea");
+  await client.leaveTeam("shop");
+  expect(await client.invite("shop", "bea@example.com", "admin")).toEqual({
+    email: "bea@example.com",
+    role: "admin",
+    expiresAt: "2027-01-03T10:00:00Z",
+    link: "https://example.com/invite#token",
+  });
+  await client.revokeInvitation("shop", "invitation");
+  await client.deleteTeam("shop", "Store");
+  expect(sent).toEqual([
+    { path: "/api/teams", method: "POST", body: { name: "Shop" } },
+    { path: "/api/teams/shop", method: "PATCH", body: { name: "Store" } },
+    { path: "/api/teams/shop/members/bea", method: "PATCH", body: { role: "admin" } },
+    { path: "/api/teams/shop/members/bea", method: "DELETE", body: undefined },
+    { path: "/api/teams/shop/members/me", method: "DELETE", body: undefined },
+    {
+      path: "/api/teams/shop/invitations",
+      method: "POST",
+      body: { email: "bea@example.com", role: "admin" },
+    },
+    { path: "/api/teams/shop/invitations/invitation", method: "DELETE", body: undefined },
+    { path: "/api/teams/shop", method: "DELETE", body: { confirmation: "Store" } },
+  ]);
+});
+
+test("TM-01.8 the team's diagrams are counted from its list, and another answer is not understood", async () => {
+  const { client, sent } = clientAnswering(() => Response.json([{}, {}, {}]));
+  expect(await client.countTeamDiagrams("shop")).toBe(3);
+  expect(sent[0]?.path).toBe("/api/diagrams?team_id=shop");
+  const broken = clientAnswering(() => Response.json({}));
+  await expect(broken.client.countTeamDiagrams("shop")).rejects.toThrow("Not understood.");
 });

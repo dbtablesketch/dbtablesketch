@@ -1,9 +1,10 @@
 <script lang="ts">
   // Confirms deleting the signed-in account on /settings/account (AC-02.1): it says how many
   // diagrams go with it (the length of `GET /api/diagrams`, decision D3 of the delete-account
-  // plan), asks for the password and the email typed out, and keeps Delete disabled until the
+  // plan) and which teams (TM-01.9), asks for the password and the email typed out, and keeps Delete disabled until the
   // typed email matches after trimming and without case, as the server compares it (D5). A wrong
   // password shows under its input; any other refusal above the form. Cancel clears the inputs.
+  // While a team with other members would have no owner, it names the team and cannot delete.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
 
@@ -12,9 +13,11 @@
 
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import { readTeamsOfAccount, type TeamsOfAccount } from "#lib/features/teams/teams-of-account.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient } from "#lib/server-api/account-client.ts";
   import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+  import { TeamsClient } from "#lib/server-api/teams-client.ts";
 
   type Props = {
     isOpen: boolean;
@@ -30,10 +33,14 @@
   const labels = messages.settingsPages;
   const accountLabels = messages.accountPages;
   const accountClient = new AccountClient(accountLabels);
+  const teamsClient = new TeamsClient(accountLabels);
+  const noTeams: TeamsOfAccount = { deletedTeamNames: [], ownerlessTeamNames: [] };
 
   /** How many diagrams go with the account; null while counting or when the count failed. */
   let diagramCount = $state<number | null>(null);
   let isCountingDiagrams = $state(false);
+  /** The teams the deletion is about; none when they could not be read, and the server decides. */
+  let teamsOfAccount = $state.raw<TeamsOfAccount>(noTeams);
   let password = $state("");
   let confirmation = $state("");
   let isDeleting = $state(false);
@@ -46,7 +53,11 @@
       lowercaseAscii(confirmation.trim()) === lowercaseAscii(email.trim()),
   );
   const canDelete = $derived(
-    isConfirmationMatching && password !== "" && !isCountingDiagrams && !isDeleting,
+    isConfirmationMatching &&
+      password !== "" &&
+      !isCountingDiagrams &&
+      !isDeleting &&
+      teamsOfAccount.ownerlessTeamNames.length === 0,
   );
   const warning = $derived(
     diagramCount === null
@@ -54,10 +65,10 @@
       : labels.deleteAccountWarning(diagramCount),
   );
 
-  // Counts the diagrams each time the dialog opens, so the number is never stale.
+  // Reads what goes with the account each time the dialog opens, so it is never stale.
   $effect(() => {
     if (isOpen) {
-      void countDiagrams();
+      void readWhatGoes();
     }
   });
 
@@ -66,17 +77,14 @@
     return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
   }
 
-  async function countDiagrams() {
+  async function readWhatGoes() {
     isCountingDiagrams = true;
-    diagramCount = null;
-    try {
-      diagramCount = await accountClient.countDiagrams();
-    } catch {
-      // The warning then speaks of every diagram without a number.
-      diagramCount = null;
-    } finally {
-      isCountingDiagrams = false;
-    }
+    // Without a count the warning speaks of every diagram.
+    [diagramCount, teamsOfAccount] = await Promise.all([
+      accountClient.countDiagrams().catch(() => null),
+      readTeamsOfAccount(teamsClient).catch(() => noTeams),
+    ]);
+    isCountingDiagrams = false;
   }
 
   function clearForm() {
@@ -109,6 +117,10 @@
     } catch (error) {
       isDeleting = false;
       showRefusal(error);
+      if (error instanceof AuthRequestError && error.code === "last_owner") {
+        // A team got other members meanwhile: its name shows now.
+        await readWhatGoes();
+      }
       if (passwordError !== null) {
         await tick();
         passwordInput?.focus();
@@ -151,7 +163,16 @@
           {isCountingDiagrams ? labels.countingDiagrams : warning}
         </Dialog.Description>
       </Dialog.Header>
-      {#if problem}
+      {#if teamsOfAccount.deletedTeamNames.length > 0}
+        <p class="text-sm break-words" data-testid="teams-deleted-with-account">
+          {labels.teamsDeletedWithAccount(teamsOfAccount.deletedTeamNames.join(", "))}
+        </p>
+      {/if}
+      {#if teamsOfAccount.ownerlessTeamNames.length > 0}
+        <FormProblem
+          lines={[labels.teamsNeedingOwner(teamsOfAccount.ownerlessTeamNames.join(", "))]}
+        />
+      {:else if problem}
         <FormProblem lines={problem} />
       {/if}
       <AccountFormField
