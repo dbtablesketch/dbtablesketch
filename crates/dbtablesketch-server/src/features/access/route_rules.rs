@@ -3,14 +3,10 @@
 //! [`DiagramRouter`], so a route without a row stops the server and every test before the first
 //! request. `tests/diagram_route_levels.rs` sends each row's request with every level.
 
-use axum::Router;
-use axum::extract::DefaultBodyLimit;
-use axum::handler::Handler;
 use axum::http::Method;
-use axum::routing::{MethodFilter, MethodRouter, on};
 
 use super::level::AccessLevel;
-use crate::state::AppState;
+use super::ruled_router::{RuledRoute, RuledRouter};
 
 /// The path of one diagram, under `/api`, which every path of the table is below.
 pub const DIAGRAM_PATH: &str = "/diagrams/{diagram_id}";
@@ -41,16 +37,8 @@ impl RightsRow {
     }
 }
 
-/// One line of the table: a request and the row that decides it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RouteRule {
-    /// The request's method. `GET` stands for `HEAD` too.
-    pub method: Method,
-    /// The path below [`DIAGRAM_PATH`], empty for the diagram itself.
-    pub path: &'static str,
-    /// Who may send it.
-    pub row: RightsRow,
-}
+/// One line of the table, its path below [`DIAGRAM_PATH`].
+pub type RouteRule = RuledRoute<RightsRow>;
 
 const fn rule(method: Method, path: &'static str, row: RightsRow) -> RouteRule {
     RouteRule { method, path, row }
@@ -80,90 +68,26 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(Method::PUT, "/share-image", RightsRow::Change),
 ];
 
-/// Builds a feature's routes below one diagram, each only when the table has a line for it. It
-/// takes one method and its handler at a time, so no method goes in unseen.
-pub struct DiagramRouter {
-    rules: &'static [RouteRule],
-    router: Router<AppState>,
-}
+/// Builds a feature's routes below one diagram, each only when the table has a line for it.
+pub type DiagramRouter = RuledRouter<RightsRow>;
 
 impl DiagramRouter {
     /// A router without routes that takes those of `rules`, which is [`ROUTE_RULES`] outside tests.
     pub fn from_rules(rules: &'static [RouteRule]) -> Self {
-        Self {
+        Self::below(
+            DIAGRAM_PATH,
+            "ROUTE_RULES (features/access/route_rules.rs)",
             rules,
-            router: Router::new(),
-        }
+        )
     }
-
-    /// Adds the route at `path` below the diagram.
-    ///
-    /// # Panics
-    ///
-    /// When the table has no line for it, as axum's own router does on a route it cannot take.
-    pub fn route<HandlerArguments, RouteHandler>(
-        self,
-        method: Method,
-        path: &str,
-        handler: RouteHandler,
-    ) -> Self
-    where
-        RouteHandler: Handler<HandlerArguments, AppState>,
-        HandlerArguments: 'static,
-    {
-        let method_router = on(method_filter(&method), handler);
-        self.add(&method, path, method_router)
-    }
-
-    /// As [`DiagramRouter::route`], for a request whose body has a limit of its own.
-    pub fn route_with_body_limit<HandlerArguments, RouteHandler>(
-        self,
-        method: Method,
-        path: &str,
-        body_limit_bytes: usize,
-        handler: RouteHandler,
-    ) -> Self
-    where
-        RouteHandler: Handler<HandlerArguments, AppState>,
-        HandlerArguments: 'static,
-    {
-        let method_router =
-            on(method_filter(&method), handler).layer(DefaultBodyLimit::max(body_limit_bytes));
-        self.add(&method, path, method_router)
-    }
-
-    fn add(self, method: &Method, path: &str, method_router: MethodRouter<AppState>) -> Self {
-        let has_row = self
-            .rules
-            .iter()
-            .any(|rule| rule.method == *method && rule.path == path);
-        assert!(
-            has_row,
-            "{method} {DIAGRAM_PATH}{path} has no row in ROUTE_RULES (features/access/route_rules.rs)"
-        );
-        Self {
-            rules: self.rules,
-            router: self
-                .router
-                .route(&format!("{DIAGRAM_PATH}{path}"), method_router),
-        }
-    }
-
-    /// The routes, to merge with the feature's others.
-    pub fn into_router(self) -> Router<AppState> {
-        self.router
-    }
-}
-
-fn method_filter(method: &Method) -> MethodFilter {
-    MethodFilter::try_from(method.clone()).expect("the table has only methods axum routes")
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     use super::*;
+    use crate::features::access::ruled_router::source_files_with;
 
     async fn answer_nothing() {}
 
@@ -201,37 +125,16 @@ mod tests {
     // AC: TM-03.1
     #[test]
     fn tm_03_1_no_other_file_writes_a_route_below_a_diagram() {
-        let source_folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         // In two pieces, so this line is not one of those it looks for.
         let route_text = ["\"/diagrams", "/{"].concat();
-        let files_with_a_route: Vec<PathBuf> = rust_files_below(&source_folder)
-            .into_iter()
-            .filter(|file| {
-                std::fs::read_to_string(file)
-                    .expect("a source file is readable")
-                    .contains(&route_text)
-            })
-            .collect();
         assert_eq!(
-            files_with_a_route,
-            [source_folder
+            source_files_with(&route_text),
+            [Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src")
                 .join("features")
                 .join("access")
                 .join("route_rules.rs")],
             "routes below a diagram are added with DiagramRouter"
         );
-    }
-
-    fn rust_files_below(folder: &Path) -> Vec<PathBuf> {
-        let mut rust_files = Vec::new();
-        for entry in std::fs::read_dir(folder).expect("a source folder is readable") {
-            let path = entry.expect("a folder entry is readable").path();
-            if path.is_dir() {
-                rust_files.extend(rust_files_below(&path));
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                rust_files.push(path);
-            }
-        }
-        rust_files
     }
 }

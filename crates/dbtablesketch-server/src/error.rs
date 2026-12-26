@@ -15,7 +15,7 @@
 //!   (SV-04.2).
 //! - `forbidden` (403): the signed-in user may not do this, such as a user who is not the
 //!   instance admin changing the instance settings (SV-05.2), or a level on the diagram that is too
-//!   low (TM-03.1).
+//!   low (TM-03.1), or a role in the team (TM-02.1).
 //! - `cross_origin` (403): an unsafe API request (`POST`, `PUT`, `PATCH`, `DELETE`) came from
 //!   another site (SV-04.13).
 //! - `sign_up_closed` (403): sign-up while the instance admin has it off (SV-05.6).
@@ -42,6 +42,9 @@
 //!   (SH-01.1).
 //! - `diagram_private` (409): a new link or a share image for a diagram that is private, so has
 //!   neither (SH-02.4, SH-04.2).
+//! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3).
+//! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
+//!   (TM-02.4).
 //! - `body_too_large` (413): the body is larger than the endpoint takes.
 //! - `diagram_too_large` (413): a diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`
 //!   (SV-05.8).
@@ -187,6 +190,12 @@ pub enum AppError {
     /// SH-04.2).
     #[error("diagram private")]
     DiagramPrivate,
+    /// A role in a team that is none of the three: 422, code `invalid_role` (TM-02.3).
+    #[error("invalid role")]
+    InvalidRole,
+    /// A change that would leave a team without an owner: 409, code `last_owner` (TM-02.4).
+    #[error("last owner")]
+    LastOwner,
     /// The body is larger than the endpoint takes: 413, code `body_too_large`.
     #[error("body too large")]
     BodyTooLarge,
@@ -271,6 +280,8 @@ impl AppError {
             Self::InvalidVersion(_) => "invalid_version",
             Self::InvalidVisibility => "invalid_visibility",
             Self::DiagramPrivate => "diagram_private",
+            Self::InvalidRole => "invalid_role",
+            Self::LastOwner => "last_owner",
             Self::BodyTooLarge => "body_too_large",
             Self::DiagramTooLarge => "diagram_too_large",
             Self::UnsupportedMediaType { .. } => "unsupported_media_type",
@@ -296,6 +307,7 @@ impl AppError {
             | Self::FormatTooNew
             | Self::InvalidVersion(_)
             | Self::InvalidVisibility
+            | Self::InvalidRole
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. }
@@ -307,6 +319,7 @@ impl AppError {
             | Self::EmailTaken
             | Self::AlreadySetUp
             | Self::LastAdmin
+            | Self::LastOwner
             | Self::DiagramExists
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
@@ -350,6 +363,8 @@ impl AppError {
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::InvalidVisibility => "A diagram is either private or public.",
             Self::DiagramPrivate => "Make the diagram public to share it.",
+            Self::InvalidRole => "A role in a team is owner, admin or member.",
+            Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
             Self::BodyTooLarge => "The request body is too large.",
             Self::DiagramTooLarge => "This diagram is larger than this server takes.",
             Self::UnsupportedMediaType { message } => message,

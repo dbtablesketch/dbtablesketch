@@ -1,5 +1,7 @@
 //! The SQLite app database: the file, its connections, the migrations and the ports it implements.
 
+mod teams;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 

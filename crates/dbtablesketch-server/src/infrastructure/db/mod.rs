@@ -45,6 +45,7 @@ macro_rules! diagram_levels_sql {
 
 mod postgres;
 mod sqlite;
+mod team_sql;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -74,6 +75,7 @@ use crate::features::sharing::repository::{
 };
 use crate::features::sharing::share_id::ShareId;
 use crate::features::snapshots::repository::SnapshotRepository;
+use crate::features::teams::repository::TeamRepository;
 use crate::features::versions::repository::{StoredVersion, VersionListEntry, VersionRepository};
 
 /// The open app database as the rest of the server sees it: its ports, whichever database is
@@ -91,6 +93,8 @@ pub struct AppDatabase {
     pub sessions: Arc<dyn SessionRepository>,
     /// Where a person's level on a diagram is read.
     pub access: Arc<dyn AccessRepository>,
+    /// Where teams and their members are stored.
+    pub teams: Arc<dyn TeamRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored.
@@ -130,6 +134,7 @@ impl From<SqliteDatabase> for AppDatabase {
             users: ports.clone(),
             sessions: ports.clone(),
             access: ports.clone(),
+            teams: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -149,6 +154,7 @@ impl From<PostgresDatabase> for AppDatabase {
             users: ports.clone(),
             sessions: ports.clone(),
             access: ports.clone(),
+            teams: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),

@@ -18,6 +18,7 @@ use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::sharing::repository::SharingRepository;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::snapshots::snapshot_limit::SnapshotLimiter;
+use crate::features::teams::repository::TeamRepository;
 use crate::features::update_check::build::{InstallMethod, RunningBuild, running_build};
 use crate::features::update_check::service::UpdateCheckState;
 use crate::features::update_check::source::{ReleaseSource, user_agent};
@@ -47,6 +48,8 @@ pub struct AppState {
     pub sessions: Arc<dyn SessionRepository>,
     /// Where a person's level on a diagram is read (TM-03).
     pub access: Arc<dyn AccessRepository>,
+    /// Where teams and their members are stored (TM-01, TM-02).
+    pub teams: Arc<dyn TeamRepository>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored (VH-01).
@@ -107,6 +110,7 @@ impl AppState {
             clock: Arc::new(SystemClock),
             sessions: database.sessions,
             access: database.access,
+            teams: database.teams,
             diagrams: database.diagrams,
             versions: database.versions,
             sharing: database.sharing,

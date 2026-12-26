@@ -58,6 +58,8 @@ export const databaseTestFiles = [
   "sign_in_limit",
   "sign_up",
   "snapshots",
+  "team_roles",
+  "team_route_roles",
   "teams_migration",
   "update_check_api",
   "update_check_daily",

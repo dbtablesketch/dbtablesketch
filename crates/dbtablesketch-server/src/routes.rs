@@ -30,6 +30,7 @@ use crate::features::sharing::routes::{
 use crate::features::snapshots::routes::{
     SNAPSHOT_API_PATH_PREFIX, SNAPSHOT_ID_PATH_PREFIXES, SNAPSHOT_PAGE_PATH_PREFIX, snapshot_routes,
 };
+use crate::features::teams::routes::team_routes;
 use crate::features::update_check::routes::update_check_routes;
 use crate::features::versions::routes::version_routes;
 use crate::state::AppState;
@@ -119,6 +120,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(diagram_routes(state.max_diagram_bytes))
         .merge(version_routes())
         .merge(sharing_routes())
+        .merge(team_routes())
         .merge(snapshot_routes(state.max_diagram_bytes))
         .merge(instance_routes())
         .merge(playground_routes())

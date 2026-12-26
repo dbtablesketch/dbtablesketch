@@ -4,6 +4,7 @@
 
 mod running_server;
 pub mod sharing_server;
+pub mod team_server;
 mod test_database;
 
 #[allow(unused_imports)]
@@ -49,6 +50,10 @@ use dbtablesketch_server::features::snapshots::repository::{
 };
 use dbtablesketch_server::features::snapshots::snapshot_id::SnapshotId;
 use dbtablesketch_server::features::snapshots::snapshot_limit::SnapshotLimiter;
+use dbtablesketch_server::features::teams::repository::{
+    NewTeam, Team, TeamMember, TeamRepository,
+};
+use dbtablesketch_server::features::teams::role::{RoleCheck, TeamRole, team_not_found};
 use dbtablesketch_server::features::update_check::build::{
     BuildChannel, InstallMethod, RunningBuild,
 };
@@ -545,6 +550,60 @@ impl AccessRepository for NoAccessRepository {
     }
 }
 
+/// A team store that keeps nothing, for the router tests over fakes: every team is missing.
+pub struct NoTeamRepository;
+
+#[async_trait]
+impl TeamRepository for NoTeamRepository {
+    async fn create(&self, _new_team: NewTeam) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn list(&self, _user_id: &str) -> Result<Vec<Team>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn find(&self, _user_id: &str, _team_id: &str) -> Result<Option<Team>, AppError> {
+        Ok(None)
+    }
+
+    async fn rename(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _name: &str,
+    ) -> Result<TeamRole, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn list_members(&self, _team_id: &str) -> Result<Vec<TeamMember>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn change_role(
+        &self,
+        _user_id: &str,
+        _team_id: &str,
+        _member_user_id: &str,
+        _new_role: TeamRole,
+    ) -> Result<TeamMember, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn remove_member(
+        &self,
+        _user_id: &str,
+        _team_id: &str,
+        _member_user_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn leave(&self, _user_id: &str, _team_id: &str) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+}
+
 /// A diagram store that keeps nothing, for the router tests over fakes: creating answers
 /// `Created` and every diagram, thumbnail and favorite is missing.
 pub struct NoDiagramRepository;
@@ -712,6 +771,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),
         access: Arc::new(NoAccessRepository),
+        teams: Arc::new(NoTeamRepository),
         diagrams: Arc::new(NoDiagramRepository),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),

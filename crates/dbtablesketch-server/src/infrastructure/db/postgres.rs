@@ -1,6 +1,8 @@
 //! The PostgreSQL app database: its connections, its migrations and the ports it implements, with
 //! the SQLite adapter's behavior value for value (decision D3 of the server-postgres plan).
 
+mod teams;
+
 use std::str::FromStr;
 use std::time::Duration;
 
