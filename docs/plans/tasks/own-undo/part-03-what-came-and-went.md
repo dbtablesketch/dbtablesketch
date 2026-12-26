@@ -15,6 +15,12 @@ Undoing an added object never takes another person's work with it, and undoing a
 
 - `operations/delete_objects.rs` also takes relationships, index parts, sample data, group memberships and enum uses; all are changes of the same step.
 - Two tables with one name are allowed in the model and listed in Issues.
+- Do not wait for CI at the end of this part (README, Rules); step 4 of this file is older than that rule.
+- Read the job `rust (ubuntu-latest)` of the handover commit first: it is the first run that has the tests of parts 1 and 2, the numbers of "Undo speed of the native core (RT-05.7)" and the step "Protocol types match their Rust source (CR-03.13)" on the three type files written by hand. Fix what failed in a commit of its own, and write the numbers into Handoff.
+- Measure speed only in CI, never on the laptop (owner, 2026-12-27; no tests and no timing runs there).
+- `core.wasm` has 1,206 bytes left (462,794 of 464,000, D6). Make new code small first; when it still needs more, raise `coreGzipBytes` with the numbers in Decisions.
+- What `changes.revert` is given comes from a browser: an object in it that breaks a rule, or a list that does not fit, has to end in a failure with the document as it was, never in a panic.
+- Begin with the check runs of the branch's newest commit (the handover after `e061bfed`; its push cancels the run of the one before).
 
 ## Code
 
