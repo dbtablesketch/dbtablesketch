@@ -26,6 +26,8 @@ const palette = (page: Page): Locator => page.getByRole("dialog", { name: "Comma
 
 /** Opens the command palette with Ctrl/Cmd+K and types a search. */
 export async function searchInPalette(page: Page, search: string): Promise<void> {
+  // One that is still closing would take the shortcut.
+  await expect(palette(page)).toBeHidden();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(palette(page).getByRole("combobox")).toBeFocused();
   await palette(page).getByRole("combobox").fill(search);

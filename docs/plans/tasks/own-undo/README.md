@@ -112,6 +112,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
   history and conformance test on the new recorder. CI on part 1's commit runs them; part 2 begins
   with its check runs and fixes what failed.
 - Checked by the adviser on part 1 (2026-12-27): read from its commits; none of its tests had run yet, CI on its commit was still open.
+- CI on part 1's last commit (`effe12e9`): e2e (app 6/6) failed in NV-08.2 and was flaky in NV-08.3
+  (`switch-diagram.spec.ts`), both races of the test with the command palette, not of undo. Part 2
+  made the tests wait for the palette.
 - Left: parts 2 to 5.
 - For part 2: a changed object has all its own fields in `before` and `after`, also those the step
   did not change. Compare the two to find the step's fields, then compare `after` with the document.

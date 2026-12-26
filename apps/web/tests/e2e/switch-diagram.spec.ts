@@ -186,6 +186,7 @@ test.describe("on the static build", () => {
     await expectOpenDiagram(page, savedShopId, "Online shop");
     await makeUnsavedChange(page);
     await searchInPalette(page, "inventory");
+    await expect(paletteGroup(page, "Diagrams")).toBeVisible();
     await page.keyboard.press("Enter");
     await leaveQuestion(page).getByRole("button", { name: "Don't save" }).click();
     await expectOpenDiagram(page, inventory.id, "Inventory");
