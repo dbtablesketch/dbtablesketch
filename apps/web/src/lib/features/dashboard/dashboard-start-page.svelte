@@ -2,21 +2,26 @@
   // The start page on a server (DM-01): the signed-in user's dashboard, with the launchpad for a
   // new diagram (DM-07) and for a file dropped on the page (DM-07.5). It never asks where new
   // diagrams are saved: the server is the only place (D2 of the server-saving plan). All diagrams
-  // or Favorites comes from the URL (DM-10.3).
+  // or Favorites comes from the URL (DM-10.3), and so does the place, Personal, a team or Shared with
+  // me; `/` alone opens the place used last (DM-06.1).
   import UserCogIcon from "@lucide/svelte/icons/user-cog";
   import type { Dialect } from "@dbtablesketch/core-protocol";
 
-  import { afterNavigate, goto } from "$app/navigation";
+  import { onDestroy } from "svelte";
+
+  import { afterNavigate, goto, replaceState } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { listPlaceOfDiagram } from "#lib/features/diagrams/account-places.ts";
   import {
     createServerDiagram,
     createServerDiagramFromFile,
   } from "#lib/features/diagrams/create-new-diagram.ts";
+  import { lastDiagramId } from "#lib/features/diagrams/last-diagram.ts";
   import LaunchpadDialog, {
     type DiagramStart,
     type LaunchpadChoice,
@@ -29,14 +34,28 @@
   import { followStartPageArrival } from "#lib/features/diagrams/start-page-arrival.svelte.ts";
   import StartPageFrame from "#lib/features/diagrams/start-page-frame.svelte";
   import { startShortSession } from "#lib/features/diagrams/start-short-session.ts";
+  import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
+  import NewTeamDialog from "#lib/features/teams/new-team-dialog.svelte";
+  import { TeamListState } from "#lib/features/teams/team-list-state.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { TeamsClient, type Team } from "#lib/server-api/teams-client.ts";
+  import {
+    personalPlace,
+    placeOfTeam,
+    rememberedPlace,
+    rememberPlace,
+    type AccountPlace,
+    type AccountPlaceChoices,
+  } from "#lib/storage/account-place.ts";
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
   import { isImportedFileName } from "#lib/storage/imported-files.ts";
   import type { ServerStorage } from "#lib/storage/server-storage.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
   import DashboardPage from "./dashboard-page.svelte";
-  import { provideDashboardState, viewFromUrl } from "./dashboard-state.svelte.ts";
+  import { provideDashboardState, urlForView, viewFromUrl } from "./dashboard-state.svelte.ts";
+  import { addressOfPlace, placeOfAddress } from "./place-address.ts";
+  import PlaceSwitcher from "./place-switcher.svelte";
 
   let { serverStorage }: { serverStorage: ServerStorage } = $props();
 
@@ -54,9 +73,81 @@
     file: null,
   });
 
-  // DM-10.3: the view comes from the URL, so a reload, Back and Forward keep it. Registered before
-  // the arrival's own, so the view is chosen first.
-  afterNavigate(() => dashboard.chooseView(viewFromUrl(page.url)));
+  const teamsClient = new TeamsClient(messages.accountPages);
+  const teamList = new TeamListState(
+    {
+      listTeams: () => teamsClient.listTeams(),
+      createTeam: (name) => teamsClient.createTeam(name),
+      onCreated: openNewTeam,
+      onSignedOut: () => void goToSignIn(),
+    },
+    messages.accountPages.unexpectedAnswer,
+  );
+  void teamList.load();
+  const teams = $derived(teamList.view.kind === "ready" ? teamList.view.teams : []);
+  /** The place shown is chosen first where a new diagram is made (DM-06.3). */
+  const accountPlaces: AccountPlaceChoices = $derived({
+    teams,
+    firstTeamId: dashboard.place.kind === "team" ? dashboard.place.teamId : null,
+  });
+  let isNewTeamOpen = $state(false);
+
+  /** Whether the app was entered at an address that names a place, which then stays (DM-06.1). */
+  let isPlaceEntered = false;
+  /** Counts the places opened, so only the newest one goes into the address. */
+  let openedPlaceCount = 0;
+  onDestroy(() => (openedPlaceCount += 1));
+
+  /** This page's address; `page.url` misses what `replaceState` changed in it. */
+  const currentAddress = () => new URL(window.location.href);
+
+  // DM-10.3 and DM-06.1: the view and the place come from the URL, so a reload, Back and Forward keep
+  // them. Registered before the arrival's own, so both are chosen first.
+  afterNavigate(({ type }) => {
+    const address = currentAddress();
+    dashboard.chooseView(viewFromUrl(address));
+    const namedPlace = placeOfAddress(address);
+    if (type === "enter") {
+      isPlaceEntered = namedPlace !== null;
+    }
+    // An address in the history without a place was Personal's: the place opened gets into it.
+    void openPlace(namedPlace ?? (type === "popstate" ? personalPlace : rememberedPlace()));
+  });
+
+  /** Shows the place, then says in the address which one it is: the asked one can be gone. */
+  async function openPlace(asked: AccountPlace) {
+    openedPlaceCount += 1;
+    const openedPlaceNumber = openedPlaceCount;
+    await dashboard.openPlace(asked);
+    const address = currentAddress();
+    const placeAddress = addressOfPlace(dashboard.place, address);
+    if (openedPlaceNumber === openedPlaceCount && placeAddress.href !== address.href) {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
+      await replaceState(placeAddress, page.state);
+    }
+  }
+
+  /** The switcher's choice, with all its diagrams. */
+  function choosePlace(chosen: AccountPlace) {
+    // Personal's address is the one that opens the place used last.
+    rememberPlace(chosen);
+    const placeAddress = addressOfPlace(chosen, currentAddress());
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
+    void goto(urlForView("all", placeAddress), { reset: false });
+  }
+
+  function openNewTeam(team: Team) {
+    teamList.add(team);
+    isNewTeamOpen = false;
+    choosePlace(placeOfTeam(team.id));
+  }
+
+  function askForPlaces() {
+    void dashboard.askForShared();
+    if (teamList.view.kind === "failed") {
+      void teamList.load();
+    }
+  }
 
   const arrival = followStartPageArrival({
     place,
@@ -64,15 +155,25 @@
     pendingImports,
     openNewDiagramDialog: openLaunchpad,
     startDiagram: startDiagramFromDriverLink,
-    isReopenLastDiagramOn: () => savingPreferences.isReopenLastDiagramOn,
+    isReopenLastDiagramOn: () => savingPreferences.isReopenLastDiagramOn && !isPlaceEntered,
     // The dashboard's one request (DM-01.1).
     listedDiagramIds: async () => {
       await dashboard.loadOnce();
-      return dashboard.diagrams.map((diagram) => diagram.id);
+      const listedIds = dashboard.diagrams.map((diagram) => diagram.id);
+      const lastId = lastDiagramId(place);
+      if (lastId === null || listedIds.includes(lastId)) {
+        return listedIds;
+      }
+      // The diagram open last can be in another place than the one shown.
+      const otherDiagrams = await listPlaceOfDiagram(serverStorage, lastId).catch(() => []);
+      return [...listedIds, ...otherDiagrams.map((diagram) => diagram.id)];
     },
   });
 
-  /** A driver link creates the diagram on the server with the default name. */
+  /**
+   * A driver link creates the diagram on the server with the default name, in Personal: nothing goes
+   * into a team without the question where.
+   */
   async function startDiagramFromDriverLink(dialect: Dialect) {
     try {
       const diagramId = await createServerDiagram({
@@ -99,15 +200,16 @@
    */
   async function createOnServer(choice: LaunchpadChoice): Promise<string | null> {
     let diagramId: string;
+    const storage = serverStorage.creatingIn(choice.teamId);
     try {
       diagramId =
         choice.start === "open_file" && choice.file
-          ? await createServerDiagramFromFile({ file: choice.file, storage: serverStorage })
+          ? await createServerDiagramFromFile({ file: choice.file, storage })
           : await createServerDiagram({
               diagramName: choice.diagramName,
               dialect: choice.dialect,
               startSession: startShortSession,
-              storage: serverStorage,
+              storage,
               now: currentTimeIso,
             });
     } catch (error) {
@@ -167,8 +269,19 @@
       <UserCogIcon aria-hidden="true" />{messages.settingsPages.open}
     </Button>
   {/snippet}
+  <div class="mb-4">
+    <PlaceSwitcher
+      place={dashboard.place}
+      {teams}
+      hasShared={dashboard.hasShared}
+      onChoose={choosePlace}
+      onNewTeam={() => (isNewTeamOpen = true)}
+      onOpen={askForPlaces}
+    />
+  </div>
   <DashboardPage
     storage={serverStorage}
+    {accountPlaces}
     startSession={startShortSession}
     onNewDiagram={openLaunchpad}
     onImport={openLaunchpadForImport}
@@ -182,4 +295,7 @@
   onCreate={createOnServer}
   initialStart={launchpadStart.start}
   initialFile={launchpadStart.file}
+  {accountPlaces}
 />
+
+<NewTeamDialog listState={teamList} bind:isOpen={isNewTeamOpen} />

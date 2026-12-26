@@ -15,6 +15,9 @@ export const saveToAccountMessages = {
     `Your account gets the diagram as it is now. Its ${
       versionCount === 1 ? "version stays" : `${versionCount} versions stay`
     } in this browser, with the copy last saved here.`,
+  whereTitle: "Where should it go?",
+  whereDescription:
+    "The people of a team can get access to its diagrams. Personal ones are yours alone.",
   cancel: "Cancel",
   save: "Save to account",
 };

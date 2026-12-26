@@ -12,6 +12,8 @@
     start: DiagramStart;
     /** Open a file's `.dbts.json` file, or the file dropped for Import; null otherwise. */
     file: OpenedFile | null;
+    /** The team the diagram goes into; null for Personal (DM-06.3). */
+    teamId: string | null;
   };
 </script>
 
@@ -26,10 +28,12 @@
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
   import { messages } from "#lib/i18n/en.ts";
+  import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { describeDiagramFile } from "#lib/storage/diagram-summary.ts";
   import { isOpenableFileName, openedFileFromFile } from "#lib/storage/file-storage.ts";
   import { isImportedFileName } from "#lib/storage/imported-files.ts";
 
+  import AccountPlaceField from "./account-place-field.svelte";
   import { newDiagramDialects } from "./create-new-diagram.ts";
 
   type Props = {
@@ -41,13 +45,22 @@
     initialStart?: DiagramStart;
     /** A dropped file for `initialStart`: a `.dbts.json` to open, or one Import reads. */
     initialFile?: OpenedFile | null;
+    /** Where the diagram can go; asked only of a person in a team (DM-06.3). */
+    accountPlaces?: AccountPlaceChoices;
   };
 
   /** What a chosen `.dbts.json` file holds, or why it cannot be created. */
   type FileDetails =
     { ok: true; diagramName: string; dialect: Dialect } | { ok: false; message: string };
 
-  let { isOpen, onClose, onCreate, initialStart = "empty", initialFile = null }: Props = $props();
+  let {
+    isOpen,
+    onClose,
+    onCreate,
+    initialStart = "empty",
+    initialFile = null,
+    accountPlaces,
+  }: Props = $props();
   const labels = messages.newDiagramDialog;
   const launchpadLabels = messages.launchpad;
   const diagramStarts: readonly DiagramStart[] = ["empty", "import_sql", "open_file"];
@@ -58,6 +71,10 @@
     // Reading isOpen resets the choice to the default each time the dialog opens.
     void isOpen;
     return newDiagramDialects[0];
+  });
+  let teamId = $derived.by<string | null>(() => {
+    void isOpen;
+    return accountPlaces?.firstTeamId ?? null;
   });
   let start = $derived.by<DiagramStart>(() => {
     void isOpen;
@@ -118,9 +135,11 @@
         dialect: fileDetails.dialect,
         start,
         file: diagramFile,
+        teamId,
       };
     }
-    return { diagramName, dialect, start, file: start === "import_sql" ? importedFile : null };
+    const file = start === "import_sql" ? importedFile : null;
+    return { diagramName, dialect, start, file, teamId };
   }
 
   async function create(event: SubmitEvent) {
@@ -254,6 +273,7 @@
           {launchpadLabels.importedFileWaits(importedFile.name)}
         </p>
       {/if}
+      <AccountPlaceField id="new-diagram-place" choices={accountPlaces} bind:teamId />
       {#if fileProblem}
         <div
           class="rounded-md border border-destructive/40 px-3 py-2 text-sm"

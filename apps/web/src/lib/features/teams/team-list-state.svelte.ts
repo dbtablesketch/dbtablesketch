@@ -68,6 +68,15 @@ export class TeamListState {
     }
   }
 
+  /** Lists a team just made, by name as the server does, on a page that stays open. */
+  add(team: Team): void {
+    const teams = this.view.kind === "ready" ? this.view.teams : [];
+    this.view = {
+      kind: "ready",
+      teams: [...teams, team].sort((first, second) => first.name.localeCompare(second.name)),
+    };
+  }
+
   clearProblems(): void {
     this.nameError = null;
     this.problem = null;

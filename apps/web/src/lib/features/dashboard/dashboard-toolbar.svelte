@@ -4,7 +4,6 @@
   import ArrowDownUpIcon from "@lucide/svelte/icons/arrow-down-up";
 
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
@@ -45,9 +44,11 @@
       return;
     }
     dashboard.chooseView(view);
-    // The page reads the view back from the URL after the navigation, which is the same view.
+    // The page reads the view back from the URL after the navigation, which is the same view. The
+    // window's address has the place too, which `page.url` does not (dashboard-start-page.svelte).
+    const address = new URL(window.location.href);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
-    void goto(urlForView(view, page.url), { reset: false });
+    void goto(urlForView(view, address), { reset: false });
   }
 </script>
 

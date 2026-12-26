@@ -273,6 +273,7 @@ export const messages = {
     copyName: (diagramName: string) => `Copy of ${diagramName}`,
     made: "Copy made and saved in this browser",
     madeOnServer: "Copy made and saved",
+    madeIn: (placeName: string) => `Copy made and saved in ${placeName}`,
     notMade: "The copy was not made",
     sampleNotCopied: "The sample diagram cannot be copied. Open your own diagram file.",
   },
@@ -1159,6 +1160,18 @@ export const messages = {
     tryAgain: "Try again",
   },
   /** /settings/teams and one team's page (TM-01, TM-02.6). */
+  /** The places of an account's diagrams (DM-06). */
+  accountPlaces: {
+    /** Before the shown place's name, for screen readers. */
+    place: "Place:",
+    choosePlace: "Places",
+    personal: "Personal",
+    shared: "Shared with me",
+    /** A team whose name is not known yet. */
+    team: "Team",
+    saveIn: "Save in",
+    teamGone: "You are not in this team any more, so nothing was saved in it.",
+  },
   teamSettings: {
     teams: "Teams",
     teamsDescription:

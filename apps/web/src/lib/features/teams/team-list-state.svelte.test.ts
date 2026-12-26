@@ -63,3 +63,11 @@ test("TM-01.1 a session that ended leads to signing in, and another failure can 
   await state.load();
   expect(state.view).toEqual({ kind: "failed", reason: "No answer." });
 });
+
+test("DM-06.1 a team just made is listed by name on a page that stays open", async () => {
+  const { state } = stateWith();
+  await state.load();
+  const added: Team = { id: "blog", name: "Blog", role: "owner" };
+  state.add(added);
+  expect(state.view).toEqual({ kind: "ready", teams: [added, team] });
+});

@@ -22,7 +22,12 @@
   import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";
   import { messages } from "#lib/i18n/en.ts";
   import type { CoreSession } from "#lib/state/core-session.svelte.ts";
-  import type { DashboardDiagram } from "#lib/storage/server-storage.ts";
+  import {
+    isSamePlace,
+    placeOfTeam,
+    type AccountPlaceChoices,
+  } from "#lib/storage/account-place.ts";
+  import type { DashboardDiagram, ServerStorage } from "#lib/storage/server-storage.ts";
   import { StorageError, storageProblemOf } from "#lib/storage/storage-adapter.ts";
 
   import type { DashboardCopyStorage } from "./copy-dashboard-diagram.ts";
@@ -43,12 +48,14 @@
     onNewDiagram: () => void;
     onImport: () => void;
     /** The server's storage, which Edit and Make a copy load diagrams from and save them to. */
-    storage: DiagramDetailsStorage & DashboardCopyStorage;
+    storage: DiagramDetailsStorage & DashboardCopyStorage & Pick<ServerStorage, "creatingIn">;
+    /** Where Make a copy can put a new diagram (DM-06.3). */
+    accountPlaces: AccountPlaceChoices;
     /** Starts a core session on a new core worker, for Edit's change and Make a copy. */
     startSession: () => Promise<CoreSession>;
   };
 
-  let { onNewDiagram, onImport, storage, startSession }: Props = $props();
+  let { onNewDiagram, onImport, storage, accountPlaces, startSession }: Props = $props();
 
   const dashboard = useDashboardState();
   let now = $state(new Date());
@@ -66,7 +73,7 @@
   >(null);
   let diagramToCopy = $state<DashboardDiagram | null>(null);
   let isMakeCopyOpen = $state(false);
-  // Every diagram of the user can take the copy, not only the ones the view shows.
+  // Every diagram of the place can take the copy, not only the ones the view shows.
   const copyTargets: SavedDiagramChoice[] = $derived(
     dashboard.diagrams.map((diagram) => ({
       id: diagram.id,
@@ -235,8 +242,20 @@
       const { copyIntoDashboardDiagram, makeDashboardCopy } =
         await import("./copy-dashboard-diagram.ts");
       if (choice.target === "new") {
-        dashboard.add(await makeDashboardCopy({ storage, startSession, diagram }));
-        toast.success(messages.makeCopy.madeOnServer);
+        const teamId = choice.teamId ?? null;
+        const copy = await makeDashboardCopy({
+          storage: storage.creatingIn(teamId),
+          startSession,
+          diagram,
+        });
+        // The list may show another place, chosen in the dialog or opened meanwhile.
+        if (isSamePlace(placeOfTeam(teamId), dashboard.place)) {
+          dashboard.add(copy);
+          toast.success(messages.makeCopy.madeOnServer);
+        } else {
+          const team = accountPlaces.teams.find((candidate) => candidate.id === teamId);
+          toast.success(messages.makeCopy.madeIn(team?.name ?? messages.accountPlaces.personal));
+        }
         return;
       }
       const target = dashboard.diagrams.find((current) => current.id === choice.diagramId);
@@ -304,7 +323,6 @@
   }
 
   onMount(() => {
-    void dashboard.loadOnce();
     // Keeps "Edited 5 minutes ago" current while the page stays open.
     const clock = setInterval(() => (now = new Date()), 30_000);
     return () => clearInterval(clock);
@@ -402,6 +420,7 @@
     diagramName={copySource.name}
     diagrams={copyTargets}
     currentDiagramId={copySource.id}
+    {accountPlaces}
     onMakeCopy={(choice) => {
       isMakeCopyOpen = false;
       void makeCopy(copySource, choice);

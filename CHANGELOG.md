@@ -8,6 +8,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Added
 
+- On a server, people can work in teams: make one under Settings > Teams or from the new menu above your diagrams, and invite others with a link that works once, as a member or an admin. The dashboard shows one place at a time, Personal or a team, and New diagram, Make a copy and Save to account ask where to save once you are in a team. A server that was updated keeps every diagram personal.
+- The admin of a server has a switch Accounts by invitation in the instance settings: with it on, somebody with an invitation to a team can make an account although sign-up is closed.
 - File > Switch diagram goes straight to another diagram: it lists the 10 edited last, with their database and when they were saved, and All diagrams. The command palette (Ctrl/Cmd+K) finds your diagrams by name too. Unsaved changes are saved or asked about first, as when you close a diagram.
 - File > Export has AdonisJS migrations: it downloads `<diagram>-adonis-migrations.zip`, with one Lucid migration per table for AdonisJS 7 or 6, with keys, indexes, foreign keys and checks, for diagrams of every database, for the whole diagram, the selected tables or one group.
 - A diagram kept in your browser can be shared with a link: Share in the editor's top bar opens Snapshot link, whose link holds a copy of the diagram as it is now, unsaved changes included. Whoever opens it gets the copy as a new diagram of their own; your later changes are not in it, and the diagram is in the part of the address a browser never sends to a server. A diagram too large for a link says so and offers Save as, to send the file instead.

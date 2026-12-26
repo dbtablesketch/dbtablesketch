@@ -27,6 +27,11 @@ export type AccountMove = {
   accountDiagrams: ServerDiagramCreator;
   isSignedIn: () => Promise<boolean>;
   /**
+   * Which team the diagram goes into, null for Personal, asked of a person in a team (DM-06.3);
+   * undefined when they cancelled.
+   */
+  askForTeam: () => Promise<string | null | undefined>;
+  /**
    * Tagged versions cannot be moved: says that they stay in this browser, and resolves with whether
    * to go on. Not asked again after signing in.
    */
@@ -82,9 +87,13 @@ async function runMove(move: AccountMove): Promise<AccountMoveOutcome> {
     await controller.keepUnsavedChanges();
     return { kind: "sign_in" };
   }
+  const teamId = await move.askForTeam();
+  if (teamId === undefined) {
+    return { kind: "cancelled" };
+  }
   // A browser that stores nothing can still send the open document.
   await controller.keepUnsavedChanges().catch(() => undefined);
-  const storedId = await createInAccount(move, await controller.readOpenDocument());
+  const storedId = await createInAccount(move, await controller.readOpenDocument(), teamId);
   return {
     kind: "moved",
     diagramId: storedId,
@@ -93,9 +102,13 @@ async function runMove(move: AccountMove): Promise<AccountMoveOutcome> {
 }
 
 /** Creates the document under its own id, or under a new one when the server holds that already. */
-async function createInAccount(move: AccountMove, bytes: ArrayBuffer): Promise<string> {
+async function createInAccount(
+  move: AccountMove,
+  bytes: ArrayBuffer,
+  teamId: string | null,
+): Promise<string> {
   try {
-    await move.accountDiagrams.create(move.diagramId, bytes);
+    await move.accountDiagrams.create(move.diagramId, bytes, teamId);
     return move.diagramId;
   } catch (error) {
     if (!(error instanceof StorageError) || error.problem !== "exists") {
@@ -105,7 +118,7 @@ async function createInAccount(move: AccountMove, bytes: ArrayBuffer): Promise<s
   const newId = newObjectId();
   const bytesWithNewId = giveDocumentNewId(bytes, newId);
   try {
-    await move.accountDiagrams.create(newId, bytesWithNewId);
+    await move.accountDiagrams.create(newId, bytesWithNewId, teamId);
   } catch (error) {
     throw withSize(error, bytesWithNewId);
   }

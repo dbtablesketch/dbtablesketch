@@ -3,15 +3,13 @@
   // the design preview both show it.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import PlusIcon from "@lucide/svelte/icons/plus";
-  import { tick } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
-  import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
-  import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { messages } from "#lib/i18n/en.ts";
 
+  import NewTeamDialog from "./new-team-dialog.svelte";
   import type { TeamListState } from "./team-list-state.svelte.ts";
 
   type Props = {
@@ -26,26 +24,6 @@
   const view = $derived(listState.view);
 
   let isDialogOpen = $state(false);
-  let name = $state("");
-  let nameInput = $state<HTMLInputElement | null>(null);
-
-  function changeOpen(isOpen: boolean) {
-    if (!isOpen && listState.isCreating) {
-      return;
-    }
-    isDialogOpen = isOpen;
-    name = "";
-    listState.clearProblems();
-  }
-
-  async function createTeam(event: SubmitEvent) {
-    event.preventDefault();
-    await listState.create(name);
-    await tick();
-    if (listState.nameError !== null) {
-      nameInput?.focus();
-    }
-  }
 </script>
 
 <section
@@ -56,7 +34,7 @@
   <div class="flex flex-wrap items-start justify-between gap-3">
     <h2 id="teams-heading" class="text-lg font-semibold tracking-tight">{labels.teams}</h2>
     {#if view.kind === "ready"}
-      <Button onclick={() => changeOpen(true)}>
+      <Button onclick={() => (isDialogOpen = true)}>
         <PlusIcon aria-hidden="true" />{labels.newTeam}
       </Button>
     {/if}
@@ -98,36 +76,4 @@
   </div>
 </section>
 
-<Dialog.Root bind:open={() => isDialogOpen, changeOpen}>
-  <Dialog.Content>
-    <form class="grid gap-4" onsubmit={createTeam} novalidate>
-      <Dialog.Header>
-        <Dialog.Title>{labels.newTeam}</Dialog.Title>
-        <Dialog.Description class="text-sm text-muted-foreground">
-          {labels.newTeamDescription}
-        </Dialog.Description>
-      </Dialog.Header>
-      {#if listState.problem}
-        <FormProblem lines={[listState.problem]} />
-      {/if}
-      <AccountFormField
-        id="new-team-name"
-        label={labels.teamName}
-        autocomplete="off"
-        bind:value={name}
-        bind:input={nameInput}
-        error={listState.nameError}
-      />
-      <Dialog.Footer>
-        <Dialog.Close>
-          {#snippet child({ props })}
-            <Button variant="outline" {...props}>{labels.cancel}</Button>
-          {/snippet}
-        </Dialog.Close>
-        <Button type="submit" disabled={listState.isCreating} aria-busy={listState.isCreating}>
-          {labels.createTeam}
-        </Button>
-      </Dialog.Footer>
-    </form>
-  </Dialog.Content>
-</Dialog.Root>
+<NewTeamDialog {listState} bind:isOpen={isDialogOpen} />

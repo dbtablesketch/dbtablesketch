@@ -1,9 +1,16 @@
-// The server dashboard's state (DM-01, DM-10): the signed-in user's diagrams from one list
-// request, sorted by Last edited, Created or Name (remembered in this browser), All diagrams or
+// The server dashboard's state (DM-01, DM-06, DM-10): the diagrams of one place, Personal, a team or
+// Shared with me, from one list request, sorted by Last edited, Created or Name (remembered in this browser), All diagrams or
 // Favorites (from the URL), and the star that flips at once and puts itself back on failure.
 // Components render it; only this class talks to the server, through ServerStorage.
 import { getContext, setContext } from "svelte";
 
+import {
+  isSamePlace,
+  personalPlace,
+  rememberPlace,
+  sharedPlace,
+  type AccountPlace,
+} from "#lib/storage/account-place.ts";
 import type { DashboardDiagram, ServerStorage } from "#lib/storage/server-storage.ts";
 import {
   storageProblemOf,
@@ -20,7 +27,7 @@ export type DashboardStatus = "loading" | "ready" | "failed";
 /** The server calls the dashboard makes; ServerStorage in the app, a fake in tests. */
 export type DashboardClient = Pick<ServerStorage, "listDashboard" | "setFavorite" | "remove">;
 
-type SortStorage = Pick<Storage, "getItem" | "setItem">;
+type RememberingStorage = Pick<Storage, "getItem" | "setItem">;
 
 /** Where the chosen sort is kept in this browser (DM-01.2). */
 export const dashboardSortStorageKey = "dbtablesketch:dashboard-sort";
@@ -29,7 +36,7 @@ const dashboardSorts: DashboardSort[] = ["edited", "created", "name"];
 const defaultSort: DashboardSort = "edited";
 const viewParameter = "view";
 
-function browserStorage(): SortStorage | null {
+function browserStorage(): RememberingStorage | null {
   try {
     return globalThis.localStorage ?? null;
   } catch {
@@ -38,7 +45,7 @@ function browserStorage(): SortStorage | null {
 }
 
 /** The stored sort, or Last edited when none is stored, it is unknown or storage is blocked. */
-function readStoredSort(storage: SortStorage | null): DashboardSort {
+function readStoredSort(storage: RememberingStorage | null): DashboardSort {
   try {
     const stored = storage?.getItem(dashboardSortStorageKey) ?? null;
     return dashboardSorts.includes(stored as DashboardSort)
@@ -110,9 +117,17 @@ export function urlForView(view: DashboardView, url: DashboardAddress): string {
 
 export class DashboardState {
   readonly #client: DashboardClient;
-  readonly #sortStorage: SortStorage | null;
+  /** Where the sort and the place are remembered. */
+  readonly #browserStorage: RememberingStorage | null;
   /** The first read of the list, shared by everyone who waits for it (`loadOnce`). */
   #firstLoad: Promise<void> | null = null;
+  /** Counts the reads, so an answer that comes after another place was opened is dropped. */
+  #loadNumber = 0;
+  #hasAskedForShared = false;
+  /** The place whose diagrams the list holds or is reading (DM-06.1). */
+  place = $state.raw<AccountPlace>(personalPlace);
+  /** Whether somebody shared a diagram with the person, known once asked (`askForShared`). */
+  hasShared = $state(false);
   diagrams = $state.raw<DashboardDiagram[]>([]);
   status = $state<DashboardStatus>("loading");
   /** Why the list could not be read, when status is `failed`. */
@@ -122,22 +137,80 @@ export class DashboardState {
   /** The diagrams the chosen view shows, in the chosen sort. */
   readonly shownDiagrams = $derived(diagramsInView(this.diagrams, this.view, this.sort));
 
-  /** `sortStorage` is null where the browser keeps nothing; the sort then lasts for this visit. */
-  constructor(client: DashboardClient, sortStorage: SortStorage | null = browserStorage()) {
+  /** `storage` is null where the browser keeps nothing; the sort then lasts for this visit. */
+  constructor(client: DashboardClient, storage: RememberingStorage | null = browserStorage()) {
     this.#client = client;
-    this.#sortStorage = sortStorage;
-    this.sort = readStoredSort(sortStorage);
+    this.#browserStorage = storage;
+    this.sort = readStoredSort(storage);
   }
 
-  /** Reads the list in one request (DM-01.1). */
+  /**
+   * Reads the place's list in one request (DM-01.1). A place that is gone, a team the person is not
+   * in or Shared with me with nothing in it, shows Personal instead (DM-06.1).
+   */
   async load(): Promise<void> {
+    this.#loadNumber += 1;
+    const loadNumber = this.#loadNumber;
     try {
-      this.diagrams = await this.#client.listDashboard();
+      const { place, diagrams } = await this.#readPlace(this.place);
+      if (loadNumber !== this.#loadNumber) {
+        return;
+      }
+      this.place = place;
+      this.diagrams = diagrams;
+      this.hasShared ||= place.kind === "shared";
       this.status = "ready";
       this.problem = null;
+      rememberPlace(place, this.#browserStorage);
     } catch (error) {
+      if (loadNumber !== this.#loadNumber) {
+        return;
+      }
       this.status = "failed";
       this.problem = storageProblemOf(error);
+    }
+  }
+
+  async #readPlace(
+    place: AccountPlace,
+  ): Promise<{ place: AccountPlace; diagrams: DashboardDiagram[] }> {
+    if (place.kind !== "personal") {
+      try {
+        const diagrams = await this.#client.listDashboard(place);
+        if (place.kind === "team" || diagrams.length > 0) {
+          return { place, diagrams };
+        }
+      } catch (error) {
+        if (storageProblemOf(error) !== "not_found") {
+          throw error;
+        }
+      }
+    }
+    return { place: personalPlace, diagrams: await this.#client.listDashboard(personalPlace) };
+  }
+
+  /** Shows another place, or keeps the list when it is the one shown; resolves once it is read. */
+  openPlace(place: AccountPlace): Promise<void> {
+    if (this.#firstLoad === null || !isSamePlace(place, this.place)) {
+      this.place = place;
+      this.diagrams = [];
+      this.status = "loading";
+      this.#firstLoad = this.load();
+    }
+    return this.#firstLoad;
+  }
+
+  /** Asks once whether anything is shared with the person, for the places' menu (DM-06.1). */
+  async askForShared(): Promise<void> {
+    if (this.#hasAskedForShared || this.hasShared) {
+      return;
+    }
+    this.#hasAskedForShared = true;
+    try {
+      this.hasShared = (await this.#client.listDashboard(sharedPlace)).length > 0;
+    } catch {
+      // The menu asks again the next time it opens.
+      this.#hasAskedForShared = false;
     }
   }
 
@@ -154,7 +227,7 @@ export class DashboardState {
   chooseSort(sort: DashboardSort): void {
     this.sort = sort;
     try {
-      this.#sortStorage?.setItem(dashboardSortStorageKey, sort);
+      this.#browserStorage?.setItem(dashboardSortStorageKey, sort);
     } catch {
       // Storage can be blocked (private windows); the sort then lasts for this visit only.
     }
@@ -212,9 +285,9 @@ const contextKey = Symbol("dashboard-state");
 
 export function provideDashboardState(
   client: DashboardClient,
-  sortStorage?: SortStorage | null,
+  storage?: RememberingStorage | null,
 ): DashboardState {
-  return setContext(contextKey, new DashboardState(client, sortStorage));
+  return setContext(contextKey, new DashboardState(client, storage));
 }
 
 export function useDashboardState(): DashboardState {
