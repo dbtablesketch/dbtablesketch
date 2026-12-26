@@ -235,6 +235,39 @@ export const groupToggle = (page: Page, groupId: string) =>
 export const groupToolbar = (page: Page, groupId: string) =>
   page.locator(`[role="toolbar"][data-group-controls="${groupId}"]`);
 
+/** Selects a group with a click on a free spot of its header. */
+export async function selectGroup(page: Page, groupId: string): Promise<void> {
+  const point = await groupHeaderPoint(page, groupId);
+  await page.mouse.click(point.x, point.y);
+  await expect(groupHeader(page, groupId)).toHaveAttribute("aria-pressed", "true");
+}
+
+/**
+ * Pans, as with a trackpad, until a selected group's palette toggle is in view with room beside
+ * it. A group reaching past the view's right edge has its toggle and toolbar out of view. A click
+ * there makes Playwright scroll Svelte Flow's wrapper to them, which Svelte Flow undoes a frame
+ * later, so the click may reach the empty canvas instead (#1087).
+ */
+export async function panGroupControlsIntoView(page: Page, groupId: string): Promise<void> {
+  const roomBeside = 60;
+  const toggle = groupToggle(page, groupId);
+  const canvasBox = await boxOf(page.getByRole("region", { name: "Diagram canvas" }));
+  const canvasRight = canvasBox.x + canvasBox.width;
+  const toggleRight = async () => {
+    const box = await boxOf(toggle);
+    return box.x + box.width;
+  };
+  const distance = (await toggleRight()) + roomBeside - canvasRight;
+  if (distance <= 0) {
+    return;
+  }
+  const point = await emptyCanvasPoint(page);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.wheel(Math.ceil(distance), 0);
+  await expect.poll(toggleRight).toBeLessThan(canvasRight - roomBeside / 2);
+  await waitUntilStill(toggle);
+}
+
 export function columnRowOnCanvas(page: Page, tableId: string, columnId: string): Locator {
   return page.locator(`[data-table-node="${tableId}"] [data-column-row="${columnId}"]`);
 }
