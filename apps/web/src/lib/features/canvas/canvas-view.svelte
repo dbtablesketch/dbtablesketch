@@ -855,9 +855,6 @@
       let workMilliseconds = 0;
       let waitingLines: Set<RelationshipEdge> | null = null;
       let linesInView: RelationshipEdge[] = [];
-      const showLines = () => {
-        edges = allEdges.filter((edge) => !waitingLines!.has(edge));
-      };
       // In a task apart from the frame's drawing, so that neither waits for the other.
       const drawStep = (time: number) => {
         if (generation !== drawGeneration) {
@@ -888,25 +885,24 @@
             }
             showPlainLines();
           }
-        } else if (!waitingLines) {
-          // The lines to tables out of view come last: first all those that do not reach the view.
-          const shownLines = new Set(edges);
-          linesInView = linesTouching(
-            allEdges.filter((edge) => !shownLines.has(edge)),
-            allNodes,
-            area,
-          );
-          waitingLines = new Set(linesInView);
-          stepSize = firstStepSize;
-          showLines();
-          showPlainLines();
         } else {
-          stopWaiting(waitingLines, linesInView.splice(0, stepSize * linesPerTable));
-          if (waitingLines.size === 0) {
+          if (!waitingLines) {
+            // The lines to tables out of view come last, and those that do not reach the view with
+            // the very last step: Svelte Flow goes through all it has in every step.
+            const shownLines = new Set(edges);
+            const missingLines = allEdges.filter((edge) => !shownLines.has(edge));
+            waitingLines = new Set(missingLines);
+            linesInView = linesTouching(missingLines, allNodes, area);
+            stepSize = firstStepSize;
+            showPlainLines();
+          }
+          const nextLines = linesInView.splice(0, stepSize * linesPerTable);
+          if (nextLines.length === 0) {
             showAll();
             return;
           }
-          showLines();
+          stopWaiting(waitingLines, nextLines);
+          edges = allEdges.filter((edge) => !waitingLines!.has(edge));
         }
         void tick().then(() => (workMilliseconds = performance.now() - startedAt));
         afterFrame(drawStep);
