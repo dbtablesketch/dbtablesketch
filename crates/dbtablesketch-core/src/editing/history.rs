@@ -3,7 +3,7 @@
 //! the recorded changes back; redo replays the operations, which records them again for the next
 //! undo.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
@@ -43,6 +43,8 @@ const LARGEST_UNDO_DEPTH: usize = 500;
 pub struct History {
     undo_entries: Vec<HistoryEntry>,
     redo_entries: Vec<HistoryEntry>,
+    /// Who else changed an object last, by its id.
+    others: HashMap<Id, Id>,
 }
 
 impl History {
@@ -75,6 +77,18 @@ impl History {
         if self.undo_entries.len() > LARGEST_UNDO_DEPTH {
             self.undo_entries.remove(0);
         }
+    }
+
+    /// Remembers whose batch, which is no entry of these stacks, touched the objects.
+    pub(crate) fn note_other(&mut self, user_id: &str, touched: &[Id]) {
+        let touched = touched.iter().cloned();
+        self.others
+            .extend(touched.map(|id| (id, user_id.to_string())));
+    }
+
+    /// Who else changed one of the objects last, the first that somebody did.
+    pub(crate) fn other_of<'id>(&self, ids: impl IntoIterator<Item = &'id Id>) -> Option<&Id> {
+        ids.into_iter().find_map(|id| self.others.get(id))
     }
 
     /// Takes the entry to undo off the undo stack; the caller runs its undo steps, then hands it
@@ -136,6 +150,7 @@ impl History {
     pub fn clear(&mut self) {
         self.undo_entries.clear();
         self.redo_entries.clear();
+        self.others.clear();
     }
 
     /// What undo and redo would do now, for the `history` event.

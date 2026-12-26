@@ -8,7 +8,7 @@
 use std::time::Instant;
 
 use dbtablesketch_core::defaults::{NewDiagram, new_diagram};
-use dbtablesketch_core::editing::{run_operations, undo_all};
+use dbtablesketch_core::editing::{RevertMode, revert_changes, run_operations, undo_all};
 use dbtablesketch_core::file_format::write_document;
 use dbtablesketch_core::model::{Diagram, Dialect, SchemaSection, TableLayout};
 use dbtablesketch_core::protocol::Bytes;
@@ -110,19 +110,30 @@ fn timed<Made>(times: &mut Vec<f64>, run: impl FnOnce() -> Made) -> Made {
 
 /// The operations on the document and their undo steps, without the core around them.
 fn measure_recorder(diagram: &Diagram, operations: &[Value]) {
-    let (mut deletes, mut undos) = (Vec::new(), Vec::new());
+    let (mut deletes, mut roll_backs, mut undos) = (Vec::new(), Vec::new(), Vec::new());
     let mut document = diagram.clone();
-    for _ in 0..RUN_COUNT {
+    for run in 0..RUN_COUNT * 2 {
         let mut no_new_ids = || unreachable!("deleting makes no objects");
         let batch = timed(&mut deletes, || {
             run_operations(&mut document, operations, &mut no_new_ids, &[])
         });
         let batch = batch.expect("the tables are deleted");
         assert!(document.schema.tables.is_empty());
-        timed(&mut undos, || undo_all(batch.undo_steps, &mut document));
+        // In turns, so both meet the same computer.
+        if run % 2 == 0 {
+            timed(&mut roll_backs, || {
+                undo_all(batch.undo_steps, &mut document)
+            });
+        } else {
+            let undone = timed(&mut undos, || {
+                revert_changes(&mut document, batch.undo_steps, RevertMode::Fields)
+            });
+            assert_eq!(undone, Ok(true));
+        }
         assert!(document == *diagram, "undo brings back every table");
     }
     print_times("recorder delete", deletes);
+    print_times("roll back", roll_backs);
     print_times("recorder undo", undos);
 }
 

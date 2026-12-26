@@ -6,6 +6,8 @@
 //! is searched when another object is there, so taking back thousands of changes that nothing came
 //! between searches no list.
 
+use serde_json::Value;
+
 use crate::document_lookup::ObjectKind;
 use crate::model::{
     Check, Column, Diagram, Dialect, Enum, Group, GroupLayout, Id, Index, Note, NoteLayout,
@@ -59,13 +61,13 @@ impl ObjectPlace {
     }
 
     /// Where the object is in the list now, looked for where it was first.
-    fn find(&self, objects: &dyn ObjectList) -> Option<usize> {
+    pub(super) fn find(&self, objects: &dyn ObjectList) -> Option<usize> {
         find_object(objects, &self.id, self.position)
     }
 }
 
 /// The position of the object with this id, looked for at `expected` first.
-fn find_object(objects: &dyn ObjectList, id: &str, expected: usize) -> Option<usize> {
+pub(super) fn find_object(objects: &dyn ObjectList, id: &str, expected: usize) -> Option<usize> {
     if objects.id_at(expected).is_some_and(|known| known == id) {
         return Some(expected);
     }
@@ -106,7 +108,7 @@ impl OwnerPlace {
     }
 
     /// Where the owner is now, or none when it is gone.
-    fn find(&self, document: &Diagram) -> Option<ListOwner> {
+    pub(super) fn find(&self, document: &Diagram) -> Option<ListOwner> {
         let tables = &document.schema.tables;
         Some(match self {
             Self::Diagram => ListOwner::Diagram,
@@ -150,6 +152,24 @@ macro_rules! document_objects {
             pub fn id(&self) -> &Id {
                 match self {
                     $(Self::$object(object) => &object.id),+
+                }
+            }
+
+            /// The object's fields, as the file writes them.
+            pub(super) fn to_json(&self) -> Value {
+                match self {
+                    $(Self::$object(object) => serde_json::to_value(object)),+
+                }
+                .unwrap_or_default()
+            }
+
+            /// The object of `kind` with these fields, or none when they do not make one.
+            pub(super) fn from_json(kind: ObjectKind, fields: Value) -> Option<Self> {
+                match kind {
+                    $(ObjectKind::$object => {
+                        serde_json::from_value(fields).ok().map(Self::$object)
+                    })+
+                    ObjectKind::Diagram => None,
                 }
             }
         }
@@ -263,6 +283,14 @@ impl dyn ObjectList + '_ {
         let last = self.count() - 1;
         self.swap_objects(position, last);
         self.remove_object(last)
+    }
+
+    /// The own fields of the object at `position`.
+    pub(super) fn own_fields_at(&mut self, position: usize) -> DocumentObject {
+        let object = self.take_out(position);
+        let fields = object.own_fields();
+        self.put_back(position, object);
+        fields
     }
 
     /// Puts the object that was taken out back at `position`, and the last one where it was.
@@ -417,6 +445,35 @@ macro_rules! places {
                     $(Self::$kind(_) => ObjectKind::$kind),+
                 }
             }
+
+            /// The place's fields, as the file writes them.
+            pub(super) fn to_json(&self) -> Value {
+                match self {
+                    $(Self::$kind(layout) => serde_json::to_value(layout)),+
+                }
+                .unwrap_or_default()
+            }
+
+            /// The place of an object of `kind` with these fields, or none when they do not make
+            /// one.
+            pub(super) fn from_json(kind: ObjectKind, fields: Value) -> Option<Self> {
+                match kind {
+                    $(ObjectKind::$kind => {
+                        serde_json::from_value(fields).ok().map(Self::$kind)
+                    })+
+                    _ => None,
+                }
+            }
+        }
+
+        /// The place of the object of `kind` with this id.
+        pub(super) fn place_of(document: &Diagram, kind: ObjectKind, id: &str) -> Option<Place> {
+            match kind {
+                $(ObjectKind::$kind => {
+                    document.layout.$places.get(id).cloned().map(Place::$kind)
+                })+
+                _ => None,
+            }
         }
 
         $(impl From<$layout> for Place {
@@ -504,6 +561,17 @@ pub struct CellChange {
 }
 
 impl CellChange {
+    /// The value the cell has now, or none when it is gone.
+    pub(super) fn current(&self, document: &Diagram) -> Option<RecordValue> {
+        let tables = &document.schema.tables;
+        let records = tables[self.table.find(tables)?].records.as_ref()?;
+        let column = records
+            .columns
+            .iter()
+            .position(|id| *id == self.column_id)?;
+        records.rows.get(self.row)?.get(column).cloned()
+    }
+
     fn take_back(self, document: &mut Diagram) {
         let tables = &mut document.schema.tables;
         let Some(position) = self.table.find(tables) else {
@@ -534,6 +602,28 @@ pub enum DiagramValue {
 }
 
 impl DiagramValue {
+    /// The value the document has now in the same field, but not the diagram as a whole.
+    pub(super) fn current(&self, document: &Diagram) -> Option<Self> {
+        Some(match self {
+            Self::Name(_) => Self::Name(document.name.clone()),
+            Self::Description(_) => Self::Description(document.description.clone()),
+            Self::Dialect(_) => Self::Dialect(document.dialect),
+            Self::Settings(_) => Self::Settings(Box::new(document.settings.clone())),
+            Self::Whole(_) => return None,
+        })
+    }
+
+    /// The field's name in the file.
+    pub(super) fn field(&self) -> &'static str {
+        match self {
+            Self::Name(_) => "name",
+            Self::Description(_) => "description",
+            Self::Dialect(_) => "dialect",
+            Self::Settings(_) => "settings",
+            Self::Whole(_) => "document",
+        }
+    }
+
     /// Puts the value in the document, and gives the one it takes the place of.
     pub(super) fn put_in(self, document: &mut Diagram) -> Self {
         use std::mem::replace;
@@ -579,22 +669,46 @@ pub enum Change {
     Diagram(DiagramChange),
 }
 
-/// Takes changes back, newest first.
-pub fn undo_all(changes: Vec<Change>, document: &mut Diagram) {
-    for change in changes.into_iter().rev() {
-        match change {
-            Change::Object(change) => change.take_back(document),
-            Change::Place(change) => change.take_back(document),
-            Change::Records(change) => {
+impl Change {
+    /// The change that makes this one again after it was taken back, and the other way round.
+    pub fn reversed(mut self) -> Self {
+        use std::mem::swap;
+        match &mut self {
+            Self::Object(change) => {
+                swap(&mut change.before, &mut change.after);
+                swap(&mut change.position_before, &mut change.position_after);
+            }
+            Self::Place(change) => swap(&mut change.before, &mut change.after),
+            Self::Records(change) => swap(&mut change.before, &mut change.after),
+            Self::Cell(change) => swap(&mut change.before, &mut change.after),
+            Self::Diagram(change) => swap(&mut change.before, &mut change.after),
+        }
+        self
+    }
+
+    /// Puts what was before the change back, whatever is there now.
+    pub(super) fn take_back(self, document: &mut Diagram) {
+        match self {
+            Self::Object(change) => change.take_back(document),
+            Self::Place(change) => change.take_back(document),
+            Self::Records(change) => {
                 let tables = &mut document.schema.tables;
                 if let Some(position) = change.table.find(tables) {
                     tables[position].records = change.before;
                 }
             }
-            Change::Cell(change) => change.take_back(document),
-            Change::Diagram(change) => {
+            Self::Cell(change) => change.take_back(document),
+            Self::Diagram(change) => {
                 change.before.put_in(document);
             }
         }
+    }
+}
+
+/// Takes changes back, newest first, that nothing came after (a batch that failed). An undo goes
+/// through `revert.rs`, which leaves what somebody else changed since.
+pub fn undo_all(changes: Vec<Change>, document: &mut Diagram) {
+    for change in changes.into_iter().rev() {
+        change.take_back(document);
     }
 }

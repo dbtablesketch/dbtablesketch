@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Changes as data (2026-12-27; CI on its commit is still open)
-- [ ] Part 2 Fields of one's own
+- [x] Part 2 Fields of one's own (2026-12-27; CI on its commit is still open)
 - [ ] Part 3 What came and went
 - [ ] Part 4 Whole steps and redo
 - [ ] Part 5 Speed, size and texts
@@ -85,43 +85,65 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-27, part 1): a change of a table keeps only the table's own fields
   (`Table::own_fields`), with columns, indexes, checks and sample data left out, since those change
   on their own. Reason: less memory, and somebody else's new column is no change of the table's name.
+- D6 (2026-12-27, part 2): `coreGzipBytes` goes from 454,000 to 464,000. `core.wasm` is 462,794
+  bytes gzip, 9,654 more than after part 1: about 6,400 for undo that compares, 3,200 for the
+  operation `changes.revert` (463,725 before its reader was made smaller). Reason: the live editor
+  needs both, and every static undo runs the first (owner, 2026-12-24).
+- D7 (2026-12-27, part 2): a change of `changes.revert` also has `kind`, and one of an object that
+  came or went `parent_id` and `position` (D2 named only `id`, `field`, `before`, `after`). Reason:
+  without the kind every change would look through the whole document, and without the place an
+  object cannot come back. `09-core-interface.md` says so.
+- D8 (2026-12-27, part 2): a position in a list is a value like any other: a move goes back only
+  while the object is where the move put it. So a column that somebody else added in front keeps a
+  moved column where it is. Reason: RT-05.2's rule, and the wire has only the position.
 
 ## Handoff
 
-- Done: part 1. An undo step is a list of `Change` (`editing/changes.rs`), no closures are left.
-  - `Change::Object(ObjectChange)`: `owner`, `before`, `after`, `position_before`,
-    `position_after`. Came: no `before`; went: no `after`; changed or moved: both, with own fields
-    only. The objects are typed, in the enum `DocumentObject`.
-  - `Change::Place` (layout entry), `Records` (a table's whole sample data), `Cell` (one cell),
-    `Diagram` (name, description, settings, dialect, or the whole document).
-  - Every place is an id with the position it had: `find_object` looks there first, then in the
-    list. When the object or its owner is gone, the change is passed over.
-  - A move (`column.move`, `index.move`, `group.move`) is one change with two positions, no longer
-    a removal and an insertion.
-  - `ChangeRecorder`: `insert_at`, `remove_at`, `replace_at`, `change_at`, `move_to`, `set_place`,
-    `remove_place`, `replace_records`, `replace_cell`, `replace_value`, `roll_back`,
-    `into_changes`. The fields `undo_steps` of `BatchResult` and `HistoryEntry` kept their names,
-    so no test from before was changed.
-- Numbers (Ubuntu runner, release, median of 20, 2,000 tables of 10 columns):
-  before (commit `76ffc83c`), recorder alone: delete 24.7 ms, undo 11.9 ms; whole requests: delete
-  1,909 ms, undo 73.8 ms, redo 1,912 ms (`objects.delete` looks at every id before each table).
-  `core.wasm` before: 451,831 bytes gzip on CI. After, built on the laptop: 453,140.
-  After: the step "Undo speed of the native core (RT-05.7)" of the `rust (ubuntu-latest)` job on
-  part 1's commit. Part 2 reads it first: undo may take at most 10% longer.
-- Not run yet (no tests on the laptop): the four tests of `editing/changes_tests.rs`, and every
-  history and conformance test on the new recorder. CI on part 1's commit runs them; part 2 begins
-  with its check runs and fixes what failed.
-- Checked by the adviser on part 1 (2026-12-27): read from its commits; none of its tests had run yet, CI on its commit was still open.
+- Done: part 2. An undo leaves what somebody else changed since (RT-05.2).
+  - `editing/revert.rs`: `Revert` (`new`, `take_back` for each change newest first, `keep`,
+    `finish`) and `revert_changes(document, changes, mode)` for a whole step; `RevertMode` is
+    `Fields` or `Whole`. An object that still equals `after` goes back whole without JSON; else its
+    fields one by one. A field that stays also stays for the older changes of the step.
+  - `undo_all` is now only for rolling back what nothing came after.
+  - The operation `changes.revert` is in `operations/revert_operations.rs`; it reads its changes with
+    `read_change` of `editing/change_json.rs`. `write_changes` there makes them from a step, for the
+    live editor; nothing in `core.wasm` calls it yet. It gives none for a whole document
+    (`DiagramValue::Whole`), which an undo still takes back without comparing: part 4.
+  - The other person: `Core::apply_batch_of(user_id, operations, created_ids, environment)`
+    (`editing/other_batch.rs`). `History` keeps who touched each id last (`note_other`, `other_of`).
+  - With nothing left, `undo` fails with `conflict` and `details` `{ id, user_id }`, sends `history`
+    and has dropped the step. A step that went back in part gives the DBML text to the reader.
+- Numbers: on the laptop, in one run of `undo_speed` with both in turns, undoing the delete of 2,000
+  tables takes 16.6 to 17.3 ms and the plain roll back 16.1 to 16.5 ms, so 3 to 5% more. On the
+  Ubuntu runner, before part 1: undo 11.9 ms, whole requests 1,909 / 73.8 / 1,912 ms. Part 2's push
+  stopped the job on `effe12e9` (after part 1) before it had any. Part 3 reads the step "Undo speed
+  of the native core (RT-05.7)" of the job `rust (ubuntu-latest)` on part 2's commit: its line "roll
+  back" is the way of part 1 and "recorder undo" the undo of today.
 - CI on part 1's last commit (`effe12e9`): e2e (app 6/6) failed in NV-08.2 and was flaky in NV-08.3
   (`switch-diagram.spec.ts`), both races of the test with the command palette, not of undo. Part 2
-  made the tests wait for the palette.
-- Left: parts 2 to 5.
-- For part 2: a changed object has all its own fields in `before` and `after`, also those the step
-  did not change. Compare the two to find the step's fields, then compare `after` with the document.
-  `take_back` in `ObjectChange` puts the whole `before` back today, which is right only while nobody
-  else edits. A column's `checks` are among its own fields. `core.wasm` has 860 bytes left.
-- Decisions: D1 to D5.
-- Files: `crates/dbtablesketch-core/src/editing/` (`changes.rs`, `change_recorder.rs`,
-  `changes_tests.rs`), `examples/undo_speed.rs`, `.github/workflows/ci.yml`,
-  `performance-budgets.json`, every operation in `src/operations/`.
+  made the tests wait for the palette. `rust (ubuntu-latest)`, which runs part 1's tests, had not
+  finished; every other check passed.
+- Not run yet (no tests on the laptop): `editing/own_undo_tests.rs`, the check "RT-05.2
+  changes.revert" of the conformance suite (`revert-checks.ts`, skipped by the TypeScript core), the
+  new operation in `every_operation_tests.rs`, `operation_payloads.rs` and `link_patch_tests.rs`.
+  The three new files in `packages/core-protocol/src/generated/` and the changes of `Operation.ts`
+  and `PatchApplyPayload.ts` were written by hand, since the generator is a `cargo test`: the CI step
+  "Protocol types match their Rust source (CR-03.13)" says whether they are right.
+- Checked by the adviser on part 1 (2026-12-27): read from its commits; none of its tests had run yet, CI on its commit was still open.
+- Left: parts 3 to 5.
+- For part 3: `rest_of_object` lets an object that came go, and one that went come back, as long as
+  what holds it is there; nothing is compared yet. A place that somebody changed stays, and is
+  removed at the end when its object is gone (`leave_no_place_without_object`). Undone fields can
+  name what is gone since: a table's `group_id` and `schema_id`, a column's enum, and also the
+  column in an index's `parts`, a relationship's ends and the `columns` of sample data. Nothing
+  checks an object of `changes.revert` against the rules beyond its types, so the check that the
+  document still reads has to cover the operation too.
+- For part 4: `Change::reversed` gives the change of a redo. Redo still replays the operations, also
+  after an undo that went back in part. `mode` `whole` works for everything but `Whole`.
+- For `live-editor`: a `document.replace` of somebody else does not bring its DBML text along.
+- Decisions: D1 to D8.
+- Files: `crates/dbtablesketch-core/src/editing/` (`revert.rs`, `change_json.rs`, `other_batch.rs`,
+  `own_undo_tests.rs`, `changes.rs`, `change_recorder.rs`, `history.rs`, `apply.rs`),
+  `src/operations/revert_operations.rs`, `operation_types.rs`, `examples/undo_speed.rs`,
+  `packages/core-protocol/`, `performance-budgets.json`, `docs/plans/09-core-interface.md`.
 - Open questions: none.

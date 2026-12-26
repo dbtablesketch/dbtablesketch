@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Deserializer};
+use serde_json::Value;
 
 use crate::model::{
     Bend, Check, CodeRelationships, ColumnDefault, ColumnType, Dialect, Enum, EnumValue, FontSize,
@@ -184,6 +185,9 @@ pub enum OperationPayload {
     /// `objects.paste`.
     #[serde(rename = "objects.paste")]
     ObjectsPaste(ObjectsPasteOperation),
+    /// `changes.revert`.
+    #[serde(rename = "changes.revert")]
+    ChangesRevert(ChangesRevertOperation),
 }
 
 /// A point on the canvas, in canvas units.
@@ -1281,4 +1285,65 @@ pub struct ObjectsPasteOperation {
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub links_to_diagram: Option<Vec<NewRelationship>>,
+}
+
+/// Takes the changes of a step back, which others may have changed since (RT-05).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct ChangesRevertOperation {
+    /// The changes, oldest first.
+    pub changes: Vec<ChangeToTakeBack>,
+    /// What happens when something is no longer as the changes left it.
+    pub mode: ChangesRevertMode,
+}
+
+/// What a revert does when something is no longer as the changes left it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "snake_case")]
+pub enum ChangesRevertMode {
+    /// It stays, and the rest goes back; with nothing left the batch fails with `conflict`.
+    Fields,
+    /// The batch fails with `conflict`.
+    Whole,
+}
+
+/// A field that changed, or without `field` an object that came or went.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct ChangeToTakeBack {
+    /// The object's kind: `diagram`, `schema`, `enum`, `table`, `column`, `index`, `check`,
+    /// `relationship`, `group` or `note`.
+    pub kind: String,
+    /// The object's id.
+    pub id: Id,
+    /// The field's name in the file format, `position` in the object's list, `layout` for its place
+    /// on the canvas, or `cell` for one value of a table's sample data.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub field: Option<String>,
+    /// The table of a column or an index, the table or column of a check; `null` for the others.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional = nullable))]
+    pub parent_id: Option<Id>,
+    /// Where an object that came or went is in its list.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub position: Option<u32>,
+    /// The row of a `cell`.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub row: Option<u32>,
+    /// The column of a `cell`.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub column_id: Option<Id>,
+    /// The value before the change, or the whole object; `null` for one that came.
+    #[cfg_attr(feature = "typescript", ts(type = "unknown"))]
+    pub before: Value,
+    /// The value after it, or the whole object; `null` for one that went.
+    #[cfg_attr(feature = "typescript", ts(type = "unknown"))]
+    pub after: Value,
 }

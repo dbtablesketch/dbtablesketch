@@ -201,6 +201,12 @@ impl ChangeRecorder {
             .push(Change::Diagram(DiagramChange { before, after }));
     }
 
+    /// Takes `change` back, which the document still has as it is.
+    pub(super) fn take_back(&mut self, document: &mut Diagram, change: Change) {
+        self.changes.push(change.clone().reversed());
+        change.take_back(document);
+    }
+
     /// Takes back everything recorded so far, newest first.
     pub fn roll_back(&mut self, document: &mut Diagram) {
         undo_all(std::mem::take(&mut self.changes), document);

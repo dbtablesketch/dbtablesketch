@@ -198,9 +198,9 @@ link's writer chose them, which may look like names (`"id": "users"`):
   `not_found`, one that makes an id a second time with `conflict`, also after
   that object was deleted. Every failure carries `details.op_index` (from 0),
   tells the link's own ids and leaves the diagram as it was
-- Every operation is taken but `document.replace` and `objects.paste`, which
-  carry whole documents with ids of their own (`invalid_request`); so are an
-  empty list and a diagram that has objects
+- Every operation is taken but `document.replace`, `objects.paste` and
+  `changes.revert`, which carry whole objects with ids of their own
+  (`invalid_request`); so are an empty list and a diagram that has objects
 - Tables and notes the link gives no position (in the operation or by a later
   `layout.move`) are laid out in the same step as `layout.auto` does, rounded
   to `snap_step`, and placed as one block beside the tables they are related
@@ -225,6 +225,7 @@ link's writer chose them, which may look like names (`"id": "users"`):
 | Records | `records.set` (whole table), `records.update_cells` |
 | Layout | `layout.move` (many ids with x, y), `layout.resize`, `layout.collapse`, `layout.bend` (a relationship line's bend point, or null to reset it; added 2026-12-01, RL-09.2), `layout.route` (a line shaped by hand, or null to reset it; added 2026-12-04, RL-12), `layout.flow` (reverses which way a selected line's dashes flow; added 2026-12-02, RL-04.2), `layout.lock` (locks tables in place; added 2026-12-04, TB-14) |
 | Bulk | `objects.delete` (mixed ids), `objects.recolor`, `objects.paste` (clipboard payload at a position) |
+| Undo | `changes.revert` (takes changes back that others may have changed since, added 2026-12-27, RT-05) |
 
 Update operations carry only the fields that change:
 `{ "op": "column.update", "id": "c-new", "set": { "nullable": true } }`.
@@ -1111,13 +1112,20 @@ Messages on the socket are JSON texts with a `type`.
 | `discussion_read` | `thread_id`, `last_read_number`: only to the same person's other tabs |
 
 - **Undo** is a batch with one operation, `changes.revert { changes, mode }`.
-  A change is `{ id, field, before, after }`, an object that came or went
-  `{ id, before, after }` with the whole object or null. With `mode` `fields`
+  A change is `{ kind, id, field, before, after }`, an object that came or went
+  `{ kind, id, parent_id, position, before, after }` with the whole object or
+  null; the changes are in the order they were made. `field` is the field's
+  name in the file format, or `position` (in the object's list), `layout` (its
+  place on the canvas or the shape of its line, whose fields go back one by
+  one, as those of `settings` do) or `cell` (with `row` and `column_id`); a
+  column's `checks` go back check by check. With `mode` `fields`
   each field goes back where its value still is `after`, and the others stay;
   with `whole` one that is not fails the batch with `conflict`. An object
   goes away only as the step left it, else `conflict`. Redo is the same with
   `before` and `after` exchanged. When nothing is left to take back the batch
-  fails with `conflict` too, and the step is passed over
+  fails with `conflict` too, and the step is passed over. `conflict` names the
+  object in `details.id`, and `undo` adds `details.user_id`, who changed it.
+  The TypeScript core answers `unsupported`
 - **`created_ids`** are taken in order. When running a batch needs others (a
   dialect change that met a new column), the server's list in `batch` counts,
   and the sender runs its batch again with it. New objects of typed code take

@@ -39,6 +39,25 @@ pub enum ObjectKind {
 }
 
 impl ObjectKind {
+    /// Every kind.
+    const ALL: [Self; 10] = [
+        Self::Diagram,
+        Self::Schema,
+        Self::Enum,
+        Self::Table,
+        Self::Column,
+        Self::Index,
+        Self::Check,
+        Self::Relationship,
+        Self::Group,
+        Self::Note,
+    ];
+
+    /// The kind with this name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
     /// The kind's name in messages, as the TypeScript core writes it (`ObjectKindInDocument`).
     pub fn name(self) -> &'static str {
         match self {

@@ -24,6 +24,7 @@ mod paste_operations;
 mod primary_key;
 mod records_operations;
 mod relationship_operations;
+mod revert_operations;
 mod schema_operations;
 mod table_operations;
 
@@ -102,6 +103,7 @@ pub static OPERATIONS: &[&dyn Operation] = &[
     &bulk_operations::ObjectsDelete,
     &bulk_operations::ObjectsRecolor,
     &paste_operations::ObjectsPaste,
+    &revert_operations::ChangesRevert,
 ];
 
 /// The operation with this name in `registry` (`OPERATIONS` for this core), if it has one.
@@ -117,7 +119,7 @@ pub fn find_operation_in<'registry>(
 
 /// Every operation name of the protocol (`operationTypes` in `packages/core-protocol`); a name
 /// outside it is an unknown operation, a name in it without a registered type is unsupported.
-pub const OPERATION_TYPES: [&str; 49] = [
+pub const OPERATION_TYPES: [&str; 50] = [
     "diagram.update",
     "settings.update",
     "dialect.change",
@@ -167,6 +169,7 @@ pub const OPERATION_TYPES: [&str; 49] = [
     "objects.delete",
     "objects.recolor",
     "objects.paste",
+    "changes.revert",
 ];
 
 #[cfg(test)]

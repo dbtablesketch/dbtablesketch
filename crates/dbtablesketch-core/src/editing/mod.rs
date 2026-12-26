@@ -3,17 +3,21 @@
 //! `crate::operations`.
 
 mod apply;
+mod change_json;
 mod change_recorder;
 mod changes;
 mod history;
 mod link_ids;
 mod link_layout;
 mod link_patch;
+mod other_batch;
+mod revert;
 
 pub use apply::{
     AppliedStep, BatchResult, EDITING_REQUESTS, apply_as_one_step, apply_import_as_one_step,
     run_operations, run_operations_with_paste,
 };
+pub use change_json::{ChangeToRevert, read_change, write_changes};
 pub use change_recorder::ChangeRecorder;
 pub use changes::{
     CellChange, Change, DiagramChange, DiagramValue, DocumentObject, ListOwner, ListedObject,
@@ -21,10 +25,14 @@ pub use changes::{
     undo_all,
 };
 pub use history::{History, HistoryEntry};
+pub(crate) use other_batch::apply_other_batch;
+pub use revert::{Revert, RevertMode, revert_changes};
 
 #[cfg(test)]
 mod changes_tests;
 #[cfg(test)]
 mod link_patch_tests;
+#[cfg(test)]
+mod own_undo_tests;
 #[cfg(test)]
 mod tests;

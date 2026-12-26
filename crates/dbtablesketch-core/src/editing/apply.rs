@@ -5,9 +5,10 @@
 use serde_json::{Map, Value, json};
 
 use super::change_recorder::ChangeRecorder;
-use super::changes::{Change, undo_all};
+use super::changes::Change;
 use super::history::HistoryEntry;
 use super::link_patch::patch_apply_request;
+use super::revert::{RevertMode, revert_changes};
 use crate::clipboard::ClipboardPayload;
 use crate::code_mode::{ChangeSource, StepDirection};
 use crate::core::{CoreEnvironment, RequestHandler};
@@ -240,7 +241,7 @@ struct Batch<'request> {
 
 /// Changes the document without its DBML text, which code mode alone changes. Gives the text that a
 /// document brought along when it took the place of this one.
-fn apart_from_text<Outcome>(
+pub(super) fn apart_from_text<Outcome>(
     document: &mut Diagram,
     change: impl FnOnce(&mut Diagram) -> Outcome,
 ) -> (Outcome, Option<String>) {
@@ -377,7 +378,7 @@ fn undo_request(
     state.prepare_text_for_change();
     let touched = entry.touched.clone();
     let schema_changed = entry.schema_changed;
-    let source = ChangeSource::History(entry.texts.clone(), StepDirection::Undo);
+    let mut source = ChangeSource::History(entry.texts.clone(), StepDirection::Undo);
     let document = state.require_editable_document_mut("undo")?;
     if let Some(change) = entry.code_change.take() {
         entry.code_change = Some(change.apply(document));
@@ -385,11 +386,36 @@ fn undo_request(
         state.commit_code_turn(&touched, schema_changed, source, environment);
     } else {
         let undo_steps = std::mem::take(&mut entry.undo_steps);
-        apart_from_text(document, |document| undo_all(undo_steps, document));
+        let (undone, _) = apart_from_text(document, |document| {
+            revert_changes(document, undo_steps, RevertMode::Fields)
+        });
+        match undone {
+            Ok(true) => {}
+            // The edits of the step say more than what went back: the reader makes new ones.
+            Ok(false) => source = ChangeSource::History(Vec::new(), StepDirection::Undo),
+            // The step is passed over: the next undo takes the one before it.
+            Err(failure) => return Err(pass_over(state, failure, &touched)),
+        }
         state.history.undone(entry);
         state.commit_change(&touched, schema_changed, source, environment);
     }
     Ok(json!({ "revision": state.revision }))
+}
+
+/// Announces that a step left the history without a change, and adds who changed its objects since
+/// to the failure (`details.user_id`), when somebody is known.
+fn pass_over(state: &mut CoreState, mut failure: CoreFailure, touched: &[Id]) -> CoreFailure {
+    let history_status = state.history.status();
+    state.emit("history", &history_status);
+    let details = failure.details.get_or_insert_with(Map::new);
+    let kept_id = details
+        .get("id")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    if let Some(user_id) = state.history.other_of(kept_id.iter().chain(touched)) {
+        details.insert("user_id".to_string(), json!(user_id));
+    }
+    failure
 }
 
 fn redo_request(

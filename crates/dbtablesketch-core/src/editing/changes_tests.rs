@@ -9,7 +9,7 @@ use crate::defaults::{NewDiagram, new_diagram};
 use crate::model::{Diagram, Dialect};
 
 /// Runs the operations and gives what they changed.
-fn run(document: &mut Diagram, operations: Value) -> Vec<Change> {
+pub(super) fn run(document: &mut Diagram, operations: Value) -> Vec<Change> {
     let operations = operations.as_array().expect("a list of operations");
     let mut id_count = 0;
     let mut new_id = || {
@@ -22,7 +22,7 @@ fn run(document: &mut Diagram, operations: Value) -> Vec<Change> {
 }
 
 /// A PostgreSQL diagram with an object of every kind.
-fn diagram() -> Diagram {
+pub(super) fn diagram() -> Diagram {
     let mut document = new_diagram(NewDiagram {
         id: "diagram".to_string(),
         name: "Blog".to_string(),
@@ -79,11 +79,9 @@ fn diagram() -> Diagram {
     document
 }
 
-// AC: RT-05.7
-#[test]
-fn every_kind_of_change_is_taken_back() {
-    let before = diagram();
-    for operation in [
+/// An operation of every kind that changes the diagram.
+pub(super) fn operations_of_every_kind() -> Vec<Value> {
+    vec![
         json!({ "op": "diagram.update", "set": { "name": "Shop", "description": "Sells" } }),
         json!({ "op": "settings.update", "set": { "comments_collapsed": true } }),
         json!({ "op": "dialect.change", "dialect": "mysql" }),
@@ -93,7 +91,7 @@ fn every_kind_of_change_is_taken_back() {
         json!({ "op": "table.update", "id": "posts", "set": { "name": "texts" } }),
         json!({ "op": "table.delete", "id": "users" }),
         json!({ "op": "column.add", "table_id": "users", "index": 0,
-                "column": { "id": "email", "name": "email" } }),
+            "column": { "id": "email", "name": "email" } }),
         json!({ "op": "column.update", "id": "posts-user", "set": { "name": "author_id" } }),
         json!({ "op": "column.move", "id": "posts-user", "index": 0 }),
         json!({ "op": "column.delete", "id": "posts-user" }),
@@ -111,14 +109,21 @@ fn every_kind_of_change_is_taken_back() {
         json!({ "op": "group.delete", "id": "people", "members": "keep_members" }),
         json!({ "op": "group.delete", "id": "people", "members": "delete_members" }),
         json!({ "op": "objects.recolor", "ids": ["users", "author", "texts"],
-                "color": "#16a34a" }),
+            "color": "#16a34a" }),
         json!({ "op": "objects.recolor", "ids": ["note"], "color": "blue" }),
         json!({ "op": "layout.move", "moves": [{ "id": "users", "x": 5, "y": 6 }] }),
         json!({ "op": "layout.bend", "id": "author", "bend": { "dx": 4, "dy": 5 } }),
         json!({ "op": "records.set", "table_id": "posts", "records": null }),
         json!({ "op": "records.update_cells", "table_id": "posts",
-                "cells": [{ "row": 1, "column_id": "posts-user", "value": 7 }] }),
-    ] {
+            "cells": [{ "row": 1, "column_id": "posts-user", "value": 7 }] }),
+    ]
+}
+
+// AC: RT-05.7
+#[test]
+fn every_kind_of_change_is_taken_back() {
+    let before = diagram();
+    for operation in operations_of_every_kind() {
         let mut document = before.clone();
         let changes = run(&mut document, json!([operation]));
         assert!(document != before, "{operation} changes the diagram");
