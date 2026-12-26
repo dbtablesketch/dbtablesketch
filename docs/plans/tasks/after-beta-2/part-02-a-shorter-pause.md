@@ -16,6 +16,13 @@ On a computer half as fast, an edit and a jump keep the page busy for well under
 - This part measures, so it waits for the `performance` job of its own pushes and reads its log; it need not wait for the other checks (adviser, 2026-12-26).
 - `showPart` makes new arrays of all nodes and edges and new sets of their ids in every step, up to some hundred steps for each jump.
 - The adviser details this part from what part 1 finds.
+- Before you begin: this worktree has no built WebAssembly modules, so the app's typecheck fails on four errors. Build them once with `bun run build:wasm` in `apps/web`, then `cargo clean`.
+- `git push` cancels the run of the push before it, so put several changes behind one `performance` run where they can be told apart in its log.
+- The order of A on a slowed page, from part 1's profile: the canvas's build 19.5 ms, the issues' list and its offsets 9.1, the minimap's lists 5, then Svelte's checking. Items 1 and 2 of the Code section come first, since they take the most and change nothing that is drawn.
+- `issues` in `diagram-editor.svelte` gives each entry a getter `fix`, and the panel keys its rows by `id` (`code-position`): keep both when old entries are kept.
+- An issue's table name and the minimap's place and color do depend on the index: a renamed or moved table must show at once. Test both.
+- All JavaScript is at 829,173 of 830,000 bytes. When it does not fit after taking code out, `totalGzipBytes` may go up by what is needed, at most to 832,000, with the numbers in Handoff (owner, 2026-12-24: size budgets may rise, speed budgets not).
+- Begin with the check runs of the branch's newest commit (the handover after `28826f50`; its push cancels the run of the one before).
 
 ## Code
 
