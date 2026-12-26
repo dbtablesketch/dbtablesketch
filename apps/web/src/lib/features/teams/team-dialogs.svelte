@@ -34,7 +34,8 @@
       {description}
     </Dialog.Description>
   </Dialog.Header>
-  {#if teamState.problem}
+  <!-- A refusal closes the dialog and stands on the page, so the closing dialog does not say it too. -->
+  {#if teamState.problem && teamState.isDialogOpen}
     <FormProblem lines={[teamState.problem]} />
   {/if}
 {/snippet}
