@@ -15,6 +15,10 @@ One place in the server knows what a person may do with a diagram.
 
 - Today the repositories take `owner_user_id` and search with it, so another user's diagram is a missing one; the diagram, version and sharing features all do this.
 - Rust orders an enum by its variants, so `none < view < comment < edit < admin` can be derived.
+- From part 1: the PostgreSQL migration had not run anywhere when part 1 ended. Look at `server tests (PostgreSQL 15)` first and fix what failed there before anything else.
+- `tag` in both adapters stores `owner_user_id` as a version's author; with a level from a grant the author is the person who tags, not the owner.
+- `diagrams.owner_user_id` is null for a team's diagram, so a query that joins or reads it as text must not fail or drop the row.
+- Begin with the check runs of the branch's newest commit (the handover after `63d42088`; its push cancels the run of the one before).
 
 ## Code
 
