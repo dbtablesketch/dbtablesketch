@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 ## Current position
 
@@ -243,9 +243,8 @@ in [HISTORY.md](HISTORY.md).
 
 - Phase 2 building, one task, one worktree and one part session at a time
   (owner, 2026-12-25: "go one by one at a time"). Milestone 0.3.0 is out as
-  `0.1.0-beta.2`. Next, in this order: typing in large code on a slow runner
-  (#1079, open again), a docs task for what came since #1048, then milestone
-  0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels` and
+  `0.1.0-beta.2`. Next, in this order: a docs task for what came since #1048,
+  then milestone 0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels` and
   `own-undo` first.
 - The second beta, `0.1.0-beta.2`, is published (#1090, 2026-12-26): notes,
   files, checksums, attestations, the image and the live app checked. The 51
@@ -260,10 +259,17 @@ in [HISTORY.md](HISTORY.md).
   at most 37 ms in three runs then; a failure of it is read, not only run
   again. For the owner: a look at `/d/online-shop`, whose
   database menu now has SQL Server and whose File menu has Switch diagram.
-  All JavaScript is at 829,173 of 830,000 bytes and `core.wasm` at 451,677
+  All JavaScript is at 829,769 of 830,000 bytes and `core.wasm` at 451,677
   of 452,000, so the next feature raises both limits a little.
-- GR-05.1 failed twice in one run, since the group toolbar moved as Delete
-  group was clicked (#1087): run the shard again, and find the cause.
+- The repairs after the second beta merged and folded (#1095 for #1079 and
+  #1087, part issues #1092 to #1094 and #1096; plan in
+  `archive/after-beta-2/`, choices in its D1 to D8). At half speed the edit's
+  answer takes about 15 ms (60 before) and the jump's about 31 (52 before);
+  the browser's own collection of memory stays the longest task. #1079 stays
+  open until the next beta: it is closed, and CM-03 Accepted, when no
+  `performance` run on `develop` has failed CM-03.6 by then. The group
+  toolbar never moved by itself, the test tool scrolled the canvas. Open:
+  a control out of view may stay there when the keyboard reaches it (#1097).
 - The repairs before the beta merged and folded (#1078 for #1050, part
   issues #1074 to #1077; plan in `archive/before-the-beta/`, choices in its
   D1 to D11). For the owner: a look at `/d/online-shop?show=file-changed`
@@ -728,3 +734,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   features Accepted, 238 / 278, the roadmap synced. The
   acceptance check reads the `sql` jobs' reports now: five criteria have tests
   on real databases only.
+- 2026-12-27: Merged the repairs after the second beta (#1095, four parts);
+  archived. No criterion ticked.

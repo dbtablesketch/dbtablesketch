@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue after-beta-2 part N from docs/plans/tasks/after-beta-2/README.md.
+Continue after-beta-2 part N from docs/plans/archive/after-beta-2/README.md.
 ```
 
 The session then:
@@ -91,7 +91,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Speed first, as asked: the repair of part 3 is not slow. Job 160735853276 (same app code as `b22e5ed4`), 2,000 tables at 15%: 2.7% dropped, 3.1% with a selection, 1.3% presenting, 33 ms at most and no long task, against 12.1%, 18.7% and 11.0% on the slow runner of `b22e5ed4`. The core's first reading took 652 ms and its slowest edit 66 ms (932 and 106 there). The slowed page's longest tasks: 42.6, 41.2, 35.7, 32.2 and 32.1 ms. CM-03.6 passed at its first try.
 - `acceptance` failed on `7bffaedf`, where it ran to its end (the 12 runs before it were cancelled by the next push): DB-09.6 "has no passing test". `scripts/acceptance.ts` did not know the `%s` of a `test.each` title, so its Vitest test never matched; the Rust test covers it, but a pull request without Rust changes does not run that, and DB-09 is Accepted only since 2026-12-26. `%s` and its like now stand for any text, with a unit test; checked against the reports of the failed run.
 - Left: nothing in this plan. For the adviser: a control out of view that gets the focus from the keyboard should stay out of view on the real canvas, since Svelte Flow undoes the browser's scroll, while the preview is a real scroll container. Read from the code, not tried. Following the focus would change what the app does, so it is not done here.
-- Still open from part 3: one of three usual pages may have a task over 35 ms that is mostly the browser's own collection. The numbers of parts 1 to 3 are in `git show 6de62bd7:docs/plans/tasks/after-beta-2/README.md`.
+- Still open from part 3: one of three usual pages may have a task over 35 ms that is mostly the browser's own collection. The numbers of parts 1 to 3 are in `git show 6de62bd7:docs/plans/archive/after-beta-2/README.md`.
 - Sizes: no app code changed in part 4, so all JavaScript stays at 829,769 of 830,000 bytes.
 - No changelog line: nothing a user sees changed in part 4.
 - Decisions: D8.
