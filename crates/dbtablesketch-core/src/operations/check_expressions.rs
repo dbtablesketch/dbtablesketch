@@ -6,6 +6,7 @@
 
 use super::OperationContext;
 use crate::dialect_conversion::values_check::needs_quotes;
+use crate::editing::ListOwner;
 use crate::model::{Check, Dialect, Table};
 use crate::mysql_reserved_words::{
     MARIADB_RESERVED_WORDS, MYSQL_AND_MARIADB_RESERVED_WORDS, MYSQL_RESERVED_WORDS,
@@ -490,34 +491,39 @@ pub(crate) fn rename_column_in_checks(
     let renamed_check = |check: &Check| {
         check_with_renamed_column(dialect, &table.name, &check.expression, before, after)
     };
-    // The place of each check, its column's or none for the table's own, with its new text.
-    let mut new_expressions = Vec::new();
+    // Each check with its new text and its place: the columns' checks, then the table's own.
+    let mut renamed_checks = Vec::new();
     let owners = table
         .columns
         .iter()
         .enumerate()
-        .map(|(position, column)| (Some(position), &column.id, &column.checks))
-        .chain(std::iter::once((None, &table.id, &table.checks)));
-    for (owner_position, owner_id, checks) in owners {
+        .map(|(column_position, column)| {
+            let owner = ListOwner::Column {
+                table_position,
+                column_position,
+            };
+            (owner, &column.id, &column.checks)
+        })
+        .chain(std::iter::once((
+            ListOwner::Table(table_position),
+            &table.id,
+            &table.checks,
+        )));
+    for (owner, owner_id, checks) in owners {
         for (check_position, check) in checks.iter().enumerate() {
             if let Some(expression) = renamed_check(check) {
                 context.change.touch([check.id.as_str(), owner_id.as_str()]);
-                new_expressions.push((owner_position, check_position, expression));
+                let check = Check {
+                    expression,
+                    ..check.clone()
+                };
+                renamed_checks.push((owner, check_position, check));
             }
         }
     }
-    for (owner_position, check_position, expression) in new_expressions {
-        context.recorder.replace(
-            context.document,
-            move |document| {
-                let table = &mut document.schema.tables[table_position];
-                let checks = match owner_position {
-                    Some(position) => &mut table.columns[position].checks,
-                    None => &mut table.checks,
-                };
-                &mut checks[check_position].expression
-            },
-            expression,
-        );
+    for (owner, check_position, check) in renamed_checks {
+        context
+            .recorder
+            .replace_at(context.document, owner, check_position, check);
     }
 }

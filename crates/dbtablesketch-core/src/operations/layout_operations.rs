@@ -13,6 +13,7 @@ use serde_json::{Map, Value, json};
 use super::{Operation, OperationContext};
 use crate::defaults::DEFAULT_TABLE_WIDTH;
 use crate::document_lookup::{ObjectKind, collect_object_ids, require_relationship};
+use crate::editing::Place;
 use crate::field_checks::is_finite_number;
 use crate::geometry::{DEFAULT_GROUP_SIZE, DEFAULT_NOTE_SIZE};
 use crate::model::{
@@ -59,22 +60,6 @@ fn layout_kind_of(document: &Diagram, id: Option<&Value>) -> Result<LayoutKind, 
     }
 }
 
-fn table_layouts(document: &mut Diagram) -> &mut BTreeMap<Id, TableLayout> {
-    &mut document.layout.tables
-}
-
-fn group_layouts(document: &mut Diagram) -> &mut BTreeMap<Id, GroupLayout> {
-    &mut document.layout.groups
-}
-
-fn note_layouts(document: &mut Diagram) -> &mut BTreeMap<Id, NoteLayout> {
-    &mut document.layout.notes
-}
-
-fn relationship_layouts(document: &mut Diagram) -> &mut BTreeMap<Id, RelationshipLayout> {
-    &mut document.layout.relationships
-}
-
 /// The layout a table gets when the file had none.
 pub fn default_table_layout() -> TableLayout {
     TableLayout {
@@ -107,21 +92,21 @@ fn default_note_layout() -> NoteLayout {
 
 /// Changes an object's layout entry (created from `default` when the file had none) and writes
 /// it back through the recorder.
-fn change_layout_entry<Entry: Clone + 'static>(
+fn change_layout_entry<Entry: Clone + Into<Place>>(
     context: &mut OperationContext<'_>,
-    locate: fn(&mut Diagram) -> &mut BTreeMap<Id, Entry>,
+    entries: fn(&Diagram) -> &BTreeMap<Id, Entry>,
     id: &str,
     default: fn() -> Entry,
     change: impl FnOnce(&mut Entry),
 ) {
-    let mut entry = locate(context.document)
+    let mut entry = entries(context.document)
         .get(id)
         .cloned()
         .unwrap_or_else(default);
     change(&mut entry);
     context
         .recorder
-        .set_entry(context.document, locate, id.to_string(), entry);
+        .set_place(context.document, id.to_string(), entry);
 }
 
 /// A width or height: a number above 0 (`requireSize`).
@@ -214,16 +199,13 @@ fn reset_line(context: &mut OperationContext<'_>, relationship_id: &str) {
             route: None,
             flow_reversed: true,
         };
-        context.recorder.set_entry(
-            context.document,
-            relationship_layouts,
-            relationship_id.to_string(),
-            entry,
-        );
+        context
+            .recorder
+            .set_place(context.document, relationship_id.to_string(), entry);
     } else {
         context
             .recorder
-            .remove_entry(context.document, relationship_layouts, relationship_id);
+            .remove_place(context.document, ObjectKind::Relationship, relationship_id);
     }
 }
 
@@ -256,12 +238,9 @@ fn place_line_shape(context: &mut OperationContext<'_>, relationship_id: &str, s
             entry.route = Some(route);
         }
     }
-    context.recorder.set_entry(
-        context.document,
-        relationship_layouts,
-        relationship_id.to_string(),
-        entry,
-    );
+    context
+        .recorder
+        .set_place(context.document, relationship_id.to_string(), entry);
 }
 
 /// The relationship an operation names, with the ids a change to its line touches: the line is
@@ -317,7 +296,7 @@ impl Operation for LayoutMove {
                 LayoutKind::Table => {
                     change_layout_entry(
                         context,
-                        table_layouts,
+                        |document| &document.layout.tables,
                         id,
                         default_table_layout,
                         |entry| {
@@ -329,7 +308,7 @@ impl Operation for LayoutMove {
                 LayoutKind::Group => {
                     change_layout_entry(
                         context,
-                        group_layouts,
+                        |document| &document.layout.groups,
                         id,
                         default_group_layout,
                         |entry| {
@@ -339,10 +318,16 @@ impl Operation for LayoutMove {
                     );
                 }
                 LayoutKind::Note => {
-                    change_layout_entry(context, note_layouts, id, default_note_layout, |entry| {
-                        entry.x = x;
-                        entry.y = y;
-                    });
+                    change_layout_entry(
+                        context,
+                        |document| &document.layout.notes,
+                        id,
+                        default_note_layout,
+                        |entry| {
+                            entry.x = x;
+                            entry.y = y;
+                        },
+                    );
                 }
             }
             context.change.touch([id]);
@@ -381,21 +366,39 @@ impl Operation for LayoutResize {
         };
         match kind {
             LayoutKind::Table => {
-                change_layout_entry(context, table_layouts, id, default_table_layout, |entry| {
-                    entry.width = width;
-                });
+                change_layout_entry(
+                    context,
+                    |document| &document.layout.tables,
+                    id,
+                    default_table_layout,
+                    |entry| {
+                        entry.width = width;
+                    },
+                );
             }
             LayoutKind::Group => {
-                change_layout_entry(context, group_layouts, id, default_group_layout, |entry| {
-                    entry.width = width;
-                    entry.height = height.unwrap_or(entry.height);
-                });
+                change_layout_entry(
+                    context,
+                    |document| &document.layout.groups,
+                    id,
+                    default_group_layout,
+                    |entry| {
+                        entry.width = width;
+                        entry.height = height.unwrap_or(entry.height);
+                    },
+                );
             }
             LayoutKind::Note => {
-                change_layout_entry(context, note_layouts, id, default_note_layout, |entry| {
-                    entry.width = width;
-                    entry.height = height.unwrap_or(entry.height);
-                });
+                change_layout_entry(
+                    context,
+                    |document| &document.layout.notes,
+                    id,
+                    default_note_layout,
+                    |entry| {
+                        entry.width = width;
+                        entry.height = height.unwrap_or(entry.height);
+                    },
+                );
             }
         }
         context.change.touch([id]);
@@ -436,7 +439,7 @@ impl Operation for LayoutCollapse {
                 LayoutKind::Table => {
                     change_layout_entry(
                         context,
-                        table_layouts,
+                        |document| &document.layout.tables,
                         id,
                         default_table_layout,
                         |entry| {
@@ -447,7 +450,7 @@ impl Operation for LayoutCollapse {
                 LayoutKind::Group => {
                     change_layout_entry(
                         context,
-                        group_layouts,
+                        |document| &document.layout.groups,
                         id,
                         default_group_layout,
                         |entry| {
@@ -496,9 +499,15 @@ impl Operation for LayoutLock {
                 ));
             }
             let id = id_value.as_str().unwrap_or_default();
-            change_layout_entry(context, table_layouts, id, default_table_layout, |entry| {
-                entry.locked = locked;
-            });
+            change_layout_entry(
+                context,
+                |document| &document.layout.tables,
+                id,
+                default_table_layout,
+                |entry| {
+                    entry.locked = locked;
+                },
+            );
             context.change.touch([id]);
         }
         Ok(())
@@ -607,26 +616,20 @@ impl Operation for LayoutFlow {
                     flow_reversed: false,
                 });
                 entry.flow_reversed = true;
-                context.recorder.set_entry(
-                    context.document,
-                    relationship_layouts,
-                    relationship_id.to_string(),
-                    entry,
-                );
+                context
+                    .recorder
+                    .set_place(context.document, relationship_id.to_string(), entry);
             }
             Some(mut entry) if entry.bend.is_some() || entry.route.is_some() => {
                 entry.flow_reversed = false;
-                context.recorder.set_entry(
-                    context.document,
-                    relationship_layouts,
-                    relationship_id.to_string(),
-                    entry,
-                );
+                context
+                    .recorder
+                    .set_place(context.document, relationship_id.to_string(), entry);
             }
             Some(_) => {
-                context.recorder.remove_entry(
+                context.recorder.remove_place(
                     context.document,
-                    relationship_layouts,
+                    ObjectKind::Relationship,
                     relationship_id,
                 );
             }

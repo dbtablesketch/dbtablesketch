@@ -1,13 +1,13 @@
 //! The undo and redo stacks (`09-core-interface.md`, History; `history.ts` in the TypeScript
-//! core). One entry per `apply` batch, or per run of batches with the same `merge_key`. Undo runs
-//! the recorded undo steps; redo replays the operations, which records fresh undo steps for the
-//! next undo.
+//! core). One entry per `apply` batch, or per run of batches with the same `merge_key`. Undo takes
+//! the recorded changes back; redo replays the operations, which records them again for the next
+//! undo.
 
 use std::collections::HashSet;
 
 use serde_json::Value;
 
-use super::change_recorder::UndoStep;
+use super::changes::Change;
 use crate::code_mode::{DocumentChange, StepText, TextStep};
 use crate::model::Id;
 use crate::session::HistoryStatus;
@@ -21,8 +21,8 @@ pub struct HistoryEntry {
     pub merge_key: Option<String>,
     /// The operations, as they were sent, for redo.
     pub operations: Vec<Value>,
-    /// How to take the entry back, oldest first.
-    pub undo_steps: Vec<UndoStep>,
+    /// What the entry changed, oldest first.
+    pub undo_steps: Vec<Change>,
     /// Ids the core made while applying the entry (pasted copies), handed back on redo.
     pub created_ids: Vec<Id>,
     /// The ids the entry changed, for the `changed` event of its undo and redo.
@@ -107,7 +107,7 @@ impl History {
     }
 
     /// The redo replayed the operations; its fresh undo steps replace the old ones.
-    pub fn redone(&mut self, undo_steps: Vec<UndoStep>) {
+    pub fn redone(&mut self, undo_steps: Vec<Change>) {
         if let Some(mut entry) = self.redo_entries.pop() {
             // A redone entry never merges with the next batch: the user stepped through history.
             entry.undo_steps = undo_steps;

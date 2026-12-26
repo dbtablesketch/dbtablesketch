@@ -4,7 +4,8 @@
 
 use serde_json::{Map, Value, json};
 
-use super::change_recorder::{ChangeRecorder, UndoStep, undo_all};
+use super::change_recorder::ChangeRecorder;
+use super::changes::{Change, undo_all};
 use super::history::HistoryEntry;
 use super::link_patch::patch_apply_request;
 use crate::clipboard::ClipboardPayload;
@@ -29,8 +30,8 @@ pub const EDITING_REQUESTS: [(&str, RequestHandler); 4] = [
 /// What a batch did: how to take it back, what it touched and the ids it made.
 #[derive(Debug)]
 pub struct BatchResult {
-    /// How to take the batch back, oldest first.
-    pub undo_steps: Vec<UndoStep>,
+    /// What the batch changed, oldest first.
+    pub undo_steps: Vec<Change>,
     /// The touched ids and whether the schema changed.
     pub change: ChangeTracker,
     /// Ids the core made while running the batch, in order.
@@ -107,7 +108,7 @@ pub(super) fn run_operations_with(
         return Err(failure);
     }
     Ok(BatchResult {
-        undo_steps: recorder.into_steps(),
+        undo_steps: recorder.into_changes(),
         change,
         created_ids,
     })

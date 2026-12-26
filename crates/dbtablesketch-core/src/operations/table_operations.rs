@@ -12,6 +12,7 @@ use crate::document_lookup::{
     ids_in_table, owned_ids, require_enum_reference, require_group_reference,
     require_schema_reference, require_table, require_unused_ids,
 };
+use crate::editing::ListOwner;
 use crate::field_checks::{
     TABLE_FIELD_CHECKS, is_finite_number, is_non_empty_text, with_field_changes,
 };
@@ -21,14 +22,6 @@ use crate::protocol::{CoreFailure, ErrorCode, next_table_color};
 
 /// A duplicate without a position lands this far right of and below its source.
 const DUPLICATE_OFFSET: f64 = 40.0;
-
-fn tables(document: &mut Diagram) -> &mut Vec<Table> {
-    &mut document.schema.tables
-}
-
-fn table_layouts(document: &mut Diagram) -> &mut std::collections::BTreeMap<Id, TableLayout> {
-    &mut document.layout.tables
-}
 
 /// The name itself when free in its schema, otherwise `<name>_copy`, `<name>_copy_2`, ...
 /// (SE-03.1).
@@ -192,10 +185,10 @@ fn insert_table(context: &mut OperationContext<'_>, table: Table, layout: TableL
     let end = context.document.schema.tables.len();
     context
         .recorder
-        .insert_at(context.document, tables, end, table);
+        .insert_at(context.document, ListOwner::Diagram, end, table);
     context
         .recorder
-        .set_entry(context.document, table_layouts, table_id, layout);
+        .set_place(context.document, table_id, layout);
     context.change.touch(touched.iter().map(String::as_str));
     context.change.touch(group_id.as_deref());
     context.change.mark_schema_changed();
@@ -269,9 +262,10 @@ impl Operation for TableUpdate {
         )?;
         require_schema_reference(document, updated.schema_id.as_deref())?;
         let table_id = updated.id.clone();
-        context.recorder.replace(
+        context.recorder.replace_at(
             context.document,
-            move |document| &mut document.schema.tables[table_position],
+            ListOwner::Diagram,
+            table_position,
             updated,
         );
         context.change.touch([table_id.as_str()]);

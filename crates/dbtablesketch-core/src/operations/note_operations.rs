@@ -8,19 +8,16 @@ use super::delete_objects::delete_note;
 use super::table_operations::require_position;
 use super::{Operation, OperationContext};
 use crate::document_lookup::{require_group_reference, require_note, require_unused_ids};
+use crate::editing::ListOwner;
 use crate::field_checks::{
     NOTE_FIELD_CHECKS, check_fields, is_non_empty_text, with_field_changes, with_fields,
 };
 use crate::geometry::DEFAULT_NOTE_SIZE;
-use crate::model::{Diagram, FontSize, Note, NoteLayout};
+use crate::model::{FontSize, Note, NoteLayout};
 use crate::protocol::{CoreFailure, ErrorCode};
 
 /// A new note's color (`defaultNoteColor`).
 pub const DEFAULT_NOTE_COLOR: &str = "yellow";
-
-fn notes(document: &mut Diagram) -> &mut Vec<Note> {
-    &mut document.schema.notes
-}
 
 /// `note.add { note, position? }`.
 pub struct NoteAdd;
@@ -70,10 +67,9 @@ impl Operation for NoteAdd {
         let end = document.schema.notes.len();
         context
             .recorder
-            .insert_at(context.document, notes, end, note);
-        context.recorder.set_entry(
+            .insert_at(context.document, ListOwner::Diagram, end, note);
+        context.recorder.set_place(
             context.document,
-            |document| &mut document.layout.notes,
             id.clone(),
             NoteLayout {
                 x,
@@ -117,11 +113,9 @@ impl Operation for NoteUpdate {
             previous_group_id,
             updated.group_id.clone(),
         ];
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.notes[position],
-            updated,
-        );
+        context
+            .recorder
+            .replace_at(context.document, ListOwner::Diagram, position, updated);
         context
             .change
             .touch(touched.iter().flatten().map(String::as_str));

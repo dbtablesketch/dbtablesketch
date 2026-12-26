@@ -1,37 +1,20 @@
-//! Records how to take back every change an operation makes to the document, so a batch can be
-//! rolled back when one of its operations fails (a batch is atomic) and undone later as one step
+//! Records every change an operation makes to the document, so a batch can be rolled back when one
+//! of its operations fails (a batch is atomic) and undone later as one step
 //! (`09-core-interface.md`, Editing and History; `change-recorder.ts` in the TypeScript core).
-//! Operations change the document only through it.
-//!
-//! Each change keeps the value it replaced and a locator: a function that finds the changed
-//! place again (a table by its position, a layout map). Undo steps run newest first, so when a
-//! step runs the document is exactly as it was just after that change, and the positions a
-//! locator holds still point at the same objects.
+//! Operations change the document only through it. What it keeps is data (`changes.rs`).
 
-use std::collections::BTreeMap;
-use std::fmt;
+use super::changes::{
+    CellChange, Change, DiagramChange, DiagramValue, DocumentObject, ListOwner, ObjectChange,
+    ObjectPlace, OwnerPlace, Place, PlaceChange, RecordsChange, list_of, put_place, remove_place,
+    undo_all,
+};
+use crate::document_lookup::ObjectKind;
+use crate::model::{Diagram, Id, RecordValue, Records};
 
-use crate::model::{Diagram, Id};
-
-/// One change taken back: it restores what the change replaced.
-pub struct UndoStep(Box<dyn FnOnce(&mut Diagram)>);
-
-impl UndoStep {
-    fn run(self, document: &mut Diagram) {
-        (self.0)(document);
-    }
-}
-
-impl fmt::Debug for UndoStep {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("UndoStep")
-    }
-}
-
-/// The undo steps of the changes made so far, oldest first.
+/// The changes made so far, oldest first.
 #[derive(Debug, Default)]
 pub struct ChangeRecorder {
-    undo_steps: Vec<UndoStep>,
+    changes: Vec<Change>,
 }
 
 impl ChangeRecorder {
@@ -40,102 +23,191 @@ impl ChangeRecorder {
         Self::default()
     }
 
-    /// Puts `value` in the place `locate` finds, remembering the value it replaced.
-    pub fn replace<Value: 'static>(
+    /// Inserts `object` into the list of its kind that `owner` holds, at `position`.
+    pub fn insert_at(
         &mut self,
         document: &mut Diagram,
-        locate: impl Fn(&mut Diagram) -> &mut Value + 'static,
-        value: Value,
-    ) {
-        let previous = std::mem::replace(locate(document), value);
-        self.push(move |document| {
-            *locate(document) = previous;
-        });
-    }
-
-    /// Inserts `item` into the list `locate` finds, at `position`.
-    pub fn insert_at<Item: 'static>(
-        &mut self,
-        document: &mut Diagram,
-        locate: impl Fn(&mut Diagram) -> &mut Vec<Item> + 'static,
+        owner: ListOwner,
         position: usize,
-        item: Item,
+        object: impl Into<DocumentObject>,
     ) {
-        locate(document).insert(position, item);
-        self.push(move |document| {
-            locate(document).remove(position);
-        });
+        self.insert_object(document, owner, position, object.into());
     }
 
-    /// Removes the item at `position` from the list `locate` finds, remembering it.
-    pub fn remove_at<Item: 'static>(
+    fn insert_object(
         &mut self,
         document: &mut Diagram,
-        locate: impl Fn(&mut Diagram) -> &mut Vec<Item> + 'static,
+        owner: ListOwner,
+        position: usize,
+        object: DocumentObject,
+    ) {
+        let after = Some(object.clone());
+        list_of(document, object.kind(), owner).insert_object(position, object);
+        self.push_object(document, owner, [position; 2], None, after);
+    }
+
+    /// Removes the object at `position` from the list of the objects of `kind` that `owner` holds.
+    pub fn remove_at(
+        &mut self,
+        document: &mut Diagram,
+        kind: ObjectKind,
+        owner: ListOwner,
         position: usize,
     ) {
-        let removed = locate(document).remove(position);
-        self.push(move |document| {
-            locate(document).insert(position, removed);
+        let removed = list_of(document, kind, owner).remove_object(position);
+        self.push_object(document, owner, [position; 2], Some(removed), None);
+    }
+
+    /// Puts `object` in the place of the one at `position`; a table keeps the parts it has
+    /// ([`Table::own_fields`](crate::model::Table::own_fields)).
+    pub fn replace_at(
+        &mut self,
+        document: &mut Diagram,
+        owner: ListOwner,
+        position: usize,
+        object: impl Into<DocumentObject>,
+    ) {
+        let object = object.into();
+        self.change_at(document, object.kind(), owner, position, |current| {
+            current.set_own_fields(object);
         });
     }
 
-    /// Sets a map entry, remembering its old value or that there was none.
-    pub fn set_entry<Entry: 'static>(
+    /// Moves the object at `position` to `target` in the list of the objects of `kind`.
+    pub fn move_to(
         &mut self,
         document: &mut Diagram,
-        locate: impl Fn(&mut Diagram) -> &mut BTreeMap<Id, Entry> + 'static,
-        key: Id,
-        value: Entry,
+        kind: ObjectKind,
+        owner: ListOwner,
+        position: usize,
+        target: usize,
     ) {
-        let previous = locate(document).insert(key.clone(), value);
-        self.push(move |document| {
-            let map = locate(document);
-            match previous {
-                Some(previous) => {
-                    map.insert(key, previous);
-                }
-                None => {
-                    map.remove(&key);
-                }
-            }
-        });
+        let objects = list_of(document, kind, owner);
+        let object = objects.remove_object(position);
+        let fields = Some(object.own_fields());
+        objects.insert_object(target, object);
+        self.push_object(document, owner, [position, target], fields.clone(), fields);
     }
 
-    /// Removes a map entry, remembering its value; nothing happens when there is none.
-    pub fn remove_entry<Entry: 'static>(
+    /// Changes own fields of the object of `kind` at `position`: all it has, but for the parts of a
+    /// table ([`Table::own_fields`](crate::model::Table::own_fields)).
+    pub fn change_at(
         &mut self,
         document: &mut Diagram,
-        locate: impl Fn(&mut Diagram) -> &mut BTreeMap<Id, Entry> + 'static,
-        key: &str,
+        kind: ObjectKind,
+        owner: ListOwner,
+        position: usize,
+        change: impl FnOnce(&mut DocumentObject),
     ) {
-        let Some(previous) = locate(document).remove(key) else {
-            return;
-        };
-        let key = key.to_string();
-        self.push(move |document| {
-            locate(document).insert(key, previous);
-        });
+        let objects = list_of(document, kind, owner);
+        let mut object = objects.take_out(position);
+        let before = Some(object.own_fields());
+        change(&mut object);
+        let after = Some(object.own_fields());
+        objects.put_back(position, object);
+        self.push_object(document, owner, [position; 2], before, after);
+    }
+
+    fn push_object(
+        &mut self,
+        document: &Diagram,
+        owner: ListOwner,
+        [position_before, position_after]: [usize; 2],
+        before: Option<DocumentObject>,
+        after: Option<DocumentObject>,
+    ) {
+        self.changes.push(Change::Object(ObjectChange {
+            owner: OwnerPlace::of(document, owner),
+            before,
+            after,
+            position_before,
+            position_after,
+        }));
+    }
+
+    /// Gives the object with this id a place on the canvas.
+    pub fn set_place(&mut self, document: &mut Diagram, id: Id, place: impl Into<Place>) {
+        self.put_place(document, id, place.into());
+    }
+
+    fn put_place(&mut self, document: &mut Diagram, id: Id, place: Place) {
+        let after = Some(place.clone());
+        let before = put_place(document, &id, place);
+        self.push_place(id, before, after);
+    }
+
+    /// Takes the place of the object of `kind` with this id away; nothing happens when it has none.
+    pub fn remove_place(&mut self, document: &mut Diagram, kind: ObjectKind, id: &str) {
+        let before = remove_place(document, kind, id);
+        if before.is_some() {
+            self.push_place(id.to_string(), before, None);
+        }
+    }
+
+    fn push_place(&mut self, id: Id, before: Option<Place>, after: Option<Place>) {
+        self.changes
+            .push(Change::Place(Box::new(PlaceChange { id, before, after })));
+    }
+
+    /// Puts `records` in the place of the table's sample data.
+    pub fn replace_records(
+        &mut self,
+        document: &mut Diagram,
+        table_position: usize,
+        records: Option<Records>,
+    ) {
+        let tables = &mut document.schema.tables;
+        let table = ObjectPlace::at(tables, table_position);
+        let after = records.clone();
+        let before = std::mem::replace(&mut tables[table_position].records, records);
+        self.changes.push(Change::Records(Box::new(RecordsChange {
+            table,
+            before,
+            after,
+        })));
+    }
+
+    /// Puts `value` in a cell of the table's sample data, which it has.
+    pub fn replace_cell(
+        &mut self,
+        document: &mut Diagram,
+        table_position: usize,
+        row: usize,
+        column_position: usize,
+        value: RecordValue,
+    ) {
+        let tables = &mut document.schema.tables;
+        let table = ObjectPlace::at(tables, table_position);
+        let records = tables[table_position]
+            .records
+            .as_mut()
+            .expect("the table's records stay while its cells change");
+        let after = value.clone();
+        let before = std::mem::replace(&mut records.rows[row][column_position], value);
+        self.changes.push(Change::Cell(Box::new(CellChange {
+            table,
+            row,
+            column_id: records.columns[column_position].clone(),
+            before,
+            after,
+        })));
+    }
+
+    /// Puts a value in a field of the diagram itself, or another document in its place.
+    pub fn replace_value(&mut self, document: &mut Diagram, value: DiagramValue) {
+        let after = value.clone();
+        let before = value.put_in(document);
+        self.changes
+            .push(Change::Diagram(DiagramChange { before, after }));
     }
 
     /// Takes back everything recorded so far, newest first.
     pub fn roll_back(&mut self, document: &mut Diagram) {
-        undo_all(std::mem::take(&mut self.undo_steps), document);
+        undo_all(std::mem::take(&mut self.changes), document);
     }
 
-    /// The recorded steps, oldest first, for the history entry.
-    pub fn into_steps(self) -> Vec<UndoStep> {
-        self.undo_steps
-    }
-
-    fn push(&mut self, undo: impl FnOnce(&mut Diagram) + 'static) {
-        self.undo_steps.push(UndoStep(Box::new(undo)));
-    }
-}
-
-/// Runs undo steps newest first.
-pub fn undo_all(undo_steps: Vec<UndoStep>, document: &mut Diagram) {
-    for step in undo_steps.into_iter().rev() {
-        step.run(document);
+    /// The recorded changes, oldest first, for the history entry.
+    pub fn into_changes(self) -> Vec<Change> {
+        self.changes
     }
 }

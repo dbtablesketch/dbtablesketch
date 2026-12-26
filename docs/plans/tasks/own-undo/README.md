@@ -67,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 Changes as data
+- [x] Part 1 Changes as data (2026-12-27; CI on its commit is still open)
 - [ ] Part 2 Fields of one's own
 - [ ] Part 3 What came and went
 - [ ] Part 4 Whole steps and redo
@@ -78,13 +78,46 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D1 (2026-12-27, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/own-undo`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
 - D2 (2026-12-27, adviser): the names of `09-core-interface.md` are used: the operation `changes.revert { changes, mode }`, a change `{ id, field, before, after }`, the failure `conflict` with `details.user_id`. Reason: the server and the live editor build on them.
 - D3 (2026-12-27, adviser): the core gives ids and codes, never a person's name or a sentence with one; the editor makes the text. Reason: the core does not know who is connected.
+- D4 (2026-12-27, part 1): `coreGzipBytes` goes from 452,000 to 454,000. The recorder as data
+  first took 453,949 to 454,011 bytes; one enum for all objects and shared changes of color, group
+  and schema brought it to 453,140, 1,463 more than before (451,677). Reason: each change keeps the
+  value after it too, which parts 2 to 4 need (owner, 2026-12-24: raise only after making it small).
+- D5 (2026-12-27, part 1): a change of a table keeps only the table's own fields
+  (`Table::own_fields`), with columns, indexes, checks and sample data left out, since those change
+  on their own. Reason: less memory, and somebody else's new column is no change of the table's name.
 
 ## Handoff
 
-- Done: part 1, step 1 only: `crates/dbtablesketch-core/examples/undo_speed.rs` and its step in
-  the Ubuntu `rust` job, on the recorder as it was. Its numbers are in that job's log.
-- Left: the rest of part 1, then parts 2 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D3.
-- Files: none yet.
+- Done: part 1. An undo step is a list of `Change` (`editing/changes.rs`), no closures are left.
+  - `Change::Object(ObjectChange)`: `owner`, `before`, `after`, `position_before`,
+    `position_after`. Came: no `before`; went: no `after`; changed or moved: both, with own fields
+    only. The objects are typed, in the enum `DocumentObject`.
+  - `Change::Place` (layout entry), `Records` (a table's whole sample data), `Cell` (one cell),
+    `Diagram` (name, description, settings, dialect, or the whole document).
+  - Every place is an id with the position it had: `find_object` looks there first, then in the
+    list. When the object or its owner is gone, the change is passed over.
+  - A move (`column.move`, `index.move`, `group.move`) is one change with two positions, no longer
+    a removal and an insertion.
+  - `ChangeRecorder`: `insert_at`, `remove_at`, `replace_at`, `change_at`, `move_to`, `set_place`,
+    `remove_place`, `replace_records`, `replace_cell`, `replace_value`, `roll_back`,
+    `into_changes`. The fields `undo_steps` of `BatchResult` and `HistoryEntry` kept their names,
+    so no test from before was changed.
+- Numbers (Ubuntu runner, release, median of 20, 2,000 tables of 10 columns):
+  before (commit `76ffc83c`), recorder alone: delete 24.7 ms, undo 11.9 ms; whole requests: delete
+  1,909 ms, undo 73.8 ms, redo 1,912 ms (`objects.delete` looks at every id before each table).
+  `core.wasm` before: 451,831 bytes gzip on CI. After, built on the laptop: 453,140.
+  After: the step "Undo speed of the native core (RT-05.7)" of the `rust (ubuntu-latest)` job on
+  part 1's commit. Part 2 reads it first: undo may take at most 10% longer.
+- Not run yet (no tests on the laptop): the four tests of `editing/changes_tests.rs`, and every
+  history and conformance test on the new recorder. CI on part 1's commit runs them; part 2 begins
+  with its check runs and fixes what failed.
+- Left: parts 2 to 5.
+- For part 2: a changed object has all its own fields in `before` and `after`, also those the step
+  did not change. Compare the two to find the step's fields, then compare `after` with the document.
+  `take_back` in `ObjectChange` puts the whole `before` back today, which is right only while nobody
+  else edits. A column's `checks` are among its own fields. `core.wasm` has 860 bytes left.
+- Decisions: D1 to D5.
+- Files: `crates/dbtablesketch-core/src/editing/` (`changes.rs`, `change_recorder.rs`,
+  `changes_tests.rs`), `examples/undo_speed.rs`, `.github/workflows/ci.yml`,
+  `performance-budgets.json`, every operation in `src/operations/`.
 - Open questions: none.

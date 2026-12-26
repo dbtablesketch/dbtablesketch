@@ -4,6 +4,7 @@
 
 mod apply;
 mod change_recorder;
+mod changes;
 mod history;
 mod link_ids;
 mod link_layout;
@@ -13,9 +14,16 @@ pub use apply::{
     AppliedStep, BatchResult, EDITING_REQUESTS, apply_as_one_step, apply_import_as_one_step,
     run_operations, run_operations_with_paste,
 };
-pub use change_recorder::{ChangeRecorder, UndoStep, undo_all};
+pub use change_recorder::ChangeRecorder;
+pub use changes::{
+    CellChange, Change, DiagramChange, DiagramValue, DocumentObject, ListOwner, ListedObject,
+    ObjectChange, ObjectPlace, OwnerPlace, Place, PlaceChange, RecordsChange, position_of,
+    undo_all,
+};
 pub use history::{History, HistoryEntry};
 
+#[cfg(test)]
+mod changes_tests;
 #[cfg(test)]
 mod link_patch_tests;
 #[cfg(test)]

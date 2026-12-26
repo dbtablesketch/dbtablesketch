@@ -4,6 +4,8 @@
 //! and is kept.
 
 use super::OperationContext;
+use crate::document_lookup::ObjectKind;
+use crate::editing::{DocumentObject, ListOwner};
 use crate::model::{ColumnDefault, ColumnType, Enum, Id, Schema};
 use crate::postgresql_names::quote_postgresql_name;
 
@@ -201,12 +203,16 @@ pub(crate) fn rename_enum_in_defaults(
         }
     }
     for (table_position, column_position, new_default) in new_defaults {
-        context.recorder.replace(
+        context.recorder.change_at(
             context.document,
-            move |document| {
-                &mut document.schema.tables[table_position].columns[column_position].default
+            ObjectKind::Column,
+            ListOwner::Table(table_position),
+            column_position,
+            |object| {
+                if let DocumentObject::Column(column) = object {
+                    column.default = new_default;
+                }
             },
-            new_default,
         );
     }
 }

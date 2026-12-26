@@ -10,24 +10,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Enum, Group, Id, Note, Relationship, Schema, SchemaSection, Table};
-
-/// An object of the schema that stands in a list and has an id.
-trait ListedObject {
-    fn id(&self) -> &Id;
-}
-
-macro_rules! listed_objects {
-    ($($object:ty),+) => {
-        $(impl ListedObject for $object {
-            fn id(&self) -> &Id {
-                &self.id
-            }
-        })+
-    };
-}
-
-listed_objects!(Schema, Enum, Table, Relationship, Group, Note);
+use crate::editing::ListedObject;
+use crate::model::{Id, SchemaSection, Table};
 
 /// A number for the order of each kind of object, to see that it changed without keeping it.
 pub(super) type OrderHashes = [u64; 6];
@@ -348,6 +332,7 @@ impl SchemaChange {
 #[cfg(all(test, feature = "dbml-import"))]
 mod tests {
     use super::*;
+    use crate::model::{Group, Schema};
 
     /// A schema with these database schemas, and as many notes with ids of their own.
     fn schema(names: &[(&str, &str)]) -> SchemaSection {

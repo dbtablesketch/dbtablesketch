@@ -9,6 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
+use crate::editing::ListOwner;
 use crate::model::{Check, Column, Diagram, Id, Table};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
 
@@ -333,15 +334,26 @@ impl CheckPlace {
         }
     }
 
-    /// The checks list of the owner, for the recorder.
-    pub fn owner_checks(self) -> impl Fn(&mut Diagram) -> &mut Vec<Check> {
-        move |document| {
-            let table = &mut document.schema.tables[self.table_position];
-            match self.owner {
-                CheckOwner::Table => &mut table.checks,
-                CheckOwner::Column(column_position) => &mut table.columns[column_position].checks,
-            }
+    /// What holds the check, for the recorder.
+    pub fn list_owner(&self) -> ListOwner {
+        let table_position = self.table_position;
+        match self.owner {
+            CheckOwner::Table => ListOwner::Table(table_position),
+            CheckOwner::Column(column_position) => ListOwner::Column {
+                table_position,
+                column_position,
+            },
         }
+    }
+
+    /// The check itself.
+    pub fn check<'document>(&self, document: &'document Diagram) -> &'document Check {
+        let table = &document.schema.tables[self.table_position];
+        let checks = match self.owner {
+            CheckOwner::Table => &table.checks,
+            CheckOwner::Column(column_position) => &table.columns[column_position].checks,
+        };
+        &checks[self.check_position]
     }
 }
 

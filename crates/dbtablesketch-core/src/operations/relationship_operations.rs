@@ -7,21 +7,13 @@ use serde_json::{Map, Value, json};
 use super::delete_objects::delete_relationship;
 use super::{Operation, OperationContext};
 use crate::document_lookup::{require_relationship, require_table, require_unused_ids};
+use crate::editing::ListOwner;
 use crate::field_checks::{
     NEW_RELATIONSHIP_FIELD_CHECKS, RELATIONSHIP_FIELD_CHECKS, check_fields, is_non_empty_text,
     with_field_changes, with_fields,
 };
 use crate::model::{Diagram, Relationship, RelationshipEnd, RelationshipKind};
 use crate::protocol::{CoreFailure, ErrorCode};
-
-fn relationships(document: &mut Diagram) -> &mut Vec<Relationship> {
-    &mut document.schema.relationships
-}
-
-/// The relationship at `position`, for the recorder.
-fn relationship_at(position: usize) -> impl Fn(&mut Diagram) -> &mut Relationship {
-    move |document| &mut document.schema.relationships[position]
-}
 
 /// A full relationship from a new relationship's fields; `id`, `kind`, `from` and `to` are
 /// required (`buildRelationship` in `defaults.ts`).
@@ -128,7 +120,7 @@ impl Operation for RelationshipAdd {
         let end = document.schema.relationships.len();
         context
             .recorder
-            .insert_at(context.document, relationships, end, relationship);
+            .insert_at(context.document, ListOwner::Diagram, end, relationship);
         context.change.touch(touched.iter().map(String::as_str));
         context.change.mark_schema_changed();
         Ok(())
@@ -158,7 +150,7 @@ impl Operation for RelationshipUpdate {
         let touched = touched_ids(&updated);
         context
             .recorder
-            .replace(context.document, relationship_at(position), updated);
+            .replace_at(context.document, ListOwner::Diagram, position, updated);
         context.change.touch(touched.iter().map(String::as_str));
         context.change.mark_schema_changed();
         Ok(())
@@ -190,7 +182,7 @@ impl Operation for RelationshipSwap {
         };
         context
             .recorder
-            .replace(context.document, relationship_at(position), swapped);
+            .replace_at(context.document, ListOwner::Diagram, position, swapped);
         context.change.touch(touched.iter().map(String::as_str));
         context.change.mark_schema_changed();
         Ok(())
