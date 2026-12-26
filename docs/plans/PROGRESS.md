@@ -725,4 +725,4 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   parts): 10 criteria ticked, 853 / 1092; archived, the roadmap synced. Milestone
   0.3.0 has every task merged.
 - 2026-12-26: Published the second beta, `0.1.0-beta.2` (#1089, #1090): 51
-  features Accepted, 238 / 278.
+  features Accepted, 238 / 278, the roadmap synced.
