@@ -6,7 +6,7 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
-use super::dto::{ChangeRoleRequest, TeamBody, TeamMemberBody, TeamNameRequest};
+use super::dto::{ChangeRoleRequest, DeleteTeamRequest, TeamBody, TeamMemberBody, TeamNameRequest};
 use super::service::TeamService;
 use crate::error::AppError;
 use crate::features::auth::current_user::CurrentUser;
@@ -57,6 +57,21 @@ pub async fn rename_team(
         .rename(&current_user.user, &team_id, &request.name)
         .await?;
     Ok(Json(team.into()))
+}
+
+/// `DELETE /api/teams/{team_id}` (TM-01.8): 204; 400 `invalid_json`, 403 `forbidden`, 422
+/// `confirmation_mismatch`.
+pub async fn delete_team(
+    State(team_service): State<TeamService>,
+    current_user: CurrentUser,
+    Path(team_id): Path<String>,
+    request: Result<Json<DeleteTeamRequest>, JsonRejection>,
+) -> Result<StatusCode, AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    team_service
+        .delete(&current_user.user, &team_id, &request.confirmation)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// `GET /api/teams/{team_id}/members`: 200 with the members by name.

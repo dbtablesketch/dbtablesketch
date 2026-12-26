@@ -65,6 +65,16 @@ pub trait TeamRepository: Send + Sync {
         name: &str,
     ) -> Result<TeamRole, AppError>;
 
+    /// Deletes the team with its diagrams and everything stored beside them, its folders, groups,
+    /// grants and invitations, in one transaction (TM-01.8). Refused as [`RoleCheck::judge`] does,
+    /// then as [`super::role::check_deletion_confirmation`] does.
+    async fn delete(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        confirmation: &str,
+    ) -> Result<(), AppError>;
+
     /// The team's members, in no order. Whoever asks was checked before.
     async fn list_members(&self, team_id: &str) -> Result<Vec<TeamMember>, AppError>;
 

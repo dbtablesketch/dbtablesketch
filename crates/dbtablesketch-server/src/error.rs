@@ -145,10 +145,13 @@ pub enum AppError {
     /// the field `current_password` (AC-01.5, AC-01.6).
     #[error("wrong password")]
     WrongPassword,
-    /// Deleting an account with a confirmation other than the account's email: 422, code
-    /// `confirmation_mismatch` (AC-02.2).
+    /// Deleting something with a confirmation other than the text to type out, an account's email
+    /// (AC-02.2) or a team's name (TM-01.8): 422, code `confirmation_mismatch`.
     #[error("confirmation mismatch")]
-    ConfirmationMismatch,
+    ConfirmationMismatch {
+        /// What to type.
+        message: &'static str,
+    },
     /// The instance admin asked to delete their own account: 409, code `last_admin` (AC-02.5).
     #[error("last admin")]
     LastAdmin,
@@ -205,6 +208,13 @@ pub enum AppError {
     /// A change that would leave a team without an owner: 409, code `last_owner` (TM-02.4).
     #[error("last owner")]
     LastOwner,
+    /// Deleting the account of the only owner of teams with other members: 409, code `last_owner`
+    /// with the teams' names as `teams` (TM-01.9).
+    #[error("last owner of teams")]
+    LastOwnerOfTeams {
+        /// The names of the teams.
+        team_names: Vec<String>,
+    },
     /// A level that is none of the four: 422, code `invalid_level` (TM-04.1, TM-05.4).
     #[error("invalid level")]
     InvalidLevel,
@@ -290,7 +300,7 @@ impl AppError {
             Self::SignUpClosed => "sign_up_closed",
             Self::EmailTaken => "email_taken",
             Self::WrongPassword => WRONG_PASSWORD_CODE,
-            Self::ConfirmationMismatch => "confirmation_mismatch",
+            Self::ConfirmationMismatch { .. } => "confirmation_mismatch",
             Self::LastAdmin => "last_admin",
             Self::SetupTokenInvalid => "setup_token_invalid",
             Self::SetupRequired => "setup_required",
@@ -304,7 +314,7 @@ impl AppError {
             Self::InvalidVisibility => "invalid_visibility",
             Self::DiagramPrivate => "diagram_private",
             Self::InvalidRole => "invalid_role",
-            Self::LastOwner => "last_owner",
+            Self::LastOwner | Self::LastOwnerOfTeams { .. } => "last_owner",
             Self::InvalidLevel => "invalid_level",
             Self::NotInTeam => "not_in_team",
             Self::GroupNameTaken => "group_name_taken",
@@ -329,7 +339,7 @@ impl AppError {
             Self::InvalidJson => StatusCode::BAD_REQUEST,
             Self::InvalidFields(_)
             | Self::WrongPassword
-            | Self::ConfirmationMismatch
+            | Self::ConfirmationMismatch { .. }
             | Self::InvalidDocument
             | Self::FormatTooNew
             | Self::InvalidVersion(_)
@@ -349,6 +359,7 @@ impl AppError {
             | Self::AlreadySetUp
             | Self::LastAdmin
             | Self::LastOwner
+            | Self::LastOwnerOfTeams { .. }
             | Self::GroupNameTaken
             | Self::BuiltInGroup
             | Self::DiagramExists
@@ -381,7 +392,7 @@ impl AppError {
             }
             Self::EmailTaken => "An account with this email already exists.",
             Self::WrongPassword => WRONG_PASSWORD_MESSAGE,
-            Self::ConfirmationMismatch => "Type your email to confirm.",
+            Self::ConfirmationMismatch { message } => message,
             Self::LastAdmin => "The instance admin cannot delete their account.",
             Self::SetupTokenInvalid => "The setup token is missing or wrong.",
             Self::SetupRequired => "Set up this server first.",
@@ -396,6 +407,9 @@ impl AppError {
             Self::DiagramPrivate => "Make the diagram public to share it.",
             Self::InvalidRole => "A role in a team is owner, admin or member.",
             Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
+            Self::LastOwnerOfTeams { .. } => {
+                "You are the only owner of a team with other members. Make somebody else an owner first."
+            }
             Self::InvalidLevel => "A level is view, comment, edit or admin.",
             Self::NotInTeam => "Only the team's own members and groups can be chosen.",
             Self::GroupNameTaken => "The team has a group with this name already.",
@@ -458,6 +472,9 @@ impl IntoResponse for AppError {
         | Self::ShareImageOutdated { stored_revision } = &self
         {
             error.insert("revision".to_owned(), json!(stored_revision));
+        }
+        if let Self::LastOwnerOfTeams { team_names } = &self {
+            error.insert("teams".to_owned(), json!(team_names));
         }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
         if let Self::TooManySignIns {

@@ -14,6 +14,14 @@ pub struct TeamNameRequest {
     pub name: String,
 }
 
+/// The body of `DELETE /api/teams/{team_id}` (TM-01.8). A missing confirmation counts as empty.
+#[derive(Debug, Deserialize)]
+pub struct DeleteTeamRequest {
+    /// The team's name typed out.
+    #[serde(default)]
+    pub confirmation: String,
+}
+
 /// The body of `PATCH /api/teams/{team_id}/members/{user_id}` (TM-02.3). A missing role counts as
 /// one that does not exist.
 #[derive(Debug, Deserialize)]

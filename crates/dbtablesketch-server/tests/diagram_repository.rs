@@ -8,8 +8,8 @@ mod common;
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListFields, DiagramRepository, NewDiagram, SaveOutcome,
-    StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListFields, DiagramPlace, DiagramRepository, NewDiagram,
+    SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use dbtablesketch_server::features::sharing::repository::DiagramAccess;
 use time::{Duration, OffsetDateTime};
@@ -199,7 +199,7 @@ async fn creating_a_diagram_with_an_id_any_user_has_answers_already_exists_and_k
     assert_eq!(stored.document, document_text(DIAGRAM_ID, "Online shop"));
     assert_eq!(stored.updated_at, fixed_now());
     let other_user_list = diagrams(&database)
-        .list(OTHER_USER_ID)
+        .list(OTHER_USER_ID, DiagramPlace::Personal)
         .await
         .expect("the list is read");
     assert!(other_user_list.is_empty());
@@ -240,7 +240,7 @@ async fn saving_from_the_stored_revision_stores_revision_2_and_the_new_document(
         })
     );
     let listed = diagrams(&database)
-        .list(OWNER_USER_ID)
+        .list(OWNER_USER_ID, DiagramPlace::Personal)
         .await
         .expect("the list is read");
     assert_eq!(listed.len(), 1);
@@ -364,7 +364,7 @@ async fn another_users_diagram_is_missing_to_save_star_and_delete() {
         .await
         .expect_err("the delete is refused");
     let listed = repository
-        .list(OTHER_USER_ID)
+        .list(OTHER_USER_ID, DiagramPlace::Personal)
         .await
         .expect("the list is read");
 
@@ -455,7 +455,7 @@ async fn the_list_holds_only_the_owners_diagrams_newest_first() {
         .expect("the other user's diagram is stored");
 
     let listed = repository
-        .list(OWNER_USER_ID)
+        .list(OWNER_USER_ID, DiagramPlace::Personal)
         .await
         .expect("the list is read");
 
@@ -494,7 +494,7 @@ async fn the_list_marks_only_the_owners_own_favorites() {
     }
 
     let listed = diagrams(&database)
-        .list(OWNER_USER_ID)
+        .list(OWNER_USER_ID, DiagramPlace::Personal)
         .await
         .expect("the list is read");
 
@@ -529,7 +529,7 @@ async fn the_list_orders_times_with_fractions_of_a_second_by_time() {
     }
 
     let listed = repository
-        .list(OWNER_USER_ID)
+        .list(OWNER_USER_ID, DiagramPlace::Personal)
         .await
         .expect("the list is read");
 
@@ -608,7 +608,7 @@ async fn find_owner_thumbnail(database: &TestDatabase) -> Option<Vec<u8>> {
 /// The owner's diagram's thumbnail revision as the list gives it.
 async fn listed_thumbnail_revision(database: &TestDatabase) -> Option<i64> {
     diagrams(database)
-        .list(OWNER_USER_ID)
+        .list(OWNER_USER_ID, DiagramPlace::Personal)
         .await
         .expect("the list is read")[0]
         .thumbnail_revision

@@ -15,7 +15,7 @@ use dbtablesketch_server::features::teams::route_rules::{
 use serde_json::json;
 
 use common::sharing_server::{Answer, LIBRARY_ID};
-use common::team_server::{MEMBER_USER_ID, MISSING_TEAM_ID, TeamServer, role_body};
+use common::team_server::{MEMBER_USER_ID, MISSING_TEAM_ID, TEAM_NAME, TeamServer, role_body};
 
 /// Another member of the team, whom the requests of row B5 are about.
 const COLLEAGUE_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000003";
@@ -37,6 +37,10 @@ fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
         ("PATCH", "") => (
             Some(json!({ "name": "Renamed" }).to_string()),
             StatusCode::OK,
+        ),
+        ("DELETE", "") => (
+            Some(json!({ "confirmation": TEAM_NAME }).to_string()),
+            StatusCode::NO_CONTENT,
         ),
         ("PATCH", "/members/{user_id}") => (Some(role_body("admin")), StatusCode::OK),
         ("DELETE", "/members/me" | "/members/{user_id}") => (None, StatusCode::NO_CONTENT),

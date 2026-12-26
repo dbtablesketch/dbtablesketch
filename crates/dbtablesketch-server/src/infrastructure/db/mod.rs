@@ -43,6 +43,8 @@ macro_rules! diagram_levels_sql {
     };
 }
 
+mod account_deletion_sql;
+mod diagram_list_sql;
 mod grant_sql;
 mod group_sql;
 mod postgres;
@@ -70,7 +72,7 @@ use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
-use crate::features::diagrams::repository::{DiagramListEntry, DiagramRepository};
+use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::sharing::repository::{
@@ -209,25 +211,6 @@ fn read_time(text: &str) -> Result<OffsetDateTime, AppError> {
     OffsetDateTime::parse(text, &Rfc3339).map_err(AppError::internal)
 }
 
-/// A row of the diagram list as both adapters select it: `id`, `revision`, `name`,
-/// `description`, `dialect`, `table_count`, `created_at`, `updated_at`, the stored thumbnail's
-/// revision (`NULL` without one), whether the owner marked it as a favorite, `visibility` and
-/// `share_id` (`NULL` while private).
-type DiagramListRow = (
-    String,
-    i64,
-    String,
-    String,
-    String,
-    i64,
-    String,
-    String,
-    Option<i64>,
-    bool,
-    String,
-    Option<String>,
-);
-
 /// The highest of the levels [`diagram_levels_sql`] answers, `None` without any.
 fn highest_level(levels: Vec<String>) -> Result<Option<AccessLevel>, AppError> {
     let mut highest = None;
@@ -246,18 +229,6 @@ fn diagram_access(visibility: &str, share_id: Option<String>) -> Result<DiagramA
             .ok_or_else(|| AppError::internal("a stored visibility is private or public"))?,
         share_id: share_id.map(ShareId::from_stored),
     })
-}
-
-/// Puts list entries newest `updated_at` first, the newer id first on a tie. Done on the read
-/// times rather than in SQL, since RFC 3339 text with fractions of a second of different lengths
-/// (`10:00:00Z`, `10:00:00.5Z`) does not sort as text in time order.
-fn sort_newest_first(entries: &mut [DiagramListEntry]) {
-    entries.sort_by(|first, second| {
-        second
-            .updated_at
-            .cmp(&first.updated_at)
-            .then_with(|| second.id.cmp(&first.id))
-    });
 }
 
 /// A row of a diagram's version list as both adapters select it: `id`, `name`, `note`,
@@ -292,7 +263,7 @@ fn stored_version(
 }
 
 /// The version list from its rows, newest `created_at` first, the higher id first on a tie. Sorted
-/// on the read times, as [`sort_newest_first`] does.
+/// on the read times, as `diagram_list_sql::diagram_list_entries` does.
 fn version_list_entries(rows: Vec<VersionListRow>) -> Result<Vec<VersionListEntry>, AppError> {
     let mut entries = rows
         .into_iter()

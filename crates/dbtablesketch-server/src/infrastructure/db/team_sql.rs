@@ -59,6 +59,16 @@ pub(super) const END_MEMBERSHIP: [&str; 4] = [
      AND (team_id = $1 OR diagram_id IN (SELECT id FROM diagrams WHERE team_id = $1))",
 ];
 
+pub(super) const SELECT_TEAM_NAME: &str = "SELECT name FROM teams WHERE id = $1";
+
+/// Deletes the team `$1` (TM-01.8), its diagrams first, as a write on a diagram locks the diagram
+/// before the rows that give a level. The rest goes by `ON DELETE CASCADE`: what is stored beside
+/// each diagram, and the team's folders, groups, members and invitations.
+pub(super) const DELETE_TEAM: [&str; 2] = [
+    "DELETE FROM diagrams WHERE team_id = $1",
+    "DELETE FROM teams WHERE id = $1",
+];
+
 /// A team's id, its name and the role of the person asking.
 pub(super) type TeamRow = (String, String, String);
 

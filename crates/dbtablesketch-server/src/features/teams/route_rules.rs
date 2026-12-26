@@ -19,7 +19,7 @@ pub enum TeamRightsRow {
     Leave,
     /// B5: rename the team, change or remove members who are no owners, and run its user groups.
     Manage,
-    /// B6: make or unmake an owner, and remove one.
+    /// B6: make or unmake an owner, remove one, and delete the team.
     ManageOwners,
 }
 
@@ -41,11 +41,13 @@ const fn rule(method: Method, path: &'static str, row: TeamRightsRow) -> TeamRou
     TeamRouteRule { method, path, row }
 }
 
-/// Every route below one team. A route whose row depends on whom the request names has a line for
+/// Every route below one team. Row B2 has none: a diagram is made in a team at `POST /diagrams`,
+/// which `tests/team_diagrams.rs` sends with every role. A route whose row depends on whom the request names has a line for
 /// each: changing or removing a member is `Manage`, and `ManageOwners` when an owner is concerned.
 pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
     rule(Method::GET, "", TeamRightsRow::See),
     rule(Method::PATCH, "", TeamRightsRow::Manage),
+    rule(Method::DELETE, "", TeamRightsRow::ManageOwners),
     rule(Method::GET, "/members", TeamRightsRow::See),
     rule(Method::DELETE, "/members/me", TeamRightsRow::Leave),
     rule(Method::PATCH, "/members/{user_id}", TeamRightsRow::Manage),

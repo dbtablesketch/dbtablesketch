@@ -1,6 +1,7 @@
 //! The PostgreSQL app database: its connections, its migrations and the ports it implements, with
 //! the SQLite adapter's behavior value for value (decision D3 of the server-postgres plan).
 
+mod account_deletion;
 mod grants;
 mod groups;
 mod teams;
@@ -15,12 +16,12 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 
+use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
 use super::{
-    DatabaseError, DiagramListRow, PostgresUrl, SharedVersionListRow, SharedVersionRow,
-    StoredVersionRow, VersionListRow, diagram_access, grant_sql, highest_level,
-    is_unique_violation, migration_error, read_time, redacted_database_address, shared_version,
-    shared_version_list_entries, sort_newest_first, stored_time, stored_version, team_sql,
-    version_list_entries,
+    DatabaseError, PostgresUrl, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
+    VersionListRow, diagram_access, grant_sql, highest_level, is_unique_violation, migration_error,
+    read_time, redacted_database_address, shared_version, shared_version_list_entries, stored_time,
+    stored_version, team_sql, version_list_entries,
 };
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -30,8 +31,8 @@ use crate::features::accounts::repository::{
 };
 use crate::features::auth::repository::{NewSession, SessionRepository, SetupState, StoredSession};
 use crate::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramRepository,
-    NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
+    SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
@@ -416,31 +417,7 @@ impl UserRepository for PostgresDatabase {
     }
 
     async fn delete_account(&self, user_id: &str) -> Result<bool, AppError> {
-        // Explicit statements in one transaction (D1): the diagrams go by their own statement
-        // before the user, so a failure after them rolls everything back (AC-02.3). Their
-        // favorites, thumbnails, share images and versions, and the user's favorites on other
-        // diagrams, go by `ON DELETE CASCADE`. A dropped transaction rolls back.
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        sqlx::query("DELETE FROM diagrams WHERE owner_user_id = $1")
-            .bind(user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        let deleted = sqlx::query("DELETE FROM users WHERE id = $1")
-            .bind(user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        if deleted.rows_affected() == 0 {
-            return Ok(false);
-        }
-        transaction.commit().await.map_err(AppError::internal)?;
-        Ok(true)
+        self.delete_account_with_teams(user_id).await
     }
 }
 
@@ -690,59 +667,21 @@ impl DiagramRepository for PostgresDatabase {
         transaction.commit().await.map_err(AppError::internal)
     }
 
-    async fn list(&self, owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError> {
-        let rows = sqlx::query_as::<_, DiagramListRow>(
-            "SELECT id, revision, name, description, dialect, table_count, created_at, updated_at, \
-             (SELECT diagram_thumbnails.revision FROM diagram_thumbnails \
-              WHERE diagram_thumbnails.diagram_id = diagrams.id), \
-             EXISTS (SELECT 1 FROM diagram_favorites \
-                     WHERE diagram_favorites.diagram_id = diagrams.id \
-                     AND diagram_favorites.user_id = $1), \
-             visibility, share_id FROM diagrams WHERE owner_user_id = $1 ORDER BY updated_at DESC",
-        )
-        .bind(owner_user_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        let mut entries = rows
-            .into_iter()
-            .map(
-                |(
-                    id,
-                    revision,
-                    name,
-                    description,
-                    dialect,
-                    table_count,
-                    created_at,
-                    updated_at,
-                    thumbnail_revision,
-                    is_favorite,
-                    visibility,
-                    share_id,
-                )| {
-                    Ok(DiagramListEntry {
-                        id,
-                        revision,
-                        list_fields: DiagramListFields {
-                            name,
-                            description,
-                            dialect,
-                            table_count,
-                        },
-                        created_at: read_time(&created_at)?,
-                        updated_at: read_time(&updated_at)?,
-                        thumbnail_revision,
-                        is_favorite,
-                        access: diagram_access(&visibility, share_id)?,
-                        // The list has only the user's own diagrams, whose owner has admin.
-                        level: AccessLevel::Admin,
-                    })
-                },
-            )
-            .collect::<Result<Vec<_>, AppError>>()?;
-        sort_newest_first(&mut entries);
-        Ok(entries)
+    async fn list(
+        &self,
+        user_id: &str,
+        place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
+        let (statement, team_id) = list_statement(place);
+        let mut query = sqlx::query_as::<_, DiagramListRow>(statement).bind(user_id);
+        if let Some(team_id) = team_id {
+            query = query.bind(team_id);
+        }
+        let rows = query
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        diagram_list_entries(rows)
     }
 
     async fn set_favorite(

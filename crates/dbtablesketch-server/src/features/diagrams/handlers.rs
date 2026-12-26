@@ -12,9 +12,10 @@ use axum::response::{IntoResponse, Response};
 use serde_json::value::RawValue;
 
 use super::dto::{
-    CreatedDiagramBody, DiagramBody, DiagramListItemBody, SaveQuery, SavedDiagramBody,
-    ThumbnailQuery, wire_time,
+    CreateQuery, CreatedDiagramBody, DiagramBody, DiagramListItemBody, ListQuery, SaveQuery,
+    SavedDiagramBody, ThumbnailQuery, wire_time,
 };
+use super::repository::DiagramPlace;
 use super::service::{DiagramService, OpenedDiagram, THUMBNAIL_CONTENT_TYPE};
 use crate::error::{AppError, FieldError};
 use crate::features::auth::current_user::CurrentUser;
@@ -27,15 +28,26 @@ const BASE_REVISION_REQUIRED: FieldError = FieldError {
     message: "Give the revision this save started from as a whole number.",
 };
 
-/// `POST /api/diagrams` (SV-06.1): 201 with `id`, `revision` and `updated_at`; 409
-/// `diagram_exists`, 422 `invalid_document` or `format_too_new`, 413 `body_too_large`.
+/// The field error of a query that names no single place.
+const PLACE_INVALID: FieldError = FieldError {
+    field: Cow::Borrowed("team_id"),
+    code: "place_invalid",
+    message: "Name one team, or ask for the shared diagrams.",
+};
+
+/// `POST /api/diagrams` (SV-06.1), with `?team_id=<id>` in a team (DM-06.3): 201 with `id`,
+/// `revision` and `updated_at`; 404 `not_found` for a team the user is not in, 409 `diagram_exists`, 422 `invalid_document` or `format_too_new`, 413 `body_too_large`.
 pub async fn create_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
+    query: Result<Query<CreateQuery>, QueryRejection>,
     document: Result<Bytes, BytesRejection>,
 ) -> Result<(StatusCode, Json<CreatedDiagramBody>), AppError> {
     let document = document.map_err(document_rejection_error)?;
-    let created = diagram_service.create(&current_user.user, document).await?;
+    let Query(query) = query.map_err(|_| AppError::InvalidFields(vec![PLACE_INVALID]))?;
+    let created = diagram_service
+        .create(&current_user.user, query.team_id, document)
+        .await?;
     Ok((
         StatusCode::CREATED,
         Json(CreatedDiagramBody {
@@ -46,13 +58,24 @@ pub async fn create_diagram(
     ))
 }
 
-/// `GET /api/diagrams` (SV-06.6, SV-06.12): 200 with the signed-in user's diagrams, newest
-/// `updated_at` first, without their documents.
+/// `GET /api/diagrams` (SV-06.6, SV-06.12): 200 with the signed-in user's own diagrams, with
+/// `?team_id=<id>` the team's they can open, with `?shared=true` those they are a guest on
+/// (DM-06.2), newest `updated_at` first, without their documents; 404 `not_found` for a team the
+/// user is not in, 422 `invalid_fields` for a query that names no single place.
 pub async fn list_diagrams(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
+    query: Result<Query<ListQuery>, QueryRejection>,
 ) -> Result<Json<Vec<DiagramListItemBody>>, AppError> {
-    let entries = diagram_service.list(&current_user.user).await?;
+    let place_invalid = || AppError::InvalidFields(vec![PLACE_INVALID]);
+    let Query(query) = query.map_err(|_| place_invalid())?;
+    let place = match (&query.team_id, query.shared) {
+        (None, false) => DiagramPlace::Personal,
+        (Some(team_id), false) => DiagramPlace::Team(team_id),
+        (None, true) => DiagramPlace::Shared,
+        (Some(_), true) => return Err(place_invalid()),
+    };
+    let entries = diagram_service.list(&current_user.user, place).await?;
     let items = entries
         .into_iter()
         .map(DiagramListItemBody::from_entry)

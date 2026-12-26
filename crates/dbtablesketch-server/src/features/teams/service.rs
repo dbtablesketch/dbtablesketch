@@ -80,6 +80,23 @@ impl TeamService {
         })
     }
 
+    /// Deletes the team with all its diagrams, which only an owner may, after typing its name out
+    /// (TM-01.8).
+    pub async fn delete(
+        &self,
+        user: &User,
+        team_id: &str,
+        confirmation: &str,
+    ) -> Result<(), AppError> {
+        self.teams
+            .delete(
+                RoleCheck::new(&user.id, TeamRole::Owner),
+                team_id,
+                confirmation,
+            )
+            .await
+    }
+
     /// The team's members, by name.
     pub async fn list_members(
         &self,

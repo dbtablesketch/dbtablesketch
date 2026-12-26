@@ -86,6 +86,17 @@ pub struct DiagramListEntry {
     pub level: AccessLevel,
 }
 
+/// Which diagrams a list shows (DM-06.2). Each is one the person has a level on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiagramPlace<'a> {
+    /// The person's own, outside every team.
+    Personal,
+    /// The ones of the team with this id.
+    Team(&'a str),
+    /// The ones the person is a guest on: neither their own nor in a team they are in.
+    Shared,
+}
+
 /// What storing a new diagram did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CreateOutcome {
@@ -162,9 +173,14 @@ pub trait DiagramRepository: Send + Sync {
     /// Deletes the diagram.
     async fn delete(&self, level_check: LevelCheck<'_>, diagram_id: &str) -> Result<(), AppError>;
 
-    /// The owner's diagrams, newest `updated_at` first, without documents, each with whether the
-    /// owner marked it as a favorite and its thumbnail's revision.
-    async fn list(&self, owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError>;
+    /// The diagrams of one place the person has a level on, newest `updated_at` first, without
+    /// documents, each with that level, whether the person marked it as a favorite and its
+    /// thumbnail's revision. Of a team the person is not in it has none.
+    async fn list(
+        &self,
+        user_id: &str,
+        place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError>;
 
     /// Marks or unmarks the diagram as one of the person's favorites (DM-10.1). Marking twice or
     /// unmarking an unmarked one changes nothing.

@@ -13,8 +13,8 @@ use dbtablesketch_core::model::Dialect;
 use time::OffsetDateTime;
 
 use super::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramRepository,
-    NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramPlace,
+    DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -22,6 +22,7 @@ use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
 use crate::features::sharing::repository::DiagramAccess;
+use crate::features::teams::service::TeamService;
 use crate::state::AppState;
 
 /// The message a missing diagram answers with; one the user has no level on answers the same
@@ -88,6 +89,7 @@ pub(crate) struct CheckedDocument {
 pub struct DiagramService {
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
+    teams: TeamService,
     clock: Arc<dyn Clock>,
 }
 
@@ -96,6 +98,7 @@ impl FromRef<AppState> for DiagramService {
         Self {
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
+            teams: TeamService::from_ref(state),
             clock: state.clock.clone(),
         }
     }
@@ -103,15 +106,21 @@ impl FromRef<AppState> for DiagramService {
 
 impl DiagramService {
     /// Stores a new diagram under its document's `id` at revision 1 (SV-06.1); an id any user's
-    /// diagram has answers `diagram_exists` and changes nothing (decision D2).
-    pub async fn create(&self, owner: &User, document: Bytes) -> Result<CreatedDiagram, AppError> {
+    /// diagram has answers `diagram_exists` and changes nothing (decision D2). With a team it goes
+    /// there (row B2), and a team the user is not in answers as one that does not exist (DM-06.3).
+    pub async fn create(
+        &self,
+        creator: &User,
+        team_id: Option<String>,
+        document: Bytes,
+    ) -> Result<CreatedDiagram, AppError> {
         let checked_document = read_diagram_document(&document)?;
         let outcome = self
             .diagrams
             .create(NewDiagram {
                 id: checked_document.id.clone(),
-                creator_user_id: owner.id.clone(),
-                team_id: None,
+                creator_user_id: creator.id.clone(),
+                team_id,
                 document: checked_document.text,
                 list_fields: checked_document.list_fields,
                 created_at: self.clock.now(),
@@ -192,10 +201,18 @@ impl DiagramService {
         }
     }
 
-    /// The owner's diagrams, newest `updated_at` first, with the fields the list shows and never
-    /// the documents (SV-06.6, SV-06.12).
-    pub async fn list(&self, owner: &User) -> Result<Vec<DiagramListEntry>, AppError> {
-        self.diagrams.list(&owner.id).await
+    /// The diagrams of one place the user can open (DM-06.2), newest `updated_at` first, with the
+    /// fields the list shows and never the documents (SV-06.6, SV-06.12). A team the user is not in
+    /// answers as one that does not exist.
+    pub async fn list(
+        &self,
+        user: &User,
+        place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
+        if let DiagramPlace::Team(team_id) = place {
+            self.teams.find(user, team_id).await?;
+        }
+        self.diagrams.list(&user.id, place).await
     }
 
     /// Stores `image` as the diagram's thumbnail at `revision` (SV-06.13). Checked in this order:

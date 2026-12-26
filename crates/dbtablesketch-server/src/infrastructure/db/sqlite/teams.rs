@@ -7,7 +7,8 @@ use super::SqliteDatabase;
 use crate::error::AppError;
 use crate::features::teams::repository::{NewTeam, Team, TeamMember, TeamRepository};
 use crate::features::teams::role::{
-    MemberChange, MemberChangeCheck, RoleCheck, TeamRole, team_not_found,
+    MemberChange, MemberChangeCheck, RoleCheck, TeamRole, check_deletion_confirmation,
+    team_not_found,
 };
 use crate::infrastructure::db::team_sql::{
     self, TeamMemberRow, TeamRow, deciding_roles, stored_role, team, team_member,
@@ -136,6 +137,29 @@ impl TeamRepository for SqliteDatabase {
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(role)
+    }
+
+    async fn delete(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        confirmation: &str,
+    ) -> Result<(), AppError> {
+        let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
+        let name = sqlx::query_scalar::<_, String>(team_sql::SELECT_TEAM_NAME)
+            .bind(team_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        check_deletion_confirmation(&name, confirmation)?;
+        for statement in team_sql::DELETE_TEAM {
+            sqlx::query(statement)
+                .bind(team_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+        }
+        transaction.commit().await.map_err(AppError::internal)
     }
 
     async fn list_members(&self, team_id: &str) -> Result<Vec<TeamMember>, AppError> {

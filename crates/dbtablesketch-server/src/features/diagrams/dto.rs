@@ -103,6 +103,24 @@ impl DiagramListItemBody {
     }
 }
 
+/// `POST /api/diagrams`'s query (DM-06.3).
+#[derive(Debug, Deserialize)]
+pub struct CreateQuery {
+    /// The team the diagram is made in; left out for the user's own diagrams.
+    pub team_id: Option<String>,
+}
+
+/// `GET /api/diagrams`'s query (DM-06.2): the place whose diagrams are listed, the user's own when
+/// both are left out.
+#[derive(Debug, Deserialize)]
+pub struct ListQuery {
+    /// The team whose diagrams are listed.
+    pub team_id: Option<String>,
+    /// `true` for the diagrams the user is a guest on.
+    #[serde(default)]
+    pub shared: bool,
+}
+
 /// `PUT /api/diagrams/{diagram_id}`'s query: the revision the save started from.
 #[derive(Debug, Deserialize)]
 pub struct SaveQuery {

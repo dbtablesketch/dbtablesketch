@@ -72,6 +72,17 @@ impl<'a> RoleCheck<'a> {
     }
 }
 
+/// Whether the text typed out to delete a team is its name (TM-01.8), white space around it aside;
+/// otherwise 422 `confirmation_mismatch`.
+pub fn check_deletion_confirmation(team_name: &str, confirmation: &str) -> Result<(), AppError> {
+    if confirmation.trim() != team_name {
+        return Err(AppError::ConfirmationMismatch {
+            message: "Type the team's name to confirm.",
+        });
+    }
+    Ok(())
+}
+
 /// What a request does to one member of a team.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MemberChange {
@@ -185,6 +196,19 @@ mod tests {
             );
         }
         assert_eq!(TeamRole::parse("Owner"), None);
+    }
+
+    // AC: TM-01.8
+    #[test]
+    fn tm_01_8_only_the_teams_own_name_confirms_its_deletion() {
+        for confirmation in ["Shop", " Shop "] {
+            assert!(check_deletion_confirmation("Shop", confirmation).is_ok());
+        }
+        for confirmation in ["", "shop", "Shop 2"] {
+            let refusal = check_deletion_confirmation("Shop", confirmation)
+                .expect_err("another text confirms nothing");
+            assert_eq!(refusal.code(), "confirmation_mismatch");
+        }
     }
 
     // AC: TM-02.3

@@ -34,8 +34,8 @@ use dbtablesketch_server::features::auth::repository::{
 };
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramRepository, NewDiagram, SaveOutcome,
-    StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
+    SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
@@ -664,6 +664,15 @@ impl TeamRepository for NoTeamRepository {
         Err(team_not_found())
     }
 
+    async fn delete(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _confirmation: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
     async fn list_members(&self, _team_id: &str) -> Result<Vec<TeamMember>, AppError> {
         Ok(Vec::new())
     }
@@ -727,7 +736,11 @@ impl DiagramRepository for NoDiagramRepository {
         Err(diagram_not_found())
     }
 
-    async fn list(&self, _owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError> {
+    async fn list(
+        &self,
+        _user_id: &str,
+        _place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
         Ok(Vec::new())
     }
 

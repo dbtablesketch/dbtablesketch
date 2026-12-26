@@ -1,0 +1,204 @@
+//! The statement of the diagram list and its rows, the same on both databases.
+
+use super::{diagram_access, read_time};
+use crate::error::AppError;
+use crate::features::access::level::AccessLevel;
+use crate::features::diagrams::repository::{DiagramListEntry, DiagramListFields, DiagramPlace};
+
+/// The list of the person `$1` in one place, as [`DiagramListRow`]s. `$place` picks the diagrams.
+/// The levels are worked out once for the whole list: every source of a level that
+/// `diagram_levels_sql` knows, for each diagram the person reaches by it, and of each diagram the
+/// highest. A diagram without a level joins nothing, so no list can hold one (DM-06.2).
+macro_rules! diagram_list_sql {
+    ($place:literal) => {
+        concat!(
+            "SELECT diagrams.id, diagrams.revision, diagrams.name, diagrams.description, \
+             diagrams.dialect, diagrams.table_count, diagrams.created_at, diagrams.updated_at, \
+             (SELECT diagram_thumbnails.revision FROM diagram_thumbnails \
+             WHERE diagram_thumbnails.diagram_id = diagrams.id), \
+             EXISTS (SELECT 1 FROM diagram_favorites \
+             WHERE diagram_favorites.diagram_id = diagrams.id \
+             AND diagram_favorites.user_id = $1), \
+             diagrams.visibility, diagrams.share_id, levels.level_rank \
+             FROM diagrams JOIN (SELECT sources.diagram_id, \
+             CAST(MAX(CASE sources.level WHEN 'admin' THEN 4 WHEN 'edit' THEN 3 \
+             WHEN 'comment' THEN 2 ELSE 1 END) AS BIGINT) AS level_rank FROM (\
+             SELECT diagrams.id AS diagram_id, 'admin' AS level FROM diagrams \
+             WHERE diagrams.owner_user_id = $1 \
+             UNION ALL SELECT diagrams.id, 'admin' FROM diagrams \
+             JOIN team_members ON team_members.team_id = diagrams.team_id \
+             WHERE team_members.user_id = $1 AND team_members.role IN ('owner', 'admin') \
+             UNION ALL SELECT diagram_user_grants.diagram_id, diagram_user_grants.level \
+             FROM diagram_user_grants WHERE diagram_user_grants.user_id = $1 \
+             UNION ALL SELECT diagram_group_grants.diagram_id, diagram_group_grants.level \
+             FROM diagram_group_grants JOIN user_group_members \
+             ON user_group_members.group_id = diagram_group_grants.group_id \
+             WHERE user_group_members.user_id = $1 \
+             UNION ALL SELECT diagram_group_grants.diagram_id, diagram_group_grants.level \
+             FROM diagram_group_grants \
+             JOIN user_groups ON user_groups.id = diagram_group_grants.group_id \
+             JOIN team_members ON team_members.team_id = user_groups.team_id \
+             WHERE user_groups.is_everyone AND team_members.user_id = $1\
+             ) AS sources GROUP BY sources.diagram_id) AS levels \
+             ON levels.diagram_id = diagrams.id WHERE ",
+            $place
+        )
+    };
+}
+
+const LIST_PERSONAL: &str = diagram_list_sql!("diagrams.owner_user_id = $1");
+
+const LIST_TEAM: &str = diagram_list_sql!("diagrams.team_id = $2");
+
+const LIST_SHARED: &str = diagram_list_sql!(
+    "(diagrams.owner_user_id IS NULL OR diagrams.owner_user_id <> $1) \
+     AND NOT EXISTS (SELECT 1 FROM team_members \
+     WHERE team_members.team_id = diagrams.team_id AND team_members.user_id = $1)"
+);
+
+/// The statement for this place and the team's id it takes as `$2`, if it takes one.
+pub(super) fn list_statement(place: DiagramPlace<'_>) -> (&'static str, Option<&str>) {
+    match place {
+        DiagramPlace::Personal => (LIST_PERSONAL, None),
+        DiagramPlace::Team(team_id) => (LIST_TEAM, Some(team_id)),
+        DiagramPlace::Shared => (LIST_SHARED, None),
+    }
+}
+
+/// A row of the list: `id`, `revision`, `name`, `description`, `dialect`, `table_count`,
+/// `created_at`, `updated_at`, the stored thumbnail's revision (`NULL` without one), whether the
+/// person marked it as a favorite, `visibility`, `share_id` (`NULL` while private) and the person's
+/// level, from 1 for view to 4 for admin.
+pub(super) type DiagramListRow = (
+    String,
+    i64,
+    String,
+    String,
+    String,
+    i64,
+    String,
+    String,
+    Option<i64>,
+    bool,
+    String,
+    Option<String>,
+    i64,
+);
+
+/// The list from its rows, newest `updated_at` first, the newer id first on a tie. Sorted on the
+/// read times rather than in SQL, since RFC 3339 text with fractions of a second of different
+/// lengths (`10:00:00Z`, `10:00:00.5Z`) does not sort as text in time order.
+pub(super) fn diagram_list_entries(
+    rows: Vec<DiagramListRow>,
+) -> Result<Vec<DiagramListEntry>, AppError> {
+    let mut entries = rows
+        .into_iter()
+        .map(diagram_list_entry)
+        .collect::<Result<Vec<_>, AppError>>()?;
+    entries.sort_by(|first, second| {
+        second
+            .updated_at
+            .cmp(&first.updated_at)
+            .then_with(|| second.id.cmp(&first.id))
+    });
+    Ok(entries)
+}
+
+fn diagram_list_entry(
+    (
+        id,
+        revision,
+        name,
+        description,
+        dialect,
+        table_count,
+        created_at,
+        updated_at,
+        thumbnail_revision,
+        is_favorite,
+        visibility,
+        share_id,
+        level_rank,
+    ): DiagramListRow,
+) -> Result<DiagramListEntry, AppError> {
+    Ok(DiagramListEntry {
+        id,
+        revision,
+        list_fields: DiagramListFields {
+            name,
+            description,
+            dialect,
+            table_count,
+        },
+        created_at: read_time(&created_at)?,
+        updated_at: read_time(&updated_at)?,
+        thumbnail_revision,
+        is_favorite,
+        access: diagram_access(&visibility, share_id)?,
+        level: ranked_level(level_rank)?,
+    })
+}
+
+fn ranked_level(level_rank: i64) -> Result<AccessLevel, AppError> {
+    match level_rank {
+        1 => Ok(AccessLevel::View),
+        2 => Ok(AccessLevel::Comment),
+        3 => Ok(AccessLevel::Edit),
+        4 => Ok(AccessLevel::Admin),
+        _ => Err(AppError::internal("a level's rank is 1 to 4")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sqlx::{Connection, Row, SqliteConnection};
+
+    use super::*;
+    use crate::infrastructure::db::SQLITE_MIGRATOR;
+
+    // AC: DM-06.2
+    #[tokio::test]
+    async fn dm_06_2_no_list_reads_every_diagram_of_the_instance() {
+        let mut connection = SqliteConnection::connect("sqlite::memory:")
+            .await
+            .expect("a database in memory opens");
+        SQLITE_MIGRATOR
+            .run(&mut connection)
+            .await
+            .expect("the migrations run");
+        for place in [
+            DiagramPlace::Personal,
+            DiagramPlace::Team("team"),
+            DiagramPlace::Shared,
+        ] {
+            let (statement, team_id) = list_statement(place);
+            let plan_statement = format!("EXPLAIN QUERY PLAN {statement}");
+            let mut query = sqlx::query(sqlx::AssertSqlSafe(plan_statement)).bind("person");
+            if let Some(team_id) = team_id {
+                query = query.bind(team_id);
+            }
+            let steps: Vec<String> = query
+                .fetch_all(&mut connection)
+                .await
+                .expect("the plan is read")
+                .iter()
+                .map(|step| step.get("detail"))
+                .collect();
+            assert!(
+                steps
+                    .iter()
+                    .any(|step| step.starts_with("SEARCH diagrams USING")),
+                "{place:?}: {steps:?}"
+            );
+            for table_name in ["diagrams", "diagram_user_grants", "diagram_group_grants"] {
+                let full_scan = format!("SCAN {table_name}");
+                assert!(
+                    !steps.iter().any(
+                        |step| *step == full_scan || step.starts_with(&format!("{full_scan} "))
+                    ),
+                    "{place:?} reads all of {table_name}: {steps:?}"
+                );
+            }
+        }
+    }
+}
