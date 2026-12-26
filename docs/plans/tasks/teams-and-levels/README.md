@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/teams-and-levels` | 2026-12-27 |
 | Branch | `feat/teams-and-levels` from `origin/develop` at `a303f2f8`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#165] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 10 marks it ready) | 2026-12-27 |
+| Pull request | #1110 (draft; part 10 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #165 (TM-01), with TM-02 to TM-05 and DM-06; part sub-issues #1100 to #1109 (label `part`) | 2026-12-27 |
 | Criteria | TM-01, TM-02, TM-03.1 to TM-03.3, TM-03.7, TM-03.8, TM-04.1, TM-05.1 to TM-05.5, DM-06.1 to DM-06.3; TM-01.6 to TM-01.8 and TM-05.4 are ticked after later tasks (the table in `03-feature-scope.md`) (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
