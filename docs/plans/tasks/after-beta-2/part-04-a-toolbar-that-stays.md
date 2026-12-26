@@ -1,4 +1,4 @@
-# Part 3: A group toolbar that stays
+# Part 4: A group toolbar that stays
 
 ## Goal
 
