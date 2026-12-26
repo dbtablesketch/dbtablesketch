@@ -314,7 +314,7 @@ jobs:
   # job was a no-op has no report, and its tests count as not run (scripts/acceptance.ts,
   # criterionPassed).
   acceptance:
-    needs: [changes, wasm, rust, e2e, server-e2e, server-postgres, performance]
+    needs: [changes, wasm, rust, e2e, server-e2e, server-postgres, sql, performance]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -352,7 +352,7 @@ jobs:
               (cd "$package_folder" && bunx --bun vitest run --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/$package_name.xml")
             fi
           done
-      - name: Reports of the e2e shards, the server e2e, performance, Linux rust and server PostgreSQL jobs
+      - name: Reports of the e2e shards, the server e2e, performance, Linux rust, server PostgreSQL and sql jobs
         # Each artifact goes into a folder of its own (no merge-multiple: every shard's report is
         # e2e-junit.xml). A pattern that matches nothing, when those jobs were no-ops, is no error.
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -717,7 +717,7 @@ jobs:
         working-directory: apps/web
         run: |
           bunx --bun svelte-kit sync
-          bunx --bun vitest run src/lib/core/ts-core/export/sql-on-databases.test.ts src/lib/core/ts-core/export/sqlserver-on-database.test.ts
+          bunx --bun vitest run src/lib/core/ts-core/export/sql-on-databases.test.ts src/lib/core/ts-core/export/sqlserver-on-database.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-sql-junit.xml"
         env:
           SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
           SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
@@ -739,7 +739,7 @@ jobs:
       - if: needs.changes.outputs.js == 'true'
         name: Exported Laravel migrations run on ${{ matrix.database.name }}
         working-directory: apps/web
-        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/laravel-on-databases.test.ts
+        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/laravel-on-databases.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-laravel-junit.xml"
         env:
           SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
           SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
@@ -748,7 +748,7 @@ jobs:
       - if: needs.changes.outputs.js == 'true'
         name: Exported Laravel Blueprint drafts build and migrate on ${{ matrix.database.name }}
         working-directory: apps/web
-        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/blueprint-on-databases.test.ts
+        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/blueprint-on-databases.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-blueprint-junit.xml"
         env:
           SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
           SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
@@ -767,12 +767,20 @@ jobs:
       - if: needs.changes.outputs.js == 'true'
         name: Exported AdonisJS migrations run on ${{ matrix.database.name }}
         working-directory: apps/web
-        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/adonisjs-on-databases.test.ts
+        run: bunx --bun vitest run --silent=false src/lib/core/ts-core/export/adonisjs-on-databases.test.ts --reporter=default --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/test-reports/databases-adonisjs-junit.xml"
         env:
           SQL_DATABASE_CONTAINER: ${{ job.services.database.id }}
           SQL_DATABASE_DIALECT: ${{ matrix.database.dialect }}
           SQL_DATABASE_NAME: ${{ matrix.database.name }}
           SQL_DATABASE_PORT: ${{ job.services.database.ports[matrix.database.port] }}
+      - if: always() && needs.changes.outputs.js == 'true'
+        name: JUnit reports of the tests on ${{ matrix.database.name }} for the acceptance check
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-databases-${{ strategy.job-index }}
+          path: test-reports/databases-*-junit.xml
+          retention-days: 1
+          if-no-files-found: ignore
 
   passed:
     if: always()

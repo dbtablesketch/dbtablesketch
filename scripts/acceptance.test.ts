@@ -294,6 +294,31 @@ describe("reading", () => {
     ).toBe(true);
   });
 
+  test("DR-06.1 the tests on a real database count only from the sql jobs' reports", () => {
+    const file = "src/lib/core/ts-core/export/laravel-on-databases.test.ts";
+    const [namedTest] = typescriptTests(`apps/web/${file}`, 'test("EX-03.5 migrates", () => {});');
+    expect(namedTest!.suite).toBe("databases");
+    expect(testFileSuite("apps/web/src/lib/sqlserver-on-database.test.ts")).toBe("databases");
+    const reported = (body: string) =>
+      `<testcase classname="${file}" name="on MySQL &gt; EX-03.5 migrates">${body}</testcase>`;
+
+    // The ordinary run has no database and skips them, which is not a failure of theirs.
+    const ordinaryResults = [
+      ...junitResults(reported("<skipped/>"), "test-reports/web.xml"),
+      ...junitResults('<testcase classname="src/a.test.ts" name="TB-11.1 a" />', "web.xml"),
+    ];
+    expect(ordinaryResults.map((result) => result.suite)).toEqual(["vitest"]);
+    expect(criterionPassed([namedTest!], ordinaryResults)).toBeNull();
+
+    const report = "test-reports/artifacts/junit-databases-0/databases-laravel-junit.xml";
+    const passedResults = junitResults(reported(""), report);
+    const failedResults = junitResults(reported("<failure/>"), report);
+    const skippedResults = junitResults(reported("<skipped/>"), report);
+    expect(criterionPassed([namedTest!], [...ordinaryResults, ...passedResults])).toBe(true);
+    expect(criterionPassed([namedTest!], [...ordinaryResults, ...failedResults])).toBe(false);
+    expect(criterionPassed([namedTest!], [...ordinaryResults, ...skippedResults])).toBe(false);
+  });
+
   test("DR-06.1 a website report is read as the website suite", () => {
     const xml =
       '<testsuite name="landing.spec.ts"><testcase name="landing › WS-01.1 the landing page loads" classname="landing.spec.ts" time="0.8" /></testsuite>';
