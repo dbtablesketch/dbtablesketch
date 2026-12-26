@@ -77,15 +77,15 @@ https://github.com/shibbirweb/dbtablesketch (naming details in decision D9).
 
 - Bun runs every JavaScript and TypeScript tool and script, on the Bun
   runtime (`bunx --bun ...` in the package scripts), so Node is not needed
-  for them. Check everything with `bun run check`, `bun run test` and
-  `cargo test`.
+  for them. CI checks everything (`bun run check`, `bun run test`,
+  `cargo test`); sessions run no tests on the laptop (see Keep the laptop
+  responsive).
 - Node is only for tools that cannot run on Bun (Playwright, from W8); its
   version is pinned in `.nvmrc` (latest stable Node), used through nvm.
   End-to-end tests: `cd apps/web && nvm use && bun run test:e2e` (the first
   time also `bunx playwright install chromium`), and for the whole Pages
   site (website plus app) `cd website && nvm use && bun run test:e2e`.
-  Sessions do not run them on the laptop; CI does (see Keep the laptop
-  responsive).
+  Only CI runs them.
 - Parallel worktrees run Playwright with their own `E2E_PORT` (for example
   `E2E_PORT=4175`; the defaults are 4173 for the app and 4174 for the site),
   since a busy port fails the run instead of reusing another worktree's
@@ -94,7 +94,7 @@ https://github.com/shibbirweb/dbtablesketch (naming details in decision D9).
   imports), and shared components from `@dbtablesketch/ui/...`.
 - Rust is pinned in `rust-toolchain.toml`; rustup installs it on first use.
 - Clear the Rust build after every local build or check (`cargo build`,
-  `cargo test`, `cargo clippy` and the like): run `cargo clean` when it
+  `cargo check`, `cargo clippy` and the like): run `cargo clean` when it
   finishes, so `target/` does not fill the disk. Run it after the last cargo
   command of a piece of work, before reporting the result.
 
@@ -215,8 +215,9 @@ Small parts, one session each (owner, 2026-12-03; split-plan-skill since 2026-12
   Next up, update log), ticks the criteria whose tests cover them and
   moves the plan folder to `docs/plans/archive/<feature>/` (owner,
   2026-12-05: finished plans stay on record) on a `docs/*` branch, then removes the worktree
-  and the branch. After each fold the owner starts a fresh adviser
-  session (PROGRESS.md and memory hold the state), so the adviser's own
+  and the branch. At half of its context the adviser opens
+  a new adviser session in a new Orca tab, which closes the old tab (owner,
+  2026-12-27; PROGRESS.md and memory hold the state), so the adviser's own
   context stays short.
 - `.claude/skills/split-plan-skill/` is the owner's skill vendored as its
   installer copies it (owner, 2026-12-05, project scope): it is updated
@@ -230,15 +231,14 @@ Small parts, one session each (owner, 2026-12-03; split-plan-skill since 2026-12
 - Bring `develop` into a branch only with a merge message:
   `git fetch && git merge origin/develop -m "chore:[#N] merge develop into <branch>"`
   (git's default merge message fails the `pr` check).
-- Keep the laptop responsive: while developing, run only the tests of the
-  package you are changing (for example `bunx --bun vitest run` in it, or
-  `bun test <file>`), plus `bun run check`. Never run Playwright locally
-  (owner, 2026-12-04: the laptop hung during part sessions' e2e runs): the
-  end-to-end and performance suites run only in CI, where the e2e job is
-  split into nine shards that run at the same time (the pixel comparisons
-  in three, every other test in six). Push, then read the
-  results with `gh pr checks <n>` and the job logs. Rust: `cargo test`, then
-  `cargo clean`, only when Rust changed.
+- Keep the laptop responsive: run no tests on it, CI runs them all (owner,
+  2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright. Write
+  the tests, push, then read the results with `gh pr checks <n>` and the
+  job logs; Handoff names the tests that have not run yet. `bun run check`
+  may run locally, and when Rust changed `cargo check`, `cargo clippy` and
+  `cargo fmt --check`, one at a time, then `cargo clean`. In CI the e2e job
+  is split into nine shards that run at the same time (the pixel
+  comparisons in three, every other test in six).
 - Small e2e files (owner, 2026-12-04): new end-to-end tests go in a spec
   file of their own per feature (`apps/web/tests/e2e/<area>-<feature>.spec.ts`,
   for example `columns-enums.spec.ts`), not appended to a large file such

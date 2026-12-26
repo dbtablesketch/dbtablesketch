@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, test } from "vitest";
 
+import { personalPlace, placeOfTeam, sharedPlace } from "./account-place.ts";
 import { ServerStorage, thumbnailAddress } from "./server-storage.ts";
 import { StorageError } from "./storage-adapter.ts";
 
@@ -581,5 +582,43 @@ describe("ServerStorage", () => {
 describe("thumbnailAddress", () => {
   test("DM-01.7 puts the thumbnail's revision in the address", () => {
     expect(thumbnailAddress("diagram 1", 3)).toBe("/api/diagrams/diagram%201/thumbnail?revision=3");
+  });
+});
+
+describe("the places of an account", () => {
+  test("DM-06.2 each place's list is asked for by its own address", async () => {
+    const { requests, storage } = fakeFetch(Array.from({ length: 4 }, () => jsonResponse(200, [])));
+    await storage.list();
+    await storage.listDashboard(personalPlace);
+    await storage.listDashboard(placeOfTeam("shop"));
+    await storage.list(sharedPlace);
+    expect(requests.map(({ path }) => path)).toEqual([
+      "/api/diagrams",
+      "/api/diagrams",
+      "/api/diagrams?team_id=shop",
+      "/api/diagrams?shared=true",
+    ]);
+  });
+
+  test("DM-06.3 a new diagram goes into the team, and its next save is an ordinary one", async () => {
+    const { requests, storage } = fakeFetch([savedResponse(201, 1), savedResponse(200, 2)]);
+    const { name } = blogDocument;
+    const summary = { id: blogId, name, dialect: "mysql", tableCount: 1, savedAt: "" } as const;
+
+    await storage.creatingIn("shop").save(blogId, bytesOf(blogFileText), summary);
+    await storage.save(blogId, bytesOf(blogFileText));
+
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "POST /api/diagrams?team_id=shop",
+      `PUT /api/diagrams/${blogId}?base_revision=1`,
+    ]);
+  });
+
+  test("DM-06.3 a team the person is not in any more is said, not a missing diagram", async () => {
+    const { storage } = fakeFetch([errorResponse(404, "not_found", "No team has this id.")]);
+    await expect(storage.create(blogId, bytesOf(blogFileText), "shop")).rejects.toThrow(
+      "You are not in this team any more, so nothing was saved in it.",
+    );
+    expect(storage.revisionOf(blogId)).toBeNull();
   });
 });

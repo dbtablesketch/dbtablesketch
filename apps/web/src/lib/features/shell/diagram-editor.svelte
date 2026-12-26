@@ -91,6 +91,7 @@
   } from "#lib/features/diagrams/file-transfer.ts";
   import FirstVisitDialog from "#lib/features/diagrams/first-visit-dialog.svelte";
   import { rememberLastDiagram } from "#lib/features/diagrams/last-diagram.ts";
+  import { loadAccountPlaces } from "#lib/features/diagrams/load-account-places.ts";
   import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
   import { newDiagramAddress } from "#lib/features/diagrams/new-diagram-link.ts";
   import PreferencesDialog from "#lib/features/diagrams/preferences-dialog.svelte";
@@ -181,7 +182,9 @@
   import type { ShareImageSender } from "#lib/features/sharing/share-image-sender.ts";
   import type { ThumbnailUploader } from "#lib/features/thumbnails/thumbnail-uploader.ts";
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
+  import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { ServerStorage } from "#lib/storage/server-storage.ts";
+  import type { DiagramSummary } from "#lib/storage/storage-adapter.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
   import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
 
@@ -498,6 +501,8 @@
     startSession: startShortSession,
     gridStep: () => layout.gridStep,
     diagrams: storage.diagrams,
+    diagramsCreatedIn:
+      serverStorage === null ? undefined : (teamId) => serverStorage.creatingIn(teamId),
     files: storage.files,
     handOff,
     // svelte-ignore state_referenced_locally
@@ -1683,10 +1688,19 @@
   let isSavedDiagramsDialogOpen = $state(false);
   let savedDiagrams = $state<SavedDiagramChoice[]>([]);
 
+  /** The saved diagrams beside this one: on a server those of its place, Personal or a team (DM-06). */
+  async function listDiagramsHere(): Promise<DiagramSummary[]> {
+    if (serverStorage === null || loadAccountPlaces === undefined) {
+      return storage.diagrams.list();
+    }
+    const { listPlaceOfDiagram } = await loadAccountPlaces();
+    return listPlaceOfDiagram(serverStorage, diagramId);
+  }
+
   /** The diagrams saved in this browser, each with its linked folder and file name. */
   async function savedDiagramChoices(): Promise<SavedDiagramChoice[]> {
     const [summaries, links] = await Promise.all([
-      storage.diagrams.list(),
+      listDiagramsHere(),
       storage.fileLinks.list().catch(() => []),
     ]);
     const linkedFileNames = new Map(
@@ -1712,7 +1726,7 @@
 
   /** File > Switch diagram and the palette's Diagrams (NV-08); leaving asks in `beforeNavigate`. */
   const diagramSwitch: DiagramSwitch = {
-    readOthers: async () => otherDiagrams(await storage.diagrams.list(), diagramId, new Date()),
+    readOthers: async () => otherDiagrams(await listDiagramsHere(), diagramId, new Date()),
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
     open: (otherDiagramId) => void goto(place.diagramPath(otherDiagramId)),
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
@@ -1722,11 +1736,23 @@
   /** File > Make a copy (DM-04.1, DM-04.2): a new diagram or another saved one. */
   let isMakeCopyOpen = $state(false);
   let copyTargets = $state<SavedDiagramChoice[]>([]);
+  /** Where a copy on a server can go (DM-06.3). */
+  let accountPlaces = $state.raw<AccountPlaceChoices>();
 
   async function openMakeCopy() {
-    // A list that cannot be read still offers a new diagram.
-    copyTargets = await savedDiagramChoices().catch(() => []);
+    // A list that cannot be read still offers a new diagram, and without teams it goes to Personal.
+    [copyTargets, accountPlaces] = await Promise.all([
+      savedDiagramChoices().catch(() => []),
+      readAccountPlaces().catch(() => undefined),
+    ]);
     isMakeCopyOpen = true;
+  }
+
+  async function readAccountPlaces(): Promise<AccountPlaceChoices | undefined> {
+    if (serverStorage === null || loadAccountPlaces === undefined) {
+      return undefined;
+    }
+    return (await loadAccountPlaces()).readAccountPlaceChoices();
   }
 
   function openSavedDiagram(savedDiagramId: string) {
@@ -2264,6 +2290,7 @@
       {diagramName}
       diagrams={copyTargets}
       currentDiagramId={diagramId}
+      {accountPlaces}
       onMakeCopy={(choice) => {
         isMakeCopyOpen = false;
         void diagramCommands.makeCopyAs(choice);

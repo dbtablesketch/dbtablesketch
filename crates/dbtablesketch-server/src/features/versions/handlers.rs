@@ -13,7 +13,7 @@ use crate::features::auth::current_user::CurrentUser;
 
 /// `POST /api/diagrams/{diagram_id}/versions` (VH-01.3): 201 with the version; 400
 /// `invalid_json`, 422 `invalid_version`, 409 `revision_conflict` with the stored `revision`, 404
-/// `not_found`, 413 `body_too_large`.
+/// `not_found`, 403 `forbidden`, 413 `body_too_large`.
 pub async fn tag_version(
     State(version_service): State<VersionService>,
     current_user: CurrentUser,
@@ -65,7 +65,8 @@ pub async fn read_version(
     Ok(Json(VersionWithDocumentBody::from_stored(stored)?))
 }
 
-/// `DELETE /api/diagrams/{diagram_id}/versions/{version_id}` (VH-02.3): 204; 404 `not_found`.
+/// `DELETE /api/diagrams/{diagram_id}/versions/{version_id}` (VH-02.3): 204; 404 `not_found`, 403
+/// `forbidden`.
 pub async fn delete_version(
     State(version_service): State<VersionService>,
     current_user: CurrentUser,

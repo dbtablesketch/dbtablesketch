@@ -3,6 +3,8 @@
 use std::sync::{Arc, LazyLock};
 
 use crate::assets::{AppAssets, EmbeddedApp};
+use crate::features::access::grants::repository::GrantRepository;
+use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::guards::RememberedSetupState;
@@ -14,9 +16,12 @@ use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
+use crate::features::invitations::repository::InvitationRepository;
 use crate::features::sharing::repository::SharingRepository;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::snapshots::snapshot_limit::SnapshotLimiter;
+use crate::features::teams::groups::repository::UserGroupRepository;
+use crate::features::teams::repository::TeamRepository;
 use crate::features::update_check::build::{InstallMethod, RunningBuild, running_build};
 use crate::features::update_check::service::UpdateCheckState;
 use crate::features::update_check::source::{ReleaseSource, user_agent};
@@ -44,6 +49,16 @@ pub struct AppState {
     pub clock: Arc<dyn Clock>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
+    /// Where a person's level on a diagram is read (TM-03).
+    pub access: Arc<dyn AccessRepository>,
+    /// Where grants on diagrams are stored (TM-04).
+    pub grants: Arc<dyn GrantRepository>,
+    /// Where teams and their members are stored (TM-01, TM-02).
+    pub teams: Arc<dyn TeamRepository>,
+    /// Where the teams' user groups are stored (TM-05).
+    pub user_groups: Arc<dyn UserGroupRepository>,
+    /// Where invitations are stored (TM-01.2).
+    pub invitations: Arc<dyn InvitationRepository>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored (VH-01).
@@ -103,6 +118,11 @@ impl AppState {
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
             sessions: database.sessions,
+            access: database.access,
+            grants: database.grants,
+            teams: database.teams,
+            user_groups: database.user_groups,
+            invitations: database.invitations,
             diagrams: database.diagrams,
             versions: database.versions,
             sharing: database.sharing,

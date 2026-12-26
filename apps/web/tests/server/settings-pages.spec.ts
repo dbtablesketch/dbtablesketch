@@ -70,6 +70,7 @@ test("SV-05.1 the admin sees Instance, saves public sign-up and sees it after a 
   const savedSettings = await request.get("/api/instance/settings");
   expect(await savedSettings.json()).toEqual({
     sign_up_open: true,
+    invitations_create_accounts: true,
     playground_open: true,
     playground_table_cap: null,
     snapshot_expiry: false,
@@ -132,6 +133,29 @@ test("SV-05.5 a new instance shows sign-up off and the admin turns it on", async
   expect(await publicAfter.json()).toEqual({
     sign_up_open: true,
     source_url: expect.any(String),
+  });
+});
+
+test("TM-01.5 accounts by invitation are on at first and the admin turns them off", async ({
+  page,
+  request,
+}) => {
+  await setUpThroughApi(request);
+  await signInPage(page, admin);
+
+  await openInstanceSettings(page);
+  const invitationSwitch = page.getByRole("switch", { name: "Accounts by invitation" });
+  await expect(invitationSwitch).toBeChecked();
+  await invitationSwitch.uncheck();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("settings-saved")).toHaveText("Settings saved.");
+
+  await page.reload();
+  await expect(invitationSwitch).not.toBeChecked();
+  const savedSettings = await request.get("/api/instance/settings");
+  expect(await savedSettings.json()).toMatchObject({
+    sign_up_open: false,
+    invitations_create_accounts: false,
   });
 });
 

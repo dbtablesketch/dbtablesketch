@@ -14,7 +14,8 @@
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
 //! - `forbidden` (403): the signed-in user may not do this, such as a user who is not the
-//!   instance admin changing the instance settings (SV-05.2).
+//!   instance admin changing the instance settings (SV-05.2), or a level on the diagram that is too
+//!   low (TM-03.1), or a role in the team (TM-02.1).
 //! - `cross_origin` (403): an unsafe API request (`POST`, `PUT`, `PATCH`, `DELETE`) came from
 //!   another site (SV-04.13).
 //! - `sign_up_closed` (403): sign-up while the instance admin has it off (SV-05.6).
@@ -41,6 +42,22 @@
 //!   (SH-01.1).
 //! - `diagram_private` (409): a new link or a share image for a diagram that is private, so has
 //!   neither (SH-02.4, SH-04.2).
+//! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3), or an
+//!   invitation's is neither `admin` nor `member` (TM-01.2).
+//! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
+//!   (TM-02.4).
+//! - `invalid_level` (422): a level on a diagram, or a group's default level, is none of `view`,
+//!   `comment`, `edit` and `admin` (TM-04.1, TM-05.4).
+//! - `not_in_team` (422): a grant on a diagram, or a place in a user group, for somebody who is not
+//!   in the team, whether or not they have an account, or for a group of another team (TM-04.2,
+//!   TM-05.3).
+//! - `group_name_taken` (409): the team has a user group with this name, compared without case
+//!   (TM-05.2).
+//! - `built_in_group` (409): the group Everyone is renamed, deleted or given other members
+//!   (TM-05.1).
+//! - `invitation_not_found` (404): no invitation that works has this token, whether it was used,
+//!   replaced or revoked, has expired, lost its maker's right to invite or never was (TM-01.6).
+//! - `invitation_email_mismatch` (403): the signed-in user's email is not the invited one (TM-01.4).
 //! - `body_too_large` (413): the body is larger than the endpoint takes.
 //! - `diagram_too_large` (413): a diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`
 //!   (SV-05.8).
@@ -113,8 +130,11 @@ pub enum AppError {
     #[error("unauthenticated")]
     Unauthenticated,
     /// The signed-in user may not do this: 403, code `forbidden`.
-    #[error("forbidden")]
-    Forbidden,
+    #[error("forbidden: {message}")]
+    Forbidden {
+        /// What the user lacks, for the person reading the answer.
+        message: &'static str,
+    },
     /// An unsafe API request from another site: 403, code `cross_origin`.
     #[error("cross-origin request")]
     CrossOrigin,
@@ -129,10 +149,13 @@ pub enum AppError {
     /// the field `current_password` (AC-01.5, AC-01.6).
     #[error("wrong password")]
     WrongPassword,
-    /// Deleting an account with a confirmation other than the account's email: 422, code
-    /// `confirmation_mismatch` (AC-02.2).
+    /// Deleting something with a confirmation other than the text to type out, an account's email
+    /// (AC-02.2) or a team's name (TM-01.8): 422, code `confirmation_mismatch`.
     #[error("confirmation mismatch")]
-    ConfirmationMismatch,
+    ConfirmationMismatch {
+        /// What to type.
+        message: &'static str,
+    },
     /// The instance admin asked to delete their own account: 409, code `last_admin` (AC-02.5).
     #[error("last admin")]
     LastAdmin,
@@ -183,6 +206,45 @@ pub enum AppError {
     /// SH-04.2).
     #[error("diagram private")]
     DiagramPrivate,
+    /// A role in a team that is none of those the endpoint takes: 422, code `invalid_role` (TM-01.2,
+    /// TM-02.3).
+    #[error("invalid role")]
+    InvalidRole {
+        /// Which roles the endpoint takes.
+        message: &'static str,
+    },
+    /// A change that would leave a team without an owner: 409, code `last_owner` (TM-02.4).
+    #[error("last owner")]
+    LastOwner,
+    /// Deleting the account of the only owner of teams with other members: 409, code `last_owner`
+    /// with the teams' names as `teams` (TM-01.9).
+    #[error("last owner of teams")]
+    LastOwnerOfTeams {
+        /// The names of the teams.
+        team_names: Vec<String>,
+    },
+    /// A level that is none of the four: 422, code `invalid_level` (TM-04.1, TM-05.4).
+    #[error("invalid level")]
+    InvalidLevel,
+    /// A grant or a place in a user group for a person or a group that is not in the team: 422, code
+    /// `not_in_team`, the same whether or not they exist (TM-04.2, TM-05.3).
+    #[error("not in the team")]
+    NotInTeam,
+    /// Another user group of the team has this name: 409, code `group_name_taken` (TM-05.2).
+    #[error("group name taken")]
+    GroupNameTaken,
+    /// The group Everyone keeps its name and its members and stays: 409, code `built_in_group`
+    /// (TM-05.1).
+    #[error("built-in group")]
+    BuiltInGroup,
+    /// No invitation that works has this token: 404, code `invitation_not_found`, the same whatever
+    /// became of it (TM-01.6).
+    #[error("invitation not found")]
+    InvitationNotFound,
+    /// An invitation for another email than the signed-in user's: 403, code
+    /// `invitation_email_mismatch` (TM-01.4).
+    #[error("invitation email mismatch")]
+    InvitationEmailMismatch,
     /// The body is larger than the endpoint takes: 413, code `body_too_large`.
     #[error("body too large")]
     BodyTooLarge,
@@ -249,12 +311,12 @@ impl AppError {
             Self::InvalidFields(_) => "invalid_fields",
             Self::InvalidCredentials => "invalid_credentials",
             Self::Unauthenticated => "unauthenticated",
-            Self::Forbidden => "forbidden",
+            Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
             Self::SignUpClosed => "sign_up_closed",
             Self::EmailTaken => "email_taken",
             Self::WrongPassword => WRONG_PASSWORD_CODE,
-            Self::ConfirmationMismatch => "confirmation_mismatch",
+            Self::ConfirmationMismatch { .. } => "confirmation_mismatch",
             Self::LastAdmin => "last_admin",
             Self::SetupTokenInvalid => "setup_token_invalid",
             Self::SetupRequired => "setup_required",
@@ -267,6 +329,14 @@ impl AppError {
             Self::InvalidVersion(_) => "invalid_version",
             Self::InvalidVisibility => "invalid_visibility",
             Self::DiagramPrivate => "diagram_private",
+            Self::InvalidRole { .. } => "invalid_role",
+            Self::LastOwner | Self::LastOwnerOfTeams { .. } => "last_owner",
+            Self::InvalidLevel => "invalid_level",
+            Self::NotInTeam => "not_in_team",
+            Self::GroupNameTaken => "group_name_taken",
+            Self::BuiltInGroup => "built_in_group",
+            Self::InvitationNotFound => "invitation_not_found",
+            Self::InvitationEmailMismatch => "invitation_email_mismatch",
             Self::BodyTooLarge => "body_too_large",
             Self::DiagramTooLarge => "diagram_too_large",
             Self::UnsupportedMediaType { .. } => "unsupported_media_type",
@@ -283,26 +353,34 @@ impl AppError {
     /// The HTTP status the API answers with.
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::NotFound { .. } => StatusCode::NOT_FOUND,
+            Self::NotFound { .. } | Self::InvitationNotFound => StatusCode::NOT_FOUND,
             Self::InvalidJson => StatusCode::BAD_REQUEST,
             Self::InvalidFields(_)
             | Self::WrongPassword
-            | Self::ConfirmationMismatch
+            | Self::ConfirmationMismatch { .. }
             | Self::InvalidDocument
             | Self::FormatTooNew
             | Self::InvalidVersion(_)
             | Self::InvalidVisibility
+            | Self::InvalidRole { .. }
+            | Self::InvalidLevel
+            | Self::NotInTeam
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
-            Self::Forbidden
+            Self::Forbidden { .. }
             | Self::CrossOrigin
             | Self::SignUpClosed
+            | Self::InvitationEmailMismatch
             | Self::SetupTokenInvalid
             | Self::PlaygroundClosed => StatusCode::FORBIDDEN,
             Self::SetupRequired
             | Self::EmailTaken
             | Self::AlreadySetUp
             | Self::LastAdmin
+            | Self::LastOwner
+            | Self::LastOwnerOfTeams { .. }
+            | Self::GroupNameTaken
+            | Self::BuiltInGroup
             | Self::DiagramExists
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
@@ -326,14 +404,14 @@ impl AppError {
             Self::InvalidFields(_) => "Some fields need changes.",
             Self::InvalidCredentials => "Email or password is incorrect.",
             Self::Unauthenticated => "Sign in to continue.",
-            Self::Forbidden => "Only the instance admin can do this.",
+            Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",
             Self::SignUpClosed => {
                 "Sign-up is closed on this instance. Ask its admin for an account."
             }
             Self::EmailTaken => "An account with this email already exists.",
             Self::WrongPassword => WRONG_PASSWORD_MESSAGE,
-            Self::ConfirmationMismatch => "Type your email to confirm.",
+            Self::ConfirmationMismatch { message } => message,
             Self::LastAdmin => "The instance admin cannot delete their account.",
             Self::SetupTokenInvalid => "The setup token is missing or wrong.",
             Self::SetupRequired => "Set up this server first.",
@@ -346,6 +424,21 @@ impl AppError {
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::InvalidVisibility => "A diagram is either private or public.",
             Self::DiagramPrivate => "Make the diagram public to share it.",
+            Self::InvalidRole { message } => message,
+            Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
+            Self::LastOwnerOfTeams { .. } => {
+                "You are the only owner of a team with other members. Make somebody else an owner first."
+            }
+            Self::InvalidLevel => "A level is view, comment, edit or admin.",
+            Self::NotInTeam => "Only the team's own members and groups can be chosen.",
+            Self::GroupNameTaken => "The team has a group with this name already.",
+            Self::BuiltInGroup => {
+                "Everyone always holds the whole team: only its default level can be changed."
+            }
+            Self::InvitationNotFound => {
+                "This invitation does not work any more. Ask for a new one."
+            }
+            Self::InvitationEmailMismatch => "This invitation is for another email address.",
             Self::BodyTooLarge => "The request body is too large.",
             Self::DiagramTooLarge => "This diagram is larger than this server takes.",
             Self::UnsupportedMediaType { message } => message,
@@ -402,6 +495,9 @@ impl IntoResponse for AppError {
         | Self::ShareImageOutdated { stored_revision } = &self
         {
             error.insert("revision".to_owned(), json!(stored_revision));
+        }
+        if let Self::LastOwnerOfTeams { team_names } = &self {
+            error.insert("teams".to_owned(), json!(team_names));
         }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
         if let Self::TooManySignIns {

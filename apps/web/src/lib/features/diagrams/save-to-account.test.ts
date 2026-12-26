@@ -20,11 +20,14 @@ type MoveSetup = {
   createProblems?: Error[];
   draftProblem?: Error;
   removeProblem?: Error;
+  /** The team chosen for the diagram; null is Personal, "cancelled" no answer. */
+  chosenTeam?: string | null;
 };
 
 function setUpMove(setup: MoveSetup = {}) {
   const steps: string[] = [];
   const sent: { diagramId: string; text: string }[] = [];
+  const teamsSentTo: (string | null | undefined)[] = [];
   const createProblems = [...(setup.createProblems ?? [])];
   const note = (step: string, problem?: Error) => async () => {
     steps.push(step);
@@ -62,8 +65,9 @@ function setUpMove(setup: MoveSetup = {}) {
       }),
     },
     accountDiagrams: {
-      create: async (diagramId, bytes) => {
+      create: async (diagramId, bytes, teamId) => {
         steps.push("create");
+        teamsSentTo.push(teamId);
         sent.push({ diagramId, text: new TextDecoder().decode(bytes) });
         const problem = createProblems.shift();
         if (problem) {
@@ -76,9 +80,11 @@ function setUpMove(setup: MoveSetup = {}) {
       steps.push(`ask about ${versionCount} versions`);
       return setup.isGoingOnWithoutVersions ?? true;
     },
+    askForTeam: async () =>
+      setup.chosenTeam === "cancelled" ? undefined : (setup.chosenTeam ?? null),
     isBackFromSigningIn: setup.isBackFromSigningIn ?? false,
   };
-  return { move, steps, sent };
+  return { move, steps, sent, teamsSentTo };
 }
 
 const idTaken = new StorageError("exists", "This id is taken.");
@@ -193,5 +199,23 @@ describe("a move that fails", () => {
     await expect(saveToAccount(move)).rejects.toThrow(
       /^This diagram is larger than this server takes\. It is [\d.]+ KB\.$/,
     );
+  });
+});
+
+describe("the place it goes to", () => {
+  test("DM-06.3 a diagram goes into the chosen team, also under a new id, else to Personal", async () => {
+    const toTeam = setUpMove({ chosenTeam: "shop", createProblems: [idTaken] });
+    expect((await saveToAccount(toTeam.move)).kind).toBe("moved");
+    expect(toTeam.teamsSentTo).toEqual(["shop", "shop"]);
+
+    const toPersonal = setUpMove();
+    await saveToAccount(toPersonal.move);
+    expect(toPersonal.teamsSentTo).toEqual([null]);
+  });
+
+  test("DM-06.3 cancelling the question sends nothing and keeps the diagram", async () => {
+    const { move, steps } = setUpMove({ chosenTeam: "cancelled" });
+    expect(await saveToAccount(move)).toEqual({ kind: "cancelled" });
+    expect(steps).toEqual(["resume writing"]);
   });
 });

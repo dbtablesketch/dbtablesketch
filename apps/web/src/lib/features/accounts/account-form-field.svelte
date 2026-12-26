@@ -17,6 +17,8 @@
     /** The field's error message, shown under it and marking the input invalid. */
     error?: string | null;
     isDisabled?: boolean;
+    /** Shows a value that cannot be changed here, such as the invited email (TM-01.5). */
+    isReadOnly?: boolean;
     /** The input element, for moving focus to it. */
     input?: HTMLInputElement | null;
   };
@@ -30,6 +32,7 @@
     hint,
     error = null,
     isDisabled = false,
+    isReadOnly = false,
     input = $bindable(null),
   }: Props = $props();
 
@@ -51,6 +54,7 @@
     {autocomplete}
     spellcheck="false"
     disabled={isDisabled}
+    readonly={isReadOnly}
     aria-invalid={error ? "true" : undefined}
     aria-describedby={describedBy}
   />

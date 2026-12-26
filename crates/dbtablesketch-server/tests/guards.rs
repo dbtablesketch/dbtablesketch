@@ -41,13 +41,48 @@ const SEC_FETCH_SITE: &str = "sec-fetch-site";
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-const SIGNED_IN_API_ROUTES: [(&str, &str); 6] = [
+const SIGNED_IN_API_ROUTES: [(&str, &str); 29] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
     ("POST", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions/some-version"),
     ("DELETE", "/api/diagrams/some-diagram/versions/some-version"),
+    ("POST", "/api/teams"),
+    ("GET", "/api/teams"),
+    ("GET", "/api/teams/some-team"),
+    ("PATCH", "/api/teams/some-team"),
+    ("DELETE", "/api/teams/some-team"),
+    ("GET", "/api/teams/some-team/members"),
+    ("DELETE", "/api/teams/some-team/members/me"),
+    ("PATCH", "/api/teams/some-team/members/some-user"),
+    ("DELETE", "/api/teams/some-team/members/some-user"),
+    ("GET", "/api/teams/some-team/groups"),
+    ("POST", "/api/teams/some-team/groups"),
+    ("PATCH", "/api/teams/some-team/groups/some-group"),
+    ("DELETE", "/api/teams/some-team/groups/some-group"),
+    (
+        "PUT",
+        "/api/teams/some-team/groups/some-group/members/some-user",
+    ),
+    (
+        "DELETE",
+        "/api/teams/some-team/groups/some-group/members/some-user",
+    ),
+    ("GET", "/api/teams/some-team/invitations"),
+    ("POST", "/api/teams/some-team/invitations"),
+    ("DELETE", "/api/teams/some-team/invitations/some-invitation"),
+    ("POST", "/api/invitations/accept"),
+    ("PUT", "/api/diagrams/some-diagram/access/users/some-user"),
+    (
+        "DELETE",
+        "/api/diagrams/some-diagram/access/users/some-user",
+    ),
+    ("PUT", "/api/diagrams/some-diagram/access/groups/some-group"),
+    (
+        "DELETE",
+        "/api/diagrams/some-diagram/access/groups/some-group",
+    ),
 ];
 
 /// A server over a fresh app database, with a fixed clock, the counting hasher, and the public URL
@@ -665,6 +700,34 @@ async fn signed_out_visitors_to_a_page_are_sent_to_sign_in_with_the_page() {
             .await;
         assert_eq!(response.status(), StatusCode::OK, "signed in: {path}");
         assert!(body_text(response).await.contains(INDEX_MARKER), "{path}");
+    }
+}
+
+// AC: TM-01.3
+#[tokio::test]
+async fn the_invitation_page_opens_signed_out_and_asks_not_to_be_listed() {
+    let server = TestServer::start("invitation-page").await;
+    let before_setup = server.send("GET", "/invite", None, &[]).await;
+    assert_eq!(location(&before_setup), "/setup");
+
+    let session_token = server.set_up_admin().await;
+    let cookie = cookie_header(&session_token);
+    let signed_in_headers = [(COOKIE.as_str(), cookie.as_str())];
+    for headers in [&[][..], &signed_in_headers[..]] {
+        let response = server.send("GET", "/invite", None, headers).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["x-robots-tag"], "noindex");
+        assert!(body_text(response).await.contains(INDEX_MARKER));
+    }
+
+    // Only the page itself is open, not one that starts alike or is below it.
+    for (path, expected_location) in [
+        ("/invited", "/login?next=%2Finvited"),
+        ("/invite/more", "/login?next=%2Finvite%2Fmore"),
+    ] {
+        let response = server.send("GET", path, None, &[]).await;
+        assert_eq!(location(&response), expected_location, "{path}");
+        assert!(response.headers().get("x-robots-tag").is_none(), "{path}");
     }
 }
 

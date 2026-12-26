@@ -13,6 +13,7 @@ use axum::routing::get;
 
 use crate::assets::{AppFile, INDEX_FILE, cache_control_for, content_type_for};
 use crate::error::AppError;
+use crate::features::access::grants::routes::grant_routes;
 use crate::features::accounts::account_routes;
 use crate::features::auth::auth_routes;
 use crate::features::auth::current_user::{CurrentUser, send_renewed_session_cookie};
@@ -23,6 +24,7 @@ use crate::features::diagrams::routes::diagram_routes;
 use crate::features::health::health_routes;
 use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
+use crate::features::invitations::routes::invitation_routes;
 use crate::features::playground::routes::playground_routes;
 use crate::features::sharing::routes::{
     EMBED_PATH_PREFIX, SHARE_ID_PATH_PREFIXES, SHARED_VIEW_PATH_PREFIX, sharing_routes,
@@ -30,6 +32,7 @@ use crate::features::sharing::routes::{
 use crate::features::snapshots::routes::{
     SNAPSHOT_API_PATH_PREFIX, SNAPSHOT_ID_PATH_PREFIXES, SNAPSHOT_PAGE_PATH_PREFIX, snapshot_routes,
 };
+use crate::features::teams::routes::team_routes;
 use crate::features::update_check::routes::update_check_routes;
 use crate::features::versions::routes::version_routes;
 use crate::state::AppState;
@@ -43,6 +46,10 @@ pub const SETUP_PAGE_PATH: &str = "/setup";
 
 /// The sign-up page (AC-01.4), open to signed-out visitors like `/login` and `/setup`.
 pub const SIGN_UP_PAGE_PATH: &str = "/sign-up";
+
+/// The invitation page (TM-01.3), open to signed-out visitors: the token stands after the `#` of the
+/// link, so the server never sees it.
+pub const INVITATION_PAGE_PATH: &str = "/invite";
 
 /// The tools list (IM-12.4). It and the tools pages below it need no signing in: what they are given
 /// is read in the browser.
@@ -81,7 +88,8 @@ pub fn app_routes(state: &AppState) -> Router<AppState> {
 /// Middleware that says who may frame a page and what search engines may list, from the path alone,
 /// so no answer tells whether a share id or snapshot id exists. Every path outside the API can be framed by this
 /// server's own pages only, but the embed's by any site (SH-03.3), and so can a snapshot in the API
-/// (PG-07.5); what is read through a share id (SH-01.7) or a snapshot id is not listed.
+/// (PG-07.5); what is read through a share id (SH-01.7) or a snapshot id is not listed, and neither
+/// is the invitation page (TM-01.3).
 async fn send_framing_and_robots_headers(request: Request, next: Next) -> Response {
     let path = request.uri().path().to_owned();
     let mut response = next.run(request).await;
@@ -98,11 +106,11 @@ async fn send_framing_and_robots_headers(request: Request, next: Next) -> Respon
         );
         headers.insert(X_FRAME_OPTIONS, HeaderValue::from_static("SAMEORIGIN"));
     }
-    if SHARE_ID_PATH_PREFIXES
+    let is_read_through_an_id = SHARE_ID_PATH_PREFIXES
         .iter()
         .chain(&SNAPSHOT_ID_PATH_PREFIXES)
-        .any(|prefix| path.starts_with(prefix))
-    {
+        .any(|prefix| path.starts_with(prefix));
+    if is_read_through_an_id || path == INVITATION_PAGE_PATH {
         headers.insert(X_ROBOTS_TAG, HeaderValue::from_static("noindex"));
     }
     response
@@ -119,6 +127,9 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(diagram_routes(state.max_diagram_bytes))
         .merge(version_routes())
         .merge(sharing_routes())
+        .merge(grant_routes())
+        .merge(team_routes())
+        .merge(invitation_routes())
         .merge(snapshot_routes(state.max_diagram_bytes))
         .merge(instance_routes())
         .merge(playground_routes())
@@ -175,7 +186,7 @@ async fn serve_app_path(State(state): State<AppState>, request: Request) -> Resp
 /// Where a page path sends the visitor instead of the app's page, if anywhere. The one place that
 /// decides it, in order: while no user exists every page but `/setup` goes to `/setup`
 /// (SV-03.1); after that `/setup` goes to `/` when signed in and to `/login` when not (SV-03.4);
-/// `/login`, `/sign-up` and the tools pages (IM-12.1) are open, and so are the shared view and the
+/// `/login`, `/sign-up`, `/invite` (TM-01.3) and the tools pages (IM-12.1) are open, and so are the shared view and the
 /// embed for every share id and the snapshot page for every snapshot id (PG-07.5), since the page
 /// itself says when one opens nothing (SH-03.7); the
 /// playground is open unless its setting closes it (PG-01.1), when it sends a signed-in visitor to
@@ -193,6 +204,7 @@ async fn page_redirect(
     }
     if path == SIGN_IN_PAGE_PATH
         || path == SIGN_UP_PAGE_PATH
+        || path == INVITATION_PAGE_PATH
         || is_page_at_or_below(TOOLS_PAGE_PATH, &path)
         || path.starts_with(SHARED_VIEW_PATH_PREFIX)
         || path.starts_with(EMBED_PATH_PREFIX)

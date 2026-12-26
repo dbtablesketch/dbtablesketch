@@ -273,6 +273,7 @@ export const messages = {
     copyName: (diagramName: string) => `Copy of ${diagramName}`,
     made: "Copy made and saved in this browser",
     madeOnServer: "Copy made and saved",
+    madeIn: (placeName: string) => `Copy made and saved in ${placeName}`,
     notMade: "The copy was not made",
     sampleNotCopied: "The sample diagram cannot be copied. Open your own diagram file.",
   },
@@ -1126,6 +1127,139 @@ export const messages = {
       return `You can try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`;
     },
   },
+  /** The invitation page (/invite, TM-01.3). */
+  invitationPage: {
+    title: "Invitation",
+    loading: "Reading the invitation...",
+    joinTeam: (teamName: string) => `Join ${teamName}`,
+    invitedBy: (inviterName: string, teamName: string) =>
+      `${inviterName} invited you to the team ${teamName}.`,
+    team: "Team",
+    inviter: "Invited by",
+    role: "Role",
+    roleNames: { member: "Member", admin: "Admin" },
+    email: "Invited email",
+    signInOrCreate: "Sign in with the invited email, or create an account for it.",
+    signInOnly:
+      "Sign in with the invited email. Creating an account is closed on this server: ask its admin for one.",
+    emailHint: "The account gets the invited email.",
+    back: "Back",
+    signedInAs: (email: string) => `You are signed in as ${email}.`,
+    join: "Join",
+    joining: "Joining...",
+    joined: (teamName: string) => `You joined ${teamName}.`,
+    otherAccount: (invitedEmail: string, email: string) =>
+      `This invitation is for ${invitedEmail}, and you are signed in as ${email}. Sign out to use the invited email.`,
+    signOut: "Sign out",
+    signingOut: "Signing out...",
+    notNow: "Not now",
+    notFound:
+      "This invitation does not work. It may have been used, withdrawn or replaced, or it is older than 7 days. Ask for a new one.",
+    openApp: "Open the app",
+    failed: "The invitation could not be read.",
+    tryAgain: "Try again",
+  },
+  /** /settings/teams and one team's page (TM-01, TM-02.6). */
+  /** The places of an account's diagrams (DM-06). */
+  accountPlaces: {
+    /** Before the shown place's name, for screen readers. */
+    place: "Place:",
+    choosePlace: "Places",
+    personal: "Personal",
+    shared: "Shared with me",
+    /** A team whose name is not known yet. */
+    team: "Team",
+    saveIn: "Save in",
+    teamGone: "You are not in this team any more, so nothing was saved in it.",
+  },
+  teamSettings: {
+    teams: "Teams",
+    teamsDescription:
+      "The people of a team work on its diagrams together. Anybody can make a team and invite others with a link.",
+    noTeams: "You are in no team yet. Make one, or open the link somebody invited you with.",
+    newTeam: "New team",
+    newTeamDescription: "You become its owner and can then invite people.",
+    teamName: "Team name",
+    createTeam: "Create team",
+    allTeams: "All teams",
+    loading: "Loading...",
+    listFailed: "Could not load your teams.",
+    teamFailed: "Could not load the team.",
+    notFound:
+      "You are in no team with this address. It may have been deleted, or you are no longer in it.",
+    tryAgain: "Try again",
+    cancel: "Cancel",
+    close: "Close",
+    roleNames: { member: "Member", admin: "Admin", owner: "Owner" },
+    roleHints: {
+      member: "Sees the team and creates diagrams in it.",
+      admin: "Also runs the team, with full access to all its diagrams.",
+    },
+    yourRole: (roleName: string) => `Your role: ${roleName}`,
+    save: "Save",
+    renamed: "Team name saved.",
+    members: "Members",
+    memberCount: (count: number) => (count === 1 ? "1 person" : `${count} people`),
+    you: "(you)",
+    roleOf: (name: string, roleName: string) => `Role of ${name}: ${roleName}`,
+    roleChanged: (name: string, roleName: string) => `${name} has the role ${roleName} now.`,
+    remove: "Remove",
+    removeMember: (name: string) => `Remove ${name}`,
+    removeTitle: (name: string) => `Remove ${name}?`,
+    removeDescription: (name: string, teamName: string) =>
+      `${name} can no longer open ${teamName} or its diagrams. The diagrams they created stay in the team.`,
+    removed: (name: string) => `${name} is no longer in the team.`,
+    lowerOwnRoleTitle: (roleName: string) => `Give yourself the role ${roleName}?`,
+    lowerOwnRoleDescription:
+      "You can then do less in this team, and only somebody else can give you your role back.",
+    lowerOwnRole: "Change my role",
+    invite: "Invite",
+    inviteTitle: "Invite somebody",
+    inviteDescription:
+      "You get a link to give to them. It works once, for 7 days, and only for this email.",
+    email: "Email",
+    role: "Role",
+    makeLink: "Create link",
+    linkTitle: "Invitation link",
+    linkDescription: (email: string) =>
+      `Give this link to ${email}. It is shown only now: when you close this, nobody can see it again. You can always make a new one.`,
+    link: "Link",
+    copyLink: "Copy link",
+    linkCopied: "Link copied.",
+    linkNotCopied: "The browser did not let the link be copied. It is selected: copy it yourself.",
+    done: "Done",
+    invitations: "Pending invitations",
+    noInvitations: "Nobody has an invitation that is still open.",
+    invitationDetails: (roleName: string, inviterName: string, date: string) =>
+      `${roleName}, invited by ${inviterName}, until ${date}`,
+    revoke: "Revoke",
+    revokeInvitation: (email: string) => `Revoke the invitation of ${email}`,
+    revoked: (email: string) => `The invitation of ${email} no longer works.`,
+    leave: "Leave team",
+    leaveHint: "You lose access to the team and its diagrams. The ones you created stay in it.",
+    leaveTitle: (teamName: string) => `Leave ${teamName}?`,
+    left: (teamName: string) => `You left ${teamName}.`,
+    onlyOwnerTitle: "You are the only owner",
+    onlyOwnerDescription:
+      "A team needs an owner. Make another member an owner first, or delete the team.",
+    deleteTeam: "Delete team",
+    deleteHint: "Deletes the team and all its diagrams for everybody.",
+    deleteTitle: (teamName: string) => `Delete ${teamName}?`,
+    countingDiagrams: "Counting the diagrams...",
+    deleteWarning: (diagramCount: number | null) => {
+      if (diagramCount === null) {
+        return "This deletes the team and all its diagrams. This cannot be undone.";
+      }
+      if (diagramCount === 0) {
+        return "This deletes the team. It has no diagrams. This cannot be undone.";
+      }
+      const diagrams = diagramCount === 1 ? "its diagram" : `its ${diagramCount} diagrams`;
+      return `This deletes the team and ${diagrams}. This cannot be undone.`;
+    },
+    typeName: "Type the team's name to confirm",
+    typeNameHint: (teamName: string) => `Type ${teamName} exactly as shown.`,
+    deleted: (teamName: string) => `${teamName} was deleted.`,
+  },
   /** The server build's settings pages (/settings/..., SV-05.1, AC-01.5). */
   settingsPages: {
     open: "Settings",
@@ -1140,6 +1274,9 @@ export const messages = {
     signUpOpenLabel: "Public sign-up",
     signUpOpenHint:
       "Anyone who can reach this server can create an account. While it is off, the sign-in page has no link to sign-up.",
+    invitationsCreateAccountsLabel: "Accounts by invitation",
+    invitationsCreateAccountsHint:
+      "Somebody invited to a team can create an account with the invited email, also while public sign-up is off.",
     playgroundOpenLabel: "Playground without an account",
     playgroundOpenHint:
       "Anyone who can reach this server can draw at /draw without signing in. Their diagrams stay in their own browser, but for the copies they share with a snapshot link, which this server keeps.",
@@ -1192,6 +1329,10 @@ export const messages = {
     },
     deleteAccountWarningWithoutCount:
       "This deletes your account and every diagram you saved. This cannot be undone.",
+    teamsDeletedWithAccount: (teamNames: string) =>
+      `Teams deleted with their diagrams, since nobody else is in them: ${teamNames}.`,
+    teamsNeedingOwner: (teamNames: string) =>
+      `You are the only owner of ${teamNames}. Make another member an owner first, or delete the team.`,
     deletePasswordLabel: "Password",
     deleteConfirmationLabel: "Type your email to confirm",
     deleteConfirmationHint: (email: string) =>

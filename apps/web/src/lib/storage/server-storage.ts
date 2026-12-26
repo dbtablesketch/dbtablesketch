@@ -4,6 +4,9 @@
 // over someone else's newer one answers 409 `revision_conflict` instead of replacing it. The
 // storage port has no revision, so this adapter remembers the revision of each diagram it loaded
 // or saved (decision D13); a diagram it never loaded or saved is created with `POST`.
+import { messages } from "#lib/i18n/en.ts";
+
+import { personalPlace, placeOfTeam, placeQuery, type AccountPlace } from "./account-place.ts";
 import { documentBytes, renameDiagramDocument } from "./diagram-document.ts";
 import {
   diagramPath,
@@ -11,7 +14,7 @@ import {
   ServerRequests,
   type ServerRequestOptions,
 } from "./server-request.ts";
-import type { DiagramSummary, StorageAdapter } from "./storage-adapter.ts";
+import { StorageError, type DiagramSummary, type StorageAdapter } from "./storage-adapter.ts";
 
 /** One item of `GET /api/diagrams` (`DiagramListItemBody` in the server's `dto.rs`). */
 type DiagramListItem = {
@@ -78,6 +81,9 @@ const privateAccess: StoredAccess = { visibility: "private", shareId: null };
  */
 type SavedAnswer = { revision: number; updated_at: string } & AccessAnswer;
 
+/** The storage whose new diagrams go into one place (`ServerStorage.creatingIn`). */
+export type PlacedStorage = StorageAdapter & Pick<ServerStorage, "create" | "revisionOf">;
+
 export class ServerStorage implements StorageAdapter {
   readonly #requests: ServerRequests;
   /** The revision of each diagram this tab last loaded or saved, sent as `base_revision`. */
@@ -118,8 +124,9 @@ export class ServerStorage implements StorageAdapter {
     return this.#rememberAccess(diagramId, answer);
   }
 
-  async list(): Promise<DiagramSummary[]> {
-    const items = await this.#requests.send<unknown>("GET", diagramsPath);
+  /** The diagrams of a place (DM-06.2); a team the person is not in is the `not_found` problem. */
+  async list(place: AccountPlace = personalPlace): Promise<DiagramSummary[]> {
+    const items = await this.#requests.send<unknown>("GET", `${diagramsPath}${placeQuery(place)}`);
     if (!Array.isArray(items)) {
       throw this.#requests.unexpectedAnswer();
     }
@@ -127,9 +134,9 @@ export class ServerStorage implements StorageAdapter {
     return items.map((item) => summaryOf(item as DiagramListItem));
   }
 
-  /** The signed-in user's diagrams with every field the dashboard's cards show, in one request. */
-  async listDashboard(): Promise<DashboardDiagram[]> {
-    const items = await this.#requests.send<unknown>("GET", diagramsPath);
+  /** A place's diagrams with every field the dashboard's cards show, in one request. */
+  async listDashboard(place: AccountPlace = personalPlace): Promise<DashboardDiagram[]> {
+    const items = await this.#requests.send<unknown>("GET", `${diagramsPath}${placeQuery(place)}`);
     if (!Array.isArray(items)) {
       throw this.#requests.unexpectedAnswer();
     }
@@ -202,15 +209,33 @@ export class ServerStorage implements StorageAdapter {
   /**
    * Creates the diagram with `POST` even when this tab already holds its id (DM-07.4: a file
    * opened from the launchpad never replaces a diagram on the server); an id the server holds
-   * answers the `exists` problem.
+   * answers the `exists` problem. It goes into the team, or to the person's own without one.
    */
-  async create(diagramId: string, bytes: ArrayBuffer): Promise<void> {
-    const answer = await this.#requests.send<SavedAnswer>("POST", diagramsPath, bytes);
+  async create(diagramId: string, bytes: ArrayBuffer, teamId: string | null = null): Promise<void> {
+    const answer = await this.#postDocument(bytes, teamId);
     if (!isSavedAnswer(answer)) {
       throw this.#requests.unexpectedAnswer();
     }
     this.#revisions.set(diagramId, answer.revision);
     this.#access.set(diagramId, privateAccess);
+  }
+
+  /**
+   * This storage for one new diagram's place (DM-06.3): what it creates goes into the team, or to
+   * the person's own for null. The revisions stay shared, so the diagram can be saved again here.
+   */
+  creatingIn(teamId: string | null): PlacedStorage {
+    return {
+      list: () => this.list(placeOfTeam(teamId)),
+      load: (diagramId) => this.load(diagramId),
+      save: async (diagramId, bytes) => {
+        await this.#saveDocument(diagramId, bytes, teamId);
+      },
+      create: (diagramId, bytes) => this.create(diagramId, bytes, teamId),
+      rename: (diagramId, diagramName) => this.rename(diagramId, diagramName),
+      remove: (diagramId) => this.remove(diagramId),
+      revisionOf: (diagramId) => this.revisionOf(diagramId),
+    };
   }
 
   /**
@@ -233,12 +258,16 @@ export class ServerStorage implements StorageAdapter {
   }
 
   /** `PUT` with the remembered revision, or `POST` for a diagram this tab never loaded or saved. */
-  async #saveDocument(diagramId: string, bytes: ArrayBuffer): Promise<SavedAnswer> {
+  async #saveDocument(
+    diagramId: string,
+    bytes: ArrayBuffer,
+    teamId: string | null = null,
+  ): Promise<SavedAnswer> {
     const baseRevision = this.#revisions.get(diagramId);
     const accessBefore = this.#access.get(diagramId);
     const answer =
       baseRevision === undefined
-        ? await this.#requests.send<SavedAnswer>("POST", diagramsPath, bytes)
+        ? await this.#postDocument(bytes, teamId)
         : await this.#requests.send<SavedAnswer>(
             "PUT",
             `${diagramPath(diagramId)}?base_revision=${baseRevision}`,
@@ -256,6 +285,19 @@ export class ServerStorage implements StorageAdapter {
       this.#access.set(diagramId, storedAccessOf(answer) ?? accessBefore ?? privateAccess);
     }
     return answer;
+  }
+
+  /** `POST`: a team the person is not in any more says so, since nothing is wrong with the diagram. */
+  async #postDocument(bytes: ArrayBuffer, teamId: string | null): Promise<SavedAnswer> {
+    const path = `${diagramsPath}${placeQuery(placeOfTeam(teamId))}`;
+    try {
+      return await this.#requests.send<SavedAnswer>("POST", path, bytes);
+    } catch (error) {
+      if (teamId !== null && error instanceof StorageError && error.problem === "not_found") {
+        throw new Error(messages.accountPlaces.teamGone, { cause: error });
+      }
+      throw error;
+    }
   }
 
   #rememberAccess(diagramId: string, answer: AccessAnswer): StoredAccess {

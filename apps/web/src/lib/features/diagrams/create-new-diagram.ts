@@ -132,7 +132,8 @@ export async function createServerDiagram(options: ServerDiagramOptions): Promis
 
 /** Creates a diagram on the server with `POST`, whatever the tab already holds (`ServerStorage`). */
 export type ServerDiagramCreator = {
-  create(diagramId: string, bytes: ArrayBuffer): Promise<void>;
+  /** Into the team, or into the person's own diagrams without one (DM-06.3). */
+  create(diagramId: string, bytes: ArrayBuffer, teamId?: string | null): Promise<void>;
 };
 
 type ServerDiagramFromFileOptions = {

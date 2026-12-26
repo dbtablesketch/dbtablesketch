@@ -37,7 +37,9 @@ pub fn require_admin(user: &User) -> Result<(), AppError> {
     if user.role == ADMIN_ROLE {
         return Ok(());
     }
-    Err(AppError::Forbidden)
+    Err(AppError::Forbidden {
+        message: "Only the instance admin can do this.",
+    })
 }
 
 impl InstanceSettingsService {

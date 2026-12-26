@@ -1,30 +1,39 @@
 //! The PostgreSQL app database: its connections, its migrations and the ports it implements, with
 //! the SQLite adapter's behavior value for value (decision D3 of the server-postgres plan).
 
+mod account_deletion;
+mod grants;
+mod groups;
+mod invitations;
+mod teams;
+
 use std::str::FromStr;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use rustls::CertificateError;
-use sqlx::PgPool;
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 
+use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
 use super::{
-    DatabaseError, DiagramListRow, PostgresUrl, SharedVersionListRow, SharedVersionRow,
-    StoredVersionRow, VersionListRow, diagram_access, is_unique_violation, migration_error,
-    read_time, redacted_database_address, shared_version, shared_version_list_entries,
-    sort_newest_first, stored_time, stored_version, version_list_entries,
+    DatabaseError, PostgresUrl, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
+    VersionListRow, diagram_access, grant_sql, highest_level, is_unique_violation, migration_error,
+    read_time, redacted_database_address, shared_version, shared_version_list_entries, stored_time,
+    stored_version, team_sql, version_list_entries,
 };
 use crate::error::AppError;
+use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
 use crate::features::auth::repository::{NewSession, SessionRepository, SetupState, StoredSession};
 use crate::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramRepository,
-    NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
+    SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
@@ -37,8 +46,9 @@ use crate::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository, StoredSnapshot,
 };
 use crate::features::snapshots::snapshot_id::SnapshotId;
+use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::features::versions::repository::{
-    NewVersion, StoredVersion, TagOutcome, VersionListEntry, VersionRepository,
+    NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
 
 /// The PostgreSQL migrations from `migrations/postgres/`, built into the binary: the same versions
@@ -68,6 +78,68 @@ impl PostgresDatabase {
     pub async fn close(&self) {
         self.pool.close().await;
     }
+
+    /// Starts a write on a diagram for a person who needs a level on it, refused as
+    /// [`check_level_for_write`] does.
+    async fn begin_checked_write(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<Transaction<'static, Postgres>, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        check_level_for_write(&mut transaction, level_check, diagram_id).await?;
+        Ok(transaction)
+    }
+
+    /// Starts making a diagram in a team, refused as [`RoleCheck::judge`] does (row B2). The team is
+    /// locked with a shared lock, so nobody is removed from it and no default level changes until
+    /// the diagram has its grants.
+    async fn begin_diagram_in_team(
+        &self,
+        creator_user_id: &str,
+        team_id: &str,
+    ) -> Result<Transaction<'static, Postgres>, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        sqlx::query("SELECT id FROM teams WHERE id = $1 FOR SHARE")
+            .bind(team_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let role = sqlx::query_scalar::<_, String>(team_sql::SELECT_ROLE)
+            .bind(team_id)
+            .bind(creator_user_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        RoleCheck::new(creator_user_id, TeamRole::Member)
+            .judge(role.as_deref().map(team_sql::stored_role).transpose()?)?;
+        Ok(transaction)
+    }
+}
+
+/// Asks for a level on a diagram inside a write's transaction, refused as [`LevelCheck::judge`]
+/// does. First the diagram's row is locked, so writes on one diagram run one after the other and
+/// never wait for each other in a circle. Then every row that gives the person a level is read with
+/// a shared lock: a request that takes one away either came first, and this finds it gone, or waits
+/// until this write is done.
+async fn check_level_for_write(
+    transaction: &mut Transaction<'static, Postgres>,
+    level_check: LevelCheck<'_>,
+    diagram_id: &str,
+) -> Result<(), AppError> {
+    sqlx::query("SELECT id FROM diagrams WHERE id = $1 FOR UPDATE")
+        .bind(diagram_id)
+        .execute(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(" FOR SHARE"))
+        .bind(diagram_id)
+        .bind(level_check.user_id)
+        .fetch_all(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    level_check.judge(highest_level(levels)?)?;
+    Ok(())
 }
 
 /// Connects to the PostgreSQL database at `postgres_url`, trying again every second until
@@ -346,31 +418,7 @@ impl UserRepository for PostgresDatabase {
     }
 
     async fn delete_account(&self, user_id: &str) -> Result<bool, AppError> {
-        // Explicit statements in one transaction (D1): the diagrams go by their own statement
-        // before the user, so a failure after them rolls everything back (AC-02.3). Their
-        // favorites, thumbnails, share images and versions, and the user's favorites on other
-        // diagrams, go by `ON DELETE CASCADE`. A dropped transaction rolls back.
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        sqlx::query("DELETE FROM diagrams WHERE owner_user_id = $1")
-            .bind(user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        let deleted = sqlx::query("DELETE FROM users WHERE id = $1")
-            .bind(user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        if deleted.rows_affected() == 0 {
-            return Ok(false);
-        }
-        transaction.commit().await.map_err(AppError::internal)?;
-        Ok(true)
+        self.delete_account_with_teams(user_id).await
     }
 }
 
@@ -470,48 +518,86 @@ impl SessionRepository for PostgresDatabase {
 }
 
 #[async_trait]
+impl AccessRepository for PostgresDatabase {
+    async fn find_level(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+    ) -> Result<Option<AccessLevel>, AppError> {
+        let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(""))
+            .bind(diagram_id)
+            .bind(user_id)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        highest_level(levels)
+    }
+}
+
+#[async_trait]
 impl DiagramRepository for PostgresDatabase {
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError> {
         let created_at = stored_time(new_diagram.created_at)?;
         let list_fields = &new_diagram.list_fields;
+        let creator_user_id = new_diagram.creator_user_id.as_str();
+        let team_id = new_diagram.team_id.as_deref();
+        let owner_user_id = match team_id {
+            Some(_) => None,
+            None => Some(creator_user_id),
+        };
+        let mut transaction = match team_id {
+            Some(team_id) => self.begin_diagram_in_team(creator_user_id, team_id).await?,
+            None => self.pool.begin().await.map_err(AppError::internal)?,
+        };
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
-            "INSERT INTO diagrams (id, owner_user_id, revision, document, name, description, \
-             dialect, table_count, created_at, updated_at) \
-             VALUES ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (id) DO NOTHING",
+            "INSERT INTO diagrams (id, owner_user_id, team_id, creator_user_id, revision, \
+             document, name, description, dialect, table_count, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $10, $10) \
+             ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
-        .bind(&new_diagram.owner_user_id)
+        .bind(owner_user_id)
+        .bind(team_id)
+        .bind(creator_user_id)
         .bind(&new_diagram.document)
         .bind(&list_fields.name)
         .bind(&list_fields.description)
         .bind(&list_fields.dialect)
         .bind(list_fields.table_count)
         .bind(&created_at)
-        .bind(&created_at)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
         if inserted.rows_affected() == 0 {
             return Ok(CreateOutcome::AlreadyExists);
         }
+        if let Some(team_id) = team_id {
+            for (statement, second_value) in [
+                (grant_sql::INSERT_DEFAULT_GRANTS, team_id),
+                (grant_sql::INSERT_CREATOR_GRANT, creator_user_id),
+            ] {
+                sqlx::query(statement)
+                    .bind(&new_diagram.id)
+                    .bind(second_value)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            }
+        }
+        transaction.commit().await.map_err(AppError::internal)?;
         Ok(CreateOutcome::Created {
             revision: 1,
             updated_at: new_diagram.created_at,
         })
     }
 
-    async fn find(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<StoredDiagram>, AppError> {
+    async fn find(&self, diagram_id: &str) -> Result<Option<StoredDiagram>, AppError> {
         let row = sqlx::query_as::<_, (String, i64, String, String, String, Option<String>)>(
             "SELECT id, revision, document, updated_at, visibility, share_id FROM diagrams \
-             WHERE id = $1 AND owner_user_id = $2",
+             WHERE id = $1",
         )
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
@@ -529,19 +615,19 @@ impl DiagramRepository for PostgresDatabase {
 
     async fn save(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         base_revision: i64,
         change: DiagramChange,
     ) -> Result<SaveOutcome, AppError> {
         let list_fields = &change.list_fields;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         // One conditional statement: of two saves from the same base revision only the first
         // finds it (decision D5).
         let saved = sqlx::query_as::<_, (i64, String, Option<String>)>(
             "UPDATE diagrams SET document = $1, name = $2, description = $3, dialect = $4, \
              table_count = $5, revision = revision + 1, updated_at = $6 \
-             WHERE id = $7 AND owner_user_id = $8 AND revision = $9 RETURNING revision, \
-             visibility, share_id",
+             WHERE id = $7 AND revision = $8 RETURNING revision, visibility, share_id",
         )
         .bind(&change.document)
         .bind(&list_fields.name)
@@ -550,125 +636,71 @@ impl DiagramRepository for PostgresDatabase {
         .bind(list_fields.table_count)
         .bind(stored_time(change.updated_at)?)
         .bind(diagram_id)
-        .bind(owner_user_id)
         .bind(base_revision)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if let Some((revision, visibility, share_id)) = saved {
-            return Ok(SaveOutcome::Saved {
-                revision,
-                updated_at: change.updated_at,
-                access: diagram_access(&visibility, share_id)?,
-            });
-        }
-        // No row changed: the diagram is missing, or another save moved its revision on.
-        let stored_revision = sqlx::query_scalar::<_, i64>(
-            "SELECT revision FROM diagrams WHERE id = $1 AND owner_user_id = $2",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(stored_revision) => SaveOutcome::RevisionConflict { stored_revision },
-            None => SaveOutcome::NotFound,
+        let Some((revision, visibility, share_id)) = saved else {
+            // No row changed: another save moved the revision on.
+            let stored_revision =
+                sqlx::query_scalar::<_, i64>("SELECT revision FROM diagrams WHERE id = $1")
+                    .bind(diagram_id)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            return Ok(SaveOutcome::RevisionConflict { stored_revision });
+        };
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(SaveOutcome::Saved {
+            revision,
+            updated_at: change.updated_at,
+            access: diagram_access(&visibility, share_id)?,
         })
     }
 
-    async fn delete(&self, owner_user_id: &str, diagram_id: &str) -> Result<bool, AppError> {
-        let deleted = sqlx::query("DELETE FROM diagrams WHERE id = $1 AND owner_user_id = $2")
+    async fn delete(&self, level_check: LevelCheck<'_>, diagram_id: &str) -> Result<(), AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query("DELETE FROM diagrams WHERE id = $1")
             .bind(diagram_id)
-            .bind(owner_user_id)
-            .execute(&self.pool)
+            .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        Ok(deleted.rows_affected() > 0)
+        transaction.commit().await.map_err(AppError::internal)
     }
 
-    async fn list(&self, owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError> {
-        let rows = sqlx::query_as::<_, DiagramListRow>(
-            "SELECT id, revision, name, description, dialect, table_count, created_at, updated_at, \
-             (SELECT diagram_thumbnails.revision FROM diagram_thumbnails \
-              WHERE diagram_thumbnails.diagram_id = diagrams.id), \
-             EXISTS (SELECT 1 FROM diagram_favorites \
-                     WHERE diagram_favorites.diagram_id = diagrams.id \
-                     AND diagram_favorites.user_id = $1), \
-             visibility, share_id FROM diagrams WHERE owner_user_id = $1 ORDER BY updated_at DESC",
-        )
-        .bind(owner_user_id)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        let mut entries = rows
-            .into_iter()
-            .map(
-                |(
-                    id,
-                    revision,
-                    name,
-                    description,
-                    dialect,
-                    table_count,
-                    created_at,
-                    updated_at,
-                    thumbnail_revision,
-                    is_favorite,
-                    visibility,
-                    share_id,
-                )| {
-                    Ok(DiagramListEntry {
-                        id,
-                        revision,
-                        list_fields: DiagramListFields {
-                            name,
-                            description,
-                            dialect,
-                            table_count,
-                        },
-                        created_at: read_time(&created_at)?,
-                        updated_at: read_time(&updated_at)?,
-                        thumbnail_revision,
-                        is_favorite,
-                        access: diagram_access(&visibility, share_id)?,
-                    })
-                },
-            )
-            .collect::<Result<Vec<_>, AppError>>()?;
-        sort_newest_first(&mut entries);
-        Ok(entries)
+    async fn list(
+        &self,
+        user_id: &str,
+        place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
+        let (statement, team_id) = list_statement(place);
+        let mut query = sqlx::query_as::<_, DiagramListRow>(statement).bind(user_id);
+        if let Some(team_id) = team_id {
+            query = query.bind(team_id);
+        }
+        let rows = query
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        diagram_list_entries(rows)
     }
 
     async fn set_favorite(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         is_favorite: bool,
         now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        // The owner check and the change in one transaction, so a diagram deleted in between
-        // never gets a favorite row; the primary key keeps a second mark from adding one.
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        let is_owned = sqlx::query_scalar::<_, i32>(
-            "SELECT 1 FROM diagrams WHERE id = $1 AND owner_user_id = $2",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?
-        .is_some();
-        if !is_owned {
-            return Ok(false);
-        }
+    ) -> Result<(), AppError> {
+        // The primary key keeps a second mark from adding a row.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         if is_favorite {
             sqlx::query(
                 "INSERT INTO diagram_favorites (diagram_id, user_id, created_at) \
                  VALUES ($1, $2, $3) ON CONFLICT (diagram_id, user_id) DO NOTHING",
             )
             .bind(diagram_id)
-            .bind(owner_user_id)
+            .bind(level_check.user_id)
             .bind(stored_time(now)?)
             .execute(&mut *transaction)
             .await
@@ -676,72 +708,59 @@ impl DiagramRepository for PostgresDatabase {
         } else {
             sqlx::query("DELETE FROM diagram_favorites WHERE diagram_id = $1 AND user_id = $2")
                 .bind(diagram_id)
-                .bind(owner_user_id)
+                .bind(level_check.user_id)
                 .execute(&mut *transaction)
                 .await
                 .map_err(AppError::internal)?;
         }
-        transaction.commit().await.map_err(AppError::internal)?;
-        Ok(true)
+        transaction.commit().await.map_err(AppError::internal)
     }
 
     async fn save_thumbnail(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         revision: i64,
         image: Vec<u8>,
         updated_at: OffsetDateTime,
     ) -> Result<ThumbnailOutcome, AppError> {
-        // One statement: the owner check, and a stored thumbnail replaced only by one of its own
-        // revision or a newer one, so a slow upload never replaces a newer thumbnail (SV-06.13).
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        // One statement: a stored thumbnail is replaced only by one of its own revision or a newer
+        // one, so a slow upload never replaces a newer thumbnail (SV-06.13).
         let stored = sqlx::query(
             "INSERT INTO diagram_thumbnails (diagram_id, revision, image, updated_at) \
-             SELECT id, $1, $2, $3 FROM diagrams WHERE id = $4 AND owner_user_id = $5 \
+             VALUES ($1, $2, $3, $4) \
              ON CONFLICT (diagram_id) DO UPDATE SET revision = excluded.revision, \
              image = excluded.image, updated_at = excluded.updated_at \
              WHERE diagram_thumbnails.revision <= excluded.revision",
         )
+        .bind(diagram_id)
         .bind(revision)
         .bind(image)
         .bind(stored_time(updated_at)?)
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if stored.rows_affected() > 0 {
-            return Ok(ThumbnailOutcome::Saved);
+        if stored.rows_affected() == 0 {
+            // No row changed: a newer thumbnail is stored.
+            let stored_revision = sqlx::query_scalar::<_, i64>(
+                "SELECT revision FROM diagram_thumbnails WHERE diagram_id = $1",
+            )
+            .bind(diagram_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+            return Ok(ThumbnailOutcome::Outdated { stored_revision });
         }
-        // No row changed: the diagram is missing, or a newer thumbnail is stored.
-        let stored_revision = sqlx::query_scalar::<_, i64>(
-            "SELECT diagram_thumbnails.revision FROM diagram_thumbnails \
-             JOIN diagrams ON diagrams.id = diagram_thumbnails.diagram_id \
-             WHERE diagrams.id = $1 AND diagrams.owner_user_id = $2",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(stored_revision) => ThumbnailOutcome::Outdated { stored_revision },
-            None => ThumbnailOutcome::NotFound,
-        })
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ThumbnailOutcome::Saved)
     }
 
-    async fn find_thumbnail(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<Vec<u8>>, AppError> {
+    async fn find_thumbnail(&self, diagram_id: &str) -> Result<Option<Vec<u8>>, AppError> {
         sqlx::query_scalar::<_, Vec<u8>>(
-            "SELECT diagram_thumbnails.image FROM diagram_thumbnails \
-             JOIN diagrams ON diagrams.id = diagram_thumbnails.diagram_id \
-             WHERE diagrams.id = $1 AND diagrams.owner_user_id = $2",
+            "SELECT image FROM diagram_thumbnails WHERE diagram_id = $1",
         )
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)
@@ -752,40 +771,65 @@ impl DiagramRepository for PostgresDatabase {
 impl SharingRepository for PostgresDatabase {
     async fn make_public(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
-    ) -> Result<Option<ShareId>, AppError> {
+    ) -> Result<ShareId, AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         // One statement: of two requests at once, the second finds and keeps the first one's share
         // id (SH-01.1).
         let share_id = sqlx::query_scalar::<_, String>(
             "UPDATE diagrams SET visibility = 'public', share_id = COALESCE(share_id, $1) \
-             WHERE id = $2 AND owner_user_id = $3 RETURNING share_id",
+             WHERE id = $2 RETURNING share_id",
         )
         .bind(new_share_id.as_str())
         .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.pool)
+        .fetch_one(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        Ok(share_id.map(ShareId::from_stored))
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ShareId::from_stored(share_id))
     }
 
-    async fn make_private(&self, owner_user_id: &str, diagram_id: &str) -> Result<bool, AppError> {
-        // The share image goes with the share id, in one transaction (SH-04.3). The diagram's row
-        // changes first, which waits for an upload that is storing an image, so it goes too.
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        let changed = sqlx::query(
-            "UPDATE diagrams SET visibility = 'private', share_id = NULL \
-             WHERE id = $1 AND owner_user_id = $2",
+    async fn make_private(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<(), AppError> {
+        // The share image goes with the share id, in one transaction (SH-04.3). An upload that is
+        // storing an image finished before this one started, so its image goes too.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query("UPDATE diagrams SET visibility = 'private', share_id = NULL WHERE id = $1")
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = $1")
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn replace_share_id(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        new_share_id: &ShareId,
+    ) -> Result<NewShareIdOutcome, AppError> {
+        // The share image goes with the old share id, as when the diagram is made private.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let replaced = sqlx::query(
+            "UPDATE diagrams SET share_id = $1 WHERE id = $2 AND visibility = 'public'",
         )
+        .bind(new_share_id.as_str())
         .bind(diagram_id)
-        .bind(owner_user_id)
         .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if changed.rows_affected() == 0 {
-            return Ok(false);
+        if replaced.rows_affected() == 0 {
+            return Ok(NewShareIdOutcome::Private);
         }
         sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = $1")
             .bind(diagram_id)
@@ -793,52 +837,7 @@ impl SharingRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(true)
-    }
-
-    async fn replace_share_id(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-        new_share_id: &ShareId,
-    ) -> Result<NewShareIdOutcome, AppError> {
-        // The share image goes with the old share id, as when the diagram is made private.
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        let replaced = sqlx::query(
-            "UPDATE diagrams SET share_id = $1 \
-             WHERE id = $2 AND owner_user_id = $3 AND visibility = 'public'",
-        )
-        .bind(new_share_id.as_str())
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        if replaced.rows_affected() > 0 {
-            sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = $1")
-                .bind(diagram_id)
-                .execute(&mut *transaction)
-                .await
-                .map_err(AppError::internal)?;
-            transaction.commit().await.map_err(AppError::internal)?;
-            return Ok(NewShareIdOutcome::Replaced);
-        }
-        drop(transaction);
-        // No row changed: the diagram is missing or private.
-        let is_owned = sqlx::query_scalar::<_, i32>(
-            "SELECT 1 FROM diagrams WHERE id = $1 AND owner_user_id = $2",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?
-        .is_some();
-        Ok(if is_owned {
-            NewShareIdOutcome::Private
-        } else {
-            NewShareIdOutcome::NotFound
-        })
+        Ok(NewShareIdOutcome::Replaced)
     }
 
     async fn find_shared(&self, share_id: &ShareId) -> Result<Option<SharedDiagram>, AppError> {
@@ -862,18 +861,17 @@ impl SharingRepository for PostgresDatabase {
 
     async fn save_share_image(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         revision: i64,
         share_image: ShareImage,
     ) -> Result<ShareImageOutcome, AppError> {
-        // One statement: the owner and visibility check, and a stored image replaced only by one of
-        // its own revision or a newer one (SH-04.2). The row lock makes a request that changes the
-        // share id wait and then delete this image, or makes this one find a private diagram.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        // One statement: the visibility check, and a stored image replaced only by one of its own
+        // revision or a newer one (SH-04.2).
         let stored = sqlx::query(
             "INSERT INTO diagram_share_images (diagram_id, revision, image, content_hash) \
-             SELECT id, $1, $2, $3 FROM diagrams \
-             WHERE id = $4 AND owner_user_id = $5 AND visibility = 'public' FOR SHARE \
+             SELECT id, $1, $2, $3 FROM diagrams WHERE id = $4 AND visibility = 'public' \
              ON CONFLICT (diagram_id) DO UPDATE SET revision = excluded.revision, \
              image = excluded.image, content_hash = excluded.content_hash \
              WHERE diagram_share_images.revision <= excluded.revision",
@@ -882,29 +880,25 @@ impl SharingRepository for PostgresDatabase {
         .bind(share_image.image)
         .bind(share_image.content_hash)
         .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if stored.rows_affected() > 0 {
-            return Ok(ShareImageOutcome::Saved);
+        if stored.rows_affected() == 0 {
+            // No row changed: the diagram is private, or a newer image is stored.
+            let stored_revision = sqlx::query_scalar::<_, i64>(
+                "SELECT revision FROM diagram_share_images WHERE diagram_id = $1",
+            )
+            .bind(diagram_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+            return Ok(match stored_revision {
+                Some(stored_revision) => ShareImageOutcome::Outdated { stored_revision },
+                None => ShareImageOutcome::Private,
+            });
         }
-        // No row changed: the diagram is missing or private, or a newer image is stored.
-        let stored_revision = sqlx::query_scalar::<_, Option<i64>>(
-            "SELECT diagram_share_images.revision FROM diagrams \
-             LEFT JOIN diagram_share_images ON diagram_share_images.diagram_id = diagrams.id \
-             WHERE diagrams.id = $1 AND diagrams.owner_user_id = $2",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(Some(stored_revision)) => ShareImageOutcome::Outdated { stored_revision },
-            Some(None) => ShareImageOutcome::Private,
-            None => ShareImageOutcome::NotFound,
-        })
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ShareImageOutcome::Saved)
     }
 
     async fn find_share_image(&self, share_id: &ShareId) -> Result<Option<ShareImage>, AppError> {
@@ -972,81 +966,61 @@ impl SharingRepository for PostgresDatabase {
 impl VersionRepository for PostgresDatabase {
     async fn tag(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         new_version: NewVersion,
     ) -> Result<TagOutcome, AppError> {
+        let mut transaction = self
+            .begin_checked_write(level_check, &new_version.diagram_id)
+            .await?;
         // One statement: the document copied is the one of the revision it checks (decision D4 of
         // the version-storage plan).
         let tagged = sqlx::query(
             "INSERT INTO diagram_versions \
              (id, diagram_id, author_user_id, name, note, revision, document, created_at) \
-             SELECT $1, id, owner_user_id, $2, $3, revision, document, $4 FROM diagrams \
-             WHERE id = $5 AND owner_user_id = $6 AND revision = $7",
+             SELECT $1, id, $2, $3, $4, revision, document, $5 FROM diagrams \
+             WHERE id = $6 AND revision = $7",
         )
         .bind(&new_version.id)
+        .bind(level_check.user_id)
         .bind(&new_version.name)
         .bind(&new_version.note)
         .bind(stored_time(new_version.created_at)?)
         .bind(&new_version.diagram_id)
-        .bind(owner_user_id)
         .bind(new_version.revision)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        if tagged.rows_affected() > 0 {
-            return Ok(TagOutcome::Tagged);
+        if tagged.rows_affected() == 0 {
+            // No row stored: the diagram's stored revision is another one.
+            let stored_revision =
+                sqlx::query_scalar::<_, i64>("SELECT revision FROM diagrams WHERE id = $1")
+                    .bind(&new_version.diagram_id)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            return Ok(TagOutcome::RevisionConflict { stored_revision });
         }
-        // No row stored: the diagram is missing, or its stored revision is another one.
-        let stored_revision = sqlx::query_scalar::<_, i64>(
-            "SELECT revision FROM diagrams WHERE id = $1 AND owner_user_id = $2",
-        )
-        .bind(&new_version.diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(match stored_revision {
-            Some(stored_revision) => TagOutcome::RevisionConflict { stored_revision },
-            None => TagOutcome::NotFound,
-        })
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(TagOutcome::Tagged)
     }
 
-    async fn list(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<Vec<VersionListEntry>>, AppError> {
+    async fn list(&self, diagram_id: &str) -> Result<Vec<VersionListEntry>, AppError> {
         let rows = sqlx::query_as::<_, VersionListRow>(
             "SELECT diagram_versions.id, diagram_versions.name, diagram_versions.note, \
              diagram_versions.revision, diagram_versions.created_at, users.name \
              FROM diagram_versions \
-             JOIN diagrams ON diagrams.id = diagram_versions.diagram_id \
              LEFT JOIN users ON users.id = diagram_versions.author_user_id \
-             WHERE diagrams.id = $1 AND diagrams.owner_user_id = $2",
+             WHERE diagram_versions.diagram_id = $1",
         )
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_all(&self.pool)
         .await
         .map_err(AppError::internal)?;
-        if !rows.is_empty() {
-            return version_list_entries(rows).map(Some);
-        }
-        // No row: the diagram has no versions, or the owner has no such diagram.
-        let owned_diagram = sqlx::query_scalar::<_, String>(
-            "SELECT id FROM diagrams WHERE id = $1 AND owner_user_id = $2",
-        )
-        .bind(diagram_id)
-        .bind(owner_user_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(owned_diagram.map(|_| Vec::new()))
+        version_list_entries(rows)
     }
 
     async fn find(
         &self,
-        owner_user_id: &str,
         diagram_id: &str,
         version_id: &str,
     ) -> Result<Option<StoredVersion>, AppError> {
@@ -1055,35 +1029,47 @@ impl VersionRepository for PostgresDatabase {
              diagram_versions.revision, diagram_versions.created_at, users.name, \
              diagram_versions.document \
              FROM diagram_versions \
-             JOIN diagrams ON diagrams.id = diagram_versions.diagram_id \
              LEFT JOIN users ON users.id = diagram_versions.author_user_id \
-             WHERE diagram_versions.id = $1 AND diagrams.id = $2 AND diagrams.owner_user_id = $3",
+             WHERE diagram_versions.id = $1 AND diagram_versions.diagram_id = $2",
         )
         .bind(version_id)
         .bind(diagram_id)
-        .bind(owner_user_id)
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
         row.map(stored_version).transpose()
     }
 
-    async fn delete(
+    async fn find_author(
         &self,
-        owner_user_id: &str,
         diagram_id: &str,
         version_id: &str,
-    ) -> Result<bool, AppError> {
-        let deleted = sqlx::query(
-            "DELETE FROM diagram_versions WHERE id = $1 AND diagram_id IN \
-             (SELECT id FROM diagrams WHERE id = $2 AND owner_user_id = $3)",
+    ) -> Result<Option<VersionAuthor>, AppError> {
+        let author_user_id = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT author_user_id FROM diagram_versions WHERE id = $1 AND diagram_id = $2",
         )
         .bind(version_id)
         .bind(diagram_id)
-        .bind(owner_user_id)
-        .execute(&self.pool)
+        .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
+        Ok(author_user_id.map(|user_id| VersionAuthor { user_id }))
+    }
+
+    async fn delete(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        version_id: &str,
+    ) -> Result<bool, AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let deleted = sqlx::query("DELETE FROM diagram_versions WHERE id = $1 AND diagram_id = $2")
+            .bind(version_id)
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)?;
         Ok(deleted.rows_affected() > 0)
     }
 }

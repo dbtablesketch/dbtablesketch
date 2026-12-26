@@ -1,9 +1,13 @@
 <script module lang="ts">
   import type { ImportConflictChoice } from "#lib/features/canvas-ui/import-dialog/import-source.ts";
 
-  /** A new diagram (DM-04.1), or added into a saved one with a name clash choice (DM-04.2). */
+  /**
+   * A new diagram (DM-04.1), on a server in a team or in Personal without one (DM-06.3), or added
+   * into a saved one with a name clash choice (DM-04.2).
+   */
   export type MakeCopyChoice =
-    { target: "new" } | { target: "existing"; diagramId: string; onConflict: ImportConflictChoice };
+    | { target: "new"; teamId?: string | null }
+    | { target: "existing"; diagramId: string; onConflict: ImportConflictChoice };
 </script>
 
 <script lang="ts">
@@ -15,7 +19,9 @@
   import { untrack } from "svelte";
 
   import { messages } from "#lib/i18n/en.ts";
+  import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
 
+  import AccountPlaceField from "./account-place-field.svelte";
   import type { SavedDiagramChoice } from "./saved-diagrams-dialog.svelte";
 
   type CopyTarget = MakeCopyChoice["target"];
@@ -27,10 +33,19 @@
     diagrams: SavedDiagramChoice[];
     currentDiagramId: string;
     onMakeCopy: (choice: MakeCopyChoice) => void;
+    /** Where a new diagram can go; asked only of a person in a team (DM-06.3). */
+    accountPlaces?: AccountPlaceChoices;
   };
 
-  let { isOpen, onOpenChange, diagramName, diagrams, currentDiagramId, onMakeCopy }: Props =
-    $props();
+  let {
+    isOpen,
+    onOpenChange,
+    diagramName,
+    diagrams,
+    currentDiagramId,
+    onMakeCopy,
+    accountPlaces,
+  }: Props = $props();
   const labels = messages.makeCopyDialog;
 
   const otherDiagrams = $derived(diagrams.filter((diagram) => diagram.id !== currentDiagramId));
@@ -45,6 +60,11 @@
 
   let target = $state<CopyTarget>("new");
   let targetDiagramId = $state("");
+  let teamId = $derived.by<string | null>(() => {
+    // Reading isOpen chooses the place shown again each time the dialog opens.
+    void isOpen;
+    return accountPlaces?.firstTeamId ?? null;
+  });
   let conflictChoice = $state<ImportConflictChoice>("keep_both");
 
   // Each time the dialog opens: a new diagram, the first other diagram, Keep both.
@@ -77,7 +97,7 @@
     }
     onMakeCopy(
       target === "new"
-        ? { target: "new" }
+        ? { target: "new", teamId }
         : { target: "existing", diagramId: targetDiagramId, onConflict: conflictChoice },
     );
   }
@@ -126,6 +146,9 @@
           {/each}
         </fieldset>
 
+        {#if target === "new"}
+          <AccountPlaceField id="make-copy-place" choices={accountPlaces} bind:teamId />
+        {/if}
         {#if target === "existing"}
           <div class="flex flex-col gap-1.5">
             <label for="make-copy-diagram" class="text-sm font-medium">{labels.diagram}</label>

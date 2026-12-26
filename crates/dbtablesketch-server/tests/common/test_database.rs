@@ -3,17 +3,20 @@
 //! both databases (SV-07.5). Tests read and change rows through it with `?` placeholders, which it
 //! numbers (`$1`, `$2`) for PostgreSQL.
 
+use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, SecretSetting, Settings};
 use dbtablesketch_server::infrastructure::db::{
-    AppDatabase, DatabaseLocation, open_postgres_database, open_sqlite_database,
+    AppDatabase, DatabaseLocation, POSTGRES_MIGRATOR, SQLITE_MIGRATOR, open_postgres_database,
+    open_sqlite_database,
 };
 use dbtablesketch_server::state::AppState;
 use sqlx::postgres::PgRow;
-use sqlx::sqlite::SqliteRow;
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{AssertSqlSafe, Connection, PgConnection, PgPool, Row, SqlitePool};
 
 use super::{fixture_assets, fresh_data_folder};
@@ -44,6 +47,7 @@ pub const SQLITE_ONLY_TESTS: &[&str] = &[
     "first_run::a_missing_data_folder_gets_its_database_then_pages_redirect_to_setup",
     "first_run::the_database_opens_again_in_wal_mode_with_its_migrations",
     "migrations::sv_07_1_a_first_start_creates_the_sqlite_file_in_wal_mode_with_every_migration",
+    "teams_migration::sv_07_3_a_sqlite_file_with_a_broken_reference_is_refused",
 ];
 
 /// The variable that names a file each [`test_database`] appends one line to: the test's name and
@@ -104,6 +108,65 @@ impl TestConnections {
             TestConnections::Postgres(_) => TestDatabaseKind::Postgres,
         }
     }
+
+    async fn close(&self) {
+        match self {
+            TestConnections::Sqlite(pool) => pool.close().await,
+            TestConnections::Postgres(pool) => pool.close().await,
+        }
+    }
+
+    /// Runs a statement with `?` placeholders bound to `values`; the number of rows it changed.
+    async fn execute(&self, sql: &'static str, values: &[&str]) -> u64 {
+        match self {
+            TestConnections::Sqlite(pool) => {
+                let mut query = sqlx::query(sql);
+                for value in values {
+                    query = query.bind(*value);
+                }
+                query
+                    .execute(pool)
+                    .await
+                    .expect("the statement runs")
+                    .rows_affected()
+            }
+            TestConnections::Postgres(pool) => {
+                let numbered = numbered_placeholders(sql);
+                let mut query = sqlx::query(AssertSqlSafe(numbered));
+                for value in values {
+                    query = query.bind(*value);
+                }
+                query
+                    .execute(pool)
+                    .await
+                    .expect("the statement runs")
+                    .rows_affected()
+            }
+        }
+    }
+
+    /// Every row a query of text columns answers, each row's columns in order.
+    async fn text_rows(&self, sql: &'static str, values: &[&str]) -> Vec<Vec<String>> {
+        match self {
+            TestConnections::Sqlite(pool) => {
+                let mut query = sqlx::query(sql);
+                for value in values {
+                    query = query.bind(*value);
+                }
+                let rows = query.fetch_all(pool).await.expect("the query runs");
+                rows.iter().map(sqlite_row_texts).collect()
+            }
+            TestConnections::Postgres(pool) => {
+                let numbered = numbered_placeholders(sql);
+                let mut query = sqlx::query(AssertSqlSafe(numbered));
+                for value in values {
+                    query = query.bind(*value);
+                }
+                let rows = query.fetch_all(pool).await.expect("the query runs");
+                rows.iter().map(postgres_row_texts).collect()
+            }
+        }
+    }
 }
 
 /// A PostgreSQL database created for one test, dropped when the test is done.
@@ -150,9 +213,96 @@ fn test_database_server_url() -> Option<String> {
 /// A fresh, migrated app database for the test named `test_name`: SQLite in a new data folder,
 /// or a new PostgreSQL database when `DBTABLESKETCH_TEST_DATABASE_URL` is set.
 pub async fn test_database(test_name: &str) -> TestDatabase {
-    let database_number = DATABASE_COUNT.fetch_add(1, Ordering::SeqCst);
-    let data_dir = fresh_data_folder(&format!("{test_name}-{database_number}"));
-    let mut settings = Settings {
+    let (settings, created_postgres_database) = new_test_database(test_name).await;
+    let (database, connections) = open_test_database(&settings).await;
+    record_test_database(connections.kind());
+    TestDatabase {
+        settings,
+        database,
+        connections,
+        created_postgres_database,
+    }
+}
+
+/// A database for one test as an older version of the server left it, with only that version's
+/// migrations: the test fills and reads it, then [`OldTestDatabase::upgrade`] starts this version.
+pub struct OldTestDatabase {
+    settings: Settings,
+    connections: TestConnections,
+    created_postgres_database: Option<CreatedPostgresDatabase>,
+}
+
+/// A fresh database with the migrations up to `last_migration` only, of the same kind as
+/// [`test_database`]'s.
+pub async fn old_test_database(test_name: &str, last_migration: i64) -> OldTestDatabase {
+    let (settings, created_postgres_database) = new_test_database(test_name).await;
+    let connections = match DatabaseLocation::from_settings(&settings) {
+        DatabaseLocation::SqliteFile(path) => {
+            std::fs::create_dir_all(&settings.data_dir).expect("the data folder is created");
+            let options = SqliteConnectOptions::new()
+                .filename(path)
+                .create_if_missing(true)
+                .foreign_keys(true);
+            let pool = SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect_with(options)
+                .await
+                .expect("the old SQLite database opens");
+            SQLITE_MIGRATOR
+                .run_to(last_migration, &pool)
+                .await
+                .expect("the old migrations run");
+            TestConnections::Sqlite(pool)
+        }
+        DatabaseLocation::Postgres(postgres_url) => {
+            let pool = PgPool::connect(postgres_url.value())
+                .await
+                .unwrap_or_else(|error| {
+                    panic!("the old PostgreSQL database opens: {}", error_kind(&error))
+                });
+            POSTGRES_MIGRATOR
+                .run_to(last_migration, &pool)
+                .await
+                .expect("the old migrations run");
+            TestConnections::Postgres(pool)
+        }
+    };
+    record_test_database(connections.kind());
+    OldTestDatabase {
+        settings,
+        connections,
+        created_postgres_database,
+    }
+}
+
+impl OldTestDatabase {
+    /// As [`TestDatabase::execute`].
+    pub async fn execute(&self, sql: &'static str, values: &[&str]) -> u64 {
+        self.connections.execute(sql, values).await
+    }
+
+    /// As [`TestDatabase::text_rows`].
+    pub async fn text_rows(&self, sql: &'static str, values: &[&str]) -> Vec<Vec<String>> {
+        self.connections.text_rows(sql, values).await
+    }
+
+    /// Closes the database and opens it with the server's own opener, which applies the later
+    /// migrations, as the first start after an upgrade does.
+    pub async fn upgrade(self) -> TestDatabase {
+        self.connections.close().await;
+        let (database, connections) = open_test_database(&self.settings).await;
+        TestDatabase {
+            settings: self.settings,
+            database,
+            connections,
+            created_postgres_database: self.created_postgres_database,
+        }
+    }
+}
+
+/// The settings of a server on the SQLite file in `data_dir`.
+pub fn sqlite_settings(data_dir: PathBuf) -> Settings {
+    Settings {
         host: IpAddr::V4(Ipv4Addr::LOCALHOST),
         port: 8080,
         public_url: None,
@@ -165,7 +315,14 @@ pub async fn test_database(test_name: &str) -> TestDatabase {
         max_diagram_bytes: 64 * 1024 * 1024,
         log_format: LogFormat::Text,
         log_level: LogLevel::Info,
-    };
+    }
+}
+
+/// The settings of a new, empty database for one test, and the PostgreSQL database made for it.
+async fn new_test_database(test_name: &str) -> (Settings, Option<CreatedPostgresDatabase>) {
+    let database_number = DATABASE_COUNT.fetch_add(1, Ordering::SeqCst);
+    let data_dir = fresh_data_folder(&format!("{test_name}-{database_number}"));
+    let mut settings = sqlite_settings(data_dir);
     let created_postgres_database = match test_database_server_url() {
         Some(server_url) => {
             let created = create_postgres_database(server_url, database_number).await;
@@ -177,14 +334,7 @@ pub async fn test_database(test_name: &str) -> TestDatabase {
         }
         None => None,
     };
-    let (database, connections) = open_test_database(&settings).await;
-    record_test_database(connections.kind());
-    TestDatabase {
-        settings,
-        database,
-        connections,
-        created_postgres_database,
-    }
+    (settings, created_postgres_database)
 }
 
 /// Appends this test's record line to the file `DBTABLESKETCH_TEST_DATABASE_RECORD` names; does
@@ -353,6 +503,22 @@ pub fn numbered_placeholders(sql: &str) -> String {
     numbered
 }
 
+/// A transaction a test holds open (`TestDatabase::execute_uncommitted`).
+pub enum OpenTestTransaction {
+    Sqlite(sqlx::Transaction<'static, sqlx::Sqlite>),
+    Postgres(sqlx::Transaction<'static, sqlx::Postgres>),
+}
+
+impl OpenTestTransaction {
+    pub async fn commit(self) {
+        match self {
+            OpenTestTransaction::Sqlite(transaction) => transaction.commit().await,
+            OpenTestTransaction::Postgres(transaction) => transaction.commit().await,
+        }
+        .expect("the transaction commits");
+    }
+}
+
 impl TestDatabase {
     /// Which database this is.
     pub fn kind(&self) -> TestDatabaseKind {
@@ -406,30 +572,50 @@ impl TestDatabase {
 
     /// Runs a statement with `?` placeholders bound to `values`; the number of rows it changed.
     pub async fn execute(&self, sql: &'static str, values: &[&str]) -> u64 {
+        self.connections.execute(sql, values).await
+    }
+
+    /// Runs a statement as [`TestDatabase::execute`] does in a transaction that stays open, as the
+    /// one of a request that is not done yet.
+    pub async fn execute_uncommitted(
+        &self,
+        sql: &'static str,
+        values: &[&str],
+    ) -> OpenTestTransaction {
         match &self.connections {
             TestConnections::Sqlite(pool) => {
+                let mut transaction = pool.begin().await.expect("a transaction starts");
                 let mut query = sqlx::query(sql);
                 for value in values {
                     query = query.bind(*value);
                 }
                 query
-                    .execute(pool)
+                    .execute(&mut *transaction)
                     .await
-                    .expect("the statement runs")
-                    .rows_affected()
+                    .expect("the statement runs");
+                OpenTestTransaction::Sqlite(transaction)
             }
             TestConnections::Postgres(pool) => {
+                let mut transaction = pool.begin().await.expect("a transaction starts");
                 let numbered = numbered_placeholders(sql);
                 let mut query = sqlx::query(AssertSqlSafe(numbered));
                 for value in values {
                     query = query.bind(*value);
                 }
                 query
-                    .execute(pool)
+                    .execute(&mut *transaction)
                     .await
-                    .expect("the statement runs")
-                    .rows_affected()
+                    .expect("the statement runs");
+                OpenTestTransaction::Postgres(transaction)
             }
+        }
+    }
+
+    /// Whether the database refuses a statement, by a constraint for example.
+    pub async fn refuses(&self, sql: &'static str) -> bool {
+        match &self.connections {
+            TestConnections::Sqlite(pool) => sqlx::query(sql).execute(pool).await.is_err(),
+            TestConnections::Postgres(pool) => sqlx::query(sql).execute(pool).await.is_err(),
         }
     }
 
@@ -456,24 +642,55 @@ impl TestDatabase {
 
     /// Every row a query of text columns answers, each row's columns in order.
     pub async fn text_rows(&self, sql: &'static str, values: &[&str]) -> Vec<Vec<String>> {
+        self.connections.text_rows(sql, values).await
+    }
+
+    /// Every row of every table, by the table's name, each row as one text with all its columns and
+    /// the rows in the order of these texts, to tell whether a request changed anything.
+    pub async fn contents(&self) -> BTreeMap<String, Vec<String>> {
+        let table_names_sql = match self.kind() {
+            TestDatabaseKind::Sqlite => {
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            }
+            TestDatabaseKind::Postgres => {
+                "SELECT CAST(table_name AS TEXT) FROM information_schema.tables \
+                 WHERE table_schema = 'public'"
+            }
+        };
+        let mut contents = BTreeMap::new();
+        for table_name_row in self.text_rows(table_names_sql, &[]).await {
+            let table_name = table_name_row[0].clone();
+            let mut rows = self.table_rows(&table_name).await;
+            rows.sort();
+            contents.insert(table_name, rows);
+        }
+        contents
+    }
+
+    /// Every row of one table as text. The name comes from the database itself.
+    async fn table_rows(&self, table_name: &str) -> Vec<String> {
         match &self.connections {
             TestConnections::Sqlite(pool) => {
-                let mut query = sqlx::query(sql);
-                for value in values {
-                    query = query.bind(*value);
-                }
-                let rows = query.fetch_all(pool).await.expect("the query runs");
-                rows.iter().map(sqlite_row_texts).collect()
+                let quoted_columns: Vec<String> = self
+                    .text_rows("SELECT name FROM pragma_table_info(?)", &[table_name])
+                    .await
+                    .iter()
+                    .map(|column_row| format!("quote(\"{}\")", column_row[0]))
+                    .collect();
+                let row_text = quoted_columns.join(" || ', ' || ");
+                sqlx::query_scalar(AssertSqlSafe(format!(
+                    "SELECT {row_text} FROM \"{table_name}\""
+                )))
+                .fetch_all(pool)
+                .await
+                .expect("the table is read")
             }
-            TestConnections::Postgres(pool) => {
-                let numbered = numbered_placeholders(sql);
-                let mut query = sqlx::query(AssertSqlSafe(numbered));
-                for value in values {
-                    query = query.bind(*value);
-                }
-                let rows = query.fetch_all(pool).await.expect("the query runs");
-                rows.iter().map(postgres_row_texts).collect()
-            }
+            TestConnections::Postgres(pool) => sqlx::query_scalar(AssertSqlSafe(format!(
+                "SELECT CAST(stored_row AS TEXT) FROM \"{table_name}\" AS stored_row"
+            )))
+            .fetch_all(pool)
+            .await
+            .expect("the table is read"),
         }
     }
 
@@ -497,27 +714,26 @@ fn postgres_row_texts(row: &PgRow) -> Vec<String> {
         .collect()
 }
 
-impl Drop for TestDatabase {
+impl Drop for CreatedPostgresDatabase {
     /// Drops the test's PostgreSQL database, ending its connections first (`WITH (FORCE)`,
     /// PostgreSQL 13 and later). Runs on a thread of its own, since a test's runtime cannot wait on
     /// another. A database left by a test that was killed is harmless in CI's throwaway container;
     /// on a laptop, `dbtablesketch_test_` names them.
     fn drop(&mut self) {
-        let Some(created) = self.created_postgres_database.take() else {
-            return;
-        };
+        let server_url = self.server_url.clone();
+        let database_name = self.database_name.clone();
         let dropping = std::thread::spawn(move || {
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
                 .expect("a runtime to drop the test database");
             runtime.block_on(async {
-                let Ok(mut connection) = PgConnection::connect(&created.server_url).await else {
+                let Ok(mut connection) = PgConnection::connect(&server_url).await else {
                     return;
                 };
                 let _ = sqlx::query(AssertSqlSafe(format!(
                     "DROP DATABASE IF EXISTS {} WITH (FORCE)",
-                    created.database_name
+                    database_name
                 )))
                 .execute(&mut connection)
                 .await;

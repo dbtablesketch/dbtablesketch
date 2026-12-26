@@ -81,13 +81,15 @@ export function diagramDocument(fields: DiagramFields): { id: string; text: stri
   return { id, text: JSON.stringify(document) };
 }
 
-/** Stores a diagram for the user signed in on `request` and returns its id. */
+/** Stores a diagram for the user signed in on `request`, or in a team, and returns its id. */
 export async function storeDiagram(
   request: APIRequestContext,
   fields: DiagramFields,
+  teamId?: string,
 ): Promise<string> {
   const { id, text } = diagramDocument(fields);
-  const created = await request.post("/api/diagrams", {
+  const place = teamId === undefined ? "" : `?team_id=${teamId}`;
+  const created = await request.post(`/api/diagrams${place}`, {
     data: text,
     headers: { "Content-Type": "application/json" },
   });

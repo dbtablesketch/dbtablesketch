@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use time::OffsetDateTime;
 
 use crate::error::AppError;
+use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::sharing::repository::DiagramAccess;
 
 /// The fields the list shows, read from the document at each save (decision D6).
@@ -24,8 +25,10 @@ pub struct DiagramListFields {
 pub struct NewDiagram {
     /// The document's `id`, a UUID v7 the editor made; the key across every user.
     pub id: String,
-    /// The user the diagram belongs to.
-    pub owner_user_id: String,
+    /// The user who makes the diagram, and whom it belongs to outside a team.
+    pub creator_user_id: String,
+    /// The team the diagram is made in, `None` for the creator's own diagrams.
+    pub team_id: Option<String>,
     /// The document as text, exactly as the editor sent it.
     pub document: String,
     /// The fields the list shows, read from the document.
@@ -79,6 +82,19 @@ pub struct DiagramListEntry {
     pub is_favorite: bool,
     /// Whether the diagram is public, and its share id then (SH-01).
     pub access: DiagramAccess,
+    /// What the user asking may do with the diagram (TM-03.3).
+    pub level: AccessLevel,
+}
+
+/// Which diagrams a list shows (DM-06.2). Each is one the person has a level on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiagramPlace<'a> {
+    /// The person's own, outside every team.
+    Personal,
+    /// The ones of the team with this id.
+    Team(&'a str),
+    /// The ones the person is a guest on: neither their own nor in a team they are in.
+    Shared,
 }
 
 /// What storing a new diagram did.
@@ -114,9 +130,6 @@ pub enum SaveOutcome {
         /// The revision stored now.
         stored_revision: i64,
     },
-    /// The user has no diagram with this id: it never existed, was deleted or belongs to another
-    /// user.
-    NotFound,
 }
 
 /// What storing a thumbnail did.
@@ -131,70 +144,65 @@ pub enum ThumbnailOutcome {
         /// The revision the stored thumbnail was made from.
         stored_revision: i64,
     },
-    /// The user has no diagram with this id: it never existed, was deleted or belongs to another
-    /// user.
-    NotFound,
 }
 
-/// Where diagrams are stored. Every method but `create` takes the owner, and another user's
-/// diagram answers exactly as a missing one.
+/// Where diagrams are stored. A write takes who asks and the level it needs, and judges both in its
+/// own transaction: a refusal is the error of [`LevelCheck::judge`], and nothing changed. A read by
+/// a diagram's id takes no person, since the service asked for the level before.
 #[async_trait]
 pub trait DiagramRepository: Send + Sync {
     /// Stores a new diagram at revision 1, or answers `AlreadyExists` when its id is taken by any
-    /// user's diagram (decision D2).
+    /// user's diagram (decision D2). In a team it also stores, in the same transaction, what each
+    /// user group gets by default (TM-05.4) and admin for the creator (TM-02.5); a creator who is not
+    /// in the team is refused as [`crate::features::teams::role::RoleCheck::judge`] does.
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError>;
 
-    /// The owner's diagram with this id and its document.
-    async fn find(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<StoredDiagram>, AppError>;
+    /// The diagram with this id and its document.
+    async fn find(&self, diagram_id: &str) -> Result<Option<StoredDiagram>, AppError>;
 
     /// Stores the change when the stored revision is still `base_revision`, in one statement, so
     /// of two saves from the same base revision one is saved and one conflicts (decision D5).
     async fn save(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         base_revision: i64,
         change: DiagramChange,
     ) -> Result<SaveOutcome, AppError>;
 
-    /// Deletes the owner's diagram; `false` when the owner has no diagram with this id.
-    async fn delete(&self, owner_user_id: &str, diagram_id: &str) -> Result<bool, AppError>;
+    /// Deletes the diagram.
+    async fn delete(&self, level_check: LevelCheck<'_>, diagram_id: &str) -> Result<(), AppError>;
 
-    /// The owner's diagrams, newest `updated_at` first, without documents, each with whether the
-    /// owner marked it as a favorite and its thumbnail's revision.
-    async fn list(&self, owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError>;
+    /// The diagrams of one place the person has a level on, newest `updated_at` first, without
+    /// documents, each with that level, whether the person marked it as a favorite and its
+    /// thumbnail's revision. Of a team the person is not in it has none.
+    async fn list(
+        &self,
+        user_id: &str,
+        place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError>;
 
-    /// Marks or unmarks the diagram as one of the owner's favorites (DM-10.1): `false` when the
-    /// owner has no diagram with this id. Marking twice or unmarking an unmarked one changes
-    /// nothing.
+    /// Marks or unmarks the diagram as one of the person's favorites (DM-10.1). Marking twice or
+    /// unmarking an unmarked one changes nothing.
     async fn set_favorite(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         is_favorite: bool,
         now: OffsetDateTime,
-    ) -> Result<bool, AppError>;
+    ) -> Result<(), AppError>;
 
     /// Stores the image as the thumbnail of `revision` unless a newer one is stored (one
     /// statement), so of two uploads the newer revision's stays (SV-06.13).
     async fn save_thumbnail(
         &self,
-        owner_user_id: &str,
+        level_check: LevelCheck<'_>,
         diagram_id: &str,
         revision: i64,
         image: Vec<u8>,
         updated_at: OffsetDateTime,
     ) -> Result<ThumbnailOutcome, AppError>;
 
-    /// The stored image of the owner's diagram, `None` when the diagram is not theirs or has none
-    /// (SV-06.14).
-    async fn find_thumbnail(
-        &self,
-        owner_user_id: &str,
-        diagram_id: &str,
-    ) -> Result<Option<Vec<u8>>, AppError>;
+    /// The diagram's stored image, `None` when it has none (SV-06.14).
+    async fn find_thumbnail(&self, diagram_id: &str) -> Result<Option<Vec<u8>>, AppError>;
 }

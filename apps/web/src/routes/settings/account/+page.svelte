@@ -12,7 +12,6 @@
 
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { page } from "$app/state";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
@@ -20,6 +19,7 @@
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import DeleteAccountDialog from "#lib/features/accounts/delete-account-dialog.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient, type ProfileChanges } from "#lib/server-api/account-client.ts";
@@ -198,10 +198,7 @@
     if (!(error instanceof AuthRequestError && error.status === 401)) {
       return false;
     }
-    const signInAddress = new URL(resolve("/login"), page.url.origin);
-    signInAddress.searchParams.set("next", page.url.pathname);
-    // eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve("/login") above
-    await goto(signInAddress, { replaceState: true });
+    await goToSignIn();
     return true;
   }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Runs Save to account (PG-03) for the open playground diagram as soon as it is mounted, asks
-  // about tagged versions, which stay in this browser, and says how it went. Loaded when it is
+  // about tagged versions, which stay in this browser, and where to save when the person is in a team
+  // (DM-06.3), and says how it went. Loaded when it is
   // first needed (load-save-to-account.ts).
   import { onMount } from "svelte";
 
@@ -14,9 +15,12 @@
   import { messages } from "#lib/i18n/en.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
   import { AuthClient } from "#lib/server-api/auth-client.ts";
+  import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { ServerStorage } from "#lib/storage/server-storage.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
 
+  import AccountPlaceField from "./account-place-field.svelte";
+  import { readAccountPlaceChoices } from "./account-places.ts";
   import type { DiagramStorageController } from "./diagram-storage-controller.svelte.ts";
   import { markMoveRequested, signInAddressForMove } from "./save-to-account-request.ts";
   import { saveToAccount, type AccountMoveOutcome } from "./save-to-account.ts";
@@ -56,6 +60,29 @@
     });
   }
 
+  let placeQuestion = $state.raw<{
+    choices: AccountPlaceChoices;
+    answer: (teamId: string | null | undefined) => void;
+  } | null>(null);
+  let chosenTeamId = $state<string | null>(null);
+
+  async function askForTeam(): Promise<string | null | undefined> {
+    const choices = await readAccountPlaceChoices();
+    if (choices.teams.length === 0) {
+      return null;
+    }
+    chosenTeamId = choices.firstTeamId;
+    return new Promise((resolveAnswer) => {
+      placeQuestion = {
+        choices,
+        answer: (teamId) => {
+          placeQuestion = null;
+          resolveAnswer(teamId);
+        },
+      };
+    });
+  }
+
   onMount(() => void run());
 
   async function run() {
@@ -69,6 +96,7 @@
         isSignedIn: async () =>
           (await new AuthClient(messages.accountPages).currentUser()) !== null,
         askAboutVersions,
+        askForTeam,
         isBackFromSigningIn,
       });
     } catch (error) {
@@ -111,6 +139,35 @@
         {labels.cancel}
       </Button>
       <Button onclick={() => versionsQuestion?.answer(true)}>{labels.save}</Button>
+    </Dialog.Footer>
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root
+  open={placeQuestion !== null}
+  onOpenChange={(isOpen) => {
+    if (!isOpen) {
+      placeQuestion?.answer(undefined);
+    }
+  }}
+>
+  <Dialog.Content>
+    <Dialog.Header>
+      <Dialog.Title>{labels.whereTitle}</Dialog.Title>
+      <Dialog.Description class="text-sm text-muted-foreground">
+        {labels.whereDescription}
+      </Dialog.Description>
+    </Dialog.Header>
+    <AccountPlaceField
+      id="save-to-account-place"
+      choices={placeQuestion?.choices}
+      bind:teamId={chosenTeamId}
+    />
+    <Dialog.Footer>
+      <Button variant="outline" onclick={() => placeQuestion?.answer(undefined)}>
+        {labels.cancel}
+      </Button>
+      <Button onclick={() => placeQuestion?.answer(chosenTeamId)}>{labels.save}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

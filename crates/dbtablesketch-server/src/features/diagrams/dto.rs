@@ -8,6 +8,7 @@ use time::format_description::well_known::Rfc3339;
 
 use super::repository::DiagramListEntry;
 use crate::error::AppError;
+use crate::features::access::level::AccessLevel;
 use crate::features::sharing::dto::DiagramAccessBody;
 
 /// `POST /api/diagrams`'s 201 answer (SV-06.1).
@@ -43,6 +44,9 @@ pub struct DiagramBody {
     /// `visibility` and `share_id` (SH-01.1).
     #[serde(flatten)]
     pub access: DiagramAccessBody,
+    /// What the user asking may do with the diagram, as `access` (TM-03.3).
+    #[serde(rename = "access")]
+    pub level: AccessLevel,
     /// The document exactly as it was last saved.
     pub document: Box<RawValue>,
 }
@@ -74,6 +78,9 @@ pub struct DiagramListItemBody {
     /// `visibility` and `share_id` (SH-01.1).
     #[serde(flatten)]
     pub access: DiagramAccessBody,
+    /// What the user asking may do with the diagram, as `access` (TM-03.3).
+    #[serde(rename = "access")]
+    pub level: AccessLevel,
 }
 
 impl DiagramListItemBody {
@@ -91,8 +98,27 @@ impl DiagramListItemBody {
             thumbnail_revision: entry.thumbnail_revision,
             is_favorite: entry.is_favorite,
             access: entry.access.into(),
+            level: entry.level,
         })
     }
+}
+
+/// `POST /api/diagrams`'s query (DM-06.3).
+#[derive(Debug, Deserialize)]
+pub struct CreateQuery {
+    /// The team the diagram is made in; left out for the user's own diagrams.
+    pub team_id: Option<String>,
+}
+
+/// `GET /api/diagrams`'s query (DM-06.2): the place whose diagrams are listed, the user's own when
+/// both are left out.
+#[derive(Debug, Deserialize)]
+pub struct ListQuery {
+    /// The team whose diagrams are listed.
+    pub team_id: Option<String>,
+    /// `true` for the diagrams the user is a guest on.
+    #[serde(default)]
+    pub shared: bool,
 }
 
 /// `PUT /api/diagrams/{diagram_id}`'s query: the revision the save started from.

@@ -9,6 +9,7 @@ use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
+use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::state::AppState;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -65,6 +66,8 @@ pub struct SharingServer {
     pub database: TestDatabase,
     pub clock: Arc<FixedClock>,
     pub password_hasher: Arc<CountingPasswordHasher>,
+    /// One limiter for every request, as one running server has.
+    pub sign_in_limiter: Arc<SignInLimiter>,
     pub owner_token: String,
     pub member_token: String,
 }
@@ -75,6 +78,7 @@ impl SharingServer {
             database: test_database(&format!("sharing-{test_name}")).await,
             clock: Arc::new(FixedClock::default()),
             password_hasher: Arc::new(CountingPasswordHasher::default()),
+            sign_in_limiter: Arc::new(SignInLimiter::default()),
             owner_token: String::new(),
             member_token: String::new(),
         };
@@ -96,6 +100,7 @@ impl SharingServer {
         let state = AppState {
             clock: self.clock.clone(),
             password_hasher: self.password_hasher.clone(),
+            sign_in_limiter: self.sign_in_limiter.clone(),
             ..self.database.state()
         };
         let state = AppState {

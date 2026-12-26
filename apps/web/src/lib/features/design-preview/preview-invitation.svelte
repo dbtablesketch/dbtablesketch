@@ -1,0 +1,64 @@
+<script lang="ts">
+  // The invitation page in the design preview (TM-01.3): the app's own page and state on a sample
+  // invitation. Its buttons work, but nothing is asked of a server and nothing is kept.
+  import { goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
+
+  import InvitationPage from "#lib/features/teams/invitation-page.svelte";
+  import { InvitationState } from "#lib/features/teams/invitation-state.svelte.ts";
+  import { messages } from "#lib/i18n/en.ts";
+  import type { AuthUser } from "#lib/server-api/auth-client.ts";
+  import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+
+  import {
+    previewInvitation,
+    previewSignedInEmails,
+    type PreviewInvitationName,
+  } from "./preview-invitation-views.ts";
+
+  let { viewName }: { viewName: PreviewInvitationName } = $props();
+
+  // The page is made anew for each state (its route's key).
+  // svelte-ignore state_referenced_locally
+  const openedView = viewName;
+
+  const userWith = (email: string): AuthUser => ({
+    id: "preview-user",
+    name: "Bea Member",
+    email,
+    role: "member",
+  });
+
+  const leave = () => void goto(resolve("/"));
+
+  const invitationState = new InvitationState(
+    {
+      readInvitation: async () => {
+        if (openedView === "not-found") {
+          throw new AuthRequestError({ code: "invitation_not_found", message: "", status: 404 });
+        }
+        return { ...previewInvitation, canCreateAccount: openedView !== "sign-up-closed" };
+      },
+      currentUser: async () => {
+        const email = previewSignedInEmails[openedView];
+        return email === null ? null : userWith(email);
+      },
+      signUp: async () => userWith(previewInvitation.email),
+      accept: async () => ({
+        id: "preview-team",
+        name: previewInvitation.teamName,
+        role: previewInvitation.role,
+      }),
+      signOut: async () => {},
+      forgetToken: () => {},
+      onJoined: leave,
+      onDeclined: leave,
+    },
+    messages.accountPages,
+  );
+  void invitationState.open("preview");
+
+  const signInHref = resolve("/design-preview/invitation/[[state]]", { state: "signed-in" });
+</script>
+
+<InvitationPage {invitationState} {signInHref} appHref={resolve("/")} />

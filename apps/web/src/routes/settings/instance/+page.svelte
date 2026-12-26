@@ -1,6 +1,6 @@
 <script lang="ts">
   // The instance section (/settings/instance, SV-05.1): the admin's settings for everyone on this
-  // server, Public sign-up (SV-05.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
+  // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
   // expiry of its snapshot links (PG-05.1), and the update check mode (SV-08.1), then the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
   // Save sends only the changed settings and shows the values the server saved, or its error
@@ -50,6 +50,7 @@
   let savedSettings = $state<InstanceSettings | null>(null);
 
   let isSignUpOpen = $state(false);
+  let canInvitationsCreateAccounts = $state(true);
   let isPlaygroundOpen = $state(true);
   /** The table cap as it is typed; empty is no cap. */
   let tableCapText = $state("");
@@ -84,6 +85,9 @@
     }
     if (isSignUpOpen !== savedSettings.isSignUpOpen) {
       changedSettings.isSignUpOpen = isSignUpOpen;
+    }
+    if (canInvitationsCreateAccounts !== savedSettings.canInvitationsCreateAccounts) {
+      changedSettings.canInvitationsCreateAccounts = canInvitationsCreateAccounts;
     }
     if (isPlaygroundOpen !== savedSettings.isPlaygroundOpen) {
       changedSettings.isPlaygroundOpen = isPlaygroundOpen;
@@ -129,6 +133,7 @@
   function showSettings(settings: InstanceSettings) {
     savedSettings = settings;
     isSignUpOpen = settings.isSignUpOpen;
+    canInvitationsCreateAccounts = settings.canInvitationsCreateAccounts;
     isPlaygroundOpen = settings.isPlaygroundOpen;
     tableCapText = settings.playgroundTableCap?.toString() ?? "";
     isSnapshotExpiryOn = settings.isSnapshotExpiryOn;
@@ -260,6 +265,16 @@
             hint={labels.signUpOpenHint}
             error={fieldErrors[instanceSettingWireKeys.isSignUpOpen]?.message}
             bind:isOn={isSignUpOpen}
+            onChange={changed}
+            isDisabled={isSaving}
+          />
+          <SettingSwitch
+            id="invitations-create-accounts"
+            settingKey={instanceSettingWireKeys.canInvitationsCreateAccounts}
+            label={labels.invitationsCreateAccountsLabel}
+            hint={labels.invitationsCreateAccountsHint}
+            error={fieldErrors[instanceSettingWireKeys.canInvitationsCreateAccounts]?.message}
+            bind:isOn={canInvitationsCreateAccounts}
             onChange={changed}
             isDisabled={isSaving}
           />

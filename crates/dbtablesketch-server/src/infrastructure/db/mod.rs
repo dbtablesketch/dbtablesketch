@@ -1,8 +1,56 @@
 //! The app database (decision D6): SQLite in the data folder by default, PostgreSQL when
 //! `DBTABLESKETCH_DATABASE_URL` names one, both through SQLx behind the same ports.
 
+/// The query for every level a person (`$2`) has on a diagram (`$1`), one row for each source that
+/// gives one (decision D24, Levels), the same on both databases: owning the personal diagram, being
+/// an owner or admin of its team, a direct grant (a guest's too), a grant to a user group the
+/// person is in, and one to a group Everyone, whose members are read from `team_members`. Being the
+/// instance admin, a public link and a team membership by itself give none. `$row_lock` ends each
+/// source's own query.
+macro_rules! diagram_levels_sql {
+    ($row_lock:literal) => {
+        concat!(
+            "SELECT level FROM (SELECT 'admin' AS level FROM diagrams \
+             WHERE diagrams.id = $1 AND diagrams.owner_user_id = $2",
+            $row_lock,
+            ") AS owned_diagram \
+             UNION ALL SELECT level FROM (SELECT 'admin' AS level FROM diagrams \
+             JOIN team_members ON team_members.team_id = diagrams.team_id \
+             WHERE diagrams.id = $1 AND team_members.user_id = $2 \
+             AND team_members.role IN ('owner', 'admin')",
+            $row_lock,
+            ") AS team_role \
+             UNION ALL SELECT level FROM (SELECT diagram_user_grants.level FROM diagram_user_grants \
+             WHERE diagram_user_grants.diagram_id = $1 AND diagram_user_grants.user_id = $2",
+            $row_lock,
+            ") AS user_grant \
+             UNION ALL SELECT level FROM (SELECT diagram_group_grants.level \
+             FROM diagram_group_grants \
+             JOIN user_group_members \
+             ON user_group_members.group_id = diagram_group_grants.group_id \
+             WHERE diagram_group_grants.diagram_id = $1 AND user_group_members.user_id = $2",
+            $row_lock,
+            ") AS group_grant \
+             UNION ALL SELECT level FROM (SELECT diagram_group_grants.level \
+             FROM diagram_group_grants \
+             JOIN user_groups ON user_groups.id = diagram_group_grants.group_id \
+             JOIN team_members ON team_members.team_id = user_groups.team_id \
+             WHERE diagram_group_grants.diagram_id = $1 AND user_groups.is_everyone \
+             AND team_members.user_id = $2",
+            $row_lock,
+            ") AS everyone_grant",
+        )
+    };
+}
+
+mod account_deletion_sql;
+mod diagram_list_sql;
+mod grant_sql;
+mod group_sql;
+mod invitation_sql;
 mod postgres;
 mod sqlite;
+mod team_sql;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -20,16 +68,22 @@ use time::format_description::well_known::Rfc3339;
 
 use crate::config::Settings;
 use crate::error::AppError;
+use crate::features::access::grants::repository::GrantRepository;
+use crate::features::access::level::AccessLevel;
+use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
-use crate::features::diagrams::repository::{DiagramListEntry, DiagramRepository};
+use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
+use crate::features::invitations::repository::InvitationRepository;
 use crate::features::sharing::repository::{
     DiagramAccess, SharedVersion, SharedVersionListEntry, SharingRepository, Visibility,
 };
 use crate::features::sharing::share_id::ShareId;
 use crate::features::snapshots::repository::SnapshotRepository;
+use crate::features::teams::groups::repository::UserGroupRepository;
+use crate::features::teams::repository::TeamRepository;
 use crate::features::versions::repository::{StoredVersion, VersionListEntry, VersionRepository};
 
 /// The open app database as the rest of the server sees it: its ports, whichever database is
@@ -45,6 +99,16 @@ pub struct AppDatabase {
     pub users: Arc<dyn UserRepository>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
+    /// Where a person's level on a diagram is read.
+    pub access: Arc<dyn AccessRepository>,
+    /// Where grants on diagrams are stored.
+    pub grants: Arc<dyn GrantRepository>,
+    /// Where teams and their members are stored.
+    pub teams: Arc<dyn TeamRepository>,
+    /// Where the teams' user groups are stored.
+    pub user_groups: Arc<dyn UserGroupRepository>,
+    /// Where invitations are stored.
+    pub invitations: Arc<dyn InvitationRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored.
@@ -83,6 +147,11 @@ impl From<SqliteDatabase> for AppDatabase {
             setup: ports.clone(),
             users: ports.clone(),
             sessions: ports.clone(),
+            access: ports.clone(),
+            grants: ports.clone(),
+            teams: ports.clone(),
+            user_groups: ports.clone(),
+            invitations: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -101,6 +170,11 @@ impl From<PostgresDatabase> for AppDatabase {
             setup: ports.clone(),
             users: ports.clone(),
             sessions: ports.clone(),
+            access: ports.clone(),
+            grants: ports.clone(),
+            teams: ports.clone(),
+            user_groups: ports.clone(),
+            invitations: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -143,24 +217,16 @@ fn read_time(text: &str) -> Result<OffsetDateTime, AppError> {
     OffsetDateTime::parse(text, &Rfc3339).map_err(AppError::internal)
 }
 
-/// A row of the diagram list as both adapters select it: `id`, `revision`, `name`,
-/// `description`, `dialect`, `table_count`, `created_at`, `updated_at`, the stored thumbnail's
-/// revision (`NULL` without one), whether the owner marked it as a favorite, `visibility` and
-/// `share_id` (`NULL` while private).
-type DiagramListRow = (
-    String,
-    i64,
-    String,
-    String,
-    String,
-    i64,
-    String,
-    String,
-    Option<i64>,
-    bool,
-    String,
-    Option<String>,
-);
+/// The highest of the levels [`diagram_levels_sql`] answers, `None` without any.
+fn highest_level(levels: Vec<String>) -> Result<Option<AccessLevel>, AppError> {
+    let mut highest = None;
+    for level in levels {
+        let level = AccessLevel::parse(&level)
+            .ok_or_else(|| AppError::internal("a stored level is one of the four"))?;
+        highest = highest.max(Some(level));
+    }
+    Ok(highest)
+}
 
 /// A diagram's access from its `visibility` and `share_id` columns.
 fn diagram_access(visibility: &str, share_id: Option<String>) -> Result<DiagramAccess, AppError> {
@@ -169,18 +235,6 @@ fn diagram_access(visibility: &str, share_id: Option<String>) -> Result<DiagramA
             .ok_or_else(|| AppError::internal("a stored visibility is private or public"))?,
         share_id: share_id.map(ShareId::from_stored),
     })
-}
-
-/// Puts list entries newest `updated_at` first, the newer id first on a tie. Done on the read
-/// times rather than in SQL, since RFC 3339 text with fractions of a second of different lengths
-/// (`10:00:00Z`, `10:00:00.5Z`) does not sort as text in time order.
-fn sort_newest_first(entries: &mut [DiagramListEntry]) {
-    entries.sort_by(|first, second| {
-        second
-            .updated_at
-            .cmp(&first.updated_at)
-            .then_with(|| second.id.cmp(&first.id))
-    });
 }
 
 /// A row of a diagram's version list as both adapters select it: `id`, `name`, `note`,
@@ -215,7 +269,7 @@ fn stored_version(
 }
 
 /// The version list from its rows, newest `created_at` first, the higher id first on a tie. Sorted
-/// on the read times, as [`sort_newest_first`] does.
+/// on the read times, as `diagram_list_sql::diagram_list_entries` does.
 fn version_list_entries(rows: Vec<VersionListRow>) -> Result<Vec<VersionListEntry>, AppError> {
     let mut entries = rows
         .into_iter()
@@ -309,6 +363,18 @@ pub enum DatabaseError {
         database: String,
         /// Why it failed.
         source: MigrateError,
+    },
+    /// A row of the SQLite file refers to a row that is not there. Startup stops rather than serve
+    /// a database that lost data.
+    #[error(
+        "the app database {} is damaged: a row in {table} refers to a row that does not exist; restore it from a backup",
+        .path.display()
+    )]
+    BrokenReference {
+        /// The database file.
+        path: PathBuf,
+        /// The table with the row.
+        table: String,
     },
     /// The database holds a migration newer than any this build has, so a newer version of the
     /// server migrated it (SV-07.3). Startup stops rather than run on a schema it does not know.

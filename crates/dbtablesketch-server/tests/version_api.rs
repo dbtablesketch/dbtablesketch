@@ -587,7 +587,7 @@ async fn vh_01_5_deleting_the_diagram_deletes_its_versions() {
     let read_response = server
         .read(ONLINE_SHOP_ID, &version_id, &server.admin_token)
         .await;
-    assert_not_found(read_response, "No version has this id.", "the version").await;
+    assert_not_found(read_response, "No diagram has this id.", "the version").await;
 
     // A new diagram under the same id starts without versions.
     server.create_diagram(ONLINE_SHOP_DOCUMENT).await;
@@ -669,11 +669,11 @@ async fn vh_02_2_another_users_diagram_answers_exactly_as_a_missing_one() {
         let read_response = server
             .read(diagram_id, &version_id, &server.member_token)
             .await;
-        assert_not_found(read_response, "No version has this id.", case).await;
+        assert_not_found(read_response, "No diagram has this id.", case).await;
         let delete_response = server
             .delete(diagram_id, &version_id, &server.member_token)
             .await;
-        assert_not_found(delete_response, "No version has this id.", case).await;
+        assert_not_found(delete_response, "No diagram has this id.", case).await;
     }
     assert_eq!(server.listed_versions().await.len(), 1);
 }

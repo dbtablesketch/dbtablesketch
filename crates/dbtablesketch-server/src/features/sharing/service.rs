@@ -1,6 +1,6 @@
 //! The rules of sharing (SH-01.1 to SH-01.3, SH-02.4, SH-04.2, SH-04.3, VH-06.2): a diagram is
-//! public only while its owner says so, each time under a new share id, and a share id opens the
-//! saved diagram, its image and its versions read-only.
+//! public only while somebody with admin on it says so, each time under a new share id, and a share
+//! id opens the saved diagram, its image and its versions read-only.
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -15,6 +15,8 @@ use super::repository::{
 };
 use super::share_id::ShareId;
 use crate::error::{AppError, FieldError};
+use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::service::{diagram_not_found, is_content_type};
@@ -33,11 +35,12 @@ const SHARE_IMAGE_REVISION_INVALID: FieldError = FieldError {
     message: "Give the revision the image was drawn from, one the diagram has had.",
 };
 
-/// Makes the signed-in user's diagrams public and private and reads public ones for everyone.
+/// Makes diagrams public and private for the signed-in user and reads public ones for everyone.
 #[derive(Clone)]
 pub struct SharingService {
     sharing: Arc<dyn SharingRepository>,
     diagrams: Arc<dyn DiagramRepository>,
+    access: AccessService,
 }
 
 impl FromRef<AppState> for SharingService {
@@ -45,53 +48,53 @@ impl FromRef<AppState> for SharingService {
         Self {
             sharing: state.sharing.clone(),
             diagrams: state.diagrams.clone(),
+            access: AccessService::from_ref(state),
         }
     }
 }
 
 impl SharingService {
-    /// Makes the owner's diagram public or private (SH-01.1). A public diagram made public again
-    /// keeps its share id; one made private loses it for good. Another user's diagram answers as a
-    /// missing one.
+    /// Makes the diagram public or private (SH-01.1), which needs admin. A public diagram made
+    /// public again keeps its share id; one made private loses it for good.
     pub async fn set_visibility(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         visibility: Visibility,
     ) -> Result<DiagramAccess, AppError> {
+        let level_check = LevelCheck::new(&user.id, AccessLevel::Admin);
         match visibility {
             Visibility::Public => self
                 .sharing
-                .make_public(&owner.id, diagram_id, &ShareId::generate()?)
-                .await?
-                .map(DiagramAccess::public)
-                .ok_or_else(diagram_not_found),
+                .make_public(level_check, diagram_id, &ShareId::generate()?)
+                .await
+                .map(DiagramAccess::public),
             Visibility::Private => {
-                if self.sharing.make_private(&owner.id, diagram_id).await? {
-                    Ok(DiagramAccess::private())
-                } else {
-                    Err(diagram_not_found())
-                }
+                self.sharing.make_private(level_check, diagram_id).await?;
+                Ok(DiagramAccess::private())
             }
         }
     }
 
-    /// Gives the owner's public diagram a new share id, so the old link, its embeds and its
-    /// image stop working (SH-02.4); a private one answers `diagram_private`.
+    /// Gives the public diagram a new share id, so the old link, its embeds and its image stop
+    /// working (SH-02.4), which needs admin; a private one answers `diagram_private`.
     pub async fn make_new_link(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
     ) -> Result<DiagramAccess, AppError> {
         let new_share_id = ShareId::generate()?;
         let outcome = self
             .sharing
-            .replace_share_id(&owner.id, diagram_id, &new_share_id)
+            .replace_share_id(
+                LevelCheck::new(&user.id, AccessLevel::Admin),
+                diagram_id,
+                &new_share_id,
+            )
             .await?;
         match outcome {
             NewShareIdOutcome::Replaced => Ok(DiagramAccess::public(new_share_id)),
             NewShareIdOutcome::Private => Err(AppError::DiagramPrivate),
-            NewShareIdOutcome::NotFound => Err(diagram_not_found()),
         }
     }
 
@@ -107,23 +110,26 @@ impl SharingService {
             .ok_or_else(not_shared)
     }
 
-    /// Stores `image` as the share image of the owner's public diagram at `revision` (SH-04.2).
-    /// Checked in this order: the diagram is the owner's (else 404 `not_found`) and public (else
-    /// `diagram_private`), the content type is `image/png` (else 415), the body fits the route's
-    /// limit (else the 413 in `image`), and the revision is one the diagram has had, from 1 to its
-    /// current one (else 422). An upload for an older revision than the stored image's answers
-    /// `share_image_outdated` and keeps it.
+    /// Stores `image` as the share image of the public diagram at `revision` (SH-04.2). Checked in
+    /// this order: the user has edit (else the refusal of [`LevelCheck::judge`]), the diagram is
+    /// public (else `diagram_private`), the content type is `image/png` (else 415), the body fits
+    /// the route's limit (else the 413 in `image`), and the revision is one the diagram has had,
+    /// from 1 to its current one (else 422). An upload for an older revision than the stored
+    /// image's answers `share_image_outdated` and keeps it.
     pub async fn save_share_image(
         &self,
-        owner: &User,
+        user: &User,
         diagram_id: &str,
         revision: Option<i64>,
         content_type: Option<&str>,
         image: Result<Bytes, AppError>,
     ) -> Result<(), AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Edit)
+            .await?;
         let stored = self
             .diagrams
-            .find(&owner.id, diagram_id)
+            .find(diagram_id)
             .await?
             .ok_or_else(diagram_not_found)?;
         if stored.access.visibility == Visibility::Private {
@@ -144,7 +150,12 @@ impl SharingService {
         };
         let outcome = self
             .sharing
-            .save_share_image(&owner.id, diagram_id, revision, share_image)
+            .save_share_image(
+                LevelCheck::new(&user.id, AccessLevel::Edit),
+                diagram_id,
+                revision,
+                share_image,
+            )
             .await?;
         match outcome {
             ShareImageOutcome::Saved => Ok(()),
@@ -152,7 +163,6 @@ impl SharingService {
                 Err(AppError::ShareImageOutdated { stored_revision })
             }
             ShareImageOutcome::Private => Err(AppError::DiagramPrivate),
-            ShareImageOutcome::NotFound => Err(diagram_not_found()),
         }
     }
 

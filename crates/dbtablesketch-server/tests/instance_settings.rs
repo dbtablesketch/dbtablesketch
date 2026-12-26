@@ -25,6 +25,7 @@ use common::{CountingPasswordHasher, FixedClock, TestDatabase, test_database, va
 fn new_instance_settings() -> Value {
     json!({
         "sign_up_open": false,
+        "invitations_create_accounts": true,
         "playground_open": true,
         "playground_table_cap": null,
         "snapshot_expiry": false,
@@ -295,6 +296,12 @@ async fn sv_05_3_an_unknown_key_or_a_bad_value_answers_422_and_saves_nothing() {
             "a number playground_open",
         ),
         (
+            json!({ "invitations_create_accounts": "no" }),
+            "invitations_create_accounts",
+            "setting_boolean_required",
+            "a text invitations_create_accounts",
+        ),
+        (
             json!({ "snapshot_expiry": "on" }),
             "snapshot_expiry",
             "setting_boolean_required",
@@ -378,6 +385,7 @@ async fn sv_05_4_a_saved_setting_survives_a_restart() {
     assert_eq!(response.status(), StatusCode::OK);
     let saved = json!({
         "sign_up_open": true,
+        "invitations_create_accounts": true,
         "playground_open": true,
         "playground_table_cap": null,
         "snapshot_expiry": false,
@@ -403,6 +411,7 @@ async fn sv_05_5_sign_up_is_off_on_a_new_instance_and_the_admin_turns_it_on() {
     assert_eq!(response.status(), StatusCode::OK);
     let expected = json!({
         "sign_up_open": true,
+        "invitations_create_accounts": true,
         "playground_open": true,
         "playground_table_cap": null,
         "snapshot_expiry": false,

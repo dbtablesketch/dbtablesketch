@@ -189,7 +189,9 @@ impl AccountService {
             return Err(AppError::LastAdmin);
         }
         if !confirmation.trim().eq_ignore_ascii_case(user.email.trim()) {
-            return Err(AppError::ConfirmationMismatch);
+            return Err(AppError::ConfirmationMismatch {
+                message: "Type your email to confirm.",
+            });
         }
         self.check_current_password(user, Some(password), client_address)
             .await?;

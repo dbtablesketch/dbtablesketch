@@ -1,5 +1,6 @@
 //! Sign-up (SV-05.6, AC-01.2, AC-01.3): while the instance admin has it on, a person creates their
-//! own account as a `member`, one account per email.
+//! own account as a `member`, one account per email. An invited person can also while it is off
+//! (TM-01.5).
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -58,6 +59,23 @@ impl SignUpService {
         if !self.instance_settings_service.read().await?.sign_up_open {
             return Err(AppError::SignUpClosed);
         }
+        self.ensure_address_open(client_address)
+    }
+
+    /// The same for a person with an invitation, who may sign up while public sign-up is off
+    /// unless `invitations_create_accounts` is off too (TM-01.5).
+    pub async fn ensure_invited_sign_up_allowed(
+        &self,
+        client_address: IpAddr,
+    ) -> Result<(), AppError> {
+        let settings = self.instance_settings_service.read().await?;
+        if !settings.is_invited_sign_up_open() {
+            return Err(AppError::SignUpClosed);
+        }
+        self.ensure_address_open(client_address)
+    }
+
+    fn ensure_address_open(&self, client_address: IpAddr) -> Result<(), AppError> {
         let now = self.clock.now();
         if let Some(locked_until) = self
             .sign_in_limiter
@@ -70,13 +88,18 @@ impl SignUpService {
         Ok(())
     }
 
-    /// Stores a new member. In order: [`Self::ensure_sign_up_allowed`], the email's own lock,
-    /// then every field that breaks its rule at once (`invalid_fields`, AC-01.2), then
+    /// Public sign-up: [`Self::ensure_sign_up_allowed`], then [`Self::create_member`].
+    pub async fn sign_up(&self, input: SignUpInput) -> Result<User, AppError> {
+        self.ensure_sign_up_allowed(input.client_address).await?;
+        self.create_member(input).await
+    }
+
+    /// Stores a new member, once the caller has checked that sign-up is allowed. In order: the
+    /// email's own lock, then every field that breaks its rule at once (`invalid_fields`, AC-01.2), then
     /// `email_taken` when an account has this email without regard to case (AC-01.3), which
     /// counts as a failed sign-in from the address, so sign-up cannot test many emails. Nothing is
     /// stored on any of them.
-    pub async fn sign_up(&self, input: SignUpInput) -> Result<User, AppError> {
-        self.ensure_sign_up_allowed(input.client_address).await?;
+    pub async fn create_member(&self, input: SignUpInput) -> Result<User, AppError> {
         let now = self.clock.now();
         if let Some(locked_until) =
             self.sign_in_limiter

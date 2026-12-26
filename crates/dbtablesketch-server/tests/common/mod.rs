@@ -4,6 +4,7 @@
 
 mod running_server;
 pub mod sharing_server;
+pub mod team_server;
 mod test_database;
 
 #[allow(unused_imports)]
@@ -19,6 +20,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use dbtablesketch_server::assets::EmbeddedFolder;
 use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::grants::repository::{GrantRepository, Grantee};
+use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
+use dbtablesketch_server::features::access::repository::AccessRepository;
 use dbtablesketch_server::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
@@ -30,12 +34,17 @@ use dbtablesketch_server::features::auth::repository::{
 };
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramRepository, NewDiagram, SaveOutcome,
-    StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
+    SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
+use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
+use dbtablesketch_server::features::invitations::invitation::TeamInvitation;
+use dbtablesketch_server::features::invitations::repository::{
+    InvitationRepository, NewTeamInvitation,
+};
 use dbtablesketch_server::features::sharing::repository::{
     NewShareIdOutcome, ShareImage, ShareImageOutcome, SharedDiagram, SharedVersion,
     SharedVersionListEntry, SharingRepository,
@@ -46,6 +55,14 @@ use dbtablesketch_server::features::snapshots::repository::{
 };
 use dbtablesketch_server::features::snapshots::snapshot_id::SnapshotId;
 use dbtablesketch_server::features::snapshots::snapshot_limit::SnapshotLimiter;
+use dbtablesketch_server::features::teams::groups::repository::{
+    UserGroupRepository, UserGroupWithMembers,
+};
+use dbtablesketch_server::features::teams::groups::user_group::{GroupChange, UserGroup};
+use dbtablesketch_server::features::teams::repository::{
+    NewTeam, Team, TeamMember, TeamRepository,
+};
+use dbtablesketch_server::features::teams::role::{RoleCheck, TeamRole, team_not_found};
 use dbtablesketch_server::features::update_check::build::{
     BuildChannel, InstallMethod, RunningBuild,
 };
@@ -53,7 +70,7 @@ use dbtablesketch_server::features::update_check::offer::PublishedRelease;
 use dbtablesketch_server::features::update_check::service::UpdateCheckState;
 use dbtablesketch_server::features::update_check::source::{ReleaseSource, ReleaseSourceProblem};
 use dbtablesketch_server::features::versions::repository::{
-    NewVersion, StoredVersion, TagOutcome, VersionListEntry, VersionRepository,
+    NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
@@ -388,6 +405,13 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
     }
 }
 
+/// The refusal every write on a diagram answers in the stores over no diagrams.
+fn diagram_not_found() -> AppError {
+    AppError::NotFound {
+        message: DIAGRAM_NOT_FOUND_MESSAGE.to_owned(),
+    }
+}
+
 /// A version store over no diagrams, for the router tests over fakes: every diagram and version is
 /// missing.
 pub struct NoVersionRepository;
@@ -396,36 +420,39 @@ pub struct NoVersionRepository;
 impl VersionRepository for NoVersionRepository {
     async fn tag(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _new_version: NewVersion,
     ) -> Result<TagOutcome, AppError> {
-        Ok(TagOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
-    async fn list(
-        &self,
-        _owner_user_id: &str,
-        _diagram_id: &str,
-    ) -> Result<Option<Vec<VersionListEntry>>, AppError> {
-        Ok(None)
+    async fn list(&self, _diagram_id: &str) -> Result<Vec<VersionListEntry>, AppError> {
+        Ok(Vec::new())
     }
 
     async fn find(
         &self,
-        _owner_user_id: &str,
         _diagram_id: &str,
         _version_id: &str,
     ) -> Result<Option<StoredVersion>, AppError> {
         Ok(None)
     }
 
+    async fn find_author(
+        &self,
+        _diagram_id: &str,
+        _version_id: &str,
+    ) -> Result<Option<VersionAuthor>, AppError> {
+        Ok(None)
+    }
+
     async fn delete(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _version_id: &str,
     ) -> Result<bool, AppError> {
-        Ok(false)
+        Err(diagram_not_found())
     }
 }
 
@@ -437,28 +464,28 @@ pub struct NoSharingRepository;
 impl SharingRepository for NoSharingRepository {
     async fn make_public(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
-    ) -> Result<Option<ShareId>, AppError> {
-        Ok(None)
+    ) -> Result<ShareId, AppError> {
+        Err(diagram_not_found())
     }
 
     async fn make_private(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
-    ) -> Result<bool, AppError> {
-        Ok(false)
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
     }
 
     async fn replace_share_id(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
     ) -> Result<NewShareIdOutcome, AppError> {
-        Ok(NewShareIdOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
     async fn find_shared(&self, _share_id: &ShareId) -> Result<Option<SharedDiagram>, AppError> {
@@ -467,12 +494,12 @@ impl SharingRepository for NoSharingRepository {
 
     async fn save_share_image(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _revision: i64,
         _share_image: ShareImage,
     ) -> Result<ShareImageOutcome, AppError> {
-        Ok(ShareImageOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
     async fn find_share_image(&self, _share_id: &ShareId) -> Result<Option<ShareImage>, AppError> {
@@ -518,6 +545,208 @@ impl SnapshotRepository for NoSnapshotRepository {
     }
 }
 
+/// Levels over no diagrams, for the router tests over fakes: nobody has any.
+pub struct NoAccessRepository;
+
+#[async_trait]
+impl AccessRepository for NoAccessRepository {
+    async fn find_level(
+        &self,
+        _user_id: &str,
+        _diagram_id: &str,
+    ) -> Result<Option<AccessLevel>, AppError> {
+        Ok(None)
+    }
+}
+
+/// A grant store that keeps nothing, for the router tests over fakes: every diagram is missing.
+pub struct NoGrantRepository;
+
+#[async_trait]
+impl GrantRepository for NoGrantRepository {
+    async fn set_grant(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _grantee: Grantee<'_>,
+        _level: AccessLevel,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn remove_grant(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _grantee: Grantee<'_>,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+}
+
+/// A user group store that keeps nothing, for the router tests over fakes: every team is missing.
+pub struct NoUserGroupRepository;
+
+#[async_trait]
+impl UserGroupRepository for NoUserGroupRepository {
+    async fn list_groups(&self, _team_id: &str) -> Result<Vec<UserGroupWithMembers>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn create_group(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _new_group: &UserGroup,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn change_group(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+        _change: GroupChange,
+    ) -> Result<UserGroup, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn delete_group(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn add_group_member(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+        _member_user_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn remove_group_member(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _group_id: &str,
+        _member_user_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+}
+
+/// An invitation store that keeps nothing, for the router tests over fakes: every team and every
+/// invitation is missing.
+pub struct NoInvitationRepository;
+
+#[async_trait]
+impl InvitationRepository for NoInvitationRepository {
+    async fn invite(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _new_invitation: NewTeamInvitation,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn list_invitations(&self, _team_id: &str) -> Result<Vec<TeamInvitation>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn revoke(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _invitation_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn find_invitation(&self, _token_hash: &str) -> Result<Option<TeamInvitation>, AppError> {
+        Ok(None)
+    }
+
+    async fn accept(
+        &self,
+        _token_hash: &str,
+        _user_id: &str,
+        _now: OffsetDateTime,
+    ) -> Result<Team, AppError> {
+        Err(AppError::InvitationNotFound)
+    }
+}
+
+/// A team store that keeps nothing, for the router tests over fakes: every team is missing.
+pub struct NoTeamRepository;
+
+#[async_trait]
+impl TeamRepository for NoTeamRepository {
+    async fn create(&self, _new_team: NewTeam) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn list(&self, _user_id: &str) -> Result<Vec<Team>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn find(&self, _user_id: &str, _team_id: &str) -> Result<Option<Team>, AppError> {
+        Ok(None)
+    }
+
+    async fn rename(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _name: &str,
+    ) -> Result<TeamRole, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn delete(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _confirmation: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn list_members(&self, _team_id: &str) -> Result<Vec<TeamMember>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn change_role(
+        &self,
+        _user_id: &str,
+        _team_id: &str,
+        _member_user_id: &str,
+        _new_role: TeamRole,
+    ) -> Result<TeamMember, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn remove_member(
+        &self,
+        _user_id: &str,
+        _team_id: &str,
+        _member_user_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn leave(&self, _user_id: &str, _team_id: &str) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+}
+
 /// A diagram store that keeps nothing, for the router tests over fakes: creating answers
 /// `Created` and every diagram, thumbnail and favorite is missing.
 pub struct NoDiagramRepository;
@@ -531,58 +760,58 @@ impl DiagramRepository for NoDiagramRepository {
         })
     }
 
-    async fn find(
-        &self,
-        _owner_user_id: &str,
-        _diagram_id: &str,
-    ) -> Result<Option<StoredDiagram>, AppError> {
+    async fn find(&self, _diagram_id: &str) -> Result<Option<StoredDiagram>, AppError> {
         Ok(None)
     }
 
     async fn save(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _base_revision: i64,
         _change: DiagramChange,
     ) -> Result<SaveOutcome, AppError> {
-        Ok(SaveOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
-    async fn delete(&self, _owner_user_id: &str, _diagram_id: &str) -> Result<bool, AppError> {
-        Ok(false)
+    async fn delete(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
     }
 
-    async fn list(&self, _owner_user_id: &str) -> Result<Vec<DiagramListEntry>, AppError> {
+    async fn list(
+        &self,
+        _user_id: &str,
+        _place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
         Ok(Vec::new())
     }
 
     async fn set_favorite(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _is_favorite: bool,
         _now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        Ok(false)
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
     }
 
     async fn save_thumbnail(
         &self,
-        _owner_user_id: &str,
+        _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _revision: i64,
         _image: Vec<u8>,
         _updated_at: OffsetDateTime,
     ) -> Result<ThumbnailOutcome, AppError> {
-        Ok(ThumbnailOutcome::NotFound)
+        Err(diagram_not_found())
     }
 
-    async fn find_thumbnail(
-        &self,
-        _owner_user_id: &str,
-        _diagram_id: &str,
-    ) -> Result<Option<Vec<u8>>, AppError> {
+    async fn find_thumbnail(&self, _diagram_id: &str) -> Result<Option<Vec<u8>>, AppError> {
         Ok(None)
     }
 }
@@ -688,6 +917,11 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),
+        access: Arc::new(NoAccessRepository),
+        grants: Arc::new(NoGrantRepository),
+        teams: Arc::new(NoTeamRepository),
+        user_groups: Arc::new(NoUserGroupRepository),
+        invitations: Arc::new(NoInvitationRepository),
         diagrams: Arc::new(NoDiagramRepository),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),

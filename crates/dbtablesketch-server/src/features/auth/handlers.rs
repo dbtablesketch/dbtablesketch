@@ -138,7 +138,7 @@ pub async fn sign_out_everywhere(
 }
 
 /// The user and the new session's cookie.
-fn signed_in_answer(
+pub(crate) fn signed_in_answer(
     status: StatusCode,
     started_session: StartedSession,
     session_cookies: SessionCookies,

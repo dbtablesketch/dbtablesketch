@@ -39,6 +39,8 @@ type CommandOptions = {
   /** The snap grid's step; null when snapping is off. */
   gridStep: () => number | null;
   diagrams: StorageAdapter;
+  /** On a server, the storage that puts a new diagram into the team or, for null, Personal. */
+  diagramsCreatedIn?: (teamId: string | null) => StorageAdapter;
   files: FileStorage;
   handOff: OpenedFileHandOff;
   diagramId: string;
@@ -340,7 +342,7 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       const copyId = await makeDiagramCopy({
         source: session,
         startSession: options.startSession,
-        storage: options.diagrams,
+        storage: options.diagramsCreatedIn?.(choice.teamId ?? null) ?? options.diagrams,
         copyName: messages.makeCopy.copyName,
         now: options.now,
       });

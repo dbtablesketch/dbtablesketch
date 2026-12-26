@@ -12,11 +12,11 @@ use axum::response::{IntoResponse, Response};
 use serde_json::value::RawValue;
 
 use super::dto::{
-    CreatedDiagramBody, DiagramBody, DiagramListItemBody, SaveQuery, SavedDiagramBody,
-    ThumbnailQuery, wire_time,
+    CreateQuery, CreatedDiagramBody, DiagramBody, DiagramListItemBody, ListQuery, SaveQuery,
+    SavedDiagramBody, ThumbnailQuery, wire_time,
 };
-use super::repository::StoredDiagram;
-use super::service::{DiagramService, THUMBNAIL_CONTENT_TYPE};
+use super::repository::DiagramPlace;
+use super::service::{DiagramService, OpenedDiagram, THUMBNAIL_CONTENT_TYPE};
 use crate::error::{AppError, FieldError};
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::entity_tag::answer_unless_held;
@@ -28,15 +28,26 @@ const BASE_REVISION_REQUIRED: FieldError = FieldError {
     message: "Give the revision this save started from as a whole number.",
 };
 
-/// `POST /api/diagrams` (SV-06.1): 201 with `id`, `revision` and `updated_at`; 409
-/// `diagram_exists`, 422 `invalid_document` or `format_too_new`, 413 `body_too_large`.
+/// The field error of a query that names no single place.
+const PLACE_INVALID: FieldError = FieldError {
+    field: Cow::Borrowed("team_id"),
+    code: "place_invalid",
+    message: "Name one team, or ask for the shared diagrams.",
+};
+
+/// `POST /api/diagrams` (SV-06.1), with `?team_id=<id>` in a team (DM-06.3): 201 with `id`,
+/// `revision` and `updated_at`; 404 `not_found` for a team the user is not in, 409 `diagram_exists`, 422 `invalid_document` or `format_too_new`, 413 `body_too_large`.
 pub async fn create_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
+    query: Result<Query<CreateQuery>, QueryRejection>,
     document: Result<Bytes, BytesRejection>,
 ) -> Result<(StatusCode, Json<CreatedDiagramBody>), AppError> {
     let document = document.map_err(document_rejection_error)?;
-    let created = diagram_service.create(&current_user.user, document).await?;
+    let Query(query) = query.map_err(|_| AppError::InvalidFields(vec![PLACE_INVALID]))?;
+    let created = diagram_service
+        .create(&current_user.user, query.team_id, document)
+        .await?;
     Ok((
         StatusCode::CREATED,
         Json(CreatedDiagramBody {
@@ -47,13 +58,24 @@ pub async fn create_diagram(
     ))
 }
 
-/// `GET /api/diagrams` (SV-06.6, SV-06.12): 200 with the signed-in user's diagrams, newest
-/// `updated_at` first, without their documents.
+/// `GET /api/diagrams` (SV-06.6, SV-06.12): 200 with the signed-in user's own diagrams, with
+/// `?team_id=<id>` the team's they can open, with `?shared=true` those they are a guest on
+/// (DM-06.2), newest `updated_at` first, without their documents; 404 `not_found` for a team the
+/// user is not in, 422 `invalid_fields` for a query that names no single place.
 pub async fn list_diagrams(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
+    query: Result<Query<ListQuery>, QueryRejection>,
 ) -> Result<Json<Vec<DiagramListItemBody>>, AppError> {
-    let entries = diagram_service.list(&current_user.user).await?;
+    let place_invalid = || AppError::InvalidFields(vec![PLACE_INVALID]);
+    let Query(query) = query.map_err(|_| place_invalid())?;
+    let place = match (&query.team_id, query.shared) {
+        (None, false) => DiagramPlace::Personal,
+        (Some(team_id), false) => DiagramPlace::Team(team_id),
+        (None, true) => DiagramPlace::Shared,
+        (Some(_), true) => return Err(place_invalid()),
+    };
+    let entries = diagram_service.list(&current_user.user, place).await?;
     let items = entries
         .into_iter()
         .map(DiagramListItemBody::from_entry)
@@ -62,42 +84,46 @@ pub async fn list_diagrams(
 }
 
 /// `GET /api/diagrams/{diagram_id}` (SV-06.2): 200 with `revision`, `updated_at`, `visibility`,
-/// `share_id` (SH-01.1) and the document as it was last saved, or 304 without a body when
-/// `If-None-Match` holds the `ETag`, as the docs left open ask (DC-01.4); 404 `not_found`.
+/// `share_id` (SH-01.1), the user's level as `access` (TM-03.3) and the document as it was last
+/// saved, or 304 without a body when `If-None-Match` holds the `ETag`, as the docs left open ask
+/// (DC-01.4); 404 `not_found`.
 pub async fn read_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
     Path(diagram_id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    let stored = diagram_service
+    let opened = diagram_service
         .find(&current_user.user, &diagram_id)
         .await?;
-    let entity_tag = stored_entity_tag(&stored);
+    let entity_tag = opened_entity_tag(&opened);
     answer_unless_held(&headers, &entity_tag, || {
+        let OpenedDiagram { stored, level } = opened;
         Ok(Json(DiagramBody {
             revision: stored.revision,
             updated_at: wire_time(stored.updated_at)?,
             access: stored.access.into(),
+            level,
             document: RawValue::from_string(stored.document).map_err(AppError::internal)?,
         }))
     })
 }
 
-/// The entity tag of an owner's diagram: its revision, and its share id while it is public, since
-/// the answer has that too and it changes without a save.
-fn stored_entity_tag(stored: &StoredDiagram) -> String {
-    let revision = stored.revision;
-    match &stored.access.share_id {
-        Some(share_id) => format!("W/\"{revision}-{}\"", share_id.as_str()),
-        None => format!("W/\"{revision}\""),
+/// The entity tag of an opened diagram: its revision, the user's level, and its share id while it
+/// is public, since the answer has those too and they change without a save.
+fn opened_entity_tag(opened: &OpenedDiagram) -> String {
+    let revision = opened.stored.revision;
+    let level = opened.level.as_str();
+    match &opened.stored.access.share_id {
+        Some(share_id) => format!("W/\"{revision}-{level}-{}\"", share_id.as_str()),
+        None => format!("W/\"{revision}-{level}\""),
     }
 }
 
 /// `PUT /api/diagrams/{diagram_id}?base_revision=<n>` (SV-06.3, SV-06.4): 200 with the next
-/// `revision`, `updated_at`, `visibility` and `share_id`; 409 `revision_conflict` with the stored `revision`, 404
-/// `not_found`, 422 `invalid_fields`, `invalid_document` or `format_too_new`, 413
-/// `body_too_large`.
+/// `revision`, `updated_at`, `visibility` and `share_id`; 409 `revision_conflict` with the stored
+/// `revision`, 404 `not_found`, 403 `forbidden`, 422 `invalid_fields`, `invalid_document` or
+/// `format_too_new`, 413 `body_too_large`.
 pub async fn save_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
@@ -122,7 +148,7 @@ pub async fn save_diagram(
     }))
 }
 
-/// `DELETE /api/diagrams/{diagram_id}` (SV-06.5): 204; 404 `not_found`.
+/// `DELETE /api/diagrams/{diagram_id}` (SV-06.5): 204; 404 `not_found`, 403 `forbidden`.
 pub async fn delete_diagram(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
@@ -160,8 +186,8 @@ pub async fn remove_favorite(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `PUT /api/diagrams/{diagram_id}/thumbnail?revision=<n>` (SV-06.13): 204; 404 `not_found`, 415
-/// `unsupported_media_type`, 413 `body_too_large`, 422 `invalid_fields`, 409
+/// `PUT /api/diagrams/{diagram_id}/thumbnail?revision=<n>` (SV-06.13): 204; 404 `not_found`, 403
+/// `forbidden`, 415 `unsupported_media_type`, 413 `body_too_large`, 422 `invalid_fields`, 409
 /// `thumbnail_outdated` with the stored thumbnail's `revision`.
 pub async fn upload_thumbnail(
     State(diagram_service): State<DiagramService>,
@@ -188,8 +214,9 @@ pub async fn upload_thumbnail(
 }
 
 /// `GET /api/diagrams/{diagram_id}/thumbnail` (SV-06.14): 200 with the stored WebP image; 404
-/// `not_found` when the diagram is not the user's or has no thumbnail. The dashboard adds the
-/// revision to the address to load a newer one, so the browser checks before it reuses its copy.
+/// `not_found` when the user has no level on the diagram or it has no thumbnail. The dashboard adds
+/// the revision to the address to load a newer one, so the browser checks before it reuses its
+/// copy.
 pub async fn read_thumbnail(
     State(diagram_service): State<DiagramService>,
     current_user: CurrentUser,
@@ -210,8 +237,8 @@ pub async fn read_thumbnail(
     ))
 }
 
-/// An uploaded image over the route's limit answers 413 `body_too_large`; one whose body could not be
-/// read at all is an unexpected failure.
+/// An uploaded image over the route's limit answers 413 `body_too_large`; one whose body could not
+/// be read at all is an unexpected failure.
 pub(crate) fn image_rejection_error(rejection: BytesRejection) -> AppError {
     if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE {
         AppError::BodyTooLarge

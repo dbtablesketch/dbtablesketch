@@ -67,8 +67,8 @@ pub async fn change_password(
 }
 
 /// `DELETE /api/account` (AC-02.2, AC-02.5): 204 with the cookie cleared, the user, their
-/// diagrams and sessions deleted; 400 `invalid_json`, 409 `last_admin`, 422
-/// `confirmation_mismatch` or `wrong_password`, 429 `too_many_sign_ins`, each deleting nothing.
+/// diagrams and sessions deleted; 400 `invalid_json`, 409 `last_admin` or
+/// `last_owner` with the names of the `teams` (TM-01.9), 422 `confirmation_mismatch` or `wrong_password`, 429 `too_many_sign_ins`, each deleting nothing.
 pub async fn delete_account(
     State(account_service): State<AccountService>,
     State(session_cookies): State<SessionCookies>,

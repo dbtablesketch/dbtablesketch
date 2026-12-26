@@ -1,0 +1,155 @@
+// The team endpoints' client on a fake `fetch`: the invitation page's requests (TM-01.3) and those of
+// the team pages (TM-02.6).
+import { expect, test } from "vitest";
+
+import { TeamsClient } from "./teams-client.ts";
+
+const messages = { unreachable: "No answer.", unexpectedAnswer: "Not understood." };
+const token = "a-token-of-a-link";
+
+type SentRequest = { path: string; method: string; body: unknown };
+
+function clientAnswering(answer: () => Response) {
+  const sent: SentRequest[] = [];
+  const fetchFunction = (async (path: RequestInfo | URL, init?: RequestInit) => {
+    sent.push({
+      path: String(path),
+      method: init?.method ?? "GET",
+      body: init?.body === undefined ? undefined : (JSON.parse(String(init.body)) as unknown),
+    });
+    return answer();
+  }) as typeof fetch;
+  return { client: new TeamsClient(messages, fetchFunction), sent };
+}
+
+const openedAnswer = {
+  team_name: "Online shop",
+  inviter_name: "Ada Admin",
+  role: "admin",
+  email: "bea@example.com",
+  can_create_account: true,
+};
+
+test("TM-01.3 reading an invitation sends the token in the body only", async () => {
+  const { client, sent } = clientAnswering(() => Response.json(openedAnswer));
+  expect(await client.readInvitation(token)).toEqual({
+    teamName: "Online shop",
+    inviterName: "Ada Admin",
+    role: "admin",
+    email: "bea@example.com",
+    canCreateAccount: true,
+  });
+  expect(sent).toEqual([{ path: "/api/invitations/read", method: "POST", body: { token } }]);
+});
+
+test("TM-01.5 an answer that does not say accounts can be made reads as closed", async () => {
+  const { client } = clientAnswering(() =>
+    Response.json({ ...openedAnswer, can_create_account: undefined }),
+  );
+  expect((await client.readInvitation(token)).canCreateAccount).toBe(false);
+});
+
+test("TM-01.3 an answer without an invitation is not understood", async () => {
+  for (const answer of [{}, { ...openedAnswer, role: "owner" }]) {
+    const { client } = clientAnswering(() => Response.json(answer));
+    await expect(client.readInvitation(token)).rejects.toThrow("Not understood.");
+  }
+});
+
+test("TM-01.5 making the account sends no email, and joining sends the token in the body", async () => {
+  const user = { id: "bea", name: "Bea", email: "bea@example.com", role: "member" };
+  const signUp = clientAnswering(() => Response.json({ user }, { status: 201 }));
+  const details = { token, name: "Bea", password: "battery staple ".repeat(2) };
+  expect(await signUp.client.signUpWithInvitation(details)).toEqual(user);
+  expect(signUp.sent).toEqual([
+    { path: "/api/invitations/sign-up", method: "POST", body: details },
+  ]);
+
+  const team = { id: "shop-team", name: "Online shop", role: "member" };
+  const accept = clientAnswering(() => Response.json(team));
+  expect(await accept.client.acceptInvitation(token)).toEqual(team);
+  expect(accept.sent).toEqual([
+    { path: "/api/invitations/accept", method: "POST", body: { token } },
+  ]);
+});
+
+test("TM-02.6 members and invitations are read below the team, in the app's own names", async () => {
+  const members = clientAnswering(() =>
+    Response.json([{ user_id: "bea", name: "Bea", email: "bea@example.com", role: "member" }]),
+  );
+  expect(await members.client.listMembers("shop/team")).toEqual([
+    { userId: "bea", name: "Bea", email: "bea@example.com", role: "member" },
+  ]);
+  expect(members.sent).toEqual([
+    { path: "/api/teams/shop%2Fteam/members", method: "GET", body: undefined },
+  ]);
+
+  const invitations = clientAnswering(() =>
+    Response.json([
+      {
+        id: "invitation",
+        email: "dan@example.com",
+        role: "admin",
+        inviter_name: "Ada",
+        expires_at: "2027-01-03T10:00:00Z",
+      },
+    ]),
+  );
+  expect(await invitations.client.listInvitations("shop")).toEqual([
+    {
+      id: "invitation",
+      email: "dan@example.com",
+      role: "admin",
+      inviterName: "Ada",
+      expiresAt: "2027-01-03T10:00:00Z",
+    },
+  ]);
+});
+
+test("TM-02.6 each change of a team is one request below it", async () => {
+  const { client, sent } = clientAnswering(() =>
+    Response.json({
+      user_id: "bea",
+      name: "Bea",
+      email: "bea@example.com",
+      role: "admin",
+      expires_at: "2027-01-03T10:00:00Z",
+      link: "https://example.com/invite#token",
+    }),
+  );
+  await client.createTeam("Shop");
+  await client.renameTeam("shop", "Store");
+  expect((await client.changeRole("shop", "bea", "admin")).userId).toBe("bea");
+  await client.removeMember("shop", "bea");
+  await client.leaveTeam("shop");
+  expect(await client.invite("shop", "bea@example.com", "admin")).toEqual({
+    email: "bea@example.com",
+    role: "admin",
+    expiresAt: "2027-01-03T10:00:00Z",
+    link: "https://example.com/invite#token",
+  });
+  await client.revokeInvitation("shop", "invitation");
+  await client.deleteTeam("shop", "Store");
+  expect(sent).toEqual([
+    { path: "/api/teams", method: "POST", body: { name: "Shop" } },
+    { path: "/api/teams/shop", method: "PATCH", body: { name: "Store" } },
+    { path: "/api/teams/shop/members/bea", method: "PATCH", body: { role: "admin" } },
+    { path: "/api/teams/shop/members/bea", method: "DELETE", body: undefined },
+    { path: "/api/teams/shop/members/me", method: "DELETE", body: undefined },
+    {
+      path: "/api/teams/shop/invitations",
+      method: "POST",
+      body: { email: "bea@example.com", role: "admin" },
+    },
+    { path: "/api/teams/shop/invitations/invitation", method: "DELETE", body: undefined },
+    { path: "/api/teams/shop", method: "DELETE", body: { confirmation: "Store" } },
+  ]);
+});
+
+test("TM-01.8 the team's diagrams are counted from its list, and another answer is not understood", async () => {
+  const { client, sent } = clientAnswering(() => Response.json([{}, {}, {}]));
+  expect(await client.countTeamDiagrams("shop")).toBe(3);
+  expect(sent[0]?.path).toBe("/api/diagrams?team_id=shop");
+  const broken = clientAnswering(() => Response.json({}));
+  await expect(broken.client.countTeamDiagrams("shop")).rejects.toThrow("Not understood.");
+});

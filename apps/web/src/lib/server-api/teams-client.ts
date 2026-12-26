@@ -1,0 +1,222 @@
+// The server's team endpoints for the server build's pages: teams with their members and pending
+// invitations (TM-01, TM-02), and the invitation page's (TM-01.3 to TM-01.6), whose token goes in a
+// body only, never in an address. Every failure is an `AuthRequestError` (server-api-request.ts).
+import type { AuthUser } from "#lib/server-api/auth-client.ts";
+import {
+  AuthRequestError,
+  ServerApiRequester,
+  unexpectedAnswerCode,
+  type AuthClientMessages,
+} from "#lib/server-api/server-api-request.ts";
+
+export type TeamRole = "member" | "admin" | "owner";
+
+/** A team as the API shows it, with the role of the person asking. */
+export type Team = { id: string; name: string; role: TeamRole };
+
+/** A person in a team, as its members see each other. */
+export type TeamMember = { userId: string; name: string; email: string; role: TeamRole };
+
+/** The roles an invitation can give (TM-01.2). */
+export type InvitedRole = "member" | "admin";
+
+/** An invitation nobody has accepted yet, as the team's admins see it. */
+export type PendingInvitation = {
+  id: string;
+  email: string;
+  role: InvitedRole;
+  inviterName: string;
+  /** RFC 3339 text. */
+  expiresAt: string;
+};
+
+/** An invitation just made. No other answer ever holds its link (TM-01.2). */
+export type MadeInvitation = { email: string; role: InvitedRole; expiresAt: string; link: string };
+
+/** What an invitation is about, as whoever has its link sees it (TM-01.3). */
+export type OpenedInvitation = {
+  teamName: string;
+  inviterName: string;
+  role: InvitedRole;
+  /** The invited email. */
+  email: string;
+  /** Whether the invited person may make an account on this server (TM-01.5). */
+  canCreateAccount: boolean;
+};
+
+/** The form's values when the invited person makes an account; its email is the invited one. */
+export type InvitedSignUpDetails = { token: string; name: string; password: string };
+
+/** The team endpoints, on a `fetch` that tests can replace. */
+export class TeamsClient {
+  readonly #requester: ServerApiRequester;
+  readonly #messages: AuthClientMessages;
+
+  constructor(messages: AuthClientMessages, fetchFunction?: typeof fetch) {
+    this.#messages = messages;
+    this.#requester = new ServerApiRequester(messages, fetchFunction);
+  }
+
+  /** `GET /api/teams`: the person's teams by name. */
+  async listTeams(): Promise<Team[]> {
+    return this.#list<Team>("/api/teams");
+  }
+
+  /** `POST /api/teams`: the new team, whose owner is the person (TM-01.1). */
+  async createTeam(name: string): Promise<Team> {
+    return this.#requester.send<Team>("POST", "/api/teams", { name });
+  }
+
+  /** `GET /api/teams/{team_id}`: 404 `not_found` for whoever is not in it. */
+  async readTeam(teamId: string): Promise<Team> {
+    return this.#requester.send<Team>("GET", teamPath(teamId));
+  }
+
+  /** `PATCH /api/teams/{team_id}`: the team under its new name. */
+  async renameTeam(teamId: string, name: string): Promise<Team> {
+    return this.#requester.send<Team>("PATCH", teamPath(teamId), { name });
+  }
+
+  /** `DELETE /api/teams/{team_id}` with its name typed out (TM-01.8). */
+  async deleteTeam(teamId: string, confirmation: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", teamPath(teamId), { confirmation });
+  }
+
+  /** How many diagrams the team has: an owner's list of them holds every one. */
+  async countTeamDiagrams(teamId: string): Promise<number> {
+    const diagrams = await this.#list<unknown>(
+      `/api/diagrams?team_id=${encodeURIComponent(teamId)}`,
+    );
+    return diagrams.length;
+  }
+
+  /** `GET /api/teams/{team_id}/members`: by name. */
+  async listMembers(teamId: string): Promise<TeamMember[]> {
+    const members = await this.#list<TeamMemberBody>(teamPath(teamId, "members"));
+    return members.map(teamMemberOf);
+  }
+
+  /** `PATCH /api/teams/{team_id}/members/{user_id}` (TM-02.3): 409 `last_owner`. */
+  async changeRole(teamId: string, userId: string, role: TeamRole): Promise<TeamMember> {
+    const path = teamPath(teamId, "members", userId);
+    return teamMemberOf(await this.#requester.send<TeamMemberBody>("PATCH", path, { role }));
+  }
+
+  /** `DELETE /api/teams/{team_id}/members/{user_id}` (TM-01.7). */
+  async removeMember(teamId: string, userId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", teamPath(teamId, "members", userId));
+  }
+
+  /** `DELETE /api/teams/{team_id}/members/me` (TM-01.7): 409 `last_owner`. */
+  async leaveTeam(teamId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", teamPath(teamId, "members", "me"));
+  }
+
+  /** `GET /api/teams/{team_id}/invitations`: the ones that still work, by email. */
+  async listInvitations(teamId: string): Promise<PendingInvitation[]> {
+    const invitations = await this.#list<PendingInvitationBody>(teamPath(teamId, "invitations"));
+    return invitations.map(({ id, email, role, inviter_name, expires_at }) => ({
+      id,
+      email,
+      role,
+      inviterName: inviter_name,
+      expiresAt: expires_at,
+    }));
+  }
+
+  /** `POST /api/teams/{team_id}/invitations` (TM-01.2): takes the place of one for this email. */
+  async invite(teamId: string, email: string, role: InvitedRole): Promise<MadeInvitation> {
+    const made = await this.#requester.send<{
+      email: string;
+      role: InvitedRole;
+      expires_at: string;
+      link: string;
+    }>("POST", teamPath(teamId, "invitations"), { email, role });
+    return { email: made.email, role: made.role, expiresAt: made.expires_at, link: made.link };
+  }
+
+  /** `DELETE /api/teams/{team_id}/invitations/{invitation_id}`: also when there is none. */
+  async revokeInvitation(teamId: string, invitationId: string): Promise<void> {
+    const path = teamPath(teamId, "invitations", invitationId);
+    await this.#requester.sendWithoutAnswer("DELETE", path);
+  }
+
+  /** `POST /api/invitations/read`: needs no session; 404 `invitation_not_found`. */
+  async readInvitation(token: string): Promise<OpenedInvitation> {
+    const answer = await this.#requester.send<Record<string, unknown>>(
+      "POST",
+      "/api/invitations/read",
+      { token },
+    );
+    const { team_name: teamName, inviter_name: inviterName, role, email } = answer;
+    if (
+      typeof teamName !== "string" ||
+      typeof inviterName !== "string" ||
+      typeof email !== "string" ||
+      (role !== "member" && role !== "admin")
+    ) {
+      throw this.#unexpectedAnswer();
+    }
+    return {
+      teamName,
+      inviterName,
+      role,
+      email,
+      canCreateAccount: answer.can_create_account === true,
+    };
+  }
+
+  /**
+   * `POST /api/invitations/sign-up`: makes the account with the invited email and signs it in (the
+   * server sets the cookie). The invitation still works afterwards.
+   */
+  async signUpWithInvitation(details: InvitedSignUpDetails): Promise<AuthUser> {
+    const answer = await this.#requester.send<{ user: AuthUser }>(
+      "POST",
+      "/api/invitations/sign-up",
+      { token: details.token, name: details.name, password: details.password },
+    );
+    return answer.user;
+  }
+
+  /** `POST /api/invitations/accept`: the signed-in person is in the team that is answered. */
+  async acceptInvitation(token: string): Promise<Team> {
+    return this.#requester.send<Team>("POST", "/api/invitations/accept", { token });
+  }
+
+  /** An answer that has to be a list. */
+  async #list<Entry>(path: string): Promise<Entry[]> {
+    const answer = await this.#requester.send<unknown>("GET", path);
+    if (!Array.isArray(answer)) {
+      throw this.#unexpectedAnswer();
+    }
+    return answer as Entry[];
+  }
+
+  #unexpectedAnswer(): AuthRequestError {
+    return new AuthRequestError({
+      code: unexpectedAnswerCode,
+      message: this.#messages.unexpectedAnswer,
+      status: 200,
+    });
+  }
+}
+
+type TeamMemberBody = { user_id: string; name: string; email: string; role: TeamRole };
+
+type PendingInvitationBody = {
+  id: string;
+  email: string;
+  role: InvitedRole;
+  inviter_name: string;
+  expires_at: string;
+};
+
+function teamMemberOf({ user_id, name, email, role }: TeamMemberBody): TeamMember {
+  return { userId: user_id, name, email, role };
+}
+
+/** The address of a team, or of something below it. */
+function teamPath(teamId: string, ...partsBelow: string[]): string {
+  return ["/api/teams", ...[teamId, ...partsBelow].map(encodeURIComponent)].join("/");
+}

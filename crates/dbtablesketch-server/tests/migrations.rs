@@ -213,7 +213,7 @@ async fn sv_07_3_a_database_from_before_versions_gets_their_table_and_keeps_its_
     let diagram = database
         .database
         .diagrams
-        .find("user", "diagram")
+        .find("diagram")
         .await
         .expect("the diagram is read")
         .expect("the diagram is kept");
@@ -222,10 +222,10 @@ async fn sv_07_3_a_database_from_before_versions_gets_their_table_and_keeps_its_
     let versions = database
         .database
         .versions
-        .list("user", "diagram")
+        .list("diagram")
         .await
         .expect("the versions are read");
-    assert_eq!(versions, Some(Vec::new()));
+    assert_eq!(versions, Vec::new());
 }
 
 // AC: SV-07.3
