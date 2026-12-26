@@ -136,7 +136,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - **Tests that have not run yet**: the fixed test of part 7, and all of part 8: `the_invitation_page_opens_signed_out_and_asks_not_to_be_listed` in `guards.rs`, the Vitest files `teams-client.test.ts`, `invitation-token.test.ts` and `invitation-state.svelte.test.ts`, `tests/server/team-invitation.spec.ts` (7 tests, one compares the page's pixels with the preview's) and `tests/e2e/invitation-preview.spec.ts` (8 tests). Part 9 reads these check runs first.
 - **CodeQL**: no assertion message holds a user id or a path with one, or it reports cleartext logging. Name the case instead.
 - Half tested: TM-05.4 for a diagram moved into the team (`places-and-folders`); the dialogs of TM-01.8 and TM-01.9 (part 9). Not criteria of this task, but half there: TM-04.2 (no guests) and TM-04.6 (no two admins at once).
-- Checked by the adviser on 2026-12-27: part 7, from its commit; all 62 checks passed on part 6, `server e2e` among them; none of the tests of part 7 had run yet.
+- Checked by the adviser on 2026-12-27: part 8, from its commits; the one failing test of part 7 is fixed there; none of the tests of part 8 had run yet.
 - Left: parts 9 and 10.
 - A body that breaks its rule is refused before the level is asked on `PUT` of a diagram (422, also for a document whose `id` is not the path's), on tagging a version and on the visibility, also for an unknown id, so a test of refusals needs valid bodies. `AppError::Forbidden` takes its message. `diagram_levels.rs` has a server with a team and groups to copy from.
 - Row A5 has no line yet: a route that also depends on the team role needs a row of its own. `GET /api/diagrams/{diagram_id}/access` (TM-04.3) is not in this task.

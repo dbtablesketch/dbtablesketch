@@ -13,6 +13,13 @@ A team is run from one page that shows each role what it may do.
 ## Known facts
 
 - `routes/settings/+layout.svelte` has the navigation and the signed-in user; the update section is the newest pattern for a section.
+- **`docker image` failed on `539e8866`**, which part 8 did not see yet: the image has 17,709,353 bytes gzip, over `compressedBytes` of 17,670,000, so `docker passed` fails too. First check that nothing went in that the server does not need (a dependency, debug symbols, the design preview in the image); then raise the budget in a commit of its own by the rule its `$comment` names, with the numbers in Handoff and a decision (owner, 2026-12-24: a size budget may rise when the feature needs it).
+- From part 8: the browser tests of the invitation page and `settings-pages.spec.ts` had not run yet, nor had `rust (ubuntu-latest)`. Read them first; look at the `server e2e` run again right before your push and let it finish first if it is still running.
+- A last owner who wants to leave gets the reason and what to do (make somebody else an owner, or delete the team), not only a refusal.
+- The dialog of deleting an account (TM-01.9) names the teams that go with it and those that hold it up; Handoff says which answer is still missing for it. Keep the server's part of it small.
+- The invitation's link is shown once: closing the dialog must not lose it by a stray click, and Copy says that it worked.
+- `CHANGELOG.md` gets its line about teams when part 10 is done, written there.
+- Begin with the check runs of the branch's newest commit (the handover after `67e405bc`; its push cancels the run of the one before).
 
 ## Code
 
