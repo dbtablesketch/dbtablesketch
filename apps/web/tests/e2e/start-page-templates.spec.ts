@@ -62,8 +62,9 @@ test.describe("templates on the start page", () => {
       await expect(card).toHaveAccessibleDescription(
         new RegExp(`^[A-Z].+\\. ${database} · ${tableCount} tables$`),
       );
-      await expect(card.locator("[data-drawn-table]")).toHaveCount(tableCount);
-      await expect(card.locator("[data-drawn-table]").first()).toBeVisible();
+      const drawnTables = page.locator("[data-template]").nth(index).locator("[data-drawn-table]");
+      await expect(drawnTables).toHaveCount(tableCount);
+      await expect(drawnTables.first()).toBeVisible();
     }
   });
 
@@ -208,7 +209,7 @@ test.describe("templates on the start page", () => {
 
     await templateCard(page, "Blog").click();
     await expect(templateCard(page, "Blog")).toHaveAttribute("aria-busy", "true");
-    await expect(templateCard(page, "Blog")).toContainText("Creating...");
+    await expect(page.locator('[data-template="blog"]')).toContainText("Creating...");
     await expect(page.getByRole("status")).toHaveText("Creating Blog...");
     await templateCard(page, "Blog").click();
     await templateCard(page, "School").click();

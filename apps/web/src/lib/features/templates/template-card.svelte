@@ -1,7 +1,8 @@
 <script lang="ts">
   // A template on the start page (TP-01.1): a drawing of its tables, its name, a line on it, the
-  // database and the number of tables. It is a button, not a link, since it makes a diagram; it is
-  // never disabled while one is made, so the keyboard's focus stays on it.
+  // database and the number of tables. The name is the button, which covers the whole card, so its
+  // text is all of its accessible name. It is no link, since it makes a diagram, and it is never
+  // disabled while one is made, so the keyboard's focus stays on it.
   import { tableHeaderHeight } from "#lib/features/canvas-ui/table-geometry.ts";
   import { messages } from "#lib/i18n/en.ts";
 
@@ -22,14 +23,9 @@
   const tables = $derived(drawing.tables.map(readDrawnBox));
 </script>
 
-<button
-  type="button"
-  aria-labelledby="template-{template.id}-name"
-  aria-describedby="template-{template.id}-summary template-{template.id}-facts"
-  aria-busy={isCreating}
+<div
   data-template={template.id}
-  class="group flex size-full cursor-pointer overflow-hidden rounded-lg border bg-card text-left shadow-sm transition hover:border-blueprint/60 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:flex-col"
-  onclick={onChoose}
+  class="group relative flex size-full overflow-hidden rounded-lg border bg-card text-left shadow-sm transition hover:border-blueprint/60 hover:shadow-md has-focus-visible:ring-3 has-focus-visible:ring-ring/50 sm:flex-col"
 >
   <span
     class="blueprint-grid flex w-28 shrink-0 items-center border-r bg-canvas p-2 sm:w-full sm:border-r-0 sm:border-b sm:p-3"
@@ -74,9 +70,15 @@
     </svg>
   </span>
   <span class="flex min-w-0 flex-1 flex-col p-3">
-    <span id="template-{template.id}-name" class="text-sm font-medium group-hover:text-blueprint">
+    <button
+      type="button"
+      aria-describedby="template-{template.id}-summary template-{template.id}-facts"
+      aria-busy={isCreating}
+      class="cursor-pointer text-left text-sm font-medium group-hover:text-blueprint after:absolute after:inset-0 focus-visible:outline-none"
+      onclick={onChoose}
+    >
       {template.name}
-    </span>
+    </button>
     <span id="template-{template.id}-summary" class="mt-1 text-xs text-muted-foreground">
       {template.summary}
     </span>
@@ -91,4 +93,4 @@
       {/if}
     </span>
   </span>
-</button>
+</div>

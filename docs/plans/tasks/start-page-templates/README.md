@@ -98,6 +98,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
   a stable build has none of the design preview looked for Online shop, a template
   now. It looks for the list of samples and their comments instead
   (`scripts/design-preview-flag.ts`, run on the four real builds).
+- Fixed from the checks of `d4ee2f6b`: axe found the templates' cards named by less
+  than their text, so the name alone is the button now and covers the card; the five
+  files had autosave off (`autosave_seconds: null`), which on a server never saves,
+  and have 20 now, as a new diagram; the preview's Blog test opens it by its address.
 - `dashboard-many-diagrams.spec.ts` scrolls to the list's end, not the page's, since
   the templates come after the list.
 - New tests: `tests/server/dashboard-templates.spec.ts` (TP-01.1, TP-01.3, TP-01.7,

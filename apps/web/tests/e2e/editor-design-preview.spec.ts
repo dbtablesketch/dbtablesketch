@@ -1298,11 +1298,10 @@ test.describe("editor design preview", () => {
     await expect(usersColumns).toHaveCount(0);
   });
 
-  test("the MySQL blog sample opens from the start page in the same editor, on MySQL", async ({
+  test("the MySQL blog sample opens at its address in the same editor, on MySQL", async ({
     page,
   }) => {
-    await page.goto(`${basePath}/`);
-    await page.getByRole("link", { name: /Blog/ }).click();
+    await page.goto(`${basePath}/d/blog`);
     await expect(page.getByTestId("editor-title")).toHaveText("Blog");
     await expect(page.locator("[data-table-node]")).toHaveCount(14);
     await expect(page.getByRole("button", { name: /^Dialect: / })).toHaveText("MySQL");

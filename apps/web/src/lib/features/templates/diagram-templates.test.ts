@@ -96,6 +96,10 @@ describe.each(diagramTemplates)("the template $id", (template) => {
     expect(read.ok && writeDiagramFile(read.diagram)).toBe(text);
   });
 
+  test("TP-01.2 autosave is on in it, as in any new diagram (DM-03.4)", async () => {
+    expect((await readTemplate(template)).settings.autosave_seconds).toBe(20);
+  });
+
   test("TP-01.5 it passes the file format's reader and opens in the core, and Issues has no error", async () => {
     await expect(readTemplate(template)).resolves.toMatchObject({ format: "dbtablesketch" });
     expect((await issuesOfTemplate(template)).errors).toEqual([]);

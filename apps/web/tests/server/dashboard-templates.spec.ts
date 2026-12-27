@@ -199,6 +199,8 @@ test.describe("with Reopen last diagram on, as it is by default", () => {
     await cardGrid(page).getByRole("link").click();
     await waitForCanvas(page);
     await renameDiagram(page, "Company blog");
+    // Autosave waits 20 seconds, longer than the test does.
+    await page.keyboard.press("ControlOrMeta+s");
     await expect.poll(() => storedNames(page)).toEqual(["Company blog"]);
     await page.goto("/");
     await expect(page).toHaveURL(diagramAddress);
