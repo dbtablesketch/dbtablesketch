@@ -1,0 +1,15 @@
+# Measures the text of a live diagram, for the plan's Handoff. Taken out again.
+name: Live code timing
+on:
+  push:
+    branches: [feat/live-code]
+permissions:
+  contents: read
+jobs:
+  timing:
+    name: live code timing
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - run: cargo run --release --locked -p dbtablesketch-core --example live_code_speed
