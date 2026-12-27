@@ -1,7 +1,7 @@
 <script lang="ts">
   // The dashboard's places in the design preview (DM-06.1, DM-06.3): the app's own switcher and the
   // dialogs that ask where to save, on sample teams, and the cards of Shared with me with Leave
-  // (TM-06.4). Nothing is asked of a server or kept.
+  // (TM-06.4), or the folders of a place (DM-02). Nothing is asked of a server or kept.
   import CopyIcon from "@lucide/svelte/icons/copy";
   import PlusIcon from "@lucide/svelte/icons/plus";
 
@@ -15,24 +15,30 @@
   import { messages } from "#lib/i18n/en.ts";
   import {
     personalPlace,
+    placeKey,
     placeOfTeam,
     sharedPlace,
     type AccountPlace,
     type AccountPlaceChoices,
   } from "#lib/storage/account-place.ts";
 
+  import PreviewFolders from "./preview-folders.svelte";
+  import { previewFolderViews, type PreviewFolderView } from "./preview-folders.ts";
   import PreviewSharedCards from "./preview-shared-cards.svelte";
   import { previewTeams } from "./preview-team.ts";
 
-  let { viewName }: { viewName: "personal" | "team" | "no-teams" | "shared" } = $props();
+  type Props = { viewName: "personal" | "team" | "no-teams" | "shared" | PreviewFolderView };
+
+  let { viewName }: Props = $props();
 
   // The page is made anew for each state (its route's key).
   // svelte-ignore state_referenced_locally
   const openedView = viewName;
   const hasTeams = openedView !== "no-teams";
+  const folderView = previewFolderViews.find((folderView) => folderView === openedView);
 
   let place = $state.raw<AccountPlace>(
-    openedView === "team"
+    openedView === "team" || openedView === "member-folders"
       ? placeOfTeam(previewTeams[0]?.id ?? null)
       : openedView === "shared"
         ? sharedPlace
@@ -84,6 +90,10 @@
   </div>
   {#if place.kind === "shared"}
     <PreviewSharedCards />
+  {:else if folderView !== undefined}
+    {#key placeKey(place)}
+      <PreviewFolders {folderView} {place} />
+    {/key}
   {/if}
 </main>
 

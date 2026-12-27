@@ -33,6 +33,7 @@ const sourceDiagram: DashboardDiagram = {
   isFavorite: true,
   visibility: "public",
   access: "admin",
+  folderId: null,
   revision: 3,
 };
 
@@ -143,6 +144,7 @@ describe("makeDashboardCopy", () => {
       isFavorite: false,
       visibility: "private",
       access: "admin",
+      folderId: null,
       revision: 1,
     });
   });
