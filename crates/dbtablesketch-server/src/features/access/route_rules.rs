@@ -54,6 +54,7 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(Method::DELETE, "/favorite", RightsRow::Open),
     rule(Method::GET, "/thumbnail", RightsRow::Open),
     rule(Method::PUT, "/thumbnail", RightsRow::Change),
+    rule(Method::GET, "/live", RightsRow::Open),
     rule(Method::GET, "/versions", RightsRow::Open),
     rule(Method::POST, "/versions", RightsRow::Change),
     rule(Method::GET, "/versions/{version_id}", RightsRow::Open),

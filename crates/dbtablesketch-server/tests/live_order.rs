@@ -354,6 +354,28 @@ async fn rt_04_7_a_batch_whose_answer_was_lost_is_answered_as_the_first_time() {
 
 // AC: RT-04.7
 #[tokio::test]
+async fn rt_04_7_a_batch_that_another_server_took_is_answered_after_the_ones_before_it() {
+    let library = Library::start("taken-elsewhere").await;
+    let owner = library.owner_user_id.as_str();
+    let (process, other_process) = (library.process(), library.process());
+    let mut seat = process.join(owner, 1).await;
+    let sent = sent_batch("second", 1, rename_diagram("Sent twice"));
+    other_process
+        .confirm(owner, sent_batch("first", 1, add_table("reading_rooms")))
+        .await;
+    other_process.confirm(owner, sent.clone()).await;
+
+    let answer = process.send(owner, sent).await;
+
+    let Ok(BatchAnswer::AlreadyConfirmed(answer)) = answer else {
+        panic!("not known: {answer:?}");
+    };
+    assert_eq!(answer.revision, 3);
+    assert_eq!(revisions(&told_batches(&mut seat)), [2, 3]);
+}
+
+// AC: RT-04.7
+#[tokio::test]
 async fn rt_04_7_a_sender_who_goes_between_storing_and_answering_stops_nothing() {
     let library = Library::start("sender-gone").await;
     let owner = library.owner_user_id.as_str();

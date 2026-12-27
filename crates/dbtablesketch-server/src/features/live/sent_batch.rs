@@ -21,6 +21,9 @@ use crate::features::diagrams::service::list_fields_of;
 const TOO_MANY_CHANGES_MESSAGE: &str =
     "Too many changes came in at the same moment. Make the change again.";
 
+/// The message for a batch of typed code.
+const CODE_NOT_SUPPORTED_MESSAGE: &str = "This server does not take changes of the code yet.";
+
 /// A batch as its sender wrote it.
 #[derive(Clone, Debug)]
 pub struct SentBatch {
@@ -69,6 +72,15 @@ impl RefusedBatch {
             message: LEVEL_TOO_LOW_MESSAGE.to_owned(),
             details: None,
         }
+    }
+
+    /// The batch holds typed code, which the server cannot put into the diagram's text yet.
+    pub(super) fn code_not_supported(batch_id: &str) -> Self {
+        Self::of_failure(
+            batch_id,
+            CoreFailure::new(ErrorCode::Unsupported, CODE_NOT_SUPPORTED_MESSAGE),
+            None,
+        )
     }
 
     /// Another server stored a batch first, each time this one ran.

@@ -1118,7 +1118,15 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
   written (`serde_json`'s `float_roundtrip`), or copies would differ in the last
   digit of a place on the canvas
 
-Messages on the socket are JSON texts with a `type`.
+**The handshake** answers in this order: 401 without a session, 403
+`cross_origin` when `Origin` is missing or not the instance's, 404 `not_found`
+without a level as for an unknown id, 426 `upgrade_required` to a request that is
+no WebSocket, else 101.
+
+Messages on the socket are JSON texts with a `type`. One that is not exactly as
+below (a field missing, unknown or of another kind, a `batch_id` that is no UUIDv7
+in lower case, both or neither of `operations` and `code_changes`) closes the
+connection with 1008.
 
 | From the editor | Fields |
 | --- | --- |
@@ -1185,8 +1193,10 @@ Messages on the socket are JSON texts with a `type`.
   view by now
 - **A batch whose `base_revision` cannot be compared** (the batches after it are
   gone, or the diagram never had it) is answered with `reload_needed` and changes
-  nothing. Everybody gets `reload_needed` when the diagram changed in a way that no
-  batch tells; no batch follows it until the editor joins again
+  nothing, and so is every batch of an editor that has not joined, or not since it
+  was told to load the diagram again. Everybody gets `reload_needed` when the
+  diagram changed in a way that no batch tells; no batch follows it until the
+  editor joins again
 - **Two servers**: a batch that another server came before runs again on the
   newer document, five times at most, then it is `refused` with `conflict` and can
   be made again. When storing fails the sender gets no answer and the connection
@@ -1198,9 +1208,15 @@ Messages on the socket are JSON texts with a `type`.
   open never loads `dbml.wasm` for it
 - **Refused** codes: those of the core, `forbidden` (the level), `code_conflict`
   and `diagram_too_large`
-- **Close codes**: 1001 the server stops, 1009 too large, 4401 no session,
-  4404 no diagram or no access to it, 4408 too slow to receive. After 1001,
-  4408 and a lost network the editor connects again
+- **The order of what an editor is told**: `joined`, the missing batches, then
+  everything else as it happens. An answer to its own batch comes after all that
+  happened before it, so the change that is the reason for a `refused` is there
+- **Session and level** are asked again every 30 seconds, and the level with each
+  `join` and `batch`. An open connection does not renew the session
+- **Close codes**: 1001 the server stops, 1008 a message that cannot be read, 1009
+  too large, 1011 the server failed, 4401 no session, 4404 no diagram or no access
+  to it, 4408 too slow to receive. After 1001, 1011, 4408 and a lost network the
+  editor connects again
 - The server sends a ping every 20 seconds and drops a connection that has not
   answered two
 - `operations` are the operations of `apply`, except that a list position past

@@ -5,6 +5,7 @@
 pub mod email_server;
 pub mod fake_smtp_server;
 pub mod invitation_steps;
+pub mod live_client;
 mod running_server;
 pub mod sharing_server;
 pub mod team_server;

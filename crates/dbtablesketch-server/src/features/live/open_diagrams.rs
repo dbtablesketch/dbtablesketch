@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use tokio::sync::watch;
+
 use super::live_diagram::LiveDiagram;
 
 /// The open diagrams of this server by their ids. The lock of the list is held only to look up, never
@@ -10,6 +12,8 @@ use super::live_diagram::LiveDiagram;
 #[derive(Default)]
 pub struct OpenDiagrams {
     diagrams: Mutex<HashMap<String, Arc<LiveDiagram>>>,
+    /// Changes with each round of the upkeep, for the connections.
+    rounds: watch::Sender<()>,
 }
 
 impl OpenDiagrams {
@@ -32,6 +36,17 @@ impl OpenDiagrams {
     pub(super) fn close_unused(&self) {
         self.diagrams()
             .retain(|_, diagram| Arc::strong_count(diagram) > 1 || diagram.is_needed());
+    }
+
+    /// Changes with each round of the upkeep. The connections look at the clock then and do what is
+    /// due, so none has a timer of its own.
+    pub(super) fn rounds(&self) -> watch::Receiver<()> {
+        self.rounds.subscribe()
+    }
+
+    /// Tells the connections that a round of the upkeep begins.
+    pub(super) fn begin_round(&self) {
+        self.rounds.send_replace(());
     }
 
     /// How many diagrams are open.

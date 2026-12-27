@@ -20,11 +20,13 @@ path = "src/main.rs"
 [dependencies]
 argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "getrandom", "password-hash"] }
 async-trait = "=0.1.92"
-axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "original-uri", "query", "tokio"] }
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "original-uri", "query", "tokio", "ws"] }
 clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 # The core reads each stored document (decision D4 of the server-storage plan): without its `import`
 # feature, so the server carries no SQL parser. A path crate of this workspace, so not pinned.
 dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["live"] }
+# Splits a live connection, so that one who reads slowly is still heard; already here for axum.
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
 http-body-util = "=0.1.5"
 hyper = { version = "=1.12.0", default-features = false, features = ["client", "http1"] }
 hyper-rustls = { version = "=0.27.11", default-features = false, features = ["http1", "native-tokio", "ring", "tls12"] }
@@ -60,4 +62,6 @@ uuid = { version = "=1.29.3", default-features = false, features = ["std", "v7"]
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
 rcgen = { version = "=0.14.12", default-features = false, features = ["ring"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+# The editor's end of a live connection, in the version axum has.
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["handshake"] }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }

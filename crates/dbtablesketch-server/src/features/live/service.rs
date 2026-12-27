@@ -4,11 +4,12 @@
 use std::sync::Arc;
 
 use axum::extract::FromRef;
+use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveStorage};
 use super::open_diagrams::OpenDiagrams;
-use super::sent_batch::SentBatch;
+use super::sent_batch::{RefusedBatch, SentBatch};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::repository::AccessRepository;
@@ -45,9 +46,9 @@ impl LiveService {
         diagram_id: &str,
         revision: i64,
     ) -> Result<JoinAnswer, AppError> {
-        self.require_view(user_id, diagram_id).await?;
+        let level = self.require_view(user_id, diagram_id).await?;
         let diagram = self.open_diagrams.diagram(diagram_id);
-        diagram.join(&self.storage, revision).await
+        diagram.join(&self.storage, level, revision).await
     }
 
     /// Gives the batch its place in the diagram's order, stores it and then tells everybody. Without a
@@ -72,9 +73,30 @@ impl LiveService {
         .map_err(AppError::internal)?
     }
 
+    /// The answer to a batch of typed code, which the server cannot take yet: it changes nothing.
+    pub async fn refuse_code_changes(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+        batch_id: &str,
+    ) -> Result<RefusedBatch, AppError> {
+        let level = self.require_view(user_id, diagram_id).await?;
+        Ok(if level < AccessLevel::Edit {
+            RefusedBatch::level_too_low(batch_id)
+        } else {
+            RefusedBatch::code_not_supported(batch_id)
+        })
+    }
+
+    /// Changes with each round of [`LiveService::tend_open_diagrams`], for the connections.
+    pub(super) fn rounds(&self) -> watch::Receiver<()> {
+        self.open_diagrams.rounds()
+    }
+
     /// Does what is due now for every open diagram, all at the same time, and forgets those that
     /// nobody uses. What fails is logged and due again later.
     pub async fn tend_open_diagrams(&self) {
+        self.open_diagrams.begin_round();
         let mut tending = JoinSet::new();
         for diagram in self.open_diagrams.all() {
             let storage = self.storage.clone();

@@ -6,8 +6,8 @@
 mod common;
 
 use axum::body::Body;
-use axum::http::header::{CONTENT_TYPE, COOKIE};
-use axum::http::{Method, Request, StatusCode};
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::access::level::{AccessLevel, LEVEL_TOO_LOW_MESSAGE};
 use dbtablesketch_server::features::access::route_rules::{
     DIAGRAM_PATH, ROUTE_RULES, RightsRow, RouteRule,
@@ -15,7 +15,9 @@ use dbtablesketch_server::features::access::route_rules::{
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use serde_json::json;
 
-use common::sharing_server::{Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png};
+use common::sharing_server::{
+    Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
+};
 
 /// The person who sends the requests: signed in, and not the diagram's owner.
 const MEMBER_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000002";
@@ -77,6 +79,8 @@ fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
         ("GET", "" | "/thumbnail" | "/versions" | "/versions/{version_id}" | "/access") => {
             ExampleRequest::without_body(StatusCode::OK)
         }
+        // Past the level, and no WebSocket: `live_connection.rs` opens real ones (RT-04.1).
+        ("GET", "/live") => ExampleRequest::without_body(StatusCode::UPGRADE_REQUIRED),
         // A document with another id than the path's is refused before the level is asked.
         ("PUT", "") => ExampleRequest::with_body(
             "application/json",
@@ -279,10 +283,7 @@ impl RouteServer {
             .replace("{group_id}", "readers")
             .replace("{invitation_id}", "pending");
         assert!(!path.contains('{'), "fill in every id of {path}");
-        let mut request = Request::builder()
-            .method(rule.method.clone())
-            .uri(path)
-            .header(COOKIE, format!("dbtablesketch_session={session_token}"));
+        let mut request = own_page_request(&path, session_token).method(rule.method.clone());
         if let Some(content_type) = example.content_type {
             request = request.header(CONTENT_TYPE, content_type);
         }

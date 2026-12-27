@@ -218,6 +218,14 @@ impl SessionService {
         }))
     }
 
+    /// Whether the session with this token hash still works, for a live connection that outlives its
+    /// request (RT-04). It renews nothing: no answer could send the cookie again, and an open tab is
+    /// no use of the session.
+    pub async fn is_working(&self, token_hash: &str) -> Result<bool, AppError> {
+        let session = self.sessions.find_session(token_hash).await?;
+        Ok(session.is_some_and(|session| self.clock.now() < session.expires_at))
+    }
+
     /// Ends the session this token belongs to, if there is one (SV-04.9).
     pub async fn sign_out(&self, token: &str) -> Result<(), AppError> {
         self.sessions

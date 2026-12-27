@@ -58,7 +58,8 @@ pub enum LiveEvent {
 pub enum BatchAnswer {
     /// It is stored, and everybody who has joined was told, the sender too.
     Confirmed(Arc<StoredBatch>),
-    /// It was stored before. Only the sender is to be told, as the first time (RT-04.7).
+    /// It was stored before. Only the sender is to be told, as the first time (RT-04.7). Everybody
+    /// who has joined was told of it, also when another server took it.
     AlreadyConfirmed(Arc<StoredBatch>),
     /// It changed nothing. Only the sender is to be told.
     Refused(RefusedBatch),
@@ -79,6 +80,8 @@ pub enum JoinAnswer {
 /// A place among those who receive a diagram's batches. Dropping it leaves the diagram.
 #[derive(Debug)]
 pub struct LiveSeat {
+    /// The person's level when they joined.
+    pub access: AccessLevel,
     /// The diagram's revision when the person joined.
     pub revision: i64,
     /// The batches between the editor's revision and that one, in order.
@@ -170,6 +173,7 @@ impl LiveDiagram {
     pub(super) async fn join(
         &self,
         storage: &LiveStorage,
+        access: AccessLevel,
         revision: i64,
     ) -> Result<JoinAnswer, AppError> {
         let mut state = self.state.lock().await;
@@ -180,6 +184,7 @@ impl LiveDiagram {
         let (sender, events) = unbounded_channel();
         state.receivers.push(sender);
         Ok(JoinAnswer::Joined(LiveSeat {
+            access,
             revision: told_revision,
             missing_batches,
             events,
@@ -207,6 +212,8 @@ impl LiveDiagram {
             .find_batch(&self.diagram_id, &sent.batch_id)
             .await?;
         if let Some(known_batch) = known_batch {
+            self.tell_up_to(&mut state, storage, known_batch.revision)
+                .await?;
             return Ok(BatchAnswer::AlreadyConfirmed(Arc::new(known_batch)));
         }
         if level < AccessLevel::Edit {
@@ -273,6 +280,8 @@ impl LiveDiagram {
             }
             Ok(AppendOutcome::RevisionConflict { .. }) => Ok(None),
             Ok(AppendOutcome::AlreadyStored(known_batch)) => {
+                self.tell_up_to(state, storage, known_batch.revision)
+                    .await?;
                 Ok(Some(BatchAnswer::AlreadyConfirmed(Arc::new(*known_batch))))
             }
             // The level ended after the service asked for it.
@@ -384,6 +393,20 @@ impl LiveDiagram {
             ),
             BatchesAfter::Gone => None,
         })
+    }
+
+    /// Tells the changes of another server up to this revision now, when they were not told yet. So a
+    /// sender whose batch that server took gets the ones before it first.
+    async fn tell_up_to(
+        &self,
+        state: &mut DiagramState,
+        storage: &LiveStorage,
+        revision: i64,
+    ) -> Result<(), AppError> {
+        if state.told_revision.is_some_and(|told| told < revision) {
+            self.look_for_changes(state, storage).await?;
+        }
+        Ok(())
     }
 
     /// Reads the document from the database when it is not open, and tells what came after the last

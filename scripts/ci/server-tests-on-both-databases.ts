@@ -55,6 +55,7 @@ export const databaseTestFiles = [
   "guests",
   "instance_settings",
   "invitations",
+  "live_connection",
   "live_order",
   "migrations",
   "password_reset",

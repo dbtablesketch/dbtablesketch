@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::http::header::{CONTENT_TYPE, COOKIE, IF_NONE_MATCH, SET_COOKIE};
+use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, IF_NONE_MATCH, ORIGIN, SET_COOKIE};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
@@ -97,6 +97,16 @@ fn request_for(
         None => request.body(Body::empty()),
     }
     .expect("the request is valid")
+}
+
+/// A signed-in `GET` that names the server's own page as its origin, which the live connection asks
+/// for (RT-04.1).
+pub fn own_page_request(path: &str, session_token: &str) -> axum::http::request::Builder {
+    Request::builder()
+        .uri(path)
+        .header(HOST, "localhost")
+        .header(ORIGIN, "http://localhost")
+        .header(COOKIE, format!("dbtablesketch_session={session_token}"))
 }
 
 /// Sends a request to a server with the given state, for the test servers that build their own.
