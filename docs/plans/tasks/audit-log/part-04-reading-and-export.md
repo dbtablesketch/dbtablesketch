@@ -18,6 +18,9 @@ The right people read the log, for as long as the admin wants, and can take it a
 - `features/update_check/daily_check.rs` is a task with a beat of an hour on the port `Timer`, which tests move by hand; `lib.rs` starts and aborts it.
 - A setting is one entry in `INSTANCE_SETTINGS`; the field errors come from its `check`.
 - SQLite's readers are a pool of their own beside the one writer: an open read transaction holds back the write-ahead log's clean-up.
+- `live-server` part 5 runs `cargo` in its own worktree at the same time: look with `pgrep -x cargo` first. In its migration 0014 the document of a diagram moves out of `diagrams` into `diagram_documents`: read nothing of `diagrams` here but its id, name and team.
+- The filter by person looks at two columns (who did it, whom it was about) and some events name a person only in `details.user_id`: decide which of them count, record it, and measure that filter with 100,000 events too.
+- Begin with the check runs of `8389ccfb`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
