@@ -27,7 +27,11 @@ pub const INVITATION_ID: &str = "pending";
 /// one here.
 pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
     match (rule.method.as_str(), rule.path) {
-        ("GET", "" | "/members" | "/groups" | "/invitations") => (None, StatusCode::OK),
+        (
+            "GET",
+            "" | "/members" | "/groups" | "/invitations" | "/audit" | "/audit/people"
+            | "/audit/export",
+        ) => (None, StatusCode::OK),
         ("PATCH", "") => (
             Some(json!({ "name": "Renamed" }).to_string()),
             StatusCode::OK,

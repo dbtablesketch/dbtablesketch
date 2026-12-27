@@ -5,6 +5,7 @@
 pub mod account_requests;
 pub mod audit_log;
 pub mod audited_requests;
+pub mod clock_advancing_timer;
 pub mod diagram_requests;
 pub mod email_server;
 pub mod fake_smtp_server;
@@ -39,6 +40,9 @@ use dbtablesketch_server::features::accounts::repository::{
 };
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
+use dbtablesketch_server::features::audit::export::ExportFormat;
+use dbtablesketch_server::features::audit::filter::AuditFilter;
+use dbtablesketch_server::features::audit::repository::{AuditLog, AuditRepository, RecordedEvent};
 use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::auth::cookie::SESSION_COOKIE_NAME;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
@@ -441,6 +445,52 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
+    }
+}
+
+/// An audit log without events, for the router tests over fakes.
+pub struct NoAuditRepository;
+
+#[async_trait]
+impl AuditRepository for NoAuditRepository {
+    async fn read_events(
+        &self,
+        _log: AuditLog<'_>,
+        _filter: &AuditFilter,
+        _count: u32,
+        _now: OffsetDateTime,
+    ) -> Result<Vec<RecordedEvent>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn list_people(&self, _log: AuditLog<'_>) -> Result<Vec<(String, String)>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn record_instance_export(
+        &self,
+        _format: ExportFormat,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn record_team_export(
+        &self,
+        role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _format: ExportFormat,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        role_check.judge(None).map(|_| ())
+    }
+
+    async fn delete_events_before(
+        &self,
+        _moment: OffsetDateTime,
+        _count: u32,
+    ) -> Result<u64, AppError> {
+        Ok(0)
     }
 }
 
@@ -1070,6 +1120,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         sharing: Arc::new(NoSharingRepository),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
+        audit: Arc::new(NoAuditRepository),
         instance_key: InstanceKey::of_this_process(),
         given_email_settings: Arc::new(GivenEmailSettings::default()),
         mail_sender: Arc::new(SmtpSender::default()),

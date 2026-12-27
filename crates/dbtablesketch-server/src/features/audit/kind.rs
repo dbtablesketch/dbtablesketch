@@ -24,6 +24,8 @@ pub enum AuditSubject {
     Diagram,
     /// A setting of the instance, by its key.
     Setting,
+    /// The instance itself.
+    Instance,
 }
 
 impl AuditSubject {
@@ -36,6 +38,7 @@ impl AuditSubject {
             Self::Invitation => "invitation",
             Self::Diagram => "diagram",
             Self::Setting => "setting",
+            Self::Instance => "instance",
         }
     }
 }
@@ -109,6 +112,10 @@ pub enum AuditKind {
     PasswordReset,
     /// An account got another email address.
     EmailChanged,
+    /// Somebody exported the log of a team.
+    TeamLogExported,
+    /// The instance admin exported the log of the instance.
+    InstanceLogExported,
 }
 
 /// What the log knows about a kind.
@@ -136,9 +143,48 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 }
 
 impl AuditKind {
+    /// Every kind, for reading one by its name.
+    pub const ALL: [Self; 35] = [
+        Self::TeamRenamed,
+        Self::TeamDeleted,
+        Self::MemberJoined,
+        Self::MemberRoleChanged,
+        Self::MemberRemoved,
+        Self::MemberLeft,
+        Self::GroupCreated,
+        Self::GroupChanged,
+        Self::GroupDeleted,
+        Self::GroupMemberAdded,
+        Self::GroupMemberRemoved,
+        Self::InvitationCreated,
+        Self::InvitationRevoked,
+        Self::DiagramAccessGiven,
+        Self::DiagramAccessChanged,
+        Self::DiagramAccessRemoved,
+        Self::DiagramGuestJoined,
+        Self::DiagramGuestLeft,
+        Self::DiagramInvitationCreated,
+        Self::DiagramInvitationRevoked,
+        Self::DiagramVisibilityChanged,
+        Self::DiagramShareLinkReplaced,
+        Self::DiagramVersionDeleted,
+        Self::DiagramDeleted,
+        Self::SettingChanged,
+        Self::AccountCreated,
+        Self::AccountDeleted,
+        Self::SignedIn,
+        Self::SignInFailed,
+        Self::SignedOutEverywhere,
+        Self::PasswordChanged,
+        Self::PasswordReset,
+        Self::EmailChanged,
+        Self::TeamLogExported,
+        Self::InstanceLogExported,
+    ];
+
     /// The one table of the kinds. A name is stored, so it never changes.
     const fn entry(self) -> AuditKindEntry {
-        use AuditSubject::{Diagram, Group, Invitation, Setting, Team, User};
+        use AuditSubject::{Diagram, Group, Instance, Invitation, Setting, Team, User};
         match self {
             Self::TeamRenamed => of_team("team_renamed", Team),
             Self::TeamDeleted => of_instance("team_deleted", Team),
@@ -173,12 +219,21 @@ impl AuditKind {
             Self::PasswordChanged => of_instance("password_changed", User),
             Self::PasswordReset => of_instance("password_reset", User),
             Self::EmailChanged => of_instance("email_changed", User),
+            Self::TeamLogExported => of_team("team_log_exported", Team),
+            Self::InstanceLogExported => of_instance("instance_log_exported", Instance),
         }
     }
 
     /// The kind as the database writes it.
     pub fn as_str(self) -> &'static str {
         self.entry().name
+    }
+
+    /// The kind with this name in this log, `None` for a name none of the log's kinds has.
+    pub fn parse(name: &str, scope: AuditScope) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|kind| kind.as_str() == name && kind.scope() == scope)
     }
 
     /// Whose log it is in.
@@ -194,3 +249,30 @@ impl AuditKind {
 
 /// What a request that changes nothing the log is about says in a table of routes.
 pub const WRITES_NO_EVENT: &[AuditKind] = &[];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_is_read_by_its_name_in_its_own_log_only() {
+        // In two pieces, so these lines are not among those it counts.
+        let entry_count = ["=> of_team", "=> of_instance"]
+            .map(|text| {
+                include_str!("kind.rs")
+                    .matches(&[text, "("].concat())
+                    .count()
+            })
+            .iter()
+            .sum::<usize>();
+        assert_eq!(AuditKind::ALL.len(), entry_count, "a kind is not in ALL");
+        for kind in AuditKind::ALL {
+            let other_scope = match kind.scope() {
+                AuditScope::Team => AuditScope::Instance,
+                AuditScope::Instance => AuditScope::Team,
+            };
+            assert_eq!(AuditKind::parse(kind.as_str(), kind.scope()), Some(kind));
+            assert_eq!(AuditKind::parse(kind.as_str(), other_scope), None);
+        }
+    }
+}

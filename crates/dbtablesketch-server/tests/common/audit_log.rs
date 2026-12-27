@@ -111,3 +111,54 @@ pub async fn hide_audit_events(database: &TestDatabase) {
 pub async fn clear_audit_events(database: &TestDatabase) {
     database.execute("DELETE FROM audit_events", &[]).await;
 }
+
+/// The id of event `number` of [`insert_events`].
+pub fn inserted_event_id(number: u32) -> String {
+    format!(
+        "0193b8a0-0000-7000-8000-{}",
+        100_000_000_000 + u64::from(number)
+    )
+}
+
+/// Stores events numbered from 1 that the person did to themselves, in the log of the team, or of the
+/// instance when `team_id` is empty. They are three days older than the server's clock, the higher
+/// number the newer, and each three share their time.
+pub async fn insert_events(
+    database: &TestDatabase,
+    team_id: &str,
+    kind: AuditKind,
+    user_id: &str,
+    count: u32,
+) {
+    database
+        .execute(
+            "WITH RECURSIVE numbers(number) AS (SELECT 1 UNION ALL SELECT number + 1 FROM numbers \
+             WHERE number < CAST(? AS INTEGER)) \
+             INSERT INTO audit_events (id, at, actor_user_id, kind, subject_type, subject_id, \
+             details, concerned_user_id, team_id, client_address) \
+             SELECT '0193b8a0-0000-7000-8000-' || CAST(100000000000 + number AS TEXT), \
+             '2026-12-10T09:30:00.' || CAST(100000 + number / 3 AS TEXT) || 'Z', \
+             ?, ?, 'user', ?, '{}', ?, NULLIF(?, ''), NULL FROM numbers",
+            &[
+                &count.to_string(),
+                user_id,
+                kind.as_str(),
+                user_id,
+                user_id,
+                team_id,
+            ],
+        )
+        .await;
+}
+
+/// The one event of this kind in the answer of a list.
+pub fn event_of_kind(page: &Value, kind: AuditKind) -> Value {
+    let events: Vec<&Value> = page["events"]
+        .as_array()
+        .expect("the page has events")
+        .iter()
+        .filter(|event| event["kind"] == kind.as_str())
+        .collect();
+    assert_eq!(events.len(), 1, "events of {}", kind.as_str());
+    events[0].clone()
+}

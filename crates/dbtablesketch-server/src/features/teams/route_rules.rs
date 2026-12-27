@@ -18,8 +18,8 @@ pub enum TeamRightsRow {
     See,
     /// B3: leave the team.
     Leave,
-    /// B5: rename the team, change or remove members who are no owners, and run its user groups and
-    /// invitations.
+    /// B5: rename the team, change or remove members who are no owners, run its user groups and
+    /// invitations, and read and export its audit log.
     Manage,
     /// B6: make or unmake an owner, remove one, and delete the team.
     ManageOwners,
@@ -150,6 +150,24 @@ pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
         TeamRightsRow::Manage,
         &[AuditKind::InvitationRevoked],
     ),
+    rule(
+        Method::GET,
+        "/audit",
+        TeamRightsRow::Manage,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/audit/people",
+        TeamRightsRow::Manage,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/audit/export",
+        TeamRightsRow::Manage,
+        &[AuditKind::TeamLogExported],
+    ),
 ];
 
 /// Builds the routes below one team, each only when the table has a line for it.
@@ -192,7 +210,7 @@ mod tests {
     #[test]
     fn sv_12_1_every_route_of_rows_b5_and_b6_that_changes_something_names_its_event() {
         for rule in TEAM_ROUTE_RULES {
-            let changes_something = rule.method != Method::GET;
+            let changes_something = rule.method != Method::GET || rule.path == "/audit/export";
             let is_logged = rule.row != TeamRightsRow::See;
             assert_eq!(
                 !rule.audit_kinds.is_empty(),

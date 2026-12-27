@@ -3,6 +3,7 @@
 //! never another `match` arm, and needs no migration.
 
 use std::borrow::Cow;
+use std::ops::RangeInclusive;
 
 use serde_json::{Map, Value};
 
@@ -30,6 +31,15 @@ pub const SNAPSHOT_EXPIRY_KEY: &str = "snapshot_expiry";
 
 /// How the server checks for a newer release (SV-08.1): `off`, `manual` or `daily`.
 pub const UPDATE_CHECK_KEY: &str = "update_check";
+
+/// How many days the audit log keeps an event (SV-12.6).
+pub const AUDIT_DAYS_KEY: &str = "audit_days";
+
+/// How long a new instance keeps an event.
+const DEFAULT_AUDIT_DAYS: u32 = 365;
+
+/// The fewest and the most days an admin may set (SV-12.6).
+const AUDIT_DAYS_RANGE: RangeInclusive<u32> = 30..=3650;
 
 /// The code a key that names no instance setting answers with (SV-05.3).
 pub const UNKNOWN_SETTING_CODE: &str = "unknown_setting";
@@ -84,6 +94,12 @@ pub const INSTANCE_SETTINGS: &[SettingDefinition] = &[
         key: UPDATE_CHECK_KEY,
         default_value: update_check_default,
         check: check_update_check,
+        shows_value_in_log: true,
+    },
+    SettingDefinition {
+        key: AUDIT_DAYS_KEY,
+        default_value: audit_days_default,
+        check: check_audit_days,
         shows_value_in_log: true,
     },
 ];
@@ -149,6 +165,8 @@ pub struct InstanceSettings {
     pub snapshot_expiry: bool,
     /// How the server checks for a newer release (SV-08).
     pub update_check: UpdateCheckMode,
+    /// How many days the audit log keeps an event (SV-12.6).
+    pub audit_days: u32,
 }
 
 impl InstanceSettings {
@@ -182,6 +200,10 @@ impl InstanceSettings {
                 .and_then(Value::as_str)
                 .and_then(UpdateCheckMode::from_name)
                 .unwrap_or(UpdateCheckMode::Off),
+            audit_days: values
+                .get(AUDIT_DAYS_KEY)
+                .and_then(audit_days_of)
+                .unwrap_or(DEFAULT_AUDIT_DAYS),
         }
     }
 }
@@ -317,6 +339,29 @@ fn check_update_check(value: &Value) -> Result<(), FieldError> {
     })
 }
 
+fn audit_days_default() -> Value {
+    Value::from(DEFAULT_AUDIT_DAYS)
+}
+
+fn check_audit_days(value: &Value) -> Result<(), FieldError> {
+    if audit_days_of(value).is_some() {
+        return Ok(());
+    }
+    Err(FieldError {
+        field: Cow::Borrowed(AUDIT_DAYS_KEY),
+        code: "audit_days_invalid",
+        message: "Give a whole number of days from 30 to 3650.",
+    })
+}
+
+/// The days a value gives, `None` when it is not a whole number from 30 to 3650.
+fn audit_days_of(value: &Value) -> Option<u32> {
+    value
+        .as_u64()
+        .and_then(|days| u32::try_from(days).ok())
+        .filter(|days| AUDIT_DAYS_RANGE.contains(days))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -335,6 +380,7 @@ mod tests {
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
                 "update_check": "off",
+                "audit_days": 365,
             })
         );
         assert_eq!(
@@ -346,6 +392,7 @@ mod tests {
                 playground_table_cap: None,
                 snapshot_expiry: false,
                 update_check: UpdateCheckMode::Off,
+                audit_days: 365,
             }
         );
     }
@@ -356,6 +403,7 @@ mod tests {
             ("sign_up_open".to_owned(), "true".to_owned()),
             ("update_check".to_owned(), "\"hourly\"".to_owned()),
             ("playground_table_cap".to_owned(), "0".to_owned()),
+            ("audit_days".to_owned(), "29".to_owned()),
             ("retired_setting".to_owned(), "1".to_owned()),
         ];
         let values = setting_values(&stored_rows);
@@ -368,6 +416,7 @@ mod tests {
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
                 "update_check": "off",
+                "audit_days": 365,
             })
         );
     }

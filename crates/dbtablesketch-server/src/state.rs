@@ -7,6 +7,7 @@ use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::after_answer::AfterAnswerTasks;
+use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::guards::RememberedSetupState;
 use crate::features::auth::password::PasswordHasher;
@@ -82,6 +83,8 @@ pub struct AppState {
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored (SV-05).
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
+    /// Where the audit log is read, and old events are deleted (SV-12).
+    pub audit: Arc<dyn AuditRepository>,
     /// The key the instance's secrets are encrypted with (`DBTABLESKETCH_SECRET_KEY` or `secret.key`,
     /// SV-11.3).
     pub instance_key: InstanceKey,
@@ -155,6 +158,7 @@ impl AppState {
             sharing: database.sharing,
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
+            audit: database.audit,
             instance_key: InstanceKey::of_this_process(),
             given_email_settings: Arc::new(GivenEmailSettings::default()),
             mail_sender: Arc::new(SmtpSender::default()),

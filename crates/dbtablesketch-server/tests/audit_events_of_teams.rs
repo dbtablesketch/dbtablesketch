@@ -101,6 +101,7 @@ fn expected_change(rule: &TeamRouteRule, team_id: &str, answer: &Answer) -> (Str
             INVITATION_ID.to_owned(),
             json!({ "role": { "old": "member", "new": null } }),
         ),
+        ("GET", "/audit/export") => (team_id.to_owned(), json!({ "format": "csv" })),
         _ => panic!("say what {} writes to the audit log", case_name(rule)),
     }
 }
@@ -128,10 +129,12 @@ async fn sv_12_1_each_change_of_a_team_writes_the_one_event_its_line_names() {
             .collect();
         assert_eq!(stored_events(database).await, expected_events, "{case}");
 
-        // Sent again it finds everything as it wants it, or nothing to change. Only an invitation is
-        // a new one each time.
+        // Sent again it finds everything as it wants it, or nothing to change. Only an invitation and
+        // an export are new ones each time.
         member_sends(&team_server, rule, team_id).await;
-        let is_new_each_time = rule.audit_kinds == [AuditKind::InvitationCreated];
+        let is_new_each_time = [[AuditKind::InvitationCreated], [AuditKind::TeamLogExported]]
+            .iter()
+            .any(|kinds| rule.audit_kinds == kinds);
         assert_eq!(
             stored_events(database).await.len(),
             expected_events.len() + usize::from(is_new_each_time),

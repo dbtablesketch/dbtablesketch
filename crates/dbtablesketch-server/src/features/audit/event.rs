@@ -6,7 +6,8 @@ use serde::Serialize;
 use serde_json::Value;
 use time::OffsetDateTime;
 
-use super::kind::{AuditKind, AuditScope};
+use super::export::ExportFormat;
+use super::kind::{AuditKind, AuditScope, AuditSubject};
 use crate::features::access::level::AccessLevel;
 use crate::features::sharing::repository::Visibility;
 use crate::features::teams::groups::user_group::UserGroup;
@@ -94,6 +95,15 @@ impl<'a> AuditEvent<'a> {
             details,
         }
     }
+
+    /// The person it is about beside whoever caused it, `None` when it is about nobody: the subject,
+    /// whose level on a diagram changed, or who tagged the version that was deleted.
+    pub fn concerned_user_id(&self) -> Option<&str> {
+        if self.kind.subject() == AuditSubject::User {
+            return Some(self.subject_id);
+        }
+        self.details.user_id.as_deref()
+    }
 }
 
 /// How somebody signed in, came to an account or got a new password.
@@ -160,6 +170,9 @@ pub struct AuditDetails {
     /// How an account was used, made or given a password.
     #[serde(skip_serializing_if = "Option::is_none")]
     way: Option<AccountWay>,
+    /// The kind of file the log was exported as.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    format: Option<ExportFormat>,
 }
 
 impl AuditDetails {
@@ -311,6 +324,14 @@ impl AuditDetails {
             ..Self::default()
         }
     }
+
+    /// The kind of file the log was exported as.
+    pub fn export_format(format: ExportFormat) -> Self {
+        Self {
+            format: Some(format),
+            ..Self::default()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -330,6 +351,32 @@ mod tests {
 
     fn json_of(details: AuditDetails) -> serde_json::Value {
         serde_json::to_value(details).expect("details are JSON")
+    }
+
+    // AC: SV-12.7
+    #[test]
+    fn sv_12_7_an_event_names_the_other_person_it_is_about() {
+        let removed = AuditEvent::of_team(
+            AuditKind::MemberRemoved,
+            "shop",
+            "mary",
+            AuditDetails::none(),
+        );
+        assert_eq!(removed.concerned_user_id(), Some("mary"));
+        let given = AuditEvent::of_team(
+            AuditKind::DiagramAccessGiven,
+            "shop",
+            "library",
+            AuditDetails::level_of_user("mary", None, Some(AccessLevel::View)),
+        );
+        assert_eq!(given.concerned_user_id(), Some("mary"));
+        let renamed = AuditEvent::of_team(
+            AuditKind::TeamRenamed,
+            "shop",
+            "shop",
+            AuditDetails::team_renamed("Shop", "Store"),
+        );
+        assert_eq!(renamed.concerned_user_id(), None);
     }
 
     // AC: SV-12.1
@@ -405,6 +452,10 @@ mod tests {
             (
                 AuditDetails::way(AccountWay::SignUp),
                 json!({ "way": "sign_up" }),
+            ),
+            (
+                AuditDetails::export_format(ExportFormat::Csv),
+                json!({ "format": "csv" }),
             ),
         ] {
             assert_eq!(json_of(details), expected);

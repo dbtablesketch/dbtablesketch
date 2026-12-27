@@ -86,6 +86,24 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
         InstanceRightsRow::Administer,
         WRITES_NO_EVENT,
     ),
+    rule(
+        Method::GET,
+        "/audit",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/audit/people",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/audit/export",
+        InstanceRightsRow::Administer,
+        &[AuditKind::InstanceLogExported],
+    ),
 ];
 
 /// Builds the routes below the instance, each only when the table has a line for it.
@@ -130,8 +148,8 @@ mod tests {
     #[test]
     fn sv_12_1_every_route_of_row_c2_that_changes_something_names_its_event() {
         for rule in INSTANCE_ROUTE_RULES {
-            let changes_something =
-                rule.method != Method::GET && !CHANGING_NOTHING.contains(&rule.path);
+            let changes_something = rule.path == "/audit/export"
+                || (rule.method != Method::GET && !CHANGING_NOTHING.contains(&rule.path));
             assert_eq!(
                 !rule.audit_kinds.is_empty(),
                 changes_something,

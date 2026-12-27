@@ -15,6 +15,7 @@ use crate::assets::{AppFile, INDEX_FILE, cache_control_for, content_type_for};
 use crate::error::AppError;
 use crate::features::access::grants::routes::grant_routes;
 use crate::features::accounts::account_routes;
+use crate::features::audit::routes::audit_routes;
 use crate::features::auth::auth_routes;
 use crate::features::auth::current_user::{CurrentUser, send_renewed_session_cookie};
 use crate::features::auth::guards::{
@@ -139,6 +140,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(invitation_routes())
         .merge(snapshot_routes(state.max_diagram_bytes))
         .merge(instance_routes())
+        .merge(audit_routes())
         .merge(email_routes())
         .merge(playground_routes())
         .merge(update_check_routes());

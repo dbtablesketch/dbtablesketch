@@ -20,7 +20,11 @@ const TEST_MAIL_PATH: &str = "/email/test";
 /// here.
 pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode) {
     match (rule.method.as_str(), rule.path) {
-        ("GET", "/public" | "/settings" | "/email" | "/update-check")
+        (
+            "GET",
+            "/public" | "/settings" | "/email" | "/update-check" | "/audit" | "/audit/people"
+            | "/audit/export",
+        )
         | ("POST", TEST_MAIL_PATH | "/update-check") => (None, StatusCode::OK),
         // One of the three has the value it has on a new instance.
         ("PUT", "/settings") => (

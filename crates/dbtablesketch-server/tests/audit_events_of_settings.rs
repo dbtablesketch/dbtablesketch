@@ -30,6 +30,21 @@ async fn admin_user_id(server: &EmailServer) -> String {
         .await
 }
 
+/// The path of the export below the instance's, the one request that writes an event and changes no
+/// setting.
+const EXPORT_PATH: &str = "/audit/export";
+
+/// The events the example request of a line writes.
+async fn expected_events(server: &EmailServer, rule: &InstanceRouteRule) -> Vec<StoredEvent> {
+    if rule.path == EXPORT_PATH {
+        let admin_user_id = admin_user_id(server).await;
+        let kind = AuditKind::InstanceLogExported;
+        let details = json!({ "format": "csv" });
+        return vec![event_by(&admin_user_id, kind, "", "instance", details)];
+    }
+    setting_events(server, &expected_changes(rule)).await
+}
+
 /// The events of settings the admin changed, given as key and details in the order of the keys.
 async fn setting_events(server: &EmailServer, changes: &[(&str, Value)]) -> Vec<StoredEvent> {
     let admin_user_id = admin_user_id(server).await;
@@ -91,9 +106,13 @@ async fn sv_12_1_each_setting_that_really_changes_writes_one_event() {
         let answer = send(&server, rule, admin_token).await;
         let (_, allowed_status) = example_request(rule);
         assert_eq!(answer.status, allowed_status, "{case}");
-        let expected_events = setting_events(&server, &expected_changes(rule)).await;
+        let expected_events = expected_events(&server, rule).await;
         assert_eq!(stored_events(database).await, expected_events, "{case}");
 
+        if rule.path == EXPORT_PATH {
+            // Each export is one of its own.
+            continue;
+        }
         let sent_again = send(&server, rule, admin_token).await;
         assert_eq!(sent_again.status, allowed_status, "{case}: sent again");
         assert_eq!(

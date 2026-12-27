@@ -310,6 +310,15 @@ async fn tm_06_3_no_answer_outside_the_two_tables_tells_a_guest_about_the_team()
             "/api/instance/update-check".to_owned(),
             StatusCode::FORBIDDEN,
         ),
+        ("/api/instance/audit".to_owned(), StatusCode::FORBIDDEN),
+        (
+            "/api/instance/audit/people".to_owned(),
+            StatusCode::FORBIDDEN,
+        ),
+        (
+            "/api/instance/audit/export".to_owned(),
+            StatusCode::FORBIDDEN,
+        ),
         (shared_path.clone(), StatusCode::OK),
         (format!("{shared_path}/image.png"), StatusCode::OK),
         (format!("{shared_path}/versions"), StatusCode::OK),
