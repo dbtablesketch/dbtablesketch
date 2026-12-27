@@ -94,6 +94,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. With email on, the three ways to invite send a mail and answer `email_status`; `send_email: false` and the limits make it `not_sent`. `cargo clippy --all-targets`, `cargo fmt --check`, the format check and lint pass locally.
 - Not run yet: every Rust test of this part, on both databases: `tests/invitation_mails.rs` (new), the unit tests in `mail_limits.rs` and `mail_text.rs`, and the changed `email_queue`, `invitations`, `diagram_invitations`, `instance_invitations`, `audit_events_of_*`, `audit_secrets`, `guards` and `*_route_*`. CI on the part's commit is open: part 2 reads its check runs first and fixes what failed. `bun run check` ended with 4 type errors in `apps/web/src/lib/core/`, all "Cannot find module" for the generated `wasm-modules/`, which this worktree has not built.
+- Checked by the adviser on Part 1 is checked from its Status, Handoff and commit; none of its tests had run when part 2 began.
 - Left: parts 2 to 5.
 - For part 2, the API:
   - `POST` to `/api/teams/{id}/invitations`, `/api/diagrams/{id}/invitations` and `/api/instance/invitations` takes `send_email` (true when missing) and answers `email_status`, `queued` or `not_sent`.

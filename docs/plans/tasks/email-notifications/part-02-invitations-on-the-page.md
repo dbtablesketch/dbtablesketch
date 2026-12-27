@@ -16,6 +16,8 @@ A person who invites knows whether a mail is on its way or whether they have to 
 - `email_on` is in `GET /api/instance/public`.
 - `apps/web/tests/server/fake-mail-server.ts` receives mails beside the server build; `settings-email.spec.ts` turns email on.
 - Each place has its design preview, with fixed data.
+- The code of part 1 is on `c9358284`; the commit after it only adds a line to part 4's file, and its run took the place of the one before.
+- Begin with the check runs of `65b541b4`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
