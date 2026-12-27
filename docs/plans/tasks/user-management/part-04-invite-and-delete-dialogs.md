@@ -17,6 +17,10 @@ Inviting and deleting are done on the page, and nobody loses a team by it.
 - `/invite` tells its two kinds apart by `kind` (`OpenedInvitation` in `teams-client.ts`, `invitation-page.svelte`, `invitation-state.svelte.ts`).
 - `delete-account-dialog.svelte` (`features/accounts/`) is the person's own deletion, with the email typed out.
 - The audit log's page has one sentence for each kind of event, and a test that compares its list with the server's.
+- The tests of part 2 (nothing of it has run on PostgreSQL) and of part 3 run for the first time on `516c5d9b`: let the server tests on PostgreSQL, `rust (ubuntu-latest)`, `server e2e` and the app shards run to their end before your first push.
+- `live-server` (#1154) will be on `develop` before this task ends, with migration 0014, `GET /api/diagrams/{diagram_id}/live` and `PUT` through `LiveService`. Merge `develop` in before `gh pr ready`, with a merge message and both sides kept in `state.rs`, `route_rules.rs` and the adapters.
+- All JavaScript has 966,228 of 970,000 bytes. When this part needs more, make it small first, then raise the budget by what is needed, with the numbers in Handoff.
+- Begin with the check runs of `516c5d9b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
