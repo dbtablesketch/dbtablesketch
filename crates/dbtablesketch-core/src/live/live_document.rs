@@ -455,7 +455,7 @@ impl LiveDocument {
         if !is_replace_alone(operations) {
             self.prepare_code(batch, make_id)?;
         }
-        let result = run_operations_once(
+        let result = run_batch(
             &mut self.diagram,
             operations,
             make_id,
@@ -556,9 +556,6 @@ impl LiveDocument {
         make_id: &mut dyn FnMut() -> Id,
     ) -> Result<TextEdit, CoreFailure> {
         let is_replace_alone = is_replace_alone(operations);
-        if !is_replace_alone && operations.iter().any(replaces_document) {
-            return Err(replaced_beside_others());
-        }
         #[cfg(feature = "dbml-import")]
         if let Some(code) = &mut self.code {
             return if is_replace_alone {
@@ -618,8 +615,8 @@ fn new_ids(before: &Diagram, after: &Diagram) -> Vec<Id> {
     ids
 }
 
-/// Runs a batch on the live document of an editor, as [`LiveDocument`] does on the server: what one of
-/// them did otherwise would leave the copies unequal. Its time and its text are for the caller to set.
+/// Runs a batch on the live document of an editor and on the server's: what one of them did otherwise
+/// would leave the copies unequal. Its time and its text are for the caller to set.
 /// Another document in place of one with a text, or with one, needs a batch of its own.
 pub(super) fn run_batch(
     document: &mut Diagram,

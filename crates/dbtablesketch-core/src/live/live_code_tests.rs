@@ -655,6 +655,29 @@ fn two_schemas_of_one_name_do_not_mix_their_tables() {
 }
 
 #[test]
+fn a_document_beside_other_operations_is_refused_also_when_only_the_one_before_has_a_text() {
+    let mut copies = Copies::new(diagram_with_text(SHOP));
+    let mut other = copies.server.diagram().clone();
+    other.dbml_text = None;
+    let before = copies.server.to_json();
+    let move_table = copies.move_table("items");
+    let operations = json!([
+        { "op": "document.replace", "json": write_document(&other) },
+        move_table[0],
+    ]);
+    let failure = copies.run(&operations).expect_err("it needs a batch alone");
+    let BatchFailure::Core(failure) = failure else {
+        panic!("{failure:?}");
+    };
+    assert_eq!(failure.code, ErrorCode::Unsupported);
+    assert_eq!(copies.server.to_json(), before);
+    // The text goes on following.
+    let rename = copies.rename("items", "parts");
+    copies.require(&rename);
+    copies.assert_text_is_the_diagram("after the refusal");
+}
+
+#[test]
 fn a_batch_that_fails_leaves_the_document_and_its_text_as_they_were() {
     let mut copies = Copies::new(diagram_with_text(SHOP));
     let before = copies.server.to_json();

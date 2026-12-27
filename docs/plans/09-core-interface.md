@@ -1114,7 +1114,9 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
     `not_applied`). It is not sent again before more is typed (`dbml.edit`), and
     neither is code that replaced the same text as somebody else's change
   - A refusal with `can_be_sent_again` is not told: the same `batch_id` is sent
-    with the code where it belongs now
+    with the code where it belongs now. That happens only when a batch came in or
+    an own batch before it went since the last try. Else the server would refuse
+    it for ever, so it is a refusal as any other, and the code stays
   - When the text is behind the diagram, the editor of whoever may change it sends
     a change of nothing (`settings.update` of no setting), with which the server
     writes the text again
@@ -1285,7 +1287,8 @@ connection with 1008.
   `details.object`: `{ id, kind, name, change }` with `change` `added`, `deleted` or
   `renamed`. Code that had errors before it was moved has neither. With
   `details.can_be_sent_again` only its place could not be told: the editor moves it
-  behind the batches it has got since and sends it again
+  behind the batches it has got since and sends it again, when there are any or an
+  own batch before it was refused
 - **The first code** of a diagram without a text is placed in the one that an editor
   shows for it: the comment with the syntax and the writer's text. So are the
   `code_changes` of its `batch`, and every copy writes that text itself, so all have
