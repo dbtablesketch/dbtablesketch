@@ -211,7 +211,7 @@ async fn sv_10_1_only_an_admin_sends_the_requests_of_the_accounts() {
         ),
     ];
     let contents_before = server.database.contents().await;
-    for (method, path, body) in requests {
+    for (position, (method, path, body)) in requests.into_iter().enumerate() {
         for (session_token, status, code) in [
             (
                 Some(server.member_token.as_str()),
@@ -223,8 +223,8 @@ async fn sv_10_1_only_an_admin_sends_the_requests_of_the_accounts() {
             let answer = server
                 .send(method.clone(), &path, body, session_token)
                 .await;
-            assert_eq!(answer.status, status, "{method} {path}");
-            assert_eq!(answer.error_code(), code, "{method} {path}");
+            assert_eq!(answer.status, status, "{method}, request {position}");
+            assert_eq!(answer.error_code(), code, "{method}, request {position}");
         }
     }
     assert!(server.database.contents().await == contents_before);

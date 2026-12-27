@@ -103,8 +103,8 @@ async fn sv_10_4_an_admin_makes_another_one_and_takes_it_back() {
         ("nobody", "admin", StatusCode::NOT_FOUND, "not_found"),
     ] {
         let answer = send_role(&server, user_id, role, &server.owner_token).await;
-        assert_eq!(answer.status, status, "{user_id} {role}");
-        assert_eq!(answer.error_code(), code, "{user_id} {role}");
+        assert_eq!(answer.status, status, "{role}");
+        assert_eq!(answer.error_code(), code, "{role}");
     }
     assert!(server.database.contents().await == contents_before);
 }
