@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 The live document (2026-12-27; CI on its last commit is still open)
-- [ ] Part 2 The editor's half
+- [x] Part 2 The editor's half (2026-12-27; every Rust test and CodeQL passed on `45688760`, CI on the handover commit is open)
 - [ ] Part 3 Stored batches
 - [ ] Part 4 One order for each diagram
 - [ ] Part 5 The connection
@@ -101,21 +101,29 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 2 is under way. On `bc6f5510` 250 of the 1,000 runs ended equal and three seeds (332, 638, 877) did not: the undo of an added object kept the place where it was added, not where it stood, so taking that undo back put it elsewhere. Fixed in `editing/revert.rs`; CI has to confirm it.
-- Done: part 1, in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules).
-  - `LiveDocument::new(diagram, revision)`, `run(LiveBatch { operations, created_ids, updated_at }, make_id)` gives `RunBatch { revision, created_ids, updated_at, written }`; `to_json`, `diagram`, `revision`. `operations` is the JSON list. A failure leaves the document as it was.
-  - An id in `created_ids` that the document has already is refused with `conflict`.
-  - `find_replaced(written, sender_id, base_revision, earlier)` and `find_reason(failure, sender_id, base_revision, earlier)` (`same_moment.rs`) take the `EarlierBatch`es in the order they ran. `ReplacedValue` serializes as `09-core-interface.md` says.
-- Measured (RT-01.9) with `cargo run --release -p dbtablesketch-core --example live_speed`, 2,000 tables of 10 columns, 5,859,256 bytes of JSON:
-  - Memory, counted by the allocator on the laptop: an open document 9,985,555 bytes, 1.70 times its JSON (limit 10); the highest use while one is read is the same. The first number from CI (0.01 times, from `VmRSS`) was wrong: the documents took memory the program had given back.
-  - Time in CI, median and slowest of 100 (limit 20 ms): move a table 1.6 and 3.2 ms, rename a column 0.05 and 0.13, add a column 1.7 and 2.4; read the document 27.8 and 29.4, write it 7.1 and 8.2. These are the core alone, without the database. The step is out of `ci.yml` again.
-- `core.wasm`: built on the laptop before `wasm-bindgen`, 1,714,737 bytes against 1,714,734. CI on `270998fd` said 470,712 bytes gzip against 470,658 before; the 3 bytes left come after that was made smaller, so look at the number of the new commit.
-- CI: on `270998fd` all 1,342 Rust tests passed on Ubuntu, those of `live/` among them. The checks of the last commit are still open; it changes how a position past the end is read (`OperationContext::settled_position`), the example and `ci.yml`.
-- For part 2: `run` does not touch `meta.app_version`, while a session writes its own app's version there with each change (`commit_code_change` in `session/mod.rs`). On a live document it must not, or the copies differ.
-- For parts 3 and 4: `WrittenFields` lives in memory only. After a document is opened again, the batches that are already in the stored document have none, so a batch with an older `base_revision` than that finds no `replaced` and no `details.user_id`. Part 3 decides whether that is stored.
-- A second primary key that meets a primary index somebody just added has no `user_id`: the failure names only the table.
-- Checked by the adviser on The adviser read part 1 in full (2026-12-27): a failed batch leaves the document as it was, ids cannot come twice, and the core without the feature behaves as before. RT-01.9 holds in the core: at most 3.2 ms of 20 and 1.70 of 10 times the JSON.
-- Left: parts 2 to 7.
-- Decisions: D1 to D9.
-- Files: `crates/dbtablesketch-core/src/live/`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs` (shared with `undo_speed.rs`), `docs/plans/09-core-interface.md` (Live editing).
+- Done: part 1, the server's half in the core, and part 2, the editor's half, both in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules).
+- The server's half, for parts 3 to 7:
+  - `LiveDocument::new(diagram, revision)`, `run(LiveBatch { operations, created_ids, updated_at }, make_id)` gives `RunBatch { revision, created_ids, updated_at, written }`; `to_json`, `diagram`, `revision`. `operations` is the JSON list. A failure leaves the document as it was. An id in `created_ids` that the document has already is `conflict`.
+  - `find_replaced(written, sender_id, base_revision, earlier)` and `find_reason(failure, sender_id, base_revision, earlier)` take the `EarlierBatch`es in the order they ran. A second primary key that meets a primary index somebody just added has no `user_id`: the failure names only the table.
+  - `Server` in `live/simulated_network.rs` (tests) is the smallest server that keeps the rules: known `batch_id`s answered again, `replaced`, reasons, the batches after a revision.
+  - For part 3, the adviser's answer: the written fields are stored with the batch (`written_fields` in `06-data-model.md`), in a serialized form of their own that an unknown later field does not break. `WrittenFields` has none yet.
+- The editor's half: `live.start`, `live.receive`, `live.stop`, `live.send`, `live.waiting` (`live_requests.rs`, `live_session.rs`, `editing/history/live_steps.rs`). What building settled is in `09-core-interface.md`, Live editing: `not_applied`, coming back, an empty `changed`, failures that need a reload.
+- For parts 4 and 5: an editor needs the batches without a gap. A batch it has already is ignored, one after a missing one fails. After a reconnect the missing batches go first, then new ones. The numbers in a batch have to pass on as they were written.
+- Tests: RT-01.1 is four tests of 250 runs (`simulation_tests.rs`, 34 to 38 s each on CI, beside each other); `LIVE_RUN_SEED=<seed>` runs one seed alone. RT-01.3 to RT-01.6 between two sessions are in `live_session_tests.rs`, not to be ticked before `live-editor` has their screens.
+- Found by the simulation and fixed: the undo of an added object kept the place where it was added, not where it stood, so taking that undo back, or a batch that failed after it, put the object elsewhere in its list (`editing/revert.rs`). It was there before this task.
+- Measured in CI on `bc6f5510` (`live_speed`), `live.receive` with 100 waiting batches, median and slowest of 100:
+
+  | Message | 500 tables | 2,000 tables |
+  |---|---|---|
+  | A batch of somebody else | 27.4 and 29.7 ms | 128.7 and 134.8 ms |
+  | A confirmation | 0.008 and 0.030 ms | 0.009 and 0.033 ms |
+
+  Without the issues, which are found later. The step is out of `ci.yml` again.
+- Measured for the server (RT-01.9), 2,000 tables: at most 3.2 ms a batch in part 1 (limit 20 ms), 1.8 ms on `bc6f5510`; an open document 1.70 times its JSON in memory (limit 10).
+- `core.wasm`: 470,679 bytes gzip against 470,658 before the task (budget 472,000). The live code is not in it (470,640 without the fix); the 21 bytes come with the fix of `revert.rs`, which static mode needs too.
+- CI: on `45688760` all 1,367 Rust tests passed on Ubuntu, CodeQL too, and nothing had failed; only `acceptance` was still queued. On `f6b26f9b` nothing had failed when the first push cancelled its Windows and end-to-end jobs.
+- For `live-editor`: turn on `live` in the WebAssembly build, add the three requests to `REQUEST_TYPES` and the TypeScript protocol (D12). `Core::apply_batch_of` is then used by tests only.
+- Left: parts 3 to 7.
+- Decisions: D1 to D14.
+- Files: `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
 - Open questions: none.
