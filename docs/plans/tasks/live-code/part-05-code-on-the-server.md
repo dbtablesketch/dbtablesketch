@@ -19,6 +19,9 @@ A self-hosted server takes typed code over the connection, and a large text slow
 - `tests/live_order.rs` has the test with two `AppState`s, `examples/live_batch_speed.rs` the time of a batch through the service.
 - A diagram's memory limit of RT-01.9 (10 times its JSON) counts the reader too.
 - `tests/common/live_client.rs`: `LiveServer` and `LiveClient`.
+- `rust (windows-latest)` has not finished on any commit since part 4b's code (`45b5f0ca` was cancelled by the next push): read it on the commit below before your first push.
+- `develop` has moved on: `private-embeds` (#1188) is merged and reads the same documents (`features/embeds/`, `document_sql.rs`), and `email-notifications` (#1195) takes migration 0016. Merge `develop` in with your first push, and look at the next free migration number again right before the pull request is ready; the task that merges second takes the next one.
+- The adviser reads the code of part 4b while you work and sends what it finds into this tab.
 
 ## Code
 

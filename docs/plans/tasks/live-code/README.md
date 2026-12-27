@@ -140,6 +140,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - An undo of typed code clones and compares the whole document on the server besides: not measured.
 - Local checks: `cargo clippy` for the workspace and for the core without features, with `dbml-import` and with `live,dbml-import`; `cargo fmt --check`; Prettier and ESLint. The type check of `apps/web` stops here because the WebAssembly modules are not built in this worktree; no TypeScript changed.
 - CI on `45b5f0ca`: every check passed but `rust (windows-latest)`, which was still running when this was written. All 1,692 Rust tests ran on Ubuntu, in 240 s (289 s in part 4), all four simulation tests in 40 s each, every seed compared both ways. No test is left that has not run there.
+- Checked by the adviser on Part 4b is checked from its Status, Handoff, commits and times; its code was not read yet when part 5 began.
 - Left: part 5.
 - For part 5:
   - `messages.rs` has to read `own_waiting`, `created_objects` and `reverts` beside `code_changes` (and no `created_ids` there); `EarlierCode` needs the stored `code_changes` and `batch_id` of each batch after the `base_revision`. The `batch` message and the stored batch need `is_code_written_again`.
