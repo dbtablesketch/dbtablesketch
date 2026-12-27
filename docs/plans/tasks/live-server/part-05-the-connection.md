@@ -18,6 +18,9 @@ Whoever may open a diagram can connect to it and gets every change after the one
 - `features/auth/guards.rs` finds a cross-origin request (`is_cross_origin`) for writes only, and lets a missing `Origin` through; here a missing one is refused.
 - A route below a diagram needs its line in `ROUTE_RULES`, its example request in `tests/diagram_route_levels.rs` and its line in `tests/guards.rs`. The guest test of `people-and-guests` takes its routes from the table too.
 - The session's `last seen` and expiry are read by `CurrentUser`; a socket outlives them.
+- No test of parts 3 and 4 has run to an end on SQLite or Windows yet, since each push cancelled the run before. Let the `rust` jobs of the commit you start from finish before your first push, and write in the meantime.
+- `audit-log` part 3 runs `cargo` in its own worktree at the same time: look with `pgrep -x cargo` first.
+- Begin with the check runs of `2fbe9b30`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
