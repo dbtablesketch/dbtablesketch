@@ -19,6 +19,7 @@ People hear what others did for them, and stop it whenever they like.
 - `refuse_cross_origin_requests` (`features/auth/guards.rs`) refuses writes from another origin; a mail service sends the one-click `POST` with neither cookie nor `Origin`.
 - `infrastructure/instance_key.rs` has the instance key, which encrypts the SMTP password.
 - `diagram_levels_sql!` gives the levels of a person on a diagram.
+- From part 1: a mail that waits for another try when its invitation is sent again, revoked or accepted still goes out, with a link that answers 404. Once a mail can be made at its turn, let an invitation's mail be dropped then when its token is no longer the invitation's, with a test.
 
 ## Code
 
