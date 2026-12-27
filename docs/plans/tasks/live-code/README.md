@@ -103,8 +103,13 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D20 (2026-12-27, part 3): when the text is behind its diagram, the editor of whoever may change the diagram sends a change of nothing as soon as the code is opened, not only with the first code (as D14 has it). Reason: code typed in the old text would meet a text in which nearly every line is another.
 - D21 (2026-12-28, part 4): code refused with `can_be_sent_again` is sent again only when a batch came in or an own batch before it went since the last try; else it is refused code as any other, which stays with its person. Reason: nothing else can change the server's answer, and both would go round for ever (found by the adviser).
 - D22 (2026-12-28, part 4): each person takes 7 steps in a run of the simulation with code, not 10 as in RT-01.1's, and only one run in ten starts from the text with every kind of object. Reason: with 10 the four tests took 92 s each and the Rust tests 164 s longer than before; with 7 it is 48 s each and 70 s longer.
+- D23 (2026-12-28, part 4b): the short way makes no reader of its own. The concerned blocks as they are after the edits, with a short block of names for each table and enum they name, are a small text, which `ReadText` reads and `differing_ids` compares as a whole one. Reason: one mapping, one matching and one comparison for both ways, so they cannot drift apart.
+- D24 (2026-12-28, part 4b): the short way is behind the features `live` and `dbml-import` together, so `dbml.wasm` does not have it. Reason: its budget is its size plus 5%, and static mode has no limit of 20 ms.
+- D25 (2026-12-28, part 4b): in the core's tests `CodeReader` reads the whole text too after each change that went the short way, and fails when the answer or anything it keeps differs. Reason: so every test that lets a text follow compares both ways, all 1,000 runs of the simulation among them.
 
 ## Handoff
+
+- Part 4b is under way: the short way is written (`dbml/edits/follow_blocks.rs`), its tests and its times come from CI. `.github/workflows/live-code-timing.yml` is there for the measurement only and goes again.
 
 - Done: parts 1 to 4.
   - `live/code_simulation_tests.rs` (new): four tests of 250 runs, seeds 0 to 999, three people who type, draw beside open code or draw with it closed. It drives the `Simulation` of `simulation_tests.rs`, whose parts are `pub(super)` now. After each batch the server's text is read beside its diagram; at the end all copies, every screen and a copy without a reader are equal. A diagram without a text keeps none in the runs where nobody types (a fifth of them).

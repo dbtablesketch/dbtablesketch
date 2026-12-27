@@ -819,6 +819,7 @@ fn first_batch() -> NewBatch {
                 operations: &operations,
                 created_ids: &[],
                 updated_at: "2026-12-27T10:00:00.000Z",
+                code_changes: None,
             },
             &mut || "made".to_owned(),
         )
