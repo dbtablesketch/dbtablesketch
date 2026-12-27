@@ -70,10 +70,26 @@ mod tests {
             let is_operation = capability
                 .strip_prefix("op:")
                 .is_some_and(|name| OPERATION_TYPES.contains(&name));
+            #[cfg(feature = "live")]
+            let is_live = crate::live::live_request_types().any(|name| name == capability);
+            #[cfg(not(feature = "live"))]
+            let is_live = false;
             assert!(
-                is_format || is_operation || REQUEST_TYPES.contains(&capability.as_str()),
+                is_format
+                    || is_operation
+                    || is_live
+                    || REQUEST_TYPES.contains(&capability.as_str()),
                 "{capability} is not a request, an operation or a format"
             );
+        }
+    }
+
+    #[test]
+    fn a_core_with_live_editing_alone_reports_its_requests() {
+        let capabilities = core_capabilities();
+        let is_reported = |name: &str| capabilities.iter().any(|capability| capability == name);
+        for name in ["live.start", "live.receive", "live.stop"] {
+            assert_eq!(is_reported(name), cfg!(feature = "live"), "{name}");
         }
     }
 

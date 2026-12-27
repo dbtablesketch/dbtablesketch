@@ -285,8 +285,11 @@ impl<'batch> From<&'batch StoredBatch> for ConfirmedBatch<'batch> {
 
 #[cfg(test)]
 mod tests {
+    use dbtablesketch_core::live::WrittenFields;
+    use dbtablesketch_core::protocol::ErrorCode;
     use serde_json::{Value, json};
 
+    use super::super::sent_batch::RefusalCode;
     use super::*;
 
     const BATCH_ID: &str = "0193b8a0-0000-7000-8000-0000000000b1";
@@ -303,6 +306,70 @@ mod tests {
             message.as_object_mut().expect("an object").remove(field);
         }
         message.to_string()
+    }
+
+    /// The examples that the app's types are compared with (`packages/core-protocol/src/live.test.ts`).
+    #[test]
+    fn the_shared_examples_are_what_is_read_and_written() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/core-protocol/fixtures/live-messages.json"
+        );
+        let text = std::fs::read_to_string(path).expect("the examples can be read");
+        let examples: Value = serde_json::from_str(&text).expect("the examples are JSON");
+
+        let from_editor = examples["from_editor"].as_array().expect("a list");
+        for example in from_editor {
+            let read = EditorMessage::read(&example.to_string());
+            assert!(read.is_ok(), "{example}");
+        }
+
+        let batches = examples["from_server"].as_array().expect("a list");
+        let batches = batches.iter().filter(|example| example["type"] == "batch");
+        let batches = batches.map(|example| StoredBatch {
+            revision: example["revision"].as_i64().expect("a revision"),
+            batch_id: example["batch_id"].as_str().expect("an id").to_owned(),
+            user_id: example["user_id"].as_str().map(str::to_owned),
+            content: serde_json::from_str(&example.to_string()).expect("a batch"),
+            written: WrittenFields::default(),
+        });
+        let batches: Vec<StoredBatch> = batches.collect();
+        let details = json!({ "user_id": "0193b8a0-0000-7000-8000-0000000000d2" });
+        let refusals = [
+            RefusedBatch {
+                batch_id: "0193b8a0-0000-7000-8000-0000000000b3".to_owned(),
+                code: RefusalCode::Server("code_conflict"),
+                message: "Somebody else changed this text".to_owned(),
+                details: details.as_object().cloned(),
+            },
+            RefusedBatch {
+                batch_id: "0193b8a0-0000-7000-8000-0000000000b4".to_owned(),
+                code: RefusalCode::Core(ErrorCode::NotFound),
+                message: "The table is gone".to_owned(),
+                details: None,
+            },
+        ];
+        let from_server = [
+            ServerMessage::Joined {
+                revision: 4,
+                access: AccessLevel::Edit,
+                connection_id: "0193b8a0-0000-7000-8000-0000000000c1",
+                people: [],
+            },
+            ServerMessage::RELOAD_NEEDED,
+            ServerMessage::ReloadNeeded {
+                app_version: Some("0.3.1"),
+            },
+            ServerMessage::Batch((&batches[0]).into()),
+            ServerMessage::Batch((&batches[1]).into()),
+            ServerMessage::Refused(&refusals[0]),
+            ServerMessage::Refused(&refusals[1]),
+            ServerMessage::Access {
+                access: AccessLevel::View,
+            },
+        ];
+        let written = serde_json::to_value(from_server).expect("the messages are written");
+        assert_eq!(written, examples["from_server"]);
     }
 
     #[test]

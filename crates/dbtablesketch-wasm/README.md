@@ -1,11 +1,13 @@
 # dbtablesketch-wasm
 
 The DBTableSketch core as WebAssembly for the app's worker (CR-04,
-decisions D10 and D11). One crate, built four times:
+decisions D10 and D11). One crate, built five times:
 
 - `core`: without a feature. The document and every request,
   the import sessions included; the app loads it at startup and its worker
   talks only to it. Exports `WasmCore`.
+- `live-core`: `core` with the `live` feature (live editing, D26). The app
+  built for a server has it in place of `core`, the static app does not have it.
 - `import`: with the `import` feature, which carries the import parsers
   (`sqlparser` and the importers). It runs in its own import worker, so a parse that never
   returns can be stopped by ending that worker, and is fetched later, when
@@ -108,7 +110,7 @@ macOS on Apple silicon and unpacks it only when its sha256 equals the one
 committed in `scripts/ci/wasm-bindgen-version.ts`. `build-wasm.ts` refuses a
 CLI of another version, builds each module with
 `cargo build -p dbtablesketch-wasm --profile wasm-release --target wasm32-unknown-unknown --locked`
-(`--features import` for `import`, `dbml-import` for `dbml`, `export` for
+(`--features live` for `live-core`, `import` for `import`, `dbml-import` for `dbml`, `export` for
 `export`), with cargo's folder of downloaded crates left out of the paths in
 panic messages (`--remap-path-prefix`), runs `wasm-bindgen --target web` on it
 and prints each module's size, gzip at level 9. No `wasm-opt`: the spike
@@ -117,7 +119,7 @@ modules larger.
 
 The files go to `target/wasm-modules/` (`--out <folder>` for another):
 `core/core_bg.wasm` with its glue `core/core.js` and types `core/core.d.ts`,
-and `import`, `dbml` and `export` the same way in folders of their own.
+and `live-core`, `import`, `dbml` and `export` the same way in folders of their own.
 
 CI runs the same steps in the Ubuntu `rust` job.
 
@@ -141,7 +143,7 @@ The app runs the Rust core: `startCoreWorker` starts `wasm-core-worker.ts`
 (the TypeScript core stays in tests only, as the reference, and a CI check
 reads the build's source maps to prove it is not in the app,
 `scripts/ci/typescript-core-not-in-build.ts`). The page loads `core.wasm`
-by `new URL(..., import.meta.url)` (which Vite turns into
+by `new URL(..., import.meta.url)` in `built-core.ts` (which Vite turns into
 `core_bg.<hash>.wasm` under `_app/immutable/assets/`), compiles it once with
 `WebAssembly.compileStreaming` when the app prefetches its code after start
 or when the first core worker starts, keeps the `WebAssembly.Module` and
@@ -149,7 +151,9 @@ posts it to every core worker (`{ kind: "core-module" }`, a message outside
 the protocol, `core-module-loading.ts`), which instantiates it through the
 glue's init. So neither worker fetches a `.wasm` file: both start from the
 scripts the app keeps as Blob URLs for offline starts
-(`core-worker-script.ts`, PG-10.2) once it has them.
+(`core-worker-script.ts`, PG-10.2) once it has them. In the build for a server
+`vite.config.ts` puts `built-live-core.ts` in the place of `built-core.ts`, so
+the page starts `live-core-worker.ts` with `live-core.wasm`.
 
 `stats` answers `wasm_memory_bytes: 0` from the core itself, which cannot
 read its memory; the worker's adapter (`wasm-core.ts`) fills it with

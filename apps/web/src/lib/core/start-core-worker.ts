@@ -1,5 +1,5 @@
 // Starts the core, the Rust core from WebAssembly (CR-04), in its own Web Worker
-// (wasm-core-worker.ts) and returns a CoreClient talking to it. The core worker comes with an
+// (built-core.ts: wasm-core-worker.ts, or live-core-worker.ts on a server) and returns a CoreClient talking to it. The core worker comes with an
 // import worker of its own (import-worker.ts, D16 of the rust-core-wasm plan), which runs
 // `import.wasm`, `dbml.wasm` and `export.wasm`: the page starts both and connects them with a MessagePort.
 //
@@ -14,6 +14,7 @@
 // the `new URL` forms start them, which Vite bundles with their dependencies (and Vitest runs
 // from source). When a module crashes or a parse or export runs past the time limit, the page
 // replaces the import worker (import-worker-restarts.ts, CR-04.7, CR-04.8).
+import { coreModule, startBuiltCoreWorker } from "./built-core";
 import { CoreClient } from "./core-client";
 import { serveCoreModule } from "./core-module-loading";
 import { keptWorkerScriptUrl } from "./core-worker-script";
@@ -22,16 +23,12 @@ import {
   compileModule,
   compiledModuleLoader,
   isSaveDataOn,
+  type CompiledModuleLoader,
 } from "./import-module-loading";
 import { keepImportWorker } from "./import-worker-restarts";
 import { workerTransport, type WorkerTransport } from "./worker-transport";
 
 import { messages } from "#lib/i18n/en.ts";
-
-/** `core.wasm`, loaded once per page for every core worker. */
-const coreModule = compiledModuleLoader(() =>
-  compileModule(new URL("./wasm-modules/core/core_bg.wasm", import.meta.url)),
-);
 
 /** `import.wasm`, loaded once per page for every import worker. */
 const importModule = compiledModuleLoader(() =>
@@ -108,11 +105,13 @@ export function startCoreWorker(onFailure?: (problem: string) => void): CoreClie
 /**
  * Starts the WebAssembly core worker and its import worker, connected by a MessagePort, with each
  * module served to its worker; the import worker is replaced when it crashes or runs too long.
- * Closing the transport stops both.
+ * Closing the transport stops both. Tests give the worker and the module of another core; the app has only one.
  */
-export function startWasmCoreWorkers(): WorkerTransport {
-  const coreWorker = startCoreWorkerScript();
-  serveCoreModule(coreWorker, coreModule);
+export function startWasmCoreWorkers(
+  coreWorker: Worker = startCoreWorkerScript(),
+  module: CompiledModuleLoader = coreModule,
+): WorkerTransport {
+  serveCoreModule(coreWorker, module);
   const importWorkerKeeper = keepImportWorker({
     startImportWorker: startImportWorkerScript,
     importModules: { import: importModule, dbml: dbmlModule, export: exportModule },
@@ -128,17 +127,14 @@ export function startWasmCoreWorkers(): WorkerTransport {
   };
 }
 
-// Vite reads the `new URL` forms' options as written, so they stay inline in each.
 function startCoreWorkerScript(): Worker {
   const keptScriptUrl = keptWorkerScriptUrl("core");
   return keptScriptUrl
     ? new Worker(keptScriptUrl, { type: "module", name: "dbtablesketch-core" })
-    : new Worker(new URL("./wasm-core-worker.ts", import.meta.url), {
-        type: "module",
-        name: "dbtablesketch-core",
-      });
+    : startBuiltCoreWorker();
 }
 
+// Vite reads the `new URL` form's options as written, so they stay inline.
 function startImportWorkerScript(): Worker {
   const keptScriptUrl = keptWorkerScriptUrl("import");
   return keptScriptUrl

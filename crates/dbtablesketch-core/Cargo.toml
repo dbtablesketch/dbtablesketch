@@ -27,8 +27,8 @@ import-parsers = []
 # still lists every format and checks its request; without this feature such an export waits for
 # the one written outside the core (`export/outside_export.rs`).
 file-exports = []
-# Live editing (D26, `src/live/`): the server has it. The WebAssembly modules are built without it until
-# the live editor uses it, so `core.wasm` stays as small as it is. Every copy has to read the very
+# Live editing (D26, `src/live/`): the server has it, and `live-core.wasm`, which the app of a server
+# runs. The other WebAssembly modules are built without it, so `core.wasm` stays small. Every copy has to read the very
 # number that another one wrote, which `serde_json` does with `float_roundtrip` only.
 live = ["serde_json/float_roundtrip"]
 # The TypeScript protocol types in `packages/core-protocol/src/generated/` (CR-03.13, D3 of the

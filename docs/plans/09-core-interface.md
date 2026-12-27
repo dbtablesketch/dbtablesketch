@@ -1336,8 +1336,13 @@ connection with 1008.
   then 1001. Batches behind that one are not taken and get no answer
 - `operations` are the operations of `apply`, except that a list position past
   the end is the end
-- The TypeScript core answers `unsupported`, and the static build has neither
-  the adapter nor the requests in its first load
+- The TypeScript core answers `unsupported`, `core.wasm` knows no such request,
+  and the static build has neither the adapter nor the requests in its first load.
+  The build for a server runs `live-core.wasm` in place of `core.wasm` (D11), whose
+  `hello` lists `live.start`, `live.receive` and `live.stop`
+- The types are in `packages/core-protocol/src/live.ts`, with an example of each
+  message in `packages/core-protocol/fixtures/live-messages.json` that a test there
+  and one of the server hold to
 
 ### Discussions on the connection
 

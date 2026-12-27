@@ -1,17 +1,19 @@
 // The Rust core from WebAssembly as the app runs it (CR-04.3): in a real Web Worker
 // (wasm-core-worker.ts) with its import worker (import-worker.ts), started as the app starts them
-// and reached only through messages, against the whole conformance suite.
+// and reached only through messages, against the whole conformance suite; and the core of a server
+// (live-core-worker.ts) the same way.
 // The modules come from `bun run build:wasm` (wasm-modules/, built once in CI by the wasm job).
 import { describe, expect, test } from "vitest";
 
 import { conformanceChecks, runConformance } from "@dbtablesketch/core-protocol/conformance";
 
 import { CoreClient } from "./core-client";
-import { startCoreWorker, startWasmCoreWorkers } from "./start-core-worker";
+import { coresUnderTest } from "./cores-under-test";
+import { startCoreWorker } from "./start-core-worker";
 
-describe("the WebAssembly core in a Web Worker", () => {
+describe.each(coresUnderTest)("$moduleName in a Web Worker", ({ startWorkers }) => {
   test("CR-04.3 the worker answers from the Rust core with every capability the conformance suite needs", async () => {
-    const client = new CoreClient(startWasmCoreWorkers());
+    const client = new CoreClient(startWorkers());
     const hello = await client.request("hello", { client_version: "test" });
     client.close();
     expect(hello.core).toBe("rust");
@@ -22,7 +24,7 @@ describe("the WebAssembly core in a Web Worker", () => {
   });
 
   test("CR-04.3 the WASM core passes every conformance check in a Web Worker and skips none", async () => {
-    const results = await runConformance(() => startWasmCoreWorkers(), {
+    const results = await runConformance(startWorkers, {
       timeoutMilliseconds: 5000,
     });
     expect(
@@ -155,7 +157,7 @@ describe("DBML in the WebAssembly core's workers", () => {
 
 describe("import recovery in the WebAssembly core's workers", () => {
   test("CR-04.7 a statement that overflows import.wasm is a failed statement, the rest imports and the next import works", async () => {
-    const client = new CoreClient(startWasmCoreWorkers());
+    const client = startCoreWorker();
     await client.request("new", { name: "Library", dialect: "mysql" });
     const parsed = await client.request("import.parse", {
       bytes: sqlBytes(deeplyNestedSql),
@@ -182,7 +184,7 @@ describe("import recovery in the WebAssembly core's workers", () => {
 
   test("CR-04.8 an import past the time limit is stopped with a message and the next import works", async () => {
     const pageGlobal = globalThis as { importTimeLimitForTests?: number };
-    const client = new CoreClient(startWasmCoreWorkers());
+    const client = startCoreWorker();
     await client.request("new", { name: "Library", dialect: "mysql" });
     pageGlobal.importTimeLimitForTests = 1;
     try {
@@ -203,7 +205,7 @@ describe("import recovery in the WebAssembly core's workers", () => {
 
 describe("exports in the WebAssembly core's workers", () => {
   test("EX-02.1 an edit made while a SQL export waits is not in the file, and is in the next one", async () => {
-    const client = new CoreClient(startWasmCoreWorkers());
+    const client = startCoreWorker();
     await client.request("open", {
       bytes: sqlBytes("CREATE TABLE books (id int);"),
       format: "sql",
@@ -234,7 +236,7 @@ describe("exports in the WebAssembly core's workers", () => {
   }, 60_000);
 
   test("EX-03.1 a Laravel export asked for while an import is read is answered, and so is the import", async () => {
-    const client = new CoreClient(startWasmCoreWorkers());
+    const client = startCoreWorker();
     await client.request("new", { name: "Library", dialect: "mysql" });
     const [parsed, exported] = await Promise.all([
       client.request("import.parse", { bytes: sqlBytes(manyTablesSql), format: "sql" }),

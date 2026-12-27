@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { bundleProblems, bundleSizes, wasmProblems, wasmSizes } from "./bundle-size";
+import {
+  bundleProblems,
+  bundleSizes,
+  liveCoreProblems,
+  liveCoreSizeProblems,
+  wasmProblems,
+  wasmSizes,
+} from "./bundle-size";
 
 const scratchFolder = mkdtempSync(join(tmpdir(), "bundle-size-"));
 
@@ -240,11 +247,34 @@ describe("wasmProblems", () => {
   });
 });
 
+describe("the core with live editing", () => {
+  test("a static build without it is no problem, and each file that is it or names it is one", () => {
+    expect(liveCoreProblems(writeBuild("without-live-core", fakeBuild))).toEqual([]);
+    const buildFolder = writeBuild("with-live-core", {
+      ...fakeBuild,
+      "_app/immutable/assets/live-core_bg.Kl12.wasm": coreModuleBytes,
+      "_app/immutable/chunks/start.Mn34.js": 'new URL("../assets/live-core_bg.Kl12.wasm")',
+    });
+    expect(liveCoreProblems(buildFolder)).toEqual([
+      "_app/immutable/assets/live-core_bg.Kl12.wasm: the static build has the core with live editing",
+      "_app/immutable/chunks/start.Mn34.js: the static build has the core with live editing",
+    ]);
+  });
+
+  test("CR-04.10 live-core.wasm has a budget of its own", () => {
+    expect(liveCoreSizeProblems(500, 500)).toEqual([]);
+    expect(liveCoreSizeProblems(501, 500)).toEqual([
+      "live-core.wasm: 501 bytes gzip, over its budget of 500 bytes",
+    ]);
+  });
+});
+
 test("CR-04.10 performance-budgets.json has the wasm budgets, every module together at most 2,000,000", () => {
   const budgets = JSON.parse(
     readFileSync(join(import.meta.dir, "..", "performance-budgets.json"), "utf8"),
   ) as { wasm: Record<string, unknown> };
   expect(budgets.wasm.coreGzipBytes).toBeNumber();
+  expect(budgets.wasm.liveCoreGzipBytes).toBeNumber();
   expect(budgets.wasm.importGzipBytes).toBeNumber();
   expect(budgets.wasm.dbmlGzipBytes).toBeNumber();
   expect(budgets.wasm.exportGzipBytes).toBeNumber();

@@ -1,7 +1,7 @@
 //! The requests of a live document (`09-core-interface.md`, Live editing): `live.start`,
-//! `live.receive` and `live.stop`. They are answered beside the registry of `core.rs`, so a core
-//! without the feature `live` does not list them, and `hello` names them only once the live editor
-//! uses them.
+//! `live.receive` and `live.stop`. They are answered beside the registry of `core.rs` and
+//! `REQUEST_TYPES`, so a core without the feature `live` knows nothing of them. One with it names
+//! them in `hello`.
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
@@ -20,6 +20,11 @@ const LIVE_REQUESTS: [(&str, RequestHandler); 3] = [
     (RECEIVE_REQUEST, receive_request),
     ("live.stop", stop_request),
 ];
+
+/// The names of the requests, for `hello`.
+pub(crate) fn live_request_types() -> impl Iterator<Item = &'static str> {
+    LIVE_REQUESTS.iter().map(|(request_type, _)| *request_type)
+}
 
 fn invalid(message: impl Into<String>) -> CoreFailure {
     CoreFailure::new(ErrorCode::InvalidRequest, message)

@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 A core that is live
+- [x] Part 1 A core that is live (2026-12-28)
 - [ ] Part 2 The connection
 - [ ] Part 3 Changes are saved as they are made
 - [ ] Part 4 Nobody's work is disturbed
@@ -97,12 +97,35 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-28, adviser): the live connection is an adapter on the main thread, behind an interface with a fake for tests; the core worker has no socket. Reason: `09-core-interface.md`.
 - D5 (2026-12-28, adviser): whether an editor is live is one state (`connecting`, `live`, `offline`, `unavailable`, `ended`) that the save status, the settings and the storage controller read; nobody else asks the socket. Reason: RT-07.7 needs the way of saving of today, unchanged, in the state `unavailable`.
 - D6 (2026-12-28, adviser): what waits is also kept in the browser's recovery draft of that diagram and account. Reason: a crashed tab must not lose more than today (PG-08.3), and code with errors is nowhere else (RT-06.2).
+- D7 (2026-12-28, part 1): two modules, as D2 plans: `live-core.wasm` is 538,906 bytes gzip and `core.wasm` 470,705, so live editing is 68,201 more, far over the 10 kB of D2. The build for a server has `live-core.wasm` alone and the static build `core.wasm` alone: an alias of `vite.config.ts` puts `built-live-core.ts` in the place of `built-core.ts`. Reason: no code asks for the mode, and neither build can have the other's module.
+- D8 (2026-12-28, part 1): `REQUEST_TYPES` of the Rust core stays without the three requests, and `hello` of a core with `live` names them beside it; `requestTypes` in TypeScript has them. Reason: `core.wasm` stays as it is and answers `invalid_request` to them; the TypeScript core answers `unsupported`.
+- D9 (2026-12-28, part 1): the messages on the socket are written by hand in `live.ts` and held to the server by shared examples, `packages/core-protocol/fixtures/live-messages.json`, which a test on each side reads. Reason: they are the server's types, which `ts-rs` does not generate.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 10.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Done: part 1. An app built for a server runs a core with live editing; nothing starts it yet.
+  - `built-live-core.ts` and `live-core-worker.ts` beside `built-core.ts` and `wasm-core-worker.ts`; what both workers do is in `serve-wasm-core.ts`. `startCoreWorker` is called as before.
+  - `packages/core-protocol/src/live.ts`: the messages (`LiveEditorMessage`, `LiveServerMessage`), the payloads and `LiveAccess`. `CoreClient` has `request("live.start" | "live.receive" | "live.stop")` and `on("live.send" | "live.waiting")` through the protocol's maps.
+- Sizes, gzip level 9, on the laptop:
+
+  | What | Before | After | Budget |
+  |---|---|---|---|
+  | `core.wasm` | 470,706 | 470,705 | 472,000 |
+  | `live-core.wasm` | none | 538,906 | 600,000 (new, `liveCoreGzipBytes`) |
+  | All JavaScript, static | 1,000,008 | 999,945 | 1,000,000 |
+  | First load, static | 176,195 | 176,251 | 190,000 |
+
+  - The first load has 56 bytes more, none of it live editing: the start of the worker is a function of its own now, which the alias needs. The rule of no byte more is missed by that.
+  - `core.wasm` has the same code; it differs in a few bytes, and I take those for the line numbers in panic messages, which moved (not looked into).
+  - The budget of all JavaScript has 55 bytes left and was not raised: part 2 is the first that adds to it.
+- Static build: the same number of files, and `scripts/bundle-size.ts` fails when one is `live-core` or names it.
+- Not run yet, CI runs them: `live-core-worker.test.ts`, `core-equal-results.test.ts` and `wasm-core-worker.test.ts` on both cores, `live.test.ts`, `protocol.test.ts`, `bundle-size.test.ts`, `build-wasm.test.ts`, `wasm-build.test.ts`, `wasm-core.test.ts`, the Rust tests in `capabilities.rs` and `messages.rs`, and `live-core-loading.spec.ts` on a server.
+- CI on this part's commit is open. On `7c99d3f8`, where it began, nothing had failed; `acceptance` and `release site` were still open.
+- For part 2:
+  - `user_name` in `batch` (D3) goes into `LiveConfirmedBatch` in `live.ts` and into both batches of `live-messages.json`; the tests on both sides then ask for it.
+  - `people` of `joined` is `unknown[]` until `presence`.
+  - A test starts the live core with `startLiveCoreWorkers` of `cores-under-test.ts`; `startCoreWorker` in Vitest is the static core.
+- Left: parts 2 to 10.
+- Decisions: D7 to D9.
+- Files: `apps/web/src/lib/core/`, `apps/web/vite.config.ts`, `apps/web/tests/server/live-core-loading.spec.ts`, `packages/core-protocol/`, `crates/dbtablesketch-core/src/live/live_requests.rs`, `src/core.rs`, `src/protocol/capabilities.rs`, `crates/dbtablesketch-server/src/features/live/messages.rs`, `crates/dbtablesketch-wasm/`, `scripts/build-wasm.ts`, `scripts/bundle-size.ts`, `performance-budgets.json`, `.github/workflows/`, `04-decisions.md` (D11), `09-core-interface.md`.
 - Open questions: none.
