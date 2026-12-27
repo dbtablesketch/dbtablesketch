@@ -1394,3 +1394,29 @@ Sources (read 2026-12-25)
   of their own, a framework's escaping does not cover `javascript:`
 - Bare addresses as links need `micromark-extension-gfm-autolink-literal` or
   a small rule of our own: license and size (verify) in DS-10
+
+## D28. Templates on the start page
+
+Decided 2026-12-27 by the owner: the start page shows the tools, so people
+know there are some, and a few templates of common apps, one of them a full
+demo, in place of the design previews. The gallery of 200 and more templates
+(TP-02, TP-04, TP-06, WS-09) is dropped: a few are enough, more would waste
+storage. The details below are the adviser's (plan `start-page-templates`).
+
+- **Five templates**: Online shop (the full demo), Blog, Team project tracker
+  and Booking on PostgreSQL, School on MySQL. We write them ourselves
+- **A template is a `.dbts.json` file in the repository**, laid out once and
+  saved. Reason: groups, colors, notes, sample data and places are in the
+  file, and it opens as any file does. Its document is a chunk of its own, so
+  the start page's first load does not grow with it (TP-01.6)
+- **Choosing one makes a new diagram of one's own** and saves it at once: in
+  the browser in static mode and on `/draw`, whatever Where to save says, and
+  on a server in Personal or a chosen team. Reason: This device would ask for
+  a folder first, and a template has to open with one click
+- **Choosing it again is the reset**. There is no Reset command, which would
+  throw changes away
+- **Nothing opens by itself**: a diagram from a template is not the one that
+  reopening the last diagram opens (PG-08.9) until something in it was changed
+- **The design preview's pages stay** at their addresses, since the parity
+  tests compare the canvas with them (CV-19); only the links to them leave the
+  start page, in every build

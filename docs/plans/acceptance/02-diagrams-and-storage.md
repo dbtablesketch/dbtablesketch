@@ -89,7 +89,7 @@ Phase 1b (server mode). Plan: [11-ui-architecture.md](../11-ui-architecture.md#d
 - [x] DM-07.5 Dropping a `.dbts.json` file on the dashboard opens the dialog with Open a file and that file chosen, and dropping a `.sql`, `.dbml` or `schema.rb` file opens it with Import SQL and that file waiting in the Import dialog. (#773)
 - [x] DM-07.6 When creating fails (a network error or a 5xx), the dialog stays open with the reason and the entered values, and no editor opens. (#773)
 
-Later: starting from a template (Phase 5, TP-01).
+Starting from a template is a card on the start page, not a choice of this dialog (TP-01).
 
 ## DM-08 Diagram name and description
 
@@ -204,7 +204,7 @@ Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-i
 
 ## PG-08 Save to browser storage
 
-Phase 1.
+Phase 1. A diagram made from a template and not changed yet is not one that PG-08.9 reopens (TP-01.3).
 
 - [x] PG-08.1 Save (Ctrl/Cmd+S) writes the diagram to IndexedDB; reloading the page and opening it from the list restores it exactly. (#350)
 - [x] PG-08.2 The diagram list shows every saved diagram with name, dialect, table count and last saved time, sorted by last saved; diagrams can be renamed and deleted (with confirmation). (#346)
