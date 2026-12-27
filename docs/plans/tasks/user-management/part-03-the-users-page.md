@@ -17,6 +17,8 @@ An admin finds an account among hundreds and changes it without a mistake.
 - The dashboard draws only the cards in view (`features/dashboard/`, tested in `dashboard-many-diagrams.spec.ts`): the pattern for fewer than 60 rows in the DOM.
 - The server tests are in `apps/web/tests/server/`, with steps in `account-steps.ts` and `team-steps.ts`.
 - From part 1: `/settings/account` hides Delete account from every admin, by AC-02.5's old rule. Show it to an admin while the server allows it, and AC-02.5's sentence only to the last one (SV-10.4), with the test of AC-02.5 for both.
+- `live-server` (#1154) will be on `develop` soon. It has migration 0014, the connection `GET /api/diagrams/{diagram_id}/live` and `PUT` through `LiveService`. When it is merged, merge `develop` in with a merge message and keep both sides in `state.rs`, `route_rules.rs` and the adapters; suspending or deleting an account ends its live connections with the check every 30 seconds, at once comes with `live-editor`.
+- Begin with the check runs of `c350adc8`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
