@@ -20,10 +20,14 @@ pub enum RightsRow {
     Open,
     /// A2: take part in its discussions.
     Discuss,
-    /// A3: change it, tag versions and delete one's own.
+    /// A3: change it, put it in a folder, tag versions and delete one's own.
     Change,
     /// A4: decide who has access and who can open it, delete another person's version, and delete the diagram.
     Administer,
+    /// A4 and A5: move it to another place. A personal diagram needs its owner and a team's an owner
+    /// or admin of the team, so a grant of the level admin alone is refused too
+    /// (`features/diagrams/place.rs`).
+    MoveOut,
 }
 
 impl RightsRow {
@@ -33,7 +37,7 @@ impl RightsRow {
             Self::Open => AccessLevel::View,
             Self::Discuss => AccessLevel::Comment,
             Self::Change => AccessLevel::Edit,
-            Self::Administer => AccessLevel::Admin,
+            Self::Administer | Self::MoveOut => AccessLevel::Admin,
         }
     }
 }
@@ -79,6 +83,14 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         "/thumbnail",
         RightsRow::Change,
         WRITES_NO_EVENT,
+    ),
+    rule(Method::PUT, "/folder", RightsRow::Change, WRITES_NO_EVENT),
+    rule(Method::GET, "/place", RightsRow::MoveOut, WRITES_NO_EVENT),
+    rule(
+        Method::PUT,
+        "/place",
+        RightsRow::MoveOut,
+        &[AuditKind::DiagramMoved],
     ),
     rule(Method::GET, "/live", RightsRow::Open, WRITES_NO_EVENT),
     rule(Method::GET, "/versions", RightsRow::Open, WRITES_NO_EVENT),
@@ -239,7 +251,8 @@ mod tests {
     fn sv_12_1_every_route_of_row_a4_that_changes_something_names_its_event() {
         for rule in ROUTE_RULES {
             let changes_something = rule.method != Method::GET;
-            let is_logged = rule.row == RightsRow::Administer || rule.path == "/access/me";
+            let is_logged =
+                rule.row.needed_level() == AccessLevel::Admin || rule.path == "/access/me";
             assert_eq!(
                 !rule.audit_kinds.is_empty(),
                 changes_something && is_logged,

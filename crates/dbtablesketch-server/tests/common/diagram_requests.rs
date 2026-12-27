@@ -69,9 +69,10 @@ impl ExampleRequest {
 /// A valid request to this diagram for each line of the table. A new line needs one here.
 pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
     match (rule.method.as_str(), rule.path) {
-        ("GET", "" | "/thumbnail" | "/versions" | "/versions/{version_id}" | "/access") => {
-            ExampleRequest::without_body(StatusCode::OK)
-        }
+        (
+            "GET",
+            "" | "/thumbnail" | "/versions" | "/versions/{version_id}" | "/access" | "/place",
+        ) => ExampleRequest::without_body(StatusCode::OK),
         // Past the level, and no WebSocket: `live_connection.rs` opens real ones (RT-04.1).
         ("GET", "/live") => ExampleRequest::without_body(StatusCode::UPGRADE_REQUIRED),
         // A document with another id than the path's is refused before the level is asked.
@@ -84,6 +85,17 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
         ("DELETE", "" | "/versions/{version_id}") | ("PUT" | "DELETE", "/favorite") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }
+        ("PUT", "/folder") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "folder_id": "drafts" }).to_string(),
+            StatusCode::NO_CONTENT,
+        ),
+        // Out of the team, to the diagrams of whoever sends it.
+        ("PUT", "/place") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "team_id": null }).to_string(),
+            StatusCode::NO_CONTENT,
+        ),
         ("PUT", "/thumbnail") => {
             ExampleRequest::with_body("image/webp", "another image", StatusCode::NO_CONTENT)
                 .with_query("?revision=1")
@@ -173,7 +185,7 @@ impl RouteServer {
     }
 
     /// Puts the library into a team of its owner, with a colleague and a user group that both can
-    /// view it and a pending invitation to it. The member who sends the requests is not in the team.
+    /// view it, a folder and a pending invitation to it. The member who sends the requests is not in the team.
     async fn move_into_a_team(&self) {
         let database = &self.server.database;
         for sql in [
@@ -188,6 +200,7 @@ impl RouteServer {
              VALUES ('team', 'colleague', 'member')",
             "INSERT INTO user_groups (id, team_id, name, is_everyone) \
              VALUES ('readers', 'team', 'Readers', FALSE)",
+            "INSERT INTO folders (id, team_id, name) VALUES ('drafts', 'team', 'Drafts')",
             "INSERT INTO diagram_user_grants (diagram_id, user_id, level) \
              SELECT id, 'colleague', 'view' FROM diagrams",
             "INSERT INTO diagram_group_grants (diagram_id, group_id, level) \
@@ -205,11 +218,15 @@ impl RouteServer {
 
     /// Makes the member who sends the requests a plain member of the team.
     pub async fn join_team(&self) {
+        self.join_team_as("member").await;
+    }
+
+    async fn join_team_as(&self, role: &str) {
         self.server
             .database
             .execute(
-                "INSERT INTO team_members (team_id, user_id, role) VALUES ('team', ?, 'member')",
-                &[MEMBER_USER_ID],
+                "INSERT INTO team_members (team_id, user_id, role) VALUES ('team', ?, ?)",
+                &[MEMBER_USER_ID, role],
             )
             .await;
     }
@@ -261,6 +278,15 @@ impl RouteServer {
                 &[LIBRARY_ID, MEMBER_USER_ID, level.as_str()],
             )
             .await;
+    }
+
+    /// Gives the member this level and, for a move out of the team, the role it needs beside the level
+    /// admin (row A5).
+    pub async fn grant_for(&self, rule: &RouteRule, level: AccessLevel) {
+        self.grant(level).await;
+        if rule.row == RightsRow::MoveOut && level == AccessLevel::Admin {
+            self.join_team_as("admin").await;
+        }
     }
 
     /// The rule's example request for this diagram. Where the row is about another person's

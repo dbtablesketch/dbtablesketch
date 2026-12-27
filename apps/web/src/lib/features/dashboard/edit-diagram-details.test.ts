@@ -28,6 +28,7 @@ const listedDiagram: DashboardDiagram = {
   isFavorite: true,
   visibility: "public",
   access: "admin",
+  folderId: null,
   revision: 3,
 };
 

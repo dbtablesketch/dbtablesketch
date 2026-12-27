@@ -3,7 +3,13 @@ import { expect, test } from "vitest";
 
 import { personalPlace, placeOfTeam, sharedPlace } from "#lib/storage/account-place.ts";
 
-import { addressOfPlace, addressToCorrect, placeOfAddress } from "./place-address.ts";
+import {
+  addressOfFolder,
+  addressOfPlace,
+  addressToCorrect,
+  folderOfAddress,
+  placeOfAddress,
+} from "./place-address.ts";
 
 const home = new URL("https://sketch.example/");
 
@@ -55,4 +61,32 @@ test("DM-06.1 another history entry reached before the list is read keeps its ow
   expect(addressToCorrect(blogAddress, shopAddress, personalPlace)).toBeNull();
   const diagramAddress = new URL("https://sketch.example/d/orders");
   expect(addressToCorrect(home, diagramAddress, shop)).toBeNull();
+});
+
+test("DM-02.4 an open folder is in the address beside its place, and another place drops it", () => {
+  const inShop = addressOfFolder("drafts", shopAddress);
+  expect(inShop.href).toBe("https://sketch.example/?team=shop&folder=drafts");
+  expect(folderOfAddress(inShop)).toBe("drafts");
+  expect(placeOfAddress(inShop)).toEqual(shop);
+  expect(addressOfFolder(null, inShop).href).toBe(shopAddress.href);
+  expect(addressOfPlace(blog, inShop).href).toBe("https://sketch.example/?team=blog");
+
+  // Without a team it is a folder of one's own, whichever place was used last.
+  const inPersonal = addressOfFolder("notes", home);
+  expect(inPersonal.href).toBe("https://sketch.example/?folder=notes");
+  expect(placeOfAddress(inPersonal)).toEqual(personalPlace);
+  expect(folderOfAddress(new URL("https://sketch.example/?folder="))).toBeNull();
+});
+
+test("DM-02.4 a folder that is gone goes off the address, one that is there stays", () => {
+  const inShop = addressOfFolder("drafts", shopAddress);
+  expect(addressToCorrect(inShop, inShop, shop, { isFolderGone: true })?.href).toBe(
+    shopAddress.href,
+  );
+  expect(addressToCorrect(inShop, inShop, shop, { isFolderGone: false })).toBeNull();
+  expect(addressToCorrect(inShop, shopAddress, shop, { isFolderGone: true })).toBeNull();
+  // The team is gone too.
+  expect(addressToCorrect(inShop, inShop, personalPlace, { isFolderGone: true })?.href).toBe(
+    home.href,
+  );
 });

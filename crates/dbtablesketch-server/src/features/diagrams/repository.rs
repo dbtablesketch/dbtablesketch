@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
+use super::place::{MoveCheck, MoveOutlook};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::audit::event::AuditSource;
@@ -88,6 +89,8 @@ pub struct DiagramListEntry {
     pub access: DiagramAccess,
     /// What the user asking may do with the diagram (TM-03.3).
     pub level: AccessLevel,
+    /// The folder the diagram is in, `None` for none (DM-02).
+    pub folder_id: Option<String>,
 }
 
 /// Which diagrams a list shows (DM-06.2). Each is one the person has a level on.
@@ -181,6 +184,25 @@ pub trait DiagramRepository: Send + Sync {
         diagram_id: &str,
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
+
+    /// Moves the diagram to another place, all or nothing (DM-06.6), refused as [`MoveCheck::judge`]
+    /// does. It keeps its id, document, revision, versions and public link, loses its folder and
+    /// everything that gave somebody access, and gets what a new diagram there gets, the mover as its
+    /// creator (DM-06.5). Each team it leaves or enters has it in its log. A move to the place it is in
+    /// changes nothing.
+    async fn move_to_place(
+        &self,
+        move_check: MoveCheck<'_>,
+        diagram_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
+
+    /// What [`DiagramRepository::move_to_place`] would do now, with the same refusals.
+    async fn read_move_outlook(
+        &self,
+        move_check: MoveCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<MoveOutlook, AppError>;
 
     /// The diagrams of one place the person has a level on, newest `updated_at` first, without
     /// documents, each with that level, whether the person marked it as a favorite and its

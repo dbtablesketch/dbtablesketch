@@ -3,7 +3,9 @@
 mod account_deletion;
 mod audit_events;
 mod batches;
+mod diagram_moves;
 mod documents;
+mod folders;
 mod grants;
 mod groups;
 mod invitations;
@@ -46,6 +48,7 @@ use crate::features::audit::kind::AuditKind;
 use crate::features::auth::repository::{
     NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
 };
+use crate::features::diagrams::place::{MoveCheck, MoveOutlook};
 use crate::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
@@ -827,6 +830,24 @@ impl DiagramRepository for SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn move_to_place(
+        &self,
+        move_check: MoveCheck<'_>,
+        diagram_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        self.move_diagram(move_check, diagram_id, audit_source)
+            .await
+    }
+
+    async fn read_move_outlook(
+        &self,
+        move_check: MoveCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<MoveOutlook, AppError> {
+        self.read_outlook_of_move(move_check, diagram_id).await
     }
 
     async fn list(

@@ -97,6 +97,30 @@ export async function storeDiagram(
   return id;
 }
 
+/** Makes a folder through the API, in a team or of the person's own, and returns its id. */
+export async function storeFolder(
+  request: APIRequestContext,
+  name: string,
+  teamId?: string,
+): Promise<string> {
+  const path = teamId === undefined ? "/api/folders" : `/api/teams/${teamId}/folders`;
+  const made = await request.post(path, { data: { name } });
+  expect(made.status()).toBe(201);
+  return ((await made.json()) as { id: string }).id;
+}
+
+/** Puts a diagram into a folder of its place through the API. */
+export async function putInFolder(
+  request: APIRequestContext,
+  diagramId: string,
+  folderId: string,
+): Promise<void> {
+  const put = await request.put(`/api/diagrams/${diagramId}/folder`, {
+    data: { folder_id: folderId },
+  });
+  expect(put.status()).toBe(204);
+}
+
 /**
  * Stores `count` diagrams named "Diagram 001" up to the count (zero padded, so Name order is plain
  * order), about ten at a time, each with a thumbnail when asked. Returns their ids in that order.
@@ -159,4 +183,11 @@ export async function expectCardNames(page: Page, diagramNames: string[]): Promi
 export async function goBackThroughTheLogo(page: Page): Promise<void> {
   await page.getByRole("link", { name: "Back to your diagrams" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your diagrams" })).toBeVisible();
+}
+
+export async function openCardMenu(page: Page, diagramId: string): Promise<void> {
+  const card = cardOf(page, diagramId);
+  await card.hover();
+  await card.getByRole("button", { name: "Diagram actions" }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
 }

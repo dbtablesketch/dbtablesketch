@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The dashboard's places (DM-06) in the design preview, each state at an address of its own.
+  // The dashboard's places (DM-06) and folders (DM-02) in the design preview, each state at an address of its own.
   import { loadPreviewPlaces } from "#lib/features/dashboard/load-preview-places.ts";
 
   import type { PageProps } from "./$types";

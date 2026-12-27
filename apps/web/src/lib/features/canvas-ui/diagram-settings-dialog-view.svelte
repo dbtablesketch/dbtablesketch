@@ -5,6 +5,8 @@
   // interval (DM-05.6), and View access where the diagram can be shared (SH-02.5). It renders props only: it keeps its own form from `values` each time it
   // opens and hands every field to `onApply`, which the canvas writes as one undo step, but for
   // View access, which is no part of the document.
+  import type { Snippet } from "svelte";
+
   import type { CodeRelationships, RelationshipStyle } from "@dbtablesketch/core-protocol";
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
@@ -40,6 +42,8 @@
     isApplying?: boolean;
     /** Why the last Apply failed, shown above the buttons. */
     problem?: string | null;
+    /** What a server adds below View access: the diagram's place (DM-06.4). */
+    placeField?: Snippet;
   };
 
   let {
@@ -52,6 +56,7 @@
     onApply,
     isApplying = false,
     problem = null,
+    placeField,
   }: Props = $props();
 
   const labels = messages.diagramSettings;
@@ -398,6 +403,8 @@
           onChoose={(chosenVisibility) => (visibility = chosenVisibility)}
         />
       {/if}
+
+      {@render placeField?.()}
 
       {#if problem}
         <p role="alert" class="text-sm text-destructive">{problem}</p>

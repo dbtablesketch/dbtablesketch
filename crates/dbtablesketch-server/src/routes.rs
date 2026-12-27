@@ -23,6 +23,7 @@ use crate::features::auth::guards::{
 };
 use crate::features::diagrams::routes::diagram_routes;
 use crate::features::email::routes::email_routes;
+use crate::features::folders::routes::folder_routes;
 use crate::features::health::health_routes;
 use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
@@ -135,6 +136,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(account_routes())
         .merge(password_reset_routes())
         .merge(diagram_routes(state.max_diagram_bytes))
+        .merge(folder_routes())
         .merge(live_routes())
         .merge(version_routes())
         .merge(sharing_routes())

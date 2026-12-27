@@ -6,9 +6,7 @@ use crate::features::access::level::AccessLevel;
 use crate::features::diagrams::repository::{DiagramListEntry, DiagramListFields, DiagramPlace};
 
 /// The list of the person `$1` in one place, as [`DiagramListRow`]s. `$place` picks the diagrams.
-/// The levels are worked out once for the whole list: every source of a level that
-/// `diagram_levels_sql` knows, for each diagram the person reaches by it, and of each diagram the
-/// highest. A diagram without a level joins nothing, so no list can hold one (DM-06.2).
+/// A diagram without a level joins nothing, so no list can hold one (DM-06.2).
 macro_rules! diagram_list_sql {
     ($place:literal) => {
         concat!(
@@ -19,27 +17,10 @@ macro_rules! diagram_list_sql {
              EXISTS (SELECT 1 FROM diagram_favorites \
              WHERE diagram_favorites.diagram_id = diagrams.id \
              AND diagram_favorites.user_id = $1), \
-             diagrams.visibility, diagrams.share_id, levels.level_rank \
-             FROM diagrams JOIN (SELECT sources.diagram_id, \
-             CAST(MAX(CASE sources.level WHEN 'admin' THEN 4 WHEN 'edit' THEN 3 \
-             WHEN 'comment' THEN 2 ELSE 1 END) AS BIGINT) AS level_rank FROM (\
-             SELECT diagrams.id AS diagram_id, 'admin' AS level FROM diagrams \
-             WHERE diagrams.owner_user_id = $1 \
-             UNION ALL SELECT diagrams.id, 'admin' FROM diagrams \
-             JOIN team_members ON team_members.team_id = diagrams.team_id \
-             WHERE team_members.user_id = $1 AND team_members.role IN ('owner', 'admin') \
-             UNION ALL SELECT diagram_user_grants.diagram_id, diagram_user_grants.level \
-             FROM diagram_user_grants WHERE diagram_user_grants.user_id = $1 \
-             UNION ALL SELECT diagram_group_grants.diagram_id, diagram_group_grants.level \
-             FROM diagram_group_grants JOIN user_group_members \
-             ON user_group_members.group_id = diagram_group_grants.group_id \
-             WHERE user_group_members.user_id = $1 \
-             UNION ALL SELECT diagram_group_grants.diagram_id, diagram_group_grants.level \
-             FROM diagram_group_grants \
-             JOIN user_groups ON user_groups.id = diagram_group_grants.group_id \
-             JOIN team_members ON team_members.team_id = user_groups.team_id \
-             WHERE user_groups.is_everyone AND team_members.user_id = $1\
-             ) AS sources GROUP BY sources.diagram_id) AS levels \
+             diagrams.visibility, diagrams.share_id, levels.level_rank, diagrams.folder_id \
+             FROM diagrams JOIN (",
+            reached_levels_sql!(),
+            ") AS levels \
              ON levels.diagram_id = diagrams.id WHERE ",
             $place
         )
@@ -67,8 +48,8 @@ pub(super) fn list_statement(place: DiagramPlace<'_>) -> (&'static str, Option<&
 
 /// A row of the list: `id`, `revision`, `name`, `description`, `dialect`, `table_count`,
 /// `created_at`, `updated_at`, the stored thumbnail's revision (`NULL` without one), whether the
-/// person marked it as a favorite, `visibility`, `share_id` (`NULL` while private) and the person's
-/// level, from 1 for view to 4 for admin.
+/// person marked it as a favorite, `visibility`, `share_id` (`NULL` while private), the person's level,
+/// from 1 for view to 4 for admin, and the folder's id (`NULL` for none).
 pub(super) type DiagramListRow = (
     String,
     i64,
@@ -83,6 +64,7 @@ pub(super) type DiagramListRow = (
     String,
     Option<String>,
     i64,
+    Option<String>,
 );
 
 /// The list from its rows, newest `updated_at` first, the newer id first on a tie. Sorted on the
@@ -119,6 +101,7 @@ fn diagram_list_entry(
         visibility,
         share_id,
         level_rank,
+        folder_id,
     ): DiagramListRow,
 ) -> Result<DiagramListEntry, AppError> {
     Ok(DiagramListEntry {
@@ -136,6 +119,7 @@ fn diagram_list_entry(
         is_favorite,
         access: diagram_access(&visibility, share_id)?,
         level: ranked_level(level_rank)?,
+        folder_id,
     })
 }
 

@@ -135,6 +135,16 @@ pub enum SignInFailure {
     AccountSuspended,
 }
 
+/// Which way a diagram was moved, seen from the team whose log tells it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MoveDirection {
+    /// The diagram came into the team.
+    Into,
+    /// The diagram left the team.
+    OutOf,
+}
+
 /// A value before and after, `None` where there was or is none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Change<Value> {
@@ -176,6 +186,9 @@ pub struct AuditDetails {
     version_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     visibility: Option<Change<Visibility>>,
+    /// Which way a diagram was moved.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    direction: Option<MoveDirection>,
     /// The value of a setting that may be shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     value: Option<Change<Value>>,
@@ -317,6 +330,15 @@ impl AuditDetails {
                 old: Some(old_visibility),
                 new: Some(new_visibility),
             }),
+            ..Self::default()
+        }
+    }
+
+    /// Which way a diagram was moved. Never the other place: who reads this log may not know that it
+    /// exists.
+    pub fn moved(direction: MoveDirection) -> Self {
+        Self {
+            direction: Some(direction),
             ..Self::default()
         }
     }
@@ -470,6 +492,14 @@ mod tests {
             (
                 AuditDetails::visibility(Visibility::Private, Visibility::Public),
                 json!({ "visibility": { "old": "private", "new": "public" } }),
+            ),
+            (
+                AuditDetails::moved(MoveDirection::Into),
+                json!({ "direction": "into" }),
+            ),
+            (
+                AuditDetails::moved(MoveDirection::OutOf),
+                json!({ "direction": "out_of" }),
             ),
             (
                 AuditDetails::version("first", Some("mary")),

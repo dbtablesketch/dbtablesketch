@@ -53,6 +53,7 @@ use dbtablesketch_server::features::auth::repository::{
 };
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
+use dbtablesketch_server::features::diagrams::place::{MoveCheck, MoveOutlook};
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
@@ -61,6 +62,8 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
+use dbtablesketch_server::features::folders::folder::{Folder, FolderPlace};
+use dbtablesketch_server::features::folders::repository::{FolderRepository, ListedFolder};
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::{
     InstanceSettingsRepository, SettingChangesReader,
@@ -818,6 +821,57 @@ impl UserGroupRepository for NoUserGroupRepository {
     }
 }
 
+/// A folder store that keeps nothing, for the router tests over fakes: every team and every diagram is
+/// missing.
+pub struct NoFolderRepository;
+
+#[async_trait]
+impl FolderRepository for NoFolderRepository {
+    async fn list_folders(
+        &self,
+        _user_id: &str,
+        _place: FolderPlace<'_>,
+    ) -> Result<Vec<ListedFolder>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn create_folder(
+        &self,
+        _user_id: &str,
+        _place: FolderPlace<'_>,
+        _new_folder: &Folder,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn rename_folder(
+        &self,
+        _user_id: &str,
+        _place: FolderPlace<'_>,
+        _renamed_folder: &Folder,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn delete_folder(
+        &self,
+        _user_id: &str,
+        _place: FolderPlace<'_>,
+        _folder_id: &str,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn set_diagram_folder(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _folder_id: Option<&str>,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+}
+
 /// An invitation store that keeps nothing, for the router tests over fakes: every team and every
 /// invitation is missing.
 pub struct NoInvitationRepository;
@@ -1050,6 +1104,23 @@ impl DiagramRepository for NoDiagramRepository {
         Err(diagram_not_found())
     }
 
+    async fn move_to_place(
+        &self,
+        _move_check: MoveCheck<'_>,
+        _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn read_move_outlook(
+        &self,
+        _move_check: MoveCheck<'_>,
+        _diagram_id: &str,
+    ) -> Result<MoveOutlook, AppError> {
+        Err(diagram_not_found())
+    }
+
     async fn list(
         &self,
         _user_id: &str,
@@ -1249,6 +1320,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_resets: Arc::new(NoPasswordResetRepository),
         password_reset_requests: Arc::new(PasswordResetRequests::default()),
         diagrams: Arc::new(NoDiagramRepository),
+        folders: Arc::new(NoFolderRepository),
         batches: Arc::new(NoBatchRepository),
         open_diagrams: Arc::new(OpenDiagrams::default()),
         versions: Arc::new(NoVersionRepository),

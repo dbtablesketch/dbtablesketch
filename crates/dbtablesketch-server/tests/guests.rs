@@ -183,6 +183,7 @@ impl SecretiveTeam {
             .replace("{version_id}", &self.version_id)
             .replace("{user_id}", COLLEAGUE_USER_ID)
             .replace("{group_id}", &self.group_id)
+            .replace("{folder_id}", "some-folder")
             .replace("{invitation_id}", "some-invitation");
         assert!(
             !filled_path.contains('{'),
@@ -306,6 +307,7 @@ async fn tm_06_3_no_answer_outside_the_two_tables_tells_a_guest_about_the_team()
         ("/api/account".to_owned(), StatusCode::OK),
         ("/api/teams".to_owned(), StatusCode::OK),
         ("/api/diagrams".to_owned(), StatusCode::OK),
+        ("/api/folders".to_owned(), StatusCode::OK),
         ("/api/diagrams?shared=true".to_owned(), StatusCode::OK),
         ("/api/instance/public".to_owned(), StatusCode::OK),
         ("/api/instance/settings".to_owned(), StatusCode::FORBIDDEN),

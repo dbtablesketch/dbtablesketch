@@ -7,9 +7,7 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::access::level::AccessLevel;
-use dbtablesketch_server::features::access::route_rules::{
-    DIAGRAM_PATH, ROUTE_RULES, RightsRow, RouteRule,
-};
+use dbtablesketch_server::features::access::route_rules::{DIAGRAM_PATH, ROUTE_RULES, RouteRule};
 use dbtablesketch_server::features::audit::kind::AuditKind;
 use serde_json::{Value, json};
 
@@ -36,6 +34,14 @@ async fn start_with_level(test_name: &str, level: AccessLevel) -> RouteServer {
     route_server
 }
 
+/// The same with admin and whatever else the line's request needs.
+async fn start_for(rule: &RouteRule, test_name: &str) -> RouteServer {
+    let route_server = RouteServer::start_public(test_name).await;
+    route_server.grant_for(rule, AccessLevel::Admin).await;
+    clear_audit_events(&route_server.server.database).await;
+    route_server
+}
+
 async fn owner_user_id(route_server: &RouteServer) -> String {
     route_server
         .server
@@ -54,6 +60,7 @@ async fn expected_change(
     let readers = json!({ "id": "readers", "name": "Readers" });
     match (rule.method.as_str(), rule.path) {
         ("DELETE", "") => (AuditKind::DiagramDeleted, json!({})),
+        ("PUT", "/place") => (AuditKind::DiagramMoved, json!({ "direction": "out_of" })),
         ("DELETE", "/versions/{version_id}") => (
             AuditKind::DiagramVersionDeleted,
             json!({
@@ -110,7 +117,7 @@ fn library_event(kind: AuditKind, details: Value) -> StoredEvent {
 async fn sv_12_1_each_change_of_access_to_a_diagram_writes_the_one_event_its_line_names() {
     for rule in ROUTE_RULES {
         let case = case_name(rule);
-        let route_server = start_with_level("audit-allowed", AccessLevel::Admin).await;
+        let route_server = start_for(rule, "audit-allowed").await;
         let database = &route_server.server.database;
 
         let answer = route_server.member_sends(rule, LIBRARY_ID).await;
@@ -208,7 +215,7 @@ async fn sv_12_1_a_refused_change_of_access_to_a_diagram_writes_no_event() {
         (&without_a_level, StatusCode::NOT_FOUND),
     ] {
         for rule in ROUTE_RULES {
-            if rule.row == RightsRow::Administer {
+            if rule.row.needed_level() == AccessLevel::Admin {
                 let answer = route_server.member_sends(rule, LIBRARY_ID).await;
                 assert_eq!(answer.status, status, "{}", case_name(rule));
             }
@@ -225,7 +232,7 @@ async fn sv_12_1_a_personal_diagram_writes_no_event() {
             continue;
         }
         let case = case_name(rule);
-        let route_server = start_with_level("audit-personal", AccessLevel::Admin).await;
+        let route_server = start_for(rule, "audit-personal").await;
         let database = &route_server.server.database;
         let owner_user_id = owner_user_id(&route_server).await;
         database
@@ -238,6 +245,9 @@ async fn sv_12_1_a_personal_diagram_writes_no_event() {
         // A personal diagram has no groups to give a level to.
         let status = if rule.method == Method::PUT && rule.path == "/access/groups/{group_id}" {
             StatusCode::UNPROCESSABLE_ENTITY
+        } else if rule.path == "/place" {
+            // Only its owner moves it, whatever level a grant gives.
+            StatusCode::FORBIDDEN
         } else {
             example_request(rule, LIBRARY_ID).allowed_status
         };
@@ -254,7 +264,7 @@ async fn sv_12_4_a_change_of_access_to_a_diagram_without_its_event_is_undone() {
             continue;
         }
         let case = case_name(rule);
-        let route_server = start_with_level("audit-fails", AccessLevel::Admin).await;
+        let route_server = start_for(rule, "audit-fails").await;
         let database = &route_server.server.database;
         hide_audit_events(database).await;
         let contents_before = database.contents().await;

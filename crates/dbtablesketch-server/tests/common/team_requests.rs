@@ -1,5 +1,5 @@
 //! A request for every line of the team's table of routes, and the server they are sent to: a team with
-//! two owners, a member in a group, an empty group and a pending invitation.
+//! two owners, a member in a group, an empty group, a folder and a pending invitation.
 
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::teams::route_rules::{TEAM_PATH, TeamRightsRow, TeamRouteRule};
@@ -20,6 +20,9 @@ pub const EDITORS_GROUP_ID: &str = "editors";
 /// A group of the team without members, so a refused request to join it can be seen to do nothing.
 pub const EMPTY_GROUP_ID: &str = "empty";
 
+/// A folder of the team.
+pub const FOLDER_ID: &str = "drafts";
+
 /// A pending invitation to the team, so a refused request to revoke it can be seen to do nothing.
 pub const INVITATION_ID: &str = "pending";
 
@@ -29,7 +32,7 @@ pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
     match (rule.method.as_str(), rule.path) {
         (
             "GET",
-            "" | "/members" | "/groups" | "/invitations" | "/audit" | "/audit/people"
+            "" | "/members" | "/groups" | "/folders" | "/invitations" | "/audit" | "/audit/people"
             | "/audit/export",
         ) => (None, StatusCode::OK),
         ("PATCH", "") => (
@@ -54,6 +57,15 @@ pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
         | ("PUT" | "DELETE", "/groups/{group_id}/members/{user_id}") => {
             (None, StatusCode::NO_CONTENT)
         }
+        ("POST", "/folders") => (
+            Some(json!({ "name": "Archive" }).to_string()),
+            StatusCode::CREATED,
+        ),
+        ("PATCH", "/folders/{folder_id}") => (
+            Some(json!({ "name": "Finished" }).to_string()),
+            StatusCode::OK,
+        ),
+        ("DELETE", "/folders/{folder_id}") => (None, StatusCode::NO_CONTENT),
         ("POST", "/invitations") => (
             Some(json!({ "email": "new@example.com", "role": "member" }).to_string()),
             StatusCode::CREATED,
@@ -88,6 +100,12 @@ pub async fn start_with_colleagues(test_name: &str) -> TeamServer {
         .await;
     team_server
         .change(
+            "INSERT INTO folders (id, team_id, name) VALUES (?, ?, 'Drafts')",
+            &[FOLDER_ID, &team_server.team_id],
+        )
+        .await;
+    team_server
+        .change(
             "INSERT INTO invitations (id, token_hash, email, invited_by, expires_at, team_id, role) \
              VALUES (?, 'hash', 'invited@example.com', ?, '2026-12-20T09:30:00Z', ?, 'member')",
             &[
@@ -115,6 +133,7 @@ pub async fn member_sends(team_server: &TeamServer, rule: &TeamRouteRule, team_i
     let path = format!("/api{TEAM_PATH}{}", rule.path)
         .replace("{team_id}", team_id)
         .replace("{group_id}", group_id)
+        .replace("{folder_id}", FOLDER_ID)
         .replace("{invitation_id}", INVITATION_ID)
         .replace("{user_id}", concerned_user_id);
     assert!(!path.contains('{'), "fill in every id of {path}");

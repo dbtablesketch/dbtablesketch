@@ -4,10 +4,11 @@ use async_trait::async_trait;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
+use super::PostgresDatabase;
 use super::audit_events::{insert_audit_event, insert_diagram_event};
 use super::grants::{insert_grant_event, read_granted_level, read_standing};
+use super::place_locks::PlaceLock;
 use super::users::lock_and_read_standings;
-use super::{PostgresDatabase, lock_diagram};
 use crate::error::AppError;
 use crate::features::access::grants::repository::Grantee;
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -317,9 +318,7 @@ impl InvitationRepository for PostgresDatabase {
         let mut transaction = match &found_invitation.target {
             InvitationTarget::Team { team_id, .. } => self.begin_team_write(team_id).await?,
             InvitationTarget::Diagram { diagram_id, .. } => {
-                let mut transaction = self.begin_with_team_of(diagram_id).await?;
-                lock_diagram(&mut transaction, diagram_id).await?;
-                transaction
+                self.begin_in_place_of(PlaceLock::Team, diagram_id).await?
             }
             InvitationTarget::Instance { .. } => return Err(AppError::InvitationNotFound),
         };

@@ -4,11 +4,14 @@
 mod account_deletion;
 mod audit_events;
 mod batches;
+mod diagram_moves;
 mod documents;
+mod folders;
 mod grants;
 mod groups;
 mod invitations;
 mod password_resets;
+mod place_locks;
 mod teams;
 mod users;
 
@@ -25,6 +28,7 @@ use time::OffsetDateTime;
 
 use self::audit_events::{insert_audit_event, insert_diagram_event};
 use self::invitations::find_by_token_hash;
+use self::place_locks::PlaceLock;
 use self::users::lock_admin_changes;
 use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
 use super::document_sql::{self, missing_batches};
@@ -48,6 +52,7 @@ use crate::features::audit::kind::AuditKind;
 use crate::features::auth::repository::{
     NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
 };
+use crate::features::diagrams::place::{MoveCheck, MoveOutlook};
 use crate::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
@@ -109,24 +114,6 @@ impl PostgresDatabase {
         Ok(transaction)
     }
 
-    /// Starts a write that gives somebody something on a diagram: the diagram's team, when it has
-    /// one, is locked with a shared lock, so nobody is removed from it until the write is done.
-    async fn begin_with_team_of(
-        &self,
-        diagram_id: &str,
-    ) -> Result<Transaction<'static, Postgres>, AppError> {
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        sqlx::query(
-            "SELECT id FROM teams WHERE id = (SELECT team_id FROM diagrams WHERE id = $1) \
-             FOR SHARE",
-        )
-        .bind(diagram_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        Ok(transaction)
-    }
-
     /// Starts a write that the log of the diagram's team tells about (row A4), refused as
     /// [`LevelCheck::judge`] does. The team is locked before the diagram: the event refers to the
     /// team, and whoever holds the team, to delete it or to remove a member, waits for its diagrams.
@@ -135,7 +122,7 @@ impl PostgresDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
     ) -> Result<Transaction<'static, Postgres>, AppError> {
-        let mut transaction = self.begin_with_team_of(diagram_id).await?;
+        let mut transaction = self.begin_in_place_of(PlaceLock::Team, diagram_id).await?;
         check_level_for_write(&mut transaction, level_check, diagram_id).await?;
         Ok(transaction)
     }
@@ -883,6 +870,24 @@ impl DiagramRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn move_to_place(
+        &self,
+        move_check: MoveCheck<'_>,
+        diagram_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        self.move_diagram(move_check, diagram_id, audit_source)
+            .await
+    }
+
+    async fn read_move_outlook(
+        &self,
+        move_check: MoveCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<MoveOutlook, AppError> {
+        self.read_outlook_of_move(move_check, diagram_id).await
     }
 
     async fn list(

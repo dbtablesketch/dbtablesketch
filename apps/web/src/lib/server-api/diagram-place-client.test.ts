@@ -1,0 +1,45 @@
+// The client that moves a diagram to another place, on a fake `fetch` (DM-06.4, DM-06.5).
+import { expect, test } from "vitest";
+
+import { DiagramPlaceClient } from "./diagram-place-client.ts";
+
+const messages = { unreachable: "No answer.", unexpectedAnswer: "Not understood." };
+
+function clientAnswering(answer: () => Response) {
+  const sent: string[] = [];
+  const fetchFunction = (async (path: RequestInfo | URL, init?: RequestInit) => {
+    sent.push([init?.method, String(path), init?.body].filter(Boolean).join(" "));
+    return answer();
+  }) as typeof fetch;
+  return { client: new DiagramPlaceClient(messages, fetchFunction), sent };
+}
+
+test("DM-06.5 what a move would do is asked for the place it goes to", async () => {
+  const { client, sent } = clientAnswering(() =>
+    Response.json({ losing_access_count: 4, is_public: true }),
+  );
+  const outlook = { losingAccessCount: 4, isPublic: true };
+  expect(await client.readMoveOutlook("orders", "shop")).toEqual(outlook);
+  expect(await client.readMoveOutlook("orders", null)).toEqual(outlook);
+  expect(sent).toEqual([
+    "GET /api/diagrams/orders/place?team_id=shop",
+    "GET /api/diagrams/orders/place",
+  ]);
+});
+
+test("DM-06.5 an answer without the number is not read as nobody", async () => {
+  for (const body of [null, {}, { is_public: false }, { losing_access_count: 0 }]) {
+    const { client } = clientAnswering(() => Response.json(body));
+    await expect(client.readMoveOutlook("orders", null)).rejects.toThrow("Not understood.");
+  }
+});
+
+test("DM-06.4 the move sends the team, or null for the mover's own", async () => {
+  const { client, sent } = clientAnswering(() => new Response(null, { status: 204 }));
+  await client.moveDiagram("orders", "shop");
+  await client.moveDiagram("orders", null);
+  expect(sent).toEqual([
+    'PUT /api/diagrams/orders/place {"team_id":"shop"}',
+    'PUT /api/diagrams/orders/place {"team_id":null}',
+  ]);
+});

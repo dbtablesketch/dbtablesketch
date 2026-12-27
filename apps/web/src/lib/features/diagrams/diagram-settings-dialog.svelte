@@ -3,7 +3,8 @@
   // open diagram. Each time it opens it reads the name, description and settings from the
   // document; Apply writes the changed fields through the core as one undo step (DM-05.2), and in
   // server mode autosave is shown too (DM-05.6). View access (SH-02.5) is sent on its own, before the
-  // document's changes, so when the server refuses it nothing has changed yet.
+  // document's changes, so when the server refuses it nothing has changed yet. Move to (DM-06.4) has a
+  // dialog of its own, which moves at once and changes nothing here.
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
   import type { DiagramSettingsValues } from "#lib/features/canvas-ui/diagram-settings.ts";
@@ -14,6 +15,7 @@
 
   import type { DiagramStorageController } from "./diagram-storage-controller.svelte.ts";
   import { settingsColumnTypesOf } from "./diagram-settings-values.ts";
+  import { loadDiagramPlaceField } from "./load-account-places.ts";
 
   type Props = {
     controller: DiagramStorageController;
@@ -23,6 +25,8 @@
     isOnServer?: boolean;
     /** Who can look at the diagram, null where it cannot be shared. */
     access?: DiagramAccess | null;
+    /** The diagram on the server, which can be moved to another place; null for any other. */
+    serverDiagramId?: string | null;
     /** Why the place of relationships in the code cannot change now (CM-13.4), else null. */
     codeRelationshipsProblem?: string | null;
   };
@@ -33,6 +37,7 @@
     onClose,
     isOnServer = false,
     access = null,
+    serverDiagramId = null,
     codeRelationshipsProblem = null,
   }: Props = $props();
   const labels = messages.diagramSettings;
@@ -47,6 +52,10 @@
   /** Counts the openings, so a slow read from an earlier opening is dropped. */
   let openingCount = 0;
 
+  /** Only a diagram the server holds, for whoever manages its access. */
+  const isMovable = $derived(
+    serverDiagramId !== null && access !== null && access.visibility !== null,
+  );
   const columnTypes = $derived(settingsColumnTypesOf(typeCatalog?.catalog ?? null));
 
   $effect(() => {
@@ -97,6 +106,18 @@
   }
 </script>
 
+{#snippet placeField()}
+  {#if loadDiagramPlaceField && serverDiagramId !== null && values}
+    {@const diagram = { id: serverDiagramId, name: values.name }}
+    {#await loadDiagramPlaceField() then { default: DiagramPlaceField }}
+      <DiagramPlaceField
+        {diagram}
+        focusWithoutMove={() => document.getElementById("diagram-settings-name")}
+      />
+    {/await}
+  {/if}
+{/snippet}
+
 {#if values}
   <DiagramSettingsDialogView
     isOpen={isOpen && hasReadValues}
@@ -112,5 +133,6 @@
     onApply={apply}
     {isApplying}
     {problem}
+    placeField={isMovable ? placeField : undefined}
   />
 {/if}

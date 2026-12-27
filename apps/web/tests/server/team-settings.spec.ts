@@ -215,6 +215,15 @@ test("TM-01.8 the owner deletes the team after typing its name, and reads how ma
     const created = await request.post(`/api/diagrams?team_id=${teamId}`, { data: document });
     expect(created.status()).toBe(201);
   }
+  // A diagram in a folder counts like any other, and the folder goes with the team.
+  const madeFolder = await request.post(`/api/teams/${teamId}/folders`, {
+    data: { name: "Drafts" },
+  });
+  expect(madeFolder.status()).toBe(201);
+  const put = await request.put("/api/diagrams/team-diagram-1/folder", {
+    data: { folder_id: ((await madeFolder.json()) as { id: string }).id },
+  });
+  expect(put.status()).toBe(204);
   await signInPage(page, admin);
   await openTeam(page, teamId);
 

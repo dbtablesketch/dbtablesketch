@@ -6,8 +6,9 @@
 /// an owner or admin of its team, a direct grant (a guest's too), a grant to a user group the
 /// person is in, and one to a group Everyone, whose members are read from `team_members`. Being the
 /// instance admin, a public link and a team membership by itself give none. `$row_lock` ends each
-/// source's own query. A new source also goes into the list of diagrams (`diagram_list_sql.rs`) and
-/// the list of who has access (`features/access/grants/access_list.rs`).
+/// source's own query. A new source also goes into the list of diagrams (`reached_levels_sql`),
+/// the list of who has access (`features/access/grants/access_list.rs`) and the count of who loses
+/// theirs by a move (`diagram_move_sql.rs`).
 macro_rules! diagram_levels_sql {
     ($row_lock:literal) => {
         concat!(
@@ -44,11 +45,41 @@ macro_rules! diagram_levels_sql {
     };
 }
 
+/// The query for each diagram the person `$1` has a level on, as `diagram_id`, and the highest one as
+/// `level_rank`, from 1 for view to 4 for admin. The levels are worked out once for a whole list:
+/// every source of a level that `diagram_levels_sql` knows, for each diagram the person reaches by it.
+macro_rules! reached_levels_sql {
+    () => {
+        "SELECT sources.diagram_id, \
+         CAST(MAX(CASE sources.level WHEN 'admin' THEN 4 WHEN 'edit' THEN 3 \
+         WHEN 'comment' THEN 2 ELSE 1 END) AS BIGINT) AS level_rank FROM (\
+         SELECT diagrams.id AS diagram_id, 'admin' AS level FROM diagrams \
+         WHERE diagrams.owner_user_id = $1 \
+         UNION ALL SELECT diagrams.id, 'admin' FROM diagrams \
+         JOIN team_members ON team_members.team_id = diagrams.team_id \
+         WHERE team_members.user_id = $1 AND team_members.role IN ('owner', 'admin') \
+         UNION ALL SELECT diagram_user_grants.diagram_id, diagram_user_grants.level \
+         FROM diagram_user_grants WHERE diagram_user_grants.user_id = $1 \
+         UNION ALL SELECT diagram_group_grants.diagram_id, diagram_group_grants.level \
+         FROM diagram_group_grants JOIN user_group_members \
+         ON user_group_members.group_id = diagram_group_grants.group_id \
+         WHERE user_group_members.user_id = $1 \
+         UNION ALL SELECT diagram_group_grants.diagram_id, diagram_group_grants.level \
+         FROM diagram_group_grants \
+         JOIN user_groups ON user_groups.id = diagram_group_grants.group_id \
+         JOIN team_members ON team_members.team_id = user_groups.team_id \
+         WHERE user_groups.is_everyone AND team_members.user_id = $1\
+         ) AS sources GROUP BY sources.diagram_id"
+    };
+}
+
 mod account_deletion_sql;
 mod audit_sql;
 mod batch_sql;
 mod diagram_list_sql;
+mod diagram_move_sql;
 mod document_sql;
+mod folder_sql;
 mod grant_sql;
 mod group_sql;
 mod invitation_sql;
@@ -81,6 +112,7 @@ use crate::features::accounts::repository::UserRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
+use crate::features::folders::repository::FolderRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
@@ -125,6 +157,8 @@ pub struct AppDatabase {
     pub password_resets: Arc<dyn PasswordResetRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
+    /// Where folders are stored.
+    pub folders: Arc<dyn FolderRepository>,
     /// Where the confirmed batches of live editing are stored.
     pub batches: Arc<dyn BatchRepository>,
     /// Where tagged versions of the diagrams are stored.
@@ -173,6 +207,7 @@ impl From<SqliteDatabase> for AppDatabase {
             invitations: ports.clone(),
             password_resets: ports.clone(),
             diagrams: ports.clone(),
+            folders: ports.clone(),
             batches: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -200,6 +235,7 @@ impl From<PostgresDatabase> for AppDatabase {
             invitations: ports.clone(),
             password_resets: ports.clone(),
             diagrams: ports.clone(),
+            folders: ports.clone(),
             batches: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
