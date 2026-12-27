@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 Threads and messages (2026-12-28; its tests have not run yet, CI on the commit is open)
 - [x] Part 2 Reading and marks (2026-12-28; its tests have not run yet, CI on the commit is open)
-- [ ] Part 3 Status and attaching
+- [x] Part 3 Status and attaching (2026-12-28; its tests have not run yet, CI on the commit is open)
 - [ ] Part 4 Changing and deleting
 - [ ] Part 5 Nothing in public
 
@@ -98,14 +98,15 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2: `GET /discussions` (50 threads), `GET /discussions/{thread_id}` (100 messages), `GET /discussions/summary`, `PUT /discussions/{thread_id}/read` and `PUT /discussions/read`, on both databases, with the first look of D6. No migration was needed.
-- Not run yet: every Rust test of part 2 (`tests/discussion_reading.rs`, 4 tests, `tests/discussion_marks.rs`, 7 tests, 2 unit tests in `page.rs`) and the changed route tables in `guests`, `guards` and `diagram_route_levels`. `cargo clippy --all-targets` and `cargo fmt --check` pass. The two large statements were tried by hand on SQLite only, so PostgreSQL sees all of them first in CI. `bun run check` stops only at the web typecheck, since this worktree has no built `wasm-modules/`.
-- CI: on part 1's commit `22029df0` no check had failed when part 2 pushed, but `rust (ubuntu-latest)`, `rust (windows-latest)` and `server tests (PostgreSQL 15)` were still running, so part 1's Rust tests have no result yet either. The push cancels that run. Part 3 reads the check runs of part 2's commit first; they cover both parts.
-- Checked by the adviser on Part 2 is checked from its Status, Handoff and commit; its code is read while part 3 runs.
-- Left: parts 3 to 5, and the time of the summary with 500 threads of 20 messages: `ds_03_7_the_summary_of_500_threads_with_20_messages_each` prints it (all read, half unread, all unread) in the logs of `rust (ubuntu-latest)` for SQLite and `server tests (PostgreSQL 15)` for PostgreSQL. `.config/nextest.toml` shows its output and runs it alone. Part 3 writes the numbers here. It judges no time.
-- For part 3: `require_thread` in both adapters refuses a thread of another diagram, and `ThreadStatus` is in `repository.rs`. Resolving, reopening and attaching must leave `newest_stored_at_count` and every `stored_at_count` alone, or a thread turns unread or moves in the list; they raise only `discussion_count`.
-- For part 4: the list joins the first message as `number = 1` and the newest by `newest_stored_at_count`, so a thread vanishes from the list when either is wrong (D10). `tests/common/discussion_steps.rs` has `insert_threads` (many at once), `mark_read`, `read_discussions`, `grant_member` and `owner_user_id`.
-- For every new route: a line in `example_request` and in `SIGNED_IN_API_ROUTES`. `guests.rs` sends the example body to every path below `/discussions`.
-- Decisions: D1 to D14.
-- Files: `crates/dbtablesketch-server/src/features/discussions/` (`page.rs` is new), `src/infrastructure/db/discussion_sql.rs`, `sqlite/discussions.rs` and `postgres/discussions.rs` beside it, `tests/discussion_reading.rs`, `tests/discussion_marks.rs`, `tests/common/discussion_steps.rs`, `.config/nextest.toml`.
+- Done: parts 1 to 3. Part 3: `PUT /discussions/{thread_id}/status` and `PUT /discussions/{thread_id}/anchor`, both answering the thread without its messages (`ThreadStateBody`), on both databases, and no migration. In a commit of its own the adviser's change of part 2: `PUT /discussions/read` takes `{ discussion_count }` (D16); `09-core-interface.md` said nothing of that route, so it has a new line under Discussions on the connection, and `06-data-model.md` tells what `read_before` is now.
+- CI of parts 1 and 2 (`8901de14`): `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` passed, and no check had failed when part 3 looked last; only `acceptance` was still running then.
+- The summary with 500 threads of 20 messages on that commit, median and slowest of 20 requests: SQLite 17.3 and 19.0 ms all read, 24.0 and 28.6 ms half unread, 22.4 and 27.0 ms all unread; PostgreSQL 12.2 and 15.0, 15.9 and 48.4, 17.0 and 17.9 ms.
+- `develop` with `live-code` is merged in. `change_library` in `tests/common/discussion_steps.rs` needed the new fields of `BatchContent`; `0019_discussions.sql` is still the newest migration.
+- Not run yet: `tests/discussion_status.rs` (8 tests), the two new tests of `tests/discussion_marks.rs` for D16 and its changed one, and the changed route tables in `guests`, `guards` and `diagram_route_levels`. `cargo clippy --all-targets` and `cargo fmt --check` pass after the merge. `bun run check`, run before the merge, stops only at the web typecheck, since this worktree has no built `wasm-modules/`.
+- CI on part 3's last commit is open: part 4 reads its check runs first.
+- Left: parts 4 and 5.
+- For part 4: the list joins the first message as `number = 1` and the newest by `newest_stored_at_count`, so a thread vanishes from the list when either is wrong (D10). `raise_count`, `require_thread` and `read_thread` are in both adapters. `ds_04_3_a_reply_and_a_resolve_at_once_leave_what_the_last_one_stored` shows how to run two requests in a known order. `tests/common/discussion_steps.rs` has `insert_threads` (many at once), `mark_read`, `read_discussions`, `grant_member` and `owner_user_id`.
+- For every new route: a line in `ROUTE_RULES`, `example_request` and `SIGNED_IN_API_ROUTES` (whose length is in its type), and the method in `NoDiscussionRepository` of `tests/common/mod.rs`. `guests.rs` sends the example body to every path below `/discussions`.
+- Decisions: D1 to D16.
+- Files: `crates/dbtablesketch-server/src/features/discussions/`, `src/infrastructure/db/discussion_sql.rs`, `sqlite/discussions.rs` and `postgres/discussions.rs` beside it, `src/error.rs` (`InvalidStatus`), `tests/discussion_status.rs` (new), `tests/discussion_marks.rs`.
 - Open questions: none.

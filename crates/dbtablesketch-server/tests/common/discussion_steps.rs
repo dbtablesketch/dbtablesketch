@@ -97,6 +97,7 @@ pub async fn change_library(server: &SharingServer, owner_user_id: &str, operati
                 operations: &operations,
                 created_ids: &[],
                 updated_at: "2026-12-28T10:00:00.000Z",
+                code_changes: None,
             },
             &mut || "made".to_owned(),
         )
@@ -106,7 +107,13 @@ pub async fn change_library(server: &SharingServer, owner_user_id: &str, operati
         revision: stored.revision + 1,
         batch_id: format!("batch-{}", stored.revision + 1),
         content: BatchContent {
-            operations: RawValue::from_string(operations.to_string()).expect("the list is JSON"),
+            operations: Some(
+                RawValue::from_string(operations.to_string()).expect("the list is JSON"),
+            ),
+            schema_change: None,
+            code_changes: None,
+            is_code_written_again: false,
+            first_text: None,
             created_ids: run.created_ids,
             updated_at: run.updated_at,
             connection_id: None,
