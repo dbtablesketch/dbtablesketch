@@ -33,7 +33,7 @@
       (function keepEmbedStorageInMemory() {
         // In the docs of a diagram "embed" can be the name of a schema or a table.
         var path = window.location.pathname.replace(/\/docs\/.*$/, "/docs");
-        if (!/\/embed\/|\/shared-view\/embed$/.test(path)) {
+        if (!/\/embed\/|\/shared-view\/embed$|\/design-preview\/private-embed(\/|$)/.test(path)) {
           return;
         }
         var entries = new Map();

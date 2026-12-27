@@ -111,6 +111,7 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             StatusCode::OK,
         ),
         ("POST", "/share-link") => ExampleRequest::without_body(StatusCode::OK),
+        ("POST", "/embed-tokens") => ExampleRequest::without_body(StatusCode::CREATED),
         ("PUT", "/share-image") => {
             ExampleRequest::with_body("image/png", fake_png(64, 1), StatusCode::NO_CONTENT)
                 .with_query("?revision=1")

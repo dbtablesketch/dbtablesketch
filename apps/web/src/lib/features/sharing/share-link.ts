@@ -1,4 +1,4 @@
-// The addresses of a public diagram, and copying them or what holds them.
+// The addresses a diagram is shared with, and copying them or what holds them.
 import { resolve } from "$app/paths";
 
 import { shareMessages } from "#lib/i18n/share-messages.ts";
@@ -20,6 +20,15 @@ export function embedAddressOf(shareId: string, content: EmbedContent): string {
       ? resolve("/embed/[shareId]/docs/[...tablePath]", { shareId, tablePath: "" })
       : resolve("/embed/[shareId]", { shareId });
   return new URL(address, location.origin).href;
+}
+
+/** What Share > Embed gives the HTML of: a public diagram, or a private one (SH-05.1). */
+export type EmbeddedDiagram =
+  { visibility: "public"; shareId: string } | { visibility: "private"; diagramId: string };
+
+/** The address another page frames of a private diagram (SH-05.1): `<app url>/embed/d/<diagram id>`. */
+export function privateEmbedAddressOf(diagramId: string): string {
+  return new URL(resolve("/embed/d/[diagramId]", { diagramId }), location.origin).href;
 }
 
 /** The address of the diagram's image (SH-04.3): `<app url>/api/shared/<share id>/image.png`. */

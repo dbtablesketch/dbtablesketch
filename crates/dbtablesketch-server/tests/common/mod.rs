@@ -8,12 +8,14 @@ pub mod audited_requests;
 pub mod clock_advancing_timer;
 pub mod diagram_requests;
 pub mod email_server;
+pub mod embed_requests;
 pub mod fake_smtp_server;
 pub mod instance_requests;
 pub mod invitation_steps;
 pub mod live_client;
 mod running_server;
 pub mod sharing_server;
+pub mod signed_in_routes;
 pub mod team_requests;
 pub mod team_server;
 mod test_database;
@@ -62,6 +64,9 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
+use dbtablesketch_server::features::embeds::repository::{
+    EmbedTokenRepository, EmbeddedDiagramOutcome, NewEmbedToken,
+};
 use dbtablesketch_server::features::folders::folder::{Folder, FolderPlace};
 use dbtablesketch_server::features::folders::repository::{FolderRepository, ListedFolder};
 use dbtablesketch_server::features::health::HealthCheck;
@@ -996,6 +1001,30 @@ impl PasswordResetRepository for NoPasswordResetRepository {
     }
 }
 
+/// A store of embed tokens that keeps nothing, for the router tests over fakes: no token works.
+pub struct NoEmbedTokenRepository;
+
+#[async_trait]
+impl EmbedTokenRepository for NoEmbedTokenRepository {
+    async fn store_token(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _new_token: NewEmbedToken,
+        _kept_count: i64,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn read_embedded_diagram(
+        &self,
+        _token_hash: &str,
+        _diagram_id: &str,
+        _now: OffsetDateTime,
+    ) -> Result<EmbeddedDiagramOutcome, AppError> {
+        Ok(EmbeddedDiagramOutcome::TokenNotWorking)
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -1325,6 +1354,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         open_diagrams: Arc::new(OpenDiagrams::default()),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),
+        embed_tokens: Arc::new(NoEmbedTokenRepository),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
         audit: Arc::new(NoAuditRepository),

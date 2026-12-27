@@ -60,6 +60,7 @@ export const databaseTestFiles = [
   "email_secrets",
   "email_sending",
   "email_settings",
+  "embed_tokens",
   "first_run",
   "folders",
   "guards",

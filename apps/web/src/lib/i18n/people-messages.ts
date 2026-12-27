@@ -26,8 +26,9 @@ export const peopleMessages = {
   },
   /** A version's page asked to restore it, which this person may not (VH-04.1). */
   versionNotRestored: "The version was not restored",
-  /** Why the Share menu's entries are disabled for somebody who cannot make the diagram public. */
-  publicByManager: "This diagram is private. Somebody who manages its access can make it public.",
+  /** Why Copy link and Copy as Markdown are disabled for somebody who cannot make it public. */
+  publicByManager:
+    "A private diagram has no link to copy. Somebody who manages its access can make it public.",
   /** Manage access (TM-04): people and groups above General access. */
   manageAccess: {
     dialogText: "Choose who can open this diagram and what they can do with it.",

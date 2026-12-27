@@ -27,7 +27,7 @@ type SharedVersionAnswer = { version_id: string; name: string; created_at: strin
 export type SharingClientMessages = { unreachable: string; unexpectedAnswer: string };
 
 /** A request without an answer for this long has failed, so the next check is not held up. */
-const answerWaitMilliseconds = 30_000;
+export const answerWaitMilliseconds = 30_000;
 
 export class SharingClient {
   readonly #messages: SharingClientMessages;
@@ -53,31 +53,8 @@ export class SharingClient {
   }
 
   async #readDiagram(path: string, entityTag: string | null): Promise<SharedDiagramAnswer> {
-    const { response, bytes: answerBytes } = await this.#readBytes(path, entityTag);
-    if (response.status === 304) {
-      return { kind: "unchanged" };
-    }
-    const cutDocument = response.ok ? cutDocumentOut(answerBytes) : null;
-    if (cutDocument !== null) {
-      return { kind: "diagram", entityTag: response.headers.get("ETag"), ...cutDocument };
-    }
-    const body = parseJson(new TextDecoder().decode(answerBytes));
-    if (isNotFound(response, body)) {
-      return { kind: "not_shared" };
-    }
-    const { document } = (body ?? {}) as { document?: unknown };
-    const diagramId = (document as { id?: unknown } | null | undefined)?.id;
-    if (!response.ok || typeof diagramId !== "string") {
-      throw new Error(this.#messages.unexpectedAnswer);
-    }
-    // Reading the answer and writing its document are a task each: a page may be open (DC-01.4).
-    await nextTask();
-    return {
-      kind: "diagram",
-      entityTag: response.headers.get("ETag"),
-      diagramId,
-      bytes: documentBytes(document),
-    };
+    const { response, bytes } = await this.#readBytes(path, entityTag);
+    return readDiagramAnswer(response, bytes, this.#messages.unexpectedAnswer);
   }
 
   /** The diagram's versions, newest first, or null when it is not shared (VH-06.1). */
@@ -148,6 +125,41 @@ export class SharingClient {
       return false;
     }
   }
+}
+
+/**
+ * What an answer with a diagram says; the embed of a private one is answered the same way (SH-05.5).
+ * Throws `unexpectedAnswer` when it says none of it.
+ */
+export async function readDiagramAnswer(
+  response: Response,
+  answerBytes: ArrayBuffer,
+  unexpectedAnswer: string,
+): Promise<SharedDiagramAnswer> {
+  if (response.status === 304) {
+    return { kind: "unchanged" };
+  }
+  const cutDocument = response.ok ? cutDocumentOut(answerBytes) : null;
+  if (cutDocument !== null) {
+    return { kind: "diagram", entityTag: response.headers.get("ETag"), ...cutDocument };
+  }
+  const body = parseJson(new TextDecoder().decode(answerBytes));
+  if (isNotFound(response, body)) {
+    return { kind: "not_shared" };
+  }
+  const { document } = (body ?? {}) as { document?: unknown };
+  const diagramId = (document as { id?: unknown } | null | undefined)?.id;
+  if (!response.ok || typeof diagramId !== "string") {
+    throw new Error(unexpectedAnswer);
+  }
+  // Reading the answer and writing its document are a task each: a page may be open (DC-01.4).
+  await nextTask();
+  return {
+    kind: "diagram",
+    entityTag: response.headers.get("ETag"),
+    diagramId,
+    bytes: documentBytes(document),
+  };
 }
 
 function ownPath(diagramId: string): string {

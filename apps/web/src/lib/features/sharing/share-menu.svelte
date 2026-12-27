@@ -1,8 +1,8 @@
 <script lang="ts">
   // Share in the editor's top bar (SH-02.1), shared by the design preview and the real editor:
   // Manage access for somebody who may change it (TM-03.4), and what a public diagram can be shared
-  // with. While the diagram is private those
-  // entries are disabled and a line below them says why. There is none for a diagram that is not on
+  // with. While the diagram is private its link and Markdown are disabled and a line below them says
+  // why, and Embed gives the private embed (SH-05.1). There is no menu for a diagram that is not on
   // the server. On a narrow screen the button is only its icon. Copy as Markdown and Embed open
   // dialogs that are loaded the first time.
   import ShareIcon from "@lucide/svelte/icons/share-2";
@@ -15,16 +15,17 @@
 
   import type { DiagramAccess } from "./diagram-access.svelte.ts";
   import { shareButtonClass } from "./share-button-look.ts";
-  import { copyShareLink, shareLinkOf } from "./share-link.ts";
+  import { copyShareLink, shareLinkOf, type EmbeddedDiagram } from "./share-link.ts";
 
   type Props = {
     access: DiagramAccess;
+    diagramId: string;
     diagramName: string;
     /** What the Embed dialog's preview frames in the design preview, which has no real embed. */
-    embedPreviewAddress?: string;
+    embedPreviewAddresses?: Record<EmbeddedDiagram["visibility"], string>;
   };
 
-  let { access, diagramName, embedPreviewAddress }: Props = $props();
+  let { access, diagramId, diagramName, embedPreviewAddresses }: Props = $props();
 
   const menuId = $props.id();
   const reasonId = `${menuId}-reason`;
@@ -37,6 +38,14 @@
   let isMarkdownDialogOpen = $state(false);
 
   const disabledReasonId = $derived(access.visibility === "private" ? reasonId : undefined);
+
+  /** Null while a diagram that becomes public has no link yet. */
+  const embeddedDiagram = $derived.by((): EmbeddedDiagram | null => {
+    if (access.visibility === "private") {
+      return { visibility: "private", diagramId };
+    }
+    return access.shareId === null ? null : { visibility: "public", shareId: access.shareId };
+  });
 
   async function copyLink() {
     if (access.shareId === null) {
@@ -102,18 +111,17 @@
       >
         {shareMessages.markdown.menuItem}
       </DropdownMenu.Item>
-      <DropdownMenu.Item
-        disabled={access.shareId === null}
-        aria-describedby={disabledReasonId}
-        onSelect={() => void openEmbedDialog()}
-      >
-        {shareMessages.embed.menuItem}
-      </DropdownMenu.Item>
       {#if disabledReasonId !== undefined}
         <div id={reasonId} class="px-1.5 py-1 text-xs text-muted-foreground">
           {access.allowed.manageAccess ? shareMessages.publicFirst : peopleMessages.publicByManager}
         </div>
       {/if}
+      <DropdownMenu.Item
+        disabled={embeddedDiagram === null}
+        onSelect={() => void openEmbedDialog()}
+      >
+        {shareMessages.embed.menuItem}
+      </DropdownMenu.Item>
     </DropdownMenu.Content>
   </DropdownMenu.Root>
   {#if MarkdownDialog !== null && access.shareId !== null}
@@ -125,13 +133,13 @@
       opener={shareButton}
     />
   {/if}
-  {#if EmbedDialog !== null && access.shareId !== null}
+  {#if EmbedDialog !== null && embeddedDiagram !== null}
     <EmbedDialog
       isOpen={isEmbedDialogOpen}
       onClose={() => (isEmbedDialogOpen = false)}
-      shareId={access.shareId}
+      {embeddedDiagram}
       {diagramName}
-      previewAddress={embedPreviewAddress}
+      previewAddress={embedPreviewAddresses?.[embeddedDiagram.visibility]}
       opener={shareButton}
     />
   {/if}

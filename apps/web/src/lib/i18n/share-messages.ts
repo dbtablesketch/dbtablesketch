@@ -7,8 +7,8 @@ export const shareMessages = {
   linkCopied: "Link copied",
   linkNotCopied: "The link was not copied",
   copyByHand: "This browser does not allow it here. Select the link and copy it by hand.",
-  /** Why the other entries of the menu are disabled. */
-  publicFirst: "Make the diagram public to share it.",
+  /** Why Copy link and Copy as Markdown are disabled. */
+  publicFirst: "Make the diagram public to copy its link or Markdown.",
   generalAccess: "General access",
   /** The same choice in Diagram settings (SH-02.5). */
   viewAccess: "View access",
@@ -36,11 +36,14 @@ export const shareMessages = {
   cancel: "Cancel",
   /** Why a dialog of the menu did not open. */
   tryAgain: "Check the connection to the server and try again.",
-  /** Share > Embed (SH-03.1). */
+  /** Share > Embed (SH-03.1), and of a private diagram (SH-05.1). */
   embed: {
     menuItem: "Embed",
     title: "Embed the diagram",
     text: "Show the diagram in another web page. It can be looked at there, not changed, and it follows every save.",
+    privateTitle: "Private embed, for people with access",
+    privateText:
+      "Each viewer signs in within the page, and only people who can open this diagram see it there.",
     content: "What to show",
     contents: { canvas: "Canvas", docs: "Docs" },
     preview: "Preview of the embed",

@@ -1287,10 +1287,14 @@
         {#if access && loadShareControls}
           {#await loadShareControls() then { ShareMenu }}<ShareMenu
               {access}
+              {diagramId}
               diagramName={diagram.settings.name}
-              embedPreviewAddress={resolve("/design-preview/shared-view/[[state]]", {
-                state: "embed",
-              })}
+              embedPreviewAddresses={{
+                public: resolve("/design-preview/shared-view/[[state]]", { state: "embed" }),
+                private: resolve("/design-preview/private-embed/[[state]]", {
+                  state: "signed-out",
+                }),
+              }}
             />{/await}
         {/if}
         {#if access === null}
