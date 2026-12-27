@@ -89,6 +89,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI: the checks of the plan's commit `43944e4b` had no failure but many were still queued; those of this part's commit are open. Part 2 reads them first.
 - For part 2, locks in PostgreSQL: a write on folders locks the place first, the team's row or, for a person's own, the advisory lock `hashtextextended(<user id>, PERSONAL_FOLDERS_LOCK_SEED)` (`postgres/folders.rs`); then the diagrams, then the folder. A move has to take the places before the diagram in the same way, and set `folder_id` to null. The place of a diagram can change between `begin_with_team_of` and the diagram's lock once moves exist: `set_diagram_folder` reads the folder against the locked diagram, so it stays right.
 - For parts 3 and 4: row B2 is `TeamRightsRow::AddContent`. The web reads no folder yet, and the changelog has no line, since nobody sees folders before part 3.
+- Checked by the adviser on Part 1 is checked from its commit and Handoff; its tests had not run when part 2 began.
 - Left: parts 2 to 4.
 - Decisions: D1 to D6.
 - Files: `crates/dbtablesketch-server/src/features/folders/`, `src/infrastructure/db/folder_sql.rs` and `folders.rs` in both adapters, `reached_levels_sql` in `src/infrastructure/db/mod.rs` (the levels of a list, shared by the diagrams and the folders), `tests/folders.rs`.

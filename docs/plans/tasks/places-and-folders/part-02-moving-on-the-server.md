@@ -20,6 +20,10 @@ A diagram changes its place whole, and nobody keeps or gets a right by accident.
 - Row A5 (a team's diagram: only an owner or admin of the team, not somebody with an admin grant) has no `RightsRow` yet. A moved personal diagram belongs to its mover: `owner_user_id` and `team_id` change together (`diagrams_one_place`).
 - Invitations to a diagram, embed tokens, favorites, thumbnails and versions hang on the diagram's id. A favorite of somebody who lost access shows nowhere, but would come back with a new grant: decide and record it.
 - A save judges its level in its own transaction, and a live batch too (`append_batch`), so both meet a move there. Connections of people who lost access close with their check every 30 seconds.
+- Part 1's tests (`tests/folders.rs` on both databases, and the tables of route rules) run for the first time on `ded48867`: let `rust (ubuntu-latest)` and the server tests on PostgreSQL run to their end before your first push.
+- `live-server` is on `develop`: `diagram_batches` and `diagram_documents` hang on the diagram's id and stay with a move. A `PUT` while somebody is connected goes through `LiveService::save_document` and `append_batch`, which judge the level in their transaction.
+- `user-management` lets an admin name a new owner of a team while deleting an account (`postgres/account_deletion.rs`): it locks the teams first too.
+- Begin with the check runs of `ded48867`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
