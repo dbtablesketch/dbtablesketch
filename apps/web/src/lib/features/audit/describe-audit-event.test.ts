@@ -130,6 +130,17 @@ test.each<[string, Partial<AuditEvent>, string]>([
     { details: { role: { old: "member", new: "admin" } } },
     "Mara changed Ben's role on this server from member to admin",
   ],
+  ["account_deleted", {}, "Mara deleted the account of somebody else"],
+  [
+    "account_invitation_created",
+    { subject: { type: "invitation", id: "sent", name: "dan@example.com", isDeleted: false } },
+    "Mara invited dan@example.com to create an account",
+  ],
+  [
+    "account_invitation_revoked",
+    { subject: { type: "invitation", id: "sent", name: null, isDeleted: true } },
+    "Mara revoked an invitation to create an account",
+  ],
 ])("SV-12.7 %s with %j reads as a sentence", (kind, event, sentence) => {
   expect(describeAuditEvent(eventOf(kind, event))).toBe(sentence);
 });

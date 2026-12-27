@@ -9,9 +9,13 @@ use super::{SqliteDatabase, end_sessions};
 use crate::error::AppError;
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
-use crate::features::users::admin_count::{AccountChange, AccountStanding, judge_account_change};
+use crate::features::users::admin_count::{
+    AccountChange, AccountStanding, account_not_found, judge_account_change,
+};
 use crate::features::users::instance_role::InstanceRole;
-use crate::features::users::repository::{InstanceUserRepository, ListedUser};
+use crate::features::users::repository::{
+    DeletionByAdmin, DeletionOutlook, InstanceUserRepository, ListedUser,
+};
 use crate::infrastructure::db::stored_time;
 use crate::infrastructure::db::user_list_sql::{
     self, AccountStandingRow, ListedUserRow, account_standings, listed_users,
@@ -99,5 +103,27 @@ impl InstanceUserRepository for SqliteDatabase {
         let event = AuditEvent::of_instance(AuditKind::AccountRoleChanged, user_id, details);
         insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn read_deletion_outlook(
+        &self,
+        user_id: &str,
+    ) -> Result<Option<DeletionOutlook>, AppError> {
+        self.read_outlook_of_deletion(user_id).await
+    }
+
+    async fn delete_user(
+        &self,
+        user_id: &str,
+        deletion: DeletionByAdmin<'_>,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        let is_deleted = self
+            .delete_account_with_teams(user_id, Some(deletion), audit_source)
+            .await?;
+        if !is_deleted {
+            return Err(account_not_found());
+        }
+        Ok(())
     }
 }

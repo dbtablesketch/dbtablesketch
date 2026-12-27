@@ -1,9 +1,12 @@
 //! The two roles on an instance (SV-10.4).
 
+use serde::Serialize;
+
 use crate::features::accounts::repository::{ADMIN_ROLE, MEMBER_ROLE};
 
 /// What a person is on the instance. It says nothing about their teams.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum InstanceRole {
     /// Runs the instance (row C2 of the rights matrix).
     Admin,

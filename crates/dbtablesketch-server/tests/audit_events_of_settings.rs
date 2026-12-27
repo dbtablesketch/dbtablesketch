@@ -17,6 +17,8 @@ use common::audit_log::{
 };
 use common::email_server::{EmailServer, mail_password, working_email_settings};
 use common::instance_requests::{example_request, send, start_for};
+use common::sharing_server::Answer;
+use common::team_requests::INVITATION_ID;
 use common::team_server::MEMBER_USER_ID;
 
 fn case_name(rule: &InstanceRouteRule) -> String {
@@ -35,26 +37,43 @@ async fn admin_user_id(server: &EmailServer) -> String {
 /// setting.
 const EXPORT_PATH: &str = "/audit/export";
 
-/// The events the example request of a line writes.
-async fn expected_events(server: &EmailServer, rule: &InstanceRouteRule) -> Vec<StoredEvent> {
+/// What sending the example request of a line once more does.
+fn is_done_again(rule: &InstanceRouteRule) -> bool {
+    // Each export and each invitation is one of its own.
+    rule.path == EXPORT_PATH || (rule.method == Method::POST && rule.path == "/invitations")
+}
+
+/// The events the example request of a line writes, which answered this.
+async fn expected_events(
+    server: &EmailServer,
+    rule: &InstanceRouteRule,
+    answer: &Answer,
+) -> Vec<StoredEvent> {
     if rule.path == EXPORT_PATH {
         let admin_user_id = admin_user_id(server).await;
         let kind = AuditKind::InstanceLogExported;
         let details = json!({ "format": "csv" });
         return vec![event_by(&admin_user_id, kind, "", "instance", details)];
     }
-    let account_details = match rule.path {
-        "/users/{user_id}/suspension" => json!({}),
-        "/users/{user_id}/role" => json!({ "role": { "old": "member", "new": "admin" } }),
+    let (subject_id, details) = match (rule.method.as_str(), rule.path) {
+        ("POST", "/invitations") => {
+            let invitation_id = answer.json()["id"].as_str().map(str::to_owned);
+            (invitation_id.expect("an invitation has an id"), json!({}))
+        }
+        ("DELETE", "/invitations/{invitation_id}") => (INVITATION_ID.to_owned(), json!({})),
+        ("PUT" | "DELETE", "/users/{user_id}" | "/users/{user_id}/suspension") => {
+            (MEMBER_USER_ID.to_owned(), json!({}))
+        }
+        ("PUT", "/users/{user_id}/role") => (
+            MEMBER_USER_ID.to_owned(),
+            json!({ "role": { "old": "member", "new": "admin" } }),
+        ),
         _ => return setting_events(server, &expected_changes(rule)).await,
     };
     let admin_user_id = admin_user_id(server).await;
     rule.audit_kinds
         .iter()
-        .map(|kind| {
-            let details = account_details.clone();
-            event_by(&admin_user_id, *kind, "", MEMBER_USER_ID, details)
-        })
+        .map(|kind| event_by(&admin_user_id, *kind, "", &subject_id, details.clone()))
         .collect()
 }
 
@@ -119,15 +138,20 @@ async fn sv_12_1_each_change_of_the_instance_writes_one_event() {
         let answer = send(&server, rule, admin_token).await;
         let (_, allowed_status) = example_request(rule);
         assert_eq!(answer.status, allowed_status, "{case}");
-        let expected_events = expected_events(&server, rule).await;
+        let expected_events = expected_events(&server, rule, &answer).await;
         assert_eq!(stored_events(database).await, expected_events, "{case}");
 
-        if rule.path == EXPORT_PATH {
-            // Each export is one of its own.
+        if is_done_again(rule) {
             continue;
         }
         let sent_again = send(&server, rule, admin_token).await;
-        assert_eq!(sent_again.status, allowed_status, "{case}: sent again");
+        let status_again = if rule.path == "/users/{user_id}" {
+            // The account is gone.
+            StatusCode::NOT_FOUND
+        } else {
+            allowed_status
+        };
+        assert_eq!(sent_again.status, status_again, "{case}: sent again");
         assert_eq!(
             stored_events(database).await,
             expected_events,

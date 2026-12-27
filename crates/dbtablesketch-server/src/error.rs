@@ -17,6 +17,8 @@
 //!   (SV-04.2).
 //! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
 //!   deleted (SV-10.4, AC-02.5).
+//! - `own_account` (409): an instance admin deletes their own account among those of the others, or asks
+//!   what that would do; it goes through the account page, with the password (SV-10.5).
 //! - `forbidden` (403): the signed-in user may not do this, such as a user who is not the
 //!   instance admin changing the instance settings (SV-05.2), or a level on the diagram that is too
 //!   low (TM-03.1), or a role in the team (TM-02.1).
@@ -49,12 +51,13 @@
 //! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3), or an
 //!   invitation's or one on the instance is neither `admin` nor `member` (TM-01.2, SV-10.4).
 //! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
-//!   (TM-02.4).
+//!   (TM-02.4), or an account is deleted that is the only owner of teams with other members; the answer
+//!   then adds `teams`, their names (TM-01.9, SV-10.5).
 //! - `invalid_level` (422): a level on a diagram, or a group's default level, is none of `view`,
 //!   `comment`, `edit` and `admin` (TM-04.1, TM-05.4).
 //! - `not_in_team` (422): a grant on a diagram, or a place in a user group, for somebody who is not
 //!   in the team, whether or not they have an account, or for a group of another team (TM-04.2,
-//!   TM-05.3).
+//!   TM-05.3), or a new owner who is not in the team now (SV-10.5).
 //! - `guest_level` (422): a guest of a diagram, who is not in its team, would get edit or admin
 //!   (TM-06.5).
 //! - `group_name_taken` (409): the team has a user group with this name, compared without case
@@ -198,6 +201,9 @@ pub enum AppError {
     /// `last_admin` (SV-10.4, AC-02.5).
     #[error("last admin")]
     LastAdmin,
+    /// The instance admin's own account among those they delete: 409, code `own_account` (SV-10.5).
+    #[error("own account")]
+    OwnAccount,
     /// Setup without the server's setup token, or with a wrong one: 403, code
     /// `setup_token_invalid`.
     #[error("setup token invalid")]
@@ -409,6 +415,7 @@ impl AppError {
             Self::WrongPassword => WRONG_PASSWORD_CODE,
             Self::ConfirmationMismatch { .. } => "confirmation_mismatch",
             Self::LastAdmin => "last_admin",
+            Self::OwnAccount => "own_account",
             Self::SetupTokenInvalid => "setup_token_invalid",
             Self::SetupRequired => "setup_required",
             Self::AlreadySetUp => "already_set_up",
@@ -485,6 +492,7 @@ impl AppError {
             | Self::EmailTaken
             | Self::AlreadySetUp
             | Self::LastAdmin
+            | Self::OwnAccount
             | Self::LastOwner
             | Self::LastOwnerOfTeams { .. }
             | Self::GroupNameTaken
@@ -562,6 +570,7 @@ impl AppError {
             Self::LastAdmin => {
                 "This is the last instance admin. Make somebody else an admin first."
             }
+            Self::OwnAccount => "Delete your own account on your account page.",
             Self::SetupTokenInvalid => "The setup token is missing or wrong.",
             Self::SetupRequired => "Set up this server first.",
             Self::AlreadySetUp => "This server is already set up.",
@@ -576,7 +585,7 @@ impl AppError {
             Self::InvalidRole { message } => message,
             Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
             Self::LastOwnerOfTeams { .. } => {
-                "You are the only owner of a team with other members. Make somebody else an owner first."
+                "A team with other members would have no owner. Make somebody else an owner first."
             }
             Self::InvalidLevel => "A level is view, comment, edit or admin.",
             Self::NotInTeam => "Only the team's own members and groups can be chosen.",

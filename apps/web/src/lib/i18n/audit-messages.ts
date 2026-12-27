@@ -80,6 +80,8 @@ export const auditMessages = {
     account_suspended: "Account suspended",
     account_unsuspended: "Account no longer suspended",
     account_role_changed: "Server admin made or removed",
+    account_invitation_created: "Invited to this server",
+    account_invitation_revoked: "Server invitation revoked",
     signed_in: "Signed in",
     sign_in_failed: "Sign-in failed",
     signed_out_everywhere: "Signed out everywhere",
@@ -160,7 +162,12 @@ export const auditMessages = {
       sign_up: (person: string) => `${person} created an account by public sign-up`,
       invitation: (person: string) => `${person} created an account with an invitation`,
     },
-    accountDeleted: "Somebody deleted their account",
+    ownAccountDeleted: "Somebody deleted their account",
+    accountDeleted: (actor: string) => `${actor} deleted the account of somebody else`,
+    invitedToServer: (actor: string, invited: string) =>
+      `${actor} invited ${invited} to create an account`,
+    serverInvitationRevoked: (actor: string) =>
+      `${actor} revoked an invitation to create an account`,
     accountSuspended: (actor: string, person: string) =>
       `${actor} suspended the account of ${person}`,
     accountUnsuspended: (actor: string, person: string) =>

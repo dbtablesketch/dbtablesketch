@@ -20,12 +20,14 @@ use sqlx::{ConnectOptions, Connection, Row, Sqlite, SqliteConnection, SqlitePool
 use time::OffsetDateTime;
 
 use self::audit_events::{insert_audit_event, insert_diagram_event};
+use self::invitations::find_by_token_hash;
 use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
 use super::user_list_sql;
 use super::{
     DatabaseError, SharedVersionListRow, SharedVersionRow, StoredVersionRow, VersionListRow,
-    diagram_access, grant_sql, highest_level, is_unique_violation, migration_error, read_time,
-    shared_version, shared_version_list_entries, stored_time, stored_version, version_list_entries,
+    diagram_access, grant_sql, highest_level, invitation_sql, is_unique_violation, migration_error,
+    read_time, shared_version, shared_version_list_entries, stored_time, stored_version,
+    version_list_entries,
 };
 use crate::config::Settings;
 use crate::error::AppError;
@@ -267,6 +269,46 @@ impl SetupState for SqliteDatabase {
     }
 }
 
+/// Stores a member with the event of their account, `None` when somebody has the email.
+async fn insert_member(
+    connection: &mut SqliteConnection,
+    new_user: NewUser,
+    way: AccountWay,
+    client_address: IpAddr,
+) -> Result<Option<User>, AppError> {
+    let created_at = stored_time(new_user.created_at)?;
+    // The email column is `UNIQUE COLLATE NOCASE`, so `ON CONFLICT DO NOTHING` skips an email
+    // that differs only in case, in the same statement as the insert (AC-01.3).
+    let inserted = sqlx::query(
+        "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+    )
+    .bind(&new_user.id)
+    .bind(&new_user.name)
+    .bind(&new_user.email)
+    .bind(&new_user.password_hash)
+    .bind(&new_user.role)
+    .bind(&created_at)
+    .bind(&created_at)
+    .execute(&mut *connection)
+    .await
+    .map_err(AppError::internal)?;
+    if inserted.rows_affected() == 0 {
+        return Ok(None);
+    }
+    let source =
+        AuditSource::by_user(&new_user.id, new_user.created_at).from_address(client_address);
+    let details = AuditDetails::way(way);
+    let event = AuditEvent::of_instance(AuditKind::AccountCreated, &new_user.id, details);
+    insert_audit_event(&mut *connection, source, event).await?;
+    Ok(Some(User {
+        id: new_user.id,
+        name: new_user.name,
+        email: new_user.email,
+        role: new_user.role,
+    }))
+}
+
 #[async_trait]
 impl UserRepository for SqliteDatabase {
     async fn create_first_user(
@@ -315,39 +357,38 @@ impl UserRepository for SqliteDatabase {
         way: AccountWay,
         client_address: IpAddr,
     ) -> Result<Option<User>, AppError> {
-        let created_at = stored_time(new_user.created_at)?;
         let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
-        // The email column is `UNIQUE COLLATE NOCASE`, so `ON CONFLICT DO NOTHING` skips an email
-        // that differs only in case, in the same statement as the insert (AC-01.3).
-        let inserted = sqlx::query(
-            "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        )
-        .bind(&new_user.id)
-        .bind(&new_user.name)
-        .bind(&new_user.email)
-        .bind(&new_user.password_hash)
-        .bind(&new_user.role)
-        .bind(&created_at)
-        .bind(&created_at)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        if inserted.rows_affected() == 0 {
-            return Ok(None);
-        }
-        let source =
-            AuditSource::by_user(&new_user.id, new_user.created_at).from_address(client_address);
-        let details = AuditDetails::way(way);
-        let event = AuditEvent::of_instance(AuditKind::AccountCreated, &new_user.id, details);
-        insert_audit_event(&mut transaction, source, event).await?;
+        let created_user = insert_member(&mut transaction, new_user, way, client_address).await?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(Some(User {
-            id: new_user.id,
-            name: new_user.name,
-            email: new_user.email,
-            role: new_user.role,
-        }))
+        Ok(created_user)
+    }
+
+    async fn create_member_by_instance_invitation(
+        &self,
+        new_user: NewUser,
+        token_hash: &str,
+        client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
+        let now = new_user.created_at;
+        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        let invitation = find_by_token_hash(&mut transaction, token_hash)
+            .await?
+            .filter(|invitation| invitation.is_open(now) && invitation.target.is_instance())
+            .ok_or(AppError::InvitationNotFound)?;
+        let used = sqlx::query(invitation_sql::DELETE_USED)
+            .bind(&invitation.id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if used.rows_affected() == 0 {
+            return Err(AppError::InvitationNotFound);
+        }
+        let way = AccountWay::Invitation;
+        let created_user = insert_member(&mut transaction, new_user, way, client_address).await?;
+        if created_user.is_some() {
+            transaction.commit().await.map_err(AppError::internal)?;
+        }
+        Ok(created_user)
     }
 
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError> {
@@ -478,7 +519,8 @@ impl UserRepository for SqliteDatabase {
         user_id: &str,
         audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
-        self.delete_account_with_teams(user_id, audit_source).await
+        self.delete_account_with_teams(user_id, None, audit_source)
+            .await
     }
 }
 

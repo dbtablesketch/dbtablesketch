@@ -6,6 +6,7 @@ use time::OffsetDateTime;
 
 use super::audit_events::{insert_audit_event, insert_diagram_event};
 use super::grants::{insert_grant_event, read_granted_level, read_standing};
+use super::users::lock_and_read_standings;
 use super::{PostgresDatabase, lock_diagram};
 use crate::error::AppError;
 use crate::features::access::grants::repository::Grantee;
@@ -17,6 +18,7 @@ use crate::features::invitations::repository::{
     AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation,
 };
 use crate::features::teams::role::{RoleCheck, TeamRole};
+use crate::features::users::admin_count::judge_asking_admin;
 use crate::infrastructure::db::grant_sql::stored_level;
 use crate::infrastructure::db::invitation_sql::{self, InvitationRow};
 use crate::infrastructure::db::team_sql::{self, TeamRow, stored_role, team};
@@ -50,13 +52,13 @@ async fn read_invitations(
             }
             None => None,
         };
-        invitations.extend(row.into_invitation(inviter_level)?);
+        invitations.push(row.into_invitation(inviter_level)?);
     }
     Ok(invitations)
 }
 
 /// The invitation with this token hash, read over this connection.
-async fn find_by_token_hash(
+pub(super) async fn find_by_token_hash(
     connection: &mut PgConnection,
     token_hash: &str,
 ) -> Result<Option<Invitation>, AppError> {
@@ -226,6 +228,75 @@ impl InvitationRepository for PostgresDatabase {
         transaction.commit().await.map_err(AppError::internal)
     }
 
+    async fn invite_to_instance(
+        &self,
+        admin_user_id: &str,
+        new_invitation: NewInvitation,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        let expires_at = stored_time(new_invitation.expires_at)?;
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let accounts =
+            lock_and_read_standings(&mut transaction, [admin_user_id, admin_user_id]).await?;
+        judge_asking_admin(admin_user_id, &accounts)?;
+        sqlx::query(invitation_sql::DELETE_OF_INSTANCE_FOR_EMAIL)
+            .bind(&new_invitation.email)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        sqlx::query(invitation_sql::INSERT_TO_INSTANCE)
+            .bind(&new_invitation.id)
+            .bind(&new_invitation.token_hash)
+            .bind(&new_invitation.email)
+            .bind(admin_user_id)
+            .bind(&expires_at)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let event = AuditEvent::of_instance(
+            AuditKind::AccountInvitationCreated,
+            &new_invitation.id,
+            AuditDetails::none(),
+        );
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn list_instance_invitations(&self) -> Result<Vec<Invitation>, AppError> {
+        let mut connection = self.pool.acquire().await.map_err(AppError::internal)?;
+        let rows = sqlx::query_as::<_, InvitationRow>(invitation_sql::SELECT_OF_INSTANCE)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(AppError::internal)?;
+        read_invitations(&mut connection, rows).await
+    }
+
+    async fn revoke_from_instance(
+        &self,
+        admin_user_id: &str,
+        invitation_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let accounts =
+            lock_and_read_standings(&mut transaction, [admin_user_id, admin_user_id]).await?;
+        judge_asking_admin(admin_user_id, &accounts)?;
+        let revoked = sqlx::query(invitation_sql::DELETE_OF_INSTANCE)
+            .bind(invitation_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if revoked.rows_affected() > 0 {
+            let event = AuditEvent::of_instance(
+                AuditKind::AccountInvitationRevoked,
+                invitation_id,
+                AuditDetails::none(),
+            );
+            insert_audit_event(&mut transaction, audit_source, event).await?;
+        }
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
     async fn find_invitation(&self, token_hash: &str) -> Result<Option<Invitation>, AppError> {
         let mut connection = self.pool.acquire().await.map_err(AppError::internal)?;
         find_by_token_hash(&mut connection, token_hash).await
@@ -250,10 +321,11 @@ impl InvitationRepository for PostgresDatabase {
                 lock_diagram(&mut transaction, diagram_id).await?;
                 transaction
             }
+            InvitationTarget::Instance { .. } => return Err(AppError::InvitationNotFound),
         };
         let invitation = find_by_token_hash(&mut transaction, token_hash)
             .await?
-            .filter(|invitation| invitation.is_open(now))
+            .filter(|invitation| invitation.is_open(now) && !invitation.target.is_instance())
             .ok_or(AppError::InvitationNotFound)?;
         let count_with_email =
             sqlx::query_scalar::<_, i64>(invitation_sql::COUNT_PERSON_WITH_EMAIL)
@@ -338,6 +410,7 @@ impl InvitationRepository for PostgresDatabase {
                     level,
                 })
             }
+            InvitationTarget::Instance { .. } => return Err(AppError::InvitationNotFound),
         };
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(accepted)

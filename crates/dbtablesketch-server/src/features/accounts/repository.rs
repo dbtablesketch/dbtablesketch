@@ -122,6 +122,16 @@ pub trait UserRepository: Send + Sync {
         client_address: IpAddr,
     ) -> Result<Option<User>, AppError>;
 
+    /// The same for an invitation to the instance, which it uses up in the same transaction (SV-10.2):
+    /// `invitation_not_found` unless the invitation with this token hash works at the time the account
+    /// is made, so two requests at once make one account. `None` leaves the invitation.
+    async fn create_member_by_instance_invitation(
+        &self,
+        new_user: NewUser,
+        token_hash: &str,
+        client_address: IpAddr,
+    ) -> Result<Option<User>, AppError>;
+
     /// The user with this email address, compared without case after trimming.
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError>;
 

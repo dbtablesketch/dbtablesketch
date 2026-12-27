@@ -8,31 +8,41 @@ use super::{PostgresDatabase, end_sessions};
 use crate::error::AppError;
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
-use crate::features::users::admin_count::{AccountChange, AccountStanding, judge_account_change};
+use crate::features::users::admin_count::{
+    AccountChange, AccountStanding, account_not_found, judge_account_change,
+};
 use crate::features::users::instance_role::InstanceRole;
-use crate::features::users::repository::{InstanceUserRepository, ListedUser};
+use crate::features::users::repository::{
+    DeletionByAdmin, DeletionOutlook, InstanceUserRepository, ListedUser,
+};
 use crate::infrastructure::db::stored_time;
 use crate::infrastructure::db::user_list_sql::{
     self, AccountStandingRow, ListedUserRow, account_standings, listed_users,
 };
 
-/// The key of the lock that every write takes which can take an admin away or give one. It has no
+/// The key of the lock that every write takes which can take an admin away or give one, or which only
+/// an admin may do. It has no
 /// meaning of its own.
 const ADMIN_CHANGES_LOCK_KEY: i64 = 1_061_010_004;
 
 /// Waits for every other such write to end and keeps the next ones waiting until this transaction ends.
-/// Then it reads what these two people are now, with every admin who is not suspended. Two admins who
-/// demote each other would otherwise each still see the other one (SV-10.4). It is the first lock of a
-/// transaction, so nobody who holds another one waits for it.
+/// It is the first lock of a transaction, so nobody who holds another one waits for it.
+pub(super) async fn lock_admin_changes(connection: &mut PgConnection) -> Result<(), AppError> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(ADMIN_CHANGES_LOCK_KEY)
+        .execute(connection)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
+}
+
+/// Takes that lock and reads what these two people are now, with every admin who is not suspended. Two
+/// admins who demote each other would otherwise each still see the other one (SV-10.4).
 pub(super) async fn lock_and_read_standings(
     connection: &mut PgConnection,
     user_ids: [&str; 2],
 ) -> Result<Vec<AccountStanding>, AppError> {
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
-        .bind(ADMIN_CHANGES_LOCK_KEY)
-        .execute(&mut *connection)
-        .await
-        .map_err(AppError::internal)?;
+    lock_admin_changes(&mut *connection).await?;
     // A statement of its own, so it sees what the write before has committed.
     let rows = sqlx::query_as::<_, AccountStandingRow>(user_list_sql::SELECT_STANDINGS)
         .bind(user_ids[0])
@@ -116,5 +126,27 @@ impl InstanceUserRepository for PostgresDatabase {
         let event = AuditEvent::of_instance(AuditKind::AccountRoleChanged, user_id, details);
         insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn read_deletion_outlook(
+        &self,
+        user_id: &str,
+    ) -> Result<Option<DeletionOutlook>, AppError> {
+        self.read_outlook_of_deletion(user_id).await
+    }
+
+    async fn delete_user(
+        &self,
+        user_id: &str,
+        deletion: DeletionByAdmin<'_>,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        let is_deleted = self
+            .delete_account_with_teams(user_id, Some(deletion), audit_source)
+            .await?;
+        if !is_deleted {
+            return Err(account_not_found());
+        }
+        Ok(())
     }
 }

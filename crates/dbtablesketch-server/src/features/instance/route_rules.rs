@@ -112,6 +112,37 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
     ),
     rule(
         Method::GET,
+        "/users/{user_id}/deletion",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    // With the events of the person's teams, as deleting one's own account writes them.
+    rule(
+        Method::DELETE,
+        "/users/{user_id}",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountDeleted],
+    ),
+    rule(
+        Method::GET,
+        "/invitations",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::POST,
+        "/invitations",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountInvitationCreated],
+    ),
+    rule(
+        Method::DELETE,
+        "/invitations/{invitation_id}",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountInvitationRevoked],
+    ),
+    rule(
+        Method::GET,
         "/audit",
         InstanceRightsRow::Administer,
         WRITES_NO_EVENT,

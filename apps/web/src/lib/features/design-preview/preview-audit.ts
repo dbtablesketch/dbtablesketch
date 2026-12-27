@@ -179,7 +179,12 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
     { person: gustav, subject: account(gustav), details: { way: "invitation" } },
     { person: bea, subject: account(bea), details: { way: "sign_up" } },
   ],
-  account_deleted: [{ person: deletedPerson, subject: account(deletedPerson) }],
+  account_deleted: [
+    { person: deletedPerson, subject: account(deletedPerson) },
+    { person: ada, subject: account(deletedPerson) },
+  ],
+  account_invitation_created: [{ person: ada, subject: pendingInvitation }],
+  account_invitation_revoked: [{ person: ada, subject: usedInvitation }],
   account_suspended: [{ person: ada, subject: account(gustav) }],
   account_unsuspended: [{ person: ada, subject: account(gustav) }],
   account_role_changed: [

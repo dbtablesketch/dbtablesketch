@@ -9,7 +9,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 
 use super::repository::{PasswordSetter, ProfileUpdate, User, UserRepository};
-use super::{email_field_error, name_field_error};
+use super::{check_deletion_confirmation, email_field_error, name_field_error};
 use crate::error::{AppError, FieldError};
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
@@ -191,11 +191,7 @@ impl AccountService {
             confirmation,
             client_address,
         } = deletion;
-        if !confirmation.trim().eq_ignore_ascii_case(user.email.trim()) {
-            return Err(AppError::ConfirmationMismatch {
-                message: "Type your email to confirm.",
-            });
-        }
+        check_deletion_confirmation(&confirmation, &user.email, "Type your email to confirm.")?;
         self.check_current_password(user, Some(password), client_address)
             .await?;
         let audit_source =

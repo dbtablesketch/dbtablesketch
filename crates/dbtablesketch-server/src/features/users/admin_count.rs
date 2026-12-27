@@ -31,39 +31,52 @@ pub enum AccountChange {
     SetRole(InstanceRole),
     /// Suspends it, or lets the person sign in again.
     SetSuspended(bool),
+    /// Deletes it, which nobody does to their own here (SV-10.5).
+    Delete,
 }
 
-/// Judges a change of the account `user_id` by the person `admin_user_id`, and answers what the account
-/// is before it, `None` when it is that already and nothing is to be done. `accounts` holds both and
-/// every admin who is not suspended, as far as they exist. The refusals, in order: 401 for somebody
-/// whose own account is gone or suspended, 403 `forbidden` for no admin, 404 for no such account, 409
-/// `last_admin`.
-pub fn judge_account_change<'a>(
+/// Judges whether the person may do an admin's work now: 401 for somebody whose own account is gone or
+/// suspended, 403 `forbidden` for no admin.
+pub fn judge_asking_admin(
     admin_user_id: &str,
-    user_id: &str,
-    change: AccountChange,
-    accounts: &'a [AccountStanding],
-) -> Result<Option<&'a AccountStanding>, AppError> {
+    accounts: &[AccountStanding],
+) -> Result<(), AppError> {
     let asking = find_account(admin_user_id, accounts)
         .filter(|account| !account.is_suspended)
         .ok_or(AppError::Unauthenticated)?;
     if !asking.is_working_admin() {
         return Err(admin_required());
     }
-    let account = find_account(user_id, accounts).ok_or_else(|| AppError::NotFound {
-        message: "There is no such account.".to_owned(),
-    })?;
+    Ok(())
+}
+
+/// Judges a change of the account `user_id` by the person `admin_user_id`, and answers what the account
+/// is before it, `None` when it is that already and nothing is to be done. `accounts` holds both and
+/// every admin who is not suspended, as far as they exist. The refusals, in order: those of
+/// [`judge_asking_admin`], 404 for no such account, 409 `last_admin`, 409 `own_account`.
+pub fn judge_account_change<'a>(
+    admin_user_id: &str,
+    user_id: &str,
+    change: AccountChange,
+    accounts: &'a [AccountStanding],
+) -> Result<Option<&'a AccountStanding>, AppError> {
+    judge_asking_admin(admin_user_id, accounts)?;
+    let account = find_account(user_id, accounts).ok_or_else(account_not_found)?;
     let (is_so_already, takes_an_admin) = match change {
         AccountChange::SetRole(role) => (account.role == role, role != InstanceRole::Admin),
         AccountChange::SetSuspended(is_suspended) => {
             (account.is_suspended == is_suspended, is_suspended)
         }
+        AccountChange::Delete => (false, true),
     };
     if is_so_already {
         return Ok(None);
     }
     if takes_an_admin {
         ensure_an_admin_stays(user_id, accounts)?;
+    }
+    if change == AccountChange::Delete && user_id == admin_user_id {
+        return Err(AppError::OwnAccount);
     }
     Ok(Some(account))
 }
@@ -79,6 +92,13 @@ pub fn ensure_an_admin_stays(user_id: &str, accounts: &[AccountStanding]) -> Res
         return Err(AppError::LastAdmin);
     }
     Ok(())
+}
+
+/// The 404 for an id no account has.
+pub fn account_not_found() -> AppError {
+    AppError::NotFound {
+        message: "There is no such account.".to_owned(),
+    }
 }
 
 fn find_account<'a>(user_id: &str, accounts: &'a [AccountStanding]) -> Option<&'a AccountStanding> {
@@ -150,6 +170,26 @@ mod tests {
         assert_eq!(outcome(GRACE, UNSUSPEND, &accounts), "changed");
         assert!(ensure_an_admin_stays(GRACE, &accounts).is_ok());
         assert!(ensure_an_admin_stays("nobody", &accounts).is_ok());
+    }
+
+    // AC: SV-10.5
+    #[test]
+    fn sv_10_5_an_admin_deletes_every_account_but_their_own() {
+        use InstanceRole::{Admin, Member};
+        let ada = account(ADA, Admin, false);
+        for (grace_role, is_grace_suspended, own_outcome) in [
+            (Member, false, "last_admin"),
+            (Admin, true, "last_admin"),
+            (Admin, false, "own_account"),
+        ] {
+            let accounts = [ada.clone(), account(GRACE, grace_role, is_grace_suspended)];
+            assert_eq!(outcome(GRACE, AccountChange::Delete, &accounts), "changed");
+            assert_eq!(outcome(ADA, AccountChange::Delete, &accounts), own_outcome);
+        }
+        assert_eq!(
+            outcome("nobody", AccountChange::Delete, &[ada]),
+            "not_found"
+        );
     }
 
     // AC: SV-10.1, SV-10.4

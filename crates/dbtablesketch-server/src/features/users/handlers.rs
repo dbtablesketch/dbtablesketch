@@ -6,7 +6,7 @@ use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 
-use super::dto::{InstanceRoleRequest, UserPageBody};
+use super::dto::{DeleteUserRequest, DeletionOutlookBody, InstanceRoleRequest, UserPageBody};
 use super::service::InstanceUserService;
 use super::user_page::UserListQuery;
 use crate::error::AppError;
@@ -70,6 +70,37 @@ pub async fn set_user_role(
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     instance_user_service
         .set_role(&current_user.user, &user_id, &request.role, client_address)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /api/instance/users/{user_id}/deletion` (SV-10.5): 200 with what deleting the account would do;
+/// 409 `own_account`.
+pub async fn read_deletion_outlook(
+    State(instance_user_service): State<InstanceUserService>,
+    current_user: CurrentUser,
+    Path(user_id): Path<String>,
+) -> Result<Json<DeletionOutlookBody>, AppError> {
+    let outlook = instance_user_service
+        .read_deletion_outlook(&current_user.user, &user_id)
+        .await?;
+    Ok(Json(outlook.into()))
+}
+
+/// `DELETE /api/instance/users/{user_id}` (SV-10.5): 204, the account and what belongs to it gone; 400
+/// `invalid_json`, 409 `last_admin` or `own_account`, 422 `confirmation_mismatch` or `not_in_team`, 409
+/// `last_owner` with the names of the teams.
+pub async fn delete_user(
+    State(instance_user_service): State<InstanceUserService>,
+    ClientAddress(client_address): ClientAddress,
+    current_user: CurrentUser,
+    Path(user_id): Path<String>,
+    request: Result<Json<DeleteUserRequest>, JsonRejection>,
+) -> Result<StatusCode, AppError> {
+    require_admin(&current_user.user)?;
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    instance_user_service
+        .delete_user(&current_user.user, &user_id, &request, client_address)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

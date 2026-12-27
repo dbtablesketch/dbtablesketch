@@ -12,7 +12,7 @@ pub use routes::account_routes;
 
 use std::borrow::Cow;
 
-use crate::error::FieldError;
+use crate::error::{AppError, FieldError};
 
 /// The most characters a name may have, after trimming (decision D6 of the server-accounts
 /// plan).
@@ -62,4 +62,17 @@ pub fn email_field_error(email: &str) -> Option<FieldError> {
             message: "Enter an email address like name@example.com.",
         })
     }
+}
+
+/// 422 `confirmation_mismatch` unless the text is the email of the account that would be deleted,
+/// compared after trimming and without case (AC-02.2, SV-10.5).
+pub fn check_deletion_confirmation(
+    confirmation: &str,
+    email: &str,
+    message: &'static str,
+) -> Result<(), AppError> {
+    if confirmation.trim().eq_ignore_ascii_case(email.trim()) {
+        return Ok(());
+    }
+    Err(AppError::ConfirmationMismatch { message })
 }

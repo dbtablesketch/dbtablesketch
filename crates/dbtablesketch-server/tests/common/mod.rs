@@ -97,7 +97,9 @@ use dbtablesketch_server::features::update_check::offer::PublishedRelease;
 use dbtablesketch_server::features::update_check::service::UpdateCheckState;
 use dbtablesketch_server::features::update_check::source::{ReleaseSource, ReleaseSourceProblem};
 use dbtablesketch_server::features::users::instance_role::InstanceRole;
-use dbtablesketch_server::features::users::repository::{InstanceUserRepository, ListedUser};
+use dbtablesketch_server::features::users::repository::{
+    DeletionByAdmin, DeletionOutlook, InstanceUserRepository, ListedUser,
+};
 use dbtablesketch_server::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
@@ -348,6 +350,15 @@ impl UserRepository for FakeUserRepository {
         };
         users.push((user.clone(), new_user.password_hash));
         Ok(Some(user))
+    }
+
+    async fn create_member_by_instance_invitation(
+        &self,
+        _new_user: NewUser,
+        _token_hash: &str,
+        _client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
+        Err(AppError::InvitationNotFound)
     }
 
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError> {
@@ -810,6 +821,28 @@ impl InvitationRepository for NoInvitationRepository {
         Err(diagram_not_found())
     }
 
+    async fn invite_to_instance(
+        &self,
+        _admin_user_id: &str,
+        _new_invitation: NewInvitation,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn list_instance_invitations(&self) -> Result<Vec<Invitation>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn revoke_from_instance(
+        &self,
+        _admin_user_id: &str,
+        _invitation_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
     async fn find_invitation(&self, _token_hash: &str) -> Result<Option<Invitation>, AppError> {
         Ok(None)
     }
@@ -1036,6 +1069,22 @@ impl InstanceUserRepository for NoInstanceUserRepository {
         _admin_user_id: &str,
         _user_id: &str,
         _role: InstanceRole,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn read_deletion_outlook(
+        &self,
+        _user_id: &str,
+    ) -> Result<Option<DeletionOutlook>, AppError> {
+        Ok(None)
+    }
+
+    async fn delete_user(
+        &self,
+        _user_id: &str,
+        _deletion: DeletionByAdmin<'_>,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())

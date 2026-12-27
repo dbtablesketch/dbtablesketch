@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Accounts, suspending and admins
-- [ ] Part 2 Inviting and deleting
+- [x] Part 2 Inviting and deleting
 - [ ] Part 3 The Users page
 - [ ] Part 4 Inviting and deleting on the page
 
@@ -83,17 +83,26 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-27, part 1): signing in to a suspended account with the right password writes `sign_in_failed` with `failure: account_suspended`, by nobody known, after the answer, as a wrong password does (D8 of the audit log). Reason: SV-12.2 wants every failed sign-in to an existing account, and an admin should see that somebody has the password. The limiter counts it as a right password.
 - D7 (2026-12-27, part 1): whoever asks is judged again in the transaction, before what they ask: 401 when their account is gone or suspended by then, 403 when they are no admin any more, then 404, then 409 `last_admin`. So of two admins who demote each other at once the second gets 403, who suspend each other 401, and who each give up their own role 409. A change to what is there already answers 204 and writes nothing.
 - D8 (2026-12-27, part 1): `DELETE /api/account` judges the last admin in its transaction, so after the confirmation and the password, no longer before them.
+- D9 (2026-12-27, part 2): `POST /api/invitations/sign-up` looks at the invitation before it answers `sign_up_closed`: one to the instance goes on, and every other body, token or invitation still reads only that sign-up is closed. Reason: SV-10.2 wants the account whatever the settings say, and TM-01.5's answers stay.
+- D10 (2026-12-27, part 2): an invitation to the instance answers `role: "member"`, and its events are the kinds `account_invitation_created` and `account_invitation_revoked` in the instance's log, which names the email while it is pending. Reason: the fields are those of TM-01.2, and a team's log does the same.
+- D11 (2026-12-27, part 2): one's own account answers 409 `last_admin` for the last admin and 409 `own_account` with a second one; asking what its deletion would do answers `own_account` too. Reason: SV-10.4 names the first, and the page can tell the two apart.
+- D12 (2026-12-27, part 2): a named owner answers 422 `not_in_team` when they are not another member of the team now, when everybody else has left it (the team would go, which the admin was not told), and when the person is not in that team. Named for a team that has another owner by now, they stay what they are. The 422 goes before the 409 `last_owner`.
+- D13 (2026-12-27, part 2): deleting an account as the admin also deletes the pending invitation to the instance for its email, without an event. Reason: a link the person kept would let them back in, as TM-01.7 says of a team. Those to teams and diagrams stay, as when somebody deletes their own account.
 
 ## Handoff
 
-- Done: part 1. `GET /api/instance/users` (`cursor`, `search`; answers `users` and `next_cursor`), `PUT` and `DELETE /api/instance/users/{user_id}/suspension` and `PUT /api/instance/users/{user_id}/role` with `{"role": "admin" | "member"}`, the last three answering 204. Deleting one's own account works for an admin while another one is not suspended. `last_sign_in_at` is written with every new session. New audit kinds `account_suspended`, `account_unsuspended` and `account_role_changed`, with their sentences in the web app and the preview (its test compares the kinds with the server's).
-- Checked locally: `bun run check`, `cargo clippy --all-targets`, `cargo fmt --check`. A debug build on SQLite with 10,000 accounts answered the list and a search in 50 ms each, and each request was tried by hand there. Not tried on PostgreSQL.
-- Not run yet, CI on part 1's commit is still open: all Rust tests, above all the new `user_list.rs`, `user_suspension.rs` and `instance_admins.rs`, the unit tests of `admin_count.rs` and `user_page.rs`, the changed `invitations.rs`, `account_deletion_api.rs` and `audit_events_of_settings.rs`, and `describe-audit-event.test.ts`. Part 2 reads those check runs first.
-- Checked by the adviser on part 1's files and commit (2026-12-27); its tests have not run yet, and nothing of it has run on PostgreSQL. Its diff is being read while part 2 runs; what is found comes to that tab.
-- Part 2, begun: CodeQL failed on part 1's commit with four alerts for assertion messages with a `user_id` in `instance_admins.rs` and `user_list.rs`; they print none any more.
-- Left: parts 2 to 4.
-- For part 2: a write that can take an admin away or give one starts with `lock_and_read_standings` (`postgres/users.rs`, an advisory lock, always the first lock of the transaction) or `read_standings` (`sqlite/users.rs`), then `judge_account_change` or `ensure_an_admin_stays` (`features/users/admin_count.rs`). `delete_account_with_teams` calls `ensure_an_admin_stays` already; deleting somebody else's account also has to judge who asks, for which `AccountChange` can get a `Delete`. Test steps are in `tests/common/user_requests.rs`; a new line of `INSTANCE_ROUTE_RULES` needs its request in `tests/common/instance_requests.rs` and its events in `audit_events_of_settings.rs`.
+- Done: part 2, on the server.
+  - `POST /api/instance/invitations` with `email` (201 with `id`, `email`, `role`, `expires_at` and `link`), `GET` (the pending ones: `id`, `email`, `role`, `inviter_name`, `expires_at`) and `DELETE /api/instance/invitations/{invitation_id}` (204).
+  - `POST /api/invitations/read` answers `kind: "instance"` with `inviter_name`, `email` and `can_create_account`, which is always true for it. `POST /api/invitations/sign-up` makes the account and uses the invitation up; accepting one answers 404 and leaves it.
+  - `GET /api/instance/users/{user_id}/deletion`: `personal_diagram_count`, `deleted_team_count` and `ownerless_teams` (`id`, `name`, `members` with `id` and `name`).
+  - `DELETE /api/instance/users/{user_id}` with `confirmation` and `new_owners` (team id to user id): 204, 422 `confirmation_mismatch` or `not_in_team`, 409 `last_admin`, `own_account` or `last_owner` with `teams`.
+- Fixed from part 1's checks (`3beade6d`), in a commit of its own: CodeQL had four alerts for assertion messages with a `user_id` in `instance_admins.rs` and `user_list.rs`. No message of a test may print an id from a variable named so.
+- Part 1's checks when part 2 pushed: all green but CodeQL, with the Rust tests on SQLite (three systems) and PostgreSQL 15, `js` and the e2e shards; `acceptance` had not started.
+- Checked locally: `bun run check`, `cargo clippy --all-targets`, `cargo fmt --check`. Each request was tried by hand on a debug build with SQLite, with two sign-ups by one link at once and a member who left the team between the two requests. Not tried on PostgreSQL.
+- Not run yet, CI on part 2's commit is still open: the new `instance_invitations.rs` and `account_deletion_by_admin.rs`, the changed `audit_events_of_settings.rs`, `audit_secrets.rs` (its requests come from the changed `common/instance_requests.rs`) and `account_deletion.rs`, the unit tests of `invitation.rs`, `admin_count.rs` and `teams/account_deletion.rs`, and `describe-audit-event.test.ts`. Part 3 reads those check runs first.
+- Left: parts 3 and 4.
 - For part 3: `/settings/account` still hides Delete account from every admin (AC-02.5's old rule) and shows its own text; the server refuses only the last admin now. The changelog has no line yet, since nobody sees any of this before the page.
-- Decisions: D1 to D8.
-- Files: `features/users/` (two more than planned: `instance_role.rs` and `user_page.rs`), `infrastructure/db/user_list_sql.rs` and both `users.rs`.
+- For part 4: the audit log's sentences for the new kinds are there, in the app and the preview (step 5 of its Code section), as a test compares the kinds. `/invite` does not know `kind: "instance"` yet. The message of `last_owner` with `teams` no longer says "You", since an admin reads it too.
+- Decisions: D1 to D13.
+- Files: `features/invitations/`, `features/users/`, `features/teams/account_deletion.rs`, `features/auth/sign_up_service.rs`, both adapters' `invitations.rs`, `account_deletion.rs` and `users.rs`, `insert_member` in `sqlite.rs` and `postgres.rs`.
 - Open questions: none.

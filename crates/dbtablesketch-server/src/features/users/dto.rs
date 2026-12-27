@@ -1,8 +1,10 @@
 //! The bodies of the accounts' endpoints.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
-use super::repository::ListedUser;
+use super::repository::{DeletionOutlook, ListedUser, OwnerlessTeam};
 use super::user_page::UserPage;
 use crate::error::AppError;
 use crate::features::diagrams::dto::wire_time;
@@ -69,4 +71,76 @@ pub struct InstanceRoleRequest {
     /// `admin` or `member`.
     #[serde(default)]
     pub role: String,
+}
+
+/// The body that deletes an account (SV-10.5). A missing confirmation counts as empty.
+#[derive(Debug, Deserialize)]
+pub struct DeleteUserRequest {
+    /// The email of the account, typed out.
+    #[serde(default)]
+    pub confirmation: String,
+    /// The new owner's id by the id of the team, for each team that needs one.
+    #[serde(default)]
+    pub new_owners: BTreeMap<String, String>,
+}
+
+/// What deleting an account would do.
+#[derive(Debug, Serialize)]
+pub struct DeletionOutlookBody {
+    /// How many personal diagrams go.
+    pub personal_diagram_count: i64,
+    /// How many teams go, since nobody else is in them. Their names are not told.
+    pub deleted_team_count: usize,
+    /// The teams that need a new owner, by name.
+    pub ownerless_teams: Vec<OwnerlessTeamBody>,
+}
+
+/// A team that needs a new owner.
+#[derive(Debug, Serialize)]
+pub struct OwnerlessTeamBody {
+    /// The team's id.
+    pub id: String,
+    /// The team's name.
+    pub name: String,
+    /// Everybody else in it, by name.
+    pub members: Vec<OtherMemberBody>,
+}
+
+/// A member who can become the owner.
+#[derive(Debug, Serialize)]
+pub struct OtherMemberBody {
+    /// The person's id.
+    pub id: String,
+    /// The person's name.
+    pub name: String,
+}
+
+impl From<DeletionOutlook> for DeletionOutlookBody {
+    fn from(outlook: DeletionOutlook) -> Self {
+        let mut ownerless_teams = outlook.ownerless_teams;
+        ownerless_teams.sort_by_cached_key(|team| (team.name.to_lowercase(), team.id.clone()));
+        Self {
+            personal_diagram_count: outlook.personal_diagram_count,
+            deleted_team_count: outlook.deleted_team_count,
+            ownerless_teams: ownerless_teams.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl From<OwnerlessTeam> for OwnerlessTeamBody {
+    fn from(team: OwnerlessTeam) -> Self {
+        let mut members = team.other_members;
+        members.sort_by_cached_key(|member| (member.name.to_lowercase(), member.id.clone()));
+        Self {
+            id: team.id,
+            name: team.name,
+            members: members
+                .into_iter()
+                .map(|member| OtherMemberBody {
+                    id: member.id,
+                    name: member.name,
+                })
+                .collect(),
+        }
+    }
 }

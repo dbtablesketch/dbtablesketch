@@ -138,7 +138,11 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
     const describeWay = entryOf(sentences.accountCreatedBy, event.details.way);
     return (describeWay ?? sentences.accountCreated)(subjectOf(event));
   }),
-  account_deleted: ofInstance(() => sentences.accountDeleted),
+  account_deleted: ofInstance((event) =>
+    isAboutActor(event, event.subject.id)
+      ? sentences.ownAccountDeleted
+      : sentences.accountDeleted(actorOf(event)),
+  ),
   account_suspended: ofInstance((event) =>
     isAboutActor(event, event.subject.id)
       ? sentences.ownAccountSuspended(actorOf(event))
@@ -156,6 +160,12 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
           oldRoleOf(event),
           newRoleOf(event),
         ),
+  ),
+  account_invitation_created: ofInstance((event) =>
+    sentences.invitedToServer(actorOf(event), event.subject.name ?? auditMessages.somebody),
+  ),
+  account_invitation_revoked: ofInstance((event) =>
+    sentences.serverInvitationRevoked(actorOf(event)),
   ),
   team_deleted: ofInstance((event) => sentences.teamDeleted(actorOf(event))),
   setting_changed: ofInstance((event) => {
