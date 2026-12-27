@@ -95,6 +95,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: part 1. Below edit the editor is read-only with a "View only" or "Can comment" badge, in the
   app and in the preview (`?show=view-only`, `?show=can-comment`). With edit, Manage access and the
   visibility are left out. `bun run check` passes.
+- Checked by the adviser on part 1, from its commit and its Handoff; its tests had not run in CI yet, and the adviser reads the code while part 2 runs
 - Left: parts 2 to 8.
 - **CI is still open** on part 1's commit, and none of its tests has run. Part 2 reads the check runs
   first. New tests: `tests/server/access-read-only.spec.ts`, `tests/e2e/access-read-only-preview.spec.ts`,

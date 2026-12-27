@@ -16,6 +16,8 @@ Somebody whose access is lowered keeps their work and knows what happened.
 - A refused save arrives as a `StorageError` with `serverCode` (`forbidden`, `not_found`); the conflict question of SV-06.10 in `diagram-storage-controller.svelte.ts` has Save as a copy.
 - `GET /api/diagrams` answers `access` for each entry; `DashboardDiagram` does not read it. The card's menu is `diagram-card-menu.svelte`.
 - A 404 on a save can also mean the diagram was deleted; today's text for that stands in the controller.
+- The recovery draft below edit stays as part 1 built it: offered, then copied or exported, never saved.
+- Begin with the check runs of the branch's newest commit (the handover after `a6065991`; its push cancels the run of the one before).
 
 ## Code
 
