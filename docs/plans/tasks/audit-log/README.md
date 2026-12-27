@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The event, and those of a team (2026-12-27; its tests run in CI only, see Handoff)
 - [x] Part 2 Events of diagrams and of the instance (2026-12-27; its tests run in CI only, see Handoff)
 - [x] Part 3 Events of accounts (2026-12-27; its tests run in CI only, see Handoff)
-- [ ] Part 4 Reading, keeping and exporting
+- [x] Part 4 Reading, keeping and exporting (2026-12-27; its tests run in CI only, see Handoff)
 - [ ] Part 5 The pages
 
 ## Decisions
@@ -93,25 +93,40 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D13 (2026-12-27, adviser, asked by part 2): a guest who deletes their account writes `diagram_guest_left` in the log of the team for each diagram of a team they had a grant on without being a member, in the transaction of the deletion. Reason: D6 covers whoever comes and goes. A grant beside a membership ends with `member_left` alone, and one on a personal diagram writes none.
 - D14 (2026-12-27, part 3): a failed sign-in names no person as the one who did it (`actor_user_id` is NULL, as for the operator); its subject is the account. Whoever uses a reset link counts as the person, since they read the account's mail. A wrong current password on the account page is no sign-in and writes no event. An address that changes only in case is the same address and writes none.
 - D15 (2026-12-27, part 3): at most 100 events of failed sign-ins wait, one is stored at a time, and one beyond them is lost with a warning in the server's log. A stopping server gives those that wait a second. Reason: a flood of guesses from many addresses must take neither memory nor connections.
+- D16 (2026-12-27, part 4): the filter by person finds what they did and what is about them: events with them as the subject, those whose `details` name them (their level on a diagram, a version they tagged) and failed sign-ins to their account. An event has at most one such person, stored in `concerned_user_id`, a new column of the unreleased migration 0015. Reason: one statement for both databases, without reading JSON for every event.
+- D17 (2026-12-27, part 4): an export writes `team_log_exported` or `instance_log_exported` with the kind of file, not with its filters. An export without a `format` is CSV. It holds the events from before the moment it began, so never its own.
+- D18 (2026-12-27, part 4): the search for people answers names only, never an email: the log can name people who left the team, and whoever reads it may not know their address of today. Deleted accounts are not in it.
+- D19 (2026-12-27, part 4): an export that fails on the way breaks the download off, so that half a log never looks like a whole one.
 
 ## Handoff
 
-- Done: part 3. Making, using, changing and deleting an account write their events: `account_created`, `account_deleted`, `signed_in`, `sign_in_failed`, `signed_out_everywhere`, `password_changed`, `password_reset` and `email_changed`, all of the instance with the person as the subject. A new password and the end of the sessions are one transaction now (`UserRepository::set_password_hash` with a `PasswordSetter`).
-- Not run yet: every new or changed test of this part (`audit_events_of_accounts.rs`, the accounts in `audit_secrets.rs`, `sv_12_2_the_command_writes_an_event_without_a_person_or_an_address` in `reset_password.rs`, and the tests whose calls got new arguments). Locally `cargo fmt --check`, `clippy --all-targets` on the server crate, and Prettier and ESLint on the changed files pass; `bun run typecheck` was not run, since the WebAssembly modules are not built here. CI on this part's commit is still open.
-- CI on part 2's commit (`e6e17b23`), read just before the push of this part: the Rust jobs on Linux, Windows and macOS and the server tests on PostgreSQL passed, so the tests of parts 1 and 2 have run on both databases. Nothing had failed; `server e2e` and `e2e (app 6/6)` were still running, and the push can have cancelled them.
-- Checked by the adviser on part 3's files, commits and CI (2026-12-27): the tests of parts 1 and 2 passed on both databases, part 3's have not run yet. Its diff is being read while part 4 runs; what is found comes to that tab.
-- Left: parts 4 and 5. Part 4 first reads the check runs of the head commit and fixes what failed.
-- For the tests of parts 4 and 5:
-  - `SharingServer::start` empties the log at its end, so a test starts without the events of its two accounts. `SharingServer::state()` is a state over it. Its requests share `failed_sign_in_events`; a state with one of its own loses the event when the request ends.
-  - `tests/common/account_requests.rs` holds the requests of accounts as `diagram_requests.rs` and `instance_requests.rs` hold those of their tables; `tests/common/audit_log.rs` reads, empties and hides the log. In it `operator` stands for every event without a person.
-  - The test of SV-12.3 is `tests/audit_secrets.rs`, its forbidden texts are in `tests/common/audited_requests.rs`. SQLite's text of a row doubles every `'`, so a forbidden text must hold none.
-- For part 4: routes below `/instance` are lines of `INSTANCE_ROUTE_RULES`, added through `InstanceRouter`; a route without a line stops the server. `AuditSource::by_user(...).from_address(client_address)` is the source of an instance event.
-- For part 4: the keys in `details` are `name`, `role`, `level`, `visibility` and `value` (each with `old` and `new`), `group` (`id`, `name`), `user_id`, `invitation_id`, `version_id`, and `way` (`password`, `setup`, `sign_up`, `invitation`, `mail` or `command`; `AccountWay`). An event without a person is the operator's when its way is `command`, and a stranger's when its kind is `sign_in_failed`. A setting with empty details changed without saying to what. An invitation to a diagram has the diagram as its subject and its own id in `invitation_id`.
-- For part 5: `diagram_guest_joined` and `setting_changed` are new kinds, `setting` a new subject type. The kinds of accounts are listed under Done.
-- PostgreSQL: a write of row A4 now locks the diagram's team (shared) before the diagram (`begin_administering_write`), since the event refers to the team and whoever deletes a team or removes a member holds it first. A save of settings locks `instance_settings` against another save, so the old value in the event is the one it replaces.
-- Not logged by themselves: the unused invitations that go with a guest's removed grant, and an earlier invitation for the same email that a new one replaces.
-- Work after an answer: `features/after_answer.rs` (`AfterAnswerTasks`), taken out of the password reset's requests, which use it now.
-- PostgreSQL: deleting an account locks the teams of its guest grants too, with its own teams and in the order of the ids, and starts again when the person came onto another team's diagram meanwhile.
-- Decisions: D13 to D15 are new.
-- Files: `src/features/audit/`, `src/features/auth/`, `src/features/accounts/`, `src/features/password_reset/`, `src/features/after_answer.rs`, `src/state.rs`, `src/main.rs` and both adapters, all in `crates/dbtablesketch-server/`; `scripts/ci/server-tests-on-both-databases.ts`.
+- Done: part 4. `GET /api/instance/audit` and `GET /api/teams/{team_id}/audit`, each with `/people` and `/export`; the setting `audit_days`; the daily clean-up, which runs when the server starts and then every 24 hours.
+- Not run yet: every new or changed test of this part (`audit_reading.rs`, `audit_export.rs`, `audit_clean_up.rs`, the unit tests in `src/features/audit/`, the lists in `guards.rs` and `guests.rs`, the export in `audit_events_of_teams.rs` and `audit_events_of_settings.rs`, `audit_days` in `instance_settings.rs` and in the two settings specs of `apps/web/tests/server/`, and `update_check_daily.rs`, whose timer moved to `tests/common/clock_advancing_timer.rs`). Locally `cargo fmt --check`, `clippy --all-targets`, and Prettier and ESLint on the changed TypeScript files pass; `bun run typecheck` was not run, since the WebAssembly modules are not built here. CI on this part's commit is still open.
+- CI on part 3's commit (`8389ccfb`), read just before the first push of this part: `server tests (PostgreSQL 15)` failed in one test, `sv_12_2_each_change_of_an_account_writes_one_event_with_the_client_address`, whose helper read a new account's `id` where the answer has `user.id`. It is fixed in a commit of its own (`2fc395ca`), not yet seen to pass. The other 604 passed. The Rust jobs on Linux and Windows, `server e2e` and four e2e shards were still running, and the push can have cancelled them.
+- Left: part 5. It first reads the check runs of the head commit and fixes what failed.
+- Time with 100,000 events in one log, the median of 7 requests through the router, server code optimized, on GitHub's Linux runner (SQLite / PostgreSQL 15; the measurement is taken out again):
+
+  | Request | A team's log | The instance's |
+  |---|---|---|
+  | First page of 50 | 1.4 / 3.6 ms | 1.5 / 3.2 ms |
+  | A page near the end | 1.4 / 3.3 ms | 1.5 / 2.8 ms |
+  | A person with every event | 1.4 / 3.1 ms | 1.5 / 2.3 ms |
+  | A person with no event (reads the whole log) | 24 / 22 ms | 22 / 16 ms |
+  | People to filter by | 53 / 60 ms | 47 / 47 ms |
+  | The whole export as CSV | 610 / 416 ms | 686 / 406 ms |
+
+  So neither the filter by person nor the search has an index of its own.
+- For part 5, the list: `{ events, next_cursor }`, the newest first, 50 at a time; send `next_cursor` back as `cursor`, null on the last page. Filters are `person_id`, `kind`, `from` (included) and `to` (not included), both RFC 3339 moments, so a day in the reader's time zone is its start and the start of the next day; a `+` in an offset is sent as `%2B`. What cannot be read answers 422 `invalid_fields` under the field's name, a kind of the other log too (`audit_kind_unknown`).
+- For part 5, an event: `id`, `at`, `kind`, `person` (`id`, `name`, `is_deleted`; null for the operator and for a failed sign-in), `subject` (`type`, `id`, `name`, `is_deleted`), `details` as before, `concerned_person` (as `person`: whom `details.user_id` names) and `invited_email` (the invitation in `details.invitation_id`). `client_address` is only there in the instance's log, and not when the event has none.
+  - A name is the one of now, null when it is gone. The page writes Deleted account; the CSV file does so itself.
+  - An invitation's name is its email while it is pending; used, revoked and expired ones are `is_deleted`. A setting and the instance have no name and are never deleted. A deleted team has only its id.
+  - An account from before names were asked for has the empty text as its name.
+  - A new subject type is `instance`; `details.format` is `csv` or `json`. The list of all kinds is `AuditKind::ALL` in `src/features/audit/kind.rs`.
+- For part 5, the people: `/people?search=` answers at most 20 `{ id, name }` by name, compared without case, all of them without a search.
+- For part 5, the export: `/export?format=csv` or `json` with the same filters, as a plain link; the file is `audit-log-<day in UTC>.csv`.
+- For part 5, the setting: `audit_days`, a whole number, 365 at first, 30 to 3650, else `audit_days_invalid`. `instance-settings-client.ts` does not know it yet. The changelog has no line for the log yet.
+- For tests: `insert_events` in `tests/common/audit_log.rs` stores any number of events, three days older than the clock. With the fixed clock an export leaves out what was written at the same moment, so move the clock on first.
+- `futures-util` is a direct dependency of the server now, in the version that was in `Cargo.lock` already.
+- Decisions: D16 to D19 are new.
+- Files: `src/features/audit/`, `src/features/instance/`, `src/features/teams/route_rules.rs`, `src/state.rs`, `src/routes.rs`, `src/main.rs`, `src/infrastructure/db/` and both migrations 0015, all in `crates/dbtablesketch-server/`; `docs/plans/06-data-model.md`; `scripts/ci/server-tests-on-both-databases.ts`.
 - Open questions: none.
