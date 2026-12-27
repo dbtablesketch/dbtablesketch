@@ -109,6 +109,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   and the test now leaves the codes out. The e2e, performance and docker jobs had
   not finished on that commit. Part 3 first reads the check runs of part 2's last
   commit, `js` above all.
+- Checked by the adviser on Checked by the adviser: the dialog, the worker, the shared caller and the size budget read; no fault found. Its tests had not finished in CI.
 - Left: part 3 (the comparison with the PNG, EX-15.5's requests and long tasks,
   the pull request ready).
 - For part 3: the page's side is `diagram-pdf-file.ts`, loaded by
