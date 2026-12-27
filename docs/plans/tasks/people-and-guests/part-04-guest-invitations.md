@@ -15,6 +15,8 @@ Inviting to a diagram follows the same rules as inviting to a team.
 
 - `features/invitations/` knows only teams (`TeamInvitation`, `is_open` in `invitation.rs`); the table has `diagram_id` and `level` already.
 - `END_MEMBERSHIP` in `team_sql.rs` deletes the team's invitations for a person's email and those they made, not yet the ones to the team's diagrams.
+- `email-sending` is in the server too (its part 4, with migration 0013) while part 4 runs: look with `pgrep -x cargo` before each `cargo` command and wait for the other one, and add lines to shared files without moving any.
+- Begin with the check runs of `fc76e69c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

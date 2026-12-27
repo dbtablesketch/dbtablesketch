@@ -98,6 +98,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: parts 1 to 3. Part 3 is the server's list of who has access and the rule for guests in grants.
   `cargo check`, `clippy`, `cargo fmt --check` and `bun run check` pass.
+- Checked by the adviser on part 3, from its commit and its Handoff; its tests had not run in CI yet, and the adviser reads the code while part 4 runs
 - Left: parts 4 to 8.
 - **CI is still open** on part 3's commit, and none of its tests has run. Part 4 reads the check runs
   first. On `6fe3eae4`, where part 3 began, no check had failed, but `js`, `server e2e`, every `e2e`
