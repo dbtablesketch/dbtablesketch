@@ -108,6 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Pictures of the page with and without saved diagrams, on a laptop and a
   phone, light and dark: artifact `pictures-app-<n>` of the e2e job that ran
   them, kept for a day. With saved diagrams nobody has looked at it yet.
+- Checked by the adviser on the code, the tests and the pictures of the page and the editor were read; one fault on a phone goes to part 4
 - Left: part 4.
 - For part 4:
   - `openTemplate` in `browser-diagram-list.svelte` is the pattern:
