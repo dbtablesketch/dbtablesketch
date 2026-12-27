@@ -63,6 +63,8 @@ export const databaseTestFiles = [
   "discussion_rights",
   "discussion_status",
   "discussion_threads",
+  "discussions_in_documents",
+  "discussions_in_public",
   "email_confirmation",
   "email_queue",
   "email_secrets",

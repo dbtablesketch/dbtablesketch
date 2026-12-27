@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Reading and marks (2026-12-28; its tests have not run yet, CI on the commit is open)
 - [x] Part 3 Status and attaching (2026-12-28; its tests have not run yet, CI on the commit is open)
 - [x] Part 4 Changing and deleting (2026-12-28; its tests have not run yet, CI on the commit is open)
-- [ ] Part 5 Nothing in public
+- [x] Part 5 Nothing in public (2026-12-28; #1202 is marked ready only once every check on its head commit has passed)
 
 ## Decisions
 
@@ -98,18 +98,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D17 (2026-12-28, part 4): a deleted first message loses its text and `edited_at` and keeps its author and time; from then on changing or deleting it answers 404. Reason: "edited" says nothing about a message without a text, and the starter's right to delete the thread needs the author.
 - D18 (2026-12-28, part 4): `PUT .../messages/{message_id}` tells a wrong text (422) before a missing thread or message (404) and before somebody else's (403), as an answer does, unless the id is no UUID v7. The 403 for changing says "Only the person who wrote a message can change it."; the one for deleting is that of a level that is too low. Reason: the first helps nobody by getting more access, the second does.
 - D19 (2026-12-28, part 4): on PostgreSQL, deleting an account also locks every diagram the person started, resolved or wrote a thread in, together with their own diagrams. Reason: deleting a thread and deleting an account take the same thread and message rows in different orders and could stop each other.
+- D20 (2026-12-28, part 5): the routes without a session are one table, `PUBLIC_ROUTES`, for the share id and the embed's token together, and each path is a constant beside it that the routers use. The pages below `/s/` and `/embed/` are in no table, since the server answers every one of them with the app's page; the test has a list of them. Reason: one table is what DS-07.1 asks to be read, and a path written out in a router is what the source test looks for.
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4: `PUT` and `DELETE /discussions/{thread_id}/messages/{message_id}` and `DELETE /discussions/{thread_id}`, on both databases, and no migration. Each raises `discussion_count` by one; the same text again does not. The two `DELETE`s have two lines in `ROUTE_RULES`, `Discuss` for one's own and `Change` for another person's, and the level edit is judged in the same transaction as who wrote what (`check_level_for_write`, now in SQLite too).
-- The foreign keys are enough for a deleted account (DS-01.7); only the locks of D19 are new.
-- CI on `8d064d96` (part 3): when part 4 looked last, just before its push, nothing had failed, but `rust (ubuntu-latest)`, `server tests (PostgreSQL 15)` and the e2e jobs were not done. The push cancels that run, so the tests of part 3 are first told by the run of part 4's commit.
-- Not run yet: `tests/discussion_status.rs` and the changes of `tests/discussion_marks.rs` (part 3); `tests/discussion_rights.rs` (9 tests) and `tests/discussion_deleting.rs` (7 tests), both new; `ds_06_7_...` in `tests/diagram_moves.rs`; and what the new routes change in `diagram_route_levels`, `guests`, `guards` and `embed_tokens`. `cargo clippy --all-targets` and `cargo fmt --check` pass. `bun run check` stops only at the web typecheck, since this worktree has no built `wasm-modules/`.
-- CI on part 4's commit is open: part 5 reads its check runs first.
-- Checked by the adviser on its code is read and nothing was found; the tests of parts 3 and 4 have not run yet
-- Left: part 5.
-- For part 5: `RouteServer` of `tests/common/diagram_requests.rs` has two discussions now, the member's (`0xd0`) and the owner's (`0xd8`), each with one message that has the thread's id; a `DELETE` of the row `Change` names the owner's. `tests/common/discussion_steps.rs` has `start_discussing`, `has_started`, `has_answered`, `change_message`, `delete_message`, `delete_thread`, `discussion_count` and `is_stored_anywhere`. The order of the discussion lines in `ROUTE_RULES` matters to `guests` and `discussion_rights`, which send them all to one server: the deletions stay last.
-- For every new route: a line in `ROUTE_RULES`, `example_request` and `SIGNED_IN_API_ROUTES` (whose length is in its type), its ids in the path helpers of `guests.rs` and `embed_tokens.rs`, and the method in `NoDiscussionRepository` of `tests/common/mod.rs`.
-- Decisions: D1 to D19.
-- Files: `crates/dbtablesketch-server/src/features/discussions/`, `src/features/access/route_rules.rs`, `src/infrastructure/db/discussion_sql.rs`, `sqlite.rs`, `sqlite/discussions.rs`, `postgres/discussions.rs` and `postgres/account_deletion.rs` beside it, and the tests named above.
+- Done: all five parts. Part 5: `PUBLIC_ROUTES` and `PublicRouter` in `features/sharing/public_routes.rs`, from which the routes with a share id and the embed's are built, with no answer changed; `tests/discussions_in_public.rs` (DS-07.1, DS-07.2, DS-07.3, DS-07.5) and `tests/discussions_in_documents.rs` (DS-01.4, DS-01.5), six tests on both databases.
+- `06-data-model.md` names the table where it says that no public route reads `discussion_count`.
+- CI: the runs of parts 3 and 4 were cancelled by the next push, so the run of part 5's commit is the first one to tell about all the tests of parts 3 to 5. #1202 is a draft until every check of its head commit has passed. If it is still a draft, start with its check runs.
+- `cargo clippy --all-targets` and `cargo fmt --check` pass. `bun run check` stops only at the web typecheck, since this worktree has no built `wasm-modules/`.
+- No line in the changelog: there is no screen yet, so nobody notices anything.
+- For `discussions-live-and-mails`: the mention of DS-07.1 goes into `discuss_library` of `tests/common/discussion_steps.rs`, which both new test files use; it counts seven events now.
+- A new route without a session needs a line in `PUBLIC_ROUTES` and its path in `api_request` of `tests/discussions_in_public.rs`.
+- Left: for the adviser, merge, tick the criteria of Base at the fold, close the part issues.
+- Decisions: D1 to D20.
+- Files: `crates/dbtablesketch-server/src/features/sharing/public_routes.rs`, `routes.rs` beside it, `src/features/embeds/routes.rs`, the two test files, `tests/common/discussion_steps.rs`, `scripts/ci/server-tests-on-both-databases.ts`.
 - Open questions: none.

@@ -2,11 +2,14 @@
 
 use axum::Router;
 use axum::http::Method;
-use axum::routing::get;
 
 use super::handlers::{
     list_shared_versions, make_new_link, read_share_image, read_shared_diagram,
     read_shared_version, set_visibility, upload_share_image,
+};
+use super::public_routes::{
+    PUBLIC_ROUTES, PublicRouter, SHARE_IMAGE_PATH, SHARED_DIAGRAM_PATH, SHARED_VERSION_PATH,
+    SHARED_VERSIONS_PATH,
 };
 use crate::features::access::route_rules::{DiagramRouter, ROUTE_RULES};
 use crate::state::AppState;
@@ -49,13 +52,11 @@ pub fn sharing_routes() -> Router<AppState> {
             upload_share_image,
         )
         .into_router();
-    Router::new()
+    PublicRouter::from_public_routes(PUBLIC_ROUTES)
+        .route(Method::GET, SHARED_DIAGRAM_PATH, read_shared_diagram)
+        .route(Method::GET, SHARE_IMAGE_PATH, read_share_image)
+        .route(Method::GET, SHARED_VERSIONS_PATH, list_shared_versions)
+        .route(Method::GET, SHARED_VERSION_PATH, read_shared_version)
+        .into_router()
         .merge(one_diagram_routes)
-        .route("/shared/{share_id}", get(read_shared_diagram))
-        .route("/shared/{share_id}/image.png", get(read_share_image))
-        .route("/shared/{share_id}/versions", get(list_shared_versions))
-        .route(
-            "/shared/{share_id}/versions/{version_id}",
-            get(read_shared_version),
-        )
 }

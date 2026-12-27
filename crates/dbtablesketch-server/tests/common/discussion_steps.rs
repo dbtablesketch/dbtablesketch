@@ -377,3 +377,40 @@ pub async fn is_stored_anywhere(database: &TestDatabase, text: &str) -> bool {
         .flatten()
         .any(|row| row.contains(text))
 }
+
+/// Discusses the library as two people do: the owner starts five threads, the member, who has to have
+/// comment, answers in the first one and resolves the second. Everything is stored through the API.
+pub async fn discuss_library(server: &SharingServer) {
+    let anchors = [
+        json!({ "kind": "diagram" }),
+        json!({ "kind": "table", "id": "books" }),
+        json!({ "kind": "table", "id": "books" }),
+        json!({ "kind": "table", "id": "loans" }),
+        json!({ "kind": "table", "id": "members" }),
+    ];
+    let count_before = discussion_count(server).await;
+    let mut thread_ids = Vec::new();
+    for (thread_number, anchor) in (0x100_u64..).zip(&anchors) {
+        let thread_id = numbered_id(thread_number);
+        let message_id = numbered_id(thread_number + 0x100);
+        let text = "Is this complete?";
+        let owner_token = &server.owner_token;
+        let started =
+            start_thread(server, owner_token, &thread_id, &message_id, anchor, text).await;
+        assert_eq!(started.status, StatusCode::CREATED);
+        thread_ids.push(thread_id);
+    }
+    let member_token = &server.member_token;
+    let answer_id = numbered_id(0x300);
+    has_answered(server, member_token, &thread_ids[0], &answer_id, "Not yet.").await;
+    let resolved = server
+        .send(
+            Method::PUT,
+            &format!("{}/{}/status", discussions_path(LIBRARY_ID), thread_ids[1]),
+            Some(&json!({ "status": "resolved" }).to_string()),
+            Some(member_token),
+        )
+        .await;
+    assert_eq!(resolved.status, StatusCode::OK);
+    assert_eq!(discussion_count(server).await, count_before + 7);
+}

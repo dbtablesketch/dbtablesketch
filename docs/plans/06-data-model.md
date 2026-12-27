@@ -446,7 +446,8 @@ Discussions (Phase 3, D27):
   account's name now. Deleting an account replaces the id in those texts, so
   none is left
 - `diagrams` gains `discussion_count`, raised by one with each event (RT-03)
-  while the diagram's row is locked, and no route under the share id reads it.
+  while the diagram's row is locked, and no route under the share id or of an
+  embed reads it (DS-07.1; those routes are the table `PUBLIC_ROUTES`).
   It gives the order of everything, not a time: a time is taken before the
   transaction, so a message could be stored after a mark and still be older
 - A thread's numbers come from `last_message_number`, so the number of a
