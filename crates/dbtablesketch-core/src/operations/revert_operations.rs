@@ -3,11 +3,11 @@
 
 use serde_json::{Map, Value};
 
-use super::{Operation, OperationContext};
+use super::{ChangeTracker, Operation, OperationContext};
 use crate::document_lookup::{ids_in_table, owned_ids};
 use crate::editing::{
-    Change, ChangeToRevert, DiagramValue, DocumentObject, OwnerPlace, Revert, RevertMode,
-    read_change,
+    Change, ChangeChecks, ChangeToRevert, DiagramValue, DocumentObject, OwnerPlace, RevertMode,
+    read_change, revert_with,
 };
 use crate::model::Id;
 use crate::protocol::{CoreFailure, ErrorCode};
@@ -38,24 +38,32 @@ impl Operation for ChangesRevert {
                 "changes.revert needs a list of changes and the mode fields or whole",
             ));
         };
-        let mut revert = Revert::new(mode);
-        for (number, given) in changes.iter().enumerate().rev() {
-            match read_change(context.document, given, number)? {
-                ChangeToRevert::Known(change) => {
-                    touch_change(context, &change);
-                    let recorder = Some(&mut *context.recorder);
-                    revert.take_back(context.document, recorder, change)?;
+        let tracker = &mut *context.change;
+        revert_with(
+            context.document,
+            context.recorder,
+            mode,
+            &mut |revert, document, recorder| {
+                let mut checks = ChangeChecks::new(document);
+                for (number, given) in changes.iter().enumerate().rev() {
+                    match read_change(document, given, number)? {
+                        ChangeToRevert::Known(change) => {
+                            checks.add(&change)?;
+                            touch_change(tracker, &document.id, &change);
+                            revert.take_back(document, recorder, change)?;
+                        }
+                        ChangeToRevert::Gone(id) => revert.keep(&id, ""),
+                    }
                 }
-                ChangeToRevert::Gone(id) => revert.keep(&id, ""),
-            }
-        }
-        revert.finish(context.document, Some(&mut *context.recorder))?;
+                checks.finish()
+            },
+        )?;
         Ok(())
     }
 }
 
 /// Notes the objects the change is about. One that stays is noted too, which draws it once more.
-fn touch_change(context: &mut OperationContext<'_>, change: &Change) {
+fn touch_change(tracker: &mut ChangeTracker, document_id: &Id, change: &Change) {
     let mut ids: Vec<Id> = Vec::new();
     let is_schema_changed = match change {
         Change::Object(change) => {
@@ -88,13 +96,13 @@ fn touch_change(context: &mut OperationContext<'_>, change: &Change) {
             true
         }
         Change::Diagram(change) => {
-            ids.push(context.document.id.clone());
+            ids.push(document_id.clone());
             matches!(change.before, DiagramValue::Dialect(_))
         }
     };
-    context.change.touch(ids.iter().map(String::as_str));
+    tracker.touch(ids.iter().map(String::as_str));
     if is_schema_changed {
-        context.change.mark_schema_changed();
+        tracker.mark_schema_changed();
     }
 }
 

@@ -1,25 +1,30 @@
 //! Undo after somebody else changed the document (RT-05). The tests play the other person: their
 //! batches come in through `Core::apply_batch_of`, as they will from the server.
 
+use std::collections::HashSet;
+
 use serde_json::{Value, json};
 
 use super::changes::undo_all;
 use super::changes_tests::{diagram, operations_of_every_kind, run};
+use super::revert_fit::visit_misfits;
 use super::{run_operations, write_changes};
 use crate::Core;
 use crate::core::tests::FixedEnvironment;
+use crate::document_lookup::ids_in_table;
+use crate::file_format::{read_document, write_document};
 use crate::model::{Column, Diagram, Table};
 use crate::protocol::ErrorCode;
 use crate::session::OpenDocument;
 
 /// A core with the diagram open, whose owner works in it while Omar does too.
-struct SharedDiagram {
+pub(super) struct SharedDiagram {
     core: Core,
     environment: FixedEnvironment,
 }
 
 impl SharedDiagram {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut core = Core::new("9.9.9");
         core.state_for_tests().replace_document(Some(OpenDocument {
             diagram: diagram(),
@@ -32,17 +37,17 @@ impl SharedDiagram {
         }
     }
 
-    fn send(&mut self, request_type: &str, payload: Value) -> Vec<Value> {
+    pub(super) fn send(&mut self, request_type: &str, payload: Value) -> Vec<Value> {
         let request = json!({ "v": 1, "id": 1, "type": request_type, "payload": payload });
         self.core.handle_message(&request, &mut self.environment)
     }
 
     /// One step of one's own.
-    fn apply(&mut self, operations: Value) {
+    pub(super) fn apply(&mut self, operations: Value) {
         self.apply_merged(operations, None);
     }
 
-    fn apply_merged(&mut self, operations: Value, merge_key: Option<&str>) {
+    pub(super) fn apply_merged(&mut self, operations: Value, merge_key: Option<&str>) {
         let payload = json!({ "label": "Edit", "merge_key": merge_key, "ops": operations });
         let messages = self.send("apply", payload);
         let answer = messages.last().expect("an answer");
@@ -50,21 +55,24 @@ impl SharedDiagram {
     }
 
     /// A batch of Omar's.
-    fn omar_applies(&mut self, operations: Value) -> Vec<Value> {
+    pub(super) fn omar_applies(&mut self, operations: Value) -> Vec<Value> {
         let operations = operations.as_array().expect("a list of operations");
         self.core
             .apply_batch_of("omar", operations, &[], &mut self.environment)
             .expect("Omar's batch runs")
     }
 
-    fn undo(&mut self) {
+    /// Undoes a step, which leaves a sound document, and gives the result.
+    pub(super) fn undo(&mut self) -> Value {
         let messages = self.send("undo", json!({}));
         let answer = messages.last().expect("an answer");
         assert_eq!(answer["ok"], true, "{answer}");
+        require_sound(&self.diagram());
+        answer["result"].clone()
     }
 
     /// An undo that finds nothing left of its step; gives the failure.
-    fn undo_nothing(&mut self) -> Value {
+    pub(super) fn undo_nothing(&mut self) -> Value {
         let before = self.diagram();
         let revision = self.core.state_for_tests().revision;
         let messages = self.send("undo", json!({}));
@@ -75,24 +83,44 @@ impl SharedDiagram {
         messages[1]["error"].clone()
     }
 
-    fn diagram(&mut self) -> Diagram {
+    pub(super) fn diagram(&mut self) -> Diagram {
         let open = self.core.state_for_tests().open.as_ref();
         let mut document = open.expect("a diagram").diagram.clone();
         document.meta = diagram().meta;
         document
     }
 
-    fn table(&mut self, id: &str) -> Table {
+    pub(super) fn table(&mut self, id: &str) -> Table {
         let tables = self.diagram().schema.tables;
         let table = tables.into_iter().find(|table| table.id == id);
         table.expect("the table")
     }
 
-    fn column(&mut self, table_id: &str, id: &str) -> Column {
+    pub(super) fn column(&mut self, table_id: &str, id: &str) -> Column {
         let columns = self.table(table_id).columns;
         let column = columns.into_iter().find(|column| column.id == id);
         column.expect("the column")
     }
+}
+
+/// The document reads back through the file format, has no id twice and names nothing it does not
+/// have.
+pub(super) fn require_sound(document: &Diagram) {
+    let read = read_document(write_document(document).as_bytes()).expect("the document reads");
+    assert_eq!(read.diagram, *document);
+    let schema = &document.schema;
+    let mut ids: Vec<&str> = schema.tables.iter().flat_map(ids_in_table).collect();
+    ids.extend(schema.schemas.iter().map(|namespace| namespace.id.as_str()));
+    ids.extend(schema.enums.iter().map(|named_enum| named_enum.id.as_str()));
+    ids.extend(schema.groups.iter().map(|group| group.id.as_str()));
+    ids.extend(schema.notes.iter().map(|note| note.id.as_str()));
+    let relationships = schema.relationships.iter();
+    ids.extend(relationships.map(|relationship| relationship.id.as_str()));
+    let distinct: HashSet<&str> = ids.iter().copied().collect();
+    assert_eq!(distinct.len(), ids.len(), "an id is there twice: {ids:?}");
+    visit_misfits(document, &mut |misfit, holder, _, missing| {
+        panic!("{holder} names {missing}, which is gone: {misfit:?}");
+    });
 }
 
 // AC: RT-05.2

@@ -207,9 +207,19 @@ impl ChangeRecorder {
         change.take_back(document);
     }
 
+    /// How many changes are recorded, for [`Self::roll_back_to`].
+    pub(super) fn change_count(&self) -> usize {
+        self.changes.len()
+    }
+
+    /// Takes back what was recorded after the first `count` changes, newest first.
+    pub(super) fn roll_back_to(&mut self, document: &mut Diagram, count: usize) {
+        undo_all(self.changes.split_off(count), document);
+    }
+
     /// Takes back everything recorded so far, newest first.
     pub fn roll_back(&mut self, document: &mut Diagram) {
-        undo_all(std::mem::take(&mut self.changes), document);
+        self.roll_back_to(document, 0);
     }
 
     /// The recorded changes, oldest first, for the history entry.

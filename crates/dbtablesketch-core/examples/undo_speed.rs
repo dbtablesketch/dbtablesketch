@@ -119,16 +119,17 @@ fn measure_recorder(diagram: &Diagram, operations: &[Value]) {
         });
         let batch = batch.expect("the tables are deleted");
         assert!(document.schema.tables.is_empty());
-        // In turns, so both meet the same computer.
+        // In turns, so both meet the same computer. An undo rolls back while nobody else edits, and
+        // compares with what somebody else did once they do.
         if run % 2 == 0 {
             timed(&mut roll_backs, || {
                 undo_all(batch.undo_steps, &mut document)
             });
         } else {
             let undone = timed(&mut undos, || {
-                revert_changes(&mut document, batch.undo_steps, RevertMode::Fields)
+                revert_changes(&mut document, &batch.undo_steps, RevertMode::Fields)
             });
-            assert_eq!(undone, Ok(true));
+            assert!(undone.is_ok_and(|reverted| reverted.is_complete));
         }
         assert!(document == *diagram, "undo brings back every table");
     }

@@ -340,8 +340,8 @@ sent when the drag ends, so a drag is one undo step and costs one message.
 
 | Request | Result |
 | --- | --- |
-| `undo` | `{ revision }` or `invalid_request` when nothing to undo |
-| `redo` | same |
+| `undo` | `{ revision, not_restored? }` or `invalid_request` when nothing to undo; `not_restored` lists the relationships (`{ id, name }`) that did not come back since somebody else deleted a table or a column of theirs |
+| `redo` | `{ revision }`, or the same failure |
 
 The `history` event reports `{ can_undo, can_redo, undo_label, redo_label }`
 for the Edit menu and tooltips ("Undo Add column").
@@ -1121,10 +1121,19 @@ Messages on the socket are JSON texts with a `type`.
   column's `checks` go back check by check. With `mode` `fields`
   each field goes back where its value still is `after`, and the others stay;
   with `whole` one that is not fails the batch with `conflict`. An object
-  goes away only as the step left it, else `conflict`. Redo is the same with
+  goes away only as the step left it and while nothing of somebody else's names
+  it; one that stays, stays whole, with its place and the members and lines the
+  step gave it. An object comes back at its position, or at the end when the
+  list is shorter, but not while one of its ids is in the document again. A
+  relationship without both ends stays away; a group or a schema that is gone
+  is cleared, a column whose enum is gone gets the default column type, and
+  indexes and sample data leave out columns that are gone. What a change would
+  put back has to follow the file format, else the batch fails with
+  `invalid_op`. Redo is the same with
   `before` and `after` exchanged. When nothing is left to take back the batch
   fails with `conflict` too, and the step is passed over. `conflict` names the
-  object in `details.id`, and `undo` adds `details.user_id`, who changed it.
+  object in `details.id`, with `details.kind` when it is an added object that
+  stays, and `undo` adds `details.user_id`, who changed it.
   The TypeScript core answers `unsupported`
 - **`created_ids`** are taken in order. When running a batch needs others (a
   dialect change that met a new column), the server's list in `batch` counts,

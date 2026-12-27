@@ -66,7 +66,7 @@ fn lenient_copy(schema: &Value) -> Value {
 }
 
 /// Where a document breaks the current format's schema; empty when it follows it.
-pub(super) fn schema_problems(document: &Value) -> Vec<String> {
+pub(crate) fn schema_problems(document: &Value) -> Vec<String> {
     problems_against(document, strict_schema())
 }
 

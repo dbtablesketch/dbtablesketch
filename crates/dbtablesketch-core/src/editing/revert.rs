@@ -2,8 +2,13 @@
 //! editing: Undo; RT-05). A field goes back only while it still has the value the change gave it.
 //! Undo and the operation `changes.revert` both go through [`Revert`].
 //!
-//! While nobody else edits, every object still is as the change left it and goes back whole. Only
-//! one that is not is compared field by field, as JSON.
+//! While nobody else edits, an undo does not come here (`apply.rs`). An object that still is as the
+//! change left it goes back whole; only one that is not is compared field by field, as JSON.
+//!
+//! Whether an object can go or come back shows only once everything else went back: an added group
+//! stays when somebody put a table in it, and a relationship needs its other end. So
+//! [`revert_with`] takes all of it back, and once more without what turned out to stay
+//! ([`Refusals`]). `revert_fit.rs` looks for what does not fit.
 
 use std::collections::HashSet;
 
@@ -11,11 +16,11 @@ use serde_json::{Map, Value, json};
 
 use super::change_recorder::ChangeRecorder;
 use super::changes::{
-    CellChange, Change, DiagramChange, DiagramValue, DocumentObject, ObjectChange, Place,
-    PlaceChange, RecordsChange, find_object, list_of, place_of,
+    CellChange, Change, DiagramChange, DiagramValue, DocumentObject, ObjectChange, OwnerPlace,
+    Place, PlaceChange, RecordsChange, find_object, list_of, place_of,
 };
-use crate::document_lookup::ObjectKind;
-use crate::model::{Diagram, Id};
+use crate::document_lookup::{ObjectKind, collect_object_ids, ids_in_table, owned_ids};
+use crate::model::{Column, Diagram, Id};
 use crate::protocol::{CoreFailure, ErrorCode};
 
 /// What happens when something is no longer as the changes left it.
@@ -27,10 +32,68 @@ pub enum RevertMode {
     Whole,
 }
 
+/// What a revert did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Reverted {
+    /// Whether everything went back.
+    pub is_complete: bool,
+    /// The relationships that did not come back since a table or a column of theirs is gone: the
+    /// id and the name.
+    pub not_restored: Vec<(Id, Option<String>)>,
+}
+
+/// What showed only at the end of a try that it cannot go back. The next try leaves it from the
+/// start.
+#[derive(Debug, Default)]
+pub(super) struct Refusals {
+    /// Added objects that stay and deleted ones that stay away. No change of theirs goes back.
+    objects: HashSet<Id>,
+    /// Fields that stay, each as its object's id and its name after a space.
+    fields: HashSet<String>,
+    /// The first added object that stays.
+    first_to_stay: Option<(ObjectKind, Id)>,
+    /// The added objects that went in the try before.
+    went: HashSet<Id>,
+    pub(super) not_restored: Vec<(Id, Option<String>)>,
+    /// Whether this try found one, so that another has to follow.
+    has_new: bool,
+}
+
+impl Refusals {
+    /// Leaves a deleted object away, and tells whether that is new.
+    fn leave_away(&mut self, id: &str) -> bool {
+        let is_new = self.objects.insert(id.to_string());
+        self.has_new |= is_new;
+        is_new
+    }
+
+    /// Leaves an added object where it is.
+    pub(super) fn let_stay(&mut self, kind: ObjectKind, id: &str) {
+        if self.leave_away(id) {
+            self.first_to_stay
+                .get_or_insert_with(|| (kind, id.to_string()));
+        }
+    }
+
+    /// Leaves a field as it is.
+    pub(super) fn leave_field(&mut self, id: &str, field: &str) {
+        self.has_new |= self.fields.insert(format!("{id} {field}"));
+    }
+}
+
 /// Changes that are being taken back, newest first.
 #[derive(Debug)]
 pub struct Revert {
     mode: RevertMode,
+    pub(super) refusals: Refusals,
+    /// The added objects that went.
+    pub(super) went: HashSet<Id>,
+    /// The objects that came back or got a field back.
+    pub(super) put_back: HashSet<Id>,
+    /// Those of them that came back.
+    pub(super) came_back: HashSet<Id>,
+    /// Every id in the document, once an object comes back.
+    taken_ids: Option<HashSet<Id>>,
     /// What stays: the ids of the objects, and each with a field after a space. An older change of
     /// the same field leaves it too, also when somebody set the very value that one gave it.
     kept: HashSet<String>,
@@ -45,9 +108,14 @@ pub struct Revert {
 
 impl Revert {
     /// Nothing taken back yet.
-    pub fn new(mode: RevertMode) -> Self {
+    fn new(mode: RevertMode, refusals: Refusals) -> Self {
         Self {
             mode,
+            refusals,
+            went: HashSet::new(),
+            put_back: HashSet::new(),
+            came_back: HashSet::new(),
+            taken_ids: None,
             kept: HashSet::new(),
             first_kept: None,
             is_anything_taken_back: false,
@@ -63,19 +131,78 @@ impl Revert {
         self.first_kept.get_or_insert_with(|| id.to_string());
     }
 
-    fn is_kept(&self, id: &str, field: &str) -> bool {
-        !self.kept.is_empty() && self.kept.contains(&format!("{id} {field}"))
+    /// Leaves a deleted object away from the next try on, and tells whether that is new.
+    pub(super) fn leave_away(&mut self, id: &str) -> bool {
+        self.keep(id, "");
+        self.refusals.leave_away(id)
     }
 
-    /// Takes back what the document still has of `change`. What that changes is recorded when there
-    /// is a `recorder`. Fails with `conflict` when all has to go back and something stays; the
-    /// caller then rolls back what went before.
+    fn is_kept(&self, id: &str, field: &str) -> bool {
+        if self.kept.is_empty() && self.refusals.fields.is_empty() {
+            return false;
+        }
+        let field = format!("{id} {field}");
+        self.kept.contains(&field) || self.refusals.fields.contains(&field)
+    }
+
+    /// Whether the object goes back without a look at its fields once it is as the change left it.
+    fn goes_whole(&self, id: &str) -> bool {
+        self.refusals.objects.is_empty()
+            && self.refusals.fields.is_empty()
+            && !self.kept.contains(id)
+    }
+
+    /// The object the change is about when that stays, or stays away.
+    fn refused_object<'change>(&self, change: &'change Change) -> Option<&'change Id> {
+        let refused = &self.refusals.objects;
+        if refused.is_empty() {
+            return None;
+        }
+        let (id, owners) = match change {
+            Change::Object(change) => {
+                let object = change.after.as_ref().or(change.before.as_ref())?;
+                let owners = match &change.owner {
+                    OwnerPlace::Diagram => [None, None],
+                    OwnerPlace::Table(table) => [Some(&table.id), None],
+                    OwnerPlace::Column { table, column } => [Some(&table.id), Some(&column.id)],
+                };
+                // The line of a table that stays, stays too, unless what is at its other end goes.
+                if let DocumentObject::Relationship(relationship) = object
+                    && change.before.is_none()
+                {
+                    let ends = [&relationship.from, &relationship.to];
+                    let mut ids = ends
+                        .into_iter()
+                        .flat_map(|end| end.column_ids.iter().chain([&end.table_id]));
+                    if ids.clone().any(|id| refused.contains(id))
+                        && !ids.any(|id| self.refusals.went.contains(id))
+                    {
+                        return Some(object.id());
+                    }
+                }
+                (object.id(), owners)
+            }
+            Change::Place(change) => (&change.id, [None, None]),
+            Change::Records(change) => (&change.table.id, [None, None]),
+            Change::Cell(change) => (&change.table.id, [None, None]),
+            Change::Diagram(_) => return None,
+        };
+        let mut ids = owners.into_iter().flatten().chain([id]);
+        ids.any(|id| refused.contains(id)).then_some(id)
+    }
+
+    /// Takes back what the document still has of `change`. Fails with `conflict` when all has to go
+    /// back and something stays.
     pub fn take_back(
         &mut self,
         document: &mut Diagram,
-        recorder: Option<&mut ChangeRecorder>,
+        recorder: &mut ChangeRecorder,
         change: Change,
     ) -> Result<(), CoreFailure> {
+        if let Some(id) = self.refused_object(&change) {
+            self.keep(id, "");
+            return self.require_whole();
+        }
         let change = match change {
             Change::Object(change) => self.rest_of_object(document, change).map(Change::Object),
             Change::Place(change) => self
@@ -86,59 +213,79 @@ impl Revert {
             Change::Diagram(change) => self.rest_of_value(document, change).map(Change::Diagram),
         };
         if let Some(change) = change {
-            make(document, recorder, change);
+            recorder.take_back(document, change);
         }
         self.require_whole()
     }
 
-    /// Ends the revert and tells whether everything went back. Fails with `conflict` when nothing
-    /// did, since somebody else changed all of it.
-    pub fn finish(
-        mut self,
+    /// Ends the try. Gives nothing when it has to be taken back for another one, which leaves more,
+    /// and fails with `conflict` when nothing went back, since somebody else changed all of it.
+    fn finish(
+        &mut self,
         document: &mut Diagram,
-        mut recorder: Option<&mut ChangeRecorder>,
-    ) -> Result<bool, CoreFailure> {
-        self.leave_no_place_without_object(document, &mut recorder);
+        recorder: &mut ChangeRecorder,
+    ) -> Result<Option<Reverted>, CoreFailure> {
+        self.make_fit(document, recorder);
         self.require_whole()?;
-        match &self.first_kept {
-            Some(id) if !self.is_anything_taken_back => Err(changed_since(id)),
-            first_kept => Ok(first_kept.is_none()),
+        if self.refusals.has_new {
+            return Ok(None);
         }
+        self.leave_no_place_without_object(document, recorder);
+        self.require_whole()?;
+        if self.first_kept.is_some() && !self.is_anything_taken_back {
+            return Err(self.changed_since());
+        }
+        Ok(Some(Reverted {
+            is_complete: self.first_kept.is_none(),
+            not_restored: std::mem::take(&mut self.refusals.not_restored),
+        }))
     }
 
     fn require_whole(&self) -> Result<(), CoreFailure> {
-        match &self.first_kept {
-            Some(id) if self.mode == RevertMode::Whole => Err(changed_since(id)),
-            _ => Ok(()),
+        let is_kept = self.first_kept.is_some() || self.refusals.has_new;
+        if is_kept && self.mode == RevertMode::Whole {
+            return Err(self.changed_since());
         }
+        Ok(())
+    }
+
+    /// The failure of a revert that met what somebody else did. It names the object by its id, with
+    /// its kind when it is an added one that stays; whose change it was, the caller knows.
+    fn changed_since(&self) -> CoreFailure {
+        let mut details = Map::new();
+        if let Some((kind, id)) = &self.refusals.first_to_stay {
+            details.insert("id".to_string(), json!(id));
+            details.insert("kind".to_string(), json!(kind.name()));
+        } else if let Some(id) = &self.first_kept {
+            details.insert("id".to_string(), json!(id));
+        }
+        CoreFailure::with_details(
+            ErrorCode::Conflict,
+            "Somebody else has changed this since",
+            details,
+        )
     }
 
     /// A place comes back before its object does, so only the end tells whether that is there.
     fn leave_no_place_without_object(
         &mut self,
         document: &mut Diagram,
-        recorder: &mut Option<&mut ChangeRecorder>,
+        recorder: &mut ChangeRecorder,
     ) {
         if self.placed.is_empty() && self.kept_places.is_empty() {
             return;
         }
-        let schema = &document.schema;
-        let mut existing: HashSet<&str> = HashSet::new();
-        existing.extend(schema.tables.iter().map(|table| table.id.as_str()));
-        existing.extend(schema.groups.iter().map(|group| group.id.as_str()));
-        existing.extend(schema.notes.iter().map(|note| note.id.as_str()));
-        let relationships = schema.relationships.iter();
-        existing.extend(relationships.map(|relationship| relationship.id.as_str()));
+        let existing = collect_object_ids(document);
         let mut places = Vec::new();
         for (kind, id) in std::mem::take(&mut self.placed) {
-            if existing.contains(id.as_str()) {
+            if existing.get(id.as_str()) == Some(&kind) {
                 self.is_anything_taken_back = true;
             } else {
                 places.push((kind, id));
             }
         }
         for (kind, id) in std::mem::take(&mut self.kept_places) {
-            if !existing.contains(id.as_str()) {
+            if existing.get(id.as_str()) != Some(&kind) {
                 places.push((kind, id));
             }
         }
@@ -148,7 +295,7 @@ impl Revert {
             if after.is_some() {
                 let before = None;
                 let change = Change::Place(Box::new(PlaceChange { id, before, after }));
-                make(document, recorder.as_deref_mut(), change);
+                recorder.take_back(document, change);
             }
         }
     }
@@ -165,6 +312,10 @@ impl Revert {
             return None;
         };
         if change.after.is_none() {
+            if !self.take_ids(document, object) {
+                self.leave_away(id);
+                return None;
+            }
             self.is_anything_taken_back = true;
             return Some(change);
         }
@@ -174,8 +325,22 @@ impl Revert {
             return None;
         };
         let (Some(before), Some(after)) = (&change.before, &change.after) else {
-            self.is_anything_taken_back = true;
-            return Some(change);
+            // It goes only as it came.
+            let current = objects.take_out(position);
+            let is_same = Some(&current) == change.after.as_ref();
+            if is_same {
+                self.went.insert(id.clone());
+                if let Some(taken_ids) = &mut self.taken_ids {
+                    for id in ids_in_object(&current) {
+                        taken_ids.remove(&id);
+                    }
+                }
+                self.is_anything_taken_back = true;
+            } else {
+                self.refusals.let_stay(kind, id);
+            }
+            objects.put_back(position, current);
+            return is_same.then_some(change);
         };
         let current = objects.own_fields_at(position);
         let mut target = position;
@@ -187,10 +352,17 @@ impl Revert {
                 self.keep(id, "position");
             }
         }
-        let fields = if current == *after && !self.kept.contains(id) {
+        self.put_back.insert(id.clone());
+        let fields = if current == *after
+            && self.goes_whole(id)
+            && self.exchange_checks(document, before, after)
+        {
             self.is_anything_taken_back |= before != after;
             change.before
         } else {
+            if kind == ObjectKind::Column {
+                self.taken_ids(document);
+            }
             let mut fields = current.to_json();
             let is_changed =
                 self.take_fields_back(id, "", &mut fields, &before.to_json(), &after.to_json());
@@ -209,11 +381,71 @@ impl Revert {
         })
     }
 
+    /// The ids in the document, those of what came back and went meanwhile included.
+    fn taken_ids(&mut self, document: &Diagram) -> &mut HashSet<Id> {
+        self.taken_ids.get_or_insert_with(|| {
+            let ids = collect_object_ids(document).into_keys();
+            ids.map(str::to_string).collect()
+        })
+    }
+
+    /// Takes the ids of an object that comes back, or none when one of them is in the document
+    /// again: somebody restored a version that has it.
+    fn take_ids(&mut self, document: &Diagram, object: &DocumentObject) -> bool {
+        let ids = ids_in_object(object);
+        let taken_ids = self.taken_ids(document);
+        let mut seen = HashSet::new();
+        if ids
+            .iter()
+            .any(|id| taken_ids.contains(id) || !seen.insert(id))
+        {
+            return false;
+        }
+        taken_ids.extend(ids.iter().cloned());
+        self.put_back.extend(ids.iter().cloned());
+        self.came_back.extend(ids);
+        true
+    }
+
+    /// Takes the ids of the checks that come back with a column's fields and lets go of those that
+    /// go, or does nothing when one that comes is in the document again.
+    fn exchange_checks(
+        &mut self,
+        document: &Diagram,
+        before: &DocumentObject,
+        after: &DocumentObject,
+    ) -> bool {
+        let (DocumentObject::Column(before), DocumentObject::Column(after)) = (before, after)
+        else {
+            return true;
+        };
+        if before.checks == after.checks {
+            return true;
+        }
+        let ids_of = |column: &Column| -> HashSet<Id> {
+            column.checks.iter().map(|check| check.id.clone()).collect()
+        };
+        let (ids_before, ids_after) = (ids_of(before), ids_of(after));
+        let taken_ids = self.taken_ids(document);
+        if ids_before.len() != before.checks.len()
+            || ids_before
+                .difference(&ids_after)
+                .any(|id| taken_ids.contains(id))
+        {
+            return false;
+        }
+        for id in ids_after.difference(&ids_before) {
+            taken_ids.remove(id);
+        }
+        taken_ids.extend(ids_before);
+        true
+    }
+
     fn rest_of_place(&mut self, document: &Diagram, change: PlaceChange) -> Option<PlaceChange> {
         let PlaceChange { id, before, after } = change;
         let kind = before.as_ref().or(after.as_ref())?.kind();
         let current = place_of(document, kind, &id);
-        let fields = if current == after && !self.kept.contains(&id) {
+        let fields = if current == after && self.goes_whole(&id) {
             if current.is_none() {
                 self.placed.push((kind, id.clone()));
             } else {
@@ -228,8 +460,24 @@ impl Revert {
                 |place: &Option<Place>| place.as_ref().map_or_else(|| json!({}), Place::to_json);
             let mut fields = to_json(&current);
             let (before, after) = (to_json(&before), to_json(&after));
+            let was_anything_taken_back = self.is_anything_taken_back;
             if !self.take_fields_back(&id, "layout.", &mut fields, &before, &after) {
                 return None;
+            }
+            // A line has a bend or a shape, never both: the one it has stays.
+            let shapes = ["bend", "route"];
+            if shapes.iter().all(|name| fields.get(name).is_some()) {
+                let known = to_json(&current);
+                if let Value::Object(fields) = &mut fields {
+                    fields.retain(|name, _| {
+                        !shapes.contains(&name.as_str()) || known.get(name).is_some()
+                    });
+                }
+                self.keep(&id, "layout");
+                if fields == known {
+                    self.is_anything_taken_back = was_anything_taken_back;
+                    return None;
+                }
             }
             let has_fields = fields.as_object().is_some_and(|fields| !fields.is_empty());
             if current.is_none() {
@@ -260,6 +508,7 @@ impl Revert {
         let tables = &document.schema.tables;
         let position = change.table.find(tables);
         let is_same = position.is_some_and(|position| tables[position].records == change.after);
+        self.put_back.insert(change.table.id.clone());
         self.whole_value(&change.table.id, "records", is_same)
             .then_some(Change::Records(change))
     }
@@ -278,12 +527,14 @@ impl Revert {
     ) -> Option<DiagramChange> {
         let id = &document.id;
         let Some(after) = change.after.current(document) else {
+            // Another document takes the place of this one, with other ids.
+            self.taken_ids = None;
             self.is_anything_taken_back = true;
             return Some(change);
         };
         let is_same = after == change.after;
         let is_settings = matches!(after, DiagramValue::Settings(_));
-        if !is_settings || (is_same && !self.kept.contains(id)) {
+        if !is_settings || (is_same && self.goes_whole(id)) {
             let field = after.field();
             return self.whole_value(id, field, is_same).then_some(change);
         }
@@ -339,7 +590,10 @@ impl Revert {
                 && name == "checks"
             {
                 is_changed |= self.take_parts_back(parts, old, new);
-            } else if current.get(name) != new || self.is_kept(id, &field) {
+            } else if current.get(name) != new
+                || self.is_kept(id, &field)
+                || self.names_refused(name, new)
+            {
                 self.keep(id, &field);
             } else {
                 is_changed = true;
@@ -351,6 +605,17 @@ impl Revert {
         }
         self.is_anything_taken_back |= is_changed;
         is_changed
+    }
+
+    /// Whether the value of the field is an added object that stays: what the step put in it stays
+    /// there.
+    fn names_refused(&self, field: &str, value: Option<&Value>) -> bool {
+        let id = match (field, value) {
+            ("group_id" | "schema_id", Some(id)) => id.as_str(),
+            ("type", Some(column_type)) => column_type["enum_id"].as_str(),
+            _ => None,
+        };
+        id.is_some_and(|id| self.refusals.objects.contains(id))
     }
 
     /// [`Self::take_fields_back`] for a list whose parts have ids: each part goes its own way.
@@ -376,61 +641,89 @@ impl Revert {
                 (Some(position), None) if current[position] == *new => {
                     current.remove(position);
                     is_changed = true;
+                    if let Some(taken_ids) = &mut self.taken_ids {
+                        taken_ids.remove(id);
+                    }
                 }
                 _ => self.keep(id, ""),
             }
         }
         for (position, old) in before.iter().enumerate() {
-            let id = &old["id"];
-            if position_in(after, id).is_none() && position_in(current, id).is_none() {
+            if position_in(after, &old["id"]).is_some() {
+                continue;
+            }
+            let id = old["id"].as_str().unwrap_or_default();
+            // The ids are known here: `exchange_checks` or `rest_of_object` asked for them.
+            let is_free =
+                (self.taken_ids.as_mut()).is_some_and(|taken_ids| taken_ids.insert(id.to_string()));
+            if is_free {
                 current.insert(position.min(current.len()), old.clone());
                 is_changed = true;
+            } else {
+                self.keep(id, "");
             }
         }
         is_changed
     }
 }
 
-/// Takes `change` back, which the document has as it is.
-fn make(document: &mut Diagram, recorder: Option<&mut ChangeRecorder>, change: Change) {
-    match recorder {
-        Some(recorder) => recorder.take_back(document, change),
-        None => change.take_back(document),
+/// Every id the object holds: a table's are those of its parts too, a column's those of its checks.
+fn ids_in_object(object: &DocumentObject) -> Vec<Id> {
+    match object {
+        DocumentObject::Table(table) => owned_ids(ids_in_table(table)),
+        DocumentObject::Column(column) => {
+            let checks = column.checks.iter().map(|check| check.id.clone());
+            checks.chain([column.id.clone()]).collect()
+        }
+        object => vec![object.id().clone()],
     }
 }
 
-/// The failure of a revert that met what somebody else did. It names the object by its id; whose
-/// change it was, the caller knows.
-fn changed_since(id: &str) -> CoreFailure {
-    CoreFailure::with_details(
-        ErrorCode::Conflict,
-        "Somebody else has changed this since",
-        Map::from_iter([("id".to_string(), json!(id))]),
-    )
+/// Takes changes back. `take_all_back` hands each to [`Revert::take_back`], newest first; it runs
+/// again when something turned out to stay. A failure leaves the document as it was.
+pub fn revert_with(
+    document: &mut Diagram,
+    recorder: &mut ChangeRecorder,
+    mode: RevertMode,
+    take_all_back: &mut dyn FnMut(
+        &mut Revert,
+        &mut Diagram,
+        &mut ChangeRecorder,
+    ) -> Result<(), CoreFailure>,
+) -> Result<Reverted, CoreFailure> {
+    let start = recorder.change_count();
+    let mut refusals = Refusals::default();
+    // Every further try leaves at least one object or field more than the one before.
+    loop {
+        let mut revert = Revert::new(mode, refusals);
+        let outcome = take_all_back(&mut revert, document, recorder)
+            .and_then(|()| revert.finish(document, recorder));
+        if let Ok(Some(reverted)) = outcome {
+            return Ok(reverted);
+        }
+        recorder.roll_back_to(document, start);
+        outcome?;
+        refusals = revert.refusals;
+        refusals.has_new = false;
+        refusals.went = revert.went;
+    }
 }
 
-/// Takes the changes of a step back, given oldest first, and tells whether everything went back.
-/// Fails with `conflict` when nothing did, which leaves the document as it was. With
-/// [`RevertMode::Whole`] a failure takes back what went before it.
+/// Takes the changes of a step back, given oldest first. Fails with `conflict` when nothing went
+/// back, or with [`RevertMode::Whole`] when something stays, which leaves the document as it was.
 pub fn revert_changes(
     document: &mut Diagram,
-    changes: Vec<Change>,
+    changes: &[Change],
     mode: RevertMode,
-) -> Result<bool, CoreFailure> {
-    let mut recorder = (mode == RevertMode::Whole).then(ChangeRecorder::new);
-    let mut revert = Revert::new(mode);
-    let mut outcome = Ok(());
-    for change in changes.into_iter().rev() {
-        outcome = revert.take_back(document, recorder.as_mut(), change);
-        if outcome.is_err() {
-            break;
-        }
-    }
-    let outcome = outcome.and_then(|()| revert.finish(document, recorder.as_mut()));
-    if outcome.is_err()
-        && let Some(recorder) = &mut recorder
-    {
-        recorder.roll_back(document);
-    }
-    outcome
+) -> Result<Reverted, CoreFailure> {
+    let mut recorder = ChangeRecorder::new();
+    revert_with(
+        document,
+        &mut recorder,
+        mode,
+        &mut |revert, document, recorder| {
+            let mut newest_first = changes.iter().rev();
+            newest_first.try_for_each(|change| revert.take_back(document, recorder, change.clone()))
+        },
+    )
 }

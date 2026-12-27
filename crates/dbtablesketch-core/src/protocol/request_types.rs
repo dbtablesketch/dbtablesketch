@@ -330,6 +330,22 @@ pub struct UndoResult {
     /// The document revision after the undo.
     #[cfg_attr(feature = "typescript", ts(type = "number"))]
     pub revision: u64,
+    /// The relationships that did not come back, since somebody else deleted a table or a column of
+    /// theirs (RT-05.4); left out when all did.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub not_restored: Option<Vec<NotRestoredRelationship>>,
+}
+
+/// A relationship that an undo did not bring back.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct NotRestoredRelationship {
+    /// The id it had.
+    pub id: Id,
+    /// Its name, when it had one.
+    pub name: Option<String>,
 }
 
 /// `redo`'s answer.

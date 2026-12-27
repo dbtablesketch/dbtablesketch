@@ -86,6 +86,11 @@ impl History {
             .extend(touched.map(|id| (id, user_id.to_string())));
     }
 
+    /// Whether somebody else changed the document since the history began.
+    pub(crate) fn has_others(&self) -> bool {
+        !self.others.is_empty()
+    }
+
     /// Who else changed one of the objects last, the first that somebody did.
     pub(crate) fn other_of<'id>(&self, ids: impl IntoIterator<Item = &'id Id>) -> Option<&Id> {
         ids.into_iter().find_map(|id| self.others.get(id))

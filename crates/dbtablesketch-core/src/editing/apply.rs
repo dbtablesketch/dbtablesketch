@@ -5,10 +5,10 @@
 use serde_json::{Map, Value, json};
 
 use super::change_recorder::ChangeRecorder;
-use super::changes::Change;
+use super::changes::{Change, undo_all};
 use super::history::HistoryEntry;
 use super::link_patch::patch_apply_request;
-use super::revert::{RevertMode, revert_changes};
+use super::revert::{RevertMode, Reverted, revert_changes};
 use crate::clipboard::ClipboardPayload;
 use crate::code_mode::{ChangeSource, StepDirection};
 use crate::core::{CoreEnvironment, RequestHandler};
@@ -378,6 +378,8 @@ fn undo_request(
     state.prepare_text_for_change();
     let touched = entry.touched.clone();
     let schema_changed = entry.schema_changed;
+    let has_others = state.history.has_others();
+    let mut not_restored = Vec::new();
     let mut source = ChangeSource::History(entry.texts.clone(), StepDirection::Undo);
     let document = state.require_editable_document_mut("undo")?;
     if let Some(change) = entry.code_change.take() {
@@ -387,19 +389,38 @@ fn undo_request(
     } else {
         let undo_steps = std::mem::take(&mut entry.undo_steps);
         let (undone, _) = apart_from_text(document, |document| {
-            revert_changes(document, undo_steps, RevertMode::Fields)
+            if has_others {
+                return revert_changes(document, &undo_steps, RevertMode::Fields);
+            }
+            // Nothing came after the step, so there is nothing to compare.
+            undo_all(undo_steps, document);
+            Ok(Reverted {
+                is_complete: true,
+                ..Reverted::default()
+            })
         });
         match undone {
-            Ok(true) => {}
-            // The edits of the step say more than what went back: the reader makes new ones.
-            Ok(false) => source = ChangeSource::History(Vec::new(), StepDirection::Undo),
+            Ok(reverted) => {
+                if !reverted.is_complete {
+                    // The edits of the step say more than what went back: the reader makes new ones.
+                    source = ChangeSource::History(Vec::new(), StepDirection::Undo);
+                }
+                not_restored = reverted.not_restored;
+            }
             // The step is passed over: the next undo takes the one before it.
             Err(failure) => return Err(pass_over(state, failure, &touched)),
         }
         state.history.undone(entry);
         state.commit_change(&touched, schema_changed, source, environment);
     }
-    Ok(json!({ "revision": state.revision }))
+    let mut result = json!({ "revision": state.revision });
+    if !not_restored.is_empty() {
+        let relationships = not_restored.into_iter();
+        result["not_restored"] = relationships
+            .map(|(id, name)| json!({ "id": id, "name": name }))
+            .collect();
+    }
+    Ok(result)
 }
 
 /// Announces that a step left the history without a change, and adds who changed its objects since
