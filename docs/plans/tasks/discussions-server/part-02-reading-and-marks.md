@@ -17,6 +17,10 @@ The panel and the badges can be drawn from three requests, and each person's unr
 - Unread is a message by somebody else whose `number` is above the person's `last_read_number` and whose `stored_at_count` is above their `read_before` (D2).
 - Resolving, reopening and attaching elsewhere never make a thread unread.
 - `examples/live_batch_speed.rs` shows how a time on 2,000 tables is measured in CI.
+- One's own answer writes no read mark (adviser): a message of somebody else that came in just before may not have been seen, and one's own never counts as unread anyway. Record it as a decision.
+- The adviser reads part 1's code while you work and sends what it finds into this tab.
+- `live-code` (#1174) is merged soon: when `develop` moves, merge it in with your next push and look at the migration numbers again.
+- Begin with the check runs of `22029df0`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
