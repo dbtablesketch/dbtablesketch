@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue live-code part N from docs/plans/tasks/live-code/README.md.
+Continue live-code part N from docs/plans/archive/live-code/README.md.
 ```
 
 The session then:
