@@ -454,18 +454,24 @@ async fn create_full_team(team_server: &TeamServer, name: &str, diagram_id: &str
             &[MEMBER_USER_ID, &team_id],
         )
         .await;
-    team_server
-        .change(
-            "INSERT INTO folders (id, team_id, name) VALUES ('folder', ?, 'Drafts')",
-            &[&team_id],
+    let folder_body = json!({ "name": "Drafts" }).to_string();
+    let made = team_server
+        .owner_sends(
+            Method::POST,
+            &format!("/api/teams/{team_id}/folders"),
+            Some(&folder_body),
         )
         .await;
-    team_server
-        .change(
-            "UPDATE diagrams SET folder_id = 'folder' WHERE id = ?",
-            &[diagram_id],
+    assert_eq!(made.status, StatusCode::CREATED);
+    let placement = json!({ "folder_id": made.json()["id"] }).to_string();
+    let put = team_server
+        .owner_sends(
+            Method::PUT,
+            &format!("{diagram_path}/folder"),
+            Some(&placement),
         )
         .await;
+    assert_eq!(put.status, StatusCode::NO_CONTENT);
     team_server
         .change(
             "INSERT INTO invitations (id, token_hash, email, invited_by, expires_at, team_id, role) \

@@ -190,6 +190,14 @@
     return `${pathname}${search}`;
   }
 
+  /** The way to a diagram's new place (DM-06.4), from whichever page its message is still on. */
+  function showPlace(shown: AccountPlace) {
+    rememberPlace(shown);
+    const home = new URL(resolve("/"), window.location.origin);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve("/") above
+    void goto(addressOfPlace(shown, home), { reset: false });
+  }
+
   /** Back never leads to the deleted folder. */
   function leaveDeletedFolder() {
     dashboard.rememberShownPlace();
@@ -427,6 +435,9 @@
     onImport={openLaunchpadForImport}
     {pathOfFolder}
     onDiagramMade={putInOpenFolder}
+    {teams}
+    onShowPlace={showPlace}
+    onSignedOut={() => void goToSignIn()}
   />
 </StartPageFrame>
 

@@ -1,11 +1,11 @@
 // The dashboard's folders on the server build (DM-02.1, DM-02.4, DM-02.5, DM-02.6). Each test starts
 // its own fresh server (server-fixture.ts); the page is signed in as the server's admin unless the
 // test says otherwise.
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { member, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
-import { cardOf, expectCardNames, storeDiagram } from "./dashboard-pages";
+import { cardOf, expectCardNames, putInFolder, storeDiagram, storeFolder } from "./dashboard-pages";
 import { expect, test } from "./server-fixture";
 import { createTeam, joinTeam, signUpInPage } from "./team-steps";
 
@@ -19,29 +19,6 @@ const openFolderName = (page: Page, name: string) =>
 async function chooseFolderAction(page: Page, folderName: string, action: string): Promise<void> {
   await page.getByRole("button", { name: `Actions for the folder ${folderName}` }).click();
   await page.getByRole("menuitem", { name: action, exact: true }).click();
-}
-
-/** Makes a folder through the API, in a team or of the person's own, and returns its id. */
-async function storeFolder(
-  request: APIRequestContext,
-  name: string,
-  teamId?: string,
-): Promise<string> {
-  const path = teamId === undefined ? "/api/folders" : `/api/teams/${teamId}/folders`;
-  const made = await request.post(path, { data: { name } });
-  expect(made.status()).toBe(201);
-  return ((await made.json()) as { id: string }).id;
-}
-
-async function putInFolder(
-  request: APIRequestContext,
-  diagramId: string,
-  folderId: string,
-): Promise<void> {
-  const put = await request.put(`/api/diagrams/${diagramId}/folder`, {
-    data: { folder_id: folderId },
-  });
-  expect(put.status()).toBe(204);
 }
 
 /** The team Shop with the folder Billing, two diagrams in it and one in none. */

@@ -8,7 +8,8 @@
   // Its Make a copy makes "Copy of <name>" on the server and shows its card, or adds the diagram
   // into another of the user's diagrams; the page stays (DM-11.4, DM-11.6). Under Shared with me a
   // card has Leave, which asks first too (TM-06.4). The place's folders stand above the cards, and an
-  // open one shows only its own (DM-02.4). With many diagrams the
+  // open one shows only its own (DM-02.4). Move to folder and Move to put a diagram elsewhere
+  // (card-moves.svelte.ts). With many diagrams the
   // grid draws only the card rows in view and one more on each side (DM-01.8,
   // dashboard-grid-window.ts); the window scrolls, so the grid follows the window's scroll.
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -27,16 +28,19 @@
   import { messages } from "#lib/i18n/en.ts";
   import { folderMessages } from "#lib/i18n/folder-messages.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
+  import type { Team } from "#lib/server-api/teams-client.ts";
   import type { CoreSession } from "#lib/state/core-session.svelte.ts";
   import {
     isSamePlace,
     placeOfTeam,
+    type AccountPlace,
     type AccountPlaceChoices,
   } from "#lib/storage/account-place.ts";
   import type { DashboardDiagram, ServerStorage } from "#lib/storage/server-storage.ts";
   import { StorageError } from "#lib/storage/storage-adapter.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
+  import { CardMoves } from "./card-moves.svelte.ts";
   import type { DashboardCopyStorage } from "./copy-dashboard-diagram.ts";
   import DashboardFirstUse from "./dashboard-first-use.svelte";
   import {
@@ -71,6 +75,10 @@
      * folder it is in then; null for none.
      */
     onDiagramMade: (diagramId: string, teamId: string | null) => Promise<string | null>;
+    /** The person's teams, with what they are in each, for Move to (DM-06.4). */
+    teams: readonly Team[];
+    onShowPlace: (place: AccountPlace) => void;
+    onSignedOut: () => void;
   };
 
   let {
@@ -81,10 +89,18 @@
     startSession,
     pathOfFolder,
     onDiagramMade,
+    teams,
+    onShowPlace,
+    onSignedOut,
   }: Props = $props();
 
   const dashboard = useDashboardState();
   const folders = dashboard.folders;
+  const cardMoves = new CardMoves({
+    dashboard,
+    teams: () => teams,
+    onShowPlace: (shownPlace) => onShowPlace(shownPlace),
+  });
   const openFolder = $derived(folders?.openFolder ?? null);
   /** Whether something stands above the cards: the folders, or that they cannot be shown. */
   const hasFolders = $derived(
@@ -479,6 +495,11 @@
                 onLeave={dashboard.place.kind === "shared"
                   ? (chosen) => void startLeave(chosen)
                   : undefined}
+                folders={cardMoves.folders}
+                onPutInFolder={(chosen, folder) => void cardMoves.putInFolder(chosen, folder)}
+                onMove={cardMoves.targetsOf(diagram).length > 0
+                  ? (chosen) => void cardMoves.ask(chosen)
+                  : undefined}
               />
             </li>
           {/each}
@@ -514,6 +535,16 @@
     diagram={diagramToLeave}
     onClose={() => (diagramToLeave = null)}
     onLeave={leaveDiagram}
+  />
+{/if}
+
+{#if cardMoves.Dialog}
+  <cardMoves.Dialog
+    asked={cardMoves.asked}
+    onClose={() => cardMoves.close()}
+    onMoved={(asked, target) => cardMoves.finish(asked, target)}
+    {onSignedOut}
+    onReturnFocus={(event) => cardMoves.returnFocus(event)}
   />
 {/if}
 

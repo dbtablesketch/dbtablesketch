@@ -92,7 +92,7 @@
     <PreviewSharedCards />
   {:else if folderView !== undefined}
     {#key placeKey(place)}
-      <PreviewFolders {folderView} {place} />
+      <PreviewFolders {folderView} {place} onShowPlace={(shown) => (place = shown)} />
     {/key}
   {/if}
 </main>

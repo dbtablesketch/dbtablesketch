@@ -172,12 +172,18 @@ export class FoldersState {
       : null;
   }
 
-  /** Puts a diagram into the folder; answers why not, or null once it is in. */
-  async putDiagram(diagramId: string, folder: Folder): Promise<string | null> {
+  /** Puts a diagram into the folder, or into none for null; answers why not, or null once done. */
+  async putDiagram(diagramId: string, folder: Folder | null): Promise<string | null> {
     try {
-      await this.#ports.putDiagramInFolder(diagramId, folder.id);
+      await this.#ports.putDiagramInFolder(diagramId, folder?.id ?? null);
       return null;
     } catch (error) {
+      if (isSignedOut(error)) {
+        this.#ports.onSignedOut();
+      } else if (isRefusal(error, "folder_not_found")) {
+        // Somebody else deleted it, so the list is out of date.
+        void this.readAgain();
+      }
       return problemMessageOf(error, this.#unexpectedAnswer);
     }
   }

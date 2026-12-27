@@ -18,6 +18,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { shareMessages } from "#lib/i18n/share-messages.ts";
+  import type { Folder } from "#lib/server-api/folders-client.ts";
   import type { DashboardDiagram } from "#lib/storage/server-storage.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
@@ -34,9 +35,24 @@
     onMakeCopy?: (diagram: DashboardDiagram) => void;
     /** Given only where the person is a guest (TM-06.4). */
     onLeave?: (diagram: DashboardDiagram) => void;
+    /** The folders of the place, which Move to folder lists (DM-02.3). */
+    folders?: readonly Folder[];
+    onPutInFolder?: (diagram: DashboardDiagram, folder: Folder | null) => void;
+    /** Given only where the person may move the diagram to another place (DM-06.4). */
+    onMove?: (diagram: DashboardDiagram) => void;
   };
 
-  let { diagram, now, onDelete, onEdit, onMakeCopy, onLeave }: Props = $props();
+  let {
+    diagram,
+    now,
+    onDelete,
+    onEdit,
+    onMakeCopy,
+    onLeave,
+    folders,
+    onPutInFolder,
+    onMove,
+  }: Props = $props();
 
   const place = useDiagramPlace();
 
@@ -187,6 +203,9 @@
       {onEdit}
       {onMakeCopy}
       {onLeave}
+      {folders}
+      {onPutInFolder}
+      {onMove}
       bind:open={isMenuOpen}
       bind:anchor={menuAnchor}
       bind:focusAfterClose={focusAfterMenu}

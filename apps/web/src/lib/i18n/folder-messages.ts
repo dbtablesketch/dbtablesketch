@@ -26,6 +26,13 @@ export const folderMessages = {
   tryAgain: "Try again",
   /** The diagram was made, but its folder did not take it. */
   notInFolder: (folderName: string) => `The diagram is not in the folder ${folderName}`,
+  /** In a card's menu (DM-02.3). */
+  moveToFolder: "Move to folder",
+  noFolder: "No folder",
+  movedToFolder: (diagramName: string, folderName: string) =>
+    `Moved "${diagramName}" to the folder ${folderName}`,
+  takenOutOfFolder: (diagramName: string) => `"${diagramName}" is in no folder now`,
+  notMoved: (diagramName: string) => `"${diagramName}" was not moved`,
   dialog: {
     newDescription: "Sort the diagrams of this place into folders. A diagram is in one at most.",
     renameTitle: (folderName: string) => `Rename "${folderName}"`,

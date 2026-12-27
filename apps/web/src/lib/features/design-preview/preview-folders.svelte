@@ -1,11 +1,13 @@
 <script lang="ts">
   // The folders of a place in the design preview (DM-02): the app's own toolbar, folders, open folder
-  // and dialogs around sample cards. The open folder is in the address, as in the app.
+  // and dialogs around sample cards, whose menu has Move to folder and Move to (DM-06.4). The open
+  // folder is in the address, as in the app.
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
 
+  import { CardMoves } from "#lib/features/dashboard/card-moves.svelte.ts";
   import {
     provideDashboardState,
     viewFromUrl,
@@ -25,10 +27,18 @@
   import {
     previewDiagramsIn,
     previewFolderRequests,
+    previewMoveRequests,
     type PreviewFolderView,
   } from "./preview-folders.ts";
+  import { previewTeams } from "./preview-team.ts";
 
-  let { folderView, place }: { folderView: PreviewFolderView; place: AccountPlace } = $props();
+  type Props = {
+    folderView: PreviewFolderView;
+    place: AccountPlace;
+    onShowPlace: (place: AccountPlace) => void;
+  };
+
+  let { folderView, place, onShowPlace }: Props = $props();
 
   // The page is made anew for each state and place.
   // svelte-ignore state_referenced_locally
@@ -62,6 +72,11 @@
     folders,
   );
   void dashboard.openPlace(openedPlace);
+  const cardMoves = new CardMoves({
+    dashboard,
+    teams: () => previewTeams,
+    onShowPlace: (shownPlace) => onShowPlace(shownPlace),
+  });
 
   $effect.pre(() => {
     dashboard.chooseView(viewFromUrl(page.url), folderOfAddress(new URL(page.url.href)));
@@ -101,10 +116,30 @@
         aria-label={messages.dashboard.yourDiagrams}
       >
         {#each dashboard.shownDiagrams as diagram (diagram.id)}
-          <li><DiagramCard {diagram} {now} onDelete={() => {}} /></li>
+          <li>
+            <DiagramCard
+              {diagram}
+              {now}
+              onDelete={() => {}}
+              folders={cardMoves.folders}
+              onPutInFolder={(chosen, folder) => void cardMoves.putInFolder(chosen, folder)}
+              onMove={cardMoves.targetsOf(diagram).length > 0
+                ? (chosen) => void cardMoves.ask(chosen)
+                : undefined}
+            />
+          </li>
         {/each}
       </ul>
     </Tooltip.Provider>
   </div>
 {/if}
 <FolderDialogs foldersState={folders} />
+{#if cardMoves.Dialog}
+  <cardMoves.Dialog
+    asked={cardMoves.asked}
+    onClose={() => cardMoves.close()}
+    onMoved={(asked, target) => cardMoves.finish(asked, target)}
+    onReturnFocus={(event) => cardMoves.returnFocus(event)}
+    requests={previewMoveRequests}
+  />
+{/if}

@@ -301,6 +301,16 @@ export class DashboardState {
     );
   }
 
+  /** Puts a diagram into a folder, or into none for null, once the server has (DM-02.3). */
+  putInFolder(diagramId: string, folderId: string | null): void {
+    this.#changeDiagram(diagramId, (diagram) => ({ ...diagram, folderId }));
+  }
+
+  /** Takes a diagram off the list that the server has moved to another place (DM-06.4). */
+  takeOff(diagramId: string): void {
+    this.diagrams = this.diagrams.filter((diagram) => diagram.id !== diagramId);
+  }
+
   /**
    * Remembers the place shown before the page goes to an address that may name none, as Personal's:
    * another tab can have remembered another place meanwhile.

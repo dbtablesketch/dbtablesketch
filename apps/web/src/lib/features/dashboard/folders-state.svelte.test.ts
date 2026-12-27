@@ -206,6 +206,10 @@ test("DM-02.4 only a diagram of the place shown goes into the open folder", asyn
   expect(folders.openFolderFor(null)).toEqual(billing);
   expect(await folders.putDiagram("orders", billing)).toBeNull();
   expect(asked.at(-1)).toBe("put orders billing");
+  expect(await folders.putDiagram("orders", null)).toBeNull();
+  expect(asked.at(-1)).toBe("put orders null");
   answers.failure = refusal("folder_not_found", 422, "No such folder.");
   expect(await folders.putDiagram("orders", billing)).toBe("No such folder.");
+  // Somebody else deleted the folder, so the list is read again.
+  expect(asked.at(-1)).toBe("list personal");
 });

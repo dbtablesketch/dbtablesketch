@@ -1,6 +1,7 @@
 // The sample folders of the design preview (DM-02), kept in the page: they can be made, renamed and
 // deleted, but nothing is asked of a server and a reload brings them back.
 import type { FolderPorts } from "#lib/features/dashboard/folders-state.svelte.ts";
+import type { MoveRequests } from "#lib/features/diagrams/move-diagram-state.svelte.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { Folder } from "#lib/server-api/folders-client.ts";
 import type { DashboardDiagram } from "#lib/storage/server-storage.ts";
@@ -118,3 +119,23 @@ export function previewFolderRequests(
     putDiagramInFolder: async () => {},
   };
 }
+
+/**
+ * Moving a sample diagram (DM-06.4): into the team the person owns four people lose access and the
+ * link stays, into the one they are a plain member of the server refuses, and else nobody does.
+ */
+export const previewMoveRequests: MoveRequests = {
+  readMoveOutlook: async (_diagramId, teamId) =>
+    teamId === "owner"
+      ? { losingAccessCount: 4, isPublic: true }
+      : { losingAccessCount: 0, isPublic: false },
+  moveDiagram: async (_diagramId, teamId) => {
+    if (teamId === "member") {
+      throw new AuthRequestError({
+        code: "not_found",
+        message: "There is no team with this id.",
+        status: 404,
+      });
+    }
+  },
+};
