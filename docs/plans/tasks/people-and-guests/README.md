@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/people-and-guests` | 2026-12-27 |
 | Branch | `feat/people-and-guests` from `origin/develop` at `b2327e7e`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#170] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 8 marks it ready) | 2026-12-27 |
+| Pull request | #1146 (draft; part 8 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #170 (TM-06), with #167 (TM-03), #168 (TM-04), #169 (TM-05) and #171 (TM-07); part sub-issues #1138 to #1145 (label `part`) | 2026-12-27 |
 | Criteria | TM-03.4 to TM-03.6, TM-04.2 to TM-04.7, TM-05.6, TM-06.1 to TM-06.6, TM-07.1 to TM-07.4, and TM-01.7, which waited for invitations to a diagram (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
