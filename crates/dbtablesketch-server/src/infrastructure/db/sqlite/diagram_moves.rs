@@ -99,17 +99,18 @@ impl SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         if let Some(team_id) = team_id {
-            for (statement, second_value) in [
-                (grant_sql::INSERT_DEFAULT_GRANTS, team_id),
-                (grant_sql::INSERT_CREATOR_GRANT, move_check.user_id),
-            ] {
-                sqlx::query(statement)
-                    .bind(diagram_id)
-                    .bind(second_value)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(AppError::internal)?;
-            }
+            sqlx::query(grant_sql::INSERT_DEFAULT_GRANTS)
+                .bind(diagram_id)
+                .bind(team_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+            sqlx::query(grant_sql::INSERT_CREATOR_GRANT)
+                .bind(diagram_id)
+                .bind(move_check.user_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
         }
         // One event for each team, which tells nothing about the other place (decision D5 of the
         // places-and-folders plan).
