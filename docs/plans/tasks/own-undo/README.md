@@ -149,6 +149,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   0.4 MB each and their texts 0.3 MB. It is less in WebAssembly, where pointers are half as long. An
   undone step now keeps as much for redo, where it kept only the operations before; never both. The
   history still keeps at most 500 steps.
+- Checked by the adviser on part 4 (2026-12-27): read from its commit; the tests of part 3 passed in CI, those of part 4 had not run yet.
 - Left: part 5.
 - For part 5:
   - An undo in static mode now copies each change for redo, which the roll back did not. The line
