@@ -101,7 +101,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 2 is under way: the code and its tests are written, CI has not run them yet.
+- Part 2 is under way. On `bc6f5510` 250 of the 1,000 runs ended equal and three seeds (332, 638, 877) did not: the undo of an added object kept the place where it was added, not where it stood, so taking that undo back put it elsewhere. Fixed in `editing/revert.rs`; CI has to confirm it.
 - Done: part 1, in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules).
   - `LiveDocument::new(diagram, revision)`, `run(LiveBatch { operations, created_ids, updated_at }, make_id)` gives `RunBatch { revision, created_ids, updated_at, written }`; `to_json`, `diagram`, `revision`. `operations` is the JSON list. A failure leaves the document as it was.
   - An id in `created_ids` that the document has already is refused with `conflict`.

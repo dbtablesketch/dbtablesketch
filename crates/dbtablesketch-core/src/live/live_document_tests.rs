@@ -175,6 +175,25 @@ fn a_batch_that_fails_leaves_the_document_byte_for_byte_as_it_was() {
 }
 
 #[test]
+fn a_failed_batch_puts_an_added_table_back_where_it_was() {
+    let mut document = live();
+    let table = |id: &str| json!({ "op": "table.add", "table": { "id": id, "name": id } });
+    run(&mut document, &json!([table("tags"), table("carts")])).expect("two tables");
+    let tables = &document.diagram().schema.tables;
+    let added = json!(tables.iter().find(|table| table.id == "tags"));
+    // Somebody else's delete moves it to the front.
+    let delete = json!([{ "op": "table.delete", "id": "users" }]);
+    run(&mut document, &delete).expect("a delete");
+    let before = document.to_json();
+    let undo = json!({ "op": "changes.revert", "mode": "fields", "changes": [{ "kind": "table",
+        "id": "tags", "parent_id": null, "position": 2, "before": null, "after": added }] });
+    run(&mut document.clone(), &json!([undo])).expect("the undo alone runs");
+    let failing = json!([undo, { "op": "table.delete", "id": "nobody" }]);
+    run(&mut document, &failing).expect_err("no such table");
+    assert_eq!(document.to_json(), before);
+}
+
+#[test]
 fn a_batch_needs_a_list_of_known_operations() {
     let mut document = live();
     for (operations, code) in [

@@ -287,7 +287,7 @@ fn a_step_is_sent_at_once_and_its_confirmation_changes_nothing_on_the_canvas() {
         Some(&json!({ "count": 0 }))
     );
     let changed = room.sara.event("changed").expect("an event");
-    assert_eq!(changed["ids"], json!(["users", "omars"]));
+    assert_eq!(changed["ids"], json!(["omars", "users"]));
     assert_eq!(room.sara.event("live.waiting"), None);
     assert_eq!(room.omar.diagram().meta.app_version, "9.9.9");
 }

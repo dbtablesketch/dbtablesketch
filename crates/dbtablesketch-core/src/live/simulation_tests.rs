@@ -233,12 +233,13 @@ impl<'counts> Simulation<'counts> {
         self.take_sent(position);
     }
 
-    fn require_equal_copies(&mut self, seed: u64) {
+    /// Fails with the first difference between a copy and the server's document.
+    fn compare_copies(&mut self, seed: u64) -> Result<(), String> {
         let batch_count = self.server.batch_count();
         let expected = self.server.document.to_json();
-        for connection in &mut self.connections {
+        for (position, connection) in self.connections.iter_mut().enumerate() {
             let editor = &mut connection.editor;
-            let context = format!("seed {seed}, {batch_count} batches, {}", editor.user_id);
+            let context = format!("seed {seed}, {batch_count} batches, editor {position}");
             assert!(editor.is_saved(), "{context}: something still waits");
             let copy = editor.document_json();
             if copy != expected {
@@ -250,14 +251,15 @@ impl<'counts> Simulation<'counts> {
                     let rest = &text[start.unwrap_or_default()..];
                     rest.chars().take(400).collect()
                 };
-                panic!(
+                return Err(format!(
                     "{context}: the copies differ\neditor {}\nserver {}",
                     around(&copy),
                     around(&expected)
-                );
+                ));
             }
         }
         require_sound(self.server.document.diagram());
+        Ok(())
     }
 }
 
@@ -292,6 +294,7 @@ fn check_runs(first_seed: u64) {
         .and_then(|seed| seed.parse().ok());
     let seeds = first_seed..first_seed + RUN_COUNT;
     let mut counts = Counts::default();
+    let mut differences = Vec::new();
     for seed in seeds.filter(|seed| only_seed.is_none_or(|only_seed| only_seed == *seed)) {
         println!("seed {seed}");
         let start = if seed.is_multiple_of(3) {
@@ -301,13 +304,15 @@ fn check_runs(first_seed: u64) {
         };
         let mut simulation = Simulation::new(seed, start, &mut counts);
         simulation.run();
-        simulation.require_equal_copies(seed);
+        differences.extend(simulation.compare_copies(seed).err());
         println!("{} batches", simulation.server.batch_count());
         let names = std::mem::take(&mut simulation.server.operation_names);
         for name in names {
             *counts.operations.entry(name).or_default() += 1;
         }
     }
+    let count = differences.len();
+    assert!(count == 0, "{count} runs:\n{}", differences.join("\n"));
     if only_seed.is_some() {
         return;
     }
