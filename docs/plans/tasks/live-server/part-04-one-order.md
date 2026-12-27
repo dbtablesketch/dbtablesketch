@@ -16,6 +16,8 @@ Each diagram has one order of changes, whoever sends them and wherever they arri
 - `AppState` holds what all requests share; `features/access/` answers a person's level, and a write judges it again in its transaction (`LevelCheck`).
 - SQLite has one writer; PostgreSQL locks the diagram's row (`postgres.rs`). The lock order is in the Handoff of `docs/plans/archive/teams-and-levels/README.md`.
 - A batch that lost the race for a revision has to run again on the newer document, with the ids it had.
+- The document is in the row that every batch updates. SQLite rewrites a row whose length changed with all its overflow pages, so a batch on a 2,000-table diagram (5.9 MB) may write megabytes into the write-ahead log; `updated_at` changes its length when its zeros are dropped. Measure `append_batch` early on both databases, time and bytes of the log, in CI by a step that is taken out again. If it costs more than a small part of RT-01.9's 20 ms, or megabytes for each batch, move the document into a table of its own in migration 0014, which is not on `develop` yet: part 3 left one place that reads it (`read_diagram`) and two that write it. Record the choice in Decisions.
+- Begin with the check runs of `11f34f11`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
