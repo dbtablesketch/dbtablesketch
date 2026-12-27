@@ -18,6 +18,9 @@ A confirmed change is in the database, and whoever reads a diagram gets it.
 - The list's name, description, dialect and table count are columns (`DiagramListFields`), read from the document at each save.
 - `tests/common/` reads a whole database as `contents()`, and `teams_migration.rs` shows how a migration is tested on old data.
 - An account's deletion goes through `account_deletion_sql.rs`: `user_id` of a batch becomes null there.
+- `people-and-guests` is on `develop` since part 1 began (`b4119d27`). Merge `develop` in first (`git fetch && git merge origin/develop -m "chore:[#1053] merge develop into feat/live-server"`): it changed the reads of a level, accepting an invitation and the lock order in `postgres.rs`, and has more readers of a diagram.
+- The migration is 0014. `audit-log` (#1162) runs beside this task and takes 0015; it changes the writes of teams, grants, sharing, `DiagramRepository::delete` and `VersionRepository::delete` in both adapters. Leave those functions as they are where you can, and keep new SQL in files of its own.
+- Begin with the check runs of `19532ac5`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

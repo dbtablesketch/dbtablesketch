@@ -123,6 +123,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - `core.wasm`: 470,679 bytes gzip against 470,658 before the task (budget 472,000). The live code is not in it (470,640 without the fix); the 21 bytes come with the fix of `revert.rs`, which static mode needs too.
 - CI: on `45688760` all 1,367 Rust tests passed on Ubuntu, CodeQL too, and nothing had failed; only `acceptance` was still queued. On `f6b26f9b` nothing had failed when the first push cancelled its Windows and end-to-end jobs.
 - For `live-editor`: turn on `live` in the WebAssembly build, add the three requests to `REQUEST_TYPES` and the TypeScript protocol (D12). `Core::apply_batch_of` is then used by tests only.
+- Checked by the adviser on part 2's files, commits and CI (2026-12-27): RT-01.1 holds over 1,000 runs, and nothing of the live code is in `core.wasm`. Its diff is being read while part 3 runs; what is found comes to that tab.
 - Left: parts 3 to 7.
 - Decisions: D1 to D14.
 - Files: `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
