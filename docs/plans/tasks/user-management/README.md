@@ -50,6 +50,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - SQL exists for SQLite and PostgreSQL; CI runs the repository tests on both, and a new test file goes into `databaseTestFiles` or `otherTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`.
 - Text a person sees goes in `apps/web/src/lib/i18n/`. The page comes in the design preview first and in the app from the same components.
 - `live-server` or `live-code` runs beside this task and changes `features/live/`, `features/diagrams/service.rs`, `state.rs`, `routes.rs` and `crates/dbtablesketch-core/`: touch the shared ones as little as possible and the core not at all. No migration is expected here (`users.suspended_at`, `users.last_sign_in_at` and an invitation without a team or diagram are in 0012); one that is needed after all takes the next free number on `develop`. Before a `cargo` command look whether another one runs (`pgrep -x cargo`) and wait for it; stop no process that is not yours.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
