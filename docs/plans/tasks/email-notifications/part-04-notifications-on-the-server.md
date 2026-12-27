@@ -20,6 +20,10 @@ People hear what others did for them, and stop it whenever they like.
 - `infrastructure/instance_key.rs` has the instance key, which encrypts the SMTP password.
 - `diagram_levels_sql!` gives the levels of a person on a diagram.
 - From part 1: a mail that waits for another try when its invitation is sent again, revoked or accepted still goes out, with a link that answers 404. Once a mail can be made at its turn, let an invitation's mail be dropped then when its token is no longer the invitation's, with a test.
+- The adviser reads part 3's code while you work and sends what it finds into this tab.
+- No run has shown the tests of parts 1 to 3 on both databases, nor part 2's browser tests, since each push took the place of the run before. Let the run on the commit below finish as far as you can before your first push, and fix what failed first.
+- The next free migration number is 0018. `live-code` (#1174) and soon `discussions-server` run beside this task: look at `develop` and the open pull requests again before you push a migration.
+- Begin with the check runs of `91b21427`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
