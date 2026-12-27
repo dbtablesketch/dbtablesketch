@@ -15,6 +15,13 @@ A person who forgot their password gets back in without the admin.
 
 - `GET /api/instance/public` gives the signed-out pages what they need; it gets one more field, whether email is on.
 - `features/accounts/account-page-frame.svelte` and `account-form-field.svelte` make `/login` and `/sign-up`; `features/auth/guards.rs` on the server lists the pages that open signed out.
+- The check runs of `3179666d` are complete: 62 of 62 passed, the Windows job among them. So part 4's fix for Windows is confirmed, and every test of parts 1 to 5 has run and passed. What Handoff says about open checks is settled.
+- This is the last part: wait for every check on the head commit, fix what fails, then write the description of the pull request and run `gh pr ready 1137`. The description never says "Closes" for a feature issue. The two criteria that wait: AC-05.3 (accounts without a password come with `single-sign-on`) and AC-05.5's notice (`email-notifications`).
+- `people-and-guests` runs beside this task and has not merged. Bring `develop` in before the last push only if it moved.
+- The new pages must not load anything from another host, and `/reset-password` must send no referrer with the token; the fragment is removed from the address bar with `replaceState` before the first request. Test that the token is in no request's address.
+- `/forgot-password` and `/reset-password` must open for somebody who is signed in too, or send them on in a way that does not lose a valid link; decide it, test it and record it in Decisions.
+- `totalGzipBytes` has about 6,700 bytes left. If the pages need more, raise it with the numbers in Decisions; the first load of the static build must not grow.
+- Begin with the check runs of `3179666d`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
