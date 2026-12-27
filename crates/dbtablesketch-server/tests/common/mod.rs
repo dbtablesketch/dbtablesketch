@@ -17,6 +17,7 @@ pub mod sharing_server;
 pub mod team_requests;
 pub mod team_server;
 mod test_database;
+pub mod user_requests;
 
 #[allow(unused_imports)]
 pub use running_server::*;
@@ -40,7 +41,7 @@ use dbtablesketch_server::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
-use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
+use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 use dbtablesketch_server::features::audit::export::ExportFormat;
 use dbtablesketch_server::features::audit::filter::AuditFilter;
 use dbtablesketch_server::features::audit::repository::{AuditLog, AuditRepository, RecordedEvent};
@@ -100,6 +101,10 @@ use dbtablesketch_server::features::update_check::build::{
 use dbtablesketch_server::features::update_check::offer::PublishedRelease;
 use dbtablesketch_server::features::update_check::service::UpdateCheckState;
 use dbtablesketch_server::features::update_check::source::{ReleaseSource, ReleaseSourceProblem};
+use dbtablesketch_server::features::users::instance_role::InstanceRole;
+use dbtablesketch_server::features::users::repository::{
+    DeletionByAdmin, DeletionOutlook, InstanceUserRepository, ListedUser,
+};
 use dbtablesketch_server::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
@@ -350,6 +355,15 @@ impl UserRepository for FakeUserRepository {
         };
         users.push((user.clone(), new_user.password_hash));
         Ok(Some(user))
+    }
+
+    async fn create_member_by_instance_invitation(
+        &self,
+        _new_user: NewUser,
+        _token_hash: &str,
+        _client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
+        Err(AppError::InvitationNotFound)
     }
 
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError> {
@@ -856,6 +870,28 @@ impl InvitationRepository for NoInvitationRepository {
         Err(diagram_not_found())
     }
 
+    async fn invite_to_instance(
+        &self,
+        _admin_user_id: &str,
+        _new_invitation: NewInvitation,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn list_instance_invitations(&self) -> Result<Vec<Invitation>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn revoke_from_instance(
+        &self,
+        _admin_user_id: &str,
+        _invitation_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
     async fn find_invitation(&self, _token_hash: &str) -> Result<Option<Invitation>, AppError> {
         Ok(None)
     }
@@ -1058,6 +1094,52 @@ pub fn fixture_user() -> User {
     }
 }
 
+/// The accounts of the instance's admin page for tests without a database: there are none.
+pub struct NoInstanceUserRepository;
+
+#[async_trait]
+impl InstanceUserRepository for NoInstanceUserRepository {
+    async fn list_users(&self) -> Result<Vec<ListedUser>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn set_suspended(
+        &self,
+        _admin_user_id: &str,
+        _user_id: &str,
+        _is_suspended: bool,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn set_role(
+        &self,
+        _admin_user_id: &str,
+        _user_id: &str,
+        _role: InstanceRole,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn read_deletion_outlook(
+        &self,
+        _user_id: &str,
+    ) -> Result<Option<DeletionOutlook>, AppError> {
+        Ok(None)
+    }
+
+    async fn delete_user(
+        &self,
+        _user_id: &str,
+        _deletion: DeletionByAdmin<'_>,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
 /// A session store where every token is a working session of [`fixture_user`], last used at the
 /// fixed clock's time so it is not renewed: for router tests, signed in when they send
 /// [`fixture_session_cookie`] and signed out when they send no cookie. It stores nothing.
@@ -1078,6 +1160,7 @@ impl SessionRepository for SignedInSessionRepository {
         &self,
         _user_id: &str,
         _sign_in: SignInAttempt<'_>,
+        _failure: SignInFailure,
     ) -> Result<(), AppError> {
         Ok(())
     }
@@ -1154,6 +1237,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         health: Arc::new(FakeHealthCheck { database_answers }),
         setup: Arc::new(setup),
         users: Arc::new(FakeUserRepository::default()),
+        instance_users: Arc::new(NoInstanceUserRepository),
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),

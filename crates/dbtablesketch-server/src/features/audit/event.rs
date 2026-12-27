@@ -12,6 +12,7 @@ use crate::features::access::level::AccessLevel;
 use crate::features::sharing::repository::Visibility;
 use crate::features::teams::groups::user_group::UserGroup;
 use crate::features::teams::role::TeamRole;
+use crate::features::users::instance_role::InstanceRole;
 
 /// Who causes the events of one request, when and from where. The service gives it to a write, which
 /// alone knows whether anything changed and what was there before.
@@ -124,6 +125,16 @@ pub enum AccountWay {
     Command,
 }
 
+/// Why a sign-in to an existing account failed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInFailure {
+    /// The password was wrong.
+    WrongPassword,
+    /// The password was right and the account is suspended (SV-10.3).
+    AccountSuspended,
+}
+
 /// A value before and after, `None` where there was or is none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Change<Value> {
@@ -147,8 +158,9 @@ pub struct AuditDetails {
     /// The name of a team or a user group.
     #[serde(skip_serializing_if = "Option::is_none")]
     name: Option<Change<String>>,
+    /// A role in a team or on the instance, as its text.
     #[serde(skip_serializing_if = "Option::is_none")]
-    role: Option<Change<TeamRole>>,
+    role: Option<Change<&'static str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     level: Option<Change<AccessLevel>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -170,6 +182,9 @@ pub struct AuditDetails {
     /// How an account was used, made or given a password.
     #[serde(skip_serializing_if = "Option::is_none")]
     way: Option<AccountWay>,
+    /// Why a sign-in failed, when it was not for a wrong password.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    failure: Option<SignInFailure>,
     /// The kind of file the log was exported as.
     #[serde(skip_serializing_if = "Option::is_none")]
     format: Option<ExportFormat>,
@@ -197,8 +212,19 @@ impl AuditDetails {
     pub fn role(old_role: Option<TeamRole>, new_role: Option<TeamRole>) -> Self {
         Self {
             role: Some(Change {
-                old: old_role,
-                new: new_role,
+                old: old_role.map(TeamRole::as_str),
+                new: new_role.map(TeamRole::as_str),
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// A role on the instance before and after.
+    pub fn instance_role(old_role: InstanceRole, new_role: InstanceRole) -> Self {
+        Self {
+            role: Some(Change {
+                old: Some(old_role.as_str()),
+                new: Some(new_role.as_str()),
             }),
             ..Self::default()
         }
@@ -322,6 +348,14 @@ impl AuditDetails {
         Self {
             way: Some(way),
             ..Self::default()
+        }
+    }
+
+    /// A sign-in that failed. A wrong password is the usual case and is not told.
+    pub fn failed_sign_in(way: AccountWay, failure: SignInFailure) -> Self {
+        Self {
+            failure: (failure != SignInFailure::WrongPassword).then_some(failure),
+            ..Self::way(way)
         }
     }
 

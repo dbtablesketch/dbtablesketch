@@ -1177,6 +1177,15 @@ export const messages = {
     notFound:
       "This invitation does not work. It may have been used, withdrawn or replaced, or it is older than 7 days. Ask for a new one.",
     openApp: "Open the app",
+    instanceTitle: (inviterName: string, appName: string) =>
+      `${inviterName} invited you to ${appName}`,
+    instanceDescription:
+      "With an account you keep your diagrams on this server and can work on them with others.",
+    createInvitedAccount: "Create an account for the invited email.",
+    hasAccount: (email: string) =>
+      `You have an account already and are signed in as ${email}. This invitation is only for somebody without one.`,
+    otherHasAccount: (invitedEmail: string, email: string) =>
+      `You have an account already and are signed in as ${email}. This invitation makes one for ${invitedEmail}. Sign out to use it.`,
     failed: "The invitation could not be read.",
     tryAgain: "Try again",
   },

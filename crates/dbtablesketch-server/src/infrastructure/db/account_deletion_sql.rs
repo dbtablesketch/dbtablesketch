@@ -4,6 +4,7 @@
 
 use crate::error::AppError;
 use crate::features::teams::account_deletion::TeamOfPerson;
+use crate::features::users::repository::OtherMember;
 
 use super::team_sql::stored_role;
 
@@ -24,6 +25,17 @@ pub(super) const SELECT_GUEST_GRANTS: &str = "SELECT diagrams.id, diagrams.team_
      AND NOT EXISTS (SELECT 1 FROM team_members \
      WHERE team_members.team_id = diagrams.team_id AND team_members.user_id = $1) \
      ORDER BY diagrams.id";
+
+/// How many diagrams the person `$1` has outside every team.
+pub(super) const COUNT_PERSONAL_DIAGRAMS: &str =
+    "SELECT COUNT(*) FROM diagrams WHERE owner_user_id = $1";
+
+/// The id and name of everybody in the team `$1` but the person `$2`.
+pub(super) const SELECT_OTHER_MEMBERS: &str = "SELECT users.id, users.name FROM team_members \
+     JOIN users ON users.id = team_members.user_id \
+     WHERE team_members.team_id = $1 AND team_members.user_id <> $2";
+
+pub(super) const SELECT_EMAIL: &str = "SELECT email FROM users WHERE id = $1";
 
 /// Everything of the person `$1` outside their teams, in the order in which a write on a diagram
 /// locks its rows. Their diagrams go; one they made in a team stays, without a creator. The
@@ -57,4 +69,11 @@ pub(super) fn team_of_person(
         member_count,
         owner_count,
     })
+}
+
+/// The members of the rows of [`SELECT_OTHER_MEMBERS`].
+pub(super) fn other_members(rows: Vec<(String, String)>) -> Vec<OtherMember> {
+    rows.into_iter()
+        .map(|(id, name)| OtherMember { id, name })
+        .collect()
 }

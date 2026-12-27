@@ -1,6 +1,6 @@
-// The invitation page's states in the design preview (TM-01.3 to TM-01.5, TM-06.2). The server build runs the
-// same page against the real server in tests/server/team-invitation.spec.ts and
-// tests/server/guests.spec.ts.
+// The invitation page's states in the design preview (TM-01.3 to TM-01.5, TM-06.2, SV-10.2). The server build runs the
+// same page against the real server in tests/server/team-invitation.spec.ts,
+// tests/server/guests.spec.ts and tests/server/users-invite.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
@@ -17,6 +17,9 @@ const states = [
   { name: "sign-up-closed", text: "Creating an account is closed on this server" },
   { name: "diagram-signed-out", text: "Ada Admin invited you to the diagram Online shop." },
   { name: "diagram-signed-in", text: "Can comment" },
+  { name: "instance-signed-out", text: "Ada Admin invited you to DBTableSketch" },
+  { name: "instance-signed-in", text: "You have an account already" },
+  { name: "instance-other-account", text: "This invitation makes one for bea@example.com." },
 ];
 
 async function expectNoSidewaysScrolling(page: Page): Promise<void> {
@@ -24,7 +27,7 @@ async function expectNoSidewaysScrolling(page: Page): Promise<void> {
 }
 
 for (const { name, text } of states) {
-  test(`TM-01.3 TM-06.2 the preview's ${name} invitation fits a phone, and axe finds nothing on it`, async ({
+  test(`TM-01.3 TM-06.2 SV-10.2 the preview's ${name} invitation fits a phone, and axe finds nothing on it`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 700 });
@@ -61,6 +64,18 @@ test("TM-06.2 the preview's invitation to a diagram has Open the diagram and nam
   await expect(page.getByRole("button", { name: "Join", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Open the diagram" }).click();
   await expect(page).toHaveURL(/\/d\/online-shop\?show=can-comment$/);
+});
+
+test("SV-10.2 the preview's invitation to the instance has Create account only", async ({
+  page,
+}) => {
+  await page.goto(`${previewAddress}/instance-signed-out`);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create account" }).press("Enter");
+  await expect(page.getByLabel("Name")).toBeFocused();
+  await page.keyboard.type("Bea Member");
+  await page.keyboard.press("Enter");
+  await expect(page).not.toHaveURL(/invitation/);
 });
 
 test("TM-01.4 the preview's Sign out leads to Sign in and Create account", async ({ page }) => {

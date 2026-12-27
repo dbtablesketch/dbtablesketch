@@ -7,15 +7,17 @@ use super::team_sql::stored_role;
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::invitations::invitation::{Invitation, InvitationTarget};
+use crate::features::users::instance_role::InstanceRole;
 
-/// Selects an [`InvitationRow`] for each invitation that fits `$condition`, to a team or to a
-/// diagram.
+/// Selects an [`InvitationRow`] for each invitation that fits `$condition`, to a team, to a
+/// diagram or to the instance.
 macro_rules! select_invitations_sql {
     ($condition:literal) => {
         concat!(
             "SELECT invitations.id, invitations.email, invitations.expires_at, \
              invitations.invited_by, inviters.name AS inviter_name, \
              inviters.suspended_at AS inviter_suspended_at, \
+             inviters.role AS inviter_instance_role, \
              teams.id AS team_id, teams.name AS team_name, invitations.role, \
              inviter_membership.role AS inviter_role, \
              diagrams.id AS diagram_id, diagrams.name AS diagram_name, invitations.level \
@@ -36,6 +38,10 @@ pub(super) const SELECT_OF_TEAM: &str = select_invitations_sql!("invitations.tea
 /// Every invitation to the diagram `$1`.
 pub(super) const SELECT_OF_DIAGRAM: &str = select_invitations_sql!("invitations.diagram_id = $1");
 
+/// Every invitation to the instance.
+pub(super) const SELECT_OF_INSTANCE: &str =
+    select_invitations_sql!("invitations.team_id IS NULL AND invitations.diagram_id IS NULL");
+
 /// The invitation with the token hash `$1`.
 pub(super) const SELECT_BY_TOKEN_HASH: &str =
     select_invitations_sql!("invitations.token_hash = $1");
@@ -47,6 +53,15 @@ pub(super) const DELETE_OF_TEAM_FOR_EMAIL: &str =
 /// Deletes the diagram `$1`'s earlier invitation for the email `$2`.
 pub(super) const DELETE_OF_DIAGRAM_FOR_EMAIL: &str =
     "DELETE FROM invitations WHERE diagram_id = $1 AND lower(email) = lower($2)";
+
+/// Deletes the instance's earlier invitation for the email `$1`.
+pub(super) const DELETE_OF_INSTANCE_FOR_EMAIL: &str = "DELETE FROM invitations \
+     WHERE team_id IS NULL AND diagram_id IS NULL AND lower(email) = lower($1)";
+
+/// Deletes the instance's unused invitation for the email of the person `$1`.
+pub(super) const DELETE_OF_INSTANCE_FOR_PERSON: &str = "DELETE FROM invitations \
+     WHERE team_id IS NULL AND diagram_id IS NULL \
+     AND lower(email) = (SELECT lower(email) FROM users WHERE id = $1)";
 
 /// Deletes the unused invitations to the diagram `$1` for the email of the person `$2`.
 pub(super) const DELETE_OF_DIAGRAM_FOR_PERSON: &str = "DELETE FROM invitations \
@@ -60,6 +75,9 @@ pub(super) const INSERT_TO_DIAGRAM: &str = "INSERT INTO invitations \
      (id, token_hash, email, invited_by, expires_at, diagram_id, level) \
      VALUES ($1, $2, $3, $4, $5, $6, $7)";
 
+pub(super) const INSERT_TO_INSTANCE: &str = "INSERT INTO invitations \
+     (id, token_hash, email, invited_by, expires_at) VALUES ($1, $2, $3, $4, $5)";
+
 /// Revokes the invitation `$2` of the team `$1` and answers the role it gave, for the audit log.
 pub(super) const DELETE_OF_TEAM: &str =
     "DELETE FROM invitations WHERE team_id = $1 AND id = $2 RETURNING role";
@@ -67,6 +85,10 @@ pub(super) const DELETE_OF_TEAM: &str =
 /// Revokes the invitation `$2` of the diagram `$1` and answers the level it gave, for the audit log.
 pub(super) const DELETE_OF_DIAGRAM: &str =
     "DELETE FROM invitations WHERE diagram_id = $1 AND id = $2 RETURNING level";
+
+/// Revokes the invitation `$1` of the instance.
+pub(super) const DELETE_OF_INSTANCE: &str =
+    "DELETE FROM invitations WHERE id = $1 AND team_id IS NULL AND diagram_id IS NULL";
 
 /// How many people have the id `$1` and the email `$2`: one or none.
 pub(super) const COUNT_PERSON_WITH_EMAIL: &str =
@@ -89,7 +111,7 @@ pub(super) const INSERT_INVITED_GRANT: &str = "INSERT INTO diagram_user_grants \
      WHERE diagram_user_grants.level = 'view'";
 
 /// An invitation as [`select_invitations_sql`] reads it. The columns of the team are `NULL` for a
-/// diagram's and the other way round.
+/// diagram's and the other way round, and all of them for the instance's.
 #[derive(sqlx::FromRow)]
 pub(super) struct InvitationRow {
     id: String,
@@ -98,6 +120,7 @@ pub(super) struct InvitationRow {
     invited_by: String,
     inviter_name: String,
     inviter_suspended_at: Option<String>,
+    inviter_instance_role: String,
     team_id: Option<String>,
     team_name: Option<String>,
     role: Option<String>,
@@ -109,18 +132,18 @@ pub(super) struct InvitationRow {
 
 impl InvitationRow {
     /// The diagram the invitation is to and the person who made it, whose level there decides
-    /// whether it still works; `None` for a team's.
+    /// whether it still works; `None` for a team's and the instance's.
     pub(super) fn diagram_and_inviter(&self) -> Option<(&str, &str)> {
         let diagram_id = self.diagram_id.as_deref()?;
         Some((diagram_id, &self.invited_by))
     }
 
-    /// The invitation, with the level its maker has on its diagram now. `None` when it is neither to
-    /// a team nor to a diagram.
+    /// The invitation, with the level its maker has on its diagram now. One that is neither to a team
+    /// nor to a diagram is to the instance.
     pub(super) fn into_invitation(
         self,
         inviter_level: Option<AccessLevel>,
-    ) -> Result<Option<Invitation>, AppError> {
+    ) -> Result<Invitation, AppError> {
         let target = if let (Some(team_id), Some(team_name), Some(role)) =
             (self.team_id, self.team_name, self.role)
         {
@@ -140,15 +163,17 @@ impl InvitationRow {
                 inviter_level,
             }
         } else {
-            return Ok(None);
+            let inviter_role = InstanceRole::parse(&self.inviter_instance_role)
+                .ok_or_else(|| AppError::internal("a stored role is one of the two"))?;
+            InvitationTarget::Instance { inviter_role }
         };
-        Ok(Some(Invitation {
+        Ok(Invitation {
             id: self.id,
             email: self.email,
             expires_at: read_time(&self.expires_at)?,
             inviter_name: self.inviter_name,
             is_inviter_suspended: self.inviter_suspended_at.is_some(),
             target,
-        }))
+        })
     }
 }

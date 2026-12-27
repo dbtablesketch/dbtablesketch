@@ -60,7 +60,8 @@ impl<'a> AuditEventRow<'a> {
 /// in the index. `$of_log` picks the log, `$details` is how the database reads the JSON text.
 ///
 /// The names are looked up for the page alone, and only those of the log's own team: a deleted
-/// team's name is gone, and an event of the instance has no `team_id` to find one by (SV-12.5).
+/// team's name is gone, and an event of the instance has no `team_id` to find one by (SV-12.5). It names only
+/// the email of a pending invitation to the instance.
 macro_rules! select_events_sql {
     ($of_log:literal, $details:literal) => {
         concat!(
@@ -83,7 +84,8 @@ macro_rules! select_events_sql {
              AND user_groups.id = page.subject_id AND user_groups.team_id = page.team_id \
              LEFT JOIN diagrams ON page.subject_type = 'diagram' \
              AND diagrams.id = page.subject_id AND diagrams.team_id = page.team_id \
-             LEFT JOIN invitations ON page.team_id IS NOT NULL AND invitations.id = \
+             LEFT JOIN invitations \
+             ON (page.team_id IS NOT NULL OR page.subject_type = 'invitation') AND invitations.id = \
              CASE WHEN page.subject_type = 'invitation' THEN page.subject_id ELSE ",
             $details,
             " ->> 'invitation_id' END ORDER BY page.at DESC, page.id DESC"

@@ -422,9 +422,29 @@ async fn assert_opens_nothing(
     expected_body: &[u8],
     case: &str,
 ) {
+    let member_token = &team_server.server.member_token;
+    assert_opens_nothing_for(team_server, member_token, token, expected_body, case).await;
+}
+
+/// The same with the person of this session as the one who accepts.
+async fn assert_opens_nothing_for(
+    team_server: &TeamServer,
+    session_token: &str,
+    token: &str,
+    expected_body: &[u8],
+    case: &str,
+) {
     let contents_before = team_server.server.database.contents().await;
     let read = send_signed_out(team_server, READ_PATH, &token_body(token)).await;
-    let accepted = member_accepts(team_server, token).await;
+    let accepted = team_server
+        .server
+        .send(
+            Method::POST,
+            ACCEPT_PATH,
+            Some(&token_body(token)),
+            Some(session_token),
+        )
+        .await;
     let signed_up = send_signed_out(team_server, SIGN_UP_PATH, &sign_up_body(token)).await;
     for (answer, request) in [(read, "read"), (accepted, "accept"), (signed_up, "sign up")] {
         assert_eq!(answer.status, StatusCode::NOT_FOUND, "{request}: {case}");
@@ -595,19 +615,28 @@ async fn tm_01_6_an_invitation_works_only_while_its_maker_could_make_it() {
         set_member_may_invite(kind, &team_server, true).await;
         let opened = send_signed_out(&team_server, READ_PATH, &token_body(&token)).await;
         assert_eq!(opened.status, StatusCode::OK, "{kind:?}: made by an admin");
-        team_server
-            .change(
-                "UPDATE users SET suspended_at = '2026-12-13T09:30:00Z' WHERE id = ?",
-                &[MEMBER_USER_ID],
-            )
+        let suspension_path = format!("/api/instance/users/{MEMBER_USER_ID}/suspension");
+        let suspended = team_server
+            .owner_sends(Method::PUT, &suspension_path, None)
             .await;
-        assert_opens_nothing(
+        assert_eq!(suspended.status, StatusCode::NO_CONTENT, "{kind:?}");
+        // The member's session ended with the suspension, so the owner tries to accept.
+        assert_opens_nothing_for(
             &team_server,
+            &team_server.server.owner_token,
             &token,
             &unknown.body,
             "made by a suspended account",
         )
         .await;
+        assert_eq!(kind.pending(&team_server).await, json!([]), "{kind:?}");
+
+        let unsuspended = team_server
+            .owner_sends(Method::DELETE, &suspension_path, None)
+            .await;
+        assert_eq!(unsuspended.status, StatusCode::NO_CONTENT, "{kind:?}");
+        let opened = send_signed_out(&team_server, READ_PATH, &token_body(&token)).await;
+        assert_eq!(opened.status, StatusCode::OK, "{kind:?}: not suspended");
     }
 }
 

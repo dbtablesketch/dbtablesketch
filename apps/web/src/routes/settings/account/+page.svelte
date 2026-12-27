@@ -4,11 +4,11 @@
   // the instance-settings-and-accounts plan), the password (this session stays, every other one
   // ends) and the session (Sign out, and Sign out everywhere after a confirmation, both ending on
   // /login) and Delete account (AC-02.1: a dialog that counts the diagrams and asks for the
-  // password and the email typed out, ending on /login; the admin sees why they cannot, AC-02.5).
+  // password and the email typed out, ending on /login; the last admin sees why they cannot, AC-02.5).
   // The user comes from the settings layout's session, which each save updates. Field errors and
   // messages are the server's.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
 
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -24,6 +24,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient, type ProfileChanges } from "#lib/server-api/account-client.ts";
   import { AuthRequestError, type FieldError } from "#lib/server-api/server-api-request.ts";
+  import { UsersClient } from "#lib/server-api/users-client.ts";
 
   const labels = messages.settingsPages;
   const accountLabels = messages.accountPages;
@@ -62,6 +63,27 @@
 
   // The delete account section.
   let isDeleteAccountDialogOpen = $state(false);
+  /** Whether an admin is the last one, who cannot go (SV-10.4); null until the server says it. */
+  let isLastAdmin = $state<boolean | null>(session.isAdmin ? null : false);
+
+  onMount(() => {
+    if (session.isAdmin) {
+      void readLastAdmin();
+    }
+  });
+
+  async function readLastAdmin() {
+    try {
+      const { lastAdminId } = await new UsersClient(accountLabels).readPage(
+        session.user?.email ?? "",
+        null,
+      );
+      isLastAdmin = lastAdminId !== null && lastAdminId === session.user?.id;
+    } catch {
+      // The server judges the deletion too.
+      isLastAdmin = false;
+    }
+  }
 
   /** The server asks for the password only for another address, not for a change of case (D8). */
   const isEmailChangeNeedingPassword = $derived(
@@ -398,11 +420,11 @@
     <h2 id="delete-account-heading" class="text-lg font-semibold tracking-tight">
       {labels.deleteAccount}
     </h2>
-    {#if session.isAdmin}
+    {#if isLastAdmin === true}
       <p class="mt-1 text-sm text-muted-foreground" data-testid="admin-cannot-delete-account">
         {labels.adminCannotDeleteAccount}
       </p>
-    {:else}
+    {:else if isLastAdmin === false}
       <p class="mt-1 text-sm text-muted-foreground">{labels.deleteAccountDescription}</p>
       <div class="mt-6">
         <Button
@@ -415,7 +437,7 @@
   </section>
 </div>
 
-{#if !session.isAdmin}
+{#if isLastAdmin === false}
   <DeleteAccountDialog
     isOpen={isDeleteAccountDialogOpen}
     email={session.user?.email ?? ""}

@@ -1,6 +1,7 @@
-//! The rules of invitations to a team (TM-01.2 to TM-01.6) and to a diagram (TM-06.1, TM-06.2):
-//! owners and admins of the team, or whoever has admin on the diagram, make, list and revoke them,
-//! and whoever has the link reads it, makes an account with it and accepts it.
+//! The rules of invitations to a team (TM-01.2 to TM-01.6), to a diagram (TM-06.1, TM-06.2) and to
+//! the instance (SV-10.2): owners and admins of the team, whoever has admin on the diagram, or the
+//! instance admin make, list and revoke them, and whoever has the link reads it, makes an account with
+//! it and accepts it.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -9,8 +10,8 @@ use axum::extract::FromRef;
 use time::OffsetDateTime;
 
 use super::invitation::{
-    INVITATION_LIFETIME, INVITING_LEVEL, INVITING_ROLE, Invitation, InvitedRight, invited_level,
-    invited_role, pending_invitations,
+    INVITATION_LIFETIME, INVITED_INSTANCE_ROLE, INVITING_LEVEL, INVITING_ROLE, Invitation,
+    InvitedRight, invited_level, invited_role, pending_invitations,
 };
 use super::repository::{AcceptedInvitation, InvitationRepository, NewInvitation};
 use super::token::InvitationToken;
@@ -18,10 +19,10 @@ use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::accounts::email_field_error;
 use crate::features::accounts::repository::User;
-use crate::features::audit::event::{AccountWay, AuditSource};
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
-use crate::features::auth::sign_up_service::{SignUpInput, SignUpService};
-use crate::features::instance::service::InstanceSettingsService;
+use crate::features::auth::sign_up_service::{SignUpInput, SignUpService, SignUpWay};
+use crate::features::instance::service::{InstanceSettingsService, require_admin};
 use crate::features::teams::repository::TeamRepository;
 use crate::features::teams::role::RoleCheck;
 use crate::state::AppState;
@@ -80,8 +81,6 @@ pub struct InvitedSignUpInput {
     pub name: String,
     /// The password.
     pub password: String,
-    /// Where the request came from, for the sign-in limit (SV-04.11).
-    pub client_address: IpAddr,
 }
 
 /// Makes and uses invitations, with the ports it needs.
@@ -204,13 +203,56 @@ impl InvitationService {
             .await
     }
 
+    /// Invites an email address to make an account (SV-10.2). As for a team, the answer never says
+    /// whether the email has one already.
+    pub async fn invite_to_instance(
+        &self,
+        admin: &User,
+        email: &str,
+        client_address: IpAddr,
+    ) -> Result<MadeInvitation, AppError> {
+        require_admin(admin)?;
+        ensure_email(email)?;
+        let now = self.clock.now();
+        let right = InvitedRight::InstanceRole(INVITED_INSTANCE_ROLE);
+        let made = MadeInvitation::new(email, right, now)?;
+        let audit_source = AuditSource::by_user(&admin.id, now).from_address(client_address);
+        self.invitations
+            .invite_to_instance(&admin.id, made.to_store(), audit_source)
+            .await?;
+        Ok(made)
+    }
+
+    /// The invitations to the instance that work now, by email.
+    pub async fn list_of_instance(&self, admin: &User) -> Result<Vec<Invitation>, AppError> {
+        require_admin(admin)?;
+        let invitations = self.invitations.list_instance_invitations().await?;
+        Ok(pending_invitations(invitations, self.clock.now()))
+    }
+
+    /// Ends an invitation to the instance nobody has used yet.
+    pub async fn revoke_from_instance(
+        &self,
+        admin: &User,
+        invitation_id: &str,
+        client_address: IpAddr,
+    ) -> Result<(), AppError> {
+        require_admin(admin)?;
+        let audit_source =
+            AuditSource::by_user(&admin.id, self.clock.now()).from_address(client_address);
+        self.invitations
+            .revoke_from_instance(&admin.id, invitation_id, audit_source)
+            .await
+    }
+
     /// What the link's page shows, signed in or not.
     pub async fn read(&self, token: &InvitationToken) -> Result<OpenedInvitation, AppError> {
         let invitation = self.find_open(token).await?;
         let settings = self.instance_settings_service.read().await?;
         Ok(OpenedInvitation {
+            can_create_account: invitation.target.is_instance()
+                || settings.is_invited_sign_up_open(),
             invitation,
-            can_create_account: settings.is_invited_sign_up_open(),
         })
     }
 
@@ -225,28 +267,48 @@ impl InvitationService {
             .await
     }
 
-    /// What sign-up with an invitation checks before the body is read, as
-    /// [`SignUpService::ensure_invited_sign_up_allowed`].
-    pub async fn ensure_sign_up_allowed(&self, client_address: IpAddr) -> Result<(), AppError> {
-        self.sign_up_service
-            .ensure_invited_sign_up_allowed(client_address)
-            .await
-    }
-
-    /// Stores a new member with the invited email (TM-01.5). The invitation stays, since accepting
-    /// it is a step of its own.
-    pub async fn sign_up(&self, input: InvitedSignUpInput) -> Result<User, AppError> {
-        self.ensure_sign_up_allowed(input.client_address).await?;
-        let invitation = self.find_open(&input.token).await?;
+    /// Stores a new member with the invited email. An invitation to a team or a diagram stays, since
+    /// accepting it is a step of its own (TM-01.5); one to the instance is used up by it, and works
+    /// whatever the settings say about sign-up (SV-10.2). While they close it to everybody else, any
+    /// other request reads only that. `input` is the refusal of a body that cannot be read.
+    pub async fn sign_up(
+        &self,
+        input: Result<InvitedSignUpInput, AppError>,
+        client_address: IpAddr,
+    ) -> Result<User, AppError> {
+        let settings = self.instance_settings_service.read().await?;
+        let (input, invitation) = if settings.is_invited_sign_up_open() {
+            self.sign_up_service.ensure_address_open(client_address)?;
+            let input = input?;
+            let invitation = self.find_open(&input.token).await?;
+            (input, invitation)
+        } else {
+            let input = input.map_err(|_| AppError::SignUpClosed)?;
+            let invitation = match self.find_open(&input.token).await {
+                Ok(invitation) if invitation.target.is_instance() => invitation,
+                Ok(_) | Err(AppError::InvitationNotFound) => return Err(AppError::SignUpClosed),
+                Err(error) => return Err(error),
+            };
+            self.sign_up_service.ensure_address_open(client_address)?;
+            (input, invitation)
+        };
+        let token_hash = input.token.hash();
+        let way = if invitation.target.is_instance() {
+            SignUpWay::InstanceInvitation {
+                token_hash: &token_hash,
+            }
+        } else {
+            SignUpWay::Invitation
+        };
         self.sign_up_service
             .create_member(
                 SignUpInput {
                     name: input.name,
                     email: invitation.email,
                     password: input.password,
-                    client_address: input.client_address,
+                    client_address,
                 },
-                AccountWay::Invitation,
+                way,
             )
             .await
     }

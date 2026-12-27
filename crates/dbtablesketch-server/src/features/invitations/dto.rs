@@ -36,6 +36,14 @@ pub struct InviteToDiagramRequest {
     pub level: String,
 }
 
+/// The body of `POST /api/instance/invitations` (SV-10.2). A missing email counts as empty.
+#[derive(Debug, Deserialize)]
+pub struct InviteToInstanceRequest {
+    /// The invited email address.
+    #[serde(default)]
+    pub email: String,
+}
+
 /// The body of `POST /api/invitations/read` and `/accept`. A missing token counts as an unknown
 /// one.
 #[derive(Deserialize)]
@@ -67,7 +75,7 @@ pub struct MadeInvitationBody {
     pub id: String,
     /// The invited email address.
     pub email: String,
-    /// `role` for a team, `level` for a diagram.
+    /// `role` for a team and for the instance, `level` for a diagram.
     #[serde(flatten)]
     pub right: InvitedRight,
     /// When it stops working, as RFC 3339 text.
@@ -89,14 +97,15 @@ impl MadeInvitationBody {
     }
 }
 
-/// A pending invitation in the team's list or in the list of who has access to a diagram.
+/// A pending invitation in the list of a team or of the instance, or in the list of who has access to
+/// a diagram.
 #[derive(Debug, Serialize)]
 pub struct PendingInvitationBody {
     /// The invitation's id, to revoke it.
     pub id: String,
     /// The invited email address.
     pub email: String,
-    /// `role` for a team, `level` for a diagram.
+    /// `role` for a team and for the instance, `level` for a diagram.
     #[serde(flatten)]
     pub right: InvitedRight,
     /// The name of the person who made it.
@@ -151,6 +160,8 @@ pub enum OpenedTargetBody {
         /// `view` or `comment`.
         level: AccessLevel,
     },
+    /// The instance.
+    Instance,
 }
 
 impl From<OpenedInvitation> for OpenedInvitationBody {
@@ -167,6 +178,7 @@ impl From<OpenedInvitation> for OpenedInvitationBody {
                 diagram_name,
                 level,
             },
+            InvitationTarget::Instance { .. } => OpenedTargetBody::Instance,
         };
         Self {
             target,

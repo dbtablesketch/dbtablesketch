@@ -122,6 +122,16 @@ pub trait UserRepository: Send + Sync {
         client_address: IpAddr,
     ) -> Result<Option<User>, AppError>;
 
+    /// The same for an invitation to the instance, which it uses up in the same transaction (SV-10.2):
+    /// `invitation_not_found` unless the invitation with this token hash works at the time the account
+    /// is made, so two requests at once make one account. `None` leaves the invitation.
+    async fn create_member_by_instance_invitation(
+        &self,
+        new_user: NewUser,
+        token_hash: &str,
+        client_address: IpAddr,
+    ) -> Result<Option<User>, AppError>;
+
     /// The user with this email address, compared without case after trimming.
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError>;
 
@@ -157,7 +167,8 @@ pub trait UserRepository: Send + Sync {
     /// Deletes the user's sessions, their diagrams (with their favorites and thumbnails), the teams
     /// nobody else is in, their part in every other team and the user in one transaction (AC-02.2,
     /// AC-02.3, TM-01.9), with an event for the account, each of these teams and each diagram of
-    /// another team they were a guest on (SV-12.1): all or nothing. Diagrams
+    /// another team they were a guest on (SV-12.1): all or nothing. The last instance admin who is not
+    /// suspended is refused (`last_admin`, AC-02.5). Diagrams
     /// they made in other teams stay, without a creator. Refused as
     /// [`crate::features::teams::account_deletion::judge_account_deletion`] does. `false` when no user
     /// has this id.
