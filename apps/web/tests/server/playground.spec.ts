@@ -167,7 +167,7 @@ test("PG-01.5 /login links to the playground while it is open, and the admin clo
   const playgroundSwitch = page.getByRole("switch", { name: "Playground without an account" });
   await expect(playgroundSwitch).toBeChecked();
   await playgroundSwitch.uncheck();
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("settings-saved")).toHaveText("Settings saved.");
   await page.reload();
   await expect(playgroundSwitch).not.toBeChecked();

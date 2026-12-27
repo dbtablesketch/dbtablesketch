@@ -61,7 +61,7 @@ test("SV-05.1 the admin sees Instance, saves public sign-up and sees it after a 
     (response) =>
       response.url().endsWith("/api/instance/settings") && response.request().method() === "PUT",
   );
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saveAnswer).status()).toBe(200);
   await expect(page.getByTestId("settings-saved")).toHaveText("Settings saved.");
 
@@ -122,16 +122,18 @@ test("SV-05.5 a new instance shows sign-up off and the admin turns it on", async
   const publicBefore = await request.get("/api/instance/public");
   expect(await publicBefore.json()).toEqual({
     sign_up_open: false,
+    email_on: false,
     source_url: expect.any(String),
   });
 
   await signUpSwitch.check();
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("settings-saved")).toHaveText("Settings saved.");
 
   const publicAfter = await request.get("/api/instance/public");
   expect(await publicAfter.json()).toEqual({
     sign_up_open: true,
+    email_on: false,
     source_url: expect.any(String),
   });
 });
@@ -147,7 +149,7 @@ test("TM-01.5 accounts by invitation are on at first and the admin turns them of
   const invitationSwitch = page.getByRole("switch", { name: "Accounts by invitation" });
   await expect(invitationSwitch).toBeChecked();
   await invitationSwitch.uncheck();
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("settings-saved")).toHaveText("Settings saved.");
 
   await page.reload();

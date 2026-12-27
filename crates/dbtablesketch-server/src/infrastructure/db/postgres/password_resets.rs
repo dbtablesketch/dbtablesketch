@@ -1,0 +1,115 @@
+//! The links to set a new password in PostgreSQL.
+
+use async_trait::async_trait;
+use time::OffsetDateTime;
+
+use super::PostgresDatabase;
+use crate::error::AppError;
+use crate::features::password_reset::repository::{
+    NewPasswordReset, PasswordResetRepository, ResettableAccount,
+};
+use crate::infrastructure::db::password_reset_sql::{self, ResetRow};
+use crate::infrastructure::db::{read_time, stored_time};
+
+#[async_trait]
+impl PasswordResetRepository for PostgresDatabase {
+    async fn find_resettable_account(
+        &self,
+        email: &str,
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        let row =
+            sqlx::query_as::<_, (String, String)>(password_reset_sql::SELECT_RESETTABLE_ACCOUNT)
+                .bind(email.trim())
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(AppError::internal)?;
+        Ok(row.map(|(user_id, email)| ResettableAccount { user_id, email }))
+    }
+
+    async fn store_reset(&self, new_reset: NewPasswordReset) -> Result<(), AppError> {
+        sqlx::query(password_reset_sql::STORE_RESET)
+            .bind(&new_reset.user_id)
+            .bind(&new_reset.token_hash)
+            .bind(&new_reset.email)
+            .bind(stored_time(new_reset.expires_at)?)
+            .execute(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(())
+    }
+
+    async fn is_reset_working(
+        &self,
+        token_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        let row = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET)
+            .bind(token_hash)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        match row {
+            Some((_, expires_at)) => Ok(now < read_time(&expires_at)?),
+            None => Ok(false),
+        }
+    }
+
+    async fn use_reset(
+        &self,
+        token_hash: &str,
+        password_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let found = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET)
+            .bind(token_hash)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let Some((found_user_id, _)) = found else {
+            return Ok(false);
+        };
+        // The sessions before the person, as deleting an account locks them, so that the two never
+        // wait for each other in a circle.
+        sqlx::query(password_reset_sql::DELETE_SESSIONS)
+            .bind(&found_user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        // The person again, now locked: they can have been suspended or got another address.
+        let row = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET_LOCKING_USER)
+            .bind(token_hash)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let Some((user_id, expires_at)) = row else {
+            return Ok(false);
+        };
+        if now >= read_time(&expires_at)? {
+            return Ok(false);
+        }
+        let deleted = sqlx::query(password_reset_sql::DELETE_USED_RESET)
+            .bind(token_hash)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if deleted.rows_affected() == 0 {
+            return Ok(false);
+        }
+        sqlx::query(password_reset_sql::SET_PASSWORD_AND_CONFIRM_EMAIL)
+            .bind(password_hash)
+            .bind(stored_time(now)?)
+            .bind(&user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        // Once more, for a session that started before the person was locked.
+        sqlx::query(password_reset_sql::DELETE_SESSIONS)
+            .bind(&user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(true)
+    }
+}

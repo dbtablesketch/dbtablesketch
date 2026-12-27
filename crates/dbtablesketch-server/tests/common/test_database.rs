@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, SecretSetting, Settings};
+use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::infrastructure::db::{
     AppDatabase, DatabaseLocation, POSTGRES_MIGRATOR, SQLITE_MIGRATOR, open_postgres_database,
     open_sqlite_database,
@@ -42,6 +43,7 @@ pub const SQLITE_ONLY_TESTS: &[&str] = &[
     "binary::sv_01_9_ctrl_c_finishes_the_request_in_flight_and_exits_0",
     "binary::sv_03_6_without_a_setup_token_the_binary_warns_at_startup_until_a_user_exists",
     "binary::sv_03_6_with_a_setup_token_the_binary_does_not_warn_or_log_the_token",
+    "binary::sv_11_3_the_binary_makes_its_key_once_and_refuses_a_broken_one",
     "database_choice::sv_07_2_no_database_url_picks_dbtablesketch_sqlite3_in_the_data_folder",
     "database_choice::sv_07_2_a_sqlite_url_picks_the_sqlite_file_at_its_path",
     "first_run::a_missing_data_folder_gets_its_database_then_pages_redirect_to_setup",
@@ -313,6 +315,8 @@ pub fn sqlite_settings(data_dir: PathBuf) -> Settings {
         database_url: None,
         database_connect_seconds: 30,
         max_diagram_bytes: 64 * 1024 * 1024,
+        secret_key: None,
+        email: GivenEmailSettings::default(),
         log_format: LogFormat::Text,
         log_level: LogLevel::Info,
     }

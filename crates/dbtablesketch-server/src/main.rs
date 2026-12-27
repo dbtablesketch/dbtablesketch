@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, IsTerminal};
 use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use axum::extract::FromRef;
 use dbtablesketch_server::assets::INDEX_FILE;
@@ -20,10 +21,12 @@ use dbtablesketch_server::config::{
 };
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
+use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::update_check::build::{INSTALL_METHOD_VARIABLE, InstallMethod};
 use dbtablesketch_server::features::update_check::daily_check::start_daily_checks;
 use dbtablesketch_server::healthcheck::{HEALTHCHECK_TIMEOUT, check_health, healthcheck_address};
 use dbtablesketch_server::infrastructure::db::{AppDatabase, DatabaseLocation, open_app_database};
+use dbtablesketch_server::infrastructure::instance_key::{InstanceKey, InstanceKeyError};
 use dbtablesketch_server::logging::log_subscriber;
 use dbtablesketch_server::state::AppState;
 use dbtablesketch_server::{SHUTDOWN_GRACE_PERIOD, ServeOutcome, build_router, serve};
@@ -101,12 +104,15 @@ async fn main() -> ExitCode {
 /// the environment (SV-08.6) and the daily update check running beside it (SV-08.4). An error is
 /// the message the binary prints before it exits with code 1.
 async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Result<(), String> {
+    let instance_key = instance_key(settings)?;
     let database = open_database(settings).await?;
     let setup_token = settings
         .setup_token
         .as_ref()
         .map(|setup_token| SetupToken::new(setup_token.value()));
     let state = AppState::with_embedded_app(database.clone())
+        .with_instance_key(instance_key)
+        .with_given_email_settings(settings.email.clone())
         .with_public_url(settings.public_url.clone())
         .with_source_url(settings.source_url.clone())
         .with_setup_token(setup_token)
@@ -137,13 +143,28 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     if is_open_to_anyone {
         tracing::warn!("{NO_SETUP_TOKEN_WARNING}");
     }
+    if let Ok(Some(problem)) = EmailSettingsService::from_ref(&state).problem().await {
+        tracing::warn!(
+            problem = problem.code(),
+            "email is turned on and cannot work with its settings, so no mail is sent"
+        );
+    }
     if state.assets.file(INDEX_FILE).is_none() {
         tracing::warn!("this server was built without the app: page paths answer 503");
     }
     let daily_checks = start_daily_checks(&state);
+    let password_reset_requests = Arc::clone(&state.password_reset_requests);
+    let mail_queue = Arc::clone(&state.mail_queue);
     let served = serve(listener, build_router(state), shutdown_signal()).await;
     // The daily check stops with the server, before the database closes (SV-01.9, SV-08.4).
     daily_checks.abort();
+    // Before the mail queue, which they put mails into, and before the database closes.
+    password_reset_requests.stop().await;
+    // Mails wait only in memory, so those left are lost: nothing waits for a mail server here.
+    let lost_mail_count = mail_queue.stop();
+    if lost_mail_count > 0 {
+        tracing::warn!(lost_mail_count, "stopped with mails that were not sent");
+    }
     let outcome = served.map_err(|error| format!("the server stopped: {error}"))?;
     match outcome {
         ServeOutcome::Finished => tracing::info!("every request answered"),
@@ -155,6 +176,26 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     database.close().await;
     tracing::info!("stopped");
     Ok(())
+}
+
+/// The key that encrypts the instance's secrets (SV-11.3): the setting, else `secret.key` in the data
+/// folder. A file that holds no key stops the start. One that cannot be made does not, since only a
+/// password entered on a page needs it: the server then has a key until it stops.
+fn instance_key(settings: &Settings) -> Result<InstanceKey, String> {
+    if let Some(secret_key) = &settings.secret_key {
+        return Ok(secret_key.clone());
+    }
+    match InstanceKey::load_or_create(&settings.data_dir) {
+        Ok(instance_key) => Ok(instance_key),
+        Err(error @ InstanceKeyError::Create { .. }) => {
+            tracing::warn!(
+                %error,
+                "passwords entered on a page are lost when the server stops: set DBTABLESKETCH_SECRET_KEY"
+            );
+            Ok(InstanceKey::of_this_process())
+        }
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 /// Opens the app database the settings name (SV-07.2): the SQLite file, or PostgreSQL after

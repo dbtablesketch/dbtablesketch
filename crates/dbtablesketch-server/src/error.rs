@@ -74,6 +74,23 @@
 //! - `too_many_snapshots` (429): too many snapshots from this client address within an hour; the
 //!   answer has `Retry-After` in seconds (PG-07.3).
 //! - `snapshot_expired` (410): the snapshot was there and is past its date (PG-05.3).
+//! - `set_by_environment` (409): the email settings change a field that the environment sets; the
+//!   answer adds `fields`, one entry per such field under the same code (SV-11.3).
+//! - `password_required` (422): the email settings have a username and no password for this mail
+//!   server, or name another server than the stored password's (SV-11.2). The answer adds `fields`
+//!   with `password` under the same code.
+//! - `insecure_sign_in` (422): the email settings have a username and no security; the answer adds
+//!   `fields` with `security` under the same code (SV-11.5).
+//! - `public_url_required` (422): email is turned on without `DBTABLESKETCH_PUBLIC_URL` (SV-11.1).
+//! - `email_not_configured` (409): a request for a password reset link while the server sends no email
+//!   (AC-05.1).
+//! - `too_many_password_resets` (429): too many of these requests from this client address; the answer
+//!   has `Retry-After` in seconds (AC-05.6).
+//! - `reset_link_not_found` (404): no reset link that works has this token, whether it was used or
+//!   replaced, has expired or never was (AC-05.4).
+//! - `email_off` (409): a test mail while email is turned off (SV-11.4).
+//! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
+//!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
 //! - `internal` (500): an unexpected failure, whose cause only the log holds.
 //!
 //! Later features add theirs here.
@@ -94,6 +111,17 @@ pub const WRONG_PASSWORD_CODE: &str = "wrong_password";
 
 /// What a missing or wrong current password answers.
 const WRONG_PASSWORD_MESSAGE: &str = "Your current password is missing or wrong.";
+
+const SET_BY_ENVIRONMENT_CODE: &str = "set_by_environment";
+const SET_BY_ENVIRONMENT_MESSAGE: &str =
+    "This is set by the server's environment and can only be changed there.";
+
+const EMAIL_PASSWORD_REQUIRED_CODE: &str = "password_required";
+const EMAIL_PASSWORD_REQUIRED_MESSAGE: &str = "Enter the password for this mail server.";
+
+const INSECURE_SIGN_IN_CODE: &str = "insecure_sign_in";
+const INSECURE_SIGN_IN_MESSAGE: &str =
+    "A username needs STARTTLS or TLS: without them anybody on the way could read the password.";
 
 /// One field that breaks its rule, in an `invalid_fields` or `invalid_version` answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -292,6 +320,53 @@ pub enum AppError {
     /// (PG-05.3).
     #[error("snapshot expired")]
     SnapshotExpired,
+    /// The email settings change fields that the environment sets: 409, code `set_by_environment`,
+    /// with one entry per field (SV-11.3).
+    #[error("set by the environment")]
+    SetByEnvironment {
+        /// The fields.
+        field_names: Vec<&'static str>,
+    },
+    /// The email settings need the mail server's password: 422, code `password_required`, with the
+    /// field `password` (SV-11.2).
+    #[error("email password required")]
+    EmailPasswordRequired,
+    /// The email settings would send a username without protection: 422, code `insecure_sign_in`,
+    /// with the field `security` (SV-11.5).
+    #[error("insecure sign-in")]
+    InsecureSignIn,
+    /// Email is turned on without a public URL: 422, code `public_url_required` (SV-11.1).
+    #[error("public URL required")]
+    PublicUrlRequired,
+    /// A request for a reset link while the server sends no email: 409, code `email_not_configured`
+    /// (AC-05.1).
+    #[error("email not configured")]
+    EmailNotConfigured,
+    /// Too many requests for a reset link from one client address: 429, code
+    /// `too_many_password_resets`, with `Retry-After` (AC-05.6).
+    #[error("too many password resets")]
+    TooManyPasswordResets {
+        /// Whole seconds until this address may ask again, at least 1.
+        retry_after_seconds: u64,
+    },
+    /// No reset link that works has this token: 404, code `reset_link_not_found`, the same whatever
+    /// became of it (AC-05.4).
+    #[error("reset link not found")]
+    ResetLinkNotFound,
+    /// A test mail while email is turned off: 409, code `email_off` (SV-11.4).
+    #[error("email off")]
+    EmailOff,
+    /// The test mail was not sent: 502, code `email_failed`, with the step and the mail server's
+    /// reply (SV-11.4).
+    #[error("email failed")]
+    EmailFailed {
+        /// The step that failed.
+        step: &'static str,
+        /// What went wrong, for the admin.
+        message: &'static str,
+        /// The mail server's reply, which never holds the password.
+        reply: Option<String>,
+    },
     /// An unexpected failure: 500, code `internal`. The cause is logged and never sent.
     #[error("internal error: {0}")]
     Internal(Box<dyn std::error::Error + Send + Sync>),
@@ -346,6 +421,15 @@ impl AppError {
             Self::TableCap => "table_cap",
             Self::TooManySnapshots { .. } => "too_many_snapshots",
             Self::SnapshotExpired => "snapshot_expired",
+            Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_CODE,
+            Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
+            Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
+            Self::PublicUrlRequired => "public_url_required",
+            Self::EmailNotConfigured => "email_not_configured",
+            Self::TooManyPasswordResets { .. } => "too_many_password_resets",
+            Self::ResetLinkNotFound => "reset_link_not_found",
+            Self::EmailOff => "email_off",
+            Self::EmailFailed { .. } => "email_failed",
             Self::Internal(_) => "internal",
         }
     }
@@ -353,7 +437,9 @@ impl AppError {
     /// The HTTP status the API answers with.
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::NotFound { .. } | Self::InvitationNotFound => StatusCode::NOT_FOUND,
+            Self::NotFound { .. } | Self::InvitationNotFound | Self::ResetLinkNotFound => {
+                StatusCode::NOT_FOUND
+            }
             Self::InvalidJson => StatusCode::BAD_REQUEST,
             Self::InvalidFields(_)
             | Self::WrongPassword
@@ -365,6 +451,9 @@ impl AppError {
             | Self::InvalidRole { .. }
             | Self::InvalidLevel
             | Self::NotInTeam
+            | Self::EmailPasswordRequired
+            | Self::InsecureSignIn
+            | Self::PublicUrlRequired
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. }
@@ -384,15 +473,53 @@ impl AppError {
             | Self::DiagramExists
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
+            | Self::SetByEnvironment { .. }
+            | Self::EmailNotConfigured
+            | Self::EmailOff
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
             Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            Self::TooManySignIns { .. } | Self::TooManySnapshots { .. } => {
-                StatusCode::TOO_MANY_REQUESTS
-            }
+            Self::TooManySignIns { .. }
+            | Self::TooManySnapshots { .. }
+            | Self::TooManyPasswordResets { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::SnapshotExpired => StatusCode::GONE,
+            Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    /// The fields the answer lists, empty for an error that is about no field.
+    fn field_errors(&self) -> Cow<'_, [FieldError]> {
+        let same_error = |field: &'static str, code, message| FieldError {
+            field: Cow::Borrowed(field),
+            code,
+            message,
+        };
+        match self {
+            Self::InvalidFields(field_errors) | Self::InvalidVersion(field_errors) => {
+                Cow::Borrowed(field_errors)
+            }
+            Self::WrongPassword => Cow::Owned(vec![same_error(
+                "current_password",
+                WRONG_PASSWORD_CODE,
+                WRONG_PASSWORD_MESSAGE,
+            )]),
+            Self::SetByEnvironment { field_names } => field_names
+                .iter()
+                .map(|field| same_error(field, SET_BY_ENVIRONMENT_CODE, SET_BY_ENVIRONMENT_MESSAGE))
+                .collect(),
+            Self::EmailPasswordRequired => Cow::Owned(vec![same_error(
+                "password",
+                EMAIL_PASSWORD_REQUIRED_CODE,
+                EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            )]),
+            Self::InsecureSignIn => Cow::Owned(vec![same_error(
+                "security",
+                INSECURE_SIGN_IN_CODE,
+                INSECURE_SIGN_IN_MESSAGE,
+            )]),
+            _ => Cow::Borrowed(&[]),
         }
     }
 
@@ -450,6 +577,19 @@ impl AppError {
             Self::TableCap => "This diagram has more tables than this server's playground takes.",
             Self::TooManySnapshots { .. } => "Too many snapshot links. Try again later.",
             Self::SnapshotExpired => "This snapshot link has expired.",
+            Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_MESSAGE,
+            Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            Self::InsecureSignIn => INSECURE_SIGN_IN_MESSAGE,
+            Self::PublicUrlRequired => {
+                "Set DBTABLESKETCH_PUBLIC_URL first: the links in mails start with it."
+            }
+            Self::EmailNotConfigured => {
+                "This instance does not send email. Ask its admin to reset your password."
+            }
+            Self::TooManyPasswordResets { .. } => "Too many password resets. Try again later.",
+            Self::ResetLinkNotFound => "This link does not work any more. Ask for a new one.",
+            Self::EmailOff => "Turn email on first.",
+            Self::EmailFailed { message, .. } => message,
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
         }
     }
@@ -463,22 +603,8 @@ impl IntoResponse for AppError {
         let mut error = Map::new();
         error.insert("code".to_owned(), json!(self.code()));
         error.insert("message".to_owned(), json!(self.public_message()));
-        let wrong_password_fields;
-        let field_errors = match &self {
-            Self::InvalidFields(field_errors) | Self::InvalidVersion(field_errors) => {
-                Some(field_errors)
-            }
-            Self::WrongPassword => {
-                wrong_password_fields = vec![FieldError {
-                    field: Cow::Borrowed("current_password"),
-                    code: WRONG_PASSWORD_CODE,
-                    message: WRONG_PASSWORD_MESSAGE,
-                }];
-                Some(&wrong_password_fields)
-            }
-            _ => None,
-        };
-        if let Some(field_errors) = field_errors {
+        let field_errors = self.field_errors();
+        if !field_errors.is_empty() {
             let fields: Map<String, Value> = field_errors
                 .iter()
                 .map(|field_error| {
@@ -499,11 +625,18 @@ impl IntoResponse for AppError {
         if let Self::LastOwnerOfTeams { team_names } = &self {
             error.insert("teams".to_owned(), json!(team_names));
         }
+        if let Self::EmailFailed { step, reply, .. } = &self {
+            error.insert("step".to_owned(), json!(step));
+            error.insert("reply".to_owned(), json!(reply));
+        }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
         if let Self::TooManySignIns {
             retry_after_seconds,
         }
         | Self::TooManySnapshots {
+            retry_after_seconds,
+        }
+        | Self::TooManyPasswordResets {
             retry_after_seconds,
         } = self
         {

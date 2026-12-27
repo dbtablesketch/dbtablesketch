@@ -135,23 +135,29 @@ function stopServer(serverProcess: ChildProcess): Promise<void> {
  * The test with a `server` fixture: each test gets its own fresh server, killed when the test
  * ends, and its page and `request` use the server's origin as baseURL. `serverSettings` adds
  * environment settings to the server, such as
- * `test.use({ serverSettings: { DBTABLESKETCH_SETUP_TOKEN: setupToken } })`.
+ * `test.use({ serverSettings: { DBTABLESKETCH_SETUP_TOKEN: setupToken } })`. `hasPublicUrl` gives it
+ * its own origin as DBTABLESKETCH_PUBLIC_URL, which email needs (SV-11.1).
  */
 export const test = base.extend<{
   serverSettings: Record<string, string>;
+  hasPublicUrl: boolean;
   server: RunningServer;
 }>({
   serverSettings: [{}, { option: true }],
-  server: async ({ serverSettings }, use, testInfo) => {
+  hasPublicUrl: [false, { option: true }],
+  server: async ({ serverSettings, hasPublicUrl }, use, testInfo) => {
     mkdirSync(testInfo.outputDir, { recursive: true });
     const dataFolder = testInfo.outputPath("data");
     const port = await findFreePort();
+    const publicUrlSetting: Record<string, string> = hasPublicUrl
+      ? { DBTABLESKETCH_PUBLIC_URL: `http://127.0.0.1:${port}` }
+      : {};
     const serverProcess = spawn(
       serverBinaryPath(),
       ["--host", "127.0.0.1", "--port", String(port), "--data-dir", dataFolder],
       {
         cwd: testInfo.outputDir,
-        env: serverEnvironment(serverSettings),
+        env: serverEnvironment({ ...publicUrlSetting, ...serverSettings }),
         stdio: ["ignore", "pipe", "pipe"],
       },
     );

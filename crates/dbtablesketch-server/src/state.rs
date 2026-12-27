@@ -14,9 +14,14 @@ use crate::features::auth::setup_service::SetupToken;
 use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
+use crate::features::email::mail_queue::MailQueue;
+use crate::features::email::mail_sender::MailSender;
+use crate::features::email::settings::GivenEmailSettings;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
+use crate::features::password_reset::repository::PasswordResetRepository;
+use crate::features::password_reset::requests::PasswordResetRequests;
 use crate::features::sharing::repository::SharingRepository;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::snapshots::snapshot_limit::SnapshotLimiter;
@@ -29,6 +34,8 @@ use crate::features::versions::repository::VersionRepository;
 use crate::infrastructure::argon2_hasher::Argon2PasswordHasher;
 use crate::infrastructure::db::AppDatabase;
 use crate::infrastructure::github_releases::{GITHUB_API_URL, GithubReleases};
+use crate::infrastructure::instance_key::InstanceKey;
+use crate::infrastructure::smtp_sender::SmtpSender;
 use crate::infrastructure::system_clock::SystemClock;
 
 /// What the handlers share, cloned into each request. The ports are `Arc<dyn Trait + Send + Sync>`
@@ -59,6 +66,10 @@ pub struct AppState {
     pub user_groups: Arc<dyn UserGroupRepository>,
     /// Where invitations are stored (TM-01.2).
     pub invitations: Arc<dyn InvitationRepository>,
+    /// Where the links to set a new password are stored (AC-05).
+    pub password_resets: Arc<dyn PasswordResetRepository>,
+    /// The requests for such a link that count or wait, shared by every request (AC-05.6).
+    pub password_reset_requests: Arc<PasswordResetRequests>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored (VH-01).
@@ -69,6 +80,16 @@ pub struct AppState {
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored (SV-05).
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
+    /// The key the instance's secrets are encrypted with (`DBTABLESKETCH_SECRET_KEY` or `secret.key`,
+    /// SV-11.3).
+    pub instance_key: InstanceKey,
+    /// The email settings the environment gives (`DBTABLESKETCH_SMTP_*`), which win over the stored
+    /// ones (SV-11.3).
+    pub given_email_settings: Arc<GivenEmailSettings>,
+    /// How mails are sent (SV-11.4): SMTP.
+    pub mail_sender: Arc<dyn MailSender>,
+    /// The mails that wait to be sent, shared by every request (SV-11.6).
+    pub mail_queue: Arc<MailQueue>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
     pub public_url: Option<String>,
     /// Where a modified build's source code is (`DBTABLESKETCH_SOURCE_URL`), when it is set
@@ -123,11 +144,17 @@ impl AppState {
             teams: database.teams,
             user_groups: database.user_groups,
             invitations: database.invitations,
+            password_resets: database.password_resets,
+            password_reset_requests: Arc::new(PasswordResetRequests::default()),
             diagrams: database.diagrams,
             versions: database.versions,
             sharing: database.sharing,
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
+            instance_key: InstanceKey::of_this_process(),
+            given_email_settings: Arc::new(GivenEmailSettings::default()),
+            mail_sender: Arc::new(SmtpSender::default()),
+            mail_queue: Arc::new(MailQueue::default()),
             public_url: None,
             source_url: None,
             setup_token: None,
@@ -139,6 +166,22 @@ impl AppState {
             running_build: running_build(),
             install_method: InstallMethod::Binary,
             update_check: Arc::new(UpdateCheckState::default()),
+        }
+    }
+
+    /// The same state with the instance key.
+    pub fn with_instance_key(self, instance_key: InstanceKey) -> Self {
+        Self {
+            instance_key,
+            ..self
+        }
+    }
+
+    /// The same state with the email settings of the environment (`DBTABLESKETCH_SMTP_*`).
+    pub fn with_given_email_settings(self, given_email_settings: GivenEmailSettings) -> Self {
+        Self {
+            given_email_settings: Arc::new(given_email_settings),
+            ..self
         }
     }
 

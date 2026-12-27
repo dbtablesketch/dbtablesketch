@@ -8,20 +8,32 @@
   type Props = {
     /** The words before the link, if any. */
     prompt?: string;
-    /** The page to open. */
-    page: "/login" | "/sign-up" | "/draw";
     label: string;
     /** The page to open after signing in or up, which the linked page keeps (PG-03.1). */
     next?: string | null;
-  };
-
-  let { prompt, page, label, next = null }: Props = $props();
-
-  const address = $derived(
-    next === null || next === startPagePath
-      ? resolve(page)
-      : `${resolve(page)}?next=${encodeURIComponent(next)}`,
+  } & (
+    | {
+        /** The page to open. */
+        page: "/login" | "/sign-up" | "/draw" | "/forgot-password";
+        href?: undefined;
+      }
+    | {
+        /** The resolved address to open, for a page the design preview shows too. */
+        href: string;
+        page?: undefined;
+      }
   );
+
+  let { prompt, page, href, label, next = null }: Props = $props();
+
+  const address = $derived.by(() => {
+    if (page === undefined) {
+      return href;
+    }
+    return next === null || next === startPagePath
+      ? resolve(page)
+      : `${resolve(page)}?next=${encodeURIComponent(next)}`;
+  });
 </script>
 
 <p class="text-center text-sm text-muted-foreground">

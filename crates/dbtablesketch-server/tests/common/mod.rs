@@ -2,6 +2,8 @@
 //! hasher, clock, release source) and a state that serves them. Each test binary uses only some of these.
 #![allow(dead_code)]
 
+pub mod email_server;
+pub mod fake_smtp_server;
 mod running_server;
 pub mod sharing_server;
 pub mod team_server;
@@ -39,12 +41,18 @@ use dbtablesketch_server::features::diagrams::repository::{
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
+use dbtablesketch_server::features::email::mail_queue::MailQueue;
+use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
 use dbtablesketch_server::features::invitations::invitation::TeamInvitation;
 use dbtablesketch_server::features::invitations::repository::{
     InvitationRepository, NewTeamInvitation,
 };
+use dbtablesketch_server::features::password_reset::repository::{
+    NewPasswordReset, PasswordResetRepository, ResettableAccount,
+};
+use dbtablesketch_server::features::password_reset::requests::PasswordResetRequests;
 use dbtablesketch_server::features::sharing::repository::{
     NewShareIdOutcome, ShareImage, ShareImageOutcome, SharedDiagram, SharedVersion,
     SharedVersionListEntry, SharingRepository,
@@ -72,6 +80,8 @@ use dbtablesketch_server::features::update_check::source::{ReleaseSource, Releas
 use dbtablesketch_server::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
+use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
+use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
 use time::OffsetDateTime;
@@ -684,6 +694,41 @@ impl InvitationRepository for NoInvitationRepository {
     }
 }
 
+/// A store of reset links that keeps nothing, for the router tests over fakes: no address has an
+/// account and no link works.
+pub struct NoPasswordResetRepository;
+
+#[async_trait]
+impl PasswordResetRepository for NoPasswordResetRepository {
+    async fn find_resettable_account(
+        &self,
+        _email: &str,
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        Ok(None)
+    }
+
+    async fn store_reset(&self, _new_reset: NewPasswordReset) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn is_reset_working(
+        &self,
+        _token_hash: &str,
+        _now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn use_reset(
+        &self,
+        _token_hash: &str,
+        _password_hash: &str,
+        _now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        Ok(false)
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -922,11 +967,17 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         teams: Arc::new(NoTeamRepository),
         user_groups: Arc::new(NoUserGroupRepository),
         invitations: Arc::new(NoInvitationRepository),
+        password_resets: Arc::new(NoPasswordResetRepository),
+        password_reset_requests: Arc::new(PasswordResetRequests::default()),
         diagrams: Arc::new(NoDiagramRepository),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
+        instance_key: InstanceKey::of_this_process(),
+        given_email_settings: Arc::new(GivenEmailSettings::default()),
+        mail_sender: Arc::new(SmtpSender::default()),
+        mail_queue: Arc::new(MailQueue::default()),
         public_url: None,
         source_url: None,
         setup_token: None,

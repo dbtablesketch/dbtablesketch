@@ -228,7 +228,7 @@ async fn pg_01_5_the_playground_answer_needs_no_session_and_holds_only_open_and_
         json!({ "open": false, "table_cap": null })
     );
 
-    // SV-05.7: the other public answer keeps its keys.
+    // SV-05.7: the other public answer says nothing of the playground.
     let public_answer =
         body_json(server.send("GET", "/api/instance/public", None, None).await).await;
     let public_keys: Vec<&String> = public_answer
@@ -236,7 +236,7 @@ async fn pg_01_5_the_playground_answer_needs_no_session_and_holds_only_open_and_
         .expect("the answer is an object")
         .keys()
         .collect();
-    assert_eq!(public_keys, ["sign_up_open", "source_url"]);
+    assert_eq!(public_keys, ["email_on", "sign_up_open", "source_url"]);
 }
 
 // AC: PG-02.1

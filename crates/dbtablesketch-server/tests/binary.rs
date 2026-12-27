@@ -491,3 +491,28 @@ fn sv_03_6_with_a_setup_token_the_binary_does_not_warn_or_log_the_token() {
         .any(|log_line| log_line.to_string().contains(&setup_token));
     assert!(!is_token_logged, "no log line holds the setup token");
 }
+
+// AC: SV-11.3
+#[test]
+fn sv_11_3_the_binary_makes_its_key_once_and_refuses_a_broken_one() {
+    let data_folder = fresh_data_folder("binary-instance-key");
+    let key_path = data_folder.join("secret.key");
+    drop(start_on_data_folder(&data_folder, &[]));
+    let first_key = std::fs::read_to_string(&key_path).expect("the first start made the key");
+    drop(start_on_data_folder(&data_folder, &[]));
+    let second_key = std::fs::read_to_string(&key_path).expect("the key is still there");
+    assert!(first_key == second_key, "the second start keeps the key");
+
+    let broken_key = first_key.trim().replacen(|_: char| true, "x", 1);
+    std::fs::write(&key_path, &broken_key).expect("the key is written");
+    let output = data_folder_command(&data_folder, free_port(), &[])
+        .output()
+        .expect("the binary runs");
+    assert_eq!(output.status.code(), Some(1));
+    let error_text = String::from_utf8_lossy(&output.stderr);
+    assert!(error_text.contains("secret.key"), "the file is named");
+    assert!(
+        !error_text.contains(&broken_key[1..]),
+        "the message holds the key"
+    );
+}
