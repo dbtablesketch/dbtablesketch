@@ -6,9 +6,10 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Value};
 
-use super::delete_objects::{GroupMembers, delete_group};
+use super::delete_objects::{GroupMembers, change_group, delete_group};
 use super::{Operation, OperationContext};
 use crate::document_lookup::{ObjectKind, collect_object_ids, require_group, require_unused_ids};
+use crate::editing::ListOwner;
 use crate::field_checks::{
     GROUP_FIELD_CHECKS, check_fields, is_non_empty_text, is_whole_number, with_field_changes,
     with_fields,
@@ -19,10 +20,6 @@ use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
 
 /// The space between a new group's edges and its members' boxes.
 const GROUP_PADDING: f64 = 40.0;
-
-fn groups(document: &mut Diagram) -> &mut Vec<Group> {
-    &mut document.schema.groups
-}
 
 /// The member ids an operation gives: tables and notes that exist (`requireMembers`).
 fn require_members(document: &Diagram, member_ids: Option<&Value>) -> Result<Vec<Id>, CoreFailure> {
@@ -69,11 +66,7 @@ fn set_members(context: &mut OperationContext<'_>, group_id: &str, member_ids: &
         let table_id = table.id.clone();
         let left_group_id = table.group_id.clone().filter(|_| new_group_id.is_some());
         context.change.touch(left_group_id.as_deref());
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.tables[table_position].group_id,
-            new_group_id,
-        );
+        change_group(context, ObjectKind::Table, table_position, new_group_id);
         context.change.touch([table_id.as_str()]);
     }
     for note_position in 0..context.document.schema.notes.len() {
@@ -85,11 +78,7 @@ fn set_members(context: &mut OperationContext<'_>, group_id: &str, member_ids: &
         let note_id = note.id.clone();
         let left_group_id = note.group_id.clone().filter(|_| new_group_id.is_some());
         context.change.touch(left_group_id.as_deref());
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.notes[note_position].group_id,
-            new_group_id,
-        );
+        change_group(context, ObjectKind::Note, note_position, new_group_id);
         context.change.touch([note_id.as_str()]);
     }
 }
@@ -189,7 +178,7 @@ impl Operation for GroupAdd {
         let end = document.schema.groups.len();
         context
             .recorder
-            .insert_at(context.document, groups, end, group);
+            .insert_at(context.document, ListOwner::Diagram, end, group);
         // The TypeScript core sizes the group with the default view options.
         let boxes: Vec<IndexEntry> = member_ids
             .iter()
@@ -197,12 +186,9 @@ impl Operation for GroupAdd {
                 index_entry_for(context.document, member_id, ViewOptions::default())
             })
             .collect();
-        context.recorder.set_entry(
-            context.document,
-            |document| &mut document.layout.groups,
-            id.clone(),
-            layout_around(&boxes),
-        );
+        context
+            .recorder
+            .set_place(context.document, id.clone(), layout_around(&boxes));
         set_members(context, &id, &member_ids);
         context.change.touch([id.as_str()]);
         context.change.mark_schema_changed();
@@ -231,11 +217,9 @@ impl Operation for GroupUpdate {
             "group.update",
         )?;
         let group_id = updated.id.clone();
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.groups[position],
-            updated,
-        );
+        context
+            .recorder
+            .replace_at(context.document, ListOwner::Diagram, position, updated);
         context.change.touch([group_id.as_str()]);
         context.change.mark_schema_changed();
         Ok(())
@@ -298,13 +282,13 @@ impl Operation for GroupMove {
                 )
             })? as usize;
         if position != target {
-            let group = document.schema.groups[position].clone();
-            context
-                .recorder
-                .remove_at(context.document, groups, position);
-            context
-                .recorder
-                .insert_at(context.document, groups, target, group);
+            context.recorder.move_to(
+                context.document,
+                ObjectKind::Group,
+                ListOwner::Diagram,
+                position,
+                target,
+            );
         }
         // Every group, so the change carries the new order of groups.
         let group_ids: Vec<Id> = context

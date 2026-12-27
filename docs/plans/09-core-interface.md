@@ -198,9 +198,9 @@ link's writer chose them, which may look like names (`"id": "users"`):
   `not_found`, one that makes an id a second time with `conflict`, also after
   that object was deleted. Every failure carries `details.op_index` (from 0),
   tells the link's own ids and leaves the diagram as it was
-- Every operation is taken but `document.replace` and `objects.paste`, which
-  carry whole documents with ids of their own (`invalid_request`); so are an
-  empty list and a diagram that has objects
+- Every operation is taken but `document.replace`, `objects.paste` and
+  `changes.revert`, which carry whole objects with ids of their own
+  (`invalid_request`); so are an empty list and a diagram that has objects
 - Tables and notes the link gives no position (in the operation or by a later
   `layout.move`) are laid out in the same step as `layout.auto` does, rounded
   to `snap_step`, and placed as one block beside the tables they are related
@@ -225,6 +225,7 @@ link's writer chose them, which may look like names (`"id": "users"`):
 | Records | `records.set` (whole table), `records.update_cells` |
 | Layout | `layout.move` (many ids with x, y), `layout.resize`, `layout.collapse`, `layout.bend` (a relationship line's bend point, or null to reset it; added 2026-12-01, RL-09.2), `layout.route` (a line shaped by hand, or null to reset it; added 2026-12-04, RL-12), `layout.flow` (reverses which way a selected line's dashes flow; added 2026-12-02, RL-04.2), `layout.lock` (locks tables in place; added 2026-12-04, TB-14) |
 | Bulk | `objects.delete` (mixed ids), `objects.recolor`, `objects.paste` (clipboard payload at a position) |
+| Undo | `changes.revert` (takes changes back that others may have changed since, added 2026-12-27, RT-05) |
 
 Update operations carry only the fields that change:
 `{ "op": "column.update", "id": "c-new", "set": { "nullable": true } }`.
@@ -339,8 +340,8 @@ sent when the drag ends, so a drag is one undo step and costs one message.
 
 | Request | Result |
 | --- | --- |
-| `undo` | `{ revision }` or `invalid_request` when nothing to undo |
-| `redo` | same |
+| `undo` | `{ revision, not_restored? }` or `invalid_request` when nothing to undo; `not_restored` lists the relationships (`{ id, name }`) that did not come back since somebody else deleted a table or a column of theirs |
+| `redo` | `{ revision, not_restored? }` as `undo` answers, or the same failure |
 
 The `history` event reports `{ can_undo, can_redo, undo_label, redo_label }`
 for the Edit menu and tooltips ("Undo Add column").
@@ -664,7 +665,7 @@ from the canvas, which only holds what is on screen
 | Request | Payload | Result |
 | --- | --- | --- |
 | `catalog.get` | `{ dialect }` | `{ dialect, types, functions }`: the dialect's type catalog (`06-data-model.md`, Type catalog), each type `{ name, aliases, params: [{ name, required, default }], family, supports, description, is_listed? }` (`is_listed: false` marks a search only type, which the type picker shows only when the typed text matches its name or an alias, so its unfiltered list stays the design preview's; left out means listed; added 2026-12-10, DB-06.2), and the functions a default value may call (lowercase, without parentheses). Needs no document; a dialect without a catalog yet gives empty lists (added 2026-12-01, CO-03) |
-| `layout.auto` | `{ scope: "all" or { ids }, label, snap_step? }` | `{ revision }`: Reset all positions (CV-05.2), applied as one undoable change named `label`. Every table and note moves to the design preview's tidy layout by relationships (shared code, `features/canvas-ui/auto-layout.ts`; table heights as in the light index, with the session's view options), each position rounded to `snap_step` (whole units when null or left out); locked tables (TB-14) stay where they are and every line with a bend or a route goes back to its automatic route. The history replays it as its `layout.move` and `layout.route` operations. The TypeScript core lays out scope `"all"` only and refuses `{ ids }` with `unsupported` (updated 2026-12-04) |
+| `layout.auto` | `{ scope: "all" or { ids }, label, snap_step? }` | `{ revision }`: Reset all positions (CV-05.2), applied as one undoable change named `label`. Every table and note moves to the design preview's tidy layout by relationships (shared code, `features/canvas-ui/auto-layout.ts`; table heights as in the light index, with the session's view options), each position rounded to `snap_step` (whole units when null or left out); locked tables (TB-14) stay where they are and every line with a bend or a route goes back to its automatic route. The batch is its `layout.move` and `layout.route` operations. The TypeScript core lays out scope `"all"` only and refuses `{ ids }` with `unsupported` (updated 2026-12-04) |
 | `validate` | | current issues (also pushed as `issues`) |
 | `clipboard.copy` | `{ ids }` | `{ json, dbml }`: the UI writes both to the system clipboard (our JSON as a web custom format for exact pasting where the browser supports it, DBML as plain text for text editors and chats; fallback in `11-ui-architecture.md`, Clipboard) |
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
@@ -1111,13 +1112,33 @@ Messages on the socket are JSON texts with a `type`.
 | `discussion_read` | `thread_id`, `last_read_number`: only to the same person's other tabs |
 
 - **Undo** is a batch with one operation, `changes.revert { changes, mode }`.
-  A change is `{ id, field, before, after }`, an object that came or went
-  `{ id, before, after }` with the whole object or null. With `mode` `fields`
+  A change is `{ kind, id, field, before, after }`, an object that came or went
+  `{ kind, id, parent_id, position, before, after }` with the whole object or
+  null; the changes are in the order they were made. `field` is the field's
+  name in the file format, or `position` (in the object's list), `layout` (its
+  place on the canvas or the shape of its line, whose fields go back one by
+  one, as those of `settings` do) or `cell` (with `row` and `column_id`); a
+  column's `checks` go back check by check. With `mode` `fields`
   each field goes back where its value still is `after`, and the others stay;
   with `whole` one that is not fails the batch with `conflict`. An object
-  goes away only as the step left it, else `conflict`. Redo is the same with
-  `before` and `after` exchanged. When nothing is left to take back the batch
-  fails with `conflict` too, and the step is passed over
+  goes away only as the step left it and while nothing of somebody else's names
+  it; one that stays, stays whole, with its place and the members and lines the
+  step gave it. An object comes back at its position, or at the end when the
+  list is shorter, but not while one of its ids is in the document again. A
+  relationship without both ends stays away; a group or a schema that is gone
+  is cleared, a column whose enum is gone gets the default column type, and
+  indexes and sample data leave out columns that are gone. What a change would
+  put back has to follow the file format, else the batch fails with
+  `invalid_op`. Redo is the same with
+  `before` and `after` exchanged, of what the undo took back and nothing else.
+  Restore, an import and a dialect change use `whole`; a restore keeps no copy
+  of the document it made, so any batch of another person since refuses it. When nothing is left to take back the batch
+  fails with `conflict` too, and the step is passed over. `conflict` names the
+  object in `details.id`, with `details.kind` when it is an added object that
+  stays. `undo` and `redo` add `details.user_id`, who changed it, and for a
+  step that goes back only whole `details.whole`: `diagram` for a restore,
+  else `step`.
+  The TypeScript core answers `unsupported`
 - **`created_ids`** are taken in order. When running a batch needs others (a
   dialect change that met a new column), the server's list in `batch` counts,
   and the sender runs its batch again with it. New objects of typed code take
@@ -1177,8 +1198,10 @@ without passing them to the worker.
   these in runes
 - Operations and requests are registries (one handler each, grouped by
   area). Every operation changes the document through a change recorder
-  that keeps the steps to take it back: a failed batch rolls back with
-  them, undo runs them, and redo replays the batch's operations
+  that keeps each change as data, the value before and after: a failed batch
+  rolls back with them, undo takes them back, and redo takes back what the undo
+  did. Typed code changes the document through the same recorder. (The
+  TypeScript core's redo replays the batch's operations.)
 
 ## Conformance tests
 

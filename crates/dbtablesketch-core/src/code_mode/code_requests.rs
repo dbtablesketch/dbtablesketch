@@ -15,7 +15,7 @@ use super::{
 };
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::dbml::{settle_key_columns, write_dbml_as};
-use crate::editing::HistoryEntry;
+use crate::editing::{ChangeRecorder, HistoryEntry, RevertMode};
 use crate::model::Diagram;
 use crate::protocol::request_types::{DbmlEditPayload, DbmlEditResult, DbmlGetResult};
 use crate::protocol::{
@@ -292,7 +292,6 @@ fn take_in_reading(
                 };
                 let change = DocumentChange {
                     schema,
-                    layout: LayoutChange::default(),
                     name,
                     description,
                 };
@@ -349,25 +348,26 @@ fn make_step(
     let schema = &change.schema;
     let is_schema_changed = schema.is_more_than_notes();
     let mut layout = LayoutChange::following(schema, &diagram.schema, &diagram.layout);
-    let mut taken_back = change.apply(diagram);
+    let mut recorder = ChangeRecorder::new();
+    change.record(diagram, &mut recorder);
     place_new_objects(diagram, view, snap_step, &mut layout);
-    taken_back.layout = layout.apply(&mut diagram.layout);
+    layout.record(diagram, &mut recorder);
     state.code.remember_document(diagram);
     let text = state.code.take_step(edit_count);
     let number = state.code.next_step_number();
     state.history.record(HistoryEntry {
         label: STEP_LABEL.to_string(),
         merge_key: None,
-        operations: Vec::new(),
-        undo_steps: Vec::new(),
-        created_ids: Vec::new(),
+        changes: recorder.into_changes(),
+        mode: RevertMode::Fields,
         touched: touched.clone(),
         schema_changed: is_schema_changed,
-        code_change: Some(taken_back),
+        is_code_step: true,
         texts: vec![StepText {
             number,
             step: Some(text),
         }],
+        other_batch_count: 0,
     });
     state.commit_code_change(&touched, is_schema_changed, environment);
 }

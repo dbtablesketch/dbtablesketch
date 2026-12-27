@@ -8,7 +8,7 @@ import type { Operation } from "./Operation";
  */
 export type PatchApplyPayload = { 
 /**
- * The operations, in order; `document.replace` and `objects.paste` are refused.
+ * The operations, in order; `document.replace`, `objects.paste` and `changes.revert` are refused.
  */
 ops: Array<Operation>, 
 /**

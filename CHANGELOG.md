@@ -102,6 +102,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Changed
 
+- Redo of a large change, such as deleting every table of a diagram with thousands, is much faster.
 - Add an id primary key in the Issues panel adds an `int unsigned` that counts up in MySQL and MariaDB diagrams, not a `uuid`, a type MySQL does not have.
 - The message after an undo or redo stands above the canvas controls, so it no longer covers their Undo and Redo buttons.
 - Diagram files have format version 8, which has room for a diagram's DBML text as you wrote it and for where its code has the relationships. Files of earlier versions open as before and are saved in version 8. An older app, 0.1.0-beta.1 among them, opens a version 8 file read-only and asks you to update it; a self-hosted server has to be updated before it takes such a file.

@@ -11,6 +11,7 @@ use super::delete_objects::{
 };
 use super::{Operation, OperationContext};
 use crate::document_lookup::{ObjectKind, collect_object_ids, find_table_position};
+use crate::editing::{DocumentObject, ListOwner, position_of};
 use crate::field_checks::{is_color, is_non_empty_text};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
 
@@ -152,12 +153,7 @@ impl Operation for ObjectsRecolor {
                         ));
                     };
                     let color = color.as_str().unwrap_or_default().to_string();
-                    let position = note_position(context, &id);
-                    context.recorder.replace(
-                        context.document,
-                        move |document| &mut document.schema.notes[position].color,
-                        color,
-                    );
+                    set_color(context, target.kind, &id, Some(color));
                 }
                 ObjectKind::Table | ObjectKind::Group | ObjectKind::Relationship => {
                     let Some(color) = color.filter(|color| color.is_null() || is_color(color))
@@ -186,57 +182,25 @@ impl Operation for ObjectsRecolor {
     }
 }
 
-fn note_position(context: &OperationContext<'_>, note_id: &str) -> usize {
-    context
-        .document
-        .schema
-        .notes
-        .iter()
-        .position(|note| note.id == note_id)
-        .expect("a known note id names a note")
-}
-
-/// Sets the color of the table, group or relationship with this id.
+/// Sets the color of the table, group, relationship or note with this id.
 fn set_color(
     context: &mut OperationContext<'_>,
     kind: ObjectKind,
     id: &str,
     color: Option<String>,
 ) {
-    let schema = &context.document.schema;
-    let missing = "a known id names an object of its kind";
-    match kind {
-        ObjectKind::Table => {
-            let position = find_table_position(context.document, id).expect(missing);
-            context.recorder.replace(
-                context.document,
-                move |document| &mut document.schema.tables[position].color,
-                color,
-            );
-        }
-        ObjectKind::Group => {
-            let position = schema
-                .groups
-                .iter()
-                .position(|group| group.id == id)
-                .expect(missing);
-            context.recorder.replace(
-                context.document,
-                move |document| &mut document.schema.groups[position].color,
-                color,
-            );
-        }
-        _ => {
-            let position = schema
-                .relationships
-                .iter()
-                .position(|relationship| relationship.id == id)
-                .expect(missing);
-            context.recorder.replace(
-                context.document,
-                move |document| &mut document.schema.relationships[position].color,
-                color,
-            );
-        }
-    }
+    let position = position_of(context.document, kind, id);
+    context.recorder.change_at(
+        context.document,
+        kind,
+        ListOwner::Diagram,
+        position.expect("a known id names an object of its kind"),
+        |object| match object {
+            DocumentObject::Table(table) => table.color = color,
+            DocumentObject::Group(group) => group.color = color,
+            DocumentObject::Relationship(relationship) => relationship.color = color,
+            DocumentObject::Note(note) => note.color = color.unwrap_or_default(),
+            _ => {}
+        },
+    );
 }

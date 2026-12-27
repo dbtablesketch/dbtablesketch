@@ -12,6 +12,7 @@ import type {
   Operation,
   IssueList,
   ObjectDetail,
+  NotRestoredRelationship,
   RelationshipRender,
   RelationshipStyle,
   RenderData,
@@ -453,27 +454,30 @@ export class CoreSession {
   }
 
   // A rename, its undo or redo: the name follows the core, never the UI's guess.
-  // Said as the design preview does: "Undone: <label>" and "Redone: <label>".
-  async undo(): Promise<void> {
+  // Said as the design preview does: "Undone: <label>" and "Redone: <label>". Answers with the
+  // relationships that did not come back, since somebody else deleted a table of theirs (RT-05.4).
+  async undo(): Promise<NotRestoredRelationship[]> {
     await this.whenEditsSettle();
     const label = this.history.undoLabel;
-    await this.#client.request("undo", {});
+    const { not_restored: notRestored = [] } = await this.#client.request("undo", {});
     await this.#refreshSummary();
     this.#lastAnnouncedMergeKey = null;
     if (label !== null) {
       this.announcer.say(messages.undoFeedback.undone(label));
     }
+    return notRestored;
   }
 
-  async redo(): Promise<void> {
+  async redo(): Promise<NotRestoredRelationship[]> {
     await this.whenEditsSettle();
     const label = this.history.redoLabel;
-    await this.#client.request("redo", {});
+    const { not_restored: notRestored = [] } = await this.#client.request("redo", {});
     await this.#refreshSummary();
     this.#lastAnnouncedMergeKey = null;
     if (label !== null) {
       this.announcer.say(messages.undoFeedback.redone(label));
     }
+    return notRestored;
   }
 
   /** Says a change by its undo label, once for a run of changes sharing a merge key. */

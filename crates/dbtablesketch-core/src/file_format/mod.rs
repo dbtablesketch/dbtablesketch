@@ -18,6 +18,7 @@ pub use file_name::diagram_file_name;
 pub use read::{
     ReadDocument, read_document, read_document_with_upgrade_steps, read_written_document,
 };
+pub(crate) use schema_validation::schema_problems;
 #[cfg(feature = "import")]
 pub(crate) use upgrade::format_version_of;
 pub use upgrade::{MissingUpgradeStep, UpgradeStep, upgrade_document, upgrade_step_problems};

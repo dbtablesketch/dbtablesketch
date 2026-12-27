@@ -10,21 +10,12 @@ use serde_json::{Map, Value, json};
 use super::OperationContext;
 use super::enum_casts::{EnumTypeName, rename_enum_in_defaults};
 use crate::document_lookup::{
-    find_table_position, ids_in_table, owned_ids, require_check, require_column, require_enum,
-    require_index, require_note, require_relationship, require_schema,
+    ObjectKind, find_table_position, ids_in_table, owned_ids, require_check, require_column,
+    require_enum, require_index, require_note, require_relationship, require_schema,
 };
-use crate::model::{
-    ColumnType, Diagram, Group, Id, Index, IndexPart, Note, Records, Relationship, Table,
-};
+use crate::editing::{DocumentObject, ListOwner};
+use crate::model::{ColumnType, Id, IndexPart, Records, Relationship};
 use crate::protocol::{CoreFailure, ErrorCode};
-
-fn tables(document: &mut Diagram) -> &mut Vec<Table> {
-    &mut document.schema.tables
-}
-
-fn relationships(document: &mut Diagram) -> &mut Vec<Relationship> {
-    &mut document.schema.relationships
-}
 
 /// Removes the relationship at `position` and its layout entry.
 pub fn remove_relationship(context: &mut OperationContext<'_>, position: usize) {
@@ -34,14 +25,15 @@ pub fn remove_relationship(context: &mut OperationContext<'_>, position: usize) 
         relationship.from.table_id.clone(),
         relationship.to.table_id.clone(),
     ];
+    context.recorder.remove_at(
+        context.document,
+        ObjectKind::Relationship,
+        ListOwner::Diagram,
+        position,
+    );
     context
         .recorder
-        .remove_at(context.document, relationships, position);
-    context.recorder.remove_entry(
-        context.document,
-        |document| &mut document.layout.relationships,
-        &touched[0],
-    );
+        .remove_place(context.document, ObjectKind::Relationship, &touched[0]);
     context.change.touch(touched.iter().map(String::as_str));
     context.change.mark_schema_changed();
 }
@@ -77,14 +69,15 @@ pub fn delete_table(context: &mut OperationContext<'_>, table_position: usize) {
     remove_relationships_where(context, |relationship| {
         relationship.from.table_id == table_id || relationship.to.table_id == table_id
     });
-    context.recorder.remove_entry(
-        context.document,
-        |document| &mut document.layout.tables,
-        &table_id,
-    );
     context
         .recorder
-        .remove_at(context.document, tables, table_position);
+        .remove_place(context.document, ObjectKind::Table, &table_id);
+    context.recorder.remove_at(
+        context.document,
+        ObjectKind::Table,
+        ListOwner::Diagram,
+        table_position,
+    );
     context.change.touch(touched.iter().map(String::as_str));
     context.change.touch(group_id.as_deref());
     context.change.mark_schema_changed();
@@ -119,19 +112,22 @@ pub fn delete_column(
         if parts.is_empty() {
             context.recorder.remove_at(
                 context.document,
-                move |document| -> &mut Vec<Index> {
-                    &mut document.schema.tables[table_position].indexes
-                },
+                ObjectKind::Index,
+                ListOwner::Table(table_position),
                 index_position,
             );
             context.change.touch([index_id.as_str()]);
         } else if parts.len() != index.parts.len() {
-            context.recorder.replace(
+            context.recorder.change_at(
                 context.document,
-                move |document| {
-                    &mut document.schema.tables[table_position].indexes[index_position].parts
+                ObjectKind::Index,
+                ListOwner::Table(table_position),
+                index_position,
+                |object| {
+                    if let DocumentObject::Index(index) = object {
+                        index.parts = parts;
+                    }
                 },
-                parts,
             );
             context.change.touch([index_id.as_str()]);
         }
@@ -148,15 +144,14 @@ pub fn delete_column(
                 .map(|row| without_position(row, records_position))
                 .collect(),
         };
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.tables[table_position].records,
-            Some(filtered),
-        );
+        context
+            .recorder
+            .replace_records(context.document, table_position, Some(filtered));
     }
     context.recorder.remove_at(
         context.document,
-        move |document| &mut document.schema.tables[table_position].columns,
+        ObjectKind::Column,
+        ListOwner::Table(table_position),
         place.column_position,
     );
     context.change.touch([column_id.as_str()]);
@@ -180,7 +175,8 @@ pub fn delete_index(
     let table_position = place.table_position;
     context.recorder.remove_at(
         context.document,
-        move |document| -> &mut Vec<Index> { &mut document.schema.tables[table_position].indexes },
+        ObjectKind::Index,
+        ListOwner::Table(table_position),
         place.index_position,
     );
     context.change.touch(touched.iter().map(String::as_str));
@@ -194,8 +190,7 @@ pub fn delete_check(
     check_id: Option<&Value>,
 ) -> Result<(), CoreFailure> {
     let place = require_check(context.document, check_id)?;
-    let checks = place.owner_checks();
-    let check_id = checks(context.document)[place.check_position].id.clone();
+    let check_id = place.check(context.document).id.clone();
     let touched = [
         check_id,
         place.owner_id(context.document).to_string(),
@@ -203,12 +198,30 @@ pub fn delete_check(
             .id
             .clone(),
     ];
-    context
-        .recorder
-        .remove_at(context.document, checks, place.check_position);
+    context.recorder.remove_at(
+        context.document,
+        ObjectKind::Check,
+        place.list_owner(),
+        place.check_position,
+    );
     context.change.touch(touched.iter().map(String::as_str));
     context.change.mark_schema_changed();
     Ok(())
+}
+
+/// Puts the table or enum at `position` in the dialect's default schema.
+fn move_to_default_schema(context: &mut OperationContext<'_>, kind: ObjectKind, position: usize) {
+    context.recorder.change_at(
+        context.document,
+        kind,
+        ListOwner::Diagram,
+        position,
+        |object| match object {
+            DocumentObject::Table(table) => table.schema_id = None,
+            DocumentObject::Enum(named_enum) => named_enum.schema_id = None,
+            _ => {}
+        },
+    );
 }
 
 /// Deletes a schema; its tables and enums move to the dialect's default schema, and defaults that
@@ -239,25 +252,18 @@ pub fn delete_schema(
     }
     for table_position in table_positions {
         let table_id = context.document.schema.tables[table_position].id.clone();
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.tables[table_position].schema_id,
-            None,
-        );
+        move_to_default_schema(context, ObjectKind::Table, table_position);
         context.change.touch([table_id.as_str()]);
     }
     for enum_position in enum_positions {
         let enum_id = context.document.schema.enums[enum_position].id.clone();
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.enums[enum_position].schema_id,
-            None,
-        );
+        move_to_default_schema(context, ObjectKind::Enum, enum_position);
         context.change.touch([enum_id.as_str()]);
     }
     context.recorder.remove_at(
         context.document,
-        |document| &mut document.schema.schemas,
+        ObjectKind::Schema,
+        ListOwner::Diagram,
         schema_position,
     );
     context.change.touch([schema_id.as_str()]);
@@ -295,20 +301,13 @@ pub fn delete_enum(
     }
     context.recorder.remove_at(
         context.document,
-        |document| &mut document.schema.enums,
+        ObjectKind::Enum,
+        ListOwner::Diagram,
         enum_position,
     );
     context.change.touch([enum_id.as_str()]);
     context.change.mark_schema_changed();
     Ok(())
-}
-
-fn notes(document: &mut Diagram) -> &mut Vec<Note> {
-    &mut document.schema.notes
-}
-
-fn groups(document: &mut Diagram) -> &mut Vec<Group> {
-    &mut document.schema.groups
 }
 
 /// Deletes a note with its layout entry (`deleteNote`). Notes are not part of the schema, so
@@ -321,17 +320,38 @@ pub fn delete_note(
     let note = &context.document.schema.notes[position];
     let note_id = note.id.clone();
     let group_id = note.group_id.clone();
+    context.recorder.remove_at(
+        context.document,
+        ObjectKind::Note,
+        ListOwner::Diagram,
+        position,
+    );
     context
         .recorder
-        .remove_at(context.document, notes, position);
-    context.recorder.remove_entry(
-        context.document,
-        |document| &mut document.layout.notes,
-        &note_id,
-    );
+        .remove_place(context.document, ObjectKind::Note, &note_id);
     context.change.touch([note_id.as_str()]);
     context.change.touch(group_id.as_deref());
     Ok(())
+}
+
+/// Puts the table or note at `position` in a group, or in none.
+pub fn change_group(
+    context: &mut OperationContext<'_>,
+    kind: ObjectKind,
+    position: usize,
+    group_id: Option<Id>,
+) {
+    context.recorder.change_at(
+        context.document,
+        kind,
+        ListOwner::Diagram,
+        position,
+        |object| match object {
+            DocumentObject::Table(table) => table.group_id = group_id,
+            DocumentObject::Note(note) => note.group_id = group_id,
+            _ => {}
+        },
+    );
 }
 
 /// What happens to a group's members when it is deleted (`group.delete`'s `members`).
@@ -375,11 +395,7 @@ pub fn delete_group(
         match members {
             GroupMembers::Delete => delete_table(context, table_position),
             GroupMembers::Keep => {
-                context.recorder.replace(
-                    context.document,
-                    move |document| &mut document.schema.tables[table_position].group_id,
-                    None,
-                );
+                change_group(context, ObjectKind::Table, table_position, None);
                 context.change.touch([table_id.as_str()]);
             }
         }
@@ -397,23 +413,20 @@ pub fn delete_group(
                 else {
                     continue;
                 };
-                context.recorder.replace(
-                    context.document,
-                    move |document| &mut document.schema.notes[note_position].group_id,
-                    None,
-                );
+                change_group(context, ObjectKind::Note, note_position, None);
                 context.change.touch([note_id.as_str()]);
             }
         }
     }
-    context.recorder.remove_entry(
-        context.document,
-        |document| &mut document.layout.groups,
-        &group_id,
-    );
     context
         .recorder
-        .remove_at(context.document, groups, group_position);
+        .remove_place(context.document, ObjectKind::Group, &group_id);
+    context.recorder.remove_at(
+        context.document,
+        ObjectKind::Group,
+        ListOwner::Diagram,
+        group_position,
+    );
     context.change.touch([group_id.as_str()]);
     context.change.mark_schema_changed();
     Ok(())

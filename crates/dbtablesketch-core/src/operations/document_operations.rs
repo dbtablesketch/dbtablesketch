@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use super::{Operation, OperationContext};
 use crate::document_lookup::collect_object_ids;
+use crate::editing::DiagramValue;
 use crate::file_format::read_document;
 use crate::protocol::{CoreFailure, ErrorCode};
 
@@ -43,9 +44,10 @@ impl Operation for DocumentReplace {
                 .touch(collect_object_ids(document).into_keys());
         }
         context.change.mark_schema_changed();
-        context
-            .recorder
-            .replace(context.document, |document| document, replacement);
+        context.recorder.replace_value(
+            context.document,
+            DiagramValue::Whole(Some(Box::new(replacement))),
+        );
         Ok(())
     }
 }

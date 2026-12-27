@@ -38,15 +38,28 @@ export function showUndoMessage(
   kind: "undo" | "redo",
   label: string,
   runOpposite: () => void,
+  description?: string,
 ): void {
   const isUndo = kind === "undo";
   toast(isUndo ? messages.undoFeedback.undone(label) : messages.undoFeedback.redone(label), {
     id: "history",
+    description,
     duration: 4000,
     style: `bottom: ${currentLift()}px`,
     action: {
       label: isUndo ? messages.undoFeedback.redo : messages.undoFeedback.undo,
       onClick: runOpposite,
     },
+  });
+}
+
+/** Why a step was not taken back or made again, in the place of the message above. */
+export function showRefusedStepMessage(text: string): void {
+  toast(text, {
+    id: "history",
+    description: undefined,
+    duration: 8000,
+    style: `bottom: ${currentLift()}px`,
+    action: undefined,
   });
 }

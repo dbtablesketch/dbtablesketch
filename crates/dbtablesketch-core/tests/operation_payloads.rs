@@ -221,6 +221,14 @@ fn building_operations() -> Vec<Value> {
         json!({ "op": "layout.collapse", "ids": [USERS_TABLE], "collapsed": true }),
         json!({ "op": "layout.lock", "ids": [USERS_TABLE], "locked": true }),
         json!({ "op": "objects.recolor", "ids": [ORDERS_TABLE, BILLING_GROUP], "color": null }),
+        json!({
+            "op": "changes.revert",
+            "changes": [{
+                "kind": "table", "id": ORDERS_TABLE, "field": "comment",
+                "before": "Every order", "after": "",
+            }],
+            "mode": "fields",
+        }),
     ]
 }
 

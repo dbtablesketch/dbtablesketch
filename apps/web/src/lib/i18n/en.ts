@@ -912,6 +912,24 @@ export const messages = {
     redone: (label: string) => `Redone: ${label}`,
     undo: "Undo",
     redo: "Redo",
+    /** Who changed something, when no name is known. */
+    someone: "someone",
+    /** Why a step stays, when somebody else changed what it did (RT-05.2, RT-05.3, RT-05.5). */
+    nothingLeft: (kind: "undo" | "redo", person: string) =>
+      `Nothing to ${kind}: ${person} has changed this since.`,
+    addedObjectStays: (person: string, objectKind: string) =>
+      `${person} has changed this ${objectKind} since. Delete it if you do not want it.`,
+    wholeStepStays: (kind: "undo" | "redo", person: string) =>
+      `Cannot ${kind} this step: ${person} has changed part of it since.`,
+    restoreStays: (kind: "undo" | "redo", person: string) =>
+      `Cannot ${kind} the restore: ${person} has changed the diagram since.`,
+    versionBeforeRestore: (versionName: string) =>
+      `The diagram before it is the version "${versionName}".`,
+    relationshipsStayAway: (count: number, names: readonly string[]) => {
+      const relationships = count === 1 ? "1 relationship" : `${count} relationships`;
+      const named = names.length > 0 ? ` (${names.join(", ")})` : "";
+      return `${relationships} did not come back${named}: a table or a column is gone.`;
+    },
   },
   tidyRelationshipLine: "Tidy line",
   tidyRelationshipLineHint:

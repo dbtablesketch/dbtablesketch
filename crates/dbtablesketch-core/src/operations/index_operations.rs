@@ -8,18 +8,15 @@ use super::delete_objects::{delete_check, delete_index};
 use super::primary_key::{PrimaryKeyException, require_no_other_primary_key};
 use super::{Operation, OperationContext};
 use crate::document_lookup::{
-    CheckOwner, CheckPlace, require_check, require_index, require_table, require_unused_ids,
+    CheckOwner, CheckPlace, ObjectKind, require_check, require_index, require_table,
+    require_unused_ids,
 };
+use crate::editing::ListOwner;
 use crate::field_checks::{
     CHECK_FIELD_CHECKS, INDEX_FIELD_CHECKS, is_check, is_index, is_whole_number, with_field_changes,
 };
 use crate::model::{Check, Diagram, Index, IndexKind, IndexPart, Table};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
-
-/// The indexes of the table at `table_position`, for the recorder.
-fn indexes_of(table_position: usize) -> impl Fn(&mut Diagram) -> &mut Vec<Index> {
-    move |document| &mut document.schema.tables[table_position].indexes
-}
 
 /// Fails with `not_found` when an index part names a column the table does not have
 /// (`requireOwnColumns`).
@@ -71,9 +68,12 @@ impl Operation for IndexAdd {
         }
         let touched = [index.id.clone(), table.id.clone()];
         let end = table.indexes.len();
-        context
-            .recorder
-            .insert_at(context.document, indexes_of(table_position), end, index);
+        context.recorder.insert_at(
+            context.document,
+            ListOwner::Table(table_position),
+            end,
+            index,
+        );
         context.change.touch(touched.iter().map(String::as_str));
         context.change.mark_schema_changed();
         Ok(())
@@ -112,9 +112,10 @@ impl Operation for IndexUpdate {
         require_own_columns(table, &updated, "index.update")?;
         let touched = [index.id.clone(), table.id.clone()];
         let index_position = place.index_position;
-        context.recorder.replace(
+        context.recorder.replace_at(
             context.document,
-            move |document| &mut indexes_of(place.table_position)(document)[index_position],
+            ListOwner::Table(place.table_position),
+            index_position,
             updated,
         );
         context.change.touch(touched.iter().map(String::as_str));
@@ -168,18 +169,16 @@ impl Operation for IndexMove {
                     format!("index.move: index must be from 0 to {largest}"),
                 )
             })? as usize;
-        let index = table.indexes[place.index_position].clone();
-        let touched = [index.id.clone(), table.id.clone()];
-        context.recorder.remove_at(
+        let touched = [
+            table.indexes[place.index_position].id.clone(),
+            table.id.clone(),
+        ];
+        context.recorder.move_to(
             context.document,
-            indexes_of(place.table_position),
+            ObjectKind::Index,
+            ListOwner::Table(place.table_position),
             place.index_position,
-        );
-        context.recorder.insert_at(
-            context.document,
-            indexes_of(place.table_position),
             target,
-            index,
         );
         context.change.touch(touched.iter().map(String::as_str));
         context.change.mark_schema_changed();
@@ -264,7 +263,7 @@ impl Operation for CheckAdd {
         ];
         context.recorder.insert_at(
             context.document,
-            place.owner_checks(),
+            place.list_owner(),
             place.check_position,
             check,
         );
@@ -287,12 +286,10 @@ impl Operation for CheckUpdate {
         operation: &Map<String, Value>,
         context: &mut OperationContext<'_>,
     ) -> Result<(), CoreFailure> {
-        let document = &mut *context.document;
+        let document = &*context.document;
         let place = require_check(document, operation.get("id"))?;
-        let checks = place.owner_checks();
-        let check = &checks(document)[place.check_position];
         let updated = with_field_changes(
-            check,
+            place.check(document),
             operation.get("set"),
             &CHECK_FIELD_CHECKS,
             "check.update",
@@ -302,10 +299,10 @@ impl Operation for CheckUpdate {
             place.owner_id(document).to_string(),
             document.schema.tables[place.table_position].id.clone(),
         ];
-        let check_position = place.check_position;
-        context.recorder.replace(
+        context.recorder.replace_at(
             context.document,
-            move |document| &mut checks(document)[check_position],
+            place.list_owner(),
+            place.check_position,
             updated,
         );
         context.change.touch(touched.iter().map(String::as_str));

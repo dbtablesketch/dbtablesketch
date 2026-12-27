@@ -1,33 +1,19 @@
 //! A change of the document's schema, object by object: what reading a DBML text gives the core
-//! in place of the whole schema (a schema of 2,000 tables is megabytes of JSON), and what an undo
-//! step of code mode keeps.
+//! in place of the whole schema (a schema of 2,000 tables is megabytes of JSON).
 //!
 //! `core.wasm` holds this for each kind of object, so it is written to stay small: the changed
 //! objects are a [`SchemaSection`], which the module reads and writes already, and nothing sorts.
 
-use std::collections::{HashMap, HashSet};
+#[cfg(feature = "dbml-import")]
+use std::collections::HashMap;
+use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Enum, Group, Id, Note, Relationship, Schema, SchemaSection, Table};
-
-/// An object of the schema that stands in a list and has an id.
-trait ListedObject {
-    fn id(&self) -> &Id;
-}
-
-macro_rules! listed_objects {
-    ($($object:ty),+) => {
-        $(impl ListedObject for $object {
-            fn id(&self) -> &Id {
-                &self.id
-            }
-        })+
-    };
-}
-
-listed_objects!(Schema, Enum, Table, Relationship, Group, Note);
+use crate::document_lookup::ObjectKind;
+use crate::editing::{ListChange, ListedObject, ObjectList};
+use crate::model::{Id, SchemaSection, Table};
 
 /// A number for the order of each kind of object, to see that it changed without keeping it.
 pub(super) type OrderHashes = [u64; 6];
@@ -119,54 +105,6 @@ fn compare_lists<Object: ListedObject + Clone + PartialEq>(
     let gone = before.iter().map(ListedObject::id);
     removed.extend(gone.filter(|id| !kept.contains(id)).cloned());
     Some(after.iter().map(|new| new.id().clone()).collect())
-}
-
-/// Changes `objects`: puts `set` in, takes the ids in `removed` out and orders the rest. `set` and
-/// `order` become what takes the change back, and what `set` added goes to `added`. An object
-/// `order` does not name stays, behind the others.
-fn change_list<Object: ListedObject>(
-    objects: &mut Vec<Object>,
-    set: &mut Vec<Object>,
-    removed: &HashSet<Id>,
-    order: &mut NewOrder,
-    added: &mut Vec<Id>,
-) {
-    if set.is_empty() && removed.is_empty() && order.is_none() {
-        return;
-    }
-    let order_before = objects.iter().map(|object| object.id().clone()).collect();
-    let mut places: HashMap<Id, usize> = HashMap::with_capacity(objects.len() + set.len());
-    // The old order stands when there is no new one.
-    for id in order.as_ref().unwrap_or(&order_before) {
-        places.insert(id.clone(), places.len());
-    }
-    for id in objects.iter().chain(&*set).map(ListedObject::id) {
-        if !places.contains_key(id) {
-            places.insert(id.clone(), places.len());
-        }
-    }
-    let mut slots: Vec<Option<Object>> = Vec::new();
-    slots.resize_with(places.len(), || None);
-    let new_ids = std::mem::take(set).into_iter().map(|object| {
-        let id = object.id().clone();
-        slots[places[&id]] = Some(object);
-        id
-    });
-    let mut new_ids: HashSet<Id> = new_ids.collect();
-    for object in objects.drain(..) {
-        new_ids.remove(object.id());
-        let slot = &mut slots[places[object.id()]];
-        if slot.is_some() || removed.contains(object.id()) {
-            set.push(object);
-        } else {
-            *slot = Some(object);
-        }
-    }
-    added.extend(new_ids);
-    objects.extend(slots.into_iter().flatten());
-    if order.is_some() {
-        *order = Some(order_before);
-    }
 }
 
 impl SchemaChange {
@@ -292,62 +230,42 @@ impl SchemaChange {
         change
     }
 
-    /// Changes `schema` and gives the change that takes it back.
-    pub fn apply(mut self, schema: &mut SchemaSection) -> Self {
-        let removed: HashSet<Id> = self.removed.into_iter().collect();
-        let mut added = Vec::new();
-        let set = &mut self.set;
-        let [schemas, enums, tables, relationships, groups, notes] = &mut self.orders;
-        change_list(
+    /// The change of each list, and the ids of the objects that go.
+    pub fn into_lists(self) -> ([ListChange; 6], HashSet<Id>) {
+        let set = self.set;
+        let [schemas, enums, tables, relationships, groups, notes] = self.orders;
+        let lists = [
+            ListChange::new(ObjectKind::Schema, set.schemas, schemas),
+            ListChange::new(ObjectKind::Enum, set.enums, enums),
+            ListChange::new(ObjectKind::Table, set.tables, tables),
+            ListChange::new(ObjectKind::Relationship, set.relationships, relationships),
+            ListChange::new(ObjectKind::Group, set.groups, groups),
+            ListChange::new(ObjectKind::Note, set.notes, notes),
+        ];
+        (lists, self.removed.into_iter().collect())
+    }
+
+    /// Changes `schema`.
+    pub fn apply(self, schema: &mut SchemaSection) {
+        let (changes, removed) = self.into_lists();
+        let lists: [&mut dyn ObjectList; 6] = [
             &mut schema.schemas,
-            &mut set.schemas,
-            &removed,
-            schemas,
-            &mut added,
-        );
-        change_list(
             &mut schema.enums,
-            &mut set.enums,
-            &removed,
-            enums,
-            &mut added,
-        );
-        change_list(
             &mut schema.tables,
-            &mut set.tables,
-            &removed,
-            tables,
-            &mut added,
-        );
-        change_list(
             &mut schema.relationships,
-            &mut set.relationships,
-            &removed,
-            relationships,
-            &mut added,
-        );
-        change_list(
             &mut schema.groups,
-            &mut set.groups,
-            &removed,
-            groups,
-            &mut added,
-        );
-        change_list(
             &mut schema.notes,
-            &mut set.notes,
-            &removed,
-            notes,
-            &mut added,
-        );
-        self.removed = added;
-        self
+        ];
+        for (objects, change) in lists.into_iter().zip(changes) {
+            change.apply(objects, &removed);
+        }
     }
 }
 
 #[cfg(all(test, feature = "dbml-import"))]
 mod tests {
     use super::*;
+    use crate::model::{Group, Schema};
 
     /// A schema with these database schemas, and as many notes with ids of their own.
     fn schema(names: &[(&str, &str)]) -> SchemaSection {
@@ -370,7 +288,7 @@ mod tests {
     }
 
     #[test]
-    fn a_change_between_two_schemas_makes_one_into_the_other_and_back() {
+    fn a_change_between_two_schemas_makes_one_into_the_other() {
         let schemas = [
             schema(&[]),
             schema(&[("1", "a"), ("2", "b"), ("3", "c")]),
@@ -383,11 +301,7 @@ mod tests {
                 let change = SchemaChange::between(before, after);
                 assert_eq!(change.is_empty(), before == after);
                 let mut changed = before.clone();
-                let taken_back = change.apply(&mut changed);
-                assert_eq!(&changed, after);
-                let again = taken_back.apply(&mut changed);
-                assert_eq!(&changed, before);
-                again.apply(&mut changed);
+                change.apply(&mut changed);
                 assert_eq!(&changed, after);
             }
         }

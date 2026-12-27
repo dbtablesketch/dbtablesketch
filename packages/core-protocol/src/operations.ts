@@ -68,6 +68,7 @@ export const operationTypes = [
   "objects.delete",
   "objects.recolor",
   "objects.paste",
+  "changes.revert",
 ] as const;
 
 // Compile-time proof that the list and the map name the same operations.

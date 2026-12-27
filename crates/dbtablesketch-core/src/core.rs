@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 #[cfg(feature = "dbml-import")]
 use crate::code_mode::CodeReader;
 use crate::code_mode::{CODE_REQUESTS, CodeReadingAnswer, OutsideCodeReading, finish_code_reading};
-use crate::editing::EDITING_REQUESTS;
+use crate::editing::{EDITING_REQUESTS, apply_other_batch};
 use crate::export::{EXPORT_REQUESTS, WrittenExport};
 use crate::ids::new_uuid_v7;
 use crate::import::IMPORT_REQUESTS;
@@ -154,6 +154,28 @@ impl Core {
             Err(failure) => failure_message(request_id, &failure),
         });
         outgoing
+    }
+
+    /// Runs somebody else's batch on the open document and returns the messages it caused. It is no
+    /// step of this core's history, but a step that meets what it changed can tell whose it was.
+    /// `created_ids` are the ids the batch made when it ran first.
+    pub fn apply_batch_of(
+        &mut self,
+        user_id: &str,
+        operations: &[Value],
+        created_ids: &[String],
+        environment: &mut dyn CoreEnvironment,
+    ) -> Result<Vec<Value>, CoreFailure> {
+        self.state.follow_with_written_text();
+        self.state.announce_due_issues();
+        apply_other_batch(
+            &mut self.state,
+            environment,
+            user_id,
+            operations,
+            created_ids,
+        )?;
+        Ok(self.state.take_events())
     }
 
     /// Whether a running job has work for a slice, so the caller should call

@@ -31,6 +31,8 @@ mod following_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod import_tests;
 #[cfg(all(test, feature = "dbml-import"))]
+mod own_steps_tests;
+#[cfg(all(test, feature = "dbml-import"))]
 mod relationship_choice_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod syntax_comment_tests;

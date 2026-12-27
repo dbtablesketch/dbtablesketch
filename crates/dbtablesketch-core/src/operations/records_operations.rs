@@ -79,11 +79,9 @@ impl Operation for RecordsSet {
             require_records_fit_table(table, records)?;
         }
         let table_id = table.id.clone();
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.tables[table_position].records,
-            records,
-        );
+        context
+            .recorder
+            .replace_records(context.document, table_position, records);
         context.change.touch([table_id.as_str()]);
         context.change.mark_schema_changed();
         Ok(())
@@ -160,15 +158,11 @@ impl Operation for RecordsUpdateCells {
                     "records.update_cells: every cell needs a row, a column_id and a value",
                 )
             })?;
-            context.recorder.replace(
+            context.recorder.replace_cell(
                 context.document,
-                move |document| {
-                    &mut document.schema.tables[table_position]
-                        .records
-                        .as_mut()
-                        .expect("the table's records stay while its cells change")
-                        .rows[row_position][column_position]
-                },
+                table_position,
+                row_position,
+                column_position,
                 value,
             );
         }

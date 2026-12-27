@@ -574,8 +574,7 @@ CREATE TABLE visits (
 
 #[test]
 fn the_typed_paste_of_import_apply_makes_the_same_diagram_as_its_recorded_operation() {
-    // `import.apply` pastes the parsed objects typed; a redo replays the recorded operation, which
-    // reads them from its clipboard text. Both must give the same diagram, ids included.
+    // A redo makes the changes of the paste again: the same diagram, ids included.
     let mut session = ImportSession::new("postgresql");
     let own_file = session.file_bytes();
     let sql = crate::protocol::Bytes(EVERY_PART_SQL.as_bytes().to_vec()).into_json();

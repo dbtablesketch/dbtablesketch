@@ -312,7 +312,7 @@ pub struct ApplyResult {
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
 pub struct PatchApplyPayload {
-    /// The operations, in order; `document.replace` and `objects.paste` are refused.
+    /// The operations, in order; `document.replace`, `objects.paste` and `changes.revert` are refused.
     pub ops: Vec<OperationPayload>,
     /// The undo step's name.
     pub label: String,
@@ -330,6 +330,22 @@ pub struct UndoResult {
     /// The document revision after the undo.
     #[cfg_attr(feature = "typescript", ts(type = "number"))]
     pub revision: u64,
+    /// The relationships that did not come back, since somebody else deleted a table or a column of
+    /// theirs (RT-05.4); left out when all did.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub not_restored: Option<Vec<NotRestoredRelationship>>,
+}
+
+/// A relationship that an undo or a redo did not bring back.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct NotRestoredRelationship {
+    /// The id it had.
+    pub id: Id,
+    /// Its name, when it had one.
+    pub name: Option<String>,
 }
 
 /// `redo`'s answer.
@@ -340,6 +356,10 @@ pub struct RedoResult {
     /// The document revision after the redo.
     #[cfg_attr(feature = "typescript", ts(type = "number"))]
     pub revision: u64,
+    /// As in `undo`'s answer.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub not_restored: Option<Vec<NotRestoredRelationship>>,
 }
 
 // Viewing.

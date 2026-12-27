@@ -10,6 +10,7 @@ use super::{Operation, OperationContext};
 use crate::document_lookup::{
     require_enum, require_schema, require_schema_reference, require_unused_ids,
 };
+use crate::editing::ListOwner;
 use crate::field_checks::{
     ENUM_FIELD_CHECKS, SCHEMA_FIELD_CHECKS, check_fields, is_non_empty_text, with_field_changes,
     with_fields,
@@ -126,12 +127,9 @@ impl Operation for SchemaAdd {
             comment,
         };
         let end = context.document.schema.schemas.len();
-        context.recorder.insert_at(
-            context.document,
-            |document| &mut document.schema.schemas,
-            end,
-            namespace,
-        );
+        context
+            .recorder
+            .insert_at(context.document, ListOwner::Diagram, end, namespace);
         context.change.touch([id.as_str()]);
         context.change.mark_schema_changed();
         Ok(())
@@ -183,9 +181,10 @@ impl Operation for SchemaUpdate {
             })
             .collect();
         let new_schema_name = updated.name.clone();
-        context.recorder.replace(
+        context.recorder.replace_at(
             context.document,
-            move |document| &mut document.schema.schemas[schema_position],
+            ListOwner::Diagram,
+            schema_position,
             updated,
         );
         for (enum_id, before) in enums_before {
@@ -249,12 +248,9 @@ impl Operation for EnumAdd {
         let named_enum = with_fields(&defaults, fields, "enum.add")?;
         require_schema_reference(context.document, named_enum.schema_id.as_deref())?;
         let end = context.document.schema.enums.len();
-        context.recorder.insert_at(
-            context.document,
-            |document| &mut document.schema.enums,
-            end,
-            named_enum,
-        );
+        context
+            .recorder
+            .insert_at(context.document, ListOwner::Diagram, end, named_enum);
         context.change.touch([id.as_str()]);
         context.change.mark_schema_changed();
         Ok(())
@@ -299,11 +295,9 @@ impl Operation for EnumUpdate {
             })
             .map(|table| table.id.clone())
             .collect();
-        context.recorder.replace(
-            context.document,
-            move |document| &mut document.schema.enums[enum_position],
-            updated,
-        );
+        context
+            .recorder
+            .replace_at(context.document, ListOwner::Diagram, enum_position, updated);
         context.change.touch([enum_id.as_str()]);
         context
             .change

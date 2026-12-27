@@ -5,6 +5,7 @@ use serde_json::{Map, Value};
 
 use super::{Operation, OperationContext};
 use crate::dialect_conversion::change_dialect;
+use crate::editing::DiagramValue;
 use crate::field_checks::{
     DIAGRAM_FIELD_CHECKS, SETTINGS_FIELD_CHECKS, check_fields, with_field_changes,
 };
@@ -34,13 +35,11 @@ impl Operation for DiagramUpdate {
             if key == "name" {
                 context
                     .recorder
-                    .replace(context.document, |document| &mut document.name, text);
+                    .replace_value(context.document, DiagramValue::Name(text));
             } else {
-                context.recorder.replace(
-                    context.document,
-                    |document| &mut document.description,
-                    text,
-                );
+                context
+                    .recorder
+                    .replace_value(context.document, DiagramValue::Description(text));
             }
         }
         let diagram_id = context.document.id.clone();
@@ -70,7 +69,7 @@ impl Operation for SettingsUpdate {
         )?;
         context
             .recorder
-            .replace(context.document, |document| &mut document.settings, updated);
+            .replace_value(context.document, DiagramValue::Settings(Box::new(updated)));
         let diagram_id = context.document.id.clone();
         context.change.touch([diagram_id.as_str()]);
         Ok(())

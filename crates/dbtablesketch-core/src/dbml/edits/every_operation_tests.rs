@@ -327,6 +327,10 @@ impl Operations {
                 let json = clipboard_json_text(diagram.dialect, &schema, &copied.layout);
                 json!({ "json": json, "position": { "x": 0, "y": 0 } })
             }
+            "changes.revert" => json!({ "mode": "fields", "changes": [{
+                "kind": "table", "id": table?.id, "field": "comment",
+                "before": text, "after": table?.comment,
+            }] }),
             other => panic!("the operation {other} is not made here"),
         };
         let mut operation = fields.as_object()?.clone();

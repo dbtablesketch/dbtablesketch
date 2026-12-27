@@ -10,11 +10,11 @@ use super::primary_key::{PrimaryKeyException, require_no_other_primary_key};
 use super::{Operation, OperationContext};
 use crate::defaults::build_column;
 use crate::document_lookup::{
-    require_column, require_enum_reference, require_table, require_unused_ids,
+    ObjectKind, require_column, require_enum_reference, require_table, require_unused_ids,
 };
+use crate::editing::ListOwner;
 use crate::field_checks::{COLUMN_FIELD_CHECKS, is_whole_number, with_field_changes};
 use crate::identity_columns::{settle_new_identity, settle_updated_identity};
-use crate::model::{Column, Diagram};
 use crate::protocol::{CoreFailure, ErrorCode};
 
 /// A position in a list from an operation's `index`: a whole number up to `largest`.
@@ -39,11 +39,6 @@ pub fn require_list_position(
             ))
         }
     }
-}
-
-/// The columns of the table at `table_position`, for the recorder.
-fn columns_of(table_position: usize) -> impl Fn(&mut Diagram) -> &mut Vec<Column> {
-    move |document| &mut document.schema.tables[table_position].columns
 }
 
 /// `column.add { table_id, index?, column }`.
@@ -82,7 +77,7 @@ impl Operation for ColumnAdd {
         let touched = [column.id.clone(), table.id.clone()];
         context.recorder.insert_at(
             context.document,
-            columns_of(table_position),
+            ListOwner::Table(table_position),
             position,
             column,
         );
@@ -128,9 +123,10 @@ impl Operation for ColumnUpdate {
         let touched = [column.id.clone(), table.id.clone()];
         let previous_name = column.name.clone();
         let column_position = place.column_position;
-        context.recorder.replace(
+        context.recorder.replace_at(
             context.document,
-            move |document| &mut columns_of(place.table_position)(document)[column_position],
+            ListOwner::Table(place.table_position),
+            column_position,
             updated,
         );
         context.change.touch(touched.iter().map(String::as_str));
@@ -181,19 +177,12 @@ impl Operation for ColumnMove {
         let largest = table.columns.len() - 1;
         let target = require_list_position(operation.get("index"), largest, "column.move")?;
         let touched = [place.column(document).id.clone(), table.id.clone()];
-        let column = context.document.schema.tables[place.table_position].columns
-            [place.column_position]
-            .clone();
-        context.recorder.remove_at(
+        context.recorder.move_to(
             context.document,
-            columns_of(place.table_position),
+            ObjectKind::Column,
+            ListOwner::Table(place.table_position),
             place.column_position,
-        );
-        context.recorder.insert_at(
-            context.document,
-            columns_of(place.table_position),
             target,
-            column,
         );
         context.change.touch(touched.iter().map(String::as_str));
         context.change.mark_schema_changed();

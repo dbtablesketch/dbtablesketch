@@ -389,8 +389,8 @@ fn import_apply_request(
         paste["links_to_diagram"] = json!(links);
     }
     operations.push(paste);
-    // The paste takes the parsed objects as they are, typed; the history keeps the operation's
-    // text, which gives the same paste on redo.
+    // The paste takes the parsed objects as they are, typed; the operation's text gives the same
+    // paste to whoever runs the operation.
     let prepared_paste = prepared_paste(parsed, &layout)?;
     let dbml_text = text_to_keep(document, parsed);
     let applied =

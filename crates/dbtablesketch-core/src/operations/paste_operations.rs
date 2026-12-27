@@ -20,6 +20,7 @@ use super::table_operations::{TakenNames, require_position};
 use super::{Operation, OperationContext};
 use crate::clipboard::{ClipboardPayload, invalid_payload_part, read_clipboard_payload};
 use crate::defaults::{build_table, name_key};
+use crate::editing::ListOwner;
 use crate::field_checks::{
     FieldCheck, GROUP_FIELD_CHECKS, NOTE_FIELD_CHECKS, check_fields, is_non_empty_text, with_fields,
 };
@@ -180,12 +181,9 @@ impl Paste<'_, '_, '_> {
             self.id_map.set(copied_id, &added.id);
             let added_id = added.id.clone();
             let end = self.document().schema.schemas.len();
-            self.context.recorder.insert_at(
-                self.context.document,
-                |document| &mut document.schema.schemas,
-                end,
-                added,
-            );
+            self.context
+                .recorder
+                .insert_at(self.context.document, ListOwner::Diagram, end, added);
             self.context.change.touch([added_id.as_str()]);
         }
         Ok(())
@@ -278,12 +276,9 @@ impl Paste<'_, '_, '_> {
                 .insert(copied_id.to_string(), (copied_name, name_here));
             let added_id = added.id.clone();
             let end = self.document().schema.enums.len();
-            self.context.recorder.insert_at(
-                self.context.document,
-                |document| &mut document.schema.enums,
-                end,
-                added,
-            );
+            self.context
+                .recorder
+                .insert_at(self.context.document, ListOwner::Diagram, end, added);
             self.context.change.touch([added_id.as_str()]);
         }
         Ok(())
@@ -312,21 +307,15 @@ impl Paste<'_, '_, '_> {
             self.id_map.set(copied_id, &group.id);
             let group_id = group.id.clone();
             let end = self.document().schema.groups.len();
-            self.context.recorder.insert_at(
-                self.context.document,
-                |document| &mut document.schema.groups,
-                end,
-                group,
-            );
+            self.context
+                .recorder
+                .insert_at(self.context.document, ListOwner::Diagram, end, group);
             if let Some(layout) = self.payload.layout.groups.get(copied_id) {
                 let mut layout = layout.clone();
                 (layout.x, layout.y) = self.shift.shifted(layout.x, layout.y);
-                self.context.recorder.set_entry(
-                    self.context.document,
-                    |document| &mut document.layout.groups,
-                    group_id.clone(),
-                    layout,
-                );
+                self.context
+                    .recorder
+                    .set_place(self.context.document, group_id.clone(), layout);
             }
             self.context.change.touch([group_id.as_str()]);
         }
@@ -426,12 +415,9 @@ impl Paste<'_, '_, '_> {
                 .chain(table.columns.iter().map(|column| column.id.clone()))
                 .collect();
             let end = self.document().schema.tables.len();
-            self.context.recorder.insert_at(
-                self.context.document,
-                |document| &mut document.schema.tables,
-                end,
-                table,
-            );
+            self.context
+                .recorder
+                .insert_at(self.context.document, ListOwner::Diagram, end, table);
             let mut layout = self
                 .payload
                 .layout
@@ -448,12 +434,9 @@ impl Paste<'_, '_, '_> {
             (layout.x, layout.y) = self.shift.shifted(layout.x, layout.y);
             // A pasted table is never locked (TB-14.1), whatever the copied one was.
             layout.locked = false;
-            self.context.recorder.set_entry(
-                self.context.document,
-                |document| &mut document.layout.tables,
-                table_id,
-                layout,
-            );
+            self.context
+                .recorder
+                .set_place(self.context.document, table_id, layout);
             self.context
                 .change
                 .touch(touched.iter().map(String::as_str));
@@ -484,7 +467,7 @@ impl Paste<'_, '_, '_> {
             let end = self.document().schema.relationships.len();
             self.context.recorder.insert_at(
                 self.context.document,
-                |document| &mut document.schema.relationships,
+                ListOwner::Diagram,
                 end,
                 relationship,
             );
@@ -500,9 +483,8 @@ impl Paste<'_, '_, '_> {
                         *y = self.shift.shifted(0.0, *y).1;
                     }
                 }
-                self.context.recorder.set_entry(
+                self.context.recorder.set_place(
                     self.context.document,
-                    |document| &mut document.layout.relationships,
                     relationship_id.clone(),
                     layout,
                 );
@@ -524,7 +506,7 @@ impl Paste<'_, '_, '_> {
             let end = self.document().schema.relationships.len();
             self.context.recorder.insert_at(
                 self.context.document,
-                |document| &mut document.schema.relationships,
+                ListOwner::Diagram,
                 end,
                 relationship,
             );
@@ -551,22 +533,16 @@ impl Paste<'_, '_, '_> {
             note.group_id = self.group_for(text_field(copied, "group_id"));
             let note_id = note.id.clone();
             let end = self.document().schema.notes.len();
-            self.context.recorder.insert_at(
-                self.context.document,
-                |document| &mut document.schema.notes,
-                end,
-                note,
-            );
+            self.context
+                .recorder
+                .insert_at(self.context.document, ListOwner::Diagram, end, note);
             let copied_id = text_field(copied, "id").unwrap_or_default();
             if let Some(layout) = self.payload.layout.notes.get(copied_id) {
                 let mut layout = layout.clone();
                 (layout.x, layout.y) = self.shift.shifted(layout.x, layout.y);
-                self.context.recorder.set_entry(
-                    self.context.document,
-                    |document| &mut document.layout.notes,
-                    note_id.clone(),
-                    layout,
-                );
+                self.context
+                    .recorder
+                    .set_place(self.context.document, note_id.clone(), layout);
             }
             self.context.change.touch([note_id.as_str()]);
         }

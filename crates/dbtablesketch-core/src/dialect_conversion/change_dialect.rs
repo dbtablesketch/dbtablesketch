@@ -20,13 +20,15 @@ use super::conversions::{
 };
 use super::values_check::values_check_expression;
 use crate::column_type_text::{column_type_text, type_parameter_text};
+use crate::document_lookup::ObjectKind;
+use crate::editing::{DiagramValue, ListOwner};
 use crate::file_format::javascript_number_text;
 use crate::identity_columns::{
     DEFAULT_IDENTITY, can_be_identity, has_identity_columns, set_identity,
 };
 use crate::model::{
-    Check, Column, ColumnDefault, ColumnType, Diagram, Dialect, Enum, EnumValue, Id, Identity,
-    IndexKind, IndexPart, Table, TypeParameter,
+    Check, Column, ColumnDefault, ColumnType, Dialect, Enum, EnumValue, Id, Identity, IndexKind,
+    IndexPart, Table, TypeParameter,
 };
 use crate::operations::{DefaultWithoutEnum, EnumTypeName, OperationContext, default_without_enum};
 use crate::protocol::{CoreFailure, ErrorCode};
@@ -369,12 +371,9 @@ impl DialectChange {
         self.enum_names
             .insert(enum_id.clone(), named_enum.name.clone());
         let end = context.document.schema.enums.len();
-        context.recorder.insert_at(
-            context.document,
-            |document| &mut document.schema.enums,
-            end,
-            named_enum,
-        );
+        context
+            .recorder
+            .insert_at(context.document, ListOwner::Diagram, end, named_enum);
         context.change.touch([enum_id.as_str()]);
         ColumnType::NamedEnum {
             enum_id,
@@ -541,11 +540,13 @@ impl DialectChange {
         }
         let touched = [column.id.clone(), table.id.clone()];
         let table_name = table.name.clone();
-        let column_of = column_at(table_position, column_position);
         if new_column != column {
-            context
-                .recorder
-                .replace(context.document, column_of, new_column);
+            context.recorder.replace_at(
+                context.document,
+                ListOwner::Table(table_position),
+                column_position,
+                new_column,
+            );
             context.change.touch(touched.iter().map(String::as_str));
         }
         if let Some(as_checks) = self.conversion.values_become_checks
@@ -565,7 +566,10 @@ impl DialectChange {
             context.change.touch(touched.iter().map(String::as_str));
             context.recorder.insert_at(
                 context.document,
-                move |document| &mut column_of(document).checks,
+                ListOwner::Column {
+                    table_position,
+                    column_position,
+                },
                 column.checks.len(),
                 check,
             );
@@ -613,11 +617,11 @@ impl DialectChange {
             nearest_type
         };
         if converted != context.document.settings.default_column_type {
-            context.recorder.replace(
-                context.document,
-                |document| &mut document.settings.default_column_type,
-                converted,
-            );
+            let mut settings = context.document.settings.clone();
+            settings.default_column_type = converted;
+            context
+                .recorder
+                .replace_value(context.document, DiagramValue::Settings(Box::new(settings)));
         }
     }
 
@@ -630,20 +634,13 @@ impl DialectChange {
             let enum_id = context.document.schema.enums[position].id.clone();
             context.recorder.remove_at(
                 context.document,
-                |document| &mut document.schema.enums,
+                ObjectKind::Enum,
+                ListOwner::Diagram,
                 position,
             );
             context.change.touch([enum_id.as_str()]);
         }
     }
-}
-
-/// The column at these positions, for the recorder.
-fn column_at(
-    table_position: usize,
-    column_position: usize,
-) -> impl Fn(&mut Diagram) -> &mut Column + Copy {
-    move |document| &mut document.schema.tables[table_position].columns[column_position]
 }
 
 fn column_array_dims(column_type: &ColumnType) -> u32 {
@@ -700,7 +697,7 @@ pub fn change_dialect(
     dialect_change.remove_named_enums(context);
     context
         .recorder
-        .replace(context.document, |document| &mut document.dialect, dialect);
+        .replace_value(context.document, DiagramValue::Dialect(dialect));
     let diagram_id = context.document.id.clone();
     context.change.touch([diagram_id.as_str()]);
     // A table shows its schema in some dialects only (DB-09.7).
