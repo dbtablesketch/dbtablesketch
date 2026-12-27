@@ -18,6 +18,9 @@ The server knows which addresses are their account's, and nobody loses an accoun
 - `password_reset/requests.rs` counts mails in memory and looks accounts up after the answer.
 - The place for the notice after a reset is behind `use_reset` in `password_reset/service.rs`. The password also changes in the settings (AC-01.6), and the operator's `dbtablesketch reset-password` runs without the server, so it sends nothing.
 - The address changes in the settings (AC-01.5).
+- The adviser reads part 2's code while you work and sends what it finds into this tab.
+- The next free migration number is 0017. `discussions-server` starts soon beside this task and brings a migration too: look at `develop` and the open pull requests again before you push yours.
+- Begin with the check runs of `a1bc470a`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
