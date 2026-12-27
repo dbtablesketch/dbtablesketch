@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 Tokens on the server
+- [x] Part 1 Tokens on the server (2026-12-28; its tests have not run yet, CI on the commit was open)
 - [ ] Part 2 The frame and the window
 - [ ] Part 3 Share a private embed
 
@@ -81,12 +81,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-27, adviser): a token's use does not renew its session. Reason: a page left open in a dashboard would keep somebody signed in for ever.
 - D4 (2026-12-27, adviser): a private diagram has an embed of the canvas only; its docs embed goes on saying that it is not shared (DC-06.4, SH-05.1).
 - D5 (2026-12-27, adviser): everybody who can open a private diagram finds its embed in Share, not only who manages access. Reason: the snippet gives nobody a right, and row A1 is what a token needs.
+- D6 (2026-12-28, part 1): a token is 64 lowercase hex characters, made and hashed by the functions of the session and invitation tokens. Reason: it needs no second way of writing random bytes as text; `ShareId` is 16 bytes and stays as it is.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 3.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1, the server.
+  - `POST /api/diagrams/{diagram_id}/embed-tokens` (session cookie, no body): 201 `{ "token", "expires_at" }`, `Cache-Control: no-store`; 401 `unauthenticated`, 404 `not_found`.
+  - `GET /api/embedded-diagrams/{diagram_id}` with `Authorization: Bearer <token>`: `{ "revision", "updated_at", "document" }` as `GET /api/shared/{share_id}`, `ETag: W/"<revision>"`, 304 to `If-None-Match`, `Cache-Control: private, no-cache`. 401 `unauthenticated`: show "Sign in to see this diagram." again. 404 `not_found`: show "You do not have access to this diagram."
+  - `/embed/d/<id>` and `/connect-embed` needed no code: the headers and the redirect to `/login?next=` follow from the path. Tests hold both.
+- Checked here: `cargo fmt --check`, `cargo check` and `cargo clippy --all-targets -D warnings` pass. `bun run check` passes formatting, eslint and every type check but that of `apps/web`, which stops at four missing `./wasm-modules/...` files: they are generated and not built in this worktree.
+- Tests that have not run yet: all of `tests/embed_tokens.rs` (new), the unit tests in `embed_token.rs`, and the changed ones in `shared_page_headers.rs`, `share_id_log.rs`, `diagram_batches.rs`, `guards.rs` and those over `ROUTE_RULES` (`diagram_route_levels.rs`, `guests.rs`, `audit_events_of_diagrams.rs`). CI on part 1's commit is open.
+- CI on the commit part 1 started from (`85d7913f`, only documents) was still queued or running, with no failure so far.
+- Left: parts 2 and 3. No changelog line yet: nobody notices the server's half alone, part 3 writes it.
+- For part 2: first read the check runs of part 1's commit and fix what failed there, in a commit of its own. Build the WASM modules before `bun run check`.
+- Decisions: D1 to D6.
+- Files: `crates/dbtablesketch-server/src/features/embeds/`, `src/infrastructure/db/embed_token_sql.rs` with `sqlite/embed_tokens.rs` and `postgres/embed_tokens.rs`, `tests/embed_tokens.rs`, `tests/common/embed_requests.rs`, `tests/common/signed_in_routes.rs` (the list moved out of `guards.rs`), `docs/plans/06-data-model.md`.
 - Open questions: none.

@@ -19,6 +19,7 @@ use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+use common::signed_in_routes::SIGNED_IN_API_ROUTES;
 use common::{
     CountingPasswordHasher, FixedClock, INDEX_MARKER, TestDatabase, test_database,
     test_setup_token, valid_password,
@@ -38,77 +39,6 @@ const FOREIGN_ORIGIN: &str = "https://attacker.example.net";
 
 /// The `Sec-Fetch-Site` header's name.
 const SEC_FETCH_SITE: &str = "sec-fetch-site";
-
-/// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
-/// joins this list.
-const SIGNED_IN_API_ROUTES: [(&str, &str); 51] = [
-    ("GET", "/api/auth/session"),
-    ("POST", "/api/auth/sign-out-everywhere"),
-    ("GET", "/api/folders"),
-    ("POST", "/api/folders"),
-    ("PATCH", "/api/folders/some-folder"),
-    ("DELETE", "/api/folders/some-folder"),
-    ("PUT", "/api/diagrams/some-diagram/folder"),
-    ("GET", "/api/diagrams/some-diagram/place"),
-    ("PUT", "/api/diagrams/some-diagram/place"),
-    ("GET", "/api/diagrams/some-diagram/live"),
-    ("POST", "/api/diagrams/some-diagram/versions"),
-    ("GET", "/api/diagrams/some-diagram/versions"),
-    ("GET", "/api/diagrams/some-diagram/versions/some-version"),
-    ("DELETE", "/api/diagrams/some-diagram/versions/some-version"),
-    ("POST", "/api/teams"),
-    ("GET", "/api/teams"),
-    ("GET", "/api/teams/some-team"),
-    ("PATCH", "/api/teams/some-team"),
-    ("DELETE", "/api/teams/some-team"),
-    ("GET", "/api/teams/some-team/members"),
-    ("DELETE", "/api/teams/some-team/members/me"),
-    ("PATCH", "/api/teams/some-team/members/some-user"),
-    ("DELETE", "/api/teams/some-team/members/some-user"),
-    ("GET", "/api/teams/some-team/groups"),
-    ("POST", "/api/teams/some-team/groups"),
-    ("PATCH", "/api/teams/some-team/groups/some-group"),
-    ("DELETE", "/api/teams/some-team/groups/some-group"),
-    (
-        "PUT",
-        "/api/teams/some-team/groups/some-group/members/some-user",
-    ),
-    (
-        "DELETE",
-        "/api/teams/some-team/groups/some-group/members/some-user",
-    ),
-    ("GET", "/api/teams/some-team/folders"),
-    ("POST", "/api/teams/some-team/folders"),
-    ("PATCH", "/api/teams/some-team/folders/some-folder"),
-    ("DELETE", "/api/teams/some-team/folders/some-folder"),
-    ("GET", "/api/teams/some-team/invitations"),
-    ("POST", "/api/teams/some-team/invitations"),
-    ("DELETE", "/api/teams/some-team/invitations/some-invitation"),
-    ("GET", "/api/teams/some-team/audit"),
-    ("GET", "/api/teams/some-team/audit/people"),
-    ("GET", "/api/teams/some-team/audit/export"),
-    ("GET", "/api/instance/audit"),
-    ("GET", "/api/instance/audit/people"),
-    ("GET", "/api/instance/audit/export"),
-    ("POST", "/api/invitations/accept"),
-    ("GET", "/api/diagrams/some-diagram/access"),
-    ("DELETE", "/api/diagrams/some-diagram/access/me"),
-    ("PUT", "/api/diagrams/some-diagram/access/users/some-user"),
-    (
-        "DELETE",
-        "/api/diagrams/some-diagram/access/users/some-user",
-    ),
-    ("PUT", "/api/diagrams/some-diagram/access/groups/some-group"),
-    (
-        "DELETE",
-        "/api/diagrams/some-diagram/access/groups/some-group",
-    ),
-    ("POST", "/api/diagrams/some-diagram/invitations"),
-    (
-        "DELETE",
-        "/api/diagrams/some-diagram/invitations/some-invitation",
-    ),
-];
 
 /// A server over a fresh app database, with a fixed clock, the counting hasher, and the public URL
 /// and setup token the test gives it.

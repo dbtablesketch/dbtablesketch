@@ -7,6 +7,11 @@ use axum::response::{IntoResponse, Response};
 
 use crate::error::AppError;
 
+/// The entity tag of a revision. Weak, since the answer's bytes also depend on its compression.
+pub(crate) fn revision_entity_tag(revision: i64) -> String {
+    format!("W/\"{revision}\"")
+}
+
 /// 200 with the body and its entity tag, or 304 without a body when `If-None-Match` holds the tag.
 /// Browsers ask again before they reuse a copy.
 pub(crate) fn answer_unless_held<Body: IntoResponse>(

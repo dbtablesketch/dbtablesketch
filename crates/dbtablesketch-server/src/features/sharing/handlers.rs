@@ -18,7 +18,7 @@ use super::service::{SHARE_IMAGE_CONTENT_TYPE, SharingService};
 use crate::error::AppError;
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::diagrams::handlers::image_rejection_error;
-use crate::features::entity_tag::answer_unless_held;
+use crate::features::entity_tag::{answer_unless_held, revision_entity_tag};
 
 /// `PUT /api/diagrams/{diagram_id}/visibility` (SH-01.1): 200 with `visibility` and `share_id`;
 /// 400 `invalid_json`, 422 `invalid_visibility`, 404 `not_found`, 403 `forbidden`, 413
@@ -156,11 +156,6 @@ pub async fn read_shared_version(
     answer_unless_held(&headers, &entity_tag, || {
         Ok(Json(SharedVersionWithDocumentBody::from_shared(shared)?))
     })
-}
-
-/// The entity tag of a revision. Weak, since the answer's bytes also depend on its compression.
-fn revision_entity_tag(revision: i64) -> String {
-    format!("W/\"{revision}\"")
 }
 
 /// A body over the route's limit answers 413 `body_too_large`; any other that is not the object
