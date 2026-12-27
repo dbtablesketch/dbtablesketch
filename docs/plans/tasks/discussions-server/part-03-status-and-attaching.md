@@ -14,6 +14,10 @@ A thread can be settled, opened again and moved to what it is about, and two peo
 
 - A reply reopens a resolved thread since part 1.
 - The anchor is looked up in the document as last confirmed, before the transaction, by part 1's function.
+- No run has shown a Rust test of parts 1 and 2 yet, since each push took the place of the run before. Let `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit below finish before your first push, fix what failed first, and write the summary's times into Handoff.
+- The adviser reads part 2's code while you work and sends what it finds into this tab.
+- `live-code` (#1174) is merged soon: when `develop` moves, merge it in with your next push and look at the migration numbers again.
+- Begin with the check runs of `8901de14`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
