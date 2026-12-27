@@ -2,6 +2,7 @@
 //! sent by somebody who may, for the test
 //! that no event holds a secret (SV-12.3). No assertion message prints one.
 
+use axum::http::StatusCode;
 use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::access::route_rules::ROUTE_RULES;
 use dbtablesketch_server::features::instance::route_rules::INSTANCE_ROUTE_RULES;
@@ -72,7 +73,9 @@ async fn assert_log_tells_no_secret(
     names_events: bool,
     case: &str,
 ) {
-    assert!(answer.status.is_success(), "{case}: {}", answer.status);
+    // The live connection is no WebSocket here, which is asked after the level.
+    let is_done = answer.status.is_success() || answer.status == StatusCode::UPGRADE_REQUIRED;
+    assert!(is_done, "{case}: {}", answer.status);
     let events = &database.contents().await["audit_events"];
     assert!(!names_events || !events.is_empty(), "{case} wrote no event");
     let mut secrets = vec![

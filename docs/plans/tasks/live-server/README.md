@@ -148,7 +148,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
   After D39, 17 of 1,200 batches took more than 20 ms, from 22 to 447 ms, at other places in each run. That looks like the runner's disk, but the time of the commit was not measured apart. RT-01.9 is `live-editor`'s to close and has to say how it counts those.
 - Known flake: `a_chain_of_750_tables_is_laid_out_quickly` took 5.05 s against its 5 s on a loaded Ubuntu runner on `f1064cf0`; it takes 2.3 to 2.9 s otherwise, on `develop` and here.
-- For the adviser: every check passed on `91bd1467`, then `audit-log` (#1162) came to `develop` and is merged in. Opening a live connection writes no audit event (`WRITES_NO_EVENT`); its request is in `tests/common/diagram_requests.rs`. RT-01.7, RT-07.3 and RT-07.4 have their tests; RT-07.5 has only its server half.
+- For the adviser: every check passed on `91bd1467`, then `audit-log` (#1162) came to `develop` and is merged in. Opening a live connection writes no audit event (`WRITES_NO_EVENT`); its request is in `tests/common/diagram_requests.rs`, and `audit_secrets` takes its 426 as an answer too (the one test of 1,548 that the merge broke). RT-01.7, RT-07.3 and RT-07.4 have their tests; RT-07.5 has only its server half.
 - Decisions: D1 to D40.
 - Left: nothing in this plan.
 - Open questions: none.
