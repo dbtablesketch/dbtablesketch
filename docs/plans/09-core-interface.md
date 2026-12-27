@@ -1260,6 +1260,11 @@ without passing them to the worker.
   transaction, to everybody connected, the sender too
 - `joined` carries `discussion_count` as well. When a number is not the next
   one, the editor reads the summary and the open thread again
+- Mark all as read is `PUT .../discussions/read` with the `discussion_count`
+  of the list or the summary the person has seen: 204, and what was stored
+  after that count stays unread. A count above the diagram's marks what is
+  there, a lower one than before changes nothing, a negative one is a 422
+  `invalid_fields`
 - Nothing about discussions is a `batch`: it raises no `revision` and is not
   among the batches kept for 24 hours
 

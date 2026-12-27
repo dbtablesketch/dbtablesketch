@@ -7,9 +7,9 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 
 use super::dto::{
-    AddMessageRequest, AttachThreadRequest, DiscussionSummaryBody, MarkReadRequest, MessageBody,
-    StartThreadRequest, ThreadBody, ThreadListBody, ThreadPageBody, ThreadStateBody,
-    ThreadStatusRequest,
+    AddMessageRequest, AttachThreadRequest, DiscussionSummaryBody, MarkAllReadRequest,
+    MarkReadRequest, MessageBody, StartThreadRequest, ThreadBody, ThreadListBody, ThreadPageBody,
+    ThreadStateBody, ThreadStatusRequest,
 };
 use super::page::{ThreadListQuery, ThreadQuery};
 use super::repository::ThreadStatus;
@@ -143,15 +143,18 @@ pub async fn mark_thread_read(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// `PUT /api/diagrams/{diagram_id}/discussions/read` (DS-03.6, Mark all as read): 204; 404
-/// `not_found`.
+/// `PUT /api/diagrams/{diagram_id}/discussions/read` (DS-03.6, Mark all as read): 204, for
+/// everything up to the `discussion_count` that the reader got with the list or the summary, so what
+/// came in after it stays unread; 400 `invalid_json`, 404 `not_found`, 422 `invalid_fields`.
 pub async fn mark_all_read(
     State(discussion_service): State<DiscussionService>,
     current_user: CurrentUser,
     Path(diagram_id): Path<String>,
+    request: Result<Json<MarkAllReadRequest>, JsonRejection>,
 ) -> Result<StatusCode, AppError> {
+    let Json(request) = request.map_err(message_rejection_error)?;
     discussion_service
-        .mark_all_read(&current_user.user, &diagram_id)
+        .mark_all_read(&current_user.user, &diagram_id, request.discussion_count)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

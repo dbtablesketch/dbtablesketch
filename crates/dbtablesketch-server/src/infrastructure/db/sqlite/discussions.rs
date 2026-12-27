@@ -296,12 +296,14 @@ impl DiscussionRepository for SqliteDatabase {
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
+        seen_count: i64,
     ) -> Result<(), AppError> {
         let user_id = level_check.user_id;
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         sqlx::query(discussion_sql::MARK_ALL_READ)
             .bind(diagram_id)
             .bind(user_id)
+            .bind(seen_count)
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;

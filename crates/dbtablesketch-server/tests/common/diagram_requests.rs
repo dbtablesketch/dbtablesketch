@@ -94,9 +94,9 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             StatusCode::OK,
         )
         .with_query("?base_revision=1"),
-        ("DELETE", "" | "/versions/{version_id}")
-        | ("PUT" | "DELETE", "/favorite")
-        | ("PUT", "/discussions/read") => ExampleRequest::without_body(StatusCode::NO_CONTENT),
+        ("DELETE", "" | "/versions/{version_id}") | ("PUT" | "DELETE", "/favorite") => {
+            ExampleRequest::without_body(StatusCode::NO_CONTENT)
+        }
         ("PUT", "/folder") => ExampleRequest::with_body(
             "application/json",
             json!({ "folder_id": "drafts" }).to_string(),
@@ -131,6 +131,11 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             "application/json",
             message_body(&numbered_id(0xd3), "Not yet."),
             StatusCode::CREATED,
+        ),
+        ("PUT", "/discussions/read") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "discussion_count": 1 }).to_string(),
+            StatusCode::NO_CONTENT,
         ),
         ("PUT", "/discussions/{thread_id}/status") => ExampleRequest::with_body(
             "application/json",

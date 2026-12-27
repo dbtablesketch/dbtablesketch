@@ -1216,6 +1216,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         &self,
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
+        _seen_count: i64,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }

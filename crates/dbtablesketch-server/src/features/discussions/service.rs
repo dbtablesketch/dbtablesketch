@@ -327,10 +327,22 @@ impl DiscussionService {
             .await
     }
 
-    /// Marks everything in the diagram as read (DS-03.6), which needs view.
-    pub async fn mark_all_read(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
+    /// Marks everything in the diagram as read that the person has seen: what was stored up to the
+    /// `discussion_count` they read (DS-03.6). It needs view.
+    pub async fn mark_all_read(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        seen_count: i64,
+    ) -> Result<(), AppError> {
+        self.require_view(user, diagram_id).await?;
+        check_fields([(seen_count < 0).then_some(FieldError {
+            field: Cow::Borrowed("discussion_count"),
+            code: "count_invalid",
+            message: "Give the count the list or the summary answered.",
+        })])?;
         self.discussions
-            .mark_all_read(view_check(user), diagram_id)
+            .mark_all_read(view_check(user), diagram_id, seen_count)
             .await
     }
 

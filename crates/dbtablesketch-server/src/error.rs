@@ -9,8 +9,8 @@
 //!   per failing field with its own code (`name_required`, `name_too_long`, `email_invalid`,
 //!   `email_required`, `password_length`, `password_required`, `unknown_setting`,
 //!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, a message's
-//!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), those of the audit
-//!   log's filter in `features/audit/filter.rs`) and message.
+//!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
+//!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
 //!   answer for both (SV-04.3).
 //! - `account_suspended` (403): sign-in with the right password to a suspended account (SV-10.3).

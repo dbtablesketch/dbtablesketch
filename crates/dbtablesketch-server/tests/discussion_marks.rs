@@ -62,11 +62,18 @@ async fn unread_count(server: &SharingServer, session_token: &str) -> i64 {
         .expect("a number")
 }
 
-async fn mark_all_read(server: &SharingServer, session_token: &str) -> Answer {
+/// Marks everything as read that a reader with this count has seen.
+async fn mark_all_read(server: &SharingServer, session_token: &str, seen_count: &Value) -> Answer {
     let path = format!("{}/read", discussions_path(LIBRARY_ID));
+    let body = json!({ "discussion_count": seen_count }).to_string();
     server
-        .send(Method::PUT, &path, None, Some(session_token))
+        .send(Method::PUT, &path, Some(&body), Some(session_token))
         .await
+}
+
+/// The `discussion_count` that the list or the summary at this path answers.
+async fn seen_count(server: &SharingServer, session_token: &str, path: &str) -> Value {
+    read_discussions(server, session_token, path).await["discussion_count"].clone()
 }
 
 async fn discussion_count(server: &SharingServer) -> i64 {
@@ -233,7 +240,8 @@ async fn ds_03_6_mark_all_as_read_clears_the_marks_of_one_person() {
     assert_eq!(unread_count(&server, member_token).await, 2);
     assert_eq!(unread_count(&server, owner_token).await, 1);
 
-    let marked = mark_all_read(&server, member_token).await;
+    let seen = seen_count(&server, member_token, "/summary").await;
+    let marked = mark_all_read(&server, member_token, &seen).await;
     assert_eq!(marked.status, StatusCode::NO_CONTENT);
     assert_eq!(unread_count(&server, member_token).await, 0);
     assert_eq!(unread_count(&server, owner_token).await, 1, "not theirs");
@@ -241,6 +249,61 @@ async fn ds_03_6_mark_all_as_read_clears_the_marks_of_one_person() {
 
     answer_in(&server, owner_token, &thread_id, 4).await;
     assert_eq!(unread_count(&server, member_token).await, 1);
+}
+
+// AC: DS-03.6
+#[tokio::test]
+async fn ds_03_6_a_message_after_the_count_was_read_stays_unread() {
+    let server = start_with_member("mark-seen", AccessLevel::View).await;
+    let (owner_token, member_token) = (&server.owner_token, &server.member_token);
+    assert_eq!(unread_count(&server, member_token).await, 0);
+    let mut thread_number = 0;
+    for path in ["", "/summary"] {
+        thread_number += 0x10;
+        let seen_thread_id = owner_starts(&server, thread_number).await;
+        let seen = seen_count(&server, member_token, path).await;
+        // In a thread the person has seen and in a new one, before their request arrives.
+        answer_in(&server, owner_token, &seen_thread_id, thread_number + 2).await;
+        thread_number += 0x10;
+        owner_starts(&server, thread_number).await;
+        let marked = mark_all_read(&server, member_token, &seen).await;
+        assert_eq!(marked.status, StatusCode::NO_CONTENT);
+        assert_eq!(unread_count(&server, member_token).await, 2, "{path}");
+
+        // A count from the future marks only what is there.
+        let marked = mark_all_read(&server, member_token, &json!(i64::MAX)).await;
+        assert_eq!(marked.status, StatusCode::NO_CONTENT);
+        assert_eq!(unread_count(&server, member_token).await, 0, "{path}");
+        // An older one, from another tab for example, takes nothing back.
+        let marked = mark_all_read(&server, member_token, &seen).await;
+        assert_eq!(marked.status, StatusCode::NO_CONTENT);
+        assert_eq!(unread_count(&server, member_token).await, 0, "{path}");
+    }
+    answer_in(&server, owner_token, &numbered_id(0x10), 0xf0).await;
+    assert_eq!(unread_count(&server, member_token).await, 1);
+}
+
+// AC: DS-03.6
+#[tokio::test]
+async fn ds_03_6_mark_all_as_read_without_a_count_marks_nothing() {
+    let server = start_with_member("mark-no-count", AccessLevel::View).await;
+    let member_token = &server.member_token;
+    assert_eq!(unread_count(&server, member_token).await, 0);
+    owner_starts(&server, 1).await;
+    let contents_before = server.database.contents().await;
+    let negative = mark_all_read(&server, member_token, &json!(-1)).await;
+    assert_eq!(negative.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(negative.error_code(), "invalid_fields");
+    assert_eq!(
+        negative.json()["error"]["fields"]["discussion_count"]["code"],
+        "count_invalid"
+    );
+    for no_count in [Value::Null, json!("1"), json!(1.5)] {
+        let answer = mark_all_read(&server, member_token, &no_count).await;
+        assert_eq!(answer.status, StatusCode::BAD_REQUEST, "{no_count}");
+        assert_eq!(answer.error_code(), "invalid_json", "{no_count}");
+    }
+    assert!(server.database.contents().await == contents_before);
 }
 
 // AC: DS-03.7

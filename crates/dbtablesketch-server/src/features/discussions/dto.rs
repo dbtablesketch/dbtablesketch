@@ -44,6 +44,13 @@ pub struct MarkReadRequest {
     pub message_id: String,
 }
 
+/// `PUT .../discussions/read`'s body (DS-03.6).
+#[derive(Debug, Deserialize)]
+pub struct MarkAllReadRequest {
+    /// The `discussion_count` of the list or the summary the person has seen.
+    pub discussion_count: i64,
+}
+
 /// `PUT .../discussions/{thread_id}/status`'s body (DS-04.1).
 #[derive(Debug, Deserialize)]
 pub struct ThreadStatusRequest {

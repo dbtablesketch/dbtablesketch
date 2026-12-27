@@ -269,10 +269,12 @@ pub trait DiscussionRepository: Send + Sync {
         message_id: &str,
     ) -> Result<(), AppError>;
 
-    /// Marks everything in the diagram as read for the person of `level_check`.
+    /// Marks every message stored up to this count as read for the person of `level_check`, and none
+    /// after the diagram's own count. A mark that is further already stays.
     async fn mark_all_read(
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
+        seen_count: i64,
     ) -> Result<(), AppError>;
 }

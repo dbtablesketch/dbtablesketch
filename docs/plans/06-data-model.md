@@ -440,7 +440,7 @@ Discussions (Phase 3, D27):
 | `discussion_messages` | `id` (a UUIDv7 made by the browser), `thread_id`, `number` (its place in the thread, never used again), `author_user_id` (null when the account is deleted), `text` as typed (null for a deleted first message), `created_at`, `edited_at`, `stored_at_count` (the diagram's `discussion_count` it was stored at) | the thread |
 | `discussion_mentions` | `message_id`, `user_id` | the message, the user |
 | `discussion_reads` | `thread_id`, `user_id`, `last_read_number`; with the mails also `reply_mailed_at` (null once read again) | the thread, the user |
-| `diagram_discussion_reads` | `diagram_id`, `user_id`, `read_before`: the `discussion_count` when the person first opened the diagram, or at Mark all as read; every message stored up to it counts as read | the diagram, the user |
+| `diagram_discussion_reads` | `diagram_id`, `user_id`, `read_before`: the `discussion_count` when the person first opened the diagram, or the one they had read at Mark all as read, never one above the diagram's and never lowered; every message stored up to it counts as read | the diagram, the user |
 
 - A mention stands in the text as `@[<user id>]` and is shown with the
   account's name now. Deleting an account replaces the id in those texts, so

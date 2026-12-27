@@ -97,10 +97,13 @@ pub(super) const INSERT_FIRST_LOOK: &str = "INSERT INTO diagram_discussion_reads
      (diagram_id, user_id, read_before) SELECT id, $2, discussion_count FROM diagrams WHERE id = $1 \
      ON CONFLICT (diagram_id, user_id) DO NOTHING";
 
-/// Makes everything in the diagram `$1` count as read for the person `$2`. The count only goes up.
+/// Makes everything stored in the diagram `$1` up to the count `$3`, or to the diagram's own when that
+/// is smaller, count as read for the person `$2`, unless they have read further.
 pub(super) const MARK_ALL_READ: &str = "INSERT INTO diagram_discussion_reads \
-     (diagram_id, user_id, read_before) SELECT id, $2, discussion_count FROM diagrams WHERE id = $1 \
-     ON CONFLICT (diagram_id, user_id) DO UPDATE SET read_before = excluded.read_before";
+     (diagram_id, user_id, read_before) SELECT id, $2, \
+     CASE WHEN discussion_count < $3 THEN discussion_count ELSE $3 END FROM diagrams WHERE id = $1 \
+     ON CONFLICT (diagram_id, user_id) DO UPDATE SET read_before = excluded.read_before \
+     WHERE diagram_discussion_reads.read_before < excluded.read_before";
 
 /// Marks the thread `$1` as read up to the number `$3` for the person `$2`, unless they have read
 /// further.
