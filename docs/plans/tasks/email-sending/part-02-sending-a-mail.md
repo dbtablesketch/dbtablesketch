@@ -13,6 +13,8 @@ The server sends one mail safely, and an admin learns what is wrong with the set
 ## Known facts
 
 - `infrastructure/github_releases.rs` reads the system's CA roots; `tests/postgres_tls.rs` shows how this repository tests a TLS connection.
+- Another task runs beside this one since 2026-12-27: `people-and-guests` (`feat/people-and-guests`), in the browser for its first two parts, then in the server. Before a `cargo` command look whether another one runs (`pgrep -x cargo`) and wait for it; stop no process that is not yours. Keep changes in shared files small (`state.rs`, `routes.rs`, `tests/guards.rs`, `i18n/en.ts`, `performance-budgets.json`).
+- Begin with the check runs of the branch's newest commit (the handover after `f5a08bfe`; its push cancels the run of the one before).
 
 ## Code
 
