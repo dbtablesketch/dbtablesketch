@@ -16,6 +16,11 @@ Today's editor and a live one can never overwrite each other.
 - `PUT` with `base_revision` is `save` in `features/diagrams/service.rs`; it answers 409 with the stored revision.
 - `document.replace` is an operation of the core (`operations/document_operations.rs`), which Restore uses. An import is `import.apply` in the session: a batch of `objects.paste` with its text (`apply_import_as_one_step`).
 - Handoff of `own-undo`: the operation's text of an import is not read by a redo, and no test compares it with the typed paste. Whoever sends it to others needs one: that is this part.
+- Let the server tests on PostgreSQL and the `rust` job on Ubuntu of `b05b388d` run to their end before your first push: they are the first real run of the connection, the limits and the stopping. Fix what they find in commits of its own, before the Code section.
+- Measure a batch once more in CI with `examples/live_batch_speed.rs`, now that its size is added up, and `PUT` on an open and a not open diagram of 2,000 tables; take the step out again. RT-01.9's 20 ms still holds, and a `PUT` of a diagram that is not open costs what it did on `develop`.
+- `audit-log` (#1162) is in its last part and will probably be on `develop` before this task ends. It changes `DiagramRepository::delete`, `VersionRepository::delete`, `SharingRepository`, `AuditSource` arguments in both adapters, `INSTANCE_ROUTE_RULES`, `RuledRoute` (a field `audit_kinds`), `main.rs` and `state.rs`. When it is there, merge `develop` in: the connection's line in `ROUTE_RULES` says `WRITES_NO_EVENT`, and deleting a diagram or an account must still tell or close what is open.
+- This is the last part: the pull request's description, every check green, `gh pr ready`.
+- Begin with the check runs of `b05b388d`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
