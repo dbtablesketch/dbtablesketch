@@ -909,6 +909,9 @@ reader keeps the last good text and where its blocks stand, reads the lines that
 differ and gives what a reading of the whole text would. Anything another block
 could depend on (a table's name or alias, a linked column, a `ref`, any other
 block, a mistake) takes the whole text.
+On a live server a change of the diagram reads only the blocks it concerns too: those
+of the changed objects and those that name them. A changed enum, schema or dialect,
+a name that stands twice and records at the top still take the whole text.
 A worker replaced by a crash or an import's time limit costs one such message.
 
 ## Persistence

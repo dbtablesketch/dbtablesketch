@@ -106,9 +106,29 @@ fn check_edit(known: &mut WholeReading, text: &str, name: &str) -> bool {
         whole.schema.tables
     );
     assert_eq!(reread.diagnostics, whole.diagnostics, "{name}\n{text}");
+    assert_eq!(known.known_text, whole.known_text, "{name}\n{text}");
     known.schema = schema;
     known.diagnostics = reread.diagnostics;
     true
+}
+
+#[test]
+fn a_comment_that_comes_right_above_a_block_is_its_own_from_then_on() {
+    for (old, new) in [
+        ("\n\nTable customers", "\n\n// New 🛒\nTable customers"),
+        ("\n}\nTable empty", "\n}\n/* New */\nTable empty"),
+        ("Ref: orders", "// first\n// second\nRef: orders"),
+    ] {
+        let mut known = read_first(SHOP);
+        let text = SHOP.replacen(old, new, 1);
+        assert_ne!(text, SHOP, "{old:?}");
+        assert!(check_edit(&mut known, &text, "typed"), "{new:?}");
+        // A blank line cuts it off again, and its going brings it back.
+        let apart = text.replacen("Table empty", "\n// alone\n\nTable empty", 1);
+        assert!(check_edit(&mut known, &apart, "apart"), "{new:?}");
+        let beside = apart.replacen("// alone\n\n", "// alone\n", 1);
+        assert!(check_edit(&mut known, &beside, "beside"), "{new:?}");
+    }
 }
 
 // AC: CM-03.6

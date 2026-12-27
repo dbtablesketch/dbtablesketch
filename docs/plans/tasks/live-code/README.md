@@ -109,41 +109,37 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 4b is under way: the short way is written and lints clean (`dbml/edits/follow_blocks.rs`), its tests and its times come from CI. `.github/workflows/live-code-timing.yml` is there for the measurement only and goes again.
+- Done: parts 1 to 4b.
+  - Part 4b: a change on the canvas becomes edits of the text by reading only the blocks it concerns. `dbml/edits/follow_blocks.rs` (new) picks the blocks, edits them, reads them as a small text and checks that every other block stands where it did. Anything it is not sure of takes the whole reading, with nothing changed before.
+  - `dbml/edits/written_blocks.rs` (new): the edits of `dbml/edits/` get the blocks they go over, all of a text or a few, so both ways run the same code.
+  - `CodeReader::write` tries the short way first (`write_blocks_alone`), else `write_whole_text`. `live_code.rs` needed no change for it.
+  - In the core's tests each change that went the short way is made by the whole reading too (D25): answer, schema and what is kept have to be equal. `Sheet::follow` of `dbml/edits/tests.rs` compares both for the commands of CM-04.1 as well. The simulation counts how often the short way is taken, and fails under 20 in 250 runs.
+- Mended on the way:
+  - `dbml/reread.rs`: a comment typed right above a block belongs to it, but the block's place was kept without it, so deleting that table left the comment. The first CI run found it in 10 of the 1,000 runs. `reread_tests.rs` compares all that is kept now.
+  - `names.rs` and `references.rs`: a quoted enum type such as `"mood[]"` was written anew whenever any table got another name; now only when an enum or the table's own schema did.
+  - `diagram_moves.rs` of the server's tests, merged from `develop`, had no `code_changes` in its batch.
+  - `CHANGELOG.md`: the line under Fixed for part 4's fault of two schemas of one name.
+- Measured on CI's Ubuntu runner on `2cadd046`, 2,000 tables, 1.44 MB of text and a table that 50 more relationships name, 100 runs each, 20 for the whole text (`cargo run --release -p dbtablesketch-core --example live_code_speed`):
 
-- Done: parts 1 to 4.
-  - `live/code_simulation_tests.rs` (new): four tests of 250 runs, seeds 0 to 999, three people who type, draw beside open code or draw with it closed. It drives the `Simulation` of `simulation_tests.rs`, whose parts are `pub(super)` now. After each batch the server's text is read beside its diagram; at the end all copies, every screen and a copy without a reader are equal. A diagram without a text keeps none in the runs where nobody types (a fifth of them).
-  - A failing test names every seed that failed and prints what happened in the two shortest rows. `LIVE_RUN_SEED=<seed>` runs one alone.
-  - `simulated_network.rs`: the editors read in a worker beside the core (`start_reading`, `finish`), so a batch can come in while one reads; `type_in_places`, `take_unsent_code_away`, `Server::refuse_place`.
-  - RT-06.3's test of `typed_code_tests.rs` has three people.
-- Mended, each with a test of its own:
-  - `moved_code.rs`, `span_behind`: a later batch that deletes across an end of the text left alone cuts it (from the adviser's reading of part 2).
-  - `own_code.rs`, `send_code_again`: D21 (from the adviser's reading of part 3). The simulation fails when the same try is sent twice in one connection.
-  - `live_session.rs`, `take_in_run`: typed code that ran again with another result counts as unread, so the server's reading always takes its place. Before, a place that another's undone code had given could be missing in one copy (seed 40 of part 3's test).
-  - `live_code_session.rs`, `TextLayer::removed_text`: an own `document.replace` without a text, still waiting, lost the server's text in front of it; the next edits did not fit.
-  - `live_text.rs`, `note_turned_step`: undo and redo of code count only what others did as `since`. Before, sample data that came into a block stayed behind when a redo deleted the block.
-  - `code_reader.rs`, `write`: after a text with errors the next change starts from the diagram's schema, not from what that text seemed to say (two schemas of one name mixed their tables). Code mode in the browser has this too.
-  - `live_document.rs`, `run_checked`: a `document.replace` beside other operations is `unsupported` on the server also when only the document before it has a text, as in every editor (seed 951).
-  - `code_requests.rs`: code typed and taken away again counts as saved also while the server's text has errors. No test of its own.
-- CI on `9b3794a7`: all passed but the Rust jobs on Ubuntu and Windows, for seed 951 alone, and `server e2e`, which was still running when this was written. The Rust job on Ubuntu took 289 s for its tests, 219 s on `f6a74ad7`.
-- **Not run yet**: `a_document_beside_other_operations_is_refused_also_when_only_the_one_before_has_a_text`, and all 1,000 runs with the fix for seed 951. A server that refuses such a batch can change the row of other seeds.
-- Local checks: `cargo clippy` for the workspace and for the core without features, with `dbml-import` and with `live,dbml-import`; `cargo fmt --check`. `bun run check` was not run: no TypeScript changed.
-- Measured in part 2 on CI's Ubuntu runner, not again since: 2,000 tables, 1.44 MB of text, 100 runs each (`cargo run --release -p dbtablesketch-core --example live_code_speed`):
+  | Batch on the server | Median | Slowest |
+  |---|---|---|
+  | A column renamed | 8.5 ms | 12.9 ms |
+  | A table renamed | 8.6 ms | 13.2 ms |
+  | A table added | 14.9 ms | 21.5 ms |
+  | A table that 50 relationships name renamed | 12.4 ms | 14.6 ms |
+  | A column deleted | 9.2 ms | 12.2 ms |
+  | A relationship added | 14.6 ms | 20.0 ms |
+  | A note changed | 6.4 ms | 9.6 ms |
+  | A table moved (no text) | 5.4 ms | 10.4 ms |
+  | An enum renamed, the whole reading | 438 ms | 462 ms |
+  | A schema added, the whole reading | 340 ms | 361 ms |
+  | Typed name of a table (`run_typed`, limit 300 ms) | 181 ms | 231 ms |
 
-  | Step | Median | Slowest | Limit |
-  |---|---|---|---|
-  | Typed change inside one table (the reader alone) | 0.2 ms | 0.5 ms | 300 ms (RT-06.8) |
-  | Typed name of a table, in its block, `Ref` lines and group (`run_typed`) | 145 ms | 158 ms | 300 ms (RT-06.8) |
-  | The same on a copy without a reader | 2.0 ms | 2.5 ms | |
-  | Batch: a table moved | 4.3 ms | 7.1 ms | 20 ms (RT-01.9) |
-  | Batch: a column renamed, a table renamed, a table added | 359 to 371 ms | 407 ms | 20 ms: missed, part 4b |
-
-  An undo of typed code clones and compares the whole document on the server besides: not measured.
-- Checked by the adviser on Part 4 is checked from its Status, Handoff, commits and code; all 1,000 runs passed on `8dba3291`.
-- Left: parts 4b and 5.
-- For part 4b:
-  - The simulation is the proof: let `check_text` of `code_simulation_tests.rs` compare the edits of the short way with those of the whole reading, or run both.
-  - While a text has errors (two tables of one name) the reader starts from the diagram's schema, and an object is found by its name alone. The short way has to leave such texts to the whole reading.
+  The reader keeps 15.8 MB beside a document of 11.0 MB of JSON.
+- These still take the whole reading, about 0.35 to 0.45 s on that diagram: a change of an enum, a schema, the dialect, or the place of relationships in the code; the diagram's name or description when the text has a `Project`; more than 400 blocks to read (a table that more than about 400 others name, renamed or with a column renamed or deleted) or 1,000 tables named in them; two tables or two groups of one name; a relationship that links the same columns as another; and any text with records at the top, a mistake, or a notice that the diagram shows something else than the text (a link written twice, a table in two groups).
+- An undo of typed code clones and compares the whole document on the server besides: not measured.
+- Local checks: `cargo clippy` for the workspace and for the core without features, with `dbml-import` and with `live,dbml-import`; `cargo fmt --check`; Prettier and ESLint. The type check of `apps/web` stops here because the WebAssembly modules are not built in this worktree; no TypeScript changed.
+- Left: part 5.
 - For part 5:
   - `messages.rs` has to read `own_waiting`, `created_objects` and `reverts` beside `code_changes` (and no `created_ids` there); `EarlierCode` needs the stored `code_changes` and `batch_id` of each batch after the `base_revision`. The `batch` message and the stored batch need `is_code_written_again`.
   - A `reverts` that is no `changes.revert` fails with `invalid_op`; its length counts to the limit of a batch.
@@ -151,6 +147,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - The first code of a diagram needs one version of the writer everywhere. This half compares nothing: an editor of another version would place its code in another text, be refused or end unequal. Part 5 decides by the `app_version` of `join`, for example `reload_needed`.
   - The simulation never doubles a message of code within one connection, only after a lost one: each refusal has to be the answer to one try, so the server answers every message of code once.
 - For `live-editor`: the code view asks for the code again after `live.start` when the diagram has a text; `live.waiting` has `has_unsent_code` for the save status of RT-06.2, and `not_applied` has `is_code_kept` to tell refused code, which stays, from a refused undo.
-- Decisions: D21 and D22.
-- Files: in `crates/dbtablesketch-core/src/`: `live/code_simulation_tests.rs` (new), `live/simulated_network.rs`, `live/simulation_tests.rs`, `live/live_code_session.rs`, `live/live_session.rs`, `live/own_code.rs`, `live/moved_code.rs`, `live/live_document.rs`, the tests beside them, `code_mode/code_reader.rs`, `code_mode/code_requests.rs`, `code_mode/code_session/live_text.rs`; `docs/plans/09-core-interface.md`.
+- Decisions: D23 to D25.
+- Files: in `crates/dbtablesketch-core/src/`: `dbml/edits/follow_blocks.rs`, `follow_blocks_tests.rs` and `written_blocks.rs` (new), the other files of `dbml/edits/`, `dbml/reread.rs`, `dbml/syntax_tree.rs`, `code_mode/code_reader.rs`, `code_mode/schema_change.rs`, the tests in `live/`; `examples/live_code_speed.rs`.
 - Open questions: none.

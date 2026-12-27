@@ -178,12 +178,19 @@ impl KnownText {
             let table = reread_table(old_lines, &parsed, dialect, known, schema, new_id)?;
             changed_table = (table != *known).then_some((place, table));
         }
+        let new_end = new_ranges
+            .last()
+            .map_or(lines.after.start, |range| range.end);
+        let next_start = self.next_block_start(text, &lines, new_end)?;
         let diagnostics = self.diagnostics_after(&lines, old_lines, new_lines, found);
 
         let (old_end, new_end) = (lines.before.end, lines.after.end);
         for block in &mut self.blocks[lines.blocks.end..] {
             block.range =
                 block.range.start - old_end + new_end..block.range.end - old_end + new_end;
+        }
+        if let Some(next) = self.blocks.get_mut(lines.blocks.end) {
+            next.range.start = next_start;
         }
         for (block, range) in self.blocks[lines.blocks.clone()].iter_mut().zip(new_ranges) {
             block.range = range;
@@ -258,6 +265,26 @@ impl KnownText {
             after: start..new.len() - (old.len() - end),
             blocks,
         })
+    }
+
+    /// Where the block behind the edited lines starts in `text`, or the end of it: the comments right
+    /// above a block are its own, so one that was typed there, or came there when a blank line went,
+    /// is from now on. `read_to` is the end of the last block in the edited lines.
+    fn next_block_start(&self, text: &str, lines: &EditedLines, read_to: usize) -> Option<usize> {
+        let Some(next) = self.blocks.get(lines.blocks.end) else {
+            return Some(text.len());
+        };
+        let moved = |place: usize| place - lines.before.end + lines.after.end;
+        let above = &text[read_to..lines.after.end];
+        if !above.contains("//") && !above.contains("/*") {
+            return Some(moved(next.range.start));
+        }
+        let from = lines.after.start;
+        let parsed = parse(&text[from..moved(next.range.end)]);
+        let last = NodeView::new(&parsed.tree).children().last()?;
+        let range = bytes(last.text_range());
+        let is_next = last.kind() == next.kind && from + range.end == moved(next.range.end);
+        is_next.then_some(from + range.start)
     }
 
     /// What to tell about the text after the edit, in text order: `found` in the edited lines, and
