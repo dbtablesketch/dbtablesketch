@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 Folders on the server (2026-12-27; its tests have not run yet, CI on the push is open)
 - [x] Part 2 Moving on the server (2026-12-27; its tests have not run yet, CI on the push is open)
 - [x] Part 3 Folders on the dashboard (2026-12-27; its tests have not run yet, CI on the push is open)
-- [ ] Part 4 Moving on the page
+- [x] Part 4 Moving on the page (2026-12-28; the pull request is marked ready only after every check on its head commit has passed)
 
 ## Decisions
 
@@ -92,14 +92,16 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D15 (2026-12-27, part 4): the dialog of a move starts with the first place left, and Move works only once the server has said who loses access there. Reason: the number belongs to one place, and a person should never confirm without it.
 - D16 (2026-12-27, part 4): Diagram settings shows the diagram's place with Move to only to who may move it, read from the access list (`team_id`) and the person's teams when the dialog opens. When it cannot be read the settings work without it. A move from there is sent at once and is no part of Apply. Reason: the settings are an undo step of the document, and the place is not in it.
 - D17 (2026-12-27, part 4): when a diagram that moved leaves the cards shown, the focus goes to the card that took its place, else to the place switcher. Reason: without it a keyboard starts again at the top of the page.
+- D18 (2026-12-28, part 4): `totalGzipBytes` goes from 980,000 to 990,000. Reason: 981,960 measured on CI. Part 3 stood at 977,699, and part 4 adds 4,261 bytes for both menus, the dialog of a move, its requests and its preview; the dialog loads when it is first asked for, and the place in Diagram settings is not in the static build.
 
 ## Handoff
 
-- Done: parts 1 to 3, and the code of part 4: Move to folder and Move to in a card's menu, the place with Move to in Diagram settings, the dialog of a move, the preview of all but the settings, TM-01.8 with folders made through the API, and the changelog. The dialogs' pictures were looked at in both themes, at 1100 and at 360 wide.
+- Done: all four parts. Part 4: Move to folder and Move to in a card's menu, the place with Move to in Diagram settings, the dialog of a move, the preview of all but the settings, TM-01.8 with folders made through the API, and the changelog. The dialogs' pictures were looked at in both themes, at 1100 and at 360 wide. The place in Diagram settings is covered by its test on the server build; nobody has looked at a picture of it.
 - CI of part 3 (`c4235feb`): every test job passed, so nothing of parts 2 and 3 had to be mended.
-- Not run yet: `diagram-place-client.test.ts`, `move-targets.test.ts`, `move-diagram-state.svelte.test.ts`, the changed `folders-state.svelte.test.ts` and `team_diagrams.rs`, `tests/e2e/dashboard-move-preview.spec.ts`, `tests/e2e/static-without-places.spec.ts`, `tests/server/move-diagram.spec.ts` and `tests/server/playground-without-places.spec.ts`. The place in Diagram settings has not been looked at in a browser: the preview has no server to ask.
-- Watch: a submenu that opens by keyboard on a scrolled page needs `strategy="fixed"`, else the page jumps to the top; its height variable is `--bits-menu-content-available-height`.
-- Left: every check on the head commit, then the pull request's description and `gh pr ready`.
-- Decisions: D1 to D17.
+- CI of part 4's first push (`9c9686ab`): the Rust, PostgreSQL, unit and pixel tests passed. Three things were mended in the commit after it: the size of all JavaScript (D18), axe with two menus open, and axe on a button that was still fading in, which had passed on its second try.
+- Watch: a submenu that opens by keyboard on a scrolled page needs `strategy="fixed"`, else the page jumps to the top; its height variable is `--bits-menu-content-available-height`. File > Switch diagram has the other name in its class, so its height has no bound; it lists 10 diagrams, and was left as it is.
+- For the fold: DM-02.1 to DM-02.6, DM-06.4, DM-06.6, DM-06.7, TM-01.8 and TM-05.4 have their tests. DM-06.5 stays unticked until `discussions-panel`, which has to show that a move keeps the discussions (DS-06.7).
+- Left: the merge and the fold, by the adviser.
+- Decisions: D1 to D18.
 - Files: `apps/web/src/lib/features/diagrams/` (`move-diagram-dialog.svelte`, `move-diagram-state.svelte.ts`, `move-targets.ts`, `diagram-place-field.svelte`), `features/dashboard/card-moves.svelte.ts`, `server-api/diagram-place-client.ts`, `i18n/move-diagram-messages.ts`.
 - Open questions: none.

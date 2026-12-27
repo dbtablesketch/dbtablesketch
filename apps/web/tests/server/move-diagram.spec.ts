@@ -31,6 +31,13 @@ const moveDialog = (page: Page, diagramName: string) =>
 const outlook = (dialog: Locator) => dialog.locator("[data-move-outlook]");
 const moveButton = (dialog: Locator) => dialog.getByRole("button", { name: "Move", exact: true });
 
+/** Axe on the dialog once Move can be used: its color fades in, and half of it has too little contrast. */
+async function expectAccessibleDialog(page: Page, dialog: Locator, where: string): Promise<void> {
+  await expect(moveButton(dialog)).toBeEnabled();
+  await expect(moveButton(dialog)).toHaveCSS("opacity", "1");
+  await expectNoAxeViolationsInBothThemes(page, where);
+}
+
 async function openMoveToFolder(page: Page, diagramId: string): Promise<void> {
   await openCardMenu(page, diagramId);
   await moveToFolder(page).click();
@@ -67,7 +74,7 @@ test("DM-02.3 Move to folder lists the place's folders and No folder, and is no 
   await openMoveToFolder(page, ordersId);
   await expect(folderChoices(page)).toHaveText(["Archive", "Billing", "No folder"]);
   await expect(folderChoices(page).last()).toHaveAttribute("aria-checked", "true");
-  await expectNoAxeViolationsInBothThemes(page, "Move to folder");
+  await expectNoAxeViolationsInBothThemes(page, "Move to folder", true);
   await folderChoices(page).filter({ hasText: "Billing" }).click();
   await expect(page.getByText('Moved "Orders" to the folder Billing')).toBeVisible();
   await expect(page.locator("[data-folder-count]")).toHaveText(["No diagrams", "1 diagram"]);
@@ -162,7 +169,7 @@ test("DM-06.4 DM-06.5 Move to says who loses access before the diagram leaves th
   await expect(outlook(dialog)).toContainText(
     "The diagram is public: anyone with its link can still open it.",
   );
-  await expectNoAxeViolationsInBothThemes(page, "the dialog of a move");
+  await expectAccessibleDialog(page, dialog, "the dialog of a move");
   await page.setViewportSize({ width: 360, height: 700 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -266,7 +273,7 @@ test("DM-06.4 Move to in Diagram settings keeps the diagram open, and the way ba
   await settings.getByRole("button", { name: "Move to" }).click();
   const dialog = moveDialog(page, "Orders");
   await expect(outlook(dialog)).toContainText("Nobody loses access.");
-  await expectNoAxeViolationsInBothThemes(page, "the dialog of a move over Diagram settings");
+  await expectAccessibleDialog(page, dialog, "the dialog of a move over Diagram settings");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(settings.getByRole("button", { name: "Move to" })).toBeFocused();

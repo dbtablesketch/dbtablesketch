@@ -27,6 +27,8 @@ test("DM-06.5 the dialog says who loses access in each place, and fits a phone",
   await dialog.getByLabel("Move to").selectOption("Online shop");
   await expect(outlook).toContainText("4 people lose access.");
   await expect(outlook).toContainText("anyone with its link can still open it");
+  // Its color fades in once it can be used, and half of it has too little contrast.
+  await expect(dialog.getByRole("button", { name: "Move", exact: true })).toHaveCSS("opacity", "1");
   await expectNoAxeViolationsInBothThemes(page, "the dialog of a move");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
@@ -57,7 +59,7 @@ test("DM-02.3 many folders scroll inside Move to folder, by keyboard on a phone"
   expect(submenu?.y).toBeGreaterThanOrEqual(0);
   expect((submenu?.x ?? 0) + (submenu?.width ?? 0)).toBeLessThanOrEqual(360);
   expect((submenu?.y ?? 0) + (submenu?.height ?? 0)).toBeLessThanOrEqual(700);
-  await expectNoAxeViolationsInBothThemes(page, "Move to folder");
+  await expectNoAxeViolationsInBothThemes(page, "Move to folder", true);
   await choices.first().press("Enter");
   await expect(page.locator("[data-folder-count]").first()).toHaveText("3 diagrams");
 });
