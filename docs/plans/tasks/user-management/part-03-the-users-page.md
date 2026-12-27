@@ -16,6 +16,7 @@ An admin finds an account among hundreds and changes it without a mistake.
 - `settings/+layout.svelte` has the navigation with the entries only an admin sees; `/settings/audit` is the newest page of this kind, with its start page, state class, preview states and tests.
 - The dashboard draws only the cards in view (`features/dashboard/`, tested in `dashboard-many-diagrams.spec.ts`): the pattern for fewer than 60 rows in the DOM.
 - The server tests are in `apps/web/tests/server/`, with steps in `account-steps.ts` and `team-steps.ts`.
+- From part 1: `/settings/account` hides Delete account from every admin, by AC-02.5's old rule. Show it to an admin while the server allows it, and AC-02.5's sentence only to the last one (SV-10.4), with the test of AC-02.5 for both.
 
 ## Code
 

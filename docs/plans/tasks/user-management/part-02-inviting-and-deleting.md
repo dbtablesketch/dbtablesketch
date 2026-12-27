@@ -18,6 +18,9 @@ An admin lets people in while sign-up is closed, and can delete an account witho
 - `sign_up_with_invitation` makes the account and leaves the invitation, which the person then accepts signed in. `ensure_invited_sign_up_allowed` asks sign-up and `invitations_create_accounts`.
 - `judge_account_deletion` (`features/teams/account_deletion.rs`) decides about each team, and `delete_account_with_teams` of both adapters does it in one transaction; in PostgreSQL it locks the teams in the order of their ids and starts again when they changed meanwhile.
 - `AppError::LastOwnerOfTeams` answers 409 `last_owner` with the teams' names.
+- Let the server tests on PostgreSQL and the `rust` job on Ubuntu of `3beade6d` run to their end before your first push, and write in the meantime.
+- `live-server` part 7 runs `cargo` in its own worktree at the same time: look with `pgrep -x cargo` first.
+- Begin with the check runs of `3beade6d`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
