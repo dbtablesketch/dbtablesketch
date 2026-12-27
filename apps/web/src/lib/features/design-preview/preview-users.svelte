@@ -50,9 +50,10 @@
         await deletionState.deleteUser();
       }
     }
-    if (openedView === "invite" || openedView === "invitation-link") {
+    const hasLink = ["invitation-link", "email-queued", "email-not-sent"].includes(openedView);
+    if (hasLink || openedView === "invite" || openedView === "email-invite") {
       invitationsState.openDialog();
-      if (openedView === "invitation-link") {
+      if (hasLink) {
         await invitationsState.invite("fred@example.com");
       }
     }

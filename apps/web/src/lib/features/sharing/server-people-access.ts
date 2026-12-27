@@ -18,6 +18,9 @@ export function createServerPeopleAccessPorts(diagramId: string): PeopleAccessPo
     setLevel: (grantee, level) => accessClient.setLevel(diagramId, grantee, level),
     removeAccess: (grantee) => accessClient.removeAccess(diagramId, grantee),
     invite: (email, level) => accessClient.invite(diagramId, email, level),
+    readIsEmailOn: () => authClient.readIsEmailOn(),
+    sendInvitationAgain: (invitationId) =>
+      accessClient.sendInvitationAgain(diagramId, invitationId),
     revokeInvitation: (invitationId) => accessClient.revokeInvitation(diagramId, invitationId),
   };
 }

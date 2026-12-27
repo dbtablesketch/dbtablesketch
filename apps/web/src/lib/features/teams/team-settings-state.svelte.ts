@@ -13,6 +13,7 @@ import type {
 } from "#lib/server-api/teams-client.ts";
 
 import { isRefusal, isSignedOut, problemMessageOf } from "./request-problem.ts";
+import type { SendAgainResult } from "./send-again.ts";
 
 export type OpenedTeam = {
   team: Team;
@@ -49,7 +50,10 @@ export type TeamSettingsPorts = {
   changeRole(userId: string, role: TeamRole): Promise<TeamMember>;
   removeMember(userId: string): Promise<void>;
   leaveTeam(): Promise<void>;
+  /** False when it cannot be read. */
+  readIsEmailOn(): Promise<boolean>;
   invite(email: string, role: InvitedRole): Promise<MadeInvitation>;
+  sendInvitationAgain(invitationId: string): Promise<MadeInvitation>;
   revokeInvitation(invitationId: string): Promise<void>;
   countDiagrams(): Promise<number>;
   deleteTeam(confirmation: string): Promise<void>;
@@ -79,6 +83,8 @@ export class TeamSettingsState {
   dialog = $state.raw<TeamDialog | null>(null);
   isDialogOpen = $state(false);
   isBusy = $state(false);
+  /** Whether invitations go out by mail; nothing on the page speaks of email otherwise (TM-09.2). */
+  isEmailOn = $state(false);
   /** What the last action did. */
   notice = $state("");
   /** Why the last action failed: in the open dialog, or on the page without one. */
@@ -110,9 +116,29 @@ export class TeamSettingsState {
   async load(): Promise<void> {
     this.view = { kind: "loading" };
     try {
-      this.view = { kind: "ready", ...(await this.#readTeam()) };
+      const [openedTeam, isEmailOn] = await Promise.all([
+        this.#readTeam(),
+        this.#ports.readIsEmailOn(),
+      ]);
+      this.isEmailOn = isEmailOn;
+      this.view = { kind: "ready", ...openedTeam };
     } catch (error) {
       this.#showUnreadable(error);
+    }
+  }
+
+  /**
+   * Reads the team again once the dialog with a link is gone, since the mail has often been sent by
+   * then. What an action changed meanwhile is newer and stays.
+   */
+  async readMailStatusAgain(): Promise<void> {
+    const shownView = this.view;
+    if (!this.isEmailOn || shownView.kind !== "ready" || this.isBusy) {
+      return;
+    }
+    const openedTeam = await this.#readTeam().catch(() => null);
+    if (openedTeam !== null && this.view === shownView && !this.isBusy) {
+      this.view = { kind: "ready", ...openedTeam };
     }
   }
 
@@ -225,6 +251,38 @@ export class TeamSettingsState {
       this.dialog = { kind: "invitation-link", invitation };
       await this.#readAgain();
     });
+  }
+
+  /** Sends a pending invitation again with a new link (TM-09.4), for a dialog of its own. */
+  async sendAgain(invitation: PendingInvitation): Promise<SendAgainResult> {
+    if (this.isBusy) {
+      return null;
+    }
+    this.isBusy = true;
+    this.#clearMessages();
+    let result: SendAgainResult;
+    try {
+      result = {
+        kind: "made",
+        invitation: await this.#ports.sendInvitationAgain(invitation.id),
+      };
+    } catch (error) {
+      if (isSignedOut(error)) {
+        this.#showUnreadable(error);
+        result = null;
+      } else {
+        result = {
+          kind: "refused",
+          problem: problemMessageOf(error, this.#texts.unexpectedAnswer),
+        };
+      }
+    }
+    if (result !== null) {
+      // Also after a refusal: the invitation may be gone, or the person's role lower.
+      await this.#readAgain();
+    }
+    this.isBusy = false;
+    return result;
   }
 
   async revoke(invitation: PendingInvitation): Promise<void> {

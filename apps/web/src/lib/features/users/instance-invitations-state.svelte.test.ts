@@ -1,8 +1,9 @@
 // The invitations to the instance on fake requests (SV-10.2).
 import { expect, test, vi } from "vitest";
 
+import type { PendingEmailStatus } from "#lib/server-api/invitation-email.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
-import type { PendingInvitation } from "#lib/server-api/teams-client.ts";
+import type { MadeInvitation, PendingInvitation } from "#lib/server-api/teams-client.ts";
 
 import {
   InstanceInvitationsState,
@@ -10,12 +11,24 @@ import {
 } from "./instance-invitations-state.svelte.ts";
 
 const expiresAt = "2027-01-03T09:30:00Z";
-const pendingFor = (email: string): PendingInvitation => ({
+const pendingFor = (
+  email: string,
+  emailStatus: PendingEmailStatus = "queued",
+): PendingInvitation => ({
   id: email,
   email,
   role: "member",
   inviterName: "Ada",
   expiresAt,
+  emailStatus,
+});
+
+const madeFor = (email: string, link: string): MadeInvitation => ({
+  email,
+  role: "member",
+  expiresAt,
+  link,
+  emailStatus: "queued",
 });
 
 const refusal = (code: string, status: number, fields = {}) =>
@@ -27,8 +40,10 @@ function stateWith(changes: Partial<InstanceInvitationsPorts> = {}) {
     listInvitations: vi.fn(async () => invitations),
     invite: vi.fn(async (email: string) => {
       invitations = [...invitations, pendingFor(email)];
-      return { email, role: "member" as const, expiresAt, link: "https://host/invite#token" };
+      return madeFor(email, "https://host/invite#token");
     }),
+    readIsEmailOn: vi.fn(async () => true),
+    sendInvitationAgain: vi.fn(async (invitationId: string) => madeFor(invitationId, "link")),
     revokeInvitation: vi.fn(async (invitationId: string) => {
       invitations = invitations.filter(({ id }) => id !== invitationId);
     }),
@@ -60,7 +75,7 @@ test("SV-10.2 the dialog stays open while its link is being made", async () => {
   const { state } = stateWith({
     invite: (email) =>
       new Promise((resolve) => {
-        answer = () => resolve({ email, role: "member", expiresAt, link: "link" });
+        answer = () => resolve(madeFor(email, "link"));
       }),
   });
   state.openDialog();
@@ -115,4 +130,43 @@ test("SV-10.1 who is no admin any more leaves the page from the invitations too"
   await state.invite("fred@example.com");
   expect(ports.onAdminLost).toHaveBeenCalledTimes(2);
   expect(state.inviteProblem).toBeNull();
+});
+
+test("TM-09.4 sending again answers the new link and reads the list again", async () => {
+  const newLink = madeFor("dora@example.com", "https://host/invite#new-token");
+  const sendInvitationAgain = vi.fn(async () => newLink);
+  const listInvitations = vi
+    .fn(async () => [pendingFor("dora@example.com", "sent")])
+    .mockResolvedValueOnce([pendingFor("dora@example.com")]);
+  const { state, ports } = stateWith({ sendInvitationAgain, listInvitations });
+  await state.load();
+  expect(state.isEmailOn).toBe(true);
+  expect(await state.sendAgain(pendingFor("dora@example.com"))).toEqual({
+    kind: "made",
+    invitation: newLink,
+  });
+  await vi.waitFor(() =>
+    expect(state.view).toEqual({
+      kind: "ready",
+      invitations: [pendingFor("dora@example.com", "sent")],
+    }),
+  );
+
+  sendInvitationAgain.mockRejectedValueOnce(refusal("invitation_not_found", 404));
+  expect(await state.sendAgain(pendingFor("dora@example.com"))).toEqual({
+    kind: "refused",
+    problem: "refused: invitation_not_found",
+  });
+  sendInvitationAgain.mockRejectedValueOnce(refusal("forbidden", 403));
+  expect(await state.sendAgain(pendingFor("dora@example.com"))).toBeNull();
+  expect(ports.onAdminLost).toHaveBeenCalledOnce();
+});
+
+test("TM-09.4 the list stays when its mails' status cannot be read again", async () => {
+  const listInvitations = vi.fn(async () => [pendingFor("dora@example.com")]);
+  const { state } = stateWith({ listInvitations });
+  await state.load();
+  listInvitations.mockRejectedValueOnce(refusal("internal", 500));
+  await state.readMailStatusAgain();
+  expect(shownEmails(state)).toEqual(["dora@example.com"]);
 });

@@ -27,12 +27,14 @@ const invitation: PendingInvitation = {
   role: "member",
   inviterName: "ada",
   expiresAt: "2027-01-03T10:00:00Z",
+  emailStatus: "queued",
 };
 const madeInvitation: MadeInvitation = {
   email: "eve@example.com",
   role: "member",
   expiresAt: "2027-01-03T10:00:00Z",
   link: "https://example.com/invite#token",
+  emailStatus: "queued",
 };
 
 const refusal = (code: string, status: number) =>
@@ -74,7 +76,9 @@ async function openedBy(
       stored.members = stored.members.filter((member) => member.userId !== userId);
     }),
     leaveTeam: vi.fn(async () => {}),
+    readIsEmailOn: vi.fn(async () => true),
     invite: vi.fn(async () => madeInvitation),
+    sendInvitationAgain: vi.fn(async () => madeInvitation),
     revokeInvitation: vi.fn(async () => {}),
     countDiagrams: vi.fn(async () => 12),
     deleteTeam: vi.fn(async () => {}),
@@ -245,4 +249,43 @@ test("TM-02.6 a session that ended leads to signing in", async () => {
   });
   await state.rename("Store");
   expect(ports.onSignedOut).toHaveBeenCalledOnce();
+});
+
+test("TM-09.4 sending again answers the new link, and a refusal reads the team again", async () => {
+  const sendInvitationAgain = vi.fn(async () => madeInvitation);
+  const { state, stored, ports } = await openedBy(cleo, { sendInvitationAgain });
+  expect(state.isEmailOn).toBe(true);
+  expect(await state.sendAgain(invitation)).toEqual({ kind: "made", invitation: madeInvitation });
+  expect(sendInvitationAgain).toHaveBeenCalledWith("invitation");
+
+  sendInvitationAgain.mockRejectedValueOnce(refusal("invitation_not_found", 404));
+  stored.invitations = [];
+  expect(await state.sendAgain(invitation)).toEqual({
+    kind: "refused",
+    problem: "refused: invitation_not_found",
+  });
+  expect(state.view).toMatchObject({ kind: "ready", invitations: [] });
+  expect([state.problem, state.isBusy]).toEqual([null, false]);
+
+  sendInvitationAgain.mockRejectedValueOnce(refusal("not_signed_in", 401));
+  expect(await state.sendAgain(invitation)).toBeNull();
+  expect(ports.onSignedOut).toHaveBeenCalledOnce();
+});
+
+test("TM-09.4 the status is read again, but not over a newer change and not with email off", async () => {
+  const sentInvitation: PendingInvitation = { ...invitation, emailStatus: "sent" };
+  const { state, stored } = await openedBy(cleo);
+  stored.invitations = [sentInvitation];
+  await state.readMailStatusAgain();
+  expect(state.view).toMatchObject({ invitations: [sentInvitation] });
+
+  const reading = state.readMailStatusAgain();
+  await state.revoke(sentInvitation);
+  await reading;
+  expect(state.view).toMatchObject({ invitations: [] });
+
+  const listInvitations = vi.fn(async () => [invitation]);
+  const withoutEmail = await openedBy(cleo, { listInvitations, readIsEmailOn: async () => false });
+  await withoutEmail.state.readMailStatusAgain();
+  expect(listInvitations).toHaveBeenCalledOnce();
 });

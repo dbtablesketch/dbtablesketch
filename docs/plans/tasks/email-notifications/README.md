@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 Mailed invitations (2026-12-28; its tests have run in no place yet, CI on its commit is open)
-- [ ] Part 2 Invitations on the page
+- [x] Part 2 Invitations on the page (2026-12-28; its tests have run in no place yet, CI on its commit is open)
 - [ ] Part 3 Confirmed addresses and security notices
 - [ ] Part 4 Notifications on the server
 - [ ] Part 5 The pages
@@ -89,19 +89,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-28, part 1): whoever sends an invitation again becomes its inviter, in the mail, in the list and for the limits; its id and what it gives stay. Reason: the mail names the person who really sent it, and the link then depends on the rights of somebody who has them now.
 - D7 (2026-12-28, part 1): sending again writes the same audit event as inviting (`invitation_created`, `diagram_invitation_created`, `account_invitation_created`), with the invitation's id. Reason: the log says "invited" already when the same email is invited twice, and three more kinds would tell its reader nothing more.
 - D8 (2026-12-28, part 1): the 3 mails a day of TM-09.5 count for one inviter and one address together, as the criterion says "one person's invitations". A request that is refused counts for neither limit.
+- D9 (2026-12-28, part 2): with email on, the row of an invitation has a menu with Send again and Revoke; with email off it keeps its Revoke button. Reason: a menu of one entry would only add a step, and nothing changes for a server without email.
+- D10 (2026-12-28, part 2): Send again asks first and says that the old link stops working, then shows the new one. Reason: the old link may be in somebody's hands already.
+- D11 (2026-12-28, part 2): with email on, the form says before it is sent that a mail goes out, and its button is Send invitation in place of Create link. Reason: nobody should send a mail without knowing.
 
 ## Handoff
 
-- Done: part 1. With email on, the three ways to invite send a mail and answer `email_status`; `send_email: false` and the limits make it `not_sent`. `cargo clippy --all-targets`, `cargo fmt --check`, the format check and lint pass locally.
-- Not run yet: every Rust test of this part, on both databases: `tests/invitation_mails.rs` (new), the unit tests in `mail_limits.rs` and `mail_text.rs`, and the changed `email_queue`, `invitations`, `diagram_invitations`, `instance_invitations`, `audit_events_of_*`, `audit_secrets`, `guards` and `*_route_*`. CI on the part's commit is open: part 2 reads its check runs first and fixes what failed. `bun run check` ended with 4 type errors in `apps/web/src/lib/core/`, all "Cannot find module" for the generated `wasm-modules/`, which this worktree has not built.
-- Checked by the adviser on Part 1 is checked from its Status, Handoff and commit; none of its tests had run when part 2 began.
-- Left: parts 2 to 5.
-- For part 2, the API:
-  - `POST` to `/api/teams/{id}/invitations`, `/api/diagrams/{id}/invitations` and `/api/instance/invitations` takes `send_email` (true when missing) and answers `email_status`, `queued` or `not_sent`.
-  - The three lists (a diagram's is `invitations` of `GET /access`) have `email_status`: `queued`, `sent`, `not_sent`, or null for an invitation made before this version.
-  - `POST <list>/{invitation_id}/send-again`, without a body, answers 200 with the fields of a made invitation, the new `link` included; 404 `invitation_not_found` when it is gone. It works with email off too and is then `not_sent`.
+- Done: parts 1 and 2. The three places that invite say whether a mail is on its way or the link has to be given by hand; their lists show Sent, Waiting or Not sent, and Send again gives a new link. With email off they are as before. Format, lint and types pass locally, but for the 4 known errors in `apps/web/src/lib/core/` about `wasm-modules/`, which this worktree has not built.
+- Not run yet: every test of part 2: `apps/web/tests/server/invitation-mails.spec.ts` (TM-09.1, TM-09.2, TM-09.4, SV-11.6), `apps/web/tests/e2e/invitation-mails-preview.spec.ts` (TM-09.1, TM-09.4), and the unit tests for TM-09.2 and TM-09.4 in the three states, the four clients and `invitation-link-text.test.ts`.
+- CI: nothing had failed on part 1's commit `65b541b4` when part 2 was pushed, but its Linux, Windows and PostgreSQL tests, `js` and every e2e job had not ended, and the push took that run's place. Part 3 reads the check runs of part 2's commit first and fixes what failed, of part 1 as well.
+- Looked at: the team's and the instance's list and the dialogs, light at 1100 and dark at 360, in the design preview. Not looked at: the guests in Manage access with email on, since the canvas preview stays without email; they use the same components, and the server test checks them with axe and at 360. CI keeps pictures of the other two for a day (`invitation-mails-*`).
+- Left: parts 3 to 5.
 - For part 3 and 4: `MailQueueService::enqueue_and_tell(mail, receiver)` tells a `MailOutcomeReceiver` once `Sent` or `NotSent`; `enqueue` is as before. A new kind of mail goes into `mail_text.rs` and `example_of_every_kind`; `readable_time` there says a time in UTC. The migration is 0016; the next free number is 0017.
-- Known and left so: a mail that waits for another try when its invitation is sent again or revoked is still sent, with a link that answers 404. D2's mails made at their turn (part 4) could drop it.
-- Decisions: D1 to D8.
-- Files: `features/email/mail_queue.rs`, `mail_text.rs`, `features/invitations/` (`invitation_mail.rs`, `mail_limits.rs` new), `infrastructure/db/invitation_sql.rs`, both `invitations.rs` adapters, `migrations/*/0016_invitation_emails.sql`, the three `route_rules.rs`, `state.rs`, `main.rs`.
+- For part 5: `AuthClient.readIsEmailOn()` says whether email is on, false when that cannot be read. The preview has `teams/owner-email` and `users/email`, `email-invite`, `email-queued`, `email-not-sent`. `turnEmailOn` in `invitation-mails.spec.ts` sets the fake mail server up; move it to a helper file when a second spec needs it.
+- Known and left so: a mail that waits for another try when its invitation is sent again or revoked is still sent, with a link that answers 404. D2's mails made at their turn (part 4) could drop it. A list does not follow a mail by itself: it is read again when the dialog with the link closes and when the page is loaded.
+- Decisions: D1 to D11.
+- Files: `features/teams/` (`invitation-actions.svelte`, `invitation-mail-status.svelte`, `send-again-dialog.svelte`, `invitation-link-text.ts`, `send-again.ts` new, used by the three places), `features/sharing/`, `features/users/`, `server-api/invitation-email.ts`, `i18n/invitation-mail-messages.ts`, the previews, `tests/e2e/invitation-mails-pages.ts`.
 - Open questions: none.

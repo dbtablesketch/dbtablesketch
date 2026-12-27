@@ -86,8 +86,6 @@ export const peopleMessages = {
     level: "What they can do",
     invitationDetails: (levelName: string, inviterName: string, date: string) =>
       `Invited: ${inSentence(levelName)}, by ${inviterName}, until ${date}`,
-    revoke: "Revoke",
-    revokeInvitation: (email: string) => `Revoke the invitation of ${email}`,
     revoked: (email: string) => `The invitation of ${email} no longer works.`,
     notRevoked: "The invitation was not revoked",
   },

@@ -22,7 +22,7 @@
     previewUserIds,
   } from "./preview-team.ts";
 
-  type ViewName = "list" | "no-teams" | "groups" | "groups-member" | TeamRole;
+  type ViewName = "list" | "no-teams" | "groups" | "groups-member" | "owner-email" | TeamRole;
 
   let { viewName }: { viewName: ViewName } = $props();
 
@@ -49,11 +49,11 @@
     return listState;
   }
 
-  function openTeam(viewerRole: TeamRole): TeamSettingsState {
+  function openTeam(viewerRole: TeamRole, isEmailOn = false): TeamSettingsState {
     const teamState = new TeamSettingsState(
       previewUserIds[viewerRole],
       {
-        ...previewTeamRequests(viewerRole),
+        ...previewTeamRequests(viewerRole, isEmailOn),
         onLeft: () => open("list"),
         onDeleted: () => open("list"),
         onSignedOut: () => {},
@@ -82,6 +82,8 @@
         return { groupsState: openGroups("owner"), teamHref: previewAddress("owner") };
       case "groups-member":
         return { groupsState: openGroups("member"), teamHref: previewAddress("member") };
+      case "owner-email":
+        return { teamState: openTeam("owner", true), groupsHref: previewAddress("groups") };
       default:
         return {
           teamState: openTeam(openedView),

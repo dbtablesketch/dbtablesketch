@@ -7,8 +7,10 @@
 
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import { describeInvitationLink } from "#lib/features/teams/invitation-link-text.ts";
   import InvitationLink from "#lib/features/teams/invitation-link.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { invitationMailMessages } from "#lib/i18n/invitation-mail-messages.ts";
   import { usersMessages as labels } from "#lib/i18n/users-messages.ts";
 
   import type { InstanceInvitationsState } from "./instance-invitations-state.svelte.ts";
@@ -55,6 +57,9 @@
     escapeKeydownBehavior={hasLink ? "ignore" : "close"}
     onCloseAutoFocus={(event) => {
       event.preventDefault();
+      if (hasLink) {
+        void invitationsState.readMailStatusAgain();
+      }
       email = "";
       invitationsState.forgetDialog();
       onClosed();
@@ -64,8 +69,10 @@
       <Dialog.Title>{hasLink ? teamLabels.linkTitle : labels.invite}</Dialog.Title>
       <Dialog.Description class="text-sm wrap-anywhere text-muted-foreground" aria-live="polite">
         {madeInvitation === null
-          ? labels.inviteDescription
-          : teamLabels.linkDescription(madeInvitation.email)}
+          ? invitationsState.isEmailOn
+            ? invitationMailMessages.inviteToInstanceDescription
+            : labels.inviteDescription
+          : describeInvitationLink(madeInvitation, invitationsState.isEmailOn)}
       </Dialog.Description>
     </Dialog.Header>
     {#if madeInvitation !== null}
@@ -93,7 +100,10 @@
           <Button
             type="submit"
             disabled={invitationsState.isInviting}
-            aria-busy={invitationsState.isInviting}>{teamLabels.makeLink}</Button
+            aria-busy={invitationsState.isInviting}
+            >{invitationsState.isEmailOn
+              ? invitationMailMessages.sendInvitation
+              : teamLabels.makeLink}</Button
           >
         </Dialog.Footer>
       </form>

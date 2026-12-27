@@ -38,6 +38,7 @@ const danInvitation: GuestInvitation = {
   level: "view",
   inviterName: "Ada",
   expiresAt: "2027-01-03T10:00:00Z",
+  emailStatus: "queued",
 };
 
 type SentChange = {
@@ -60,6 +61,12 @@ async function setUp(accessList: AccessList = teamList) {
   const invite = vi.fn(async (email: string): Promise<MadeGuestInvitation> => ({
     email,
     link: "/invite#token",
+    emailStatus: "queued",
+  }));
+  const sendInvitationAgain = vi.fn(async (): Promise<MadeGuestInvitation> => ({
+    email: "dan@example.com",
+    link: "/invite#new-token",
+    emailStatus: "queued",
   }));
   const revokeInvitation = vi.fn(async (): Promise<void> => {});
   const people = new PeopleAccess({
@@ -79,14 +86,25 @@ async function setUp(accessList: AccessList = teamList) {
       ],
       setLevel: send,
       removeAccess: (grantee) => send(grantee, null),
+      readIsEmailOn: async () => true,
       invite,
+      sendInvitationAgain,
       revokeInvitation,
     }),
     unexpectedAnswer: "Not understood.",
     onManagingEnded,
   });
   await people.load();
-  return { people, stored, sent, readAccessList, onManagingEnded, invite, revokeInvitation };
+  return {
+    people,
+    stored,
+    sent,
+    readAccessList,
+    onManagingEnded,
+    invite,
+    sendInvitationAgain,
+    revokeInvitation,
+  };
 }
 
 const refusal = (code: string, status: number) =>
@@ -238,7 +256,7 @@ test("TM-06.1 inviting answers the link and reads the list again, where guests a
   stored.list = { ...stored.list, invitations: [danInvitation] };
   expect(await people.invite("dan@example.com", "view")).toEqual({
     kind: "made",
-    invitation: { email: "dan@example.com", link: "/invite#token" },
+    invitation: { email: "dan@example.com", link: "/invite#token", emailStatus: "queued" },
   });
   expect(invite).toHaveBeenCalledWith("dan@example.com", "view");
   await vi.waitFor(() => expect(people.invitations).toEqual([danInvitation]));
@@ -287,4 +305,31 @@ test("TM-06.5 a revoked invitation goes at once and comes back when that is refu
   expect(await people.revoke(danInvitation)).toBeNull();
   expect(revokeInvitation).toHaveBeenLastCalledWith("for-dan");
   expect(people.invitations).toEqual([]);
+});
+
+test("TM-09.4 a guest's invitation is sent again, and one that is gone leaves the list", async () => {
+  const { people, stored, sendInvitationAgain, onManagingEnded } = await setUp({
+    ...teamList,
+    invitations: [danInvitation],
+  });
+  expect(people.isEmailOn).toBe(true);
+  stored.list = { ...teamList, invitations: [{ ...danInvitation, emailStatus: "sent" }] };
+  expect(await people.sendAgain(danInvitation)).toEqual({
+    kind: "made",
+    invitation: { email: "dan@example.com", link: "/invite#new-token", emailStatus: "queued" },
+  });
+  expect(sendInvitationAgain).toHaveBeenCalledWith("for-dan");
+  await vi.waitFor(() => expect(people.invitations[0]?.emailStatus).toBe("sent"));
+
+  sendInvitationAgain.mockRejectedValueOnce(refusal("invitation_not_found", 404));
+  stored.list = teamList;
+  expect(await people.sendAgain(danInvitation)).toEqual({
+    kind: "refused",
+    problem: "Refused: invitation_not_found.",
+  });
+  await vi.waitFor(() => expect(people.invitations).toEqual([]));
+
+  sendInvitationAgain.mockRejectedValueOnce(refusal("forbidden", 403));
+  expect(await people.sendAgain(danInvitation)).toBeNull();
+  expect(onManagingEnded).toHaveBeenCalledOnce();
 });
