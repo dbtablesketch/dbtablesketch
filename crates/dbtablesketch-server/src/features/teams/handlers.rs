@@ -9,6 +9,7 @@ use axum::http::StatusCode;
 use super::dto::{ChangeRoleRequest, DeleteTeamRequest, TeamBody, TeamMemberBody, TeamNameRequest};
 use super::service::TeamService;
 use crate::error::AppError;
+use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::current_user::CurrentUser;
 
 /// `POST /api/teams` (TM-01.1): 201 with the team, whose owner is whoever asked; 400
@@ -63,13 +64,19 @@ pub async fn rename_team(
 /// `confirmation_mismatch`.
 pub async fn delete_team(
     State(team_service): State<TeamService>,
+    ClientAddress(client_address): ClientAddress,
     current_user: CurrentUser,
     Path(team_id): Path<String>,
     request: Result<Json<DeleteTeamRequest>, JsonRejection>,
 ) -> Result<StatusCode, AppError> {
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     team_service
-        .delete(&current_user.user, &team_id, &request.confirmation)
+        .delete(
+            &current_user.user,
+            &team_id,
+            &request.confirmation,
+            client_address,
+        )
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

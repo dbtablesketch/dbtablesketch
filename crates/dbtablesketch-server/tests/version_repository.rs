@@ -6,6 +6,7 @@ mod common;
 
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListFields, NewDiagram, SaveOutcome,
 };
@@ -452,7 +453,10 @@ async fn deleting_the_account_deletes_the_versions_of_its_diagrams() {
     let is_deleted = database
         .database
         .users
-        .delete_account(OWNER_USER_ID)
+        .delete_account(
+            OWNER_USER_ID,
+            AuditSource::by_user(OWNER_USER_ID, fixed_now()),
+        )
         .await
         .expect("the account is deleted");
 

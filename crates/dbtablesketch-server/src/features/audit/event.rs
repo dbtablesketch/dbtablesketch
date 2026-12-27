@@ -1,0 +1,238 @@
+//! An event of the audit log: who caused it, what happened, and what may be told about it.
+
+use std::net::IpAddr;
+
+use serde::Serialize;
+use time::OffsetDateTime;
+
+use super::kind::{AuditKind, AuditScope};
+use crate::features::access::level::AccessLevel;
+use crate::features::teams::groups::user_group::UserGroup;
+use crate::features::teams::role::TeamRole;
+
+/// Who causes the events of one request, when and from where. The service gives it to a write, which
+/// alone knows whether anything changed and what was there before.
+#[derive(Clone, Copy, Debug)]
+pub struct AuditSource<'a> {
+    /// When it happens.
+    pub at: OffsetDateTime,
+    /// The person, `None` for the operator of the server.
+    pub actor_user_id: Option<&'a str>,
+    /// Where the request came from. Only an event of the instance keeps it.
+    pub client_address: Option<IpAddr>,
+}
+
+impl<'a> AuditSource<'a> {
+    /// What a signed-in person does.
+    pub fn by_user(user_id: &'a str, at: OffsetDateTime) -> Self {
+        Self {
+            at,
+            actor_user_id: Some(user_id),
+            client_address: None,
+        }
+    }
+
+    /// The same with the address the request came from, for a write that can cause an event of the
+    /// instance.
+    pub fn from_address(self, client_address: IpAddr) -> Self {
+        Self {
+            client_address: Some(client_address),
+            ..self
+        }
+    }
+}
+
+/// One event to store.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuditEvent<'a> {
+    /// What happened.
+    pub kind: AuditKind,
+    /// The team whose log it is in, `None` for the instance's.
+    pub team_id: Option<&'a str>,
+    /// The id of what it is about, of the type the kind names.
+    pub subject_id: &'a str,
+    /// What changed.
+    pub details: AuditDetails,
+}
+
+impl<'a> AuditEvent<'a> {
+    /// An event for the log of this team.
+    pub fn of_team(
+        kind: AuditKind,
+        team_id: &'a str,
+        subject_id: &'a str,
+        details: AuditDetails,
+    ) -> Self {
+        debug_assert_eq!(kind.scope(), AuditScope::Team, "{kind:?}");
+        Self {
+            kind,
+            team_id: Some(team_id),
+            subject_id,
+            details,
+        }
+    }
+
+    /// An event for the log of the instance.
+    pub fn of_instance(kind: AuditKind, subject_id: &'a str, details: AuditDetails) -> Self {
+        debug_assert_eq!(kind.scope(), AuditScope::Instance, "{kind:?}");
+        Self {
+            kind,
+            team_id: None,
+            subject_id,
+            details,
+        }
+    }
+}
+
+/// A value before and after, `None` where there was or is none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct Change<Value> {
+    old: Option<Value>,
+    new: Option<Value>,
+}
+
+/// The user group a member came into or left, with the name it had then.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct GroupOfMember {
+    id: String,
+    name: String,
+}
+
+/// What an event tells beside its ids, stored as JSON. The fields are private and each constructor
+/// takes only what may be stored, so a person's name or email, a token or anything from inside a
+/// diagram has no way in (SV-12.3).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct AuditDetails {
+    /// The name of a team or a user group.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    name: Option<Change<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    role: Option<Change<TeamRole>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    level: Option<Change<AccessLevel>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group: Option<GroupOfMember>,
+}
+
+impl AuditDetails {
+    /// Nothing but the ids.
+    pub fn none() -> Self {
+        Self::default()
+    }
+
+    /// Another name of a team.
+    pub fn team_renamed(old_name: &str, new_name: &str) -> Self {
+        Self {
+            name: Some(Change {
+                old: Some(old_name.to_owned()),
+                new: Some(new_name.to_owned()),
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// A role in a team before and after: no old one for somebody who comes in or is invited, no new
+    /// one for somebody who goes or whose invitation is revoked.
+    pub fn role(old_role: Option<TeamRole>, new_role: Option<TeamRole>) -> Self {
+        Self {
+            role: Some(Change {
+                old: old_role,
+                new: new_role,
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// A user group before and after, `None` before it was made and after it was deleted. A group
+    /// that stays tells only what changed about it.
+    pub fn group(old_group: Option<&UserGroup>, new_group: Option<&UserGroup>) -> Self {
+        let name = Change {
+            old: old_group.map(|group| group.name.clone()),
+            new: new_group.map(|group| group.name.clone()),
+        };
+        let level = Change {
+            old: old_group.and_then(|group| group.default_level),
+            new: new_group.and_then(|group| group.default_level),
+        };
+        Self {
+            name: (name.old != name.new).then_some(name),
+            level: (level.old != level.new).then_some(level),
+            ..Self::default()
+        }
+    }
+
+    /// The user group a member is put into or taken out of.
+    pub fn group_of_member(group: &UserGroup) -> Self {
+        Self {
+            group: Some(GroupOfMember {
+                id: group.id.clone(),
+                name: group.name.clone(),
+            }),
+            ..Self::default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    fn group(name: &str, default_level: Option<AccessLevel>) -> UserGroup {
+        UserGroup {
+            id: "editors".to_owned(),
+            name: name.to_owned(),
+            default_level,
+            is_everyone: false,
+        }
+    }
+
+    fn json_of(details: AuditDetails) -> serde_json::Value {
+        serde_json::to_value(details).expect("details are JSON")
+    }
+
+    // AC: SV-12.1
+    #[test]
+    fn sv_12_1_details_hold_the_old_and_the_new_value_of_what_changed() {
+        let editors = group("Editors", Some(AccessLevel::Edit));
+        let writers = group("Writers", Some(AccessLevel::Edit));
+        let without_level = group("Editors", None);
+        for (details, expected) in [
+            (AuditDetails::none(), json!({})),
+            (
+                AuditDetails::team_renamed("Shop", "Store"),
+                json!({ "name": { "old": "Shop", "new": "Store" } }),
+            ),
+            (
+                AuditDetails::role(Some(TeamRole::Member), Some(TeamRole::Admin)),
+                json!({ "role": { "old": "member", "new": "admin" } }),
+            ),
+            (
+                AuditDetails::role(None, Some(TeamRole::Member)),
+                json!({ "role": { "old": null, "new": "member" } }),
+            ),
+            (
+                AuditDetails::group(None, Some(&editors)),
+                json!({
+                    "name": { "old": null, "new": "Editors" },
+                    "level": { "old": null, "new": "edit" },
+                }),
+            ),
+            (
+                AuditDetails::group(Some(&editors), Some(&writers)),
+                json!({ "name": { "old": "Editors", "new": "Writers" } }),
+            ),
+            (
+                AuditDetails::group(Some(&editors), Some(&without_level)),
+                json!({ "level": { "old": "edit", "new": null } }),
+            ),
+            (
+                AuditDetails::group_of_member(&editors),
+                json!({ "group": { "id": "editors", "name": "Editors" } }),
+            ),
+        ] {
+            assert_eq!(json_of(details), expected);
+        }
+    }
+}

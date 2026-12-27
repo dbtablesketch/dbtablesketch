@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 The event, and those of a team
+- [x] Part 1 The event, and those of a team (2026-12-27; its tests run in CI only, see Handoff)
 - [ ] Part 2 Events of diagrams and of the instance
 - [ ] Part 3 Events of accounts
 - [ ] Part 4 Reading, keeping and exporting
@@ -90,9 +90,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D9.
-- Files: none yet.
+- Done: part 1. `audit_events` (0015, both databases), `features/audit/` (`kind.rs`, `event.rs`), `audit_sql.rs`, and `insert_audit_event` in `sqlite/audit_events.rs` and `postgres/audit_events.rs`. Every write of rows B5 and B6, joining, leaving and account deletion write their event in their transaction.
+- Not run yet: every Rust test, the new `tests/audit_events_of_teams.rs` (seven tests) among them; CI on part 1's commit was still open at the end, and so was CI on the commit it started from (`178a024d`, no failure so far). Locally `cargo fmt --check` and `clippy --all-targets` on the server crate pass. `bun run check` passes format and lint, and its type check stops in `apps/web` at four imports of `wasm-modules/`, which are not built in this worktree.
+- Left: parts 2 to 5. Part 2 first reads the check runs of the head commit and fixes what failed.
+- For part 2:
+  - `ROUTE_RULES` already names the kinds of row A4 (`DiagramAccessGiven` and so on) and of `DELETE /access/me` (`DiagramGuestLeft`), but nothing writes them yet. A guest who joins has no kind yet, since `POST /invitations/accept` is in no table.
+  - A port's write takes an `AuditSource` as its last argument, from `AuditSource::by_user(&user.id, now)`; `.from_address(client_address)` adds the address, which `AuditEventRow` stores for an instance event only. Deleting a team and an account already pass it.
+  - `AuditDetails` has private fields and a constructor for each allowed content: `none`, `team_renamed`, `role`, `group`, `group_of_member`. A level of a diagram, a visibility and a setting need their own, and `AuditSubject` has no setting yet.
+  - The requests of the team's table and their server are in `tests/common/team_requests.rs` now; `team_route_roles.rs` uses them from there.
+- For part 3: `actor_user_id` is an `Option`, `None` for the operator. `UserRepository::delete_account` already takes an `AuditSource`.
+- For part 4: `at` has six digits after the second in every row (`sortable_time`), so compare it with texts made by the same function, not by `stored_time`. The index `(team_id, at, id)` serves both lists, the instance's with `team_id IS NULL`.
+- Differs from the Code section: the source holds no event id, since deleting an account writes several events; each row makes its own from the source's time.
+- Also: a new invitation that replaces an earlier one for the same email writes one `invitation_created` and nothing about the replaced one; making a team writes nothing. The changelog has no line yet, since nobody can see the log before part 5.
+- Decisions: D1 to D9, none new.
+- Files: `migrations/*/0015_audit_events.sql`, `src/features/audit/`, `src/infrastructure/db/audit_sql.rs`, both adapters' `audit_events.rs`, `tests/audit_events_of_teams.rs`, `tests/common/team_requests.rs`, all in `crates/dbtablesketch-server/`.
 - Open questions: none.

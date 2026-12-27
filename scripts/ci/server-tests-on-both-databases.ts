@@ -33,6 +33,7 @@ export const databaseTestFiles = [
   "account_deletion",
   "account_deletion_api",
   "account_deletion_teams",
+  "audit_events_of_teams",
   "binary",
   "database_choice",
   "diagram_access_list",

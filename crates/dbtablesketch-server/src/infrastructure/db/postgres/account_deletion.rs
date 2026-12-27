@@ -1,7 +1,10 @@
 //! Deleting an account with what belongs to it in PostgreSQL.
 
 use super::PostgresDatabase;
+use super::audit_events::insert_audit_event;
 use crate::error::AppError;
+use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::kind::AuditKind;
 use crate::features::teams::account_deletion::judge_account_deletion;
 use crate::infrastructure::db::account_deletion_sql::{self, TeamOfPersonRow, team_of_person};
 use crate::infrastructure::db::team_sql;
@@ -25,9 +28,13 @@ const DELETION_TRIES: usize = 5;
 
 impl PostgresDatabase {
     /// Deletes the person in one transaction (AC-02.3, TM-01.9), `false` when there is none.
-    pub(super) async fn delete_account_with_teams(&self, user_id: &str) -> Result<bool, AppError> {
+    pub(super) async fn delete_account_with_teams(
+        &self,
+        user_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
         for _ in 0..DELETION_TRIES {
-            if let Some(is_deleted) = self.try_to_delete_account(user_id).await? {
+            if let Some(is_deleted) = self.try_to_delete_account(user_id, audit_source).await? {
                 return Ok(is_deleted);
             }
         }
@@ -40,7 +47,11 @@ impl PostgresDatabase {
     /// changed then. The locks are taken as every other request takes them: the teams, the diagrams,
     /// the rows that give a level, and the person last, since a request that holds one of the others
     /// can still have to store a row that names the person.
-    async fn try_to_delete_account(&self, user_id: &str) -> Result<Option<bool>, AppError> {
+    async fn try_to_delete_account(
+        &self,
+        user_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<Option<bool>, AppError> {
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
         let locked_team_ids = sqlx::query_scalar::<_, String>(LOCK_TEAMS_OF_PERSON)
             .bind(user_id)
@@ -79,15 +90,18 @@ impl PostgresDatabase {
                 .await
                 .map_err(AppError::internal)?;
         }
-        for team_id in &outcome.left_team_ids {
+        for team in &outcome.left_teams {
             for statement in team_sql::END_MEMBERSHIP {
                 sqlx::query(statement)
-                    .bind(team_id)
+                    .bind(&team.id)
                     .bind(user_id)
                     .execute(&mut *transaction)
                     .await
                     .map_err(AppError::internal)?;
             }
+            let details = AuditDetails::role(Some(team.role), None);
+            let event = AuditEvent::of_team(AuditKind::MemberLeft, &team.id, user_id, details);
+            insert_audit_event(&mut transaction, audit_source, event).await?;
         }
         for team_id in &outcome.deleted_team_ids {
             for statement in team_sql::DELETE_TEAM {
@@ -97,6 +111,9 @@ impl PostgresDatabase {
                     .await
                     .map_err(AppError::internal)?;
             }
+            let event =
+                AuditEvent::of_instance(AuditKind::TeamDeleted, team_id, AuditDetails::none());
+            insert_audit_event(&mut transaction, audit_source, event).await?;
         }
         // From here on nobody can store a membership of the person. One that is there now came after
         // the teams were locked, and nothing judged it.

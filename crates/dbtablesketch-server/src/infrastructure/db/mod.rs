@@ -45,6 +45,7 @@ macro_rules! diagram_levels_sql {
 }
 
 mod account_deletion_sql;
+mod audit_sql;
 mod diagram_list_sql;
 mod grant_sql;
 mod group_sql;

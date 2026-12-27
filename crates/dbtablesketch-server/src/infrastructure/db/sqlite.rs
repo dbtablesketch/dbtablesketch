@@ -1,6 +1,7 @@
 //! The SQLite app database: the file, its connections, the migrations and the ports it implements.
 
 mod account_deletion;
+mod audit_events;
 mod grants;
 mod groups;
 mod invitations;
@@ -29,6 +30,7 @@ use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::repository::{NewSession, SessionRepository, SetupState, StoredSession};
 use crate::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
@@ -412,8 +414,12 @@ impl UserRepository for SqliteDatabase {
         Ok(updated.rows_affected() > 0)
     }
 
-    async fn delete_account(&self, user_id: &str) -> Result<bool, AppError> {
-        self.delete_account_with_teams(user_id).await
+    async fn delete_account(
+        &self,
+        user_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
+        self.delete_account_with_teams(user_id, audit_source).await
     }
 }
 

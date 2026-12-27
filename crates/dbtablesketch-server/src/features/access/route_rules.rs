@@ -7,6 +7,7 @@ use axum::http::Method;
 
 use super::level::AccessLevel;
 use super::ruled_router::{RuledRoute, RuledRouter};
+use crate::features::audit::kind::{AuditKind, WRITES_NO_EVENT};
 
 /// The path of one diagram, under `/api`, which every path of the table is below.
 pub const DIAGRAM_PATH: &str = "/diagrams/{diagram_id}";
@@ -40,59 +41,141 @@ impl RightsRow {
 /// One line of the table, its path below [`DIAGRAM_PATH`].
 pub type RouteRule = RuledRoute<RightsRow>;
 
-const fn rule(method: Method, path: &'static str, row: RightsRow) -> RouteRule {
-    RouteRule { method, path, row }
+const fn rule(
+    method: Method,
+    path: &'static str,
+    row: RightsRow,
+    audit_kinds: &'static [AuditKind],
+) -> RouteRule {
+    RouteRule {
+        method,
+        path,
+        row,
+        audit_kinds,
+    }
 }
 
 /// Every route below one diagram. A route whose row depends on what the request names has a line
 /// for each: deleting a version is `Change` for one's own and `Administer` for another person's.
 pub const ROUTE_RULES: &[RouteRule] = &[
-    rule(Method::GET, "", RightsRow::Open),
-    rule(Method::PUT, "", RightsRow::Change),
-    rule(Method::DELETE, "", RightsRow::Administer),
-    rule(Method::PUT, "/favorite", RightsRow::Open),
-    rule(Method::DELETE, "/favorite", RightsRow::Open),
-    rule(Method::GET, "/thumbnail", RightsRow::Open),
-    rule(Method::PUT, "/thumbnail", RightsRow::Change),
-    rule(Method::GET, "/versions", RightsRow::Open),
-    rule(Method::POST, "/versions", RightsRow::Change),
-    rule(Method::GET, "/versions/{version_id}", RightsRow::Open),
-    rule(Method::DELETE, "/versions/{version_id}", RightsRow::Change),
+    rule(Method::GET, "", RightsRow::Open, WRITES_NO_EVENT),
+    rule(Method::PUT, "", RightsRow::Change, WRITES_NO_EVENT),
+    rule(
+        Method::DELETE,
+        "",
+        RightsRow::Administer,
+        &[AuditKind::DiagramDeleted],
+    ),
+    rule(Method::PUT, "/favorite", RightsRow::Open, WRITES_NO_EVENT),
+    rule(
+        Method::DELETE,
+        "/favorite",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(Method::GET, "/thumbnail", RightsRow::Open, WRITES_NO_EVENT),
+    rule(
+        Method::PUT,
+        "/thumbnail",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
+    rule(Method::GET, "/versions", RightsRow::Open, WRITES_NO_EVENT),
+    rule(
+        Method::POST,
+        "/versions",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/versions/{version_id}",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::DELETE,
+        "/versions/{version_id}",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
     rule(
         Method::DELETE,
         "/versions/{version_id}",
         RightsRow::Administer,
+        &[AuditKind::DiagramVersionDeleted],
     ),
-    rule(Method::PUT, "/visibility", RightsRow::Administer),
-    rule(Method::POST, "/share-link", RightsRow::Administer),
-    rule(Method::PUT, "/share-image", RightsRow::Change),
-    rule(Method::GET, "/access", RightsRow::Administer),
-    rule(Method::DELETE, "/access/me", RightsRow::Open),
+    rule(
+        Method::PUT,
+        "/visibility",
+        RightsRow::Administer,
+        &[AuditKind::DiagramVisibilityChanged],
+    ),
+    rule(
+        Method::POST,
+        "/share-link",
+        RightsRow::Administer,
+        &[AuditKind::DiagramShareLinkReplaced],
+    ),
+    rule(
+        Method::PUT,
+        "/share-image",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/access",
+        RightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::DELETE,
+        "/access/me",
+        RightsRow::Open,
+        &[AuditKind::DiagramGuestLeft],
+    ),
     rule(
         Method::PUT,
         "/access/users/{user_id}",
         RightsRow::Administer,
+        &[
+            AuditKind::DiagramAccessGiven,
+            AuditKind::DiagramAccessChanged,
+        ],
     ),
     rule(
         Method::DELETE,
         "/access/users/{user_id}",
         RightsRow::Administer,
+        &[AuditKind::DiagramAccessRemoved],
     ),
     rule(
         Method::PUT,
         "/access/groups/{group_id}",
         RightsRow::Administer,
+        &[
+            AuditKind::DiagramAccessGiven,
+            AuditKind::DiagramAccessChanged,
+        ],
     ),
     rule(
         Method::DELETE,
         "/access/groups/{group_id}",
         RightsRow::Administer,
+        &[AuditKind::DiagramAccessRemoved],
     ),
-    rule(Method::POST, "/invitations", RightsRow::Administer),
+    rule(
+        Method::POST,
+        "/invitations",
+        RightsRow::Administer,
+        &[AuditKind::DiagramInvitationCreated],
+    ),
     rule(
         Method::DELETE,
         "/invitations/{invitation_id}",
         RightsRow::Administer,
+        &[AuditKind::DiagramInvitationRevoked],
     ),
 ];
 
@@ -148,6 +231,22 @@ mod tests {
     #[should_panic(expected = "PATCH /diagrams/{diagram_id} has no row in ROUTE_RULES")]
     fn tm_03_1_a_new_method_on_a_path_of_the_table_needs_a_row_of_its_own() {
         let _ = DiagramRouter::from_rules(ROUTE_RULES).route(Method::PATCH, "", answer_nothing);
+    }
+
+    // AC: SV-12.1
+    #[test]
+    fn sv_12_1_every_route_of_row_a4_that_changes_something_names_its_event() {
+        for rule in ROUTE_RULES {
+            let changes_something = rule.method != Method::GET;
+            let is_logged = rule.row == RightsRow::Administer || rule.path == "/access/me";
+            assert_eq!(
+                !rule.audit_kinds.is_empty(),
+                changes_something && is_logged,
+                "{} {DIAGRAM_PATH}{}: what does it write to the audit log?",
+                rule.method,
+                rule.path
+            );
+        }
     }
 
     // AC: TM-03.1

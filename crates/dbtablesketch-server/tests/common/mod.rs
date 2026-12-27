@@ -7,6 +7,7 @@ pub mod fake_smtp_server;
 pub mod invitation_steps;
 mod running_server;
 pub mod sharing_server;
+pub mod team_requests;
 pub mod team_server;
 mod test_database;
 
@@ -30,6 +31,7 @@ use dbtablesketch_server::features::access::repository::AccessRepository;
 use dbtablesketch_server::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::auth::cookie::SESSION_COOKIE_NAME;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
@@ -390,7 +392,11 @@ impl UserRepository for FakeUserRepository {
         })
     }
 
-    async fn delete_account(&self, user_id: &str) -> Result<bool, AppError> {
+    async fn delete_account(
+        &self,
+        user_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         let count_before = users.len();
         users.retain(|(user, _)| user.id != user_id);
@@ -618,6 +624,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _new_group: &UserGroup,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -628,6 +635,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _team_id: &str,
         _group_id: &str,
         _change: GroupChange,
+        _audit_source: AuditSource<'_>,
     ) -> Result<UserGroup, AppError> {
         Err(team_not_found())
     }
@@ -637,6 +645,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _group_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -647,6 +656,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _team_id: &str,
         _group_id: &str,
         _member_user_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -657,6 +667,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _team_id: &str,
         _group_id: &str,
         _member_user_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -674,6 +685,7 @@ impl InvitationRepository for NoInvitationRepository {
         _team_id: &str,
         _role: TeamRole,
         _new_invitation: NewInvitation,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -697,6 +709,7 @@ impl InvitationRepository for NoInvitationRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _invitation_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -781,6 +794,7 @@ impl TeamRepository for NoTeamRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _name: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<TeamRole, AppError> {
         Err(team_not_found())
     }
@@ -790,6 +804,7 @@ impl TeamRepository for NoTeamRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _confirmation: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -804,6 +819,7 @@ impl TeamRepository for NoTeamRepository {
         _team_id: &str,
         _member_user_id: &str,
         _new_role: TeamRole,
+        _audit_source: AuditSource<'_>,
     ) -> Result<TeamMember, AppError> {
         Err(team_not_found())
     }
@@ -813,11 +829,17 @@ impl TeamRepository for NoTeamRepository {
         _user_id: &str,
         _team_id: &str,
         _member_user_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
 
-    async fn leave(&self, _user_id: &str, _team_id: &str) -> Result<(), AppError> {
+    async fn leave(
+        &self,
+        _user_id: &str,
+        _team_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
         Err(team_not_found())
     }
 }

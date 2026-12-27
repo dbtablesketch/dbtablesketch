@@ -11,6 +11,7 @@ use axum::body::Body;
 use axum::http::header::{CONTENT_TYPE, COOKIE, SET_COOKIE};
 use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::build_router;
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::infrastructure::db::{DatabaseError, database_path, open_app_database};
 use dbtablesketch_server::state::AppState;
@@ -21,7 +22,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
 use tower::ServiceExt;
 
 use common::{
-    CountingPasswordHasher, FixedClock, OldTestDatabase, TestDatabase, TestDatabaseKind,
+    CountingPasswordHasher, FixedClock, OldTestDatabase, TestDatabase, TestDatabaseKind, fixed_now,
     fresh_data_folder, old_test_database, sqlite_settings, test_database_kind, valid_password,
 };
 
@@ -357,7 +358,7 @@ async fn an_upgraded_diagram_is_in_exactly_one_place_and_takes_its_rows_along() 
     let deleted = database
         .database
         .users
-        .delete_account(ADA.0)
+        .delete_account(ADA.0, AuditSource::by_user(ADA.0, fixed_now()))
         .await
         .expect("the account is deleted");
     assert!(deleted);

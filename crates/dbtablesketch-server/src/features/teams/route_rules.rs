@@ -5,6 +5,7 @@ use axum::http::Method;
 
 use super::role::TeamRole;
 use crate::features::access::ruled_router::{RuledRoute, RuledRouter};
+use crate::features::audit::kind::{AuditKind, WRITES_NO_EVENT};
 
 /// The path of one team, under `/api`, which every path of the table is below.
 pub const TEAM_PATH: &str = "/teams/{team_id}";
@@ -38,51 +39,116 @@ impl TeamRightsRow {
 /// One line of the table, its path below [`TEAM_PATH`].
 pub type TeamRouteRule = RuledRoute<TeamRightsRow>;
 
-const fn rule(method: Method, path: &'static str, row: TeamRightsRow) -> TeamRouteRule {
-    TeamRouteRule { method, path, row }
+const fn rule(
+    method: Method,
+    path: &'static str,
+    row: TeamRightsRow,
+    audit_kinds: &'static [AuditKind],
+) -> TeamRouteRule {
+    TeamRouteRule {
+        method,
+        path,
+        row,
+        audit_kinds,
+    }
 }
 
 /// Every route below one team. Row B2 has none: a diagram is made in a team at `POST /diagrams`,
 /// which `tests/team_diagrams.rs` sends with every role. A route whose row depends on whom the request names has a line for
 /// each: changing or removing a member is `Manage`, and `ManageOwners` when an owner is concerned.
 pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
-    rule(Method::GET, "", TeamRightsRow::See),
-    rule(Method::PATCH, "", TeamRightsRow::Manage),
-    rule(Method::DELETE, "", TeamRightsRow::ManageOwners),
-    rule(Method::GET, "/members", TeamRightsRow::See),
-    rule(Method::DELETE, "/members/me", TeamRightsRow::Leave),
-    rule(Method::PATCH, "/members/{user_id}", TeamRightsRow::Manage),
+    rule(Method::GET, "", TeamRightsRow::See, WRITES_NO_EVENT),
+    rule(
+        Method::PATCH,
+        "",
+        TeamRightsRow::Manage,
+        &[AuditKind::TeamRenamed],
+    ),
+    rule(
+        Method::DELETE,
+        "",
+        TeamRightsRow::ManageOwners,
+        &[AuditKind::TeamDeleted],
+    ),
+    rule(Method::GET, "/members", TeamRightsRow::See, WRITES_NO_EVENT),
+    rule(
+        Method::DELETE,
+        "/members/me",
+        TeamRightsRow::Leave,
+        &[AuditKind::MemberLeft],
+    ),
+    rule(
+        Method::PATCH,
+        "/members/{user_id}",
+        TeamRightsRow::Manage,
+        &[AuditKind::MemberRoleChanged],
+    ),
     rule(
         Method::PATCH,
         "/members/{user_id}",
         TeamRightsRow::ManageOwners,
+        &[AuditKind::MemberRoleChanged],
     ),
-    rule(Method::DELETE, "/members/{user_id}", TeamRightsRow::Manage),
+    rule(
+        Method::DELETE,
+        "/members/{user_id}",
+        TeamRightsRow::Manage,
+        &[AuditKind::MemberRemoved],
+    ),
     rule(
         Method::DELETE,
         "/members/{user_id}",
         TeamRightsRow::ManageOwners,
+        &[AuditKind::MemberRemoved],
     ),
-    rule(Method::GET, "/groups", TeamRightsRow::See),
-    rule(Method::POST, "/groups", TeamRightsRow::Manage),
-    rule(Method::PATCH, "/groups/{group_id}", TeamRightsRow::Manage),
-    rule(Method::DELETE, "/groups/{group_id}", TeamRightsRow::Manage),
+    rule(Method::GET, "/groups", TeamRightsRow::See, WRITES_NO_EVENT),
+    rule(
+        Method::POST,
+        "/groups",
+        TeamRightsRow::Manage,
+        &[AuditKind::GroupCreated],
+    ),
+    rule(
+        Method::PATCH,
+        "/groups/{group_id}",
+        TeamRightsRow::Manage,
+        &[AuditKind::GroupChanged],
+    ),
+    rule(
+        Method::DELETE,
+        "/groups/{group_id}",
+        TeamRightsRow::Manage,
+        &[AuditKind::GroupDeleted],
+    ),
     rule(
         Method::PUT,
         "/groups/{group_id}/members/{user_id}",
         TeamRightsRow::Manage,
+        &[AuditKind::GroupMemberAdded],
     ),
     rule(
         Method::DELETE,
         "/groups/{group_id}/members/{user_id}",
         TeamRightsRow::Manage,
+        &[AuditKind::GroupMemberRemoved],
     ),
-    rule(Method::GET, "/invitations", TeamRightsRow::Manage),
-    rule(Method::POST, "/invitations", TeamRightsRow::Manage),
+    rule(
+        Method::GET,
+        "/invitations",
+        TeamRightsRow::Manage,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::POST,
+        "/invitations",
+        TeamRightsRow::Manage,
+        &[AuditKind::InvitationCreated],
+    ),
     rule(
         Method::DELETE,
         "/invitations/{invitation_id}",
         TeamRightsRow::Manage,
+        &[AuditKind::InvitationRevoked],
     ),
 ];
 
@@ -120,6 +186,22 @@ mod tests {
             "",
             answer_nothing,
         );
+    }
+
+    // AC: SV-12.1
+    #[test]
+    fn sv_12_1_every_route_of_rows_b5_and_b6_that_changes_something_names_its_event() {
+        for rule in TEAM_ROUTE_RULES {
+            let changes_something = rule.method != Method::GET;
+            let is_logged = rule.row != TeamRightsRow::See;
+            assert_eq!(
+                !rule.audit_kinds.is_empty(),
+                changes_something && is_logged,
+                "{} {TEAM_PATH}{}: what does it write to the audit log?",
+                rule.method,
+                rule.path
+            );
+        }
     }
 
     // AC: TM-02.1

@@ -11,6 +11,7 @@ use axum::extract::FromRef;
 use super::repository::{ADMIN_ROLE, ProfileUpdate, User, UserRepository};
 use super::{email_field_error, name_field_error};
 use crate::error::{AppError, FieldError};
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::password::{PasswordHasher, password_field_error};
 use crate::features::auth::repository::SessionRepository;
@@ -195,7 +196,9 @@ impl AccountService {
         }
         self.check_current_password(user, Some(password), client_address)
             .await?;
-        if !self.users.delete_account(&user.id).await? {
+        let audit_source =
+            AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address);
+        if !self.users.delete_account(&user.id, audit_source).await? {
             return Err(AppError::Unauthenticated);
         }
         Ok(())

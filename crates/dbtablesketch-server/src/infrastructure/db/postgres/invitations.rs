@@ -4,16 +4,19 @@ use async_trait::async_trait;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
+use super::audit_events::insert_audit_event;
 use super::{PostgresDatabase, lock_diagram};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::kind::AuditKind;
 use crate::features::invitations::invitation::{Invitation, InvitationTarget};
 use crate::features::invitations::repository::{
     AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation,
 };
 use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::infrastructure::db::invitation_sql::{self, InvitationRow};
-use crate::infrastructure::db::team_sql::{self, TeamRow, team};
+use crate::infrastructure::db::team_sql::{self, TeamRow, stored_role, team};
 use crate::infrastructure::db::{highest_level, stored_time};
 
 /// The level the person has on the diagram, read over this connection.
@@ -83,6 +86,7 @@ impl InvitationRepository for PostgresDatabase {
         team_id: &str,
         role: TeamRole,
         new_invitation: NewInvitation,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let expires_at = stored_time(new_invitation.expires_at)?;
         let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
@@ -103,6 +107,13 @@ impl InvitationRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let event = AuditEvent::of_team(
+            AuditKind::InvitationCreated,
+            team_id,
+            &new_invitation.id,
+            AuditDetails::role(None, Some(role)),
+        );
+        insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)
     }
 
@@ -150,14 +161,24 @@ impl InvitationRepository for PostgresDatabase {
         role_check: RoleCheck<'_>,
         team_id: &str,
         invitation_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
-        sqlx::query(invitation_sql::DELETE_OF_TEAM)
+        let revoked_role = sqlx::query_scalar::<_, String>(invitation_sql::DELETE_OF_TEAM)
             .bind(team_id)
             .bind(invitation_id)
-            .execute(&mut *transaction)
+            .fetch_optional(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        if let Some(role) = revoked_role {
+            let event = AuditEvent::of_team(
+                AuditKind::InvitationRevoked,
+                team_id,
+                invitation_id,
+                AuditDetails::role(Some(stored_role(&role)?), None),
+            );
+            insert_audit_event(&mut transaction, audit_source, event).await?;
+        }
         transaction.commit().await.map_err(AppError::internal)
     }
 
@@ -226,13 +247,23 @@ impl InvitationRepository for PostgresDatabase {
         }
         let accepted = match invitation.target {
             InvitationTarget::Team { team_id, role, .. } => {
-                sqlx::query(invitation_sql::INSERT_MEMBER)
+                let joined = sqlx::query(invitation_sql::INSERT_MEMBER)
                     .bind(&team_id)
                     .bind(user_id)
                     .bind(role.as_str())
                     .execute(&mut *transaction)
                     .await
                     .map_err(AppError::internal)?;
+                if joined.rows_affected() > 0 {
+                    let event = AuditEvent::of_team(
+                        AuditKind::MemberJoined,
+                        &team_id,
+                        user_id,
+                        AuditDetails::role(None, Some(role)),
+                    );
+                    let audit_source = AuditSource::by_user(user_id, now);
+                    insert_audit_event(&mut transaction, audit_source, event).await?;
+                }
                 let joined_team = sqlx::query_as::<_, TeamRow>(team_sql::SELECT_TEAM)
                     .bind(user_id)
                     .bind(&team_id)

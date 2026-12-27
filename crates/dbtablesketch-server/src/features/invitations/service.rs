@@ -18,6 +18,7 @@ use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::accounts::email_field_error;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::auth::sign_up_service::{SignUpInput, SignUpService};
 use crate::features::instance::service::InstanceSettingsService;
@@ -117,13 +118,15 @@ impl InvitationService {
     ) -> Result<MadeInvitation, AppError> {
         ensure_email(email)?;
         let role = invited_role(role_text)?;
-        let made = MadeInvitation::new(email, InvitedRight::Role(role), self.clock.now())?;
+        let now = self.clock.now();
+        let made = MadeInvitation::new(email, InvitedRight::Role(role), now)?;
         self.invitations
             .invite_to_team(
                 RoleCheck::new(&user.id, INVITING_ROLE),
                 team_id,
                 role,
                 made.to_store(),
+                AuditSource::by_user(&user.id, now),
             )
             .await?;
         Ok(made)
@@ -177,6 +180,7 @@ impl InvitationService {
                 RoleCheck::new(&user.id, INVITING_ROLE),
                 team_id,
                 invitation_id,
+                AuditSource::by_user(&user.id, self.clock.now()),
             )
             .await
     }

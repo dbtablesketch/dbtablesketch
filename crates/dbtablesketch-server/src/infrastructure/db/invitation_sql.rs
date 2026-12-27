@@ -60,8 +60,9 @@ pub(super) const INSERT_TO_DIAGRAM: &str = "INSERT INTO invitations \
      (id, token_hash, email, invited_by, expires_at, diagram_id, level) \
      VALUES ($1, $2, $3, $4, $5, $6, $7)";
 
-/// Revokes the invitation `$2` of the team `$1`.
-pub(super) const DELETE_OF_TEAM: &str = "DELETE FROM invitations WHERE team_id = $1 AND id = $2";
+/// Revokes the invitation `$2` of the team `$1` and answers the role it gave, for the audit log.
+pub(super) const DELETE_OF_TEAM: &str =
+    "DELETE FROM invitations WHERE team_id = $1 AND id = $2 RETURNING role";
 
 /// Revokes the invitation `$2` of the diagram `$1`.
 pub(super) const DELETE_OF_DIAGRAM: &str =

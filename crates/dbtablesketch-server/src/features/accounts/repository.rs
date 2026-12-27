@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use time::OffsetDateTime;
 
 use crate::error::AppError;
+use crate::features::audit::event::AuditSource;
 
 /// The role of the person who sets the instance up (SV-03.3).
 pub const ADMIN_ROLE: &str = "admin";
@@ -102,8 +103,13 @@ pub trait UserRepository: Send + Sync {
 
     /// Deletes the user's sessions, their diagrams (with their favorites and thumbnails), the teams
     /// nobody else is in, their part in every other team and the user in one transaction (AC-02.2,
-    /// AC-02.3, TM-01.9): all or nothing. Diagrams they made in other teams stay, without a creator.
-    /// Refused as [`crate::features::teams::account_deletion::judge_account_deletion`] does. `false`
-    /// when no user has this id.
-    async fn delete_account(&self, user_id: &str) -> Result<bool, AppError>;
+    /// AC-02.3, TM-01.9), with an event for each of these teams (SV-12.1): all or nothing. Diagrams
+    /// they made in other teams stay, without a creator. Refused as
+    /// [`crate::features::teams::account_deletion::judge_account_deletion`] does. `false` when no user
+    /// has this id.
+    async fn delete_account(
+        &self,
+        user_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError>;
 }

@@ -6,6 +6,7 @@ use time::OffsetDateTime;
 use super::invitation::Invitation;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::audit::event::AuditSource;
 use crate::features::teams::repository::Team;
 use crate::features::teams::role::{RoleCheck, TeamRole};
 
@@ -54,6 +55,7 @@ pub trait InvitationRepository: Send + Sync {
         team_id: &str,
         role: TeamRole,
         new_invitation: NewInvitation,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// The same to a diagram, in place of the diagram's earlier one for the email. Refused as
@@ -77,6 +79,7 @@ pub trait InvitationRepository: Send + Sync {
         role_check: RoleCheck<'_>,
         team_id: &str,
         invitation_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// The same for one of the diagram's. Refused as [`LevelCheck::judge`] does.
@@ -97,6 +100,7 @@ pub trait InvitationRepository: Send + Sync {
     /// Refused with `invitation_not_found` unless [`Invitation::is_open`], then with
     /// `invitation_email_mismatch` when the person's email is another one, compared as sign-up does
     /// (AC-01.3); neither changes anything. Of two requests at once, one finds it gone (TM-01.6).
+    /// Whoever comes into a team by it is in the team's log.
     async fn accept(
         &self,
         token_hash: &str,

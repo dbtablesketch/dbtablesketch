@@ -1,0 +1,163 @@
+//! The kinds of events, with the name each is stored by, whose log it is in and what it is about.
+
+/// Whose log an event is in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AuditScope {
+    /// The log of one team, which its owners and admins read. It goes with the team.
+    Team,
+    /// The log of the instance, which its admin reads.
+    Instance,
+}
+
+/// What an event is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AuditSubject {
+    /// A team.
+    Team,
+    /// A person.
+    User,
+    /// A user group.
+    Group,
+    /// An invitation to a team.
+    Invitation,
+    /// A diagram.
+    Diagram,
+}
+
+impl AuditSubject {
+    /// The subject's type as the database writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Team => "team",
+            Self::User => "user",
+            Self::Group => "group",
+            Self::Invitation => "invitation",
+            Self::Diagram => "diagram",
+        }
+    }
+}
+
+/// What happened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AuditKind {
+    /// A team got another name.
+    TeamRenamed,
+    /// A team was deleted with everything in it.
+    TeamDeleted,
+    /// Somebody came into the team by an invitation.
+    MemberJoined,
+    /// A member got another role.
+    MemberRoleChanged,
+    /// A member was removed.
+    MemberRemoved,
+    /// A member left, or deleted their account.
+    MemberLeft,
+    /// A user group was made.
+    GroupCreated,
+    /// A user group got another name or default level.
+    GroupChanged,
+    /// A user group was deleted.
+    GroupDeleted,
+    /// A member was put into a user group.
+    GroupMemberAdded,
+    /// A member was taken out of a user group.
+    GroupMemberRemoved,
+    /// Somebody was invited to the team.
+    InvitationCreated,
+    /// An invitation to the team was revoked.
+    InvitationRevoked,
+    /// A person or a group got a level on a diagram.
+    DiagramAccessGiven,
+    /// A person's or a group's level on a diagram changed.
+    DiagramAccessChanged,
+    /// A person or a group lost their level on a diagram.
+    DiagramAccessRemoved,
+    /// A guest left a diagram.
+    DiagramGuestLeft,
+    /// Somebody was invited to a diagram.
+    DiagramInvitationCreated,
+    /// An invitation to a diagram was revoked.
+    DiagramInvitationRevoked,
+    /// A diagram became public or private.
+    DiagramVisibilityChanged,
+    /// A public diagram got a new link.
+    DiagramShareLinkReplaced,
+    /// Another person's version of a diagram was deleted.
+    DiagramVersionDeleted,
+    /// A diagram was deleted.
+    DiagramDeleted,
+}
+
+/// What the log knows about a kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct AuditKindEntry {
+    name: &'static str,
+    scope: AuditScope,
+    subject: AuditSubject,
+}
+
+const fn of_team(name: &'static str, subject: AuditSubject) -> AuditKindEntry {
+    AuditKindEntry {
+        name,
+        scope: AuditScope::Team,
+        subject,
+    }
+}
+
+const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntry {
+    AuditKindEntry {
+        name,
+        scope: AuditScope::Instance,
+        subject,
+    }
+}
+
+impl AuditKind {
+    /// The one table of the kinds. A name is stored, so it never changes.
+    const fn entry(self) -> AuditKindEntry {
+        use AuditSubject::{Diagram, Group, Invitation, Team, User};
+        match self {
+            Self::TeamRenamed => of_team("team_renamed", Team),
+            Self::TeamDeleted => of_instance("team_deleted", Team),
+            Self::MemberJoined => of_team("member_joined", User),
+            Self::MemberRoleChanged => of_team("member_role_changed", User),
+            Self::MemberRemoved => of_team("member_removed", User),
+            Self::MemberLeft => of_team("member_left", User),
+            Self::GroupCreated => of_team("group_created", Group),
+            Self::GroupChanged => of_team("group_changed", Group),
+            Self::GroupDeleted => of_team("group_deleted", Group),
+            Self::GroupMemberAdded => of_team("group_member_added", User),
+            Self::GroupMemberRemoved => of_team("group_member_removed", User),
+            Self::InvitationCreated => of_team("invitation_created", Invitation),
+            Self::InvitationRevoked => of_team("invitation_revoked", Invitation),
+            Self::DiagramAccessGiven => of_team("diagram_access_given", Diagram),
+            Self::DiagramAccessChanged => of_team("diagram_access_changed", Diagram),
+            Self::DiagramAccessRemoved => of_team("diagram_access_removed", Diagram),
+            Self::DiagramGuestLeft => of_team("diagram_guest_left", Diagram),
+            Self::DiagramInvitationCreated => of_team("diagram_invitation_created", Diagram),
+            Self::DiagramInvitationRevoked => of_team("diagram_invitation_revoked", Diagram),
+            Self::DiagramVisibilityChanged => of_team("diagram_visibility_changed", Diagram),
+            Self::DiagramShareLinkReplaced => of_team("diagram_share_link_replaced", Diagram),
+            Self::DiagramVersionDeleted => of_team("diagram_version_deleted", Diagram),
+            Self::DiagramDeleted => of_team("diagram_deleted", Diagram),
+        }
+    }
+
+    /// The kind as the database writes it.
+    pub fn as_str(self) -> &'static str {
+        self.entry().name
+    }
+
+    /// Whose log it is in.
+    pub fn scope(self) -> AuditScope {
+        self.entry().scope
+    }
+
+    /// What it is about.
+    pub fn subject(self) -> AuditSubject {
+        self.entry().subject
+    }
+}
+
+/// What a request that changes nothing the log is about says in a table of routes.
+pub const WRITES_NO_EVENT: &[AuditKind] = &[];

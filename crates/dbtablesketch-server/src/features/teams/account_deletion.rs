@@ -24,8 +24,8 @@ pub struct TeamOfPerson {
 pub struct TeamsAfterAccount {
     /// The ids of the teams that go too, since nobody else is in them.
     pub deleted_team_ids: Vec<String>,
-    /// The ids of the teams that only lose the person.
-    pub left_team_ids: Vec<String>,
+    /// The teams that only lose the person.
+    pub left_teams: Vec<TeamOfPerson>,
 }
 
 /// Decides about each team. While the person is the only owner of a team with other members, the
@@ -39,7 +39,7 @@ pub fn judge_account_deletion(teams: Vec<TeamOfPerson>) -> Result<TeamsAfterAcco
         } else if team.role == TeamRole::Owner && team.owner_count == 1 {
             ownerless_team_names.push(team.name);
         } else {
-            outcome.left_team_ids.push(team.id);
+            outcome.left_teams.push(team);
         }
     }
     if !ownerless_team_names.is_empty() {
@@ -76,7 +76,12 @@ mod tests {
         ])
         .expect("every team keeps an owner or goes");
         assert_eq!(outcome.deleted_team_ids, ["alone"]);
-        assert_eq!(outcome.left_team_ids, ["two-owners", "admin", "member"]);
+        let left_team_ids: Vec<&str> = outcome
+            .left_teams
+            .iter()
+            .map(|team| team.id.as_str())
+            .collect();
+        assert_eq!(left_team_ids, ["two-owners", "admin", "member"]);
     }
 
     // AC: TM-01.9
