@@ -115,7 +115,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `CodeReader::write` tries the short way first (`write_blocks_alone`), else `write_whole_text`. `live_code.rs` needed no change for it.
   - In the core's tests each change that went the short way is made by the whole reading too (D25): answer, schema and what is kept have to be equal. `Sheet::follow` of `dbml/edits/tests.rs` compares both for the commands of CM-04.1 as well. The simulation counts how often the short way is taken, and fails under 20 in 250 runs.
 - Mended on the way:
-  - `dbml/reread.rs`: a comment typed right above a block belongs to it, but the block's place was kept without it, so deleting that table left the comment. The first CI run found it in 10 of the 1,000 runs. `reread_tests.rs` compares all that is kept now.
+  - `dbml/reread.rs`: a comment typed right above a block belongs to it, but the block's place was kept without it, so deleting that table left the comment. The first CI run found it in 10 of the 1,000 runs. `reread_tests.rs` compares all that is kept now. That test found the same for the `\r` of a Windows line end whose `\n` went.
   - `names.rs` and `references.rs`: a quoted enum type such as `"mood[]"` was written anew whenever any table got another name; now only when an enum or the table's own schema did.
   - `diagram_moves.rs` of the server's tests, merged from `develop`, had no `code_changes` in its batch.
   - `CHANGELOG.md`: the line under Fixed for part 4's fault of two schemas of one name.

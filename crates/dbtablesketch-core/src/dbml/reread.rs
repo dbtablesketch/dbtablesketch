@@ -212,7 +212,11 @@ impl KnownText {
         let mut old_to = old.len() - same_at_end;
         let new_to = new.len() - same_at_end;
         // A block the edit only touches can be longer or shorter after it.
-        let first = self.blocks.partition_point(|block| block.range.end < from);
+        // A `\r` behind it is its own unless a `\n` follows.
+        let is_behind_carriage_return = from > 0 && old[from - 1] == b'\r';
+        let touched_from = from - usize::from(is_behind_carriage_return);
+        let is_in_front = |block: &Block| block.range.end < touched_from;
+        let first = self.blocks.partition_point(is_in_front);
         let after = |old_to: usize| {
             let starts_before = |block: &Block| block.range.start <= old_to;
             self.blocks.partition_point(starts_before).max(first)

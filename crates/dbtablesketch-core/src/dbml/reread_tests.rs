@@ -113,6 +113,14 @@ fn check_edit(known: &mut WholeReading, text: &str, name: &str) -> bool {
 }
 
 #[test]
+fn a_carriage_return_belongs_to_a_block_once_no_line_end_follows() {
+    let text = "Table a {\r\n  id int\r\n}\r\n";
+    let mut known = read_first(text);
+    assert!(check_edit(&mut known, text.trim_end_matches('\n'), "cut"));
+    assert!(check_edit(&mut known, text, "whole again"));
+}
+
+#[test]
 fn a_comment_that_comes_right_above_a_block_is_its_own_from_then_on() {
     for (old, new) in [
         ("\n\nTable customers", "\n\n// New 🛒\nTable customers"),
