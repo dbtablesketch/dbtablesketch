@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/discussions-server` | 2026-12-28 |
 | Branch | `feat/discussions-server` from `origin/develop` at `f7bc0ae3`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#176] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-28 |
+| Pull request | #1202 (draft; part 5 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #176 (DS-01), with #178 (DS-03), #179 (DS-04), #180 (DS-05), #181 (DS-06) and #182 (DS-07); part sub-issues #1197 to #1201 (label `part`) | 2026-12-28 |
 | Criteria | DS-01.1 to DS-01.3, DS-01.7, DS-03.5, DS-03.6 (but for mentions), DS-04.3, DS-05.4, DS-06.1, DS-06.3, DS-06.4, DS-07.1 (but for a mention), DS-07.2, DS-07.3, DS-07.5; and the Rust tests of DS-01.4, DS-01.5, DS-02.6, DS-03.7, DS-04.1, DS-04.2, DS-05.3, DS-06.2, DS-06.5, DS-06.7 and DS-10.4, which are ticked with the panel (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
