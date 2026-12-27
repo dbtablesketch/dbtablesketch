@@ -1,9 +1,16 @@
 <script lang="ts">
   // What a shared diagram's page says in place of the diagram, without anything of the app around
   // it (SH-03.7): the visitor may have no account and no diagrams to go back to.
-  type Props = { title: string; text?: string };
+  import type { Snippet } from "svelte";
 
-  let { title, text }: Props = $props();
+  type Props = {
+    title: string;
+    text?: string;
+    /** What the visitor can do about it, below the text. */
+    children?: Snippet;
+  };
+
+  let { title, text, children }: Props = $props();
 </script>
 
 <main class="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
@@ -11,4 +18,5 @@
   {#if text !== undefined}
     <p class="max-w-md text-sm wrap-anywhere text-muted-foreground">{text}</p>
   {/if}
+  {@render children?.()}
 </main>
