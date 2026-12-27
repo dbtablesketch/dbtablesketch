@@ -101,6 +101,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D18 (2026-12-28, part 4): the mail of an accepted invitation is dropped when either of the two has left the team or has no level on the diagram by then. Reason: it would say something that is not true any more.
 - D19 (2026-12-28, part 4): the mail of an invitation is made at its turn too, and dropped when its link works no more. Reason: it would hold a link that answers 404.
 - D20 (2026-12-28, part 4): `GET /api/unsubscribe/<token>` sends a browser to the page `/unsubscribe#<token>`. Reason: some mail programs open the address of the header instead of sending the `POST`, and opening may change nothing.
+- D21 (2026-12-28, part 5): the Docker image's `compressedBytes` from 19,490,000 to 21,490,000, by the rule in `performance-budgets.json` (measured plus about 10%, rounded up to the next 10 kB). Reason: part 4's image is 19,530,853 bytes, 133,538 more than the branch's base (19,397,315), all of it the feature's own code: no crate was added.
 
 ## Handoff
 
