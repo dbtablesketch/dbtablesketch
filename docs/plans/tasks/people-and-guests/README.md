@@ -104,6 +104,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D17 (2026-12-27, part 7): `totalGzipBytes` goes from 920,000 to 930,000. Reason: 925,043 bytes measured with this part, 915,667 before it (9,376 more), after the guests' own dialogs, the invitation's second kind and the cards of the design preview's Shared with me; the first load is 174,765 (92 more), within its budget.
 - D18 (2026-12-27, part 7): Leave shows only under Shared with me, not by level. Reason: `GET /api/diagrams?shared=true` is exactly what a person can leave, and a card elsewhere belongs to a member or the owner, who get 403.
 - D19 (2026-12-27, part 7): accepting an invitation to a diagram opens the diagram without a message. Reason: the diagram itself is the answer, and a person who is in the team by then does not find it under Shared with me.
+- D20 (2026-12-27, part 8): `totalGzipBytes` goes from 930,000 to 950,000, once for the merge with `email-sending` and the groups page. Reason: 942,851 bytes measured, 938,068 after the merge without the groups page (4,783 more); the first load is 174,971, within its budget.
+- D21 (2026-12-27, part 8): the members of a group are chosen in one dialog with a check box for each person and sent by Save, one request for each who joined or left. Reason: a group is mostly filled at once, and a request that fails leaves the dialog open over the group as it is then.
 
 ## Handoff
 
@@ -117,8 +119,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - **CI is still open** on part 7's commit (`345aea9a`): `server e2e`, `rust`, `js`, `performance` and
   PostgreSQL 15 were still running and the nine e2e shards had not started, so none of part 7's browser
   tests has a result yet (an earlier note said that they had passed, which was wrong).
-- Part 8 so far: `develop` with `email-sending` is merged in, and `/invite` no longer keeps the token in
-  the history entry (`placesKeeping` in `tests/server/account-steps.ts` checks it for both kinds).
+- Part 8 so far: `develop` with `email-sending` is merged in; `/invite` no longer keeps the token in the
+  history entry (`placesKeeping` in `tests/server/account-steps.ts` checks it for both kinds); and
+  `/settings/teams/<team id>/groups` is there with its preview (`/design-preview/teams/groups` and
+  `/groups-member`), linked from the team's page. Open: CI, the pictures, `gh pr ready`.
+- The groups page, in `features/teams/`: `team-groups.svelte` on `TeamGroupsState`, with
+  `group-dialogs.svelte`. Tests: `tests/server/team-groups.spec.ts`, `tests/e2e/team-groups-preview.spec.ts`
+  with the shared steps in `team-groups-pages.ts`, and `team-groups-state.svelte.test.ts`.
+  `tests/e2e/people-pictures.spec.ts` takes the pictures of the task's screens.
 - New tests in part 7, none of which has run yet: `tests/server/guests.spec.ts` (TM-06.1 to TM-06.5),
   `tests/e2e/manage-access-guests.spec.ts` with its steps in `manage-access-guests-pages.ts`, the two
   diagram states in `invitation-preview.spec.ts`, and unit tests in `access-client.test.ts`,

@@ -23,6 +23,17 @@ export type TeamMember = { userId: string; name: string; email: string; role: Te
 /** A user group of a team (TM-05), with the ids of the people in it. */
 export type UserGroup = { id: string; name: string; isEveryone: boolean; memberUserIds: string[] };
 
+/** A user group as the list of them has it (TM-05.6). */
+export type ListedUserGroup = UserGroup & {
+  /** What the group gets on each new diagram of the team; null for nothing (TM-05.4). */
+  defaultLevel: AccessLevel | null;
+  /** How many diagrams the group has access to; null for a plain member, who is not told. */
+  diagramCount: number | null;
+};
+
+/** What to change of a group; a missing field stays as it is. */
+export type UserGroupChange = { name?: string; defaultLevel?: AccessLevel | null };
+
 /** The roles an invitation can give (TM-01.2). */
 export type InvitedRole = "member" | "admin";
 
@@ -110,14 +121,46 @@ export class TeamsClient {
   }
 
   /** `GET /api/teams/{team_id}/groups`: Everyone and the team's own. */
-  async listGroups(teamId: string): Promise<UserGroup[]> {
+  async listGroups(teamId: string): Promise<ListedUserGroup[]> {
     const groups = await this.#list<UserGroupBody>(teamPath(teamId, "groups"));
-    return groups.map(({ id, name, is_everyone, member_user_ids }) => ({
-      id,
-      name,
-      isEveryone: is_everyone,
-      memberUserIds: member_user_ids,
+    return groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      isEveryone: group.is_everyone,
+      memberUserIds: group.member_user_ids,
+      defaultLevel: group.default_level,
+      diagramCount: group.diagram_count ?? null,
     }));
+  }
+
+  /** `POST /api/teams/{team_id}/groups` (TM-05.2): 409 `group_name_taken`. */
+  async createGroup(teamId: string, name: string, defaultLevel: AccessLevel | null): Promise<void> {
+    const body = { name, default_level: defaultLevel };
+    await this.#requester.send<unknown>("POST", teamPath(teamId, "groups"), body);
+  }
+
+  /** `PATCH /api/teams/{team_id}/groups/{group_id}` (TM-05.1, TM-05.2). */
+  async changeGroup(teamId: string, groupId: string, change: UserGroupChange): Promise<void> {
+    // JSON leaves an undefined field out, and null is the level none.
+    const body = { name: change.name, default_level: change.defaultLevel };
+    await this.#requester.send<unknown>("PATCH", teamPath(teamId, "groups", groupId), body);
+  }
+
+  /** `DELETE /api/teams/{team_id}/groups/{group_id}` (TM-05.5): its grants go with it. */
+  async deleteGroup(teamId: string, groupId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", teamPath(teamId, "groups", groupId));
+  }
+
+  /** `PUT /api/teams/{team_id}/groups/{group_id}/members/{user_id}` (TM-05.3): 422 `not_in_team`. */
+  async addGroupMember(teamId: string, groupId: string, userId: string): Promise<void> {
+    const path = teamPath(teamId, "groups", groupId, "members", userId);
+    await this.#requester.sendWithoutAnswer("PUT", path);
+  }
+
+  /** `DELETE /api/teams/{team_id}/groups/{group_id}/members/{user_id}` (TM-05.5). */
+  async removeGroupMember(teamId: string, groupId: string, userId: string): Promise<void> {
+    const path = teamPath(teamId, "groups", groupId, "members", userId);
+    await this.#requester.sendWithoutAnswer("DELETE", path);
   }
 
   /** `PATCH /api/teams/{team_id}/members/{user_id}` (TM-02.3): 409 `last_owner`. */
@@ -244,6 +287,9 @@ type UserGroupBody = {
   name: string;
   is_everyone: boolean;
   member_user_ids: string[];
+  default_level: AccessLevel | null;
+  /** Left out for a plain member. */
+  diagram_count?: number;
 };
 
 type PendingInvitationBody = {

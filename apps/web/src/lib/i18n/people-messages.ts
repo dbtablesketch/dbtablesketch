@@ -100,6 +100,58 @@ export const peopleMessages = {
     open: "Open the diagram",
     opening: "Opening...",
   },
+  /** A team's groups, /settings/teams/<team id>/groups (TM-05.6). */
+  teamGroups: {
+    heading: "Groups",
+    linkText: "Give several people of the team access to a diagram in one step.",
+    link: "See the groups",
+    description:
+      "A group can be given access to a diagram in Manage access, like a person. Its default level is what it gets on every diagram made in the team or moved into it from now on. Changing it changes nothing on the diagrams that are there already.",
+    loading: "Loading the groups...",
+    failed: "Could not load the groups.",
+    newGroup: "New group",
+    newGroupText: "Choose its members after you have made it.",
+    name: "Group name",
+    create: "Create group",
+    created: (name: string) => `The group ${name} was made.`,
+    noLevel: "None",
+    defaultLevel: "Default level",
+    defaultLevelIs: (levelName: string) => `Default level: ${levelName}`,
+    defaultLevelOf: (name: string, levelName: string) => `Default level of ${name}: ${levelName}`,
+    defaultLevelChanged: (name: string, levelName: string) =>
+      `Default level of ${name}: ${levelName}, for diagrams made or moved here from now on.`,
+    memberCount: (count: number) => (count === 1 ? "1 member" : `${count} members`),
+    everyone: "Always holds everybody in the team.",
+    noMembers: "Nobody is in this group yet.",
+    membersOf: (name: string) => `Members of ${name}`,
+    members: "Members",
+    changeMembersOf: (name: string) => `Change the members of ${name}`,
+    membersText: "Choose who is in this group. Their access changes with it.",
+    membersSaved: (name: string) => `The members of ${name} are saved.`,
+    save: "Save",
+    rename: "Rename",
+    renameGroup: (name: string) => `Rename ${name}`,
+    renameText: "The group keeps its members and its access.",
+    renamed: (name: string) => `The group is called ${name} now.`,
+    delete: "Delete",
+    deleteGroup: (name: string) => `Delete ${name}`,
+    deleteTitle: (name: string) => `Delete ${name}?`,
+    countingDiagrams: "Counting the diagrams...",
+    deleteWarning: (diagramCount: number | null) => {
+      const consequence =
+        "Its members keep only the access they have in other ways. This cannot be undone.";
+      if (diagramCount === null) {
+        return `Diagrams may be shared with this group. ${consequence}`;
+      }
+      if (diagramCount === 0) {
+        return "No diagram is shared with this group. This cannot be undone.";
+      }
+      return diagramCount === 1
+        ? `1 diagram is shared with this group. ${consequence}`
+        : `${diagramCount} diagrams are shared with this group. ${consequence}`;
+    },
+    deleted: (name: string) => `The group ${name} was deleted.`,
+  },
   /** Leave in a card's menu under Shared with me (TM-06.4). */
   leaveDiagram: {
     menuItem: "Leave",

@@ -12,6 +12,12 @@ export const loadTeamSettingsStartPage =
     ? async () => (await import("./team-settings-start-page.svelte")).default
     : undefined;
 
+/** Loads the page of a team's groups, /settings/teams/<team id>/groups; undefined in the static build. */
+export const loadTeamGroupsStartPage =
+  __APP_MODE__ === "server"
+    ? async () => (await import("./team-groups-start-page.svelte")).default
+    : undefined;
+
 /** Loads the design preview's team pages; undefined in a build without the preview. */
 export const loadPreviewTeams = __HAS_DESIGN_PREVIEW__
   ? () => import("#lib/features/design-preview/preview-teams.svelte")

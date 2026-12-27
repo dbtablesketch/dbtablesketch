@@ -7,7 +7,15 @@ import { loadPreviewTeams } from "#lib/features/teams/load-team-pages.ts";
 import type { PageLoad } from "./$types";
 
 // Written here and not read from the preview's own files, which a build without it leaves out.
-const viewNames = ["list", "no-teams", "member", "admin", "owner"] as const;
+const viewNames = [
+  "list",
+  "no-teams",
+  "member",
+  "admin",
+  "owner",
+  "groups",
+  "groups-member",
+] as const;
 
 export const load: PageLoad = ({ params }) => {
   const state = params.state ?? "list";

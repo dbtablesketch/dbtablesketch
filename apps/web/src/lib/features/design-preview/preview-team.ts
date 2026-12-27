@@ -1,13 +1,16 @@
 // The sample team of the design preview (TM-02.6), kept in the page: its buttons work, but nothing is
 // asked of a server and nothing outlives a reload.
+import type { TeamGroupsPorts } from "#lib/features/teams/team-groups-state.svelte.ts";
 import type { TeamSettingsPorts } from "#lib/features/teams/team-settings-state.svelte.ts";
 import type {
   InvitedRole,
+  ListedUserGroup,
   PendingInvitation,
   Team,
   TeamMember,
   TeamRole,
 } from "#lib/server-api/teams-client.ts";
+import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 export const previewTeamName = "Online shop";
 
@@ -82,5 +85,93 @@ export function previewTeamRequests(
     },
     countDiagrams: async () => 12,
     deleteTeam: async () => {},
+  };
+}
+
+const previewGroups: ListedUserGroup[] = [
+  {
+    id: "everyone",
+    name: "Everyone",
+    isEveryone: true,
+    memberUserIds: previewMembers.map(({ userId }) => userId),
+    defaultLevel: "edit",
+    diagramCount: 14,
+  },
+  {
+    id: "backend",
+    name: "Backend",
+    isEveryone: false,
+    memberUserIds: ["bea", "cleo"],
+    defaultLevel: "admin",
+    diagramCount: 12,
+  },
+  {
+    id: "design",
+    name: "Design",
+    isEveryone: false,
+    memberUserIds: [],
+    defaultLevel: null,
+    diagramCount: 0,
+  },
+];
+
+/** The requests of the page of the sample team's groups (TM-05.6), as the server would answer them. */
+export function previewGroupRequests(viewerRole: TeamRole): Omit<TeamGroupsPorts, "onSignedOut"> {
+  let groups = previewGroups;
+  const changeGroup = (groupId: string, change: (group: ListedUserGroup) => ListedUserGroup) => {
+    groups = groups.map((group) => (group.id === groupId ? change(group) : group));
+  };
+  const checkedName = (name: string, ownId: string | null) => {
+    const isTaken = groups.some(
+      (group) => group.id !== ownId && group.name.toLowerCase() === name.trim().toLowerCase(),
+    );
+    if (isTaken) {
+      throw new AuthRequestError({
+        code: "group_name_taken",
+        message: "The team has a group with this name already.",
+        status: 409,
+      });
+    }
+    return name.trim();
+  };
+  return {
+    readTeam: async () => ({ id: "preview-team", name: previewTeamName, role: viewerRole }),
+    listMembers: async () => previewMembers,
+    listGroups: async () =>
+      viewerRole === "member" ? groups.map((group) => ({ ...group, diagramCount: null })) : groups,
+    createGroup: async (name, defaultLevel) => {
+      const newGroup = {
+        id: `group-${name}`,
+        name: checkedName(name, null),
+        isEveryone: false,
+        memberUserIds: [],
+        defaultLevel,
+        diagramCount: 0,
+      };
+      groups = [...groups, newGroup];
+    },
+    changeGroup: async (groupId, change) => {
+      const name = change.name === undefined ? undefined : checkedName(change.name, groupId);
+      changeGroup(groupId, (group) => ({
+        ...group,
+        name: name ?? group.name,
+        defaultLevel: change.defaultLevel === undefined ? group.defaultLevel : change.defaultLevel,
+      }));
+    },
+    deleteGroup: async (groupId) => {
+      groups = groups.filter(({ id }) => id !== groupId);
+    },
+    addMember: async (groupId, userId) => {
+      changeGroup(groupId, (group) => ({
+        ...group,
+        memberUserIds: [...group.memberUserIds, userId],
+      }));
+    },
+    removeMember: async (groupId, userId) => {
+      changeGroup(groupId, (group) => ({
+        ...group,
+        memberUserIds: group.memberUserIds.filter((memberUserId) => memberUserId !== userId),
+      }));
+    },
   };
 }

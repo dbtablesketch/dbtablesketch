@@ -191,7 +191,43 @@ test("TM-04.4 a team's groups come with the people in them", async () => {
     ]),
   );
   expect(await client.listGroups("shop")).toEqual([
-    { id: "backend", name: "Backend", isEveryone: false, memberUserIds: ["bea"] },
+    {
+      id: "backend",
+      name: "Backend",
+      isEveryone: false,
+      memberUserIds: ["bea"],
+      defaultLevel: null,
+      diagramCount: null,
+    },
   ]);
   expect(sent[0]?.path).toBe("/api/teams/shop/groups");
+});
+
+test("TM-05.6 a group's requests name the team, the group and the person", async () => {
+  const { client, sent } = clientAnswering(() => Response.json({}));
+  await client.createGroup("shop", "Backend", null);
+  await client.changeGroup("shop", "backend", { name: "Servers" });
+  // None is sent as null, which is not the same as leaving the level out.
+  await client.changeGroup("shop", "backend", { defaultLevel: null });
+  expect(sent).toEqual([
+    {
+      path: "/api/teams/shop/groups",
+      method: "POST",
+      body: { name: "Backend", default_level: null },
+    },
+    { path: "/api/teams/shop/groups/backend", method: "PATCH", body: { name: "Servers" } },
+    { path: "/api/teams/shop/groups/backend", method: "PATCH", body: { default_level: null } },
+  ]);
+
+  const { client: emptyClient, sent: sentWithoutAnswer } = clientAnswering(
+    () => new Response(null, { status: 204 }),
+  );
+  await emptyClient.addGroupMember("shop", "backend", "bea");
+  await emptyClient.removeGroupMember("shop", "backend", "bea");
+  await emptyClient.deleteGroup("shop", "backend");
+  expect(sentWithoutAnswer.map(({ path, method }) => `${method} ${path}`)).toEqual([
+    "PUT /api/teams/shop/groups/backend/members/bea",
+    "DELETE /api/teams/shop/groups/backend/members/bea",
+    "DELETE /api/teams/shop/groups/backend",
+  ]);
 });

@@ -5,16 +5,26 @@
   import { resolve } from "$app/paths";
 
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
+  import { TeamGroupsState } from "#lib/features/teams/team-groups-state.svelte.ts";
+  import TeamGroups from "#lib/features/teams/team-groups.svelte";
   import { TeamListState } from "#lib/features/teams/team-list-state.svelte.ts";
   import TeamList from "#lib/features/teams/team-list.svelte";
   import { TeamSettingsState } from "#lib/features/teams/team-settings-state.svelte.ts";
   import TeamSettings from "#lib/features/teams/team-settings.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { TeamRole } from "#lib/server-api/teams-client.ts";
 
-  import { previewTeamRequests, previewTeams, previewUserIds } from "./preview-team.ts";
+  import {
+    previewGroupRequests,
+    previewTeamRequests,
+    previewTeams,
+    previewUserIds,
+  } from "./preview-team.ts";
 
-  let { viewName }: { viewName: "list" | "no-teams" | TeamRole } = $props();
+  type ViewName = "list" | "no-teams" | "groups" | "groups-member" | TeamRole;
+
+  let { viewName }: { viewName: ViewName } = $props();
 
   // The page is made anew for each state (its route's key).
   // svelte-ignore state_referenced_locally
@@ -54,10 +64,33 @@
     return teamState;
   }
 
-  const shown =
-    openedView === "list" || openedView === "no-teams"
-      ? { listState: openTeamList() }
-      : { teamState: openTeam(openedView) };
+  function openGroups(viewerRole: TeamRole): TeamGroupsState {
+    const groupsState = new TeamGroupsState(
+      { ...previewGroupRequests(viewerRole), onSignedOut: () => {} },
+      { ...peopleMessages.teamGroups, unexpectedAnswer },
+    );
+    void groupsState.load();
+    return groupsState;
+  }
+
+  function openView() {
+    switch (openedView) {
+      case "list":
+      case "no-teams":
+        return { listState: openTeamList() };
+      case "groups":
+        return { groupsState: openGroups("owner"), teamHref: previewAddress("owner") };
+      case "groups-member":
+        return { groupsState: openGroups("member"), teamHref: previewAddress("member") };
+      default:
+        return {
+          teamState: openTeam(openedView),
+          groupsHref: previewAddress(openedView === "member" ? "groups-member" : "groups"),
+        };
+    }
+  }
+
+  const shown = openView();
 
   const sections = [
     { href: previewAddress("list"), label: messages.teamSettings.teams, isCurrent: true },
@@ -68,6 +101,12 @@
   {#if shown.listState}
     <TeamList listState={shown.listState} teamAddress={previewAddress} />
   {:else if shown.teamState}
-    <TeamSettings teamState={shown.teamState} teamListHref={previewAddress("list")} />
+    <TeamSettings
+      teamState={shown.teamState}
+      teamListHref={previewAddress("list")}
+      groupsHref={shown.groupsHref}
+    />
+  {:else if shown.groupsState}
+    <TeamGroups groupsState={shown.groupsState} teamHref={shown.teamHref} />
   {/if}
 </SettingsFrame>
