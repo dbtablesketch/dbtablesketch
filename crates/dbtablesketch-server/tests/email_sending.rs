@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::SecretSetting;
 use dbtablesketch_server::features::email::mail_sender::{Mail, MailSender, SendProblem, SendStep};
+use dbtablesketch_server::features::email::mail_text::TestMail;
 use dbtablesketch_server::features::email::settings::{
     EmailSettings, GivenEmailSettings, SmtpSecurity, SmtpServer,
 };
@@ -350,12 +351,7 @@ async fn sv_11_5_a_username_without_protection_is_refused_before_connecting() {
         sender_address: "diagrams@example.com".to_owned(),
         sender_name: String::new(),
     };
-    let mail = Mail {
-        recipient_address: OWNER_EMAIL.to_owned(),
-        subject: "A subject".to_owned(),
-        text: "A text".to_owned(),
-        html: "<p>A text</p>".to_owned(),
-    };
+    let mail = Mail::new(OWNER_EMAIL.to_owned(), &TestMail);
     let failure = mail_server
         .trusting_sender()
         .send(&settings, &mail)

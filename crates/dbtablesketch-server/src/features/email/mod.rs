@@ -3,7 +3,9 @@
 
 pub mod dto;
 pub mod handlers;
+pub mod mail_queue;
 pub mod mail_sender;
+pub mod mail_text;
 pub mod routes;
 pub mod service;
 pub mod settings;

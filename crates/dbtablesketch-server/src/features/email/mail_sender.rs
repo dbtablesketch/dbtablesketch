@@ -5,8 +5,12 @@ use async_trait::async_trait;
 
 use super::settings::EmailSettings;
 
-/// A mail to one person. Not `Debug`: a mail's text never reaches a log line.
+/// A mail to one person, made by [`Mail::new`](super::mail_text) from its kind. Not `Debug`: a
+/// mail's text never reaches a log line.
+#[non_exhaustive]
 pub struct Mail {
+    /// The name of its kind, the only thing of a mail that a log line may say.
+    pub kind_name: &'static str,
     /// The address it goes to.
     pub recipient_address: String,
     /// The subject.

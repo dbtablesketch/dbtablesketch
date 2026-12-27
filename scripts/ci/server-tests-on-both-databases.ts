@@ -43,6 +43,7 @@ export const databaseTestFiles = [
   "diagram_repository",
   "diagram_route_levels",
   "diagram_thumbnails",
+  "email_queue",
   "email_secrets",
   "email_sending",
   "email_settings",
@@ -81,6 +82,7 @@ export const databaseTestFiles = [
  */
 export const otherTestFiles = [
   "app",
+  "email_text",
   "health",
   "healthcheck",
   "postgres_tls",

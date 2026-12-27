@@ -14,6 +14,7 @@ use crate::features::auth::setup_service::SetupToken;
 use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
+use crate::features::email::mail_queue::MailQueue;
 use crate::features::email::mail_sender::MailSender;
 use crate::features::email::settings::GivenEmailSettings;
 use crate::features::health::HealthCheck;
@@ -81,6 +82,8 @@ pub struct AppState {
     pub given_email_settings: Arc<GivenEmailSettings>,
     /// How mails are sent (SV-11.4): SMTP.
     pub mail_sender: Arc<dyn MailSender>,
+    /// The mails that wait to be sent, shared by every request (SV-11.6).
+    pub mail_queue: Arc<MailQueue>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
     pub public_url: Option<String>,
     /// Where a modified build's source code is (`DBTABLESKETCH_SOURCE_URL`), when it is set
@@ -143,6 +146,7 @@ impl AppState {
             instance_key: InstanceKey::of_this_process(),
             given_email_settings: Arc::new(GivenEmailSettings::default()),
             mail_sender: Arc::new(SmtpSender::default()),
+            mail_queue: Arc::new(MailQueue::default()),
             public_url: None,
             source_url: None,
             setup_token: None,

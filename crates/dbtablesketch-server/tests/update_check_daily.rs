@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::extract::FromRef;
-use dbtablesketch_server::features::auth::clock::Clock;
-use dbtablesketch_server::features::update_check::daily_check::{CheckTimer, run_daily_checks};
+use dbtablesketch_server::features::auth::clock::{Clock, Timer};
+use dbtablesketch_server::features::update_check::daily_check::run_daily_checks;
 use dbtablesketch_server::features::update_check::service::{UpdateCheckService, UpdateCheckState};
 use dbtablesketch_server::features::update_check::source::ReleaseSourceProblem;
 use dbtablesketch_server::state::AppState;
@@ -44,7 +44,7 @@ impl ClockAdvancingTimer {
 }
 
 #[async_trait]
-impl CheckTimer for ClockAdvancingTimer {
+impl Timer for ClockAdvancingTimer {
     async fn wait(&self, length: Duration) {
         self.clock.set(self.clock.now() + length);
         let length_in_hours = u32::try_from(length.as_secs() / ONE_HOUR.as_secs())

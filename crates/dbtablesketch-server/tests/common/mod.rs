@@ -41,6 +41,7 @@ use dbtablesketch_server::features::diagrams::repository::{
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
+use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
@@ -935,6 +936,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         instance_key: InstanceKey::of_this_process(),
         given_email_settings: Arc::new(GivenEmailSettings::default()),
         mail_sender: Arc::new(SmtpSender::default()),
+        mail_queue: Arc::new(MailQueue::default()),
         public_url: None,
         source_url: None,
         setup_token: None,

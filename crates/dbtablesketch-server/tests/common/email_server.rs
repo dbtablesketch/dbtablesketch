@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use axum::extract::FromRef;
 use axum::http::{Method, StatusCode};
-use dbtablesketch_server::features::email::mail_sender::MailSender;
+use dbtablesketch_server::features::email::mail_queue::{MailQueue, MailQueueService};
+use dbtablesketch_server::features::email::mail_sender::{Mail, MailSender};
 use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::email::settings::{EmailSettings, GivenEmailSettings};
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
@@ -48,6 +49,7 @@ pub struct EmailServer {
     pub given: GivenEmailSettings,
     pub public_url: Option<String>,
     pub mail_sender: Arc<dyn MailSender>,
+    pub mail_queue: Arc<MailQueue>,
     /// Every answer's body, for the tests that look for a secret in them.
     pub bodies: Mutex<Vec<String>>,
 }
@@ -60,6 +62,7 @@ impl EmailServer {
             given: GivenEmailSettings::default(),
             public_url: Some("https://diagrams.example.com".to_owned()),
             mail_sender: Arc::new(SmtpSender::default()),
+            mail_queue: Arc::new(MailQueue::default()),
             bodies: Mutex::new(Vec::new()),
         }
     }
@@ -71,6 +74,7 @@ impl EmailServer {
             clock: self.people.clock.clone(),
             password_hasher: self.people.password_hasher.clone(),
             mail_sender: Arc::clone(&self.mail_sender),
+            mail_queue: Arc::clone(&self.mail_queue),
             sign_in_limiter: Arc::clone(&self.people.sign_in_limiter),
             ..self.people.database.state()
         };
@@ -113,6 +117,11 @@ impl EmailServer {
     pub async fn send_test_mail(&self) -> Answer {
         let token = Some(self.people.owner_token.as_str());
         self.send(Method::POST, TEST_MAIL_PATH, None, token).await
+    }
+
+    /// Puts a mail into the queue, as a request does.
+    pub fn enqueue(&self, mail: Mail) {
+        MailQueueService::from_ref(&self.state()).enqueue(mail);
     }
 
     /// The email settings as the admin reads them.

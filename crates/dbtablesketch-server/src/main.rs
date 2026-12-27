@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, IsTerminal};
 use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use axum::extract::FromRef;
 use dbtablesketch_server::assets::INDEX_FILE;
@@ -152,9 +153,15 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         tracing::warn!("this server was built without the app: page paths answer 503");
     }
     let daily_checks = start_daily_checks(&state);
+    let mail_queue = Arc::clone(&state.mail_queue);
     let served = serve(listener, build_router(state), shutdown_signal()).await;
     // The daily check stops with the server, before the database closes (SV-01.9, SV-08.4).
     daily_checks.abort();
+    // Mails wait only in memory, so those left are lost: nothing waits for a mail server here.
+    let lost_mail_count = mail_queue.stop();
+    if lost_mail_count > 0 {
+        tracing::warn!(lost_mail_count, "stopped with mails that were not sent");
+    }
     let outcome = served.map_err(|error| format!("the server stopped: {error}"))?;
     match outcome {
         ServeOutcome::Finished => tracing::info!("every request answered"),

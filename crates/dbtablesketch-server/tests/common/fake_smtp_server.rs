@@ -57,6 +57,42 @@ pub struct ReceivedMail {
     pub is_encrypted: bool,
 }
 
+impl ReceivedMail {
+    /// The part of this media type as a person reads it, with its transfer encoding undone.
+    pub fn part(&self, media_type: &str) -> String {
+        let content_type = format!("Content-Type: {media_type}");
+        let (headers, body) = self
+            .content
+            .split("\n--")
+            .filter_map(|part| part.split_once("\n\n"))
+            .find(|(headers, _)| headers.contains(&content_type))
+            .expect("the mail has the part");
+        let bytes = if headers.contains("Content-Transfer-Encoding: base64") {
+            let encoded: String = body.split_whitespace().collect();
+            STANDARD.decode(encoded).expect("the part is Base64")
+        } else if headers.contains("Content-Transfer-Encoding: quoted-printable") {
+            quoted_printable_bytes(body)
+        } else {
+            body.as_bytes().to_vec()
+        };
+        let text = String::from_utf8(bytes).expect("the part is UTF-8");
+        text.replace("\r\n", "\n")
+    }
+}
+
+/// Undoes quoted-printable: `=` ends a line that goes on, or stands before a byte's two digits.
+fn quoted_printable_bytes(encoded: &str) -> Vec<u8> {
+    let joined = encoded.replace("=\n", "");
+    let mut pieces = joined.split('=');
+    let mut bytes = pieces.next().unwrap_or_default().as_bytes().to_vec();
+    for piece in pieces {
+        let (digits, rest) = piece.split_at(2);
+        bytes.push(u8::from_str_radix(digits, 16).expect("two hexadecimal digits"));
+        bytes.extend_from_slice(rest.as_bytes());
+    }
+    bytes
+}
+
 /// Everything the server got. Not `Debug`: it holds the password.
 #[derive(Clone, Default)]
 pub struct Received {

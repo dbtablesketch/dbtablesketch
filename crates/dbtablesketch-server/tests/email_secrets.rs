@@ -1,14 +1,18 @@
-//! The mail server's password stays secret (SV-11.2): it is saved, kept, refused, read and sent with over the
-//! real router and a real database, with every log line at `trace` captured from every thread. No
-//! answer, log line or stored row may hold it or the instance key. No assertion message prints them.
+//! The mail server's password stays secret (SV-11.2): it is saved, kept, refused, read and sent with
+//! over the real router and a real database, with every log line at `trace` captured from every
+//! thread. No answer, log line or stored row may hold it or the instance key, and no log line or
+//! table a mail's text or its token (SV-11.6). No assertion message prints them.
 
 mod common;
 
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::{LogFormat, LogLevel};
+use dbtablesketch_server::features::email::mail_sender::Mail;
+use dbtablesketch_server::features::email::mail_text::PasswordResetMail;
 use dbtablesketch_server::features::email::settings::SmtpSecurity;
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
@@ -34,7 +38,7 @@ impl Write for CapturedLogs {
     }
 }
 
-// AC: SV-11.2
+// AC: SV-11.2, SV-11.6
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
     let captured_logs = CapturedLogs::default();
@@ -93,6 +97,29 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
         assert_eq!(mail_server.received().sign_ins.len(), 1);
     }
 
+    // A mail with a token goes through the queue: one is sent, and one is refused with a reply that
+    // repeats the token.
+    let reset_token = "token-of-a-reset-".repeat(3);
+    let repeating_reply = format!("550 No links to {reset_token}");
+    for plan in [
+        FakeSmtpServerPlan::new(SmtpSecurity::Tls),
+        FakeSmtpServerPlan::new(SmtpSecurity::Tls).replying(SmtpMoment::Content, &repeating_reply),
+    ] {
+        let mail_server = plan.start().await;
+        server.mail_sender = Arc::new(mail_server.trusting_sender());
+        server.save_accepted(mail_server.email_settings()).await;
+        let mail = PasswordResetMail {
+            reset_link: format!("https://diagrams.example.com/reset-password#{reset_token}"),
+        };
+        server.enqueue(Mail::new("queued@example.com".to_owned(), &mail));
+        let started_at = Instant::now();
+        while server.mail_queue.mail_count() > 0 {
+            assert!(started_at.elapsed() < Duration::from_secs(30));
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(mail_server.received().mails.len(), 1);
+    }
+
     let captured = captured_logs
         .0
         .lock()
@@ -112,10 +139,18 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
         .lock()
         .expect("the bodies lock is not poisoned")
         .join("\n");
-    assert!(
-        !logs.contains("Sending email works"),
-        "a log line holds a mail's text"
-    );
+    let tables = format!("{:?}", server.people.database.contents().await);
+    assert!(logs.contains("a mail was not sent"), "the queue logs");
+    for (place, text) in [("a log line", &logs), ("a table", &tables)] {
+        for mail_part in [
+            "Sending email works",
+            "To set a new password",
+            "queued@example.com",
+            reset_token.as_str(),
+        ] {
+            assert!(!text.contains(mail_part), "{place} holds a part of a mail");
+        }
+    }
     for (place, text) in [
         ("an answer", &bodies),
         ("a log line", &logs),
