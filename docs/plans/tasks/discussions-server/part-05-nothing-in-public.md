@@ -17,6 +17,9 @@ A visitor of a public diagram cannot find out that somebody talks about it.
 - `RuledRouter` is how a route without a line in a table stops the server and every test.
 - `source_files_with(text)` finds source files that write a route by themselves.
 - `tests/common/sharing_server.rs` and `team_server.rs` have a public diagram, an owner, a member and a guest.
+- `live-editor` (#1213) runs beside this task and changes `features/live/` and `tests/live_*`: leave them alone.
+- The pull request's title stays `feat:[#176] discuss a diagram on a server`; its description names what is still without a screen (`discussions-panel`, `discussion-badges`) and has no closing word for issue 176.
+- Begin with the check runs of `5ec17cd6`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
