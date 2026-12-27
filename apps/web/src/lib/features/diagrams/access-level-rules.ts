@@ -7,6 +7,7 @@ export type AllowedActions = {
   change: boolean;
   /** Manage access, and private or public. */
   manageAccess: boolean;
+  delete: boolean;
   makeCopy: boolean;
   export: boolean;
 };
@@ -16,6 +17,7 @@ export function allowedActionsOf(level: AccessLevel | null): AllowedActions {
   return {
     change: level === null || level === "edit" || level === "admin",
     manageAccess: level === null || level === "admin",
+    delete: level === null || level === "admin",
     makeCopy: true,
     export: true,
   };

@@ -23,7 +23,9 @@ export class DiagramAccess {
 
   /** What the person may do with the diagram (TM-03.4); null while it is not on the server. */
   level = $state<AccessLevel | null>(null);
-  readonly allowed = $derived(allowedActionsOf(this.level));
+  /** Whether the server said that the person has no part in the diagram any more (TM-03.5). */
+  isEnded = $state(false);
+  readonly allowed = $derived(allowedActionsOf(this.isEnded ? "view" : this.level));
 
   /** Whether Manage access is open; it is loaded the first time. */
   isDialogOpen = $state(false);
@@ -53,6 +55,13 @@ export class DiagramAccess {
     if (this.#chosen === null) {
       this.#stored = stored;
     }
+  }
+
+  /** The person has no access any more: nothing is shared or managed from here. */
+  end(): void {
+    this.isEnded = true;
+    this.isDialogOpen = false;
+    this.#stored = null;
   }
 
   /**

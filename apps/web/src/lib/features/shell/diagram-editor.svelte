@@ -80,6 +80,7 @@
   import {
     DiagramStorageController,
     provideDiagramStorageController,
+    type EndedAccess,
   } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
   import { DiagramTabLock } from "#lib/features/diagrams/diagram-tab-lock.svelte.ts";
   import { dismissFileChangedNotice } from "#lib/features/diagrams/file-changed-notice.ts";
@@ -189,7 +190,7 @@
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
   import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { ServerStorage } from "#lib/storage/server-storage.ts";
-  import type { DiagramSummary } from "#lib/storage/storage-adapter.ts";
+  import { storageProblemOf, type DiagramSummary } from "#lib/storage/storage-adapter.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
   import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
 
@@ -251,15 +252,43 @@
             return stored;
           },
         });
-  /** Whether the person's level lets them change the diagram (TM-03.4). */
-  const isChangeAllowed = () => access?.allowed.change ?? true;
+  /** Whether the person's level lets them change the diagram (TM-03.4), until a save says no (TM-03.5). */
+  const isChangeAllowed = (): boolean =>
+    controller.endedAccess === null && (access?.allowed.change ?? true);
   /** Why it does not, in words; the build's constant keeps the words out of the static build. */
-  const levelReason = () =>
-    isServerMode && !isChangeAllowed() ? peopleMessages.cannotChange : null;
+  const levelReason = (): string | null => {
+    if (!isServerMode || isChangeAllowed()) {
+      return null;
+    }
+    return controller.endedAccess === null
+      ? peopleMessages.cannotChange
+      : peopleMessages.accessEnded[controller.endedAccess];
+  };
   function takeAccess() {
     if (access !== null && serverStorage !== null) {
+      if (controller.endedAccess === "gone") {
+        access.end();
+        return;
+      }
+      access.isEnded = false;
       access.level = serverStorage.levelOf(diagramId);
       access.take(serverStorage.accessOf(diagramId));
+    }
+  }
+  /** After a refused save (TM-03.5): the badge and Share follow what the person may do now. */
+  async function followEndedAccess(endedAccess: EndedAccess): Promise<void> {
+    if (endedAccess === "gone" || serverStorage === null) {
+      takeAccess();
+      return;
+    }
+    try {
+      await serverStorage.readLevel(diagramId);
+      takeAccess();
+    } catch (error) {
+      // Without an answer the editor stays read-only as it is.
+      if (storageProblemOf(error) === "not_found") {
+        controller.endAccess("gone");
+      }
     }
   }
   const controller = provideDiagramStorageController(
@@ -274,6 +303,7 @@
       isAutosaveOn: () => savingPreferences.isAutosaveOn,
       isServerStorage: isOnServer,
       isSavingAllowed: isChangeAllowed,
+      onAccessEnded: (endedAccess) => void followEndedAccess(endedAccess),
       afterServerSave: (savedDiagramId) => noteServerSave(savedDiagramId),
       onFileChanged: (notice) => diagramCommands.tellFileChanged(notice),
     }),
@@ -1634,7 +1664,7 @@
     }
   }
 
-  /** Reload or Save as a copy in the revision conflict question (SV-06.10), one at a time. */
+  /** Reload or Save as a copy after a refused save (SV-06.10, TM-03.5), one at a time. */
   let isAnsweringConflict = $state(false);
 
   async function answerConflict(answer: () => Promise<void>) {
@@ -1790,10 +1820,13 @@
 
   async function openMakeCopy() {
     // A list that cannot be read still offers a new diagram, and without teams it goes to Personal.
-    [copyTargets, accountPlaces] = await Promise.all([
+    const [diagramsHere, places] = await Promise.all([
       savedDiagramChoices().catch(() => []),
       readAccountPlaces().catch(() => undefined),
     ]);
+    // Only a diagram the person may change can take the copy (TM-03.6).
+    copyTargets = diagramsHere.filter((diagram) => diagram.isChangeAllowed !== false);
+    accountPlaces = places;
     isMakeCopyOpen = true;
   }
 
@@ -2027,7 +2060,7 @@
           ? messages.saveStatus.clickToAllowFile
           : undefined}
         saveProblem={controller.saveStatus.kind === "not_saved"
-          ? controller.saveStatus.reason
+          ? (levelReason() ?? controller.saveStatus.reason)
           : undefined}
         onSaveStatusClick={isChangeAllowed() ? () => void diagramCommands.save() : undefined}
         {diagramSwitch}
@@ -2109,6 +2142,18 @@
         <span>{messages.tabLock.message}</span>
         <Button size="sm" onclick={editHere}>{messages.tabLock.editHere}</Button>
       </aside>
+    {/if}
+
+    {#if controller.endedAccess !== null && loadShareControls && !layout.isPresenting}
+      {@const endedAccess = controller.endedAccess}
+      {#await loadShareControls() then { AccessEndedBanner }}
+        <AccessEndedBanner
+          {endedAccess}
+          isBusy={isAnsweringConflict}
+          onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
+          onExport={() => layout.openExport()}
+        />
+      {/await}
     {/if}
 
     <div class="relative flex min-h-0 flex-1">
@@ -2274,7 +2319,7 @@
       isOpen={controller.isConflictDialogOpen}
       isBusy={isAnsweringConflict}
       onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
-      onSaveAsCopy={() => void answerConflict(diagramCommands.saveConflictAsCopy)}
+      onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
       onClose={() => diagramCommands.closeConflictQuestion()}
     />
     <FileChangedDialog

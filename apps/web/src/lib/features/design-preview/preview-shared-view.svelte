@@ -130,5 +130,10 @@
 {:else if view === "snapshot" || view === "snapshot-expired"}
   <SnapshotView {readSnapshot} openCopy={(document) => openCopyIn(place, handOff, document)} />
 {:else}
-  <SharedView readDiagram={readSample} isOwnDiagram={async () => true} {versions} {docsAddress} />
+  <SharedView
+    readDiagram={readSample}
+    isOpenInEditorAllowed={async () => true}
+    {versions}
+    {docsAddress}
+  />
 {/if}

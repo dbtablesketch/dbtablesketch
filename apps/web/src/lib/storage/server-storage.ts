@@ -29,6 +29,7 @@ type DiagramListItem = {
   thumbnail_revision?: unknown;
   is_favorite?: unknown;
   visibility?: unknown;
+  access?: unknown;
 };
 
 /** Who can open a diagram besides its owner (SH-01.1): nobody, or anyone with its link. */
@@ -57,6 +58,8 @@ export type DashboardDiagram = {
   isFavorite: boolean;
   /** Whether anyone with its link can look at it (DM-09.3). */
   visibility: DiagramVisibility;
+  /** What the person may do with it (TM-03.6). */
+  access: AccessLevel;
   /**
    * The stored revision when the list was read; Edit refuses to save over a newer one (DM-08.2).
    * 0 when the server sent none, which no stored diagram has, so such a diagram is never edited.
@@ -116,6 +119,21 @@ export class ServerStorage implements StorageAdapter {
   /** What the person may do with the diagram, or null when this tab never loaded or saved it. */
   levelOf(diagramId: string): AccessLevel | null {
     return this.#levels.get(diagramId) ?? null;
+  }
+
+  /**
+   * Asks the server again what the person may do with the diagram, after it refused a save (TM-03.5).
+   * The revision this tab holds stays, so a later save still finds somebody else's newer one. Fails
+   * with the `not_found` problem when the person has no level any more.
+   */
+  async readLevel(diagramId: string): Promise<AccessLevel> {
+    const answer = await this.#requests.send<{ access?: unknown } | null>(
+      "GET",
+      diagramPath(diagramId),
+    );
+    const level = accessLevelOf(answer?.access) ?? "view";
+    this.#levels.set(diagramId, level);
+    return level;
   }
 
   /** When the diagram was last saved, or null when this tab never loaded or saved it. */
@@ -381,6 +399,7 @@ function dashboardDiagramOf(item: DiagramListItem): DashboardDiagram {
         : null,
     isFavorite: item.is_favorite === true,
     visibility: item.visibility === "public" ? "public" : "private",
+    access: accessLevelOf(item.access) ?? "view",
     revision: typeof item.revision === "number" ? item.revision : 0,
   };
 }
@@ -392,6 +411,7 @@ function summaryOf(item: DiagramListItem): DiagramSummary {
     dialect: item.dialect,
     tableCount: item.table_count,
     savedAt: item.updated_at,
+    ...(item.access === "view" || item.access === "comment" ? { isChangeAllowed: false } : {}),
   };
 }
 

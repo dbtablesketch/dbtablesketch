@@ -293,6 +293,7 @@ describe("ServerStorage", () => {
           is_favorite: true,
           visibility: "public",
           share_id: "AAAAAAAAAAAAAAAAAAAAAA",
+          access: "comment",
         },
       ]),
     ]);
@@ -309,6 +310,7 @@ describe("ServerStorage", () => {
         thumbnailRevision: 2,
         isFavorite: true,
         visibility: "public",
+        access: "comment",
         revision: 3,
       },
     ]);
@@ -345,9 +347,44 @@ describe("ServerStorage", () => {
         thumbnailRevision: null,
         isFavorite: false,
         visibility: "private",
+        access: "view",
         revision: 0,
       },
     ]);
+  });
+
+  test("TM-03.6 the list says which diagrams the person may only look at", async () => {
+    const listed = (["view", "comment", "edit", "admin"] as const).map((access) => ({
+      id: access,
+      name: access,
+      dialect: "mysql",
+      table_count: 0,
+      updated_at: "2026-12-16T10:00:00Z",
+      access,
+    }));
+    const { storage } = fakeFetch([jsonResponse(200, listed)]);
+
+    const summaries = await storage.list();
+
+    expect(summaries.filter((summary) => summary.isChangeAllowed === false)).toHaveLength(2);
+    expect(summaries[2]).not.toHaveProperty("isChangeAllowed");
+    expect(summaries[3]).not.toHaveProperty("isChangeAllowed");
+  });
+
+  test("TM-03.5 readLevel asks for the level again and keeps the revision this tab holds", async () => {
+    const answer = (revision: number, access: string) =>
+      jsonResponse(200, {
+        revision,
+        updated_at: "2026-12-16T10:00:00Z",
+        document: {},
+        access,
+      });
+    const { storage } = fakeFetch([answer(2, "edit"), answer(5, "comment")]);
+    await storage.load(blogId);
+
+    expect(await storage.readLevel(blogId)).toBe("comment");
+    expect(storage.levelOf(blogId)).toBe("comment");
+    expect(storage.revisionOf(blogId)).toBe(2);
   });
 
   test("listDashboard fails with the unexpected answer when the list is not an array", async () => {

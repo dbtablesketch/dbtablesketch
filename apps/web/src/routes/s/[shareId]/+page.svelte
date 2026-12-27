@@ -14,7 +14,7 @@
 {#key shareId}
   <SharedView
     readDiagram={(entityTag) => client.readSharedDiagram(shareId, entityTag)}
-    isOwnDiagram={(diagramId) => client.isOwnDiagram(diagramId)}
+    isOpenInEditorAllowed={(diagramId) => client.isOpenInEditorAllowed(diagramId)}
     versions={{
       list: () => client.listVersions(shareId),
       read: (versionId) => client.readVersion(shareId, versionId),

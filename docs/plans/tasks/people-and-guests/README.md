@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 The read-only editor (2026-12-27; its tests have not run yet, see Handoff)
-- [ ] Part 2 When access ends
+- [x] Part 2 When access ends (2026-12-27; its tests have not run yet, see Handoff)
 - [ ] Part 3 The access list
 - [ ] Part 4 Guest invitations
 - [ ] Part 5 What a guest can see
@@ -89,38 +89,43 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-27, adviser): the two parts in the browser come first. Reason: `email-sending` compiles the server at that time, and the read-only editor needs only `access`, which the server answers already.
 - D3 (2026-12-27, adviser): a guest is a person with a direct grant on a diagram who is not in its team; there is no table or mark for guests. Reason: TM-06.6 has a guest become a member and back by nothing but their membership.
 - D4 (2026-12-27, adviser): comment opens the same read-only editor as view, with another badge. Reason: discussions are a later task (D27).
+- D5 (2026-12-27, part 2): a save answered 404 always says "You no longer have access to this diagram.", also when the diagram was deleted. Reason: the two answers are equal byte for byte. The texts for a card and for the editor's not found page name both.
 
 ## Handoff
 
-- Done: part 1. Below edit the editor is read-only with a "View only" or "Can comment" badge, in the
-  app and in the preview (`?show=view-only`, `?show=can-comment`). With edit, Manage access and the
-  visibility are left out. `bun run check` passes.
-- Checked by the adviser on part 1, from its commit and its Handoff; its tests had not run in CI yet, and the adviser reads the code while part 2 runs
-- Left: parts 2 to 8.
-- **CI is still open** on part 1's commit, and none of its tests has run. Part 2 reads the check runs
-  first. New tests: `tests/server/access-read-only.spec.ts`, `tests/e2e/access-read-only-preview.spec.ts`,
-  `access-level-rules.test.ts`, and cases named TM-03.4 in `server-storage.test.ts`,
-  `diagram-storage-controller.svelte.test.ts` and `preview-diagram.svelte.test.ts`. On the commit
-  part 1 started from (`cd40b873`) no check had failed; `acceptance` and `release site` were still open.
-- For part 2:
-  - `ServerStorage.levelOf(id)` holds the level of the last load (admin after a create, view when an
-    answer names none). `DiagramAccess.level` is the state the editor follows and `access.allowed` the
-    rule (`features/diagrams/access-level-rules.ts`). Setting `access.level` turns the editor
-    read-only at once: canvas, Code, commands, History, Save and autosave (`isSavingAllowed` of the
-    storage controller). `takeAccess()` in `diagram-editor.svelte` copies it from the storage, so a
-    lowered level goes into the storage too, or the next opening effect puts the old one back.
-  - `none` is no `AccessLevel`; a 404 on a save needs its own state.
-  - The reason text is one sentence, `peopleMessages.cannotChange`, given by `levelReason()`.
-  - A save already waiting in the controller's queue is not checked against the level again unless it
-    is an autosave (`#write`).
-  - Make a copy works below edit (`isCopyAllowed`), and copies what is on screen.
-  - A recovery draft is still offered below edit: restoring it shows the changes, which can then be
-    copied or exported, not saved.
-  - A tab below edit takes no tab lock, so it never shows "open in another tab".
-  - `tests/server/access-steps.ts` has `shareShopWithMember` and `grantLevel` to lower a level.
-- Also fixed: the save time of a team's or somebody else's diagram, which was "never saved" in the
-  editor since the list of Personal does not hold it; it now falls back to `savedAtOf` of the storage.
-- Decisions: D1 to D4.
-- Files: `apps/web/src/lib/i18n/people-messages.ts`, `features/sharing/level-badge.svelte`,
-  `features/diagrams/access-level-rules.ts`, `tests/e2e/read-only-editor-pages.ts` and the ones above.
+- Done: parts 1 and 2. A save refused with 403 or 404 ends saving: the editor is read-only with a
+  banner, Save as a copy and Export, and the changes stay on screen and in the recovery draft. The
+  dashboard's cards show View only or Can comment, and their menus have what the level allows. Open in
+  editor on the shared view follows the level. `bun run check` passes (format, lint and types).
+- Left: parts 3 to 8.
+- **CI is still open** on part 2's commit, and none of its tests has run. Part 3 reads the check runs
+  first. When part 2 was written, no check had failed on `959f29de`, but `js`, `server e2e`, every
+  `e2e` shard, `performance` and `docker image` had not finished, and part 2's push may have cancelled
+  them. So part 1's tests may have their first result on part 2's commit too.
+- New tests in part 2: `tests/server/access-lowered.spec.ts` (TM-03.5), `tests/server/dashboard-access.spec.ts`
+  (TM-03.6, SH-01.6), `tests/e2e/access-ended-preview.spec.ts`, `describe-card-problem.test.ts`, and cases
+  named TM-03.5 or TM-03.6 in `diagram-storage-controller.svelte.test.ts` and `server-storage.test.ts`.
+- Not measured: the bundle sizes. The banner is in the static build only for the design preview; watch
+  `totalGzipBytes` in the `js` job.
+- For the next parts:
+  - `DiagramStorageController.endedAccess` is `lowered`, `gone` or null, set by `endAccess()`. It is
+    cleared only when the diagram is loaded from the server again. The editor's `isChangeAllowed()`
+    reads it before the level, so a raised level needs a reload (RT-04.3 changes that later).
+  - After a 403 the editor asks `ServerStorage.readLevel(id)`, which keeps this tab's revision, for the
+    badge. `DiagramAccess.end()` hides Share and the badges after a 404.
+  - `isLevelTooLow(error)` in `storage-adapter.ts` tells a 403 `forbidden` from other failures.
+  - `DashboardDiagram.access` is the level; an answer that names none reads as view.
+    `describeCardProblem()` has the words for a card whose access changed (part 7, Shared with me).
+  - `allowedActionsOf()` also has `delete`. `DiagramSummary.isChangeAllowed` is false below edit, and
+    Make a copy leaves such diagrams out as places to add to.
+  - `SharingClient.isOwnDiagram` is now `isOpenInEditorAllowed`; the server's 200 or 404 to `HEAD`
+    already followed the level.
+  - `tests/server/access-steps.ts` has `shareShopWithMember`, `grantLevel`, `removeLevel` and `readTeamId`.
+  - From part 1: `ServerStorage.levelOf(id)` has the level of the last load, `access.allowed` the rule,
+    and `takeAccess()` in `diagram-editor.svelte` copies the first to the second. A tab opened below edit
+    takes no tab lock. A recovery draft is still offered below edit, to copy or export.
+- Decisions: D1 to D5.
+- Files: `features/sharing/access-ended-banner.svelte`, `features/dashboard/describe-card-problem.ts`,
+  `i18n/people-messages.ts`, `tests/e2e/access-ended-pages.ts` and the ones above. The preview shows the
+  banner with `?show=access-lowered` and `?show=access-ended`.
 - Open questions: none.

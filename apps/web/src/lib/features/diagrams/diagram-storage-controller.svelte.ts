@@ -55,6 +55,7 @@ import {
   type RecoveryDrafts,
 } from "#lib/storage/recovery-drafts.ts";
 import {
+  isLevelTooLow,
   StorageError,
   storageProblemOf,
   type DiagramSummary,
@@ -64,6 +65,12 @@ import {
 import type { StoragePersistence } from "#lib/storage/storage-persistence.svelte.ts";
 
 export type DiagramLoadStatus = "loading" | "ready" | "not_found" | "failed";
+
+/**
+ * How the person's access ended while the diagram was open (TM-03.5), as a refused save told it:
+ * `lowered` may still look at the diagram, `gone` has no part in it any more, or it was deleted.
+ */
+export type EndedAccess = "lowered" | "gone";
 
 export type SaveResult =
   | { ok: true; fileProblem: LinkedFileProblem | null }
@@ -130,6 +137,11 @@ type ControllerOptions = {
    */
   isSavingAllowed?: () => boolean;
   /**
+   * Server mode (TM-03.5): called when a save was refused because the person may not change the
+   * diagram any more, once `endedAccess` says so.
+   */
+  onAccessEnded?: (endedAccess: EndedAccess) => void;
+  /**
    * Server mode (DM-01.6): called after each successful server write (Save, autosave, saving
    * before leaving), once the save has answered, so the save request always goes before any
    * thumbnail work. What it does never changes the save's result or status.
@@ -156,6 +168,7 @@ export class DiagramStorageController {
   readonly #isServerStorage: boolean;
   readonly #isSavingAllowed: () => boolean;
   readonly #autosaveSecondMilliseconds: number;
+  readonly #onAccessEnded: ((endedAccess: EndedAccess) => void) | null;
   readonly #afterServerSave: ((diagramId: string) => void) | null;
   readonly #onFileChanged: ((notice: FileChangedNotice) => void) | null;
   /** The changed file the user was last told or asked about, by its stamp on disk. */
@@ -190,6 +203,11 @@ export class DiagramStorageController {
   conflictQuestion = $state<{ storedRevision: number | null } | null>(null);
   /** Whether the conflict dialog is on screen; closed, the question still waits. */
   isConflictDialogOpen = $state(false);
+  /**
+   * Server mode (TM-03.5): a save was refused because the person's access ended. Nothing is sent from
+   * then on; the changes stay on screen and in the recovery draft until the diagram is opened again.
+   */
+  endedAccess = $state<EndedAccess | null>(null);
   isSaving = $state(false);
   /**
    * The linked file changed on disk since the app last read or wrote it (PG-09.7): Save stopped
@@ -245,6 +263,7 @@ export class DiagramStorageController {
     this.#persistence = options.persistence ?? null;
     this.#isServerStorage = options.isServerStorage ?? false;
     this.#isSavingAllowed = options.isSavingAllowed ?? (() => true);
+    this.#onAccessEnded = options.onAccessEnded ?? null;
     this.#afterServerSave = options.afterServerSave ?? null;
     this.#onFileChanged = options.onFileChanged ?? null;
     // Server mode: autosave is a setting of the diagram, the same in every browser (DM-03.4).
@@ -365,6 +384,7 @@ export class DiagramStorageController {
   async openSaved(diagramId: string): Promise<void> {
     await this.#open(async () => {
       const bytes = await this.#storage.load(diagramId);
+      this.#forgetEndedAccess();
       await this.#openBytes(bytes);
       const summary = await this.#savedSummaryOf(diagramId);
       this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
@@ -455,13 +475,13 @@ export class DiagramStorageController {
   }
 
   /**
-   * Whether autosave may run now (PG-17.2, PG-17.4, SV-06.10, TM-03.4): it is on, the diagram is editable,
+   * Whether autosave may run now (PG-17.2, PG-17.4, SV-06.10, TM-03.4, TM-03.5): it is on, the diagram is editable,
    * has been saved somewhere (a diagram from a link by its first Save), is open, and no file changed or revision conflict question is waiting.
    */
   get canAutosave(): boolean {
     return (
       this.#isAutosaveOn() &&
-      this.#isSavingAllowed() &&
+      this.#maySave &&
       !this.#session.isReadOnly &&
       this.savePlace !== null &&
       !(this.#isLinkDraft && this.savedAt === null) &&
@@ -469,6 +489,11 @@ export class DiagramStorageController {
       this.conflictQuestion === null &&
       this.status === "ready"
     );
+  }
+
+  /** Whether the person may save, as far as this tab knows (TM-03.4, TM-03.5). */
+  get #maySave(): boolean {
+    return this.endedAccess === null && this.#isSavingAllowed();
   }
 
   /** Drops a waiting autosave: when Autosave is turned off, and when the editor closes. */
@@ -627,7 +652,7 @@ export class DiagramStorageController {
    * nothing when there are no unsaved changes.
    */
   async save(options: { isOverwriteAllowed?: boolean } = {}): Promise<SaveResult> {
-    if (this.#session.isReadOnly || !this.#isSavingAllowed()) {
+    if (this.#session.isReadOnly || !this.#maySave) {
       return { ok: false, reason: "read_only" };
     }
     if (this.savePlace === null) {
@@ -674,6 +699,9 @@ export class DiagramStorageController {
       }
       if (this.#hasNothingToSaveOnServer) {
         return { ok: true, fileProblem: null };
+      }
+      if (!this.#maySave) {
+        return { ok: false, reason: "read_only" };
       }
       if (options.isAutosave && !this.canAutosave) {
         return { ok: true, fileProblem: null };
@@ -857,11 +885,39 @@ export class DiagramStorageController {
       this.conflictQuestion = { storedRevision };
       this.isConflictDialogOpen = true;
       this.#autosaveTimer.cancel();
+    } else if (isLevelTooLow(error)) {
+      this.endAccess("lowered");
+    } else if (problem === "not_found") {
+      this.endAccess("gone");
     } else if (this.canAutosave) {
       this.followAutosaveSetting();
       this.#autosaveTimer.retryLater();
     }
     return problem;
+  }
+
+  /**
+   * Server mode (TM-03.5): the person may not change the diagram any more, so nothing else is sent.
+   * What is on screen is written to the recovery draft at once: a save that went well just before may
+   * have dropped the draft that held the last changes.
+   */
+  endAccess(endedAccess: EndedAccess): void {
+    this.endedAccess = endedAccess;
+    this.#autosaveTimer.cancel();
+    if (this.hasUnsavedChanges && this.#session.documentId) {
+      this.#draftWriter.diagramId = this.#session.documentId;
+      this.#draftWriter.schedule();
+      void this.#draftWriter.flush();
+    }
+    this.#onAccessEnded?.(endedAccess);
+  }
+
+  /** The diagram was opened from the server again, which said anew what the person may do. */
+  #forgetEndedAccess(): void {
+    if (this.endedAccess !== null) {
+      this.endedAccess = null;
+      this.#clearStorageProblem();
+    }
   }
 
   #clearStorageProblem(): void {
@@ -890,7 +946,9 @@ export class DiagramStorageController {
       return;
     }
     await this.#open(async () => {
-      await this.#openBytes(await this.#storage.load(diagramId));
+      const bytes = await this.#storage.load(diagramId);
+      this.#forgetEndedAccess();
+      await this.#openBytes(bytes);
       const summary = await this.#savedSummaryOf(diagramId);
       this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
     });
@@ -903,7 +961,7 @@ export class DiagramStorageController {
   }
 
   /**
-   * Save as a copy in the conflict question (SV-06.10), once the copy is saved: this tab's changes
+   * Save as a copy in the conflict question (SV-06.10) or after access ended (TM-03.5), once the copy is saved: this tab's changes
    * live on in the copy, so the question, autosave and the recovery draft of this diagram are
    * dropped, and the editor opens the copy without asking about leaving unsaved changes. The saved
    * diagram keeps the other tab's version.

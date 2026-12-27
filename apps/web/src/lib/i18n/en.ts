@@ -198,7 +198,8 @@ export const messages = {
     notFoundText:
       "It may have been deleted, saved in another browser, or opened from a file and never saved here. Open the file again to keep working on it.",
     notFoundOnServerTitle: "This diagram is not on this server",
-    notFoundOnServerText: "It may have been deleted, or the link may be wrong.",
+    notFoundOnServerText:
+      "It may have been deleted, you may no longer have access to it, or the link may be wrong.",
     failedTitle: "The diagram could not be opened",
     backToList: "Back to your diagrams",
   },

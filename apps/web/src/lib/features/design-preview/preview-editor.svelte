@@ -125,6 +125,7 @@
   import SaveToAccountButton from "#lib/features/canvas-ui/save-to-account-button.svelte";
   import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
 
+  import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
   import { createPreviewAccess } from "./preview-access.ts";
   import { provideEditorPreviewState, snapStep } from "./editor-preview-state.svelte.ts";
   import ExportDialog from "#lib/features/canvas-ui/export-dialog/export-dialog.svelte";
@@ -265,7 +266,8 @@
    * computer, which has no folder (D10), `?show=playground` is a server's playground, with Save to
    * account (PG-03.1) and its snapshot links (PG-07.3), `?show=sharing` is a diagram on a server,
    * with Share (SH-02), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
-   * a server, which this person may not change (TM-03.4). Read once, when the preview opens.
+   * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
+   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -273,12 +275,27 @@
   const canSaveToAccount =
     shownOnOpen === "playground" || (isServerMode && place.kind === "browser");
   /** Share (SH-02): where the server keeps the diagrams, and where `?show=sharing` asks for it. */
+  const endedAccess: EndedAccess | null =
+    shownOnOpen === "access-lowered" ? "lowered" : shownOnOpen === "access-ended" ? "gone" : null;
   const shownLevel =
-    shownOnOpen === "view-only" ? "view" : shownOnOpen === "can-comment" ? "comment" : "admin";
+    shownOnOpen === "view-only" || endedAccess === "lowered"
+      ? "view"
+      : shownOnOpen === "can-comment"
+        ? "comment"
+        : "admin";
   const access =
-    shownOnOpen === "sharing" || shownLevel !== "admin" || (isServerMode && place.kind === "server")
+    shownOnOpen === "sharing" ||
+    shownLevel !== "admin" ||
+    endedAccess !== null ||
+    (isServerMode && place.kind === "server")
       ? createPreviewAccess(shownLevel)
       : null;
+  if (endedAccess === "gone") {
+    access?.end();
+  }
+  /** Why the diagram cannot be changed, in the app's words. */
+  const readOnlyReason =
+    endedAccess === null ? peopleMessages.cannotChange : peopleMessages.accessEnded[endedAccess];
   diagram.isReadOnly = access !== null && !access.allowed.change;
   /** The sign-in page a signed-out visitor passes; signing in there only pretends. */
   let isSignInStepShown = $state(false);
@@ -324,7 +341,14 @@
     const clock = setInterval(() => (now = new Date()), 30_000);
     return () => clearInterval(clock);
   });
-  const savedState = $derived(describeSaveStatus(saving.status, now));
+  const savedState = $derived(
+    describeSaveStatus(
+      endedAccess === null
+        ? saving.status
+        : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
+      now,
+    ),
+  );
 
   /** Says where the preview saved, in the real editor's words. */
   function announceSave(place: SavePlace) {
@@ -1233,6 +1257,7 @@
       diagramName={diagram.settings.name}
       {savedState}
       linkedFile={saving.linkedFile}
+      saveProblem={endedAccess === null ? undefined : readOnlyReason}
       onSaveStatusClick={diagram.isReadOnly ? undefined : () => void saveFromPreview()}
       {diagramSwitch}
     >
@@ -1276,6 +1301,16 @@
         {/if}
       {/snippet}
     </EditorTopBar>
+  {/if}
+
+  {#if endedAccess !== null && loadShareControls && !editor.isPresenting}
+    {#await loadShareControls() then { AccessEndedBanner }}
+      <AccessEndedBanner
+        {endedAccess}
+        onSaveAsCopy={() => toast.success(messages.revisionConflict.copySaved)}
+        onExport={() => editor.openExport()}
+      />
+    {/await}
   {/if}
 
   <div class="relative flex min-h-0 flex-1">
@@ -1323,7 +1358,7 @@
           {#await loadHistoryPanel() then { default: HistoryPanel }}
             <HistoryPanel
               versions={versions.versions}
-              readOnlyReason={diagram.isReadOnly ? peopleMessages.cannotChange : null}
+              readOnlyReason={diagram.isReadOnly ? readOnlyReason : null}
               onTag={() => openVersionDialog({ kind: "tag" })}
               onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
               onRestore={(version) => openVersionDialog({ kind: "restore", version })}

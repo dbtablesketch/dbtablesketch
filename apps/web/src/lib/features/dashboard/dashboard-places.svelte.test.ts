@@ -29,6 +29,7 @@ function diagram(id: string): DashboardDiagram {
     thumbnailRevision: null,
     isFavorite: false,
     visibility: "private",
+    access: "admin",
     revision: 1,
   };
 }

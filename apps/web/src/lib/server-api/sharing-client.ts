@@ -133,10 +133,11 @@ export class SharingClient {
   }
 
   /**
-   * Whether the visitor may open the diagram in the editor, which only its owner may (SH-01.4).
+   * Whether the visitor may open the diagram in the editor, which everybody with a level on it may
+   * (TM-03.6); the server answers 404 to all others.
    * `HEAD`, since the document is already here. No answer is a no.
    */
-  async isOwnDiagram(diagramId: string): Promise<boolean> {
+  async isOpenInEditorAllowed(diagramId: string): Promise<boolean> {
     try {
       const response = await this.#fetchFunction(ownPath(diagramId), {
         method: "HEAD",

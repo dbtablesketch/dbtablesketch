@@ -21,6 +21,20 @@ export async function grantLevel(
   expect(granted.status()).toBe(200);
 }
 
+/** Takes the person's direct grant away, which leaves them no level on the online shop. */
+export async function removeLevel(manager: APIRequestContext, userId: string): Promise<void> {
+  const removed = await manager.delete(`/api/diagrams/${onlineShopId}/access/users/${userId}`);
+  expect(removed.status()).toBe(204);
+}
+
+/** The id of the one team the person is in. */
+export async function readTeamId(request: APIRequestContext): Promise<string> {
+  const answer = await request.get("/api/teams");
+  expect(answer.status()).toBe(200);
+  const [team] = (await answer.json()) as { id: string }[];
+  return team?.id ?? "";
+}
+
 /**
  * Sets the server up with the online shop in a team: `request` is the team's owner, and the page is
  * signed in as a member whose only source of a level is a direct grant. Returns the member's id.

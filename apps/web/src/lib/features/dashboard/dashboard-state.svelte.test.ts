@@ -25,6 +25,7 @@ function diagram(
     thumbnailRevision: null,
     isFavorite: false,
     visibility: "private",
+    access: "admin",
     revision: 1,
     ...fields,
   };

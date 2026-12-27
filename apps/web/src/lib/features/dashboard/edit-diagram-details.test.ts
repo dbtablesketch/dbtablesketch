@@ -27,6 +27,7 @@ const listedDiagram: DashboardDiagram = {
   thumbnailRevision: null,
   isFavorite: true,
   visibility: "public",
+  access: "admin",
   revision: 3,
 };
 

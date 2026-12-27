@@ -180,6 +180,10 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     if (!result.ok && result.reason === "storage" && result.problem === "conflict") {
       return;
     }
+    if (!result.ok && result.reason === "storage" && controller.endedAccess !== null) {
+      // The editor's banner says it, with the ways to keep the changes (TM-03.5).
+      return;
+    }
     if (!result.ok && result.reason === "never_saved") {
       openSaveAsDialog();
       return;
@@ -229,11 +233,11 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
   }
 
   /**
-   * Save as a copy in the revision conflict question (SV-06.10): this tab's version becomes a new
-   * diagram with new ids, saved and opened; the diagram the other tab saved is not written. A copy
-   * that could not be saved leaves the question waiting.
+   * Save as a copy in the revision conflict question (SV-06.10), and where the person's access ended
+   * (TM-03.5): this tab's version becomes a new diagram with new ids, saved in Personal and opened;
+   * the diagram on the server is not written. A copy that could not be saved leaves all as it was.
    */
-  async function saveConflictAsCopy(): Promise<void> {
+  async function saveChangesAsCopy(): Promise<void> {
     if (!controller || !session) {
       return;
     }
@@ -433,7 +437,7 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     tellFileChanged,
     cancelFileChanged: () => controller?.cancelFileChanged(),
     reloadStoredVersion,
-    saveConflictAsCopy,
+    saveChangesAsCopy,
     closeConflictQuestion: () => controller?.closeConflictDialog(),
     unlinkFile,
     isLinked: () => (controller?.link ?? null) !== null,

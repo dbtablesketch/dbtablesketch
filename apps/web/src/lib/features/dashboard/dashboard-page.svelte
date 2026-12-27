@@ -16,6 +16,7 @@
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
+  import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import DeleteDiagramDialog from "#lib/features/diagrams/delete-diagram-dialog.svelte";
   import { forgetUnchangedTemplateDiagram } from "#lib/features/diagrams/last-diagram.ts";
   import type { MakeCopyChoice } from "#lib/features/diagrams/make-copy-dialog.svelte";
@@ -29,7 +30,7 @@
     type AccountPlaceChoices,
   } from "#lib/storage/account-place.ts";
   import type { DashboardDiagram, ServerStorage } from "#lib/storage/server-storage.ts";
-  import { StorageError, storageProblemOf } from "#lib/storage/storage-adapter.ts";
+  import { StorageError } from "#lib/storage/storage-adapter.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
   import type { DashboardCopyStorage } from "./copy-dashboard-diagram.ts";
@@ -43,6 +44,7 @@
   } from "./dashboard-grid-window.ts";
   import { useDashboardState } from "./dashboard-state.svelte.ts";
   import DashboardToolbar from "./dashboard-toolbar.svelte";
+  import { describeCardProblem } from "./describe-card-problem.ts";
   import DiagramCard from "./diagram-card.svelte";
   import type { DiagramDetailsStorage } from "./edit-diagram-details.ts";
 
@@ -76,16 +78,19 @@
   >(null);
   let diagramToCopy = $state<DashboardDiagram | null>(null);
   let isMakeCopyOpen = $state(false);
-  // Every diagram of the place can take the copy, not only the ones the view shows.
+  // Every diagram of the place that the person may change can take the copy (TM-03.6), not only the
+  // ones the view shows.
   const copyTargets: SavedDiagramChoice[] = $derived(
-    dashboard.diagrams.map((diagram) => ({
-      id: diagram.id,
-      name: diagram.name,
-      dialect: diagram.dialect,
-      tableCount: diagram.tableCount,
-      savedAt: diagram.editedAt,
-      linkedFileName: null,
-    })),
+    dashboard.diagrams
+      .filter((diagram) => allowedActionsOf(diagram.access).change)
+      .map((diagram) => ({
+        id: diagram.id,
+        name: diagram.name,
+        dialect: diagram.dialect,
+        tableCount: diagram.tableCount,
+        savedAt: diagram.editedAt,
+        linkedFileName: null,
+      })),
   );
 
   // The virtual grid (DM-01.8). The part of the grid in view, from the grid's top, and the
@@ -283,9 +288,7 @@
     } catch (error) {
       toast.error(messages.makeCopy.notMade, {
         description:
-          error instanceof StorageError
-            ? describeStorageProblem(error.problem, true)
-            : (error as Error).message,
+          error instanceof StorageError ? describeCardProblem(error) : (error as Error).message,
       });
     }
   }
@@ -323,7 +326,7 @@
       // The state takes a card off only after the server deletes it, so the card is still there.
       diagramToDelete = null;
       toast.error(messages.dashboard.deleteFailed, {
-        description: describeStorageProblem(storageProblemOf(error), true),
+        description: describeCardProblem(error),
       });
     }
   }

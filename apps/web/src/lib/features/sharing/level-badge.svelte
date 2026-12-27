@@ -12,7 +12,7 @@
   let { access }: { access: DiagramAccess } = $props();
 </script>
 
-{#if access.level === "view" || access.level === "comment"}
+{#if !access.isEnded && (access.level === "view" || access.level === "comment")}
   {@const Icon = access.level === "view" ? EyeIcon : MessageSquareIcon}
   <span
     class="flex shrink-0 items-center gap-1 self-center rounded-full border bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground"
