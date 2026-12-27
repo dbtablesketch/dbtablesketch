@@ -57,6 +57,7 @@ fn measure_batch(step: &str, document: &mut LiveDocument, operation: impl Fn(usi
             operations: &operations,
             created_ids: &[],
             updated_at: "2026-12-27T10:00:00.000Z",
+            code_changes: None,
         };
         let base_revision = document.revision();
         let run = document

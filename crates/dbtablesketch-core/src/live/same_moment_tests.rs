@@ -32,6 +32,7 @@ impl Order {
             operations: &operations,
             created_ids: &[],
             updated_at: "2026-12-27T10:00:00.000Z",
+            code_changes: None,
         };
         let run = self.document.run(batch, &mut || unreachable!())?;
         Ok(run.written)

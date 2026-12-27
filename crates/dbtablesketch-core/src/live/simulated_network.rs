@@ -268,6 +268,7 @@ impl Server {
             operations: &batch["operations"],
             created_ids: &created_ids,
             updated_at: &updated_at,
+            code_changes: None,
         };
         let created_id_count = &mut self.created_id_count;
         let outcome = self.document.run(live_batch, &mut || {

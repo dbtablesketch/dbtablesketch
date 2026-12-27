@@ -41,6 +41,7 @@ pub fn run_stored_batch(
         operations: &operations,
         created_ids: &content.created_ids,
         updated_at: &content.updated_at,
+        code_changes: None,
     };
     let run = live_document
         .run(batch, &mut Id::new)

@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use rowan::GreenNode;
 use serde_json::json;
 
 use super::text_edit::{byte_offset, unit_count};
@@ -10,10 +11,12 @@ use super::{
     FoundCode, SchemaChange, TextEdit, WrittenCode,
 };
 use crate::dbml::{
-    Diagnostic, FollowedText, KnownText, ParsedText, ProjectDetails, ReadText, Severity, diagnose,
+    Diagnostic, FollowedText, KnownText, ProjectDetails, ReadText, Severity, diagnose,
     differing_ids, follow_schema, format_dbml, keep_known_objects, map_to_schema,
     move_relationships, parse, place_at, place_of_table,
 };
+#[cfg(feature = "live")]
+use crate::model::Diagram;
 use crate::model::{Dialect, Id, SchemaSection};
 use crate::protocol::{CoreFailure, DbmlDiagnostic, DbmlSeverity, ErrorCode};
 
@@ -75,8 +78,9 @@ impl LastReading {
 #[derive(Default)]
 pub struct CodeReader {
     last: Option<LastReading>,
-    /// What the last text was read with, until `tidy` frees it.
-    leftovers: Option<(ParsedText, SchemaSection)>,
+    /// What the last text was read with, until `tidy` frees it. The tree without the handle on it,
+    /// which cannot go to another thread, as a server's reader does.
+    leftovers: Option<(GreenNode, SchemaSection)>,
 }
 
 /// Written by hand: a derived one would put the formatting of the whole model into `dbml.wasm`.
@@ -96,6 +100,20 @@ impl CodeReader {
     /// so the host calls it once the answer is on its way.
     pub fn tidy(&mut self) {
         self.leftovers = None;
+    }
+
+    /// Notes that the document `diagram` is what the reading `reading_id` found, so that the next
+    /// request needs no schema in JSON.
+    #[cfg(feature = "live")]
+    pub(crate) fn know_diagram(&mut self, reading_id: u64, diagram: &Diagram) {
+        self.last = Some(LastReading {
+            reading_id,
+            schema: diagram.schema.clone(),
+            name: diagram.name.clone(),
+            description: diagram.description.clone(),
+            has_project_note: false,
+            known_text: None,
+        });
     }
 
     /// `read` for a request in JSON text, with the answer as JSON text: a [`CodeReadingAnswer`], or
@@ -238,7 +256,7 @@ impl CodeReader {
             has_project_note: has_note,
             known_text,
         });
-        self.leftovers = Some((parsed, previous_schema));
+        self.leftovers = Some((parsed.tree.green().to_owned(), previous_schema));
         Ok(CodeReadingAnswer::Read(Box::new(reading)))
     }
 

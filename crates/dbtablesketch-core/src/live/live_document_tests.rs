@@ -22,6 +22,7 @@ fn run(document: &mut LiveDocument, operations: &Value) -> Result<RunBatch, Core
         operations,
         created_ids: &[],
         updated_at: LATER,
+        code_changes: None,
     };
     document.run(batch, &mut || {
         id_count += 1;
@@ -38,6 +39,7 @@ fn run_with_ids(
         operations,
         created_ids,
         updated_at: LATER,
+        code_changes: None,
     };
     document.run(batch, &mut || panic!("the batch brings every id it needs"))
 }
@@ -52,6 +54,7 @@ fn run_within(
         operations,
         created_ids: &[],
         updated_at: LATER,
+        code_changes: None,
     };
     let mut make_id = || {
         id_count += 1;
@@ -359,6 +362,7 @@ fn the_ids_a_batch_brings_are_used_first_and_missing_ones_are_made() {
         operations: &paste,
         created_ids: &created_ids,
         updated_at: LATER,
+        code_changes: None,
     };
     let mut id_count = 0;
     let run = live()

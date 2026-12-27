@@ -228,6 +228,7 @@ fn library_after(batches: &[Arc<StoredBatch>]) -> String {
             operations: &operations,
             created_ids: &batch.content.created_ids,
             updated_at: &batch.content.updated_at,
+            code_changes: None,
         };
         library
             .run(live_batch, &mut || panic!("every id came with the batch"))

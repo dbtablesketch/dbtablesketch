@@ -9,19 +9,21 @@
 use std::time::Instant;
 
 use dbtablesketch_core::code_mode::{
-    CodeReader, CodeReadingAnswer, CodeReadingRequest, CodeWriting, DiagramChange, SchemaChange,
+    CodeReader, CodeReadingAnswer, CodeReadingRequest, SchemaChange,
 };
-use dbtablesketch_core::dbml::{ProjectDetails, ReadText, follow_schema};
+use dbtablesketch_core::dbml::ReadText;
+use dbtablesketch_core::defaults::{NewDiagram, new_diagram};
 use dbtablesketch_core::file_format::write_compact_json;
-use dbtablesketch_core::model::{CodeRelationships, Dialect, SchemaSection};
+use dbtablesketch_core::live::{LiveBatch, LiveDocument};
+use dbtablesketch_core::model::{Diagram, Dialect, SchemaSection, TableLayout};
 use large_text::{TABLE_COUNT, large_text};
 use peak_alloc::PeakAlloc;
+use serde_json::{Map, Value, json};
 
 mod large_text;
 
 const RUN_COUNT: usize = 100;
 const DIALECT: Dialect = Dialect::Postgresql;
-const RELATIONSHIPS: CodeRelationships = CodeRelationships::Separate;
 
 /// Counts every byte the program takes and gives back.
 #[global_allocator]
@@ -118,61 +120,111 @@ impl Followed {
         self.reader.tidy();
         time
     }
-
-    /// Lets the text follow a change of the schema, and gives the milliseconds.
-    fn follow(&mut self, change: impl FnOnce(&mut SchemaSection)) -> f64 {
-        let before = self.schema.clone();
-        change(&mut self.schema);
-        let change = DiagramChange {
-            schema: SchemaChange::between(&before, &self.schema),
-            ..DiagramChange::default()
-        };
-        let start = Instant::now();
-        let ids = &mut self.ids;
-        let request = CodeReadingRequest {
-            writing: Some(CodeWriting {
-                changes: vec![change],
-                is_first_look: false,
-                code_relationships: RELATIONSHIPS,
-            }),
-            ..to_read(self.reading_id + 1, Some(self.reading_id))
-        };
-        let answer = self
-            .reader
-            .read(request, &self.text, None, &mut || ids.next())
-            .expect("a reading");
-        let CodeReadingAnswer::Written(written) = answer else {
-            panic!("{answer:?}");
-        };
-        self.text = written.edits[0].apply(&self.text);
-        let time = start.elapsed().as_secs_f64() * 1_000.0;
-        assert!(!written.is_written_again && written.rewritten_objects == 0);
-        self.reading_id += 1;
-        time
-    }
 }
 
-/// The changes of the diagram that are measured, by the number of the table.
-type ChangeSchema = fn(&mut SchemaSection, usize);
+/// Makes the operation of the run with this number.
+type MakeOperation = fn(&SchemaSection, usize) -> Value;
 
-const CHANGES: [(&str, ChangeSchema); 3] = [
+const OPERATIONS: [(&str, MakeOperation); 4] = [
+    ("move a table", |schema, place| {
+        let id = &schema.tables[place].id;
+        json!({ "op": "layout.move", "moves": [{ "id": id, "x": place, "y": 7 }] })
+    }),
     ("rename a column", |schema, place| {
-        schema.tables[place].columns[3].name = format!("renamed_{place}");
+        let id = &schema.tables[place].columns[3].id;
+        json!({ "op": "column.update", "id": id, "set": { "name": format!("renamed_{place}") } })
     }),
     ("rename a table", |schema, place| {
-        schema.tables[place].name = format!("renamed_{place}");
+        let id = &schema.tables[place].id;
+        json!({ "op": "table.update", "id": id, "set": { "name": format!("renamed_{place}") } })
     }),
-    ("add a table", |schema, place| {
-        let mut table = schema.tables[place].clone();
-        table.id = format!("added-{place}");
-        table.name = format!("added_{place}");
-        table.indexes.clear();
-        table.checks.clear();
-        table.columns.truncate(1);
-        table.columns[0].id = format!("added-{place}-id");
-        schema.tables.push(table);
+    ("add a table", |_, place| {
+        json!({ "op": "table.add", "table": { "id": format!("added-{place}"),
+            "name": format!("added_{place}"),
+            "columns": [{ "id": format!("added-{place}-id"), "name": "id" }] } })
     }),
 ];
+
+/// The diagram that keeps the text and has what it says.
+fn diagram_with(text: &str, schema: &SchemaSection) -> Diagram {
+    let mut diagram = new_diagram(NewDiagram {
+        id: "diagram".to_string(),
+        name: "Large".to_string(),
+        dialect: DIALECT,
+        settings: &Map::new(),
+        now: "2026-12-27T00:00:00.000Z".to_string(),
+        app_version: "0.0.0".to_string(),
+    })
+    .expect("a new diagram");
+    diagram.schema = schema.clone();
+    for table in &schema.tables {
+        let place = TableLayout {
+            x: 0.0,
+            y: 0.0,
+            width: 240.0,
+            collapsed: false,
+            locked: false,
+        };
+        diagram.layout.tables.insert(table.id.clone(), place);
+    }
+    diagram.dbml_text = Some(text.to_owned());
+    diagram
+}
+
+/// Batches on the server's copy, whose text follows, and the same on a copy without a reader.
+fn measure_batches(text: &str, schema: &SchemaSection) {
+    let diagram = diagram_with(text, schema);
+    let mut ids = Ids(2_000_000);
+    let mut other = LiveDocument::new(diagram.clone(), 0);
+    let json_length = other.to_json().len();
+    let before = MEMORY.current_usage();
+    let mut document = LiveDocument::new(diagram, 0);
+    let without_reader = MEMORY.current_usage();
+    MEMORY.reset_peak_usage();
+    let start = Instant::now();
+    document
+        .follow_code(&mut || ids.next())
+        .expect("the text is read");
+    let milliseconds = start.elapsed().as_secs_f64() * 1_000.0;
+    println!(
+        "follow_code: {milliseconds:.3} ms, {} bytes kept, {} at most, beside {json_length} bytes of JSON",
+        MEMORY.current_usage() - without_reader,
+        MEMORY.peak_usage() - before
+    );
+    document.measure();
+    for (step, make_operation) in OPERATIONS {
+        let (mut times, mut other_times) = (Vec::new(), Vec::new());
+        for number in 0..RUN_COUNT {
+            let operations = json!([make_operation(schema, place(number))]);
+            let batch = LiveBatch {
+                operations: &operations,
+                created_ids: &[],
+                updated_at: "2026-12-27T10:00:00.000Z",
+                code_changes: None,
+            };
+            let start = Instant::now();
+            let run = document
+                .run_within(batch, &mut || ids.next(), usize::MAX)
+                .expect("the batch runs");
+            times.push(start.elapsed().as_secs_f64() * 1_000.0);
+            let batch = LiveBatch {
+                code_changes: run.code_changes.as_deref(),
+                ..batch
+            };
+            let start = Instant::now();
+            other
+                .run(batch, &mut || unreachable!("no operation here makes ids"))
+                .expect("the batch runs");
+            other_times.push(start.elapsed().as_secs_f64() * 1_000.0);
+        }
+        print_times(&format!("server: {step}"), times);
+        print_times(&format!("copy: {step}"), other_times);
+    }
+    assert!(
+        document.to_json() == other.to_json(),
+        "the copies are equal"
+    );
+}
 
 /// The place of the table of a run.
 fn place(number: usize) -> usize {
@@ -226,31 +278,6 @@ fn main() {
         followed.type_after(&block, "About", "More about")
     });
     print_times("type in a note, the whole text", times.collect());
-    for (step, change) in CHANGES {
-        let times = (0..RUN_COUNT)
-            .map(|number| followed.follow(|schema| change(schema, place(number))))
-            .collect();
-        print_times(&format!("follow: {step}"), times);
-    }
-
-    // The same with the tree of the text kept from one change to the next.
-    let before = MEMORY.current_usage();
-    let mut kept = ReadText::new(text, DIALECT, &schema, &mut || ids.next());
-    println!("a kept tree: {} bytes", MEMORY.current_usage() - before);
-    let mut schema = schema;
-    for (step, change) in CHANGES {
-        let mut times = Vec::new();
-        for number in 0..RUN_COUNT {
-            change(&mut schema, place(number));
-            let start = Instant::now();
-            let project = ProjectDetails::default();
-            let new_id = &mut || ids.next();
-            let done = follow_schema(kept, &schema, &project, DIALECT, RELATIONSHIPS, new_id)
-                .expect("a text that can be edited");
-            times.push(start.elapsed().as_secs_f64() * 1_000.0);
-            assert!(!done.is_written_again && done.rewritten_objects == 0);
-            kept = done.read;
-        }
-        print_times(&format!("kept tree: {step}"), times);
-    }
+    drop(followed);
+    measure_batches(&text, &schema);
 }

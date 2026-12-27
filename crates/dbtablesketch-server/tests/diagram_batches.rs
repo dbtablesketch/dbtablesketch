@@ -71,6 +71,7 @@ impl OpenLibrary {
                     operations: &operation_values,
                     created_ids: &[],
                     updated_at,
+                    code_changes: None,
                 },
                 &mut || {
                     *made_id_count += 1;

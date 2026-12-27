@@ -4,15 +4,18 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Value, json};
 
+#[cfg(feature = "dbml-import")]
+use super::live_code::LiveCode;
 use super::written_fields::WrittenFields;
+use crate::code_mode::TextEdit;
 use crate::document_lookup::ids_in_table;
 use crate::editing::{
-    AfterOperation, BatchResult, Change, growth_of, json_bytes, require_operations,
-    run_live_operations, undo_all,
+    AfterOperation, BatchResult, growth_of, json_bytes, require_operations, run_live_operations,
+    undo_all,
 };
 use crate::file_format::write_compact_json;
 use crate::model::{Diagram, Id};
-use crate::protocol::{CoreFailure, ErrorCode};
+use crate::protocol::{CoreFailure, ErrorCode, TextChange};
 
 /// A batch to run.
 #[derive(Debug, Clone, Copy)]
@@ -23,6 +26,9 @@ pub struct LiveBatch<'batch> {
     pub created_ids: &'batch [Id],
     /// The time of the change, which becomes `meta.updated_at` in every copy.
     pub updated_at: &'batch str,
+    /// How the DBML text changed where the batch ran first, placed in the text that the operations
+    /// leave (they change it only with the whole document). `None` where it runs first.
+    pub code_changes: Option<&'batch [TextChange]>,
 }
 
 /// What a batch that ran did. Its ids and its time go to every other copy.
@@ -36,6 +42,9 @@ pub struct RunBatch {
     pub updated_at: String,
     /// What the batch wrote.
     pub written: WrittenFields,
+    /// How the DBML text followed, as [`LiveBatch::code_changes`]; empty when it says the same as
+    /// before, and `None` when the document has no text.
+    pub code_changes: Option<Vec<TextChange>>,
 }
 
 /// Why a batch changed nothing.
@@ -65,6 +74,40 @@ impl DocumentSize {
     }
 }
 
+/// How much longer a batch makes the document, and how much it may.
+struct Growth {
+    bytes: i64,
+    /// `None` when nobody asks, so nothing is counted.
+    most_bytes: Option<i64>,
+    is_too_large: bool,
+}
+
+impl Growth {
+    fn unlimited() -> Self {
+        Self {
+            bytes: 0,
+            most_bytes: None,
+            is_too_large: false,
+        }
+    }
+
+    /// Adds what `count` gives, and fails once that is too much.
+    fn add(&mut self, count: impl FnOnce() -> i64) -> Result<(), CoreFailure> {
+        let Some(most_bytes) = self.most_bytes else {
+            return Ok(());
+        };
+        self.bytes = self.bytes.saturating_add(count());
+        self.is_too_large = self.bytes > most_bytes;
+        if self.is_too_large {
+            return Err(CoreFailure::new(
+                ErrorCode::Unsupported,
+                "The document would be too large",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// A diagram with the number of batches it has had.
 #[derive(Debug, Clone)]
 pub struct LiveDocument {
@@ -72,6 +115,9 @@ pub struct LiveDocument {
     revision: u64,
     /// Known once a batch ran within a limit ([`LiveDocument::run_within`]).
     size: Option<DocumentSize>,
+    /// Lets the text follow ([`LiveDocument::follow_code`]).
+    #[cfg(feature = "dbml-import")]
+    code: Option<LiveCode>,
 }
 
 impl LiveDocument {
@@ -81,7 +127,18 @@ impl LiveDocument {
             diagram,
             revision,
             size: None,
+            #[cfg(feature = "dbml-import")]
+            code: None,
         }
+    }
+
+    /// Lets the DBML text follow each batch from here on: the server does this, everybody else gets
+    /// the edits with the batch. Reads the text, which takes long on a large one and which the first
+    /// batch would otherwise wait for. A document without a text goes on as before.
+    #[cfg(feature = "dbml-import")]
+    pub fn follow_code(&mut self, make_id: &mut dyn FnMut() -> Id) -> Result<(), CoreFailure> {
+        let code = self.code.get_or_insert_default();
+        code.open(&self.diagram, make_id)
     }
 
     /// The diagram as it is now.
@@ -110,8 +167,9 @@ impl LiveDocument {
     /// Runs the batch all or nothing. `make_id` is asked for ids once those of the batch are used up.
     /// After a failure the document is byte for byte what it was.
     ///
-    /// A batch that would leave the DBML text beside a schema it does not describe is `unsupported`:
-    /// a diagram with a text takes only another document in its place.
+    /// On a document with a DBML text the batch needs its `code_changes`, or a text that follows
+    /// ([`LiveDocument::follow_code`]), else it is `unsupported`, so that the text never stands
+    /// beside a schema it does not describe. Another document in place of this one brings its own.
     pub fn run(
         &mut self,
         batch: LiveBatch<'_>,
@@ -119,7 +177,7 @@ impl LiveDocument {
     ) -> Result<RunBatch, CoreFailure> {
         // A batch without a limit is not measured.
         self.size = None;
-        self.run_checked(batch, make_id, &mut |_, _| Ok(()))
+        self.run_checked(batch, make_id, &mut Growth::unlimited())
     }
 
     /// [`LiveDocument::run`], but a batch after which the document would be longer than `most_bytes`
@@ -140,31 +198,21 @@ impl LiveDocument {
             let size = *self
                 .size
                 .get_or_insert_with(|| DocumentSize::measure(diagram));
-            let most_growth = (most_bytes - size.bytes).max(0);
-            let mut growth = json_bytes(batch.updated_at) - json_bytes(&diagram.meta.updated_at);
-            let mut is_too_large = false;
-            // After each operation, since a few bytes can copy a large table again and again.
-            let mut check = |document: &Diagram, changes: &[Change]| {
-                growth = growth.saturating_add(growth_of(changes, document));
-                is_too_large = growth > most_growth;
-                if is_too_large {
-                    return Err(CoreFailure::new(
-                        ErrorCode::Unsupported,
-                        "The document would be too large",
-                    ));
-                }
-                Ok(())
+            let mut growth = Growth {
+                bytes: json_bytes(batch.updated_at) - json_bytes(&diagram.meta.updated_at),
+                most_bytes: Some((most_bytes - size.bytes).max(0)),
+                is_too_large: false,
             };
-            match self.run_checked(batch, make_id, &mut check) {
+            match self.run_checked(batch, make_id, &mut growth) {
                 Ok(run) => {
                     self.size = Some(DocumentSize {
-                        bytes: size.bytes + growth,
+                        bytes: size.bytes + growth.bytes,
                         is_exact: false,
                     });
                     return Ok(run);
                 }
-                Err(_) if is_too_large && !size.is_exact => self.size = None,
-                Err(_) if is_too_large => return Err(BatchFailure::DocumentTooLarge),
+                Err(_) if growth.is_too_large && !size.is_exact => self.size = None,
+                Err(_) if growth.is_too_large => return Err(BatchFailure::DocumentTooLarge),
                 Err(failure) => return Err(BatchFailure::Core(failure)),
             }
         }
@@ -174,17 +222,28 @@ impl LiveDocument {
         &mut self,
         batch: LiveBatch<'_>,
         make_id: &mut dyn FnMut() -> Id,
-        after_operation: AfterOperation<'_>,
+        growth: &mut Growth,
     ) -> Result<RunBatch, CoreFailure> {
         let operations = require_operations(Some(batch.operations), "batch")?;
-        let created_ids = batch.created_ids;
-        let result = run_batch(
+        if !is_replace_alone(operations) {
+            self.prepare_code(batch, make_id)?;
+        }
+        let result = run_operations_once(
             &mut self.diagram,
             operations,
             make_id,
-            created_ids,
-            after_operation,
+            batch.created_ids,
+            // After each operation, since a few bytes can copy a large table again and again.
+            &mut |document, changes| growth.add(|| growth_of(changes, document)),
         )?;
+        let code_changes = match self.change_code(batch, operations, &result, make_id, growth) {
+            Ok(code_changes) => code_changes,
+            Err(failure) => {
+                undo_all(result.undo_steps, &mut self.diagram);
+                self.forget_code();
+                return Err(failure);
+            }
+        };
         self.diagram.meta.updated_at = batch.updated_at.to_string();
         self.revision += 1;
         Ok(RunBatch {
@@ -192,12 +251,126 @@ impl LiveDocument {
             created_ids: result.created_ids,
             updated_at: batch.updated_at.to_string(),
             written: WrittenFields::of(&self.diagram, operations, &result.undo_steps),
+            code_changes,
         })
+    }
+
+    /// Gets ready for a batch that changes the document: a text has to be able to follow it.
+    fn prepare_code(
+        &mut self,
+        batch: LiveBatch<'_>,
+        make_id: &mut dyn FnMut() -> Id,
+    ) -> Result<(), CoreFailure> {
+        if self.diagram.dbml_text.is_none() || batch.code_changes.is_some() {
+            return Ok(());
+        }
+        #[cfg(feature = "dbml-import")]
+        if let Some(code) = &mut self.code {
+            return code.open(&self.diagram, make_id);
+        }
+        // Only the reader makes ids.
+        let _ = make_id;
+        Err(CoreFailure::new(
+            ErrorCode::Unsupported,
+            "The batch does not say how the DBML code changed",
+        ))
+    }
+
+    /// Changes the text as the operations changed the document, last of all, so after a failure only
+    /// the operations are to be taken back.
+    fn change_code(
+        &mut self,
+        batch: LiveBatch<'_>,
+        operations: &[Value],
+        result: &BatchResult,
+        make_id: &mut dyn FnMut() -> Id,
+        growth: &mut Growth,
+    ) -> Result<Option<Vec<TextChange>>, CoreFailure> {
+        let Some(text) = &self.diagram.dbml_text else {
+            self.forget_code();
+            return match batch.code_changes {
+                None | Some([]) => Ok(None),
+                Some(_) => Err(CoreFailure::new(
+                    ErrorCode::InvalidOp,
+                    "The batch changes the DBML code of a diagram without any",
+                )),
+            };
+        };
+        let edit = if let Some(changes) = batch.code_changes {
+            TextEdit::from_changes(text, changes).ok_or_else(|| {
+                CoreFailure::new(
+                    ErrorCode::InvalidOp,
+                    "The changes of the DBML code do not fit its text",
+                )
+            })?
+        } else {
+            self.follow_operations(operations, result, make_id)?
+        };
+        growth.add(|| edit.json_growth())?;
+        let Some(text) = &mut self.diagram.dbml_text else {
+            return Ok(None);
+        };
+        let code_changes = match batch.code_changes {
+            Some(changes) => changes.to_vec(),
+            None => edit.to_changes(text),
+        };
+        if !edit.is_empty() {
+            *text = edit.apply(text);
+        }
+        if batch.code_changes.is_some() {
+            // The reader did not see the change.
+            self.forget_code();
+        }
+        Ok(Some(code_changes))
+    }
+
+    /// The edit of the text for operations that ran where nobody ran them before.
+    fn follow_operations(
+        &mut self,
+        operations: &[Value],
+        result: &BatchResult,
+        make_id: &mut dyn FnMut() -> Id,
+    ) -> Result<TextEdit, CoreFailure> {
+        let is_replace_alone = is_replace_alone(operations);
+        if !is_replace_alone && operations.iter().any(replaces_document) {
+            return Err(CoreFailure::new(
+                ErrorCode::Unsupported,
+                "Another document with DBML code needs a batch of its own",
+            ));
+        }
+        #[cfg(feature = "dbml-import")]
+        if let Some(code) = &mut self.code {
+            return if is_replace_alone {
+                code.follow_new_document(&self.diagram, make_id)
+            } else {
+                code.follow(&self.diagram, &result.change, make_id)
+            };
+        }
+        // Without a reader only another document gets here, with its text as it is.
+        let _ = (result, make_id);
+        Ok(TextEdit::default())
+    }
+
+    /// The document changed in a way that the reader of its text did not see.
+    fn forget_code(&mut self) {
+        #[cfg(feature = "dbml-import")]
+        if let Some(code) = &mut self.code {
+            code.forget();
+        }
     }
 }
 
-/// Runs a batch on a live document, on the server and in every editor alike: what one of them did
-/// otherwise would leave the copies unequal. Its time is for the caller to set.
+fn replaces_document(operation: &Value) -> bool {
+    operation["op"] == "document.replace"
+}
+
+fn is_replace_alone(operations: &[Value]) -> bool {
+    matches!(operations, [operation] if replaces_document(operation))
+}
+
+/// Runs a batch on the live document of an editor, as [`LiveDocument`] does on the server: what one of
+/// them did otherwise would leave the copies unequal. Its time is for the caller to set. A document
+/// with a text takes only another one in its place.
 pub(super) fn run_batch(
     document: &mut Diagram,
     operations: &[Value],
@@ -205,17 +378,28 @@ pub(super) fn run_batch(
     created_ids: &[Id],
     after_operation: AfterOperation<'_>,
 ) -> Result<BatchResult, CoreFailure> {
-    let replaces_document =
-        matches!(operations, [operation] if operation["op"] == "document.replace");
-    if !replaces_document {
+    let is_replace_alone = is_replace_alone(operations);
+    if !is_replace_alone {
         require_no_text(document)?;
     }
-    let result = run_live_operations(document, operations, make_id, created_ids, after_operation)?;
-    let mut outcome = require_ids_once(document, &result.created_ids);
-    if outcome.is_ok() && !replaces_document {
-        outcome = require_no_text(document);
+    let result = run_operations_once(document, operations, make_id, created_ids, after_operation)?;
+    if !is_replace_alone && let Err(failure) = require_no_text(document) {
+        undo_all(result.undo_steps, document);
+        return Err(failure);
     }
-    if let Err(failure) = outcome {
+    Ok(result)
+}
+
+/// Runs the operations, all or nothing, and refuses ids that the document has.
+fn run_operations_once(
+    document: &mut Diagram,
+    operations: &[Value],
+    make_id: &mut dyn FnMut() -> Id,
+    created_ids: &[Id],
+    after_operation: AfterOperation<'_>,
+) -> Result<BatchResult, CoreFailure> {
+    let result = run_live_operations(document, operations, make_id, created_ids, after_operation)?;
+    if let Err(failure) = require_ids_once(document, &result.created_ids) {
         undo_all(result.undo_steps, document);
         return Err(failure);
     }

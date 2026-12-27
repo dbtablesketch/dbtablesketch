@@ -4,6 +4,8 @@
 //! same moment. [`LiveSession`] is the editor's half: its own batches run at once and wait for the
 //! server, and run again behind each batch of somebody else's that came before them.
 
+#[cfg(feature = "dbml-import")]
+mod live_code;
 mod live_document;
 mod live_requests;
 mod live_session;
@@ -17,6 +19,8 @@ pub(crate) use live_session::{apply_own_step, require_edit_access, turn_own_step
 pub use same_moment::{EarlierBatch, ReplacedValue, find_reason, find_replaced};
 pub use written_fields::{WrittenCell, WrittenField, WrittenFields};
 
+#[cfg(all(test, feature = "dbml-import"))]
+mod live_code_tests;
 #[cfg(test)]
 mod live_document_tests;
 #[cfg(test)]

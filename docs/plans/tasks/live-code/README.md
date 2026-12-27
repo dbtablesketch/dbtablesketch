@@ -86,7 +86,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1 is under way: `examples/live_code_speed.rs` measures the reader, in CI by the workflow `live-code-timing.yml`, which goes out again before the part ends.
+- Done: part 1 is under way: `LiveCode` and `LiveDocument::follow_code` are written with their tests, which CI runs for the first time; `examples/live_code_speed.rs` measures them, in CI by the workflow `live-code-timing.yml`, which goes out again before the part ends.
 - Left: the rest of part 1, then parts 2 to 5.
 - For part 1: start from this README and the part's Code section.
 - Decisions: D1 to D4.

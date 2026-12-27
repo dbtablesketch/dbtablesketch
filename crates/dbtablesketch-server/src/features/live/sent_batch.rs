@@ -177,6 +177,7 @@ pub(super) fn run_sent_batch(
         operations: &operations,
         created_ids: &sent.created_ids,
         updated_at: &updated_at,
+        code_changes: None,
     };
     let run = match live_document.run_within(batch, &mut || uuid_v7_at(now), most_bytes) {
         Ok(run) => run,

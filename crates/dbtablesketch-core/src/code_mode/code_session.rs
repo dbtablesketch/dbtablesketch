@@ -2,10 +2,9 @@
 
 use serde_json::Value;
 
-use super::schema_change::{OrderHashes, order_hashes};
 use super::text_sync::PendingText;
-use super::{CodeReadingAnswer, DiagramChange, SchemaChange, TextEdit};
-use crate::model::{CodeRelationships, Diagram, Dialect, Id, Note, SchemaSection};
+use super::{CodeReadingAnswer, DiagramChange, KnownDocument, TextEdit};
+use crate::model::{Diagram, Id, SchemaSection};
 use crate::protocol::{CoreFailure, DbmlDiagnostic, DbmlSeverity};
 
 /// A request that is answered once the text was read.
@@ -120,12 +119,7 @@ pub struct CodeSession {
     /// The edits after that, not read yet or read with errors.
     later_edits: Vec<TextEdit>,
     last_step_number: u64,
-    known_notes: Vec<Note>,
-    known_dialect: Option<Dialect>,
-    known_code_relationships: CodeRelationships,
-    known_name: String,
-    known_description: String,
-    known_orders: OrderHashes,
+    known_document: KnownDocument,
 }
 
 /// `edit` as it is once `settled` and then `later` were made, and those two as they are after it.
@@ -287,23 +281,13 @@ impl CodeSession {
 
     /// Notes what the document has now, once the text says it too.
     pub(super) fn remember_document(&mut self, diagram: &Diagram) {
-        self.see_document(diagram);
+        self.known_document.see(diagram);
         self.base_schema = None;
-    }
-
-    /// Notes what the document has now, to see the next change of it.
-    fn see_document(&mut self, diagram: &Diagram) {
-        self.known_notes.clone_from(&diagram.schema.notes);
-        self.known_dialect = Some(diagram.dialect);
-        self.known_code_relationships = diagram.settings.code_relationships;
-        self.known_name.clone_from(&diagram.name);
-        self.known_description.clone_from(&diagram.description);
-        self.known_orders = order_hashes(&diagram.schema);
     }
 
     /// Whether the document was looked at since it was opened.
     pub(super) fn knows_document(&self) -> bool {
-        self.known_dialect.is_some()
+        self.known_document.is_seen()
     }
 
     /// The change of the document from outside the text that touched these ids; `None` when the
@@ -314,26 +298,8 @@ impl CodeSession {
         touched: &[Id],
         is_schema_changed: bool,
     ) -> Option<DiagramChange> {
-        // A change of notes alone is not told as one of the schema.
-        let is_changed = is_schema_changed
-            || self.known_dialect != Some(diagram.dialect)
-            || self.known_notes != diagram.schema.notes;
-        let is_other = |known: &str, text: &String| (known != text).then(|| text.clone());
-        let code_relationships = diagram.settings.code_relationships;
-        let mut change = DiagramChange {
-            schema: SchemaChange::default(),
-            name: is_other(&self.known_name, &diagram.name),
-            description: is_other(&self.known_description, &diagram.description),
-            code_relationships: (self.known_code_relationships != code_relationships)
-                .then_some(code_relationships),
-        };
-        if is_changed {
-            change.schema = SchemaChange::of_touched(&diagram.schema, touched, &self.known_orders);
-        } else if change == DiagramChange::default() {
-            return None;
-        }
-        self.see_document(diagram);
-        Some(change)
+        self.known_document
+            .change_since(diagram, touched, is_schema_changed)
     }
 
     /// Whether the last reading of this very text found a mistake.

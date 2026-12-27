@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "dbml-import")]
 use crate::dbml::TextReplacement;
+#[cfg(feature = "live")]
+use crate::editing::json_bytes;
 use crate::protocol::TextChange;
 
 /// Text replaced by other text, at a byte of the text before the edit.
@@ -213,6 +215,13 @@ impl TextEdit {
         self.replacements
             .iter()
             .all(|replacement| replacement.removed == replacement.insert)
+    }
+
+    /// How many bytes longer the edit makes the text as the document has it, a JSON string.
+    #[cfg(feature = "live")]
+    pub(crate) fn json_growth(&self) -> i64 {
+        let growth = |one: &Replacement| json_bytes(&one.insert) - json_bytes(&one.removed);
+        self.replacements.iter().map(growth).sum()
     }
 
     /// `text` with the edit made.

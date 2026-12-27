@@ -1187,8 +1187,21 @@ connection with 1008.
   of the settings, `cell` with `row` and `column_id`, or null for an object they had
   added that went with this batch. Layout is not in it, nor what the core changed by
   itself (a check that follows a renamed column)
-- **A diagram with DBML text** takes only a `document.replace` alone in its batch
-  until the server keeps the text (`live-code`); any other batch is `unsupported`
+- **`code_changes` of a `batch`** are the edits that make the DBML text follow it, as
+  `dbml.edit`'s `changes`, placed in the text that the `operations` leave: the text
+  before the batch, or that of the new document after a `document.replace`. The list
+  is empty when the text says the same as before, and null when the diagram has no
+  text, which stays so. Whoever gets the batch makes the edits and reads nothing;
+  a batch without them is `unsupported` on a diagram with a text, and one whose
+  edits do not fit the text is `invalid_op`
+- **A text that did not say what the diagram has** when the server opened it is
+  written again (CM-03.7) by the edits of the first batch, whatever that batch is.
+  A text with errors stays, with empty `code_changes`, until code without errors
+  comes. A diagram that no text can say (two tables of one name) keeps its comments
+  and has a text with that error until a batch mends it
+- **A `document.replace`** beside other operations is `unsupported` when either
+  document has a text. Until part 5 of `live-code` the server takes only a
+  `document.replace` alone for a diagram with a text
 - **A whole document saved over REST** (`PUT` with `base_revision`, by an editor
   without a connection) takes its place in the same order: while somebody is
   connected it reaches everybody as one `batch` with a `document.replace`, whose
