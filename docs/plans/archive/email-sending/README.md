@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue email-sending part N from docs/plans/tasks/email-sending/README.md.
+Continue email-sending part N from docs/plans/archive/email-sending/README.md.
 ```
 
 The session then:
