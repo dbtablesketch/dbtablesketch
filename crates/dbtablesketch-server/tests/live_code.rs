@@ -12,7 +12,7 @@ use dbtablesketch_server::features::live::service::LiveService;
 use serde_json::{Value, json};
 
 use common::live_client::{
-    LiveClient, LiveServer, batch_id, batch_message, join_message, rename_diagram,
+    LiveClient, LiveServer, batch_id, batch_message, code_message, join_message, rename_diagram,
 };
 use common::sharing_server::LIBRARY_ID;
 use common::team_server::MEMBER_USER_ID;
@@ -29,11 +29,6 @@ fn replacing(text: &str, old: &str, new: &str) -> Value {
     let place = text.find(old).expect("the old text");
     let from = units(&text[..place]);
     json!({ "from": from, "to": from + units(old), "insert": new })
-}
-
-fn code_message(number: i64, base_revision: i64, changes: Value) -> Value {
-    json!({ "type": "batch", "batch_id": batch_id(number), "base_revision": base_revision,
-        "code_changes": changes, "own_waiting": [], "created_objects": [] })
 }
 
 /// The text as `GET` answers it to the owner.
@@ -184,7 +179,8 @@ async fn rt_06_7_an_undo_of_typed_code_brings_the_same_object_back() {
         .lines()
         .find(|line| line.trim_start().starts_with("email "))
         .expect("the column's line");
-    let line = format!("{line}\n");
+    // The comment with the syntax has the same line behind its slashes.
+    let line = format!("\n{line}");
     let (_, document) = live.stored().await;
     let tables = document["schema"]["tables"].as_array().expect("tables");
     let members = tables

@@ -596,7 +596,7 @@ fn the_first_code_runs_again_in_the_text_it_was_typed_in() {
     let typed = Typed::new(vec![behind(&text, USERS_LINE, " // é")]);
     let run = shared.type_code("ana", 0, &typed);
     assert_eq!(run.first_text.as_deref(), Some(&*text));
-    let typed = Typed::new(vec![behind(&shared.text(), USERS_LINE, "!")]);
+    let typed = Typed::new(vec![behind(&shared.text(), USERS_LINE, " // again")]);
     assert_eq!(shared.type_code("ana", 1, &typed).first_text, None);
 
     // A later version of the writer may write that text in another way.

@@ -12,7 +12,8 @@ use tokio::io::AsyncReadExt;
 use tokio_tungstenite::tungstenite::Message;
 
 use common::live_client::{
-    LiveServer, batch_id, batch_message, handshake_request, join_message, rename_diagram,
+    LiveServer, batch_id, batch_message, code_message, handshake_request, join_message,
+    rename_diagram,
 };
 use common::sharing_server::{LIBRARY_ID, own_page_request};
 use common::team_server::MEMBER_USER_ID;
@@ -133,7 +134,7 @@ async fn two_people_get_each_others_batches_and_their_own_as_the_confirmation() 
         json!({ "type": "batch", "revision": 2, "batch_id": batch_id(1),
             "connection_id": owner_joined["connection_id"], "user_id": live.owner_user_id,
             "operations": by_the_owner, "created_ids": [], "updated_at": updated_at,
-            "replaced": [] })
+            "code_changes": null, "is_code_written_again": false, "replaced": [] })
     );
 
     // Made before the owner's came in, so it names what it took the place of.
@@ -199,11 +200,9 @@ async fn rt_04_2_a_batch_from_view_or_comment_is_refused_and_reaches_nobody() {
         live.grant(Some(level)).await;
         let mut member = live.member_joins(revision).await;
         let contents = live.server.database.contents().await;
-        let mut code_message = batch_message(number + 20, revision, Value::Null);
-        code_message["code_changes"] = json!([]);
         for message in [
             batch_message(number + 10, revision, rename_diagram("By the member")),
-            code_message,
+            code_message(number + 20, revision, json!([])),
         ] {
             member.send(message.clone()).await;
             let refused = member.receive().await;
@@ -237,12 +236,11 @@ async fn a_batch_that_cannot_be_taken_is_refused_to_its_sender_alone() {
     assert_eq!(refused["batch_id"], batch_id(1));
     assert!(refused["message"].is_string(), "{refused}");
 
-    let mut code_message = batch_message(2, 1, Value::Null);
-    code_message["code_changes"] = json!([{ "from": 0, "to": 0, "text": "Table a {}" }]);
-    owner.send(code_message).await;
+    let unfinished_code = json!([{ "from": 0, "to": 0, "insert": "Table a {\n" }]);
+    owner.send(code_message(2, 1, unfinished_code)).await;
     let refused = owner.receive().await;
     assert_eq!(refused["batch_id"], batch_id(2));
-    assert_eq!(refused["code"], "unsupported");
+    assert_eq!(refused["code"], "code_conflict");
 
     member.assert_was_told_nothing(1).await;
     assert_eq!(live.stored().await.0, 1);
