@@ -294,6 +294,7 @@ describe("ServerStorage", () => {
           visibility: "public",
           share_id: "AAAAAAAAAAAAAAAAAAAAAA",
           access: "comment",
+          folder_id: "drafts",
         },
       ]),
     ]);
@@ -311,6 +312,7 @@ describe("ServerStorage", () => {
         isFavorite: true,
         visibility: "public",
         access: "comment",
+        folderId: "drafts",
         revision: 3,
       },
     ]);
@@ -329,6 +331,7 @@ describe("ServerStorage", () => {
           table_count: 0,
           updated_at: "2026-12-16T10:00:00Z",
           thumbnail_revision: "2",
+          folder_id: 7,
           is_favorite: "yes",
           visibility: true,
         },
@@ -348,6 +351,7 @@ describe("ServerStorage", () => {
         isFavorite: false,
         visibility: "private",
         access: "view",
+        folderId: null,
         revision: 0,
       },
     ]);

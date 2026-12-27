@@ -148,7 +148,7 @@ pub async fn check_every_team_request() {
 pub async fn check_every_diagram_request() {
     for rule in ROUTE_RULES {
         let route_server = RouteServer::start_public("audit-secrets").await;
-        route_server.grant(AccessLevel::Admin).await;
+        route_server.grant_for(rule, AccessLevel::Admin).await;
         let answer = route_server
             .member_sends(rule, super::sharing_server::LIBRARY_ID)
             .await;

@@ -3,3 +3,7 @@
 /** Loads the questions about places; undefined in the static build. */
 export const loadAccountPlaces =
   __APP_MODE__ === "server" ? () => import("./account-places.ts") : undefined;
+
+/** Loads the place in Diagram settings with Move to (DM-06.4); undefined in the static build. */
+export const loadDiagramPlaceField =
+  __APP_MODE__ === "server" ? () => import("./diagram-place-field.svelte") : undefined;

@@ -27,6 +27,7 @@ function diagram(
     isFavorite: false,
     visibility: "private",
     access: "admin",
+    folderId: null,
     revision: 1,
     ...fields,
   };

@@ -76,6 +76,7 @@ export async function makeDashboardCopy(options: DashboardCopyOptions): Promise<
     isFavorite: false,
     visibility: "private",
     access: "admin",
+    folderId: null,
     revision: storage.revisionOf(copyId) ?? 1,
   };
 }

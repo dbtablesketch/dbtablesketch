@@ -105,7 +105,8 @@ export async function expectNoAxeViolationsInBothThemes(
  * without the menu while every other rule checks the menu too.
  */
 async function violationsWithOpenMenu(page: Page) {
-  await expect(page.getByRole("menu")).toBeVisible();
+  // The first one, since a submenu can be open beside it.
+  await expect(page.getByRole("menu").first()).toBeVisible();
   const otherRules = await new AxeBuilder({ page }).disableRules("region").analyze();
   const regionRule = await new AxeBuilder({ page })
     .withRules("region")

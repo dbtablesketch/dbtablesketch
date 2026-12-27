@@ -92,6 +92,8 @@ pub enum AuditKind {
     DiagramShareLinkReplaced,
     /// Another person's version of a diagram was deleted.
     DiagramVersionDeleted,
+    /// A diagram came into the team or left it, by a move to another place.
+    DiagramMoved,
     /// A diagram was deleted.
     DiagramDeleted,
     /// A setting of the instance got another value.
@@ -155,7 +157,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 
 impl AuditKind {
     /// Every kind, for reading one by its name.
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 41] = [
         Self::TeamRenamed,
         Self::TeamDeleted,
         Self::MemberJoined,
@@ -179,6 +181,7 @@ impl AuditKind {
         Self::DiagramVisibilityChanged,
         Self::DiagramShareLinkReplaced,
         Self::DiagramVersionDeleted,
+        Self::DiagramMoved,
         Self::DiagramDeleted,
         Self::SettingChanged,
         Self::AccountCreated,
@@ -225,6 +228,7 @@ impl AuditKind {
             Self::DiagramVisibilityChanged => of_team("diagram_visibility_changed", Diagram),
             Self::DiagramShareLinkReplaced => of_team("diagram_share_link_replaced", Diagram),
             Self::DiagramVersionDeleted => of_team("diagram_version_deleted", Diagram),
+            Self::DiagramMoved => of_team("diagram_moved", Diagram),
             Self::DiagramDeleted => of_team("diagram_deleted", Diagram),
             Self::SettingChanged => of_instance("setting_changed", Setting),
             Self::AccountCreated => of_instance("account_created", User),

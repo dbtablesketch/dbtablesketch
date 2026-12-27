@@ -7,7 +7,9 @@
   // saves the name and description and puts the changed card in place without a reload (DM-08.1).
   // Its Make a copy makes "Copy of <name>" on the server and shows its card, or adds the diagram
   // into another of the user's diagrams; the page stays (DM-11.4, DM-11.6). Under Shared with me a
-  // card has Leave, which asks first too (TM-06.4). With many diagrams the
+  // card has Leave, which asks first too (TM-06.4). The place's folders stand above the cards, and an
+  // open one shows only its own (DM-02.4). Move to folder and Move to put a diagram elsewhere
+  // (card-moves.svelte.ts). With many diagrams the
   // grid draws only the card rows in view and one more on each side (DM-01.8,
   // dashboard-grid-window.ts); the window scrolls, so the grid follows the window's scroll.
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -24,17 +26,21 @@
   import type { SavedDiagramChoice } from "#lib/features/diagrams/saved-diagrams-dialog.svelte";
   import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { folderMessages } from "#lib/i18n/folder-messages.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
+  import type { Team } from "#lib/server-api/teams-client.ts";
   import type { CoreSession } from "#lib/state/core-session.svelte.ts";
   import {
     isSamePlace,
     placeOfTeam,
+    type AccountPlace,
     type AccountPlaceChoices,
   } from "#lib/storage/account-place.ts";
   import type { DashboardDiagram, ServerStorage } from "#lib/storage/server-storage.ts";
   import { StorageError } from "#lib/storage/storage-adapter.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
+  import { CardMoves } from "./card-moves.svelte.ts";
   import type { DashboardCopyStorage } from "./copy-dashboard-diagram.ts";
   import DashboardFirstUse from "./dashboard-first-use.svelte";
   import {
@@ -49,6 +55,9 @@
   import { describeCardProblem } from "./describe-card-problem.ts";
   import DiagramCard from "./diagram-card.svelte";
   import type { DiagramDetailsStorage } from "./edit-diagram-details.ts";
+  import FolderDialogs from "./folder-dialogs.svelte";
+  import FolderList from "./folder-list.svelte";
+  import OpenFolderHeading from "./open-folder-heading.svelte";
 
   type Props = {
     onNewDiagram: () => void;
@@ -59,11 +68,44 @@
     accountPlaces: AccountPlaceChoices;
     /** Starts a core session on a new core worker, for Edit's change and Make a copy. */
     startSession: () => Promise<CoreSession>;
+    /** The address of a folder of the place shown; of the whole place for null. */
+    pathOfFolder: (folderId: string | null) => string;
+    /**
+     * Puts a diagram just made into the open folder when that is in its place, and answers the
+     * folder it is in then; null for none.
+     */
+    onDiagramMade: (diagramId: string, teamId: string | null) => Promise<string | null>;
+    /** The person's teams, with what they are in each, for Move to (DM-06.4). */
+    teams: readonly Team[];
+    onShowPlace: (place: AccountPlace) => void;
+    onSignedOut: () => void;
   };
 
-  let { onNewDiagram, onImport, storage, accountPlaces, startSession }: Props = $props();
+  let {
+    onNewDiagram,
+    onImport,
+    storage,
+    accountPlaces,
+    startSession,
+    pathOfFolder,
+    onDiagramMade,
+    teams,
+    onShowPlace,
+    onSignedOut,
+  }: Props = $props();
 
   const dashboard = useDashboardState();
+  const folders = dashboard.folders;
+  const cardMoves = new CardMoves({
+    dashboard,
+    teams: () => teams,
+    onShowPlace: (shownPlace) => onShowPlace(shownPlace),
+  });
+  const openFolder = $derived(folders?.openFolder ?? null);
+  /** Whether something stands above the cards: the folders, or that they cannot be shown. */
+  const hasFolders = $derived(
+    folders !== null && (folders.folders.length > 0 || folders.status === "failed"),
+  );
   const place = useDiagramPlace();
   let now = $state(new Date());
   let diagramToDelete = $state<DashboardDiagram | null>(null);
@@ -217,6 +259,14 @@
     }
   });
 
+  // The folders above the grid move it when one comes or goes, which no scroll or resize says.
+  $effect(() => {
+    void folders?.folders;
+    void openFolder;
+    void dashboard.view;
+    untrack(followWindow);
+  });
+
   // A card that moved to another row (a new sort, a card added or taken off) keeps its size, so
   // the observer stays quiet: measure the drawn rows again after each change.
   $effect(() => {
@@ -264,9 +314,10 @@
           startSession,
           diagram,
         });
+        const folderId = await onDiagramMade(copy.id, teamId);
         // The list may show another place, chosen in the dialog or opened meanwhile.
         if (isSamePlace(placeOfTeam(teamId), dashboard.place)) {
-          dashboard.add(copy);
+          dashboard.add({ ...copy, folderId });
           toast.success(messages.makeCopy.madeOnServer);
         } else {
           const team = accountPlaces.teams.find((candidate) => candidate.id === teamId);
@@ -361,7 +412,7 @@
   });
 </script>
 
-{#if dashboard.status === "loading"}
+{#if dashboard.isLoading}
   <p class="text-sm text-muted-foreground" role="status">{messages.dashboard.loading}</p>
 {:else if dashboard.status === "failed"}
   <div
@@ -383,12 +434,32 @@
 {:else if dashboard.diagrams.length === 0 && dashboard.place.kind === "shared"}
   <!-- After Leave on the last one: a list read anew would show Personal (DM-06.1). -->
   <p class="text-sm text-muted-foreground">{peopleMessages.nothingShared}</p>
-{:else if dashboard.diagrams.length === 0}
-  <DashboardFirstUse {onNewDiagram} {onImport} />
+{:else if dashboard.diagrams.length === 0 && !hasFolders}
+  <DashboardFirstUse
+    {onNewDiagram}
+    {onImport}
+    onNewFolder={folders === null ? undefined : () => folders.openDialog({ kind: "new" })}
+  />
 {:else}
   <div class="flex flex-col gap-4">
+    {#if folders !== null && openFolder !== null}
+      <OpenFolderHeading
+        foldersState={folders}
+        folder={openFolder}
+        placePath={pathOfFolder(null)}
+      />
+    {/if}
     <DashboardToolbar />
-    {#if dashboard.view === "favorites" && dashboard.shownDiagrams.length === 0}
+    {#if folders !== null && openFolder === null && dashboard.view === "all"}
+      <FolderList foldersState={folders} {pathOfFolder} />
+    {/if}
+    {#if openFolder !== null && dashboard.shownDiagrams.length === 0}
+      <p class="text-sm text-muted-foreground" data-empty-folder>
+        {openFolder.hasOtherDiagrams ? folderMessages.noneToOpen : folderMessages.emptyFolder}
+      </p>
+    {:else if dashboard.diagrams.length === 0 && dashboard.view === "all"}
+      <DashboardFirstUse {onNewDiagram} {onImport} />
+    {:else if dashboard.view === "favorites" && dashboard.shownDiagrams.length === 0}
       <!-- Never the first-use state: this user has diagrams, just none starred (DM-10.3). -->
       <p class="text-sm text-muted-foreground" data-dashboard-no-favorites>
         {messages.dashboard.noFavorites}
@@ -424,6 +495,11 @@
                 onLeave={dashboard.place.kind === "shared"
                   ? (chosen) => void startLeave(chosen)
                   : undefined}
+                folders={cardMoves.folders}
+                onPutInFolder={(chosen, folder) => void cardMoves.putInFolder(chosen, folder)}
+                onMove={cardMoves.targetsOf(diagram).length > 0
+                  ? (chosen) => void cardMoves.ask(chosen)
+                  : undefined}
               />
             </li>
           {/each}
@@ -442,6 +518,10 @@
   onDelete={deleteDiagram}
 />
 
+{#if folders !== null}
+  <FolderDialogs foldersState={folders} />
+{/if}
+
 {#if EditDiagramDialog}
   <EditDiagramDialog
     diagram={diagramToEdit}
@@ -455,6 +535,16 @@
     diagram={diagramToLeave}
     onClose={() => (diagramToLeave = null)}
     onLeave={leaveDiagram}
+  />
+{/if}
+
+{#if cardMoves.Dialog}
+  <cardMoves.Dialog
+    asked={cardMoves.asked}
+    onClose={() => cardMoves.close()}
+    onMoved={(asked, target) => cardMoves.finish(asked, target)}
+    {onSignedOut}
+    onReturnFocus={(event) => cardMoves.returnFocus(event)}
   />
 {/if}
 

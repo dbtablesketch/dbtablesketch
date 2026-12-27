@@ -166,8 +166,8 @@ impl TeamService {
     }
 }
 
-/// The name of a team or of a user group, trimmed when it has 1 to 100 characters, as a person's name; otherwise `invalid_fields`.
-pub(super) fn checked_name(name: &str) -> Result<String, AppError> {
+/// The name of a team, a user group or a folder, trimmed when it has 1 to 100 characters, as a person's name; otherwise `invalid_fields`.
+pub(crate) fn checked_name(name: &str) -> Result<String, AppError> {
     match name_field_error(name) {
         Some(field_error) => Err(AppError::InvalidFields(vec![field_error])),
         None => Ok(name.trim().to_owned()),

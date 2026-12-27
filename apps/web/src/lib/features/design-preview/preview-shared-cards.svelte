@@ -30,6 +30,7 @@
       isFavorite: false,
       visibility: "private",
       access,
+      folderId: null,
       revision: 1,
     };
   }

@@ -113,6 +113,12 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
         : personName(event.concernedPerson),
     ),
   ),
+  diagram_moved: ofTeam((event) => {
+    const diagram = event.subject.name ?? sentences.someDiagram;
+    return event.details.direction === "into"
+      ? sentences.diagramMovedIn(actorOf(event), diagram)
+      : sentences.diagramMovedOut(actorOf(event), diagram);
+  }),
   diagram_deleted: ofTeam((event) => sentences.diagramDeleted(actorOf(event))),
   team_log_exported: ofTeam(describeExport),
 
@@ -218,7 +224,7 @@ function isAboutActor(event: AuditEvent, personId: string | undefined): boolean 
 
 const deletedNames: Record<string, string> = {
   team: auditMessages.deletedTeam,
-  diagram: auditMessages.deletedDiagram,
+  diagram: auditMessages.goneDiagram,
   group: auditMessages.deletedGroup,
 };
 

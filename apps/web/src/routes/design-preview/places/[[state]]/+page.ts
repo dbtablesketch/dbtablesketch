@@ -7,7 +7,16 @@ import { loadPreviewPlaces } from "#lib/features/dashboard/load-preview-places.t
 import type { PageLoad } from "./$types";
 
 // Written here and not read from the preview's own files, which a build without it leaves out.
-const viewNames = ["personal", "team", "no-teams", "shared"] as const;
+const viewNames = [
+  "personal",
+  "team",
+  "no-teams",
+  "shared",
+  "folders",
+  "no-folders",
+  "many-folders",
+  "member-folders",
+] as const;
 
 export const load: PageLoad = ({ params }) => {
   const state = params.state ?? "personal";

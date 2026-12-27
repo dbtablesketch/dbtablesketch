@@ -3,7 +3,7 @@
   // new diagram (DM-07) and for a file dropped on the page (DM-07.5). It never asks where new
   // diagrams are saved: the server is the only place (D2 of the server-saving plan). All diagrams
   // or Favorites comes from the URL (DM-10.3), and so does the place, Personal, a team or Shared with
-  // me; `/` alone opens the place used last (DM-06.1).
+  // me, and an open folder of the place (DM-02.4); `/` alone opens the place used last (DM-06.1).
   import UserCogIcon from "@lucide/svelte/icons/user-cog";
   import type { Dialect } from "@dbtablesketch/core-protocol";
 
@@ -44,6 +44,8 @@
   import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
   import TemplatePlaceDialog from "#lib/features/templates/template-place-dialog.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { folderMessages } from "#lib/i18n/folder-messages.ts";
+  import { FoldersClient } from "#lib/server-api/folders-client.ts";
   import { TeamsClient, type Team } from "#lib/server-api/teams-client.ts";
   import {
     personalPlace,
@@ -60,7 +62,14 @@
 
   import DashboardPage from "./dashboard-page.svelte";
   import { provideDashboardState, urlForView, viewFromUrl } from "./dashboard-state.svelte.ts";
-  import { addressOfPlace, addressToCorrect, placeOfAddress } from "./place-address.ts";
+  import { FoldersState } from "./folders-state.svelte.ts";
+  import {
+    addressOfFolder,
+    addressOfPlace,
+    addressToCorrect,
+    folderOfAddress,
+    placeOfAddress,
+  } from "./place-address.ts";
   import PlaceSwitcher from "./place-switcher.svelte";
 
   let { serverStorage }: { serverStorage: ServerStorage } = $props();
@@ -68,8 +77,28 @@
   const place = useDiagramPlace();
   const handOff = useOpenedFileHandOff();
   const pendingImports = usePendingImportHandOff();
+  const foldersClient = new FoldersClient(messages.accountPages);
+  const folders = new FoldersState(
+    {
+      listFolders: (folderPlace) => foldersClient.listFolders(folderPlace),
+      createFolder: (folderPlace, name) => foldersClient.createFolder(folderPlace, name),
+      renameFolder: (folderPlace, folderId, name) =>
+        foldersClient.renameFolder(folderPlace, folderId, name),
+      deleteFolder: (folderPlace, folderId) => foldersClient.deleteFolder(folderPlace, folderId),
+      putDiagramInFolder: (diagramId, folderId) =>
+        foldersClient.putDiagramInFolder(diagramId, folderId),
+      onDeleted: (folder, wasOpen) => {
+        dashboard.forgetFolder(folder.id);
+        if (wasOpen) {
+          leaveDeletedFolder();
+        }
+      },
+      onSignedOut: () => void goToSignIn(),
+    },
+    messages.accountPages.unexpectedAnswer,
+  );
   // svelte-ignore state_referenced_locally
-  const dashboard = provideDashboardState(serverStorage);
+  const dashboard = provideDashboardState(serverStorage, undefined, folders);
   const savingPreferences = new SavingPreferences();
 
   let isNewDiagramOpen = $state(false);
@@ -112,7 +141,7 @@
   // them. Registered before the arrival's own, so both are chosen first.
   afterNavigate(({ type }) => {
     const address = currentAddress();
-    dashboard.chooseView(viewFromUrl(address));
+    dashboard.chooseView(viewFromUrl(address), folderOfAddress(address));
     const namedPlace = placeOfAddress(address);
     if (type === "enter") {
       isPlaceEntered = namedPlace !== null;
@@ -124,15 +153,21 @@
     );
   });
 
-  /** Shows the place, then says in the address which one it is: the asked one can be gone. */
+  /**
+   * Shows the place, then says in the address which one it is: the asked one can be gone, and so can
+   * the folder.
+   */
   async function openPlace(asked: AccountPlace, askedAddress: URL) {
     openedPlaceCount += 1;
     const openedPlaceNumber = openedPlaceCount;
     await dashboard.openPlace(asked);
+    await folders.whenRead();
     if (openedPlaceNumber !== openedPlaceCount) {
       return;
     }
-    const corrected = addressToCorrect(askedAddress, currentAddress(), dashboard.place);
+    const corrected = addressToCorrect(askedAddress, currentAddress(), dashboard.place, {
+      isFolderGone: folders.status === "ready" && folders.openFolder === null,
+    });
     if (corrected !== null) {
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
       await replaceState(corrected, page.state);
@@ -146,6 +181,45 @@
     const placeAddress = addressOfPlace(chosen, currentAddress());
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
     void goto(urlForView("all", placeAddress), { reset: false });
+  }
+
+  /** The address of a folder of the place shown, without anything else; of the place for null. */
+  function pathOfFolder(folderId: string | null): string {
+    const home = new URL(resolve("/"), window.location.origin);
+    const { pathname, search } = addressOfFolder(folderId, addressOfPlace(dashboard.place, home));
+    return `${pathname}${search}`;
+  }
+
+  /** The way to a diagram's new place (DM-06.4), from whichever page its message is still on. */
+  function showPlace(shown: AccountPlace) {
+    rememberPlace(shown);
+    const home = new URL(resolve("/"), window.location.origin);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- built from resolve("/") above
+    void goto(addressOfPlace(shown, home), { reset: false });
+  }
+
+  /** Back never leads to the deleted folder. */
+  function leaveDeletedFolder() {
+    dashboard.rememberShownPlace();
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- this page's own address, already resolved
+    void goto(pathOfFolder(null), { replaceState: true, reset: false });
+  }
+
+  /**
+   * Puts a diagram just made into the open folder when it is of the same place (DM-02.4), and answers
+   * the folder it is in. A folder that does not take it is said, and the diagram is there all the same.
+   */
+  async function putInOpenFolder(diagramId: string, teamId: string | null): Promise<string | null> {
+    const folder = folders.openFolderFor(teamId);
+    if (folder === null) {
+      return null;
+    }
+    const problem = await folders.putDiagram(diagramId, folder);
+    if (problem !== null) {
+      toast.error(folderMessages.notInFolder(folder.name), { description: problem });
+      return null;
+    }
+    return folder.id;
   }
 
   function openNewTeam(team: Team) {
@@ -227,6 +301,7 @@
     } catch (error) {
       return (error as Error).message;
     }
+    await putInOpenFolder(diagramId, choice.teamId);
     if (choice.start === "import_sql") {
       pendingImports.put(diagramId, { file: choice.file });
     }
@@ -288,6 +363,7 @@
     } catch (error) {
       return (error as Error).message;
     }
+    await putInOpenFolder(diagramId, teamId);
     noteUnchangedTemplateDiagram(diagramId, place);
     templateToPlace = null;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
@@ -357,6 +433,11 @@
     startSession={startShortSession}
     onNewDiagram={openLaunchpad}
     onImport={openLaunchpadForImport}
+    {pathOfFolder}
+    onDiagramMade={putInOpenFolder}
+    {teams}
+    onShowPlace={showPlace}
+    onSignedOut={() => void goToSignIn()}
   />
 </StartPageFrame>
 

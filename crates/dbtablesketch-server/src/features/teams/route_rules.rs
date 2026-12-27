@@ -14,8 +14,10 @@ pub const TEAM_PATH: &str = "/teams/{team_id}";
 /// lowest role that may.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TeamRightsRow {
-    /// B1: see the team, its members and its user groups.
+    /// B1: see the team, its members, its user groups and its folders.
     See,
+    /// B2: make diagrams in the team, and make, rename and delete its folders.
+    AddContent,
     /// B3: leave the team.
     Leave,
     /// B5: rename the team, change or remove members who are no owners, run its user groups and
@@ -29,7 +31,7 @@ impl TeamRightsRow {
     /// The lowest role that may do what the row names.
     pub fn needed_role(self) -> TeamRole {
         match self {
-            Self::See | Self::Leave => TeamRole::Member,
+            Self::See | Self::AddContent | Self::Leave => TeamRole::Member,
             Self::Manage => TeamRole::Admin,
             Self::ManageOwners => TeamRole::Owner,
         }
@@ -53,7 +55,7 @@ const fn rule(
     }
 }
 
-/// Every route below one team. Row B2 has none: a diagram is made in a team at `POST /diagrams`,
+/// Every route below one team. Of row B2 only the folders are here: a diagram is made in a team at `POST /diagrams`,
 /// which `tests/team_diagrams.rs` sends with every role. A route whose row depends on whom the request names has a line for
 /// each: changing or removing a member is `Manage`, and `ManageOwners` when an owner is concerned.
 pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
@@ -131,6 +133,25 @@ pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
         "/groups/{group_id}/members/{user_id}",
         TeamRightsRow::Manage,
         &[AuditKind::GroupMemberRemoved],
+    ),
+    rule(Method::GET, "/folders", TeamRightsRow::See, WRITES_NO_EVENT),
+    rule(
+        Method::POST,
+        "/folders",
+        TeamRightsRow::AddContent,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PATCH,
+        "/folders/{folder_id}",
+        TeamRightsRow::AddContent,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::DELETE,
+        "/folders/{folder_id}",
+        TeamRightsRow::AddContent,
+        WRITES_NO_EVENT,
     ),
     rule(
         Method::GET,
@@ -211,7 +232,7 @@ mod tests {
     fn sv_12_1_every_route_of_rows_b5_and_b6_that_changes_something_names_its_event() {
         for rule in TEAM_ROUTE_RULES {
             let changes_something = rule.method != Method::GET || rule.path == "/audit/export";
-            let is_logged = rule.row != TeamRightsRow::See;
+            let is_logged = ![TeamRightsRow::See, TeamRightsRow::AddContent].contains(&rule.row);
             assert_eq!(
                 !rule.audit_kinds.is_empty(),
                 changes_something && is_logged,

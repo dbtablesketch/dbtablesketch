@@ -1,6 +1,7 @@
 // The server dashboard's state (DM-01, DM-06, DM-10): the diagrams of one place, Personal, a team or
 // Shared with me, from one list request, sorted by Last edited, Created or Name (remembered in this browser), All diagrams or
-// Favorites (from the URL), and the star that flips at once and puts itself back on failure.
+// Favorites (from the URL), and the star that flips at once and puts itself back on failure. An open
+// folder (DM-02.4) narrows All diagrams to its own; the folders themselves are in FoldersState.
 // Components render it; only this class talks to the server, through ServerStorage.
 import { getContext, setContext } from "svelte";
 
@@ -19,6 +20,9 @@ import {
   type StorageProblem,
 } from "#lib/storage/storage-adapter.ts";
 import { messages } from "#lib/i18n/en.ts";
+
+import type { FoldersState } from "./folders-state.svelte.ts";
+import { folderParameter } from "./place-address.ts";
 
 export type DashboardSort = "edited" | "created" | "name";
 export type DashboardView = "all" | "favorites";
@@ -103,11 +107,12 @@ export function viewFromUrl(url: DashboardAddress): DashboardView {
 
 /**
  * The same address with the view in it, as a path for the router: `?view=favorites`, or no
- * parameter for All diagrams; other parameters and the hash stay.
+ * parameter for All diagrams; other parameters and the hash stay. Both show the whole place, so an
+ * open folder goes off the address.
  */
 export function urlForView(view: DashboardView, url: DashboardAddress): string {
   const otherParameters = [...url.searchParams.entries()].filter(
-    ([name]) => name !== viewParameter,
+    ([name]) => name !== viewParameter && name !== folderParameter,
   );
   const parameters: Array<[string, string]> =
     view === "favorites" ? [...otherParameters, [viewParameter, "favorites"]] : otherParameters;
@@ -127,6 +132,8 @@ export class DashboardState {
   /** Counts the reads, so an answer that comes after another place was opened is dropped. */
   #loadNumber = 0;
   #hasAskedForShared = false;
+  /** The folders of the place; null where the page shows none. */
+  readonly folders: FoldersState | null;
   /** The place whose diagrams the list holds or is reading (DM-06.1). */
   place = $state.raw<AccountPlace>(personalPlace);
   /** Whether somebody shared a diagram with the person, known once asked (`askForShared`). */
@@ -137,12 +144,42 @@ export class DashboardState {
   problem = $state<StorageProblem | null>(null);
   sort = $state<DashboardSort>(defaultSort);
   view = $state<DashboardView>("all");
-  /** The diagrams the chosen view shows, in the chosen sort. */
-  readonly shownDiagrams = $derived(diagramsInView(this.diagrams, this.view, this.sort));
+  /** The diagrams the chosen view or the open folder shows, in the chosen sort. */
+  readonly shownDiagrams = $derived.by(() => {
+    const openFolder = this.folders?.openFolder ?? null;
+    const diagrams =
+      openFolder === null
+        ? this.diagrams
+        : this.diagrams.filter((diagram) => diagram.folderId === openFolder.id);
+    return diagramsInView(diagrams, this.view, this.sort);
+  });
+  /**
+   * How many diagrams each folder shows, by its id: those the person can open (DM-02.5). Counted here
+   * and not taken from the folders' list, so a card deleted or added counts at once.
+   */
+  readonly #folderCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    for (const { folderId } of this.diagrams) {
+      if (folderId !== null) {
+        counts[folderId] = (counts[folderId] ?? 0) + 1;
+      }
+    }
+    return counts;
+  });
+  /** The diagrams or the folders are not in yet; both show at once, so no card moves down. */
+  readonly isLoading = $derived.by(
+    () =>
+      this.status === "loading" || (this.status === "ready" && this.folders?.status === "loading"),
+  );
 
   /** `storage` is null where the browser keeps nothing; the sort then lasts for this visit. */
-  constructor(client: DashboardClient, storage: RememberingStorage | null = browserStorage()) {
+  constructor(
+    client: DashboardClient,
+    storage: RememberingStorage | null = browserStorage(),
+    folders: FoldersState | null = null,
+  ) {
     this.#client = client;
+    this.folders = folders;
     this.#browserStorage = storage;
     this.sort = readStoredSort(storage);
   }
@@ -154,12 +191,17 @@ export class DashboardState {
   async load(): Promise<void> {
     this.#loadNumber += 1;
     const loadNumber = this.#loadNumber;
+    void this.folders?.openPlace(this.place);
     try {
-      const { place, diagrams } = await this.#readPlace(this.place);
+      const askedPlace = this.place;
+      const { place, diagrams } = await this.#readPlace(askedPlace);
       if (loadNumber !== this.#loadNumber) {
         return;
       }
       this.place = place;
+      if (!isSamePlace(place, askedPlace)) {
+        void this.folders?.openPlace(place);
+      }
       this.diagrams = diagrams;
       this.hasShared ||= place.kind === "shared";
       this.status = "ready";
@@ -236,9 +278,45 @@ export class DashboardState {
     }
   }
 
-  /** Shows All diagrams or Favorites; the page keeps the URL in step (`urlForView`). */
-  chooseView(view: DashboardView): void {
+  /**
+   * Shows All diagrams, one folder of it or Favorites, which are the whole place's; the page keeps
+   * the URL in step (`urlForView`).
+   */
+  chooseView(view: DashboardView, folderId: string | null = null): void {
     this.view = view;
+    if (this.folders) {
+      this.folders.askedFolderId = view === "all" ? folderId : null;
+    }
+  }
+
+  /** How many diagrams the folder shows the person (DM-02.5). */
+  countInFolder(folderId: string): number {
+    return this.#folderCounts[folderId] ?? 0;
+  }
+
+  /** Takes the diagrams of a deleted folder out of it (DM-02.6). */
+  forgetFolder(folderId: string): void {
+    this.diagrams = this.diagrams.map((diagram) =>
+      diagram.folderId === folderId ? { ...diagram, folderId: null } : diagram,
+    );
+  }
+
+  /** Puts a diagram into a folder, or into none for null, once the server has (DM-02.3). */
+  putInFolder(diagramId: string, folderId: string | null): void {
+    this.#changeDiagram(diagramId, (diagram) => ({ ...diagram, folderId }));
+  }
+
+  /** Takes a diagram off the list that the server has moved to another place (DM-06.4). */
+  takeOff(diagramId: string): void {
+    this.diagrams = this.diagrams.filter((diagram) => diagram.id !== diagramId);
+  }
+
+  /**
+   * Remembers the place shown before the page goes to an address that may name none, as Personal's:
+   * another tab can have remembered another place meanwhile.
+   */
+  rememberShownPlace(): void {
+    rememberPlace(this.place, this.#browserStorage);
   }
 
   /**
@@ -302,8 +380,9 @@ const contextKey = Symbol("dashboard-state");
 export function provideDashboardState(
   client: DashboardClient,
   storage?: RememberingStorage | null,
+  folders?: FoldersState,
 ): DashboardState {
-  return setContext(contextKey, new DashboardState(client, storage));
+  return setContext(contextKey, new DashboardState(client, storage, folders));
 }
 
 export function useDashboardState(): DashboardState {

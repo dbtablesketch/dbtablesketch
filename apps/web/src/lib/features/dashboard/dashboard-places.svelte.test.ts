@@ -30,6 +30,7 @@ function diagram(id: string): DashboardDiagram {
     isFavorite: false,
     visibility: "private",
     access: "admin",
+    folderId: null,
     revision: 1,
   };
 }

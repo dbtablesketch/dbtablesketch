@@ -2282,6 +2282,7 @@
       {controller}
       {isOnServer}
       access={access?.allowed.manageAccess ? access : null}
+      serverDiagramId={serverStorage === null ? null : diagramId}
       codeRelationshipsProblem={schemaPause()}
       isOpen={isSettingsOpen}
       onClose={() => (isSettingsOpen = false)}

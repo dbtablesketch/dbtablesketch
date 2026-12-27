@@ -12,6 +12,7 @@ use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::model::{Diagram, Dialect};
 use time::OffsetDateTime;
 
+use super::place::{MoveCheck, MoveOutlook};
 use super::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramPlace,
     DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
@@ -300,6 +301,39 @@ impl DiagramService {
                 is_favorite,
                 self.clock.now(),
             )
+            .await
+    }
+
+    /// Moves the diagram into a team, or with `None` to the user's own diagrams (DM-06.4).
+    pub async fn move_to_place(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        target_team_id: Option<&str>,
+    ) -> Result<(), AppError> {
+        let move_check = MoveCheck {
+            user_id: &user.id,
+            target_team_id,
+        };
+        let audit_source = AuditSource::by_user(&user.id, self.clock.now());
+        self.diagrams
+            .move_to_place(move_check, diagram_id, audit_source)
+            .await
+    }
+
+    /// What that move would do, for the user to read first (DM-06.5).
+    pub async fn move_outlook(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        target_team_id: Option<&str>,
+    ) -> Result<MoveOutlook, AppError> {
+        let move_check = MoveCheck {
+            user_id: &user.id,
+            target_team_id,
+        };
+        self.diagrams
+            .read_move_outlook(move_check, diagram_id)
             .await
     }
 
