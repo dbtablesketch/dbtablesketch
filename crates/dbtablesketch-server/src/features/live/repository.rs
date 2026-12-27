@@ -78,6 +78,8 @@ pub struct StoredBatch {
     pub batch_id: String,
     /// Who made it; `None` once their account is deleted.
     pub user_id: Option<String>,
+    /// Their name when the batch was read or stored, for the notices of others; `None` as `user_id`.
+    pub user_name: Option<String>,
     /// What it does and what running it made.
     pub content: BatchContent,
     /// Which fields it wrote.
@@ -91,6 +93,8 @@ pub enum AppendOutcome {
     Stored {
         /// Whether the diagram is public, and its share id then (SH-01).
         access: DiagramAccess,
+        /// The name of the person who made the batch.
+        user_name: Option<String>,
     },
     /// The diagram's revision is not the one before the batch, so another change came first; nothing
     /// changed.

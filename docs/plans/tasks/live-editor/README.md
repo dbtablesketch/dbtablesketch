@@ -79,7 +79,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 A core that is live (2026-12-28)
-- [ ] Part 2 The connection
+- [x] Part 2 The connection (2026-12-28; its tests have not run yet)
 - [ ] Part 3 Changes are saved as they are made
 - [ ] Part 4 Nobody's work is disturbed
 - [ ] Part 5 Conflicts have a notice
@@ -100,33 +100,28 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2026-12-28, part 1): two modules, as D2 plans: `live-core.wasm` is 538,906 bytes gzip and `core.wasm` 470,705, so live editing is 68,201 more, far over the 10 kB of D2. The build for a server has `live-core.wasm` alone and the static build `core.wasm` alone: an alias of `vite.config.ts` puts `built-live-core.ts` in the place of `built-core.ts`. Reason: no code asks for the mode, and neither build can have the other's module.
 - D8 (2026-12-28, part 1): `REQUEST_TYPES` of the Rust core stays without the three requests, and `hello` of a core with `live` names them beside it; `requestTypes` in TypeScript has them. Reason: `core.wasm` stays as it is and answers `invalid_request` to them; the TypeScript core answers `unsupported`.
 - D9 (2026-12-28, part 1): the messages on the socket are written by hand in `live.ts` and held to the server by shared examples, `packages/core-protocol/fixtures/live-messages.json`, which a test on each side reads. Reason: they are the server's types, which `ts-rs` does not generate.
+- D10 (2026-12-28, part 2): the editor closes the connection when the diagram has to be loaded again, loads, and joins over a new one, though the server would take a second `join` on the first. Reason: messages of before the reload cannot be told from those after it on one connection.
+- D11 (2026-12-28, part 2): a batch that is too long for the server is taken out by the editor itself, with a `refused` of its own to the core: after 1009, or when the network was lost three times with the same batch of at least 349,525 characters (1 MiB at three bytes each) on its way. Reason: sent again it closes every connection, and the browser may tell a lost network in place of 1009. It is told as any refused change, so it is not lost in silence; a very bad network can bring it about for a large import too.
+- D12 (2026-12-28, part 2): after 1008 the state is `unavailable`, and a try counts as failed (RT-07.7) until the server has answered `joined`, not only until the socket opened. Reason: the same message would close the next connection too, and some proxies let the handshake through and nothing after it.
+- D13 (2026-12-28, part 2): the wait goes back to 1 second once a connection has joined with nothing waiting, or an own batch was confirmed. Reason: a batch that makes the server fail would else be sent every second for ever.
+- D14 (2026-12-28, part 2): the missing batches after `join` are read from the database, never from the server's memory. Reason: their `user_name` has to be the name of now, and null for a deleted account.
 
 ## Handoff
 
-- Done: part 1. An app built for a server runs a core with live editing; nothing starts it yet.
-  - `built-live-core.ts` and `live-core-worker.ts` beside `built-core.ts` and `wasm-core-worker.ts`; what both workers do is in `serve-wasm-core.ts`. `startCoreWorker` is called as before.
-  - `packages/core-protocol/src/live.ts`: the messages (`LiveEditorMessage`, `LiveServerMessage`), the payloads and `LiveAccess`. `CoreClient` has `request("live.start" | "live.receive" | "live.stop")` and `on("live.send" | "live.waiting")` through the protocol's maps.
-- Sizes, gzip level 9, on the laptop:
-
-  | What | Before | After | Budget |
-  |---|---|---|---|
-  | `core.wasm` | 470,706 | 470,705 | 472,000 |
-  | `live-core.wasm` | none | 538,906 | 600,000 (new, `liveCoreGzipBytes`) |
-  | All JavaScript, static | 1,000,008 | 999,945 | 1,000,000 |
-  | First load, static | 176,195 | 176,251 | 190,000 |
-
-  - The first load has 56 bytes more, none of it live editing: the start of the worker is a function of its own now, which the alias needs. The rule of no byte more is missed by that.
-  - `core.wasm` has the same code; it differs in a few bytes, and I take those for the line numbers in panic messages, which moved (not looked into).
-  - The budget of all JavaScript has 55 bytes left and was not raised: part 2 is the first that adds to it.
-- Static build: the same number of files, and `scripts/bundle-size.ts` fails when one is `live-core` or names it.
-- Not run yet, CI runs them: `live-core-worker.test.ts`, `core-equal-results.test.ts` and `wasm-core-worker.test.ts` on both cores, `live.test.ts`, `protocol.test.ts`, `bundle-size.test.ts`, `build-wasm.test.ts`, `wasm-build.test.ts`, `wasm-core.test.ts`, the Rust tests in `capabilities.rs` and `messages.rs`, and `live-core-loading.spec.ts` on a server.
-- CI on this part's commit is open. On `7c99d3f8`, where it began, nothing had failed; `acceptance` and `release site` were still open.
-- For part 2:
-  - `user_name` in `batch` (D3) goes into `LiveConfirmedBatch` in `live.ts` and into both batches of `live-messages.json`; the tests on both sides then ask for it.
-  - `people` of `joined` is `unknown[]` until `presence`.
-  - A test starts the live core with `startLiveCoreWorkers` of `cores-under-test.ts`; `startCoreWorker` in Vitest is the static core.
-- Checked by the adviser on its code is read and nothing was found; its tests have not run yet
-- Left: parts 2 to 10.
-- Decisions: D7 to D9.
-- Files: `apps/web/src/lib/core/`, `apps/web/vite.config.ts`, `apps/web/tests/server/live-core-loading.spec.ts`, `packages/core-protocol/`, `crates/dbtablesketch-core/src/live/live_requests.rs`, `src/core.rs`, `src/protocol/capabilities.rs`, `crates/dbtablesketch-server/src/features/live/messages.rs`, `crates/dbtablesketch-wasm/`, `scripts/build-wasm.ts`, `scripts/bundle-size.ts`, `performance-budgets.json`, `.github/workflows/`, `04-decisions.md` (D11), `09-core-interface.md`.
+- Done: part 2. The editor's half of the connection is in `apps/web/src/lib/features/live/`; nothing uses it yet, so no build has it and no budget changed.
+  - `live-connection.ts` is the port, `web-socket-connection.ts` the adapter, `fake-live-connection.ts` the fake; `reconnect-timer.ts` has the times, `sent-batches.ts` the batches without an answer (D11).
+  - `LiveSession` (`live-session.svelte.ts`): `state` (D5), `endReason` (`signed_out`, `diagram_missing`, `diagram_changed`, `app_updated`), `access`, `connectionId`, `waitingCount`, `hasUnsentCode`, `hasWaitingChanges`, `nameOf(userId)`; `start()`, `connectAgain()` after `ended`, `loadAgain()` (Reload, which drops what waits), `close()`; the option `onReceived` gets each batch and refusal with its `not_applied`.
+  - The server's `batch` has `user_name`: read in the transaction that stores the batch, and with the batches after `join` (D14). It is empty for an account without a name.
+- Not run yet, CI runs them: `live-session.svelte.test.ts` and `web-socket-connection.test.ts` in `features/live/`, `core/live-session.test.ts` (with `live-core.wasm`), `live.test.ts`, `live-core-worker.test.ts`, and the Rust tests of the server, new in `live_connection.rs`: `who_joins_later_is_told_the_names_of_now_and_none_of_a_deleted_account`. Run here and passed: `bun run check`, `cargo clippy --all-targets` of the server, `cargo fmt --check`.
+- CI on this part's commit is open. On `8ffd9cba`, where it began, nothing had failed when this part was pushed, but 23 checks were not finished (`js`, `rust`, `server e2e`, the PostgreSQL server tests, all `e2e` shards and `performance` among them), and the push cancels them. So the tests of part 1 have not run either: part 3 reads both parts' results in this commit's run.
+- For part 3:
+  - `loadDiagram` gives `{ revision, access, open }`, where `open` puts the loaded bytes into the core; the session calls it at the start and for each reload, so `#openBytes` of the storage controller belongs there. `start()` fails with the StorageError when the first load does; later loads are tried again.
+  - `readLevel` is `ServerStorage.readLevel`; it is asked only when a connection could not be joined.
+  - `changeTooLargeText` has to come from `en.ts`. It is an option, since a text there is in the first load and the budget of all JavaScript has 55 bytes left: part 3 raises that budget.
+  - The core is stopped until `joined`, so changes made while it connects wait and are sent then. In `unavailable` it stays stopped.
+- For part 5: a change that the core drops can come with a batch of somebody else's, not only with a refusal; `onReceived` has both.
+- For part 7: with `app_updated` nothing that waits can be sent any more; the server refuses `join` from an older app. RT-04.8 says that such a tab can still send it, so part 7 has to settle that.
+- Left: parts 3 to 10.
+- Decisions: D10 to D14.
+- Files: `apps/web/src/lib/features/live/`, `apps/web/src/lib/core/live-session.test.ts`, `packages/core-protocol/src/live.ts` and its examples, `crates/dbtablesketch-server/src/features/live/` (`live_diagram.rs`, `messages.rs`, `repository.rs`), `src/infrastructure/db/batch_sql.rs` and both `batches.rs`, `09-core-interface.md`.
 - Open questions: none.

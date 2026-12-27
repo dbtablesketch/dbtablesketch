@@ -251,6 +251,8 @@ pub struct ConfirmedBatch<'batch> {
     batch_id: &'batch str,
     connection_id: Option<&'batch str>,
     user_id: Option<&'batch str>,
+    /// The person's name, and never their email; null once their account is deleted.
+    user_name: Option<&'batch str>,
     /// Either these or the change that typed code made.
     #[serde(skip_serializing_if = "Option::is_none")]
     operations: Option<&'batch RawValue>,
@@ -272,6 +274,7 @@ impl<'batch> From<&'batch StoredBatch> for ConfirmedBatch<'batch> {
             batch_id: &batch.batch_id,
             connection_id: content.connection_id.as_deref(),
             user_id: batch.user_id.as_deref(),
+            user_name: batch.user_name.as_deref(),
             operations: content.operations.as_deref(),
             schema_change: content.schema_change.as_ref(),
             code_changes: content.code_changes.as_deref(),
@@ -330,6 +333,7 @@ mod tests {
             revision: example["revision"].as_i64().expect("a revision"),
             batch_id: example["batch_id"].as_str().expect("an id").to_owned(),
             user_id: example["user_id"].as_str().map(str::to_owned),
+            user_name: example["user_name"].as_str().map(str::to_owned),
             content: serde_json::from_str(&example.to_string()).expect("a batch"),
             written: WrittenFields::default(),
         });
@@ -394,6 +398,7 @@ mod tests {
             batch_id: BATCH_ID,
             connection_id: None,
             user_id: None,
+            user_name: None,
             operations: Some(&read),
             schema_change: None,
             code_changes: None,

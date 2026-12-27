@@ -119,6 +119,8 @@ type LiveConfirmedBatch = {
   connection_id: Id | null;
   /** Who made it; null once their account is deleted. */
   user_id: Id | null;
+  /** Their name now, never their email; empty when they gave none, null as `user_id`. */
+  user_name: string | null;
   /** The edits that make the text follow; null when the diagram has no text. */
   code_changes: TextChange[] | null;
   /** Whether the whole text was written again, without its comments (CM-03.7). */

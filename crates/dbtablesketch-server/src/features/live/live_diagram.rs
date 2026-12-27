@@ -200,10 +200,16 @@ impl LiveDiagram {
         revision: i64,
     ) -> Result<JoinAnswer, AppError> {
         let mut state = self.state.lock().await;
-        let Some(missing_batches) = self.batches_after(&mut state, storage, revision).await? else {
+        let Some(told_revision) = self.told_after(&mut state, storage, revision).await? else {
             return Ok(JoinAnswer::ReloadNeeded);
         };
-        let told_revision = state.told_revision.ok_or_else(document_not_open)?;
+        // Not those in memory: since they were told somebody may have another name, or no account.
+        let missing_batches = self
+            .stored_batches_after(storage, revision, told_revision)
+            .await?;
+        let Some(missing_batches) = missing_batches else {
+            return Ok(JoinAnswer::ReloadNeeded);
+        };
         let (sender, events) = unbounded_channel();
         state.receivers.push(sender);
         Ok(JoinAnswer::Joined(LiveSeat {
@@ -337,11 +343,13 @@ impl LiveDiagram {
                 return Ok(StoreAnswer::Refused(refused));
             }
         };
-        let batch = Arc::new(as_stored(&new_batch, user_id));
+        let mut batch = as_stored(&new_batch, user_id);
         let level_check = LevelCheck::new(user_id, AccessLevel::Edit);
         let appended = storage.batches.append_batch(level_check, new_batch).await?;
         Ok(match appended {
-            AppendOutcome::Stored { access } => {
+            AppendOutcome::Stored { access, user_name } => {
+                batch.user_name = user_name;
+                let batch = Arc::new(batch);
                 open.unwritten_since.get_or_insert(now);
                 state.open = Some(open);
                 state.looked_at = Some(now);
@@ -506,20 +514,47 @@ impl LiveDiagram {
         storage: &LiveStorage,
         revision: i64,
     ) -> Result<Option<Vec<Arc<StoredBatch>>>, AppError> {
+        let Some(told_revision) = self.told_after(state, storage, revision).await? else {
+            return Ok(None);
+        };
+        if revision < told_revision
+            && let Some(batches) = state.recent.after(revision)
+        {
+            return Ok(Some(batches));
+        }
+        self.stored_batches_after(storage, revision, told_revision)
+            .await
+    }
+
+    /// The revision up to which everybody was told, of the document, which is opened when it is not;
+    /// `None` when the diagram never had `revision`.
+    async fn told_after(
+        &self,
+        state: &mut DiagramState,
+        storage: &LiveStorage,
+        revision: i64,
+    ) -> Result<Option<i64>, AppError> {
         self.open(state, storage).await?;
         if state.told_revision.is_some_and(|told| told < revision) {
             // The editor may have loaded the diagram from another server.
             self.look_for_changes(state, storage).await?;
         }
         let told_revision = state.told_revision.ok_or_else(document_not_open)?;
-        if !(1..=told_revision).contains(&revision) {
-            return Ok(None);
-        }
+        Ok((1..=told_revision)
+            .contains(&revision)
+            .then_some(told_revision))
+    }
+
+    /// The batches after `revision` up to `told_revision` as the database has them, with the names of
+    /// now; `None` when they are gone.
+    async fn stored_batches_after(
+        &self,
+        storage: &LiveStorage,
+        revision: i64,
+        told_revision: i64,
+    ) -> Result<Option<Vec<Arc<StoredBatch>>>, AppError> {
         if revision == told_revision {
             return Ok(Some(Vec::new()));
-        }
-        if let Some(batches) = state.recent.after(revision) {
-            return Ok(Some(batches));
         }
         let after = storage
             .batches
@@ -641,12 +676,14 @@ impl LiveDiagram {
     }
 }
 
-/// The new batch as the database has it once it is stored.
+/// The new batch as the database has it once it is stored, but for the name of who made it, which
+/// storing it tells.
 fn as_stored(new_batch: &NewBatch, user_id: &str) -> StoredBatch {
     StoredBatch {
         revision: new_batch.revision,
         batch_id: new_batch.batch_id.clone(),
         user_id: Some(user_id.to_owned()),
+        user_name: None,
         content: new_batch.content.clone(),
         written: new_batch.written.clone(),
     }

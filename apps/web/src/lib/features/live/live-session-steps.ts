@@ -1,0 +1,237 @@
+// Steps for the tests of the live session: a core that keeps what waits as the real one does, a
+// clock that moves only when the test moves it, and the server's messages.
+import type {
+  EventPayload,
+  EventType,
+  LiveBatchMessage,
+  LiveSentBatch,
+  LiveServerMessage,
+  RequestPayload,
+  RequestType,
+} from "@dbtablesketch/core-protocol";
+
+import type { CoreClient } from "#lib/core";
+
+import { FakeLiveConnection } from "./fake-live-connection.ts";
+import {
+  LiveSession,
+  type LiveReceived,
+  type LiveSessionOptions,
+  type LoadedDiagram,
+} from "./live-session.svelte.ts";
+
+type FakeTimer = { runAt: number; run: () => void };
+
+export const appVersion = "0.3.0";
+export const changeTooLargeText = "The change is too large";
+
+export function fakeTimer() {
+  let currentTime = 0;
+  const timers = new Set<FakeTimer>();
+  return {
+    onlineEvents: new EventTarget(),
+    setTimer: (run: () => void, delayMilliseconds: number) => {
+      const timer = { runAt: currentTime + delayMilliseconds, run };
+      timers.add(timer);
+      return timer as unknown as ReturnType<typeof setTimeout>;
+    },
+    clearTimer: (timer: ReturnType<typeof setTimeout>) => {
+      timers.delete(timer as unknown as FakeTimer);
+    },
+    /** How long until the next timer runs; null without one. */
+    get nextDelay(): number | null {
+      const times = [...timers].map((timer) => timer.runAt - currentTime);
+      return times.length === 0 ? null : Math.min(...times);
+    },
+    advance: (milliseconds: number) => {
+      currentTime += milliseconds;
+      for (const timer of [...timers]) {
+        if (timer.runAt <= currentTime) {
+          timers.delete(timer);
+          timer.run();
+        }
+      }
+    },
+  };
+}
+
+/** Lets every promise that needs no timer and no worker finish. */
+export async function settle(): Promise<void> {
+  for (let turn = 0; turn < 100; turn += 1) {
+    await Promise.resolve();
+  }
+}
+
+/** The core's half of live editing, without a document. */
+export class FakeCore {
+  readonly requests: { type: RequestType; payload: unknown }[] = [];
+  waiting: LiveSentBatch[] = [];
+  /** Makes the next request of this type fail. */
+  failingRequest: RequestType | null = null;
+  #isConnected = false;
+  readonly #listeners = new Map<EventType, (payload: unknown) => void>();
+
+  readonly client = {
+    on: (event: EventType, listener: (payload: unknown) => void) => {
+      this.#listeners.set(event, listener);
+      return () => this.#listeners.delete(event);
+    },
+    request: async (type: RequestType, payload: unknown) => this.#answer(type, payload),
+  } as unknown as Pick<CoreClient, "request" | "on">;
+
+  get requestTypes(): RequestType[] {
+    return this.requests.map((request) => request.type);
+  }
+
+  /** The person changes something. */
+  change(batchId: string, name = "Book shop"): void {
+    const batch: LiveSentBatch = {
+      type: "batch",
+      batch_id: batchId,
+      base_revision: 4,
+      created_ids: [],
+      operations: [{ op: "diagram.update", set: { name } }],
+    };
+    this.waiting.push(batch);
+    if (this.#isConnected) {
+      this.#tell("live.send", { message: batch });
+    }
+    this.#tellWaiting();
+  }
+
+  /** The person types code that has errors. */
+  typeUnfinishedCode(): void {
+    this.#tell("live.waiting", { count: this.waiting.length, has_unsent_code: true });
+  }
+
+  /** Another document is opened. */
+  replaceDocument(): void {
+    this.waiting = [];
+    this.#isConnected = false;
+  }
+
+  #answer(type: RequestType, payload: unknown): unknown {
+    this.requests.push({ type, payload });
+    if (this.failingRequest === type) {
+      this.failingRequest = null;
+      throw new Error("The core cannot do this");
+    }
+    if (type === "live.start") {
+      if (!this.#isConnected) {
+        this.#isConnected = true;
+        for (const message of this.waiting) {
+          this.#tell("live.send", { message });
+        }
+      }
+      return {};
+    }
+    if (type === "live.stop") {
+      this.#isConnected = false;
+      return {};
+    }
+    const { message } = payload as RequestPayload<"live.receive">;
+    const own = this.waiting.find((batch) => batch.batch_id === message.batch_id);
+    if (own !== undefined) {
+      this.waiting = this.waiting.filter((batch) => batch !== own);
+      this.#tellWaiting();
+    }
+    if (message.type === "batch") {
+      return { revision: message.revision, not_applied: [] };
+    }
+    const { batch_id, code, message: reason } = message;
+    const notApplied = { batch_id, label: "Rename diagram", code, message: reason };
+    return { revision: 4, not_applied: own === undefined ? [] : [notApplied] };
+  }
+
+  #tellWaiting(): void {
+    this.#tell("live.waiting", { count: this.waiting.length, has_unsent_code: false });
+  }
+
+  #tell<Type extends EventType>(event: Type, payload: EventPayload<Type>): void {
+    this.#listeners.get(event)?.(payload);
+  }
+}
+
+export function joinedAt(revision: number): LiveServerMessage {
+  return {
+    type: "joined",
+    revision,
+    access: "edit",
+    connection_id: "0193b8a0-0000-7000-8000-0000000000c1",
+    people: [],
+  };
+}
+
+export function batchAt(
+  revision: number,
+  batchId: string,
+  changes: Partial<Pick<LiveBatchMessage, "user_id" | "user_name">> = {},
+): LiveBatchMessage {
+  return {
+    type: "batch",
+    revision,
+    batch_id: batchId,
+    connection_id: null,
+    user_id: null,
+    user_name: null,
+    operations: [{ op: "diagram.update", set: { name: "Book shop" } }],
+    code_changes: null,
+    is_code_written_again: false,
+    created_ids: [],
+    updated_at: "2026-12-28T09:30:00.000Z",
+    replaced: [],
+    ...changes,
+  };
+}
+
+/** A session that has not started, with everything around it played by the test. */
+export function liveSessionWith(changes: Partial<LiveSessionOptions> = {}) {
+  const core = new FakeCore();
+  const connection = new FakeLiveConnection();
+  const timer = fakeTimer();
+  const received: LiveReceived[] = [];
+  const server = { revision: 4, loadCount: 0 };
+  const loadDiagram = async (): Promise<LoadedDiagram> => {
+    server.loadCount += 1;
+    return {
+      revision: server.revision,
+      access: "edit",
+      open: async () => core.replaceDocument(),
+    };
+  };
+  const session = new LiveSession({
+    diagramId: "shop",
+    core: core.client,
+    connection,
+    loadDiagram,
+    readLevel: async () => "edit",
+    appVersion,
+    changeTooLargeText,
+    onReceived: (change) => received.push(change),
+    timer,
+    ...changes,
+  });
+  return { session, core, connection, timer, received, server };
+}
+
+/** A session that is live at revision 4. */
+export async function startLiveSession(changes: Partial<LiveSessionOptions> = {}) {
+  const live = liveSessionWith(changes);
+  await live.session.start();
+  await settle();
+  live.connection.accept();
+  live.connection.tell(joinedAt(4));
+  await settle();
+  return live;
+}
+
+export type StartedLiveSession = Awaited<ReturnType<typeof startLiveSession>>;
+
+/** The next try is due, and the server takes the connection and lets it join. */
+export async function comeBack(live: StartedLiveSession, revision = 4): Promise<void> {
+  live.timer.advance(live.timer.nextDelay ?? 0);
+  await settle();
+  live.connection.accept();
+  live.connection.tell(joinedAt(revision));
+  await settle();
+}

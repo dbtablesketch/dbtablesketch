@@ -69,9 +69,15 @@ impl BatchRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let user_name = sqlx::query_scalar::<_, String>(batch_sql::SELECT_SENDER_NAME)
+            .bind(level_check.user_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(AppendOutcome::Stored {
             access: diagram_access(&visibility, share_id)?,
+            user_name,
         })
     }
 

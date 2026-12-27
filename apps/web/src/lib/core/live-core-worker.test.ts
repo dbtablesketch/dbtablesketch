@@ -82,6 +82,7 @@ describe("the core of a server", () => {
         batch_id: sentBatches[0]!.batch_id,
         connection_id: null,
         user_id: null,
+        user_name: null,
         operations: [{ op: "diagram.update", set: { name: "Book shop" } }],
         code_changes: null,
         is_code_written_again: false,

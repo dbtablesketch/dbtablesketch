@@ -1163,7 +1163,7 @@ connection with 1008.
 | --- | --- |
 | `joined` | `revision`, `access`, `connection_id`, `people`; the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
-| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
+| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level |
 | `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
@@ -1315,7 +1315,10 @@ connection with 1008.
 - **Close codes**: 1001 the server stops, 1008 a message that cannot be read, 1009
   too large, 1011 the server failed, 4401 no session, 4404 no diagram or no access
   to it, 4408 too slow to receive. After 1001, 1011, 4408 and a lost network the
-  editor connects again
+  editor connects again, and after 1009 too, without the batch that was too long: the
+  core gets a `refused` with `diagram_too_large` for it from the editor itself. So it does
+  when the network is lost three times with the same batch of over 1 MiB on its way. After
+  1008 it does not connect again before the next load
 - The server sends a ping every 20 seconds and drops a connection that has not
   answered two
 - **Reading code** happens beside the threads that answer requests, at most as many

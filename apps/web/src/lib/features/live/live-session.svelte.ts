@@ -1,0 +1,493 @@
+// A diagram on a server while it is edited live (D26): the traffic between the core, which has the
+// document, and the connection, and what became of the connection (decision D5 of the live-editor
+// plan). The document is never touched here: the core reads every message, and the editor follows
+// from the core's events.
+//
+// Everything that needs the core happens in one line, one thing after the other. So a message is
+// read only when the one before it was, and nothing joins before the core has stopped sending.
+import type {
+  Id,
+  LiveAccess,
+  LiveBatchMessage,
+  LiveNotApplied,
+  LiveRefusedMessage,
+  LiveServerMessage,
+} from "@dbtablesketch/core-protocol";
+
+import { SvelteMap } from "svelte/reactivity";
+
+import type { CoreClient } from "#lib/core";
+import { StorageError } from "#lib/storage/storage-adapter.ts";
+
+import { closeCodes, type LiveConnection } from "./live-connection.ts";
+import { ReconnectTimer, type ReconnectTimerOptions } from "./reconnect-timer.ts";
+import { SentBatches } from "./sent-batches.ts";
+
+/**
+ * - `connecting`: not live yet, or loading the diagram again.
+ * - `live`: changes go to the server and come from it.
+ * - `offline`: the connection was lost and is tried again; changes wait.
+ * - `unavailable`: the server answers but takes no live connection (RT-07.7), until the next load.
+ * - `ended`: it goes on only when the person does something, which `endReason` tells.
+ */
+export type LiveState = "connecting" | "live" | "offline" | "unavailable" | "ended";
+
+/**
+ * - `signed_out`: the session ended.
+ * - `diagram_missing`: the diagram is gone, or the person has no level on it any more.
+ * - `diagram_changed`: the diagram has to be loaded again, which would drop the changes that wait
+ *   (RT-04.6).
+ * - `app_updated`: the server has another version of the app, so the page has to be loaded again.
+ */
+export type LiveEndReason = "signed_out" | "diagram_missing" | "diagram_changed" | "app_updated";
+
+/** The diagram as the server answered it, not opened yet. */
+export type LoadedDiagram = {
+  revision: number;
+  access: LiveAccess;
+  /** Opens it in the core, in place of the document there. */
+  open: () => Promise<void>;
+};
+
+/** What came of a message that the core read. */
+export type LiveReceived = {
+  message: LiveBatchMessage | LiveRefusedMessage;
+  /** The own changes that are gone from the document. */
+  notApplied: LiveNotApplied[];
+};
+
+export type LiveSessionOptions = {
+  diagramId: string;
+  core: Pick<CoreClient, "request" | "on">;
+  connection: LiveConnection;
+  /** Loads the diagram (`GET`); fails with a StorageError. */
+  loadDiagram: () => Promise<LoadedDiagram>;
+  /** Asks the server what the person may do with the diagram; fails with a StorageError. */
+  readLevel: () => Promise<unknown>;
+  /** The version of the app in the browser. */
+  appVersion: string;
+  /** Why a change that is too large for the server is not applied, one sentence for people. */
+  changeTooLargeText: string;
+  /** Called for each batch and refusal, once the document has it. */
+  onReceived?: (received: LiveReceived) => void;
+  timer?: Omit<ReconnectTimerOptions, "connect">;
+};
+
+/** The server's own codes, which no proxy or lost network gives. */
+const serverCodes: ReadonlySet<number> = new Set(Object.values(closeCodes));
+
+/** How many tries in a row without joining mean that there is no live connection (RT-07.7). */
+export const mostRefusedTries = 3;
+
+export class LiveSession {
+  state = $state<LiveState>("connecting");
+  /** Why it ended, while `state` is `ended`. */
+  endReason = $state<LiveEndReason | null>(null);
+  /** What the person may do, as the server said last. */
+  access = $state<LiveAccess | null>(null);
+  /** The own changes that the server has not confirmed. */
+  waitingCount = $state(0);
+  /** Whether typed code stays here, since it has errors or the server refused it. */
+  hasUnsentCode = $state(false);
+  /** This connection, as its batches name it; null until it has joined. */
+  connectionId = $state<Id | null>(null);
+
+  readonly #options: LiveSessionOptions;
+  readonly #core: Pick<CoreClient, "request" | "on">;
+  readonly #connection: LiveConnection;
+  readonly #reconnecting: ReconnectTimer;
+  readonly #stopListening: (() => void)[];
+  /** The names of the people whose changes came in, by their id (D3 of the plan). */
+  readonly #names = new SvelteMap<Id, string>();
+  /** The last revision the core has. */
+  #revision = 0;
+  /** What still has to be done with the core, in order. */
+  #work: Promise<void> = Promise.resolve();
+  /** Which connection counts: each one has the next number, and so has the time after it. */
+  #connectionNumber = 0;
+  /** Whether the core's batches go to the connection. */
+  #isSending = false;
+  readonly #sentBatches = new SentBatches();
+  #refusedTries = 0;
+  /** Whether the diagram has to be loaded before the next connection. */
+  #isLoadNeeded = true;
+  /** The person chose to load the diagram again without the changes that wait. */
+  #isDroppingWaiting = false;
+  #isClosed = false;
+
+  constructor(options: LiveSessionOptions) {
+    this.#options = options;
+    this.#core = options.core;
+    this.#connection = options.connection;
+    this.#reconnecting = new ReconnectTimer({
+      ...options.timer,
+      connect: () => this.#connect(),
+    });
+    this.#stopListening = [
+      options.core.on("live.send", ({ message }) => {
+        // Not sent now, it goes on waiting in the core, which sends it again after joining.
+        if (this.#isSending) {
+          this.#sentBatches.sent(message.batch_id, options.connection.send(message));
+        }
+      }),
+      options.core.on("live.waiting", ({ count, has_unsent_code }) => {
+        this.waitingCount = count;
+        this.hasUnsentCode = has_unsent_code;
+      }),
+    ];
+  }
+
+  /** Whether something of the person's is only here. */
+  get hasWaitingChanges(): boolean {
+    return this.waitingCount > 0 || this.hasUnsentCode;
+  }
+
+  /**
+   * The name of somebody whose change came in; null for a deleted account and for somebody who has
+   * made no change since the diagram was opened.
+   */
+  nameOf(userId: Id | null): string | null {
+    return userId === null ? null : (this.#names.get(userId) ?? null);
+  }
+
+  /** Loads and opens the diagram, and connects. Fails when the diagram cannot be loaded. */
+  async start(): Promise<void> {
+    await this.#openDiagram(await this.#options.loadDiagram());
+    this.#connect();
+  }
+
+  /** Connects again after the session ended, such as when the person has signed in. */
+  connectAgain(): void {
+    if (this.state !== "ended" || this.#isClosed) {
+      return;
+    }
+    this.state = "connecting";
+    this.endReason = null;
+    this.#connect();
+  }
+
+  /** Loads the diagram again and drops the changes that wait (Reload in RT-04.6). */
+  loadAgain(): void {
+    if (this.state !== "ended") {
+      return;
+    }
+    this.#isLoadNeeded = true;
+    this.#isDroppingWaiting = true;
+    this.connectAgain();
+  }
+
+  /** The editor closes the diagram. */
+  close(): void {
+    this.#isClosed = true;
+    this.#leaveConnection();
+    this.#reconnecting.stop();
+    for (const stopListening of this.#stopListening) {
+      stopListening();
+    }
+  }
+
+  /** Does something with the core after everything before it. */
+  #inOrder(task: () => Promise<void>): void {
+    this.#work = this.#work
+      .then(() => (this.#isClosed ? undefined : task()))
+      .catch(() => {
+        // The core does not answer any more. Saving whole documents is left, which tells why.
+        if (!this.#isClosed) {
+          this.#leaveConnection();
+          this.state = "unavailable";
+        }
+      });
+  }
+
+  /** Nothing goes to the connection any more, and nothing that comes from it counts. */
+  #leaveConnection(): void {
+    this.#connectionNumber += 1;
+    this.#isSending = false;
+    this.connectionId = null;
+    this.#connection.close();
+    this.#reconnecting.cancel();
+  }
+
+  #end(reason: LiveEndReason): void {
+    this.#reconnecting.cancel();
+    this.state = "ended";
+    this.endReason = reason;
+  }
+
+  /** Loads the diagram when that is needed and opens a connection, in place of any before. */
+  #connect(): void {
+    this.#inOrder(async () => {
+      if (this.state === "ended" || this.state === "unavailable") {
+        return;
+      }
+      this.#leaveConnection();
+      if (this.#isLoadNeeded && !(await this.#loadAgain())) {
+        return;
+      }
+      if (!this.#isClosed) {
+        this.#openConnection();
+      }
+    });
+  }
+
+  #openConnection(): void {
+    const number = this.#connectionNumber;
+    const isCurrent = () => number === this.#connectionNumber;
+    let hasJoined = false;
+    this.#connection.open(this.#options.diagramId, {
+      opened: () => {
+        if (!isCurrent()) {
+          return;
+        }
+        this.#connection.send({
+          type: "join",
+          revision: this.#revision,
+          app_version: this.#options.appVersion,
+        });
+      },
+      received: (message) => {
+        if (!isCurrent()) {
+          return;
+        }
+        if (message.type === "joined") {
+          hasJoined = true;
+          this.#refusedTries = 0;
+        }
+        const isOwnConfirmed = this.#noteAnswer(message);
+        this.#inOrder(async () => {
+          // What a connection said before it was lost comes again after joining.
+          if (isCurrent()) {
+            await this.#receive(message, isCurrent);
+          }
+        });
+        if (isOwnConfirmed) {
+          this.#reconnecting.worked();
+        }
+      },
+      closed: (code) => {
+        if (isCurrent()) {
+          this.#connectionEnded(code, hasJoined || serverCodes.has(code));
+        }
+      },
+    });
+  }
+
+  /** Forgets a batch that has its answer. Tells whether the server took one of this connection's. */
+  #noteAnswer(message: LiveServerMessage): boolean {
+    if (message.type !== "batch" && message.type !== "refused") {
+      return false;
+    }
+    return this.#sentBatches.answered(message.batch_id) && message.type === "batch";
+  }
+
+  async #receive(message: LiveServerMessage, isCurrent: () => boolean): Promise<void> {
+    switch (message.type) {
+      case "joined": {
+        this.access = message.access;
+        this.connectionId = message.connection_id;
+        // The batches that wait are sent while the core answers.
+        this.#isSending = true;
+        const isStarted = await this.#tryCore(() =>
+          this.#core.request("live.start", { revision: this.#revision, access: message.access }),
+        );
+        if (!isCurrent()) {
+          return;
+        }
+        if (isStarted === null) {
+          await this.#loadIsNeeded();
+          return;
+        }
+        this.state = "live";
+        if (this.waitingCount === 0) {
+          this.#reconnecting.worked();
+        }
+        return;
+      }
+      case "batch":
+      case "refused": {
+        const received = await this.#tryCore(() => this.#core.request("live.receive", { message }));
+        if (received === null) {
+          if (isCurrent()) {
+            await this.#loadIsNeeded();
+          }
+          return;
+        }
+        this.#revision = received.revision;
+        if (message.type === "batch" && message.user_id !== null && message.user_name !== null) {
+          this.#names.set(message.user_id, message.user_name);
+        }
+        this.#options.onReceived?.({ message, notApplied: received.not_applied });
+        return;
+      }
+      case "access":
+        this.access = message.access;
+        await this.#core.request("live.start", {
+          revision: this.#revision,
+          access: message.access,
+        });
+        return;
+      case "reload_needed":
+        if (message.app_version === undefined) {
+          await this.#loadIsNeeded();
+          return;
+        }
+        // Joining again, or loading only the diagram, would get the same answer for ever.
+        this.#leaveConnection();
+        this.#end("app_updated");
+        await this.#core.request("live.stop", {});
+        return;
+      default:
+      // Messages of later versions, and those that are not the core's.
+    }
+  }
+
+  /** The core's answer, or null when it cannot follow the server any more. */
+  async #tryCore<Answer>(request: () => Promise<Answer>): Promise<Answer | null> {
+    try {
+      return await request();
+    } catch {
+      return null;
+    }
+  }
+
+  /** The document is not the server's any more: it is loaded again, unless that drops something. */
+  async #loadIsNeeded(): Promise<void> {
+    this.#leaveConnection();
+    this.#isLoadNeeded = true;
+    this.state = "connecting";
+    await this.#core.request("live.stop", {});
+    if (this.hasWaitingChanges) {
+      this.#end("diagram_changed");
+      return;
+    }
+    this.#reconnecting.connectSoon();
+  }
+
+  /** Loads the diagram in place of the one that is open; false when that is not to be, or not yet. */
+  async #loadAgain(): Promise<boolean> {
+    let loaded: LoadedDiagram;
+    try {
+      loaded = await this.#options.loadDiagram();
+    } catch (error) {
+      this.#noConnection(error);
+      return false;
+    }
+    if (this.#isClosed) {
+      return false;
+    }
+    // Somebody may have gone on editing while it was loaded.
+    if (this.hasWaitingChanges && !this.#isDroppingWaiting) {
+      this.#end("diagram_changed");
+      return false;
+    }
+    await this.#openDiagram(loaded);
+    return true;
+  }
+
+  /** Opens a diagram as the server's. Its changes wait from now on, until it has joined. */
+  async #openDiagram(loaded: LoadedDiagram): Promise<void> {
+    await loaded.open();
+    // The core tells only what changes, and a new document begins with nothing.
+    this.waitingCount = 0;
+    this.hasUnsentCode = false;
+    this.#sentBatches.forget();
+    const { revision, access } = loaded;
+    this.#revision = revision;
+    this.access = access;
+    await this.#core.request("live.start", { revision, access });
+    await this.#core.request("live.stop", {});
+    this.#isLoadNeeded = false;
+    this.#isDroppingWaiting = false;
+  }
+
+  /** `wasTaken` says that the server itself had the connection. */
+  #connectionEnded(code: number, wasTaken: boolean): void {
+    const batchTooLong = this.#sentBatches.connectionEnded(code);
+    this.#leaveConnection();
+    switch (code) {
+      case closeCodes.signedOut:
+        this.#end("signed_out");
+        break;
+      case closeCodes.diagramMissing:
+        this.#end("diagram_missing");
+        break;
+      case closeCodes.unreadableMessage:
+        // The same messages would close the next connection too.
+        this.state = "unavailable";
+        break;
+      default:
+        if (wasTaken) {
+          this.state = "offline";
+        }
+    }
+    this.#inOrder(async () => {
+      await this.#core.request("live.stop", {});
+      if (this.state === "ended" || this.state === "unavailable") {
+        return;
+      }
+      if (wasTaken) {
+        if (batchTooLong !== null) {
+          await this.#giveUp(batchTooLong);
+        }
+        this.#reconnecting.connectLater();
+        return;
+      }
+      await this.#askWhyRefused();
+    });
+  }
+
+  /**
+   * Takes out a batch that is too long for the server, as one that the server refused. When the
+   * server took it after all, it comes back as the batches of others do.
+   */
+  async #giveUp(batchId: Id): Promise<void> {
+    const message: LiveRefusedMessage = {
+      type: "refused",
+      batch_id: batchId,
+      code: "diagram_too_large",
+      message: this.#options.changeTooLargeText,
+    };
+    const received = await this.#core.request("live.receive", { message });
+    this.#options.onReceived?.({ message, notApplied: received.not_applied });
+  }
+
+  /**
+   * A browser does not say why a connection was not opened, so the API is asked. When that answers, the
+   * fault is between the two.
+   */
+  async #askWhyRefused(): Promise<void> {
+    try {
+      await this.#options.readLevel();
+    } catch (error) {
+      this.#noConnection(error);
+      return;
+    }
+    if (this.#isClosed) {
+      return;
+    }
+    this.#refusedTries += 1;
+    if (this.#refusedTries >= mostRefusedTries) {
+      this.state = "unavailable";
+      return;
+    }
+    this.#reconnecting.connectLater();
+  }
+
+  /** What a failed request to the API means for the connection. */
+  #noConnection(error: unknown): void {
+    if (this.#isClosed) {
+      return;
+    }
+    const { problem, serverCode } =
+      error instanceof StorageError ? error : { problem: "failed", serverCode: null };
+    if (problem === "not_found") {
+      this.#end("diagram_missing");
+    } else if (serverCode === "unauthenticated") {
+      this.#end("signed_out");
+    } else {
+      this.#refusedTries = 0;
+      this.state = "offline";
+      this.#reconnecting.connectLater();
+    }
+  }
+}

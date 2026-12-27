@@ -112,6 +112,7 @@ mod tests {
             revision,
             batch_id: format!("batch-{revision}"),
             user_id: None,
+            user_name: None,
             content: BatchContent {
                 operations: Some(RawValue::from_string(operations.to_owned()).expect("JSON")),
                 schema_change: None,
