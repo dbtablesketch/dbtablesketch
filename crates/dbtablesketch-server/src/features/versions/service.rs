@@ -14,6 +14,7 @@ use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::state::AppState;
 
@@ -164,6 +165,7 @@ impl VersionService {
                 LevelCheck::new(&user.id, needed_level),
                 diagram_id,
                 version_id,
+                AuditSource::by_user(&user.id, self.clock.now()),
             )
             .await?;
         if is_deleted {

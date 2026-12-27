@@ -17,6 +17,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::{ConnectOptions, Connection, Row, Sqlite, SqliteConnection, SqlitePool, Transaction};
 use time::OffsetDateTime;
 
+use self::audit_events::{insert_audit_event, insert_diagram_event};
 use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
 use super::{
     DatabaseError, SharedVersionListRow, SharedVersionRow, StoredVersionRow, VersionListRow,
@@ -30,17 +31,18 @@ use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
-use crate::features::audit::event::AuditSource;
+use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::kind::AuditKind;
 use crate::features::auth::repository::{NewSession, SessionRepository, SetupState, StoredSession};
 use crate::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::features::health::HealthCheck;
-use crate::features::instance::repository::InstanceSettingsRepository;
+use crate::features::instance::repository::{InstanceSettingsRepository, SettingChangesReader};
 use crate::features::sharing::repository::{
     NewShareIdOutcome, ShareImage, ShareImageOutcome, SharedDiagram, SharedVersion,
-    SharedVersionListEntry, SharingRepository,
+    SharedVersionListEntry, SharingRepository, Visibility,
 };
 use crate::features::sharing::share_id::ShareId;
 use crate::features::snapshots::repository::{
@@ -662,8 +664,21 @@ impl DiagramRepository for SqliteDatabase {
         })
     }
 
-    async fn delete(&self, level_check: LevelCheck<'_>, diagram_id: &str) -> Result<(), AppError> {
+    async fn delete(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        insert_diagram_event(
+            &mut transaction,
+            audit_source,
+            AuditKind::DiagramDeleted,
+            diagram_id,
+            AuditDetails::none(),
+        )
+        .await?;
         sqlx::query("DELETE FROM diagrams WHERE id = ?")
             .bind(diagram_id)
             .execute(&mut *transaction)
@@ -778,6 +793,7 @@ impl SharingRepository for SqliteDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
+        audit_source: AuditSource<'_>,
     ) -> Result<ShareId, AppError> {
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         // One statement: of two requests at once, the second finds and keeps the first one's share
@@ -791,6 +807,17 @@ impl SharingRepository for SqliteDatabase {
         .fetch_one(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
+        // One that was public keeps the share id it had.
+        if share_id == new_share_id.as_str() {
+            insert_diagram_event(
+                &mut transaction,
+                audit_source,
+                AuditKind::DiagramVisibilityChanged,
+                diagram_id,
+                AuditDetails::visibility(Visibility::Private, Visibility::Public),
+            )
+            .await?;
+        }
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(ShareId::from_stored(share_id))
     }
@@ -799,15 +826,29 @@ impl SharingRepository for SqliteDatabase {
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         // The share image goes with the share id, in one transaction (SH-04.3). An upload that is
         // storing an image finished before this one started, so its image goes too.
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
-        sqlx::query("UPDATE diagrams SET visibility = 'private', share_id = NULL WHERE id = ?")
-            .bind(diagram_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
+        let made_private = sqlx::query(
+            "UPDATE diagrams SET visibility = 'private', share_id = NULL \
+             WHERE id = ? AND visibility = 'public'",
+        )
+        .bind(diagram_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        if made_private.rows_affected() > 0 {
+            insert_diagram_event(
+                &mut transaction,
+                audit_source,
+                AuditKind::DiagramVisibilityChanged,
+                diagram_id,
+                AuditDetails::visibility(Visibility::Public, Visibility::Private),
+            )
+            .await?;
+        }
         sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = ?")
             .bind(diagram_id)
             .execute(&mut *transaction)
@@ -821,6 +862,7 @@ impl SharingRepository for SqliteDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
+        audit_source: AuditSource<'_>,
     ) -> Result<NewShareIdOutcome, AppError> {
         // The share image goes with the old share id, as when the diagram is made private.
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
@@ -839,6 +881,14 @@ impl SharingRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        insert_diagram_event(
+            &mut transaction,
+            audit_source,
+            AuditKind::DiagramShareLinkReplaced,
+            diagram_id,
+            AuditDetails::none(),
+        )
+        .await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(NewShareIdOutcome::Replaced)
     }
@@ -1064,16 +1114,34 @@ impl VersionRepository for SqliteDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         version_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
-        let deleted = sqlx::query("DELETE FROM diagram_versions WHERE id = ? AND diagram_id = ?")
-            .bind(version_id)
-            .bind(diagram_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
+        let deleted_version_author = sqlx::query_scalar::<_, Option<String>>(
+            "DELETE FROM diagram_versions WHERE id = ? AND diagram_id = ? \
+             RETURNING author_user_id",
+        )
+        .bind(version_id)
+        .bind(diagram_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        let Some(author_user_id) = deleted_version_author else {
+            return Ok(false);
+        };
+        // One's own version is row A3, which the log is not about.
+        if author_user_id.as_deref() != Some(level_check.user_id) {
+            insert_diagram_event(
+                &mut transaction,
+                audit_source,
+                AuditKind::DiagramVersionDeleted,
+                diagram_id,
+                AuditDetails::version(version_id, author_user_id.as_deref()),
+            )
+            .await?;
+        }
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(deleted.rows_affected() > 0)
+        Ok(true)
     }
 }
 
@@ -1091,10 +1159,22 @@ impl InstanceSettingsRepository for SqliteDatabase {
     async fn save(
         &self,
         values: Vec<(String, String)>,
-        updated_at: OffsetDateTime,
+        read_changes: &SettingChangesReader<'_>,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
-        let updated_at = stored_time(updated_at)?;
+        let updated_at = stored_time(audit_source.at)?;
         let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        let stored_rows = sqlx::query_as::<_, (String, String)>(
+            "SELECT key, value FROM instance_settings ORDER BY key",
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        for change in read_changes(&stored_rows) {
+            let event =
+                AuditEvent::of_instance(AuditKind::SettingChanged, &change.key, change.details);
+            insert_audit_event(&mut transaction, audit_source, event).await?;
+        }
         for (key, value) in &values {
             sqlx::query(
                 "INSERT INTO instance_settings (key, value, updated_at) VALUES (?, ?, ?) \

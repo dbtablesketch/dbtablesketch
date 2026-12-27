@@ -19,6 +19,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 
+use self::audit_events::{insert_audit_event, insert_diagram_event};
 use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
 use super::{
     DatabaseError, PostgresUrl, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
@@ -32,17 +33,18 @@ use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{
     NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
-use crate::features::audit::event::AuditSource;
+use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::kind::AuditKind;
 use crate::features::auth::repository::{NewSession, SessionRepository, SetupState, StoredSession};
 use crate::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::features::health::HealthCheck;
-use crate::features::instance::repository::InstanceSettingsRepository;
+use crate::features::instance::repository::{InstanceSettingsRepository, SettingChangesReader};
 use crate::features::sharing::repository::{
     NewShareIdOutcome, ShareImage, ShareImageOutcome, SharedDiagram, SharedVersion,
-    SharedVersionListEntry, SharingRepository,
+    SharedVersionListEntry, SharingRepository, Visibility,
 };
 use crate::features::sharing::share_id::ShareId;
 use crate::features::snapshots::repository::{
@@ -109,6 +111,19 @@ impl PostgresDatabase {
         .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
+        Ok(transaction)
+    }
+
+    /// Starts a write that the log of the diagram's team tells about (row A4), refused as
+    /// [`LevelCheck::judge`] does. The team is locked before the diagram: the event refers to the
+    /// team, and whoever holds the team, to delete it or to remove a member, waits for its diagrams.
+    async fn begin_administering_write(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<Transaction<'static, Postgres>, AppError> {
+        let mut transaction = self.begin_with_team_of(diagram_id).await?;
+        check_level_for_write(&mut transaction, level_check, diagram_id).await?;
         Ok(transaction)
     }
 
@@ -693,8 +708,23 @@ impl DiagramRepository for PostgresDatabase {
         })
     }
 
-    async fn delete(&self, level_check: LevelCheck<'_>, diagram_id: &str) -> Result<(), AppError> {
-        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+    async fn delete(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        let mut transaction = self
+            .begin_administering_write(level_check, diagram_id)
+            .await?;
+        insert_diagram_event(
+            &mut transaction,
+            audit_source,
+            AuditKind::DiagramDeleted,
+            diagram_id,
+            AuditDetails::none(),
+        )
+        .await?;
         sqlx::query("DELETE FROM diagrams WHERE id = $1")
             .bind(diagram_id)
             .execute(&mut *transaction)
@@ -809,8 +839,11 @@ impl SharingRepository for PostgresDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
+        audit_source: AuditSource<'_>,
     ) -> Result<ShareId, AppError> {
-        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let mut transaction = self
+            .begin_administering_write(level_check, diagram_id)
+            .await?;
         // One statement: of two requests at once, the second finds and keeps the first one's share
         // id (SH-01.1).
         let share_id = sqlx::query_scalar::<_, String>(
@@ -822,6 +855,17 @@ impl SharingRepository for PostgresDatabase {
         .fetch_one(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
+        // One that was public keeps the share id it had.
+        if share_id == new_share_id.as_str() {
+            insert_diagram_event(
+                &mut transaction,
+                audit_source,
+                AuditKind::DiagramVisibilityChanged,
+                diagram_id,
+                AuditDetails::visibility(Visibility::Private, Visibility::Public),
+            )
+            .await?;
+        }
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(ShareId::from_stored(share_id))
     }
@@ -830,15 +874,31 @@ impl SharingRepository for PostgresDatabase {
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         // The share image goes with the share id, in one transaction (SH-04.3). An upload that is
         // storing an image finished before this one started, so its image goes too.
-        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
-        sqlx::query("UPDATE diagrams SET visibility = 'private', share_id = NULL WHERE id = $1")
-            .bind(diagram_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
+        let mut transaction = self
+            .begin_administering_write(level_check, diagram_id)
+            .await?;
+        let made_private = sqlx::query(
+            "UPDATE diagrams SET visibility = 'private', share_id = NULL \
+             WHERE id = $1 AND visibility = 'public'",
+        )
+        .bind(diagram_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        if made_private.rows_affected() > 0 {
+            insert_diagram_event(
+                &mut transaction,
+                audit_source,
+                AuditKind::DiagramVisibilityChanged,
+                diagram_id,
+                AuditDetails::visibility(Visibility::Public, Visibility::Private),
+            )
+            .await?;
+        }
         sqlx::query("DELETE FROM diagram_share_images WHERE diagram_id = $1")
             .bind(diagram_id)
             .execute(&mut *transaction)
@@ -852,9 +912,12 @@ impl SharingRepository for PostgresDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
+        audit_source: AuditSource<'_>,
     ) -> Result<NewShareIdOutcome, AppError> {
         // The share image goes with the old share id, as when the diagram is made private.
-        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let mut transaction = self
+            .begin_administering_write(level_check, diagram_id)
+            .await?;
         let replaced = sqlx::query(
             "UPDATE diagrams SET share_id = $1 WHERE id = $2 AND visibility = 'public'",
         )
@@ -871,6 +934,14 @@ impl SharingRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        insert_diagram_event(
+            &mut transaction,
+            audit_source,
+            AuditKind::DiagramShareLinkReplaced,
+            diagram_id,
+            AuditDetails::none(),
+        )
+        .await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(NewShareIdOutcome::Replaced)
     }
@@ -1096,16 +1167,36 @@ impl VersionRepository for PostgresDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         version_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
-        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
-        let deleted = sqlx::query("DELETE FROM diagram_versions WHERE id = $1 AND diagram_id = $2")
-            .bind(version_id)
-            .bind(diagram_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
+        let mut transaction = self
+            .begin_administering_write(level_check, diagram_id)
+            .await?;
+        let deleted_version_author = sqlx::query_scalar::<_, Option<String>>(
+            "DELETE FROM diagram_versions WHERE id = $1 AND diagram_id = $2 \
+             RETURNING author_user_id",
+        )
+        .bind(version_id)
+        .bind(diagram_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        let Some(author_user_id) = deleted_version_author else {
+            return Ok(false);
+        };
+        // One's own version is row A3, which the log is not about.
+        if author_user_id.as_deref() != Some(level_check.user_id) {
+            insert_diagram_event(
+                &mut transaction,
+                audit_source,
+                AuditKind::DiagramVersionDeleted,
+                diagram_id,
+                AuditDetails::version(version_id, author_user_id.as_deref()),
+            )
+            .await?;
+        }
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(deleted.rows_affected() > 0)
+        Ok(true)
     }
 }
 
@@ -1123,10 +1214,27 @@ impl InstanceSettingsRepository for PostgresDatabase {
     async fn save(
         &self,
         values: Vec<(String, String)>,
-        updated_at: OffsetDateTime,
+        read_changes: &SettingChangesReader<'_>,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
-        let updated_at = stored_time(updated_at)?;
+        let updated_at = stored_time(audit_source.at)?;
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        // Of two saves at once the second reads what the first one stored.
+        sqlx::query("LOCK TABLE instance_settings IN SHARE ROW EXCLUSIVE MODE")
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let stored_rows = sqlx::query_as::<_, (String, String)>(
+            "SELECT key, value FROM instance_settings ORDER BY key",
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        for change in read_changes(&stored_rows) {
+            let event =
+                AuditEvent::of_instance(AuditKind::SettingChanged, &change.key, change.details);
+            insert_audit_event(&mut transaction, audit_source, event).await?;
+        }
         for (key, value) in &values {
             sqlx::query(
                 "INSERT INTO instance_settings (key, value, updated_at) VALUES ($1, $2, $3) \

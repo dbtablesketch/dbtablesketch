@@ -20,6 +20,7 @@ use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::sharing::repository::DiagramAccess;
 use crate::features::teams::service::TeamService;
@@ -292,7 +293,11 @@ impl DiagramService {
     /// Deletes the diagram (SV-06.5), which needs admin.
     pub async fn delete(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
         self.diagrams
-            .delete(LevelCheck::new(&user.id, AccessLevel::Admin), diagram_id)
+            .delete(
+                LevelCheck::new(&user.id, AccessLevel::Admin),
+                diagram_id,
+                AuditSource::by_user(&user.id, self.clock.now()),
+            )
             .await
     }
 }

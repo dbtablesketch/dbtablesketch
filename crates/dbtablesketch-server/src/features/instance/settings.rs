@@ -6,7 +6,9 @@ use std::borrow::Cow;
 
 use serde_json::{Map, Value};
 
+use super::repository::SettingChange;
 use crate::error::FieldError;
+use crate::features::audit::event::AuditDetails;
 
 /// Whether visitors may create an account on the sign-up page (SV-05.5, SV-05.6).
 pub const SIGN_UP_OPEN_KEY: &str = "sign_up_open";
@@ -41,6 +43,9 @@ pub struct SettingDefinition {
     pub default_value: fn() -> Value,
     /// Checks a new value; the field error names this key.
     pub check: fn(&Value) -> Result<(), FieldError>,
+    /// Whether the audit log may show the value. `false` for a secret, a name or an address, and
+    /// whenever in doubt: the log then says only that it changed (SV-12.3).
+    pub shows_value_in_log: bool,
 }
 
 /// Every instance setting, in the order `GET /api/instance/settings` lists them.
@@ -49,31 +54,37 @@ pub const INSTANCE_SETTINGS: &[SettingDefinition] = &[
         key: SIGN_UP_OPEN_KEY,
         default_value: sign_up_open_default,
         check: check_sign_up_open,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: INVITATIONS_CREATE_ACCOUNTS_KEY,
         default_value: invitations_create_accounts_default,
         check: check_invitations_create_accounts,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: PLAYGROUND_OPEN_KEY,
         default_value: playground_open_default,
         check: check_playground_open,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: PLAYGROUND_TABLE_CAP_KEY,
         default_value: playground_table_cap_default,
         check: check_playground_table_cap,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: SNAPSHOT_EXPIRY_KEY,
         default_value: snapshot_expiry_default,
         check: check_snapshot_expiry,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: UPDATE_CHECK_KEY,
         default_value: update_check_default,
         check: check_update_check,
+        shows_value_in_log: true,
     },
 ];
 
@@ -189,6 +200,34 @@ pub fn setting_values(stored_rows: &[(String, String)]) -> Map<String, Value> {
                 .filter(|value| (definition.check)(value).is_ok());
             let value = stored_value.unwrap_or_else(definition.default_value);
             (definition.key.to_owned(), value)
+        })
+        .collect()
+}
+
+/// The settings these new values, already checked, change when the rows are stored, for the audit
+/// log. A key without a row changes from its default.
+pub fn setting_changes(
+    stored_rows: &[(String, String)],
+    new_values: &Map<String, Value>,
+) -> Vec<SettingChange> {
+    let old_values = setting_values(stored_rows);
+    INSTANCE_SETTINGS
+        .iter()
+        .filter_map(|definition| {
+            let old_value = old_values.get(definition.key)?;
+            let new_value = new_values.get(definition.key)?;
+            if old_value == new_value {
+                return None;
+            }
+            let details = if definition.shows_value_in_log {
+                AuditDetails::setting_value(old_value.clone(), new_value.clone())
+            } else {
+                AuditDetails::none()
+            };
+            Some(SettingChange {
+                key: definition.key.to_owned(),
+                details,
+            })
         })
         .collect()
 }
@@ -330,6 +369,32 @@ mod tests {
                 "snapshot_expiry": false,
                 "update_check": "off",
             })
+        );
+    }
+
+    // AC: SV-12.1
+    #[test]
+    fn sv_12_1_only_a_value_that_is_another_one_is_a_change() {
+        let stored_rows = vec![("sign_up_open".to_owned(), "true".to_owned())];
+        let new_values = json!({
+            "sign_up_open": true,
+            "playground_open": true,
+            "playground_table_cap": 20,
+            "update_check": "daily",
+        });
+        let new_values = new_values.as_object().expect("the values are an object");
+        assert_eq!(
+            setting_changes(&stored_rows, new_values),
+            [
+                SettingChange {
+                    key: "playground_table_cap".to_owned(),
+                    details: AuditDetails::setting_value(json!(null), json!(20)),
+                },
+                SettingChange {
+                    key: "update_check".to_owned(),
+                    details: AuditDetails::setting_value(json!("off"), json!("daily")),
+                },
+            ]
         );
     }
 

@@ -3,10 +3,12 @@
 use std::net::IpAddr;
 
 use serde::Serialize;
+use serde_json::Value;
 use time::OffsetDateTime;
 
 use super::kind::{AuditKind, AuditScope};
 use crate::features::access::level::AccessLevel;
+use crate::features::sharing::repository::Visibility;
 use crate::features::teams::groups::user_group::UserGroup;
 use crate::features::teams::role::TeamRole;
 
@@ -91,9 +93,10 @@ struct Change<Value> {
     new: Option<Value>,
 }
 
-/// The user group a member came into or left, with the name it had then.
+/// The user group a member came into or left, or whose level on a diagram changed, with the name it
+/// had then.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct GroupOfMember {
+struct NamedGroup {
     id: String,
     name: String,
 }
@@ -111,7 +114,21 @@ pub struct AuditDetails {
     #[serde(skip_serializing_if = "Option::is_none")]
     level: Option<Change<AccessLevel>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    group: Option<GroupOfMember>,
+    group: Option<NamedGroup>,
+    /// The person whose level on a diagram changed, or who tagged a version.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    user_id: Option<String>,
+    /// The invitation to a diagram.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    invitation_id: Option<String>,
+    /// The version of a diagram.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    version_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    visibility: Option<Change<Visibility>>,
+    /// The value of a setting that may be shown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<Change<Value>>,
 }
 
 impl AuditDetails {
@@ -164,9 +181,93 @@ impl AuditDetails {
     /// The user group a member is put into or taken out of.
     pub fn group_of_member(group: &UserGroup) -> Self {
         Self {
-            group: Some(GroupOfMember {
+            group: Some(NamedGroup {
                 id: group.id.clone(),
                 name: group.name.clone(),
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// The level a person has on a diagram by a direct grant, `None` without one.
+    pub fn level_of_user(
+        user_id: &str,
+        old_level: Option<AccessLevel>,
+        new_level: Option<AccessLevel>,
+    ) -> Self {
+        Self {
+            user_id: Some(user_id.to_owned()),
+            ..Self::level(old_level, new_level)
+        }
+    }
+
+    /// The level a user group gives on a diagram, `None` without a grant.
+    pub fn level_of_group(
+        group_id: &str,
+        group_name: &str,
+        old_level: Option<AccessLevel>,
+        new_level: Option<AccessLevel>,
+    ) -> Self {
+        Self {
+            group: Some(NamedGroup {
+                id: group_id.to_owned(),
+                name: group_name.to_owned(),
+            }),
+            ..Self::level(old_level, new_level)
+        }
+    }
+
+    /// The level an invitation to a diagram gives: no old one when it is made, no new one when it is
+    /// revoked.
+    pub fn level_of_invitation(
+        invitation_id: &str,
+        old_level: Option<AccessLevel>,
+        new_level: Option<AccessLevel>,
+    ) -> Self {
+        Self {
+            invitation_id: Some(invitation_id.to_owned()),
+            ..Self::level(old_level, new_level)
+        }
+    }
+
+    fn level(old_level: Option<AccessLevel>, new_level: Option<AccessLevel>) -> Self {
+        Self {
+            level: Some(Change {
+                old: old_level,
+                new: new_level,
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// Who can open a diagram, before and after.
+    pub fn visibility(old_visibility: Visibility, new_visibility: Visibility) -> Self {
+        Self {
+            visibility: Some(Change {
+                old: Some(old_visibility),
+                new: Some(new_visibility),
+            }),
+            ..Self::default()
+        }
+    }
+
+    /// A version of a diagram and who tagged it, `None` when their account is gone. Never its name,
+    /// which is from inside the diagram.
+    pub fn version(version_id: &str, author_user_id: Option<&str>) -> Self {
+        Self {
+            version_id: Some(version_id.to_owned()),
+            user_id: author_user_id.map(str::to_owned),
+            ..Self::default()
+        }
+    }
+
+    /// The value of a setting. Only for one whose definition says that the log may show it; any
+    /// other has [`AuditDetails::none`], which says only that it changed.
+    pub fn setting_value(old_value: Value, new_value: Value) -> Self {
+        Self {
+            value: Some(Change {
+                old: Some(old_value),
+                new: Some(new_value),
             }),
             ..Self::default()
         }
@@ -230,6 +331,37 @@ mod tests {
             (
                 AuditDetails::group_of_member(&editors),
                 json!({ "group": { "id": "editors", "name": "Editors" } }),
+            ),
+            (
+                AuditDetails::level_of_user("mary", None, Some(AccessLevel::View)),
+                json!({ "user_id": "mary", "level": { "old": null, "new": "view" } }),
+            ),
+            (
+                AuditDetails::level_of_group("editors", "Editors", Some(AccessLevel::Edit), None),
+                json!({
+                    "group": { "id": "editors", "name": "Editors" },
+                    "level": { "old": "edit", "new": null },
+                }),
+            ),
+            (
+                AuditDetails::level_of_invitation("pending", None, Some(AccessLevel::Comment)),
+                json!({ "invitation_id": "pending", "level": { "old": null, "new": "comment" } }),
+            ),
+            (
+                AuditDetails::visibility(Visibility::Private, Visibility::Public),
+                json!({ "visibility": { "old": "private", "new": "public" } }),
+            ),
+            (
+                AuditDetails::version("first", Some("mary")),
+                json!({ "version_id": "first", "user_id": "mary" }),
+            ),
+            (
+                AuditDetails::version("first", None),
+                json!({ "version_id": "first" }),
+            ),
+            (
+                AuditDetails::setting_value(json!(null), json!(20)),
+                json!({ "value": { "old": null, "new": 20 } }),
             ),
         ] {
             assert_eq!(json_of(details), expected);

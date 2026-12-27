@@ -12,7 +12,6 @@ use dbtablesketch_server::features::access::grants::repository::NOT_A_GUEST_MESS
 use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::access::route_rules::{DIAGRAM_PATH, ROUTE_RULES};
 use dbtablesketch_server::features::teams::route_rules::{TEAM_PATH, TEAM_ROUTE_RULES};
-use dbtablesketch_server::features::update_check::routes::UPDATE_CHECK_PATH;
 use serde_json::{Value, json};
 
 use common::invitation_steps::{
@@ -307,7 +306,10 @@ async fn tm_06_3_no_answer_outside_the_two_tables_tells_a_guest_about_the_team()
         ("/api/instance/public".to_owned(), StatusCode::OK),
         ("/api/instance/settings".to_owned(), StatusCode::FORBIDDEN),
         ("/api/instance/email".to_owned(), StatusCode::FORBIDDEN),
-        (format!("/api{UPDATE_CHECK_PATH}"), StatusCode::FORBIDDEN),
+        (
+            "/api/instance/update-check".to_owned(),
+            StatusCode::FORBIDDEN,
+        ),
         (shared_path.clone(), StatusCode::OK),
         (format!("{shared_path}/image.png"), StatusCode::OK),
         (format!("{shared_path}/versions"), StatusCode::OK),

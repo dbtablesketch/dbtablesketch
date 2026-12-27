@@ -5,6 +5,8 @@ use async_trait::async_trait;
 use super::access_list::StoredAccess;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::audit::event::AuditSource;
+use crate::features::audit::kind::AuditKind;
 use crate::features::invitations::invitation::HIGHEST_GUEST_LEVEL;
 
 /// The message somebody answers with who leaves a diagram that they are no guest on.
@@ -53,10 +55,21 @@ impl GranteeStanding {
             }),
         }
     }
+
+    /// What it is to the team's log when an invitation gives this person a level on the diagram, or
+    /// raises the one they had by a direct grant.
+    pub fn accepting_kind(self, old_level: Option<AccessLevel>) -> AuditKind {
+        match (self, old_level) {
+            (_, Some(_)) => AuditKind::DiagramAccessChanged,
+            (Self::Outsider, None) => AuditKind::DiagramGuestJoined,
+            (Self::InTeam | Self::Guest, None) => AuditKind::DiagramAccessGiven,
+        }
+    }
 }
 
 /// Where grants are stored. Every write is refused as [`LevelCheck::judge`] does, in its own
-/// transaction, and leaves the diagram's `revision` and `updated_at` as they are.
+/// transaction, and leaves the diagram's `revision` and `updated_at` as they are. A grant that really
+/// changes on a team's diagram is in the team's log.
 #[async_trait]
 pub trait GrantRepository: Send + Sync {
     /// Everything the list of who has access is made of; `None` for a diagram that does not exist.
@@ -71,6 +84,7 @@ pub trait GrantRepository: Send + Sync {
         diagram_id: &str,
         grantee: Grantee<'_>,
         level: AccessLevel,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// Takes the grant away; without one it changes nothing. With a guest's grant go the unused
@@ -81,12 +95,18 @@ pub trait GrantRepository: Send + Sync {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         grantee: Grantee<'_>,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// Ends a guest's own access, with what [`GrantRepository::remove_grant`] takes from a guest.
     /// Without a level the diagram is missing; then it is refused as
     /// [`GranteeStanding::check_leaving`] does.
-    async fn leave(&self, user_id: &str, diagram_id: &str) -> Result<(), AppError>;
+    async fn leave(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
 }
 
 #[cfg(test)]
@@ -116,6 +136,31 @@ mod tests {
                 standing.check_leaving(),
                 Err(AppError::Forbidden { .. })
             ));
+        }
+    }
+
+    // AC: SV-12.1
+    #[test]
+    fn sv_12_1_an_accepted_invitation_makes_a_guest_only_of_an_outsider() {
+        for (standing, old_level, kind) in [
+            (
+                GranteeStanding::Outsider,
+                None,
+                AuditKind::DiagramGuestJoined,
+            ),
+            (GranteeStanding::InTeam, None, AuditKind::DiagramAccessGiven),
+            (
+                GranteeStanding::InTeam,
+                Some(AccessLevel::View),
+                AuditKind::DiagramAccessChanged,
+            ),
+            (
+                GranteeStanding::Guest,
+                Some(AccessLevel::View),
+                AuditKind::DiagramAccessChanged,
+            ),
+        ] {
+            assert_eq!(standing.accepting_kind(old_level), kind, "{standing:?}");
         }
     }
 

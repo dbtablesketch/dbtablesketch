@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use axum::extract::FromRef;
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::auth::clock::{Clock, Timer};
 use dbtablesketch_server::features::update_check::daily_check::run_daily_checks;
 use dbtablesketch_server::features::update_check::service::{UpdateCheckService, UpdateCheckState};
@@ -108,7 +109,8 @@ impl DailyCheckServer {
             .instance_settings
             .save(
                 vec![("update_check".to_owned(), format!("\"{mode}\""))],
-                self.clock.now(),
+                &|_| Vec::new(),
+                AuditSource::by_user("the admin", self.clock.now()),
             )
             .await
             .expect("the mode is saved");

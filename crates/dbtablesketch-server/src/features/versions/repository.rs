@@ -5,6 +5,7 @@ use time::OffsetDateTime;
 
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
+use crate::features::audit::event::AuditSource;
 
 /// A version to tag, its name and note already checked. The document is not part of it: the
 /// storage copies the one it has (decision D4 of the version-storage plan).
@@ -103,11 +104,13 @@ pub trait VersionRepository: Send + Sync {
         version_id: &str,
     ) -> Result<Option<VersionAuthor>, AppError>;
 
-    /// Deletes one version; `false` when the diagram has no version with this id.
+    /// Deletes one version; `false` when the diagram has no version with this id. One that somebody
+    /// else tagged is in the log of the diagram's team.
     async fn delete(
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         version_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError>;
 }

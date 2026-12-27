@@ -6,9 +6,12 @@ use std::net::Ipv6Addr;
 
 use lettre::Address;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::config::SecretSetting;
 use crate::error::FieldError;
+use crate::features::audit::event::AuditDetails;
+use crate::features::instance::repository::SettingChange;
 use crate::infrastructure::instance_key::{EncryptionError, InstanceKey};
 
 /// The key of the one `instance_settings` row that holds the email settings. The registry of
@@ -282,6 +285,45 @@ impl EmailSettings {
             sender_address: text_in_use(&given.sender_address, &stored.sender_address),
             sender_name: text_in_use(&given.sender_name, &stored.sender_name),
         }
+    }
+
+    /// Every setting that is another one in `after`, for the audit log. A name, an address and the
+    /// password say only that they changed (SV-12.3).
+    pub fn changes_to(&self, after: &Self) -> Vec<SettingChange> {
+        let shown_values = |settings: &Self| -> [(&'static str, Value); 4] {
+            [
+                ("enabled", json!(settings.enabled)),
+                ("host", json!(settings.server.host)),
+                ("port", json!(settings.server.port)),
+                ("security", json!(settings.server.security.name())),
+            ]
+        };
+        let shown_changes = shown_values(self)
+            .into_iter()
+            .zip(shown_values(after))
+            .filter(|(old, new)| old != new)
+            .map(|((name, old_value), (_, new_value))| {
+                (name, AuditDetails::setting_value(old_value, new_value))
+            });
+        let hidden_changes = [
+            ("username", self.username != after.username),
+            ("password", self.password != after.password),
+            (
+                "sender_address",
+                self.sender_address != after.sender_address,
+            ),
+            ("sender_name", self.sender_name != after.sender_name),
+        ]
+        .into_iter()
+        .filter(|(_, is_changed)| *is_changed)
+        .map(|(name, _)| (name, AuditDetails::none()));
+        shown_changes
+            .chain(hidden_changes)
+            .map(|(name, details)| SettingChange {
+                key: format!("{EMAIL_SETTINGS_KEY}.{name}"),
+                details,
+            })
+            .collect()
     }
 
     /// Whether a username would be sent over a connection without protection (SV-11.5).

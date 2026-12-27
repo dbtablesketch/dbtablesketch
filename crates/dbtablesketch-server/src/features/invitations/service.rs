@@ -143,13 +143,15 @@ impl InvitationService {
     ) -> Result<MadeInvitation, AppError> {
         ensure_email(email)?;
         let level = invited_level(level_text)?;
-        let made = MadeInvitation::new(email, InvitedRight::Level(level), self.clock.now())?;
+        let now = self.clock.now();
+        let made = MadeInvitation::new(email, InvitedRight::Level(level), now)?;
         self.invitations
             .invite_to_diagram(
                 LevelCheck::new(&user.id, INVITING_LEVEL),
                 diagram_id,
                 level,
                 made.to_store(),
+                AuditSource::by_user(&user.id, now),
             )
             .await?;
         Ok(made)
@@ -197,6 +199,7 @@ impl InvitationService {
                 LevelCheck::new(&user.id, INVITING_LEVEL),
                 diagram_id,
                 invitation_id,
+                AuditSource::by_user(&user.id, self.clock.now()),
             )
             .await
     }

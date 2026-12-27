@@ -15,9 +15,11 @@ use crate::features::invitations::invitation::Invitation;
 pub(super) struct GrantStatements {
     /// What the grantee `$2` is to the diagram `$1`, one text that [`grantee_standing`] reads.
     pub(super) select_standing: &'static str,
+    /// The level of the grant of the grantee `$2` on the diagram `$1`, no row without one.
+    pub(super) select_level: &'static str,
     /// Gives the grantee `$2` the level `$3` on the diagram `$1`, whatever they had.
     pub(super) upsert: &'static str,
-    /// Takes the grant of the grantee `$2` on the diagram `$1` away.
+    /// Takes the grant of the grantee `$2` on the diagram `$1` away and answers its level.
     pub(super) delete: &'static str,
 }
 
@@ -29,9 +31,10 @@ const USER_GRANTS: GrantStatements = GrantStatements {
          WHEN EXISTS (SELECT 1 FROM diagram_user_grants \
          WHERE diagram_id = $1 AND user_id = $2) THEN 'guest' \
          ELSE 'outsider' END",
+    select_level: "SELECT level FROM diagram_user_grants WHERE diagram_id = $1 AND user_id = $2",
     upsert: "INSERT INTO diagram_user_grants (diagram_id, user_id, level) VALUES ($1, $2, $3) \
          ON CONFLICT (diagram_id, user_id) DO UPDATE SET level = excluded.level",
-    delete: "DELETE FROM diagram_user_grants WHERE diagram_id = $1 AND user_id = $2",
+    delete: "DELETE FROM diagram_user_grants WHERE diagram_id = $1 AND user_id = $2 RETURNING level",
 };
 
 const GROUP_GRANTS: GrantStatements = GrantStatements {
@@ -40,9 +43,11 @@ const GROUP_GRANTS: GrantStatements = GrantStatements {
          JOIN user_groups ON user_groups.team_id = diagrams.team_id \
          WHERE diagrams.id = $1 AND user_groups.id = $2) THEN 'in_team' \
          ELSE 'outsider' END",
+    select_level: "SELECT level FROM diagram_group_grants WHERE diagram_id = $1 AND group_id = $2",
     upsert: "INSERT INTO diagram_group_grants (diagram_id, group_id, level) VALUES ($1, $2, $3) \
          ON CONFLICT (diagram_id, group_id) DO UPDATE SET level = excluded.level",
-    delete: "DELETE FROM diagram_group_grants WHERE diagram_id = $1 AND group_id = $2",
+    delete: "DELETE FROM diagram_group_grants WHERE diagram_id = $1 AND group_id = $2 \
+         RETURNING level",
 };
 
 /// The statements for this grantee, and the id they take as `$2`.
@@ -62,6 +67,9 @@ pub(super) fn grantee_standing(standing: &str) -> Result<GranteeStanding, AppErr
         _ => Err(AppError::internal("a standing is one of the three")),
     }
 }
+
+/// The name of the user group `$1`, for the audit log.
+pub(super) const SELECT_GROUP_NAME: &str = "SELECT name FROM user_groups WHERE id = $1";
 
 /// The team of the diagram `$1`, `NULL` for a personal one.
 pub(super) const SELECT_DIAGRAM_TEAM: &str = "SELECT team_id FROM diagrams WHERE id = $1";

@@ -2,8 +2,12 @@
 //! hasher, clock, release source) and a state that serves them. Each test binary uses only some of these.
 #![allow(dead_code)]
 
+pub mod audit_log;
+pub mod audited_requests;
+pub mod diagram_requests;
 pub mod email_server;
 pub mod fake_smtp_server;
+pub mod instance_requests;
 pub mod invitation_steps;
 mod running_server;
 pub mod sharing_server;
@@ -48,7 +52,9 @@ use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::health::HealthCheck;
-use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
+use dbtablesketch_server::features::instance::repository::{
+    InstanceSettingsRepository, SettingChangesReader,
+};
 use dbtablesketch_server::features::invitations::invitation::Invitation;
 use dbtablesketch_server::features::invitations::repository::{
     AcceptedInvitation, InvitationRepository, NewInvitation,
@@ -417,7 +423,8 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
     async fn save(
         &self,
         _values: Vec<(String, String)>,
-        _updated_at: OffsetDateTime,
+        _read_changes: &SettingChangesReader<'_>,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
     }
@@ -469,6 +476,7 @@ impl VersionRepository for NoVersionRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _version_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
         Err(diagram_not_found())
     }
@@ -485,6 +493,7 @@ impl SharingRepository for NoSharingRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
+        _audit_source: AuditSource<'_>,
     ) -> Result<ShareId, AppError> {
         Err(diagram_not_found())
     }
@@ -493,6 +502,7 @@ impl SharingRepository for NoSharingRepository {
         &self,
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -502,6 +512,7 @@ impl SharingRepository for NoSharingRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
+        _audit_source: AuditSource<'_>,
     ) -> Result<NewShareIdOutcome, AppError> {
         Err(diagram_not_found())
     }
@@ -592,6 +603,7 @@ impl GrantRepository for NoGrantRepository {
         _diagram_id: &str,
         _grantee: Grantee<'_>,
         _level: AccessLevel,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -601,11 +613,17 @@ impl GrantRepository for NoGrantRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _grantee: Grantee<'_>,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
 
-    async fn leave(&self, _user_id: &str, _diagram_id: &str) -> Result<(), AppError> {
+    async fn leave(
+        &self,
+        _user_id: &str,
+        _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
 }
@@ -696,6 +714,7 @@ impl InvitationRepository for NoInvitationRepository {
         _diagram_id: &str,
         _level: AccessLevel,
         _new_invitation: NewInvitation,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -719,6 +738,7 @@ impl InvitationRepository for NoInvitationRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _invitation_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -875,6 +895,7 @@ impl DiagramRepository for NoDiagramRepository {
         &self,
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }

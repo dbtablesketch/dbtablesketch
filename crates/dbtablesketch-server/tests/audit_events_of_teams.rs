@@ -5,14 +5,14 @@
 mod common;
 
 use axum::http::{Method, StatusCode};
-use dbtablesketch_server::features::audit::kind::{AuditKind, AuditScope};
+use dbtablesketch_server::features::audit::kind::AuditKind;
 use dbtablesketch_server::features::teams::role::TeamRole;
 use dbtablesketch_server::features::teams::route_rules::{
     TEAM_PATH, TEAM_ROUTE_RULES, TeamRightsRow, TeamRouteRule,
 };
 use serde_json::{Value, json};
 
-use common::TestDatabase;
+use common::audit_log::{StoredEvent, hide_audit_events, member_event, stored_events};
 use common::invitation_steps::{ACCEPT_PATH, InvitedTo};
 use common::sharing_server::{Answer, MEMBER_EMAIL};
 use common::team_requests::{
@@ -21,81 +21,6 @@ use common::team_requests::{
 };
 use common::team_server::{MEMBER_USER_ID, TEAM_NAME, TeamServer};
 use common::valid_password;
-
-/// The time of the server's clock as the log stores it.
-const EVENT_TIME: &str = "2026-12-13T09:30:00.000000Z";
-
-/// The address of a request without a connection, which the tests send.
-const TEST_CLIENT_ADDRESS: &str = "0.0.0.0";
-
-/// One row of the log without its id.
-#[derive(Debug, PartialEq, Eq)]
-struct StoredEvent {
-    kind: String,
-    /// The team whose log it is in, `instance` for the instance's.
-    log: String,
-    actor_user_id: String,
-    subject_type: String,
-    subject_id: String,
-    details: Value,
-    /// `none` when the event holds no address.
-    client_address: String,
-    at: String,
-}
-
-/// Every event, by kind and subject.
-async fn stored_events(database: &TestDatabase) -> Vec<StoredEvent> {
-    let rows = database
-        .text_rows(
-            "SELECT kind, COALESCE(team_id, 'instance'), COALESCE(actor_user_id, 'operator'), \
-             subject_type, subject_id, details, COALESCE(client_address, 'none'), at \
-             FROM audit_events ORDER BY kind, subject_id",
-            &[],
-        )
-        .await;
-    rows.into_iter()
-        .map(|row| {
-            let [
-                kind,
-                log,
-                actor_user_id,
-                subject_type,
-                subject_id,
-                details,
-                client_address,
-                at,
-            ] = <[String; 8]>::try_from(row).expect("eight columns");
-            StoredEvent {
-                kind,
-                log,
-                actor_user_id,
-                subject_type,
-                subject_id,
-                details: serde_json::from_str(&details).expect("the details are JSON"),
-                client_address,
-                at,
-            }
-        })
-        .collect()
-}
-
-/// An event the member causes: a team's holds no client address, the instance's does.
-fn member_event(kind: AuditKind, team_id: &str, subject_id: &str, details: Value) -> StoredEvent {
-    let (log, client_address) = match kind.scope() {
-        AuditScope::Team => (team_id, "none"),
-        AuditScope::Instance => ("instance", TEST_CLIENT_ADDRESS),
-    };
-    StoredEvent {
-        kind: kind.as_str().to_owned(),
-        log: log.to_owned(),
-        actor_user_id: MEMBER_USER_ID.to_owned(),
-        subject_type: kind.subject().as_str().to_owned(),
-        subject_id: subject_id.to_owned(),
-        details,
-        client_address: client_address.to_owned(),
-        at: EVENT_TIME.to_owned(),
-    }
-}
 
 fn case_name(rule: &TeamRouteRule) -> String {
     format!("{} {TEAM_PATH}{} ({:?})", rule.method, rule.path, rule.row)
@@ -234,16 +159,6 @@ async fn sv_12_1_a_refused_change_of_a_team_writes_no_event() {
         }
     }
     assert_eq!(stored_events(database).await, []);
-}
-
-/// Takes the log away, so no event can be written.
-async fn hide_audit_events(database: &TestDatabase) {
-    database
-        .execute(
-            "ALTER TABLE audit_events RENAME TO hidden_audit_events",
-            &[],
-        )
-        .await;
 }
 
 // AC: SV-12.4

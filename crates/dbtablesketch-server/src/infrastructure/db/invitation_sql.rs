@@ -64,9 +64,9 @@ pub(super) const INSERT_TO_DIAGRAM: &str = "INSERT INTO invitations \
 pub(super) const DELETE_OF_TEAM: &str =
     "DELETE FROM invitations WHERE team_id = $1 AND id = $2 RETURNING role";
 
-/// Revokes the invitation `$2` of the diagram `$1`.
+/// Revokes the invitation `$2` of the diagram `$1` and answers the level it gave, for the audit log.
 pub(super) const DELETE_OF_DIAGRAM: &str =
-    "DELETE FROM invitations WHERE diagram_id = $1 AND id = $2";
+    "DELETE FROM invitations WHERE diagram_id = $1 AND id = $2 RETURNING level";
 
 /// How many people have the id `$1` and the email `$2`: one or none.
 pub(super) const COUNT_PERSON_WITH_EMAIL: &str =

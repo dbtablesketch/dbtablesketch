@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 The event, and those of a team (2026-12-27; its tests run in CI only, see Handoff)
-- [ ] Part 2 Events of diagrams and of the instance
+- [x] Part 2 Events of diagrams and of the instance (2026-12-27; its tests run in CI only, see Handoff)
 - [ ] Part 3 Events of accounts
 - [ ] Part 4 Reading, keeping and exporting
 - [ ] Part 5 The pages
@@ -87,22 +87,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2026-12-27, adviser): making an account (setup, sign-up, by invitation) and deleting one's own write instance events. The session that starts with a new account is part of that event, not a sign-in of its own.
 - D8 (2026-12-27, adviser): a failed sign-in writes its event after the answer, in a task of its own. Reason: a slower answer for an existing email would tell that it exists (SV-04.3); nothing was changed, so there is no transaction to share.
 - D9 (2026-12-27, adviser): a team's event stores no client address at all, rather than leaving it out when read.
+- D10 (2026-12-27, part 2): the test mail and the update check write no event, since they change nothing that is stored (SV-12.1 is about requests that change something). Their lines in `INSTANCE_ROUTE_RULES` say so.
+- D11 (2026-12-27, part 2): a setting is the subject by its key, an email setting as `email.<field>`, all of the one kind `setting_changed`. Whether a value changed is judged on the settings in use, with the password decrypted: the same password entered again is no change, and a port that follows the security is one. Reason: the encrypted text differs at every save.
+- D12 (2026-12-27, part 2): whoever accepts an invitation to a team's diagram writes `diagram_guest_joined` from outside the team, `diagram_access_given` from inside it, and `diagram_access_changed` when a lower grant is raised.
 
 ## Handoff
 
-- Done: part 1. `audit_events` (0015, both databases), `features/audit/` (`kind.rs`, `event.rs`), `audit_sql.rs`, and `insert_audit_event` in `sqlite/audit_events.rs` and `postgres/audit_events.rs`. Every write of rows B5 and B6, joining, leaving and account deletion write their event in their transaction.
-- Not run yet: every Rust test, the new `tests/audit_events_of_teams.rs` (seven tests) among them; CI on part 1's commit was still open at the end, and so was CI on the commit it started from (`178a024d`, no failure so far). Locally `cargo fmt --check` and `clippy --all-targets` on the server crate pass. `bun run check` passes format and lint, and its type check stops in `apps/web` at four imports of `wasm-modules/`, which are not built in this worktree.
-- Checked by the adviser on part 1's files and commit (2026-12-27); its tests have not run anywhere yet. Its diff is being read while part 2 runs; what is found comes to that tab.
-- Left: parts 2 to 5. Part 2 first reads the check runs of the head commit and fixes what failed.
-- For part 2:
-  - `ROUTE_RULES` already names the kinds of row A4 (`DiagramAccessGiven` and so on) and of `DELETE /access/me` (`DiagramGuestLeft`), but nothing writes them yet. A guest who joins has no kind yet, since `POST /invitations/accept` is in no table.
-  - A port's write takes an `AuditSource` as its last argument, from `AuditSource::by_user(&user.id, now)`; `.from_address(client_address)` adds the address, which `AuditEventRow` stores for an instance event only. Deleting a team and an account already pass it.
-  - `AuditDetails` has private fields and a constructor for each allowed content: `none`, `team_renamed`, `role`, `group`, `group_of_member`. A level of a diagram, a visibility and a setting need their own, and `AuditSubject` has no setting yet.
-  - The requests of the team's table and their server are in `tests/common/team_requests.rs` now; `team_route_roles.rs` uses them from there.
-- For part 3: `actor_user_id` is an `Option`, `None` for the operator. `UserRepository::delete_account` already takes an `AuditSource`.
-- For part 4: `at` has six digits after the second in every row (`sortable_time`), so compare it with texts made by the same function, not by `stored_time`. The index `(team_id, at, id)` serves both lists, the instance's with `team_id IS NULL`.
-- Differs from the Code section: the source holds no event id, since deleting an account writes several events; each row makes its own from the source's time.
-- Also: a new invitation that replaces an earlier one for the same email writes one `invitation_created` and nothing about the replaced one; making a team writes nothing. The changelog has no line yet, since nobody can see the log before part 5.
-- Decisions: D1 to D9, none new.
-- Files: `migrations/*/0015_audit_events.sql`, `src/features/audit/`, `src/infrastructure/db/audit_sql.rs`, both adapters' `audit_events.rs`, `tests/audit_events_of_teams.rs`, `tests/common/team_requests.rs`, all in `crates/dbtablesketch-server/`.
-- Open questions: none.
+- Done: part 2. Every write of row A4 on a team's diagram, a guest who joins or leaves, and every changed setting write their event in their transaction. `INSTANCE_ROUTE_RULES` (`features/instance/route_rules.rs`) holds every route below `/instance`, `/instance/public` with the row `Anyone`.
+- Not run yet: every new test of this part (`audit_events_of_diagrams.rs`, `audit_events_of_settings.rs`, `audit_secrets.rs`, and the unit tests in `src/`). Locally `cargo fmt --check`, `clippy --all-targets` on the server crate, and Prettier and ESLint pass; `bun run typecheck` was not run, since the WebAssembly modules are not built here. CI on this part's commit is still open.
+- CI on part 1's commit (`dd988e08`), read just before the push that cancels the rest: nothing had failed, the server tests on PostgreSQL had passed, and the Rust jobs on Linux and Windows and the end-to-end jobs were still running. So part 1's tests on SQLite are first seen in this part's run.
+- Left: parts 3 to 5. Part 3 first reads the check runs of the head commit and fixes what failed.
+- For part 3:
+  - `user-management` and part 4 add their routes below `/instance` as lines of `INSTANCE_ROUTE_RULES`, through `InstanceRouter`; a route without a line stops the server.
+  - `AuditEvent::of_instance` with `AuditSource::by_user(...).from_address(client_address)` is an instance event; `InstanceSettingsService::save` shows how the address comes from the handler.
+  - The test of SV-12.3 is `tests/audit_secrets.rs`; its requests and forbidden texts are in `tests/common/audited_requests.rs`. Add the accounts' requests there. SQLite's text of a row doubles every `'`, so a forbidden text must hold none.
+  - `tests/common/audit_log.rs` reads the log (`stored_events`, `member_event`, `event_by`), empties it and hides it. `tests/common/diagram_requests.rs` and `instance_requests.rs` hold the requests of their tables.
+- For part 4: the keys in `details` are `name`, `role`, `level`, `visibility` and `value` (each with `old` and `new`), `group` (`id`, `name`), `user_id`, `invitation_id` and `version_id`. A setting with empty details changed without saying to what. An invitation to a diagram has the diagram as its subject and its own id in `invitation_id`.
+- For part 5: `diagram_guest_joined` and `setting_changed` are new kinds, `setting` a new subject type.
+- PostgreSQL: a write of row A4 now locks the diagram's team (shared) before the diagram (`begin_administering_write`), since the event refers to the team and whoever deletes a team or removes a member holds it first. A save of settings locks `instance_settings` against another save, so the old value in the event is the one it replaces.
+- Not logged by themselves: the unused invitations that go with a guest's removed grant, and an earlier invitation for the same email that a new one replaces.
+- Decisions: D10 to D12 are new.
+- Files: `src/features/audit/`, `src/features/instance/`, `src/features/email/` and the diagram, grant, invitation, sharing and version ports with both adapters, all in `crates/dbtablesketch-server/`; `scripts/ci/server-tests-on-both-databases.ts`.
+- Open questions: a guest who deletes their account loses their level on a team's diagram without an event in that team's log. D6 names only memberships; should part 3 add `diagram_guest_left` there?

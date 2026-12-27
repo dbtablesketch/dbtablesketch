@@ -5,8 +5,10 @@ use sqlx::SqliteConnection;
 use time::OffsetDateTime;
 
 use super::SqliteDatabase;
-use super::audit_events::insert_audit_event;
+use super::audit_events::{insert_audit_event, insert_diagram_event};
+use super::grants::{insert_grant_event, read_granted_level, read_standing};
 use crate::error::AppError;
+use crate::features::access::grants::repository::Grantee;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
@@ -15,6 +17,7 @@ use crate::features::invitations::repository::{
     AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation,
 };
 use crate::features::teams::role::{RoleCheck, TeamRole};
+use crate::infrastructure::db::grant_sql::stored_level;
 use crate::infrastructure::db::invitation_sql::{self, InvitationRow};
 use crate::infrastructure::db::team_sql::{self, TeamRow, stored_role, team};
 use crate::infrastructure::db::{highest_level, stored_time};
@@ -123,6 +126,7 @@ impl InvitationRepository for SqliteDatabase {
         diagram_id: &str,
         level: AccessLevel,
         new_invitation: NewInvitation,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let expires_at = stored_time(new_invitation.expires_at)?;
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
@@ -143,6 +147,14 @@ impl InvitationRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        insert_diagram_event(
+            &mut transaction,
+            audit_source,
+            AuditKind::DiagramInvitationCreated,
+            diagram_id,
+            AuditDetails::level_of_invitation(&new_invitation.id, None, Some(level)),
+        )
+        .await?;
         transaction.commit().await.map_err(AppError::internal)
     }
 
@@ -187,14 +199,26 @@ impl InvitationRepository for SqliteDatabase {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         invitation_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
-        sqlx::query(invitation_sql::DELETE_OF_DIAGRAM)
+        let revoked_level = sqlx::query_scalar::<_, String>(invitation_sql::DELETE_OF_DIAGRAM)
             .bind(diagram_id)
             .bind(invitation_id)
-            .execute(&mut *transaction)
+            .fetch_optional(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        if let Some(level) = revoked_level {
+            let old_level = Some(stored_level(&level)?);
+            insert_diagram_event(
+                &mut transaction,
+                audit_source,
+                AuditKind::DiagramInvitationRevoked,
+                diagram_id,
+                AuditDetails::level_of_invitation(invitation_id, old_level, None),
+            )
+            .await?;
+        }
         transaction.commit().await.map_err(AppError::internal)
     }
 
@@ -232,6 +256,7 @@ impl InvitationRepository for SqliteDatabase {
         if deleted.rows_affected() == 0 {
             return Err(AppError::InvitationNotFound);
         }
+        let audit_source = AuditSource::by_user(user_id, now);
         let accepted = match invitation.target {
             InvitationTarget::Team { team_id, role, .. } => {
                 let joined = sqlx::query(invitation_sql::INSERT_MEMBER)
@@ -248,7 +273,6 @@ impl InvitationRepository for SqliteDatabase {
                         user_id,
                         AuditDetails::role(None, Some(role)),
                     );
-                    let audit_source = AuditSource::by_user(user_id, now);
                     insert_audit_event(&mut transaction, audit_source, event).await?;
                 }
                 let joined_team = sqlx::query_as::<_, TeamRow>(team_sql::SELECT_TEAM)
@@ -265,6 +289,9 @@ impl InvitationRepository for SqliteDatabase {
                 level,
                 ..
             } => {
+                let grantee = Grantee::User(user_id);
+                let standing = read_standing(&mut transaction, &diagram_id, grantee).await?;
+                let old_level = read_granted_level(&mut transaction, &diagram_id, grantee).await?;
                 sqlx::query(invitation_sql::INSERT_INVITED_GRANT)
                     .bind(&diagram_id)
                     .bind(user_id)
@@ -272,6 +299,19 @@ impl InvitationRepository for SqliteDatabase {
                     .execute(&mut *transaction)
                     .await
                     .map_err(AppError::internal)?;
+                // A lower grant was raised, any other stays as it was.
+                let new_level = read_granted_level(&mut transaction, &diagram_id, grantee).await?;
+                if new_level != old_level {
+                    insert_grant_event(
+                        &mut transaction,
+                        audit_source,
+                        standing.accepting_kind(old_level),
+                        &diagram_id,
+                        grantee,
+                        [old_level, new_level],
+                    )
+                    .await?;
+                }
                 let level = read_level(&mut transaction, &diagram_id, user_id)
                     .await?
                     .ok_or_else(|| AppError::internal("an accepted invitation gives a level"))?;

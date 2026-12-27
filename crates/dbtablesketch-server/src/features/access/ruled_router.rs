@@ -1,6 +1,6 @@
-//! Routers built from a table of rights: every route below one diagram or one team has a line that
-//! says which row of decision D24's rights matrix decides who may use it, and a route without one
-//! stops the server and every test before the first request.
+//! Routers built from a table of rights: every route below one diagram, one team or the instance has
+//! a line that says which row of decision D24's rights matrix decides who may use it, and a route
+//! without one stops the server and every test before the first request.
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;

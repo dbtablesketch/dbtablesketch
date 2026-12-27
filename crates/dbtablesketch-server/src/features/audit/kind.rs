@@ -22,6 +22,8 @@ pub enum AuditSubject {
     Invitation,
     /// A diagram.
     Diagram,
+    /// A setting of the instance, by its key.
+    Setting,
 }
 
 impl AuditSubject {
@@ -33,6 +35,7 @@ impl AuditSubject {
             Self::Group => "group",
             Self::Invitation => "invitation",
             Self::Diagram => "diagram",
+            Self::Setting => "setting",
         }
     }
 }
@@ -72,6 +75,8 @@ pub enum AuditKind {
     DiagramAccessChanged,
     /// A person or a group lost their level on a diagram.
     DiagramAccessRemoved,
+    /// Somebody from outside the team came onto a diagram by an invitation.
+    DiagramGuestJoined,
     /// A guest left a diagram.
     DiagramGuestLeft,
     /// Somebody was invited to a diagram.
@@ -86,6 +91,8 @@ pub enum AuditKind {
     DiagramVersionDeleted,
     /// A diagram was deleted.
     DiagramDeleted,
+    /// A setting of the instance got another value.
+    SettingChanged,
 }
 
 /// What the log knows about a kind.
@@ -115,7 +122,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 impl AuditKind {
     /// The one table of the kinds. A name is stored, so it never changes.
     const fn entry(self) -> AuditKindEntry {
-        use AuditSubject::{Diagram, Group, Invitation, Team, User};
+        use AuditSubject::{Diagram, Group, Invitation, Setting, Team, User};
         match self {
             Self::TeamRenamed => of_team("team_renamed", Team),
             Self::TeamDeleted => of_instance("team_deleted", Team),
@@ -133,6 +140,7 @@ impl AuditKind {
             Self::DiagramAccessGiven => of_team("diagram_access_given", Diagram),
             Self::DiagramAccessChanged => of_team("diagram_access_changed", Diagram),
             Self::DiagramAccessRemoved => of_team("diagram_access_removed", Diagram),
+            Self::DiagramGuestJoined => of_team("diagram_guest_joined", Diagram),
             Self::DiagramGuestLeft => of_team("diagram_guest_left", Diagram),
             Self::DiagramInvitationCreated => of_team("diagram_invitation_created", Diagram),
             Self::DiagramInvitationRevoked => of_team("diagram_invitation_revoked", Diagram),
@@ -140,6 +148,7 @@ impl AuditKind {
             Self::DiagramShareLinkReplaced => of_team("diagram_share_link_replaced", Diagram),
             Self::DiagramVersionDeleted => of_team("diagram_version_deleted", Diagram),
             Self::DiagramDeleted => of_team("diagram_deleted", Diagram),
+            Self::SettingChanged => of_instance("setting_changed", Setting),
         }
     }
 

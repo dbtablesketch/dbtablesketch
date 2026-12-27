@@ -66,6 +66,7 @@ pub trait InvitationRepository: Send + Sync {
         diagram_id: &str,
         level: AccessLevel,
         new_invitation: NewInvitation,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// The team's invitations, in no order, also those that do not work any more. Whoever asks was
@@ -88,6 +89,7 @@ pub trait InvitationRepository: Send + Sync {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         invitation_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// The invitation of either kind with this token hash, whether or not it still works.
@@ -100,7 +102,8 @@ pub trait InvitationRepository: Send + Sync {
     /// Refused with `invitation_not_found` unless [`Invitation::is_open`], then with
     /// `invitation_email_mismatch` when the person's email is another one, compared as sign-up does
     /// (AC-01.3); neither changes anything. Of two requests at once, one finds it gone (TM-01.6).
-    /// Whoever comes into a team by it is in the team's log.
+    /// Whoever comes into a team by it is in the team's log, and so is whoever gets a level on a
+    /// team's diagram by it.
     async fn accept(
         &self,
         token_hash: &str,
