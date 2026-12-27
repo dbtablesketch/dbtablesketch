@@ -92,6 +92,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Checked here: `cargo fmt --check`, `cargo check` and `cargo clippy --all-targets -D warnings` pass. `bun run check` passes formatting, eslint and every type check but that of `apps/web`, which stops at four missing `./wasm-modules/...` files: they are generated and not built in this worktree.
 - Tests that have not run yet: all of `tests/embed_tokens.rs` (new), the unit tests in `embed_token.rs`, and the changed ones in `shared_page_headers.rs`, `share_id_log.rs`, `diagram_batches.rs`, `guards.rs` and those over `ROUTE_RULES` (`diagram_route_levels.rs`, `guests.rs`, `audit_events_of_diagrams.rs`). CI on part 1's commit is open.
 - CI on the commit part 1 started from (`85d7913f`, only documents) was still queued or running, with no failure so far.
+- Checked by the adviser on Part 1 is checked from its Status, Handoff and commit; none of its tests had run when part 2 began.
 - Left: parts 2 and 3. No changelog line yet: nobody notices the server's half alone, part 3 writes it.
 - For part 2: first read the check runs of part 1's commit and fix what failed there, in a commit of its own. Build the WASM modules before `bun run check`.
 - Decisions: D1 to D6.

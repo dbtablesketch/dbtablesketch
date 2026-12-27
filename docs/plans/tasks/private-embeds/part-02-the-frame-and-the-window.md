@@ -19,6 +19,8 @@ A person signs in from the frame and sees the diagram there, and no other page c
 - A browser opens a window only at once in a click: `window.open` comes before anything that waits.
 - What a frame would keep in the browser stays in memory (`app.html`), since storage throws there when third-party cookies are blocked.
 - `apps/web/tests/server/embedding-site.ts` serves another site's page on `localhost`, with the server on `127.0.0.1`; `sharing-embed.spec.ts` shows how it blocks storage.
+- No other part builds the WASM modules here either: `bun run check` may stop at the four missing `./wasm-modules/...` files of `apps/web`. Build them only if you need the type check of `apps/web` to be sure of your code, one build at a time, then `cargo clean`.
+- Begin with the check runs of `298ff364`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
