@@ -30,7 +30,8 @@ const LOG_PATHS: [&str; 3] = ["", "/people", "/export"];
 /// The owner's answer to a request that succeeds.
 async fn owner_reads(team_server: &TeamServer, path: &str) -> Value {
     let answer = team_server.owner_sends(Method::GET, path, None).await;
-    assert_eq!(answer.status, StatusCode::OK, "{path}");
+    // The path can hold a person's id, which no message prints.
+    assert_eq!(answer.status, StatusCode::OK);
     answer.json()
 }
 
@@ -316,7 +317,7 @@ async fn sv_12_7_the_log_is_filtered_by_person_kind_and_dates() {
     )
     .await;
     let owner_id = &team_server.owner_user_id;
-    for (query, count) in [
+    for (position, (query, count)) in [
         (String::new(), 7),
         // Their own, and the one about their level on the diagram.
         (format!("person_id={MEMBER_USER_ID}"), 6),
@@ -332,10 +333,13 @@ async fn sv_12_7_the_log_is_filtered_by_person_kind_and_dates() {
             format!("person_id={owner_id}&kind=team_renamed&from=2026-12-13T00:00:00Z"),
             1,
         ),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let path = team_server.team_path(&format!("/audit?{query}"));
         let page = owner_reads(&team_server, &path).await;
-        assert_eq!(event_ids(&page).len(), count, "{query}");
+        assert_eq!(event_ids(&page).len(), count, "query {position}");
     }
     for (query, field, code) in [
         ("person_id=mary", "person_id", "person_id_invalid"),
