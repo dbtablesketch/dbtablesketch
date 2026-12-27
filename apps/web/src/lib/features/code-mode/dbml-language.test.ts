@@ -48,8 +48,10 @@ function stateOf(text: string, anchor = 0, head = anchor): EditorState {
     selection: EditorSelection.single(anchor, head),
     extensions: [dbml()],
   });
+  // The state keeps the tree of its first 20 ms, however far that came on a slow computer; the
+  // next state takes over the whole one.
   ensureSyntaxTree(state, text.length, 5_000);
-  return state;
+  return state.update({}).state;
 }
 
 describe("DBML in the code editor", () => {

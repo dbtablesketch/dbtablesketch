@@ -3,7 +3,7 @@
 import monoRanges from "@fontsource/ibm-plex-mono/unicode.json";
 import sansRanges from "@fontsource/ibm-plex-sans/unicode.json";
 
-export type TextStyle = "regular" | "semibold" | "mono";
+export type TextStyle = "regular" | "semibold" | "mono" | "monoSemibold";
 
 export type FontSource = {
   /** The file's name without `.woff`, as its package has it. */
@@ -43,6 +43,7 @@ function sourcesOf(
 const sans = sourcesOf("ibm-plex-sans", "IBMPlexSans", 400, sansRanges);
 const semibold = sourcesOf("ibm-plex-sans", "IBMPlexSans-SemiBold", 600, sansRanges);
 const mono = sourcesOf("ibm-plex-mono", "IBMPlexMono", 400, monoRanges);
+const monoSemibold = sourcesOf("ibm-plex-mono", "IBMPlexMono-SemiBold", 600, monoRanges);
 const signs: FontSource = {
   fileName: "noto-sans-math-latin-400-normal",
   fontName: "NotoSansMath-Regular",
@@ -55,4 +56,5 @@ export const fontSourcesByStyle: Record<TextStyle, readonly FontSource[]> = {
   semibold: [...semibold, signs],
   // Plex Mono has no Greek.
   mono: [...mono, ...sans, signs],
+  monoSemibold: [...monoSemibold, ...semibold, signs],
 };

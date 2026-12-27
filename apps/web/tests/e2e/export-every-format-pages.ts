@@ -22,6 +22,13 @@ const writtenFormats: WrittenFormat[] = [
   { formatLabel: "PNG", fileStart: /^.PNG/, mediaType: "image/png" },
   { formatLabel: "JPG", fileStart: /^\u00ff\u00d8\u00ff/, mediaType: "image/jpeg" },
   { formatLabel: "SVG", fileStart: /^<svg /, mediaType: "image/svg+xml" },
+  // Its writer is not loaded ahead (EX-15.5).
+  {
+    formatLabel: "PDF",
+    fileStart: /^%PDF-/,
+    mediaType: "application/pdf",
+    loadsWithFirstFile: true,
+  },
   { formatLabel: "DBML", fileStart: /^[\s\S]*Table /, mediaType: "text/plain" },
   { formatLabel: "JSON", fileStart: /^\{/, mediaType: "application/json" },
   { formatLabel: "Laravel migrations", fileStart: /^PK/, mediaType: "application/zip" },

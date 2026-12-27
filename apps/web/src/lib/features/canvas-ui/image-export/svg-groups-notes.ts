@@ -4,7 +4,7 @@
 // `note-view.svelte` (its paper, border, tape and text wrapped at its text size).
 import type { GroupRender, NoteRender } from "@dbtablesketch/core-protocol";
 
-import { messages } from "#lib/i18n/en.ts";
+import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
 
 import { noteFontSizeFromCore, noteFontSizes } from "../note-styles.ts";
 import { groupHeaderHeight } from "../table-geometry.ts";
@@ -211,7 +211,7 @@ export function noteSvg(note: NoteRender, colors: ImageColors, isPrint: boolean)
   const lineHeight = fontSize * noteLineHeight;
   const isEmpty = note.content === "";
   const lines = isEmpty
-    ? [messages.emptyNote]
+    ? [drawingMessages.emptyNote]
     : wrappedLines(note.content, note.w - textLeft * 2, fontSize);
   const textLines = lines
     .map((line, linePosition) =>

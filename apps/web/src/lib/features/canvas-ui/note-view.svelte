@@ -6,7 +6,7 @@
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
 
-  import { messages } from "#lib/i18n/en.ts";
+  import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
 
   import type { ChangeMark } from "./change-marks.ts";
 
@@ -58,6 +58,6 @@
   {:else if text}
     <p class="overflow-hidden whitespace-pre-wrap">{text}</p>
   {:else}
-    <p class="italic opacity-70">{messages.emptyNote}</p>
+    <p class="italic opacity-70">{drawingMessages.emptyNote}</p>
   {/if}
 </div>

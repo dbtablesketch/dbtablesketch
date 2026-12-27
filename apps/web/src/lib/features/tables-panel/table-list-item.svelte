@@ -27,6 +27,7 @@
   import { tableColorStyle } from "#lib/features/canvas/table-colors.ts";
   import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
   import SchemaPrefixedName from "#lib/features/canvas-ui/schema-prefixed-name.svelte";
+  import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useCoreSession } from "#lib/state/core-session.svelte.ts";
   import { useDiagramEnums } from "#lib/state/diagram-enums.svelte.ts";
@@ -186,7 +187,7 @@
         class="min-w-0 flex-1 font-mono text-[13px] text-foreground"
       />
       <span class="font-mono text-xs text-muted-foreground">
-        {messages.columnCount(entry.column_count)}
+        {drawingMessages.columnCount(entry.column_count)}
       </span>
       <CrosshairIcon
         aria-hidden="true"

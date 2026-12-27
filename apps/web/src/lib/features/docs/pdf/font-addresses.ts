@@ -1,11 +1,17 @@
 // Where the build puts each font file of font-sources.ts, by the file's name. Only the worker loads
 // this, and a file is fetched only when a diagram has a character it is for.
 import monoCyrillic from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-cyrillic-400-normal.woff?url";
+import monoSemiboldCyrillic from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-cyrillic-600-normal.woff?url";
 import monoCyrillicExtended from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-cyrillic-ext-400-normal.woff?url";
+import monoSemiboldCyrillicExtended from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-cyrillic-ext-600-normal.woff?url";
 import monoLatin from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff?url";
+import monoSemiboldLatin from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff?url";
 import monoLatinExtended from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-400-normal.woff?url";
+import monoSemiboldLatinExtended from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-ext-600-normal.woff?url";
 import monoSymbols from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-symbols2-400-normal.woff?url";
+import monoSemiboldSymbols from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-symbols2-600-normal.woff?url";
 import monoVietnamese from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-vietnamese-400-normal.woff?url";
+import monoSemiboldVietnamese from "@fontsource/ibm-plex-mono/files/ibm-plex-mono-vietnamese-600-normal.woff?url";
 import sansCyrillic from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-cyrillic-400-normal.woff?url";
 import semiboldCyrillic from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-cyrillic-600-normal.woff?url";
 import sansCyrillicExtended from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-cyrillic-ext-400-normal.woff?url";
@@ -22,11 +28,17 @@ import signs from "@fontsource/noto-sans-math/files/noto-sans-math-latin-400-nor
 
 export const fontAddresses: Readonly<Record<string, string>> = {
   "ibm-plex-mono-cyrillic-400-normal": monoCyrillic,
+  "ibm-plex-mono-cyrillic-600-normal": monoSemiboldCyrillic,
   "ibm-plex-mono-cyrillic-ext-400-normal": monoCyrillicExtended,
+  "ibm-plex-mono-cyrillic-ext-600-normal": monoSemiboldCyrillicExtended,
   "ibm-plex-mono-latin-400-normal": monoLatin,
+  "ibm-plex-mono-latin-600-normal": monoSemiboldLatin,
   "ibm-plex-mono-latin-ext-400-normal": monoLatinExtended,
+  "ibm-plex-mono-latin-ext-600-normal": monoSemiboldLatinExtended,
   "ibm-plex-mono-symbols2-400-normal": monoSymbols,
+  "ibm-plex-mono-symbols2-600-normal": monoSemiboldSymbols,
   "ibm-plex-mono-vietnamese-400-normal": monoVietnamese,
+  "ibm-plex-mono-vietnamese-600-normal": monoSemiboldVietnamese,
   "ibm-plex-sans-cyrillic-400-normal": sansCyrillic,
   "ibm-plex-sans-cyrillic-600-normal": semiboldCyrillic,
   "ibm-plex-sans-cyrillic-ext-400-normal": sansCyrillicExtended,

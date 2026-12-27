@@ -23,6 +23,7 @@ const listedFormats: Record<string, [label: string, descriptionStart: string][]>
     ["PNG", "A lossless image"],
     ["JPG", "An image that opens anywhere"],
     ["SVG", "A vector image"],
+    ["PDF", "The diagram on one page"],
   ],
   Code: [
     ["DBML", "The schema as DBML"],

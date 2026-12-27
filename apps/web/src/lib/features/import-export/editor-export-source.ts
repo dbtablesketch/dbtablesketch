@@ -1,7 +1,7 @@
 // The real editor's export source (EX-01, D16 of the core-handoff plan): the editor's own core
 // session writes SQL in the diagram's dialect, JSON and DBML for the chosen scope. Images (EX-07,
 // EX-08, part 8c) are drawn by our own renderer from the scope's render data at the full level:
-// SVG as drawn, WebP, PNG and JPG rasterized from it.
+// SVG as drawn, WebP, PNG and JPG rasterized from it, and PDF written from it in a worker (EX-15).
 import type {
   ExportFormat as CoreExportFormat,
   Diagram,
@@ -15,6 +15,7 @@ import type {
 import { prepareExportModule } from "#lib/core";
 import type {
   ExportOptions,
+  ExportRequest,
   ExportScopeChoice,
   ExportSource,
 } from "#lib/features/canvas-ui/export-dialog/export-source.ts";
@@ -34,6 +35,7 @@ import {
   type RasterMediaType,
 } from "#lib/features/canvas-ui/image-export/rasterize-image.ts";
 import type { LineLabels } from "#lib/features/canvas-ui/line-label.ts";
+import { loadDiagramPdfWriter } from "#lib/features/diagram-pdf/load-diagram-pdf.ts";
 import { exportDataDictionary } from "#lib/features/docs/download-data-dictionary.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
@@ -64,6 +66,16 @@ export type DiagramDrawing = {
   colors?: ImageColors;
 };
 
+/** The diagram's own part in how it is drawn, and the canvas's. */
+function drawingLookOf(session: CoreSession, canvasLook: CanvasLook) {
+  return {
+    notation: session.relationshipStyle,
+    gridStyle: canvasLook.gridStyle,
+    lineLabels: canvasLook.lineLabels,
+    dialect: session.dialect,
+  };
+}
+
 /**
  * The editor's image of render data (EX-07): the diagram's notation and dialect, the canvas's
  * grid and line labels, the theme's colors and the canvas's fonts. The image export and the
@@ -75,10 +87,7 @@ export function drawDiagramSvg(drawing: DiagramDrawing): DiagramSvg | null {
     style: drawing.style,
     background: drawing.background,
     scale: drawing.scale,
-    notation: session.relationshipStyle,
-    gridStyle: canvasLook.gridStyle,
-    lineLabels: canvasLook.lineLabels,
-    dialect: session.dialect,
+    ...drawingLookOf(session, canvasLook),
     colors: drawing.colors ?? readImageColors(),
     measureText: canvasTextMeasurer(),
   });
@@ -243,6 +252,33 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
     downloadBlob(fileName, await rasterizeSvg(drawn, mediaType, quality, fill));
   }
 
+  async function writePdf({
+    fileName,
+    diagramName,
+    scope,
+    options,
+  }: ExportRequest): Promise<string | null> {
+    if (entriesInScope(scope, index).length === 0) {
+      throw new Error(labels.emptyScope);
+    }
+    // Read first: the look and the colors are those of the moment Download was pressed.
+    const look = {
+      ...drawingLookOf(session, canvasLook()),
+      colors: readImageColors(),
+    };
+    const render = await session.renderScope(renderScopeFor(scope, index));
+    const { writeDiagramPdfFile } = await loadDiagramPdfWriter();
+    const { file, missingCharactersNote } = await writeDiagramPdfFile(render, {
+      ...look,
+      style: options.imageStyle === "print" ? "print" : "onlineDocs",
+      background: "style",
+      pageSize: options.pdfPageSize,
+      title: diagramName,
+    });
+    downloadBlob(fileName, file);
+    return missingCharactersNote;
+  }
+
   return {
     prepare: () => void prepareExportModule(),
     canWrite,
@@ -256,14 +292,18 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
       return labels.notInEditorYet(formatLabel);
     },
     imageSize: (scope, scale) => imageSizeOf(boundsOfEntries(entriesInScope(scope, index)), scale),
-    write: async ({ format, fileName, scope, options }) => {
+    write: async (request) => {
+      const { format, fileName, scope, options } = request;
+      if (format.optionsKind === "pdf") {
+        return writePdf(request);
+      }
       if (isImageFormat(format)) {
         await writeImage(format, fileName, scope, options);
-        return;
+        return null;
       }
       if (pageWrittenFormats.includes(format.id)) {
         await exportDataDictionary(await readDocument(), tableIdsInScope(scope, index), fileName);
-        return;
+        return null;
       }
       const coreFormat = coreFormatFor(format, session.dialect);
       if (!coreFormat) {
@@ -275,6 +315,7 @@ export function createEditorExportSource(dependencies: EditorExportDependencies)
         coreOptionsFor(format, options),
       );
       downloadFile(fileName, file.bytes, file.mime);
+      return null;
     },
   };
 }

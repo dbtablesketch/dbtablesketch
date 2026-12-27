@@ -28,6 +28,7 @@
   import { formatShortcut } from "#lib/commands/shortcut-format.ts";
   import ColumnTemplatesMenu from "#lib/features/tables-panel/column-templates-menu.svelte";
   import SchemaPrefixedName from "#lib/features/canvas-ui/schema-prefixed-name.svelte";
+  import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   import { duplicateSelection } from "../editor-actions.ts";
@@ -132,7 +133,7 @@
         class="min-w-0 flex-1 font-mono text-[13px] text-foreground"
       />
       <span class="font-mono text-xs text-muted-foreground">
-        {messages.columnCount(table.columns.length)}
+        {drawingMessages.columnCount(table.columns.length)}
       </span>
       <CrosshairIcon
         aria-hidden="true"

@@ -5,7 +5,7 @@
 // `table-geometry.ts`, the same source as the canvas; a clip path cuts text at the card's edge.
 import type { ColumnRender, TableRender } from "@dbtablesketch/core-protocol";
 
-import { messages } from "#lib/i18n/en.ts";
+import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
 
 import { cardColumnOf } from "../../canvas/table-card-values.ts";
 import { tableColorStyle } from "../../canvas/table-colors.ts";
@@ -165,7 +165,7 @@ function headerSvg(table: TableRender, colors: ImageColors): string {
     right -= toggleBox + itemGap;
   }
   if (table.collapsed) {
-    const countText = messages.columnCount(table.column_count);
+    const countText = drawingMessages.columnCount(table.column_count);
     rightItems.push(
       textSvg(countText, right, middle, {
         fill: colors.mutedForeground,

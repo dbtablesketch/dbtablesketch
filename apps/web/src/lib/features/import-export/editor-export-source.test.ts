@@ -9,6 +9,7 @@ import type {
   ExportScopeChoice,
 } from "#lib/features/canvas-ui/export-dialog/export-source.ts";
 import * as imageColors from "#lib/features/canvas-ui/image-export/image-colors.ts";
+import { writeDiagramPdfFile } from "#lib/features/diagram-pdf/diagram-pdf-file.ts";
 import { writeDataDictionaryFile } from "#lib/features/docs/pdf/data-dictionary-file.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
@@ -21,6 +22,9 @@ import { exportFileName, exportFormats, findExportFormat } from "./export-format
 
 vi.mock("#lib/features/docs/pdf/data-dictionary-file.ts", () => ({
   writeDataDictionaryFile: vi.fn(),
+}));
+vi.mock("#lib/features/diagram-pdf/diagram-pdf-file.ts", () => ({
+  writeDiagramPdfFile: vi.fn(),
 }));
 
 /** The every-field fixture's Sales group, holding `customers` and `orders`. */
@@ -39,6 +43,7 @@ const defaultOptions: ExportOptions = {
   imageStyle: "online",
   pngBackground: "transparent",
   svgBackground: "transparent",
+  pdfPageSize: "fit",
   adonisVersion: "v7",
 };
 
@@ -571,6 +576,82 @@ describe("editor export source", () => {
     const svg = (await files[0]!).text;
     expect(drawnTableIds(svg)).toEqual([customersTableId, ordersTableId].sort());
     expect(svg).toContain(`data-group="${salesGroupId}"`);
+  });
+
+  test("EX-15.1 EX-15.4 a PDF is written of the scope, in the style and on the page chosen", async () => {
+    const source = await editorExportSource(await openEveryFieldSession());
+    const files = catchImageDownloads();
+    vi.mocked(writeDiagramPdfFile).mockResolvedValue({
+      file: new Blob(["%PDF-"], { type: "application/pdf" }),
+      missingCharactersNote: "1 character is not in this file's fonts.",
+    });
+    const format = formatNamed("pdf");
+    const write = async (scope: ExportScopeChoice, options: Partial<ExportOptions> = {}) => {
+      const note = await source.write({
+        format,
+        fileName: exportFileName("Every field", format),
+        diagramName: "Every field",
+        scope,
+        options: { ...defaultOptions, ...options },
+      });
+      expect(note).toBe("1 character is not in this file's fonts.");
+      const [render, pdfOptions] = vi.mocked(writeDiagramPdfFile).mock.lastCall!;
+      const tableIds = render.filter(({ kind }) => kind === "table").map(({ id }) => id);
+      return { render, tableIds: tableIds.toSorted(), pdfOptions };
+    };
+
+    expect(source.canWrite(format)).toBe(true);
+    const whole = await write(wholeDiagram);
+    const { schema } = JSON.parse(everyFieldFileText) as Diagram;
+    expect(whole.tableIds).toEqual(schema.tables.map(({ id }) => id).toSorted());
+    expect(whole.pdfOptions).toMatchObject({
+      style: "onlineDocs",
+      background: "style",
+      pageSize: "fit",
+      title: "Every field",
+      gridStyle: "lines",
+      lineLabels: "none",
+      dialect: "postgresql",
+      colors: imageColors.printColors,
+    });
+
+    const selection = await write(
+      { scope: "selection", selectedTableIds: [ordersTableId], groupId: null },
+      { imageStyle: "print", pdfPageSize: "a3" },
+    );
+    expect(selection.render.map(({ id }) => id)).toEqual([ordersTableId]);
+    expect(selection.pdfOptions).toMatchObject({ style: "print", pageSize: "a3" });
+
+    const group = await write({ scope: "group", selectedTableIds: [], groupId: salesGroupId });
+    expect(group.tableIds).toEqual([customersTableId, ordersTableId].toSorted());
+    expect(group.render.map(({ id }) => id)).toContain(salesGroupId);
+
+    const written = await Promise.all(files);
+    expect(written.map(({ fileName, mediaType }) => ({ fileName, mediaType }))).toEqual(
+      Array.from({ length: 3 }, () => ({
+        fileName: "every-field.pdf",
+        mediaType: "application/pdf",
+      })),
+    );
+  });
+
+  test("EX-15.1 no PDF is made of an empty scope", async () => {
+    const session = await openEveryFieldSession();
+    const source = await editorExportSource(session);
+    const renderScope = vi.spyOn(session, "renderScope");
+    vi.mocked(writeDiagramPdfFile).mockClear();
+    const format = formatNamed("pdf");
+    await expect(
+      source.write({
+        format,
+        fileName: "every-field.pdf",
+        diagramName: "Every field",
+        scope: { scope: "selection", selectedTableIds: [], groupId: null },
+        options: defaultOptions,
+      }),
+    ).rejects.toThrow(editorMessages.exportDialog.emptyScope);
+    expect(renderScope).not.toHaveBeenCalled();
+    expect(writeDiagramPdfFile).not.toHaveBeenCalled();
   });
 
   test("EX-08.1 SVG downloads the drawn SVG with a transparent or white background", async () => {

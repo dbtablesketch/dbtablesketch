@@ -11,6 +11,11 @@
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
   import {
+    naturalScale,
+    pageLayoutOf,
+    type DiagramPageSize,
+  } from "#lib/features/diagram-pdf/page-size.ts";
+  import {
     exportFileName,
     exportFormatCategories,
     exportFormatsIn,
@@ -64,10 +69,13 @@
   let imageStyle = $state("onlineDocs");
   let pngBackground = $state("style");
   let svgBackground = $state("transparent");
+  let pdfPageSize = $state<DiagramPageSize>("fit");
   let adonisVersion = $state("v7");
   /** True while a file is written, so Download cannot start a second one (images take a moment). */
   let isWriting = $state(false);
 
+  /** A note about the file is longer than the usual message, so it stays longer. */
+  const noteMilliseconds = 12_000;
   const scaleFactors: Record<string, number> = { standard: 1.25, large: 2 };
 
   const format = $derived<ExportFormat>(findExportFormat(formatId) ?? exportFormatsIn("sql")[0]!);
@@ -82,11 +90,25 @@
         : (groups.find((group) => group.id === groupId)?.tableCount ?? 0),
   );
   const isScopeEmpty = $derived(scopeTableCount === 0);
-  const imageSize = $derived(
-    format.category === "image" && format.optionsKind !== "svg"
-      ? source.imageSize(scopeChoice, scaleFactors[imageScale] ?? 1.25)
-      : null,
+  /** WebP, PNG and JPG have pixels; SVG and PDF are sharp at any size. */
+  const isPixelImage = $derived(
+    format.optionsKind === "lossyImage" || format.optionsKind === "png",
   );
+  const imageSize = $derived(
+    isPixelImage ? source.imageSize(scopeChoice, scaleFactors[imageScale] ?? 1.25) : null,
+  );
+  /** The PDF's page, in place of the pixels: its size and how large the diagram is on it. */
+  const pdfPageText = $derived.by(() => {
+    const drawing = format.optionsKind === "pdf" ? source.imageSize(scopeChoice, 1) : null;
+    if (!drawing) {
+      return null;
+    }
+    const { width, height, placement } = pageLayoutOf(drawing, pdfPageSize);
+    const millimeters = (points: number) => Math.round((points / 72) * 25.4);
+    // Rounded down, so a diagram that was made smaller never reads as 100%.
+    const percent = Math.max(1, Math.floor((placement.scale / naturalScale) * 100));
+    return labels.pdfPage(millimeters(width), millimeters(height), percent);
+  });
   const fileName = $derived(exportFileName(diagramName, format));
   const canDownload = $derived(source.canWrite(format) && !isScopeEmpty && !imageSize?.isTooLarge);
 
@@ -150,7 +172,7 @@
     }
     isWriting = true;
     try {
-      await source.write({
+      const note = await source.write({
         format,
         fileName,
         diagramName,
@@ -164,10 +186,14 @@
           imageStyle,
           pngBackground,
           svgBackground,
+          pdfPageSize,
           adonisVersion,
         },
       });
-      toast(labels.downloaded(fileName));
+      toast(
+        labels.downloaded(fileName),
+        note === null ? undefined : { description: note, duration: noteMilliseconds },
+      );
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
@@ -244,7 +270,9 @@
       </Dialog.Description>
     </Dialog.Header>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+    <!-- Positioned, so the choices' hidden inputs scroll in here: placed on the dialog, a focused one
+      scrolls the dialog's title away. -->
+    <div class="relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
       <section aria-labelledby="export-scope-heading" class="flex flex-col gap-2">
         {@render sectionHeading("export-scope-heading", labels.scopeStep)}
         <fieldset class="grid gap-1.5 sm:grid-cols-3">
@@ -349,7 +377,7 @@
               (value) => (imageQuality = value),
             )}
           {/if}
-          {#if format.optionsKind !== "svg"}
+          {#if isPixelImage}
             {@render choiceGroup(
               labels.scale,
               "export-image-scale",
@@ -397,6 +425,21 @@
               svgBackground,
               (value) => (svgBackground = value),
             )}
+          {:else if format.optionsKind === "pdf"}
+            {@render choiceGroup(
+              labels.pageSize,
+              "export-pdf-page-size",
+              [
+                { value: "fit", label: labels.pageSizes.fit },
+                { value: "a4", label: labels.pageSizes.a4 },
+                { value: "a3", label: labels.pageSizes.a3 },
+              ],
+              pdfPageSize,
+              (value) => (pdfPageSize = value as DiagramPageSize),
+            )}
+          {/if}
+          {#if pdfPageText}
+            <p data-export-page-size class="text-sm text-muted-foreground">{pdfPageText}</p>
           {/if}
           {#if imageSize}
             <p

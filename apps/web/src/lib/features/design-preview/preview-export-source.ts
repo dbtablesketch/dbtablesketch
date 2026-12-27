@@ -63,6 +63,7 @@ export function createPreviewExportSource(
           "application/json",
         );
       }
+      return null;
     },
   };
 }
