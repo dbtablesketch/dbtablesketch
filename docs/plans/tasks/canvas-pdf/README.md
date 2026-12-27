@@ -102,8 +102,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Speed on CI: 162 ms for 100 tables and 468 ms for 500, no long task in either,
   so `renderScope` in one message is no problem.
 - Sizes: a PDF of 100 tables is 29,392 bytes and of 500 tables 73,320. All of
-  the app's JavaScript went from 882,929 to 905,557 bytes (gzip, the `js` job;
-  budget 910,000), the first load from 174,420 to 174,427.
+  the app's JavaScript went from 882,929 to 905,462 bytes (gzip, the `js` job;
+  budget 910,000), the first load from 174,420 to 174,412.
 - Fixed on the way: the export dialog on a small screen (D13). The import dialog
   is built the same way and may have the same fault; nobody has looked.
 - `scripts/ci/changes.ts` runs the performance job for changes to

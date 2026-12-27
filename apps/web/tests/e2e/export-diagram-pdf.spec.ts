@@ -197,7 +197,9 @@ for (const [screen, viewport] of [
     const pageSizeText = dialog.locator("[data-export-page-size]");
     await pageSizeText.scrollIntoViewIfNeeded();
     await expect(pageSizeText).toBeInViewport();
-    await expect(dialog.getByRole("heading", { name: "Export" })).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("heading", { name: "Export", exact: true })).toBeInViewport({
+      ratio: 1,
+    });
     keepPicture(`export-dialog-pdf-${screen}`, await page.screenshot());
   });
 }
