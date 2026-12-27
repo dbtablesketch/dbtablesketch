@@ -108,6 +108,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 2: `run` does not touch `meta.app_version`, while a session writes its own app's version there with each change (`commit_code_change` in `session/mod.rs`). On a live document it must not, or the copies differ.
 - For parts 3 and 4: `WrittenFields` lives in memory only. After a document is opened again, the batches that are already in the stored document have none, so a batch with an older `base_revision` than that finds no `replaced` and no `details.user_id`. Part 3 decides whether that is stored.
 - A second primary key that meets a primary index somebody just added has no `user_id`: the failure names only the table.
+- Checked by the adviser on The adviser read part 1 in full (2026-12-27): a failed batch leaves the document as it was, ids cannot come twice, and the core without the feature behaves as before. RT-01.9 holds in the core: at most 3.2 ms of 20 and 1.70 of 10 times the JSON.
 - Left: parts 2 to 7.
 - Decisions: D1 to D9.
 - Files: `crates/dbtablesketch-core/src/live/`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs` (shared with `undo_speed.rs`), `docs/plans/09-core-interface.md` (Live editing).

@@ -17,6 +17,12 @@ However changes meet, every copy ends equal byte for byte.
 - `editing/history.rs` has `note_other`, `has_others_since` and `other_of`, which tell a later undo whose change it met.
 - `editing/random_steps_tests.rs` makes random steps of every operation with printed seeds.
 - The document's DBML text is set apart while a batch runs (`apart_from_text`); this task has no text (D3).
+- For part 2, `meta.app_version`: on a live document neither a session nor the server writes it, so every copy keeps the document's own. Test it with two sessions of different versions.
+- For part 2, the simulation: some of the 1,000 runs start from a document with sample data, checks and enums, since those have derived changes; print the seed and the number of messages of a run that fails, so one run can be repeated alone. Two sessions with the same user id (two tabs) are among the runs.
+- For part 2, time: a session with 100 waiting batches takes them back and runs them again for every message. Measure `live.receive` on 2,000 tables too, not only on 500, and write the numbers into Handoff without a limit of your own.
+- For part 3, the adviser's answer to part 1's question: the written fields are stored with the batch (`written_fields` in `06-data-model.md`), so `replaced` and `details.user_id` work after a restart too. `WrittenFields` gets a serialized form of its own, which an unknown later field does not break.
+- Measurements in CI are steps that go out again before the part ends, as part 1 did.
+- Begin with the check runs of `f6b26f9b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
