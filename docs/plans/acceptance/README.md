@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 280 features, 940 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 280 features, 948 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3; later phases get theirs before they start.
 
@@ -366,7 +366,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [SV-07](07-platform.md#sv-07-sqlite-by-default-postgresql-optional) | SQLite by default, PostgreSQL optional | Phase 1b | 8 | Accepted 2026-12-24 |
 | [SV-08](07-platform.md#sv-08-update-check) | Update check | Phase 1b | 8 | Accepted 2026-12-24 |
 | [SV-09](07-platform.md#sv-09-source-code-link) | Source code link | Phase 1b | 3 | Accepted 2026-12-24 |
-| [SV-10](07-platform.md#sv-10-user-management) | User management | Phase 3 | 6 | Not started |
+| [SV-10](07-platform.md#sv-10-user-management) | User management | Phase 3 | 6 | In progress |
 | [SV-11](07-platform.md#sv-11-email-over-smtp) | Email over SMTP | Phase 3 | 8 | In progress |
 | [SV-12](07-platform.md#sv-12-audit-log) | Audit log | Phase 3 | 8 | In progress |
 | [TP-01](07-platform.md#tp-01-templates-on-the-start-page) | Templates on the start page | Phase 3 | 7 | In progress |

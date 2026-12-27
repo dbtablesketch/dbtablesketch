@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 280 features accepted, 940 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 280 features accepted, 948 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -246,9 +246,14 @@ in [HISTORY.md](HISTORY.md).
   `0.1.0-beta.2`, and the user docs describe all of it (#281). Next:
   milestone 0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels`,
   `own-undo`, `start-page-templates`, `canvas-pdf` and `email-sending` are
-  merged, and `people-and-guests` and `audit-log` too. Running: `live-code`
-  (#1174 for #1055) and `user-management` (#1167 for #1061); several may run
+  merged, and `people-and-guests`, `audit-log`, `live-server` and
+  `user-management` too. Running: `live-code` (#1174 for #1055) and `places-and-folders` (#1181 for #104); several may run
   at once (owner, 2026-12-27).
+- User management merged and folded (#1167 for #1061, part issues #1163 to
+  #1166; plan in `archive/user-management/`). Suspending or deleting an account
+  ends its live connections with their check every 30 seconds; at once is
+  RT-04.4 in `live-editor`. All JavaScript may be 980,000 bytes now, 971,788
+  measured.
 - The server's order of live changes merged and folded (#1154 for #1053, #173
   and #1056, part issues #1147 to #1153; plan in `archive/live-server/`). No
   editor connects yet. On 2,000 tables a batch takes 0.7 to 5.2 ms (median);
@@ -256,9 +261,8 @@ in [HISTORY.md](HISTORY.md).
   `live-editor` has to settle. A save beside live editors is stored whole for
   24 hours (5.9 MB there): for `live-editor` too.
 - The audit log merged and folded (#1162 for #1063, part issues #1157 to
-  #1161; plan in `archive/audit-log/`). SV-12.1 is ticked after
-  `user-management` and SV-12.2 after `single-sign-on`; what exists today is
-  tested. A new route below `/instance`, a team or a diagram has to name its
+  #1161; plan in `archive/audit-log/`). SV-12.2 is ticked after
+  `single-sign-on`; what exists today is tested. A new route below `/instance`, a team or a diagram has to name its
   events, and the page needs a sentence for a new kind. Its migration is 0015;
   0014 came with `live-server`.
 - People, groups and guests merged and folded (#1146 for #167 to #171, part
@@ -811,3 +815,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   6 criteria ticked, 932 / 1105; archived.
 - 2026-12-27: Merged the server's order of live changes (#1154, seven parts):
   8 criteria ticked, 940 / 1105; archived.
+- 2026-12-27: Merged user management (#1167, four parts):
+  8 criteria ticked, 948 / 1105; archived.
