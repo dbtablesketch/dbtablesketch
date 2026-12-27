@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/start-page-templates` | 2026-12-27 |
 | Branch | `feat/start-page-templates` from `origin/develop` at `a92fcbed`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#223] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2026-12-27 |
+| Pull request | #1123 (draft; part 4 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #223 (TP-01), with #225 (TP-03) and #227 (TP-05), which go into it; #224, #226, #228 and #287 are dropped; part sub-issues #1119 to #1122 (label `part`) | 2026-12-27 |
 | Criteria | TP-01.1 to TP-01.7 and IM-12.5, which part 1 writes (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
