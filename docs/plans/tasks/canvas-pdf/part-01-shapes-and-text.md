@@ -26,7 +26,7 @@ Files: a new `apps/web/src/lib/features/diagram-pdf/` (`read-drawing.ts`, `path-
 1. **`read-drawing.ts`**: reads the SVG text into elements. It knows only what our renderer writes, and throws on an element or attribute it does not know, so a new one in the renderer fails a test instead of missing in the PDF.
 2. **`path-operators.ts`**: the path commands to `m`, `l`, `c` and `h`, relative ones and `A` too; rounded rectangles and circles as curves.
 3. **`draw-page.ts`**: the elements to page content: transforms with `cm`, clips with `W n`, fills and strokes with color, width, caps, joins and dashes, opacity through `ExtGState`, text with its anchor and its suffix in another color, italic by slanting.
-4. **Grid and shadow** as D3 says. The grid of a large diagram is thousands of lines: one path for all lines of a color.
+4. **Grid and shadow** as D4 says. The grid of a large diagram is thousands of lines: one path for all lines of a color.
 5. **`pdf-text-measurer.ts`**: a `TextMeasurer` on `PdfFonts`, with the fonts loaded for the diagram's texts first.
 6. **`write-diagram-pdf.ts`**: render data, options and a page size to a file, without the browser, so a unit test writes one.
 
