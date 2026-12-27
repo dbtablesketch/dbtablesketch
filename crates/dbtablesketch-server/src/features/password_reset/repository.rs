@@ -52,7 +52,7 @@ pub trait PasswordResetRepository: Send + Sync {
 
     /// Uses the link up, stores the new password's hash, marks the address as confirmed, deletes
     /// every session of the person and writes the event with the client's address, all in one
-    /// transaction. `false` when the link does not work,
+    /// transaction. Answers the account's address, for the notice; `None` when the link does not work,
     /// and nothing changed then: of two requests at once, one finds it gone.
     async fn use_reset(
         &self,
@@ -60,5 +60,5 @@ pub trait PasswordResetRepository: Send + Sync {
         password_hash: &str,
         now: OffsetDateTime,
         client_address: IpAddr,
-    ) -> Result<bool, AppError>;
+    ) -> Result<Option<String>, AppError>;
 }

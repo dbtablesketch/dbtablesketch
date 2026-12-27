@@ -12,13 +12,14 @@ use super::requests::PasswordResetRequests;
 use crate::error::AppError;
 use crate::features::accounts::email_field_error;
 use crate::features::accounts::reset_password::{PasswordResetError, PasswordResetService};
+use crate::features::accounts::security_notices::SecurityNoticeService;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::session_service::{
     random_token_text, seconds_until, session_token_hash,
 };
 use crate::features::email::mail_queue::MailQueueService;
 use crate::features::email::mail_sender::Mail;
-use crate::features::email::mail_text::PasswordResetMail;
+use crate::features::email::mail_text::{AccountChange, PasswordResetMail};
 use crate::features::email::service::EmailSettingsService;
 use crate::state::AppState;
 
@@ -37,6 +38,7 @@ pub struct ResetByMailService {
     operator_reset: PasswordResetService,
     email_settings: EmailSettingsService,
     mail_queue: MailQueueService,
+    security_notices: SecurityNoticeService,
     clock: Arc<dyn Clock>,
     public_url: Option<String>,
 }
@@ -49,6 +51,7 @@ impl FromRef<AppState> for ResetByMailService {
             operator_reset: PasswordResetService::from_ref(state),
             email_settings: EmailSettingsService::from_ref(state),
             mail_queue: MailQueueService::from_ref(state),
+            security_notices: SecurityNoticeService::from_ref(state),
             clock: state.clock.clone(),
             public_url: state.public_url.clone(),
         }
@@ -124,7 +127,7 @@ impl ResetByMailService {
 
     /// Sets the password with a link's token and ends every session of the person (AC-05.4,
     /// AC-05.5). A password that breaks its rule leaves the link working. Every token that does not
-    /// work gets `reset_link_not_found`, before the slow hashing.
+    /// work gets `reset_link_not_found`, before the slow hashing. The account gets a notice (AC-06.7).
     pub async fn set_new_password(
         &self,
         token: &str,
@@ -146,7 +149,7 @@ impl ResetByMailService {
             .await
             .map_err(app_error)?;
         // Decides again, since another request can have used the link meanwhile.
-        let is_used = self
+        let email = self
             .password_resets
             .use_reset(
                 &token_hash,
@@ -154,12 +157,12 @@ impl ResetByMailService {
                 self.clock.now(),
                 client_address,
             )
-            .await?;
-        if is_used {
-            Ok(())
-        } else {
-            Err(AppError::ResetLinkNotFound)
-        }
+            .await?
+            .ok_or(AppError::ResetLinkNotFound)?;
+        self.security_notices
+            .notify(email, AccountChange::PasswordReset)
+            .await;
+        Ok(())
     }
 }
 

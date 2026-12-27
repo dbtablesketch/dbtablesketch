@@ -13,6 +13,7 @@ pub mod fake_smtp_server;
 pub mod instance_requests;
 pub mod invitation_steps;
 pub mod live_client;
+pub mod mailing_server;
 mod running_server;
 pub mod sharing_server;
 pub mod signed_in_routes;
@@ -64,6 +65,10 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
+use dbtablesketch_server::features::email_confirmation::mail_limit::ConfirmationMailLimit;
+use dbtablesketch_server::features::email_confirmation::repository::{
+    EmailConfirmationRepository, NewEmailConfirmation,
+};
 use dbtablesketch_server::features::embeds::repository::{
     EmbedTokenRepository, EmbeddedDiagramOutcome, NewEmbedToken,
 };
@@ -1041,6 +1046,33 @@ impl PasswordResetRepository for NoPasswordResetRepository {
         _password_hash: &str,
         _now: OffsetDateTime,
         _client_address: IpAddr,
+    ) -> Result<Option<String>, AppError> {
+        Ok(None)
+    }
+}
+
+/// A store of confirmations that keeps nothing, for the router tests over fakes: no address is
+/// confirmed and no link works.
+pub struct NoEmailConfirmationRepository;
+
+#[async_trait]
+impl EmailConfirmationRepository for NoEmailConfirmationRepository {
+    async fn is_email_confirmed(&self, _user_id: &str) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn store_confirmation(
+        &self,
+        _new_confirmation: NewEmailConfirmation,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn use_confirmation(
+        &self,
+        _user_id: &str,
+        _token_hash: &str,
+        _now: OffsetDateTime,
     ) -> Result<bool, AppError> {
         Ok(false)
     }
@@ -1394,6 +1426,8 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         invitation_mail_limits: Arc::new(InvitationMailLimits::default()),
         password_resets: Arc::new(NoPasswordResetRepository),
         password_reset_requests: Arc::new(PasswordResetRequests::default()),
+        email_confirmations: Arc::new(NoEmailConfirmationRepository),
+        confirmation_mail_limit: Arc::new(ConfirmationMailLimit::default()),
         diagrams: Arc::new(NoDiagramRepository),
         folders: Arc::new(NoFolderRepository),
         batches: Arc::new(NoBatchRepository),

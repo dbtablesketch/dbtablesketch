@@ -150,6 +150,100 @@ impl MailKind for PasswordResetMail {
     }
 }
 
+/// The link to confirm an account's address (AC-06.1). Like the reset it names nobody: the address can
+/// be a stranger's.
+pub struct EmailConfirmationMail {
+    /// The link with its token.
+    pub confirmation_link: String,
+}
+
+impl MailKind for EmailConfirmationMail {
+    fn name(&self) -> &'static str {
+        "email_confirmation"
+    }
+
+    fn subject(&self) -> String {
+        "Confirm your email address for DBTableSketch".to_owned()
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        vec![
+            Paragraph::Text("A DBTableSketch account uses this email address.".to_owned()),
+            Paragraph::Link {
+                introduction: "To confirm that it is yours, sign in and open this link:".to_owned(),
+                address: self.confirmation_link.clone(),
+            },
+            Paragraph::Text("The link works once and for 24 hours.".to_owned()),
+            Paragraph::Text(
+                "If this is not your account, ignore this email. The address stays unconfirmed."
+                    .to_owned(),
+            ),
+        ]
+    }
+}
+
+/// A change of an account's security that its person always hears of (AC-06.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountChange {
+    /// The person changed the password in the settings.
+    PasswordChanged,
+    /// A new password was set with the link of a mail.
+    PasswordReset,
+    /// The account got another address. The notice goes to the earlier one.
+    EmailChanged,
+}
+
+/// The notice of such a change. It holds no token, and does not name the new address: whoever reads
+/// the earlier one may not be its owner.
+pub struct SecurityNoticeMail {
+    /// What happened.
+    pub change: AccountChange,
+    /// The server's public URL, which names it.
+    pub instance_address: String,
+}
+
+impl MailKind for SecurityNoticeMail {
+    fn name(&self) -> &'static str {
+        "security_notice"
+    }
+
+    fn subject(&self) -> String {
+        match self.change {
+            AccountChange::PasswordChanged => "Your DBTableSketch password was changed",
+            AccountChange::PasswordReset => "Your DBTableSketch password was reset",
+            AccountChange::EmailChanged => "Your DBTableSketch email address was changed",
+        }
+        .to_owned()
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let what_happened = match self.change {
+            AccountChange::PasswordChanged => {
+                "The password of your DBTableSketch account was changed in its settings."
+            }
+            AccountChange::PasswordReset => {
+                "The password of your DBTableSketch account was reset with a link sent to this \
+                 email address. The account was signed out everywhere."
+            }
+            AccountChange::EmailChanged => {
+                "Your DBTableSketch account now uses another email address. This one no longer \
+                 signs in to it."
+            }
+        };
+        vec![
+            Paragraph::Text(what_happened.to_owned()),
+            Paragraph::Link {
+                introduction: "The account is on this server:".to_owned(),
+                address: self.instance_address.clone(),
+            },
+            Paragraph::Text(
+                "If this was you, there is nothing to do. If not, tell the admin of the server."
+                    .to_owned(),
+            ),
+        ]
+    }
+}
+
 /// An invitation to a team (TM-09.3).
 pub struct TeamInvitationMail {
     /// The name of the person who invited.
@@ -295,6 +389,13 @@ pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
         Box::new(TestMail),
         Box::new(PasswordResetMail {
             reset_link: format!("https://diagrams.example.com/reset-password#{chosen_text}"),
+        }),
+        Box::new(EmailConfirmationMail {
+            confirmation_link: format!("https://diagrams.example.com/confirm-email#{chosen_text}"),
+        }),
+        Box::new(SecurityNoticeMail {
+            change: AccountChange::PasswordChanged,
+            instance_address: format!("https://diagrams.example.com/{chosen_text}"),
         }),
         Box::new(TeamInvitationMail {
             inviter_name: chosen_text.to_owned(),

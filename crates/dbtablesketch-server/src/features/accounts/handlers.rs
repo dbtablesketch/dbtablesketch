@@ -8,16 +8,21 @@ use axum::http::StatusCode;
 use axum::response::Response;
 
 use super::account_service::{AccountDeletion, AccountService, PasswordChange, ProfileChange};
-use super::dto::{ChangePasswordRequest, DeleteAccountRequest, UpdateAccountRequest};
+use super::dto::{AccountBody, ChangePasswordRequest, DeleteAccountRequest, UpdateAccountRequest};
 use crate::error::AppError;
 use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::cookie::{SessionCookies, cleared_cookie_answer};
 use crate::features::auth::current_user::CurrentUser;
-use crate::features::auth::dto::UserBody;
 
-/// `GET /api/account` (AC-01.5): 200 with the signed-in user.
-pub async fn read_account(current_user: CurrentUser) -> Json<UserBody> {
-    Json(current_user.user.into())
+/// `GET /api/account` (AC-01.5, AC-06.1): 200 with the signed-in user and whether their address is
+/// confirmed.
+pub async fn read_account(
+    State(account_service): State<AccountService>,
+    current_user: CurrentUser,
+) -> Result<Json<AccountBody>, AppError> {
+    let user = current_user.user;
+    let email_confirmed = account_service.is_email_confirmed(&user).await?;
+    Ok(Json(AccountBody::new(user, email_confirmed)))
 }
 
 /// `PATCH /api/account` (AC-01.5, AC-01.7): 200 with the user as stored now; 400 `invalid_json`,
@@ -27,7 +32,7 @@ pub async fn update_account(
     ClientAddress(client_address): ClientAddress,
     current_user: CurrentUser,
     request: Result<Json<UpdateAccountRequest>, JsonRejection>,
-) -> Result<Json<UserBody>, AppError> {
+) -> Result<Json<AccountBody>, AppError> {
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     let updated_user = account_service
         .update_profile(
@@ -40,7 +45,8 @@ pub async fn update_account(
             },
         )
         .await?;
-    Ok(Json(updated_user.into()))
+    let email_confirmed = account_service.is_email_confirmed(&updated_user).await?;
+    Ok(Json(AccountBody::new(updated_user, email_confirmed)))
 }
 
 /// `POST /api/account/password` (AC-01.6, AC-01.7): 204, this session kept and every other one

@@ -7,6 +7,7 @@ pub mod audit;
 pub mod auth;
 pub mod diagrams;
 pub mod email;
+pub mod email_confirmation;
 pub mod embeds;
 pub(crate) mod entity_tag;
 pub mod folders;

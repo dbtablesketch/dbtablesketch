@@ -20,7 +20,7 @@ use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
 use serde_json::json;
 
 use common::email_server::{EMAIL_PATH, EmailServer, mail_password, working_email_settings};
-use common::fake_smtp_server::{FakeSmtpServerPlan, SmtpMoment};
+use common::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan, SmtpMoment};
 use common::sharing_server::MEMBER_EMAIL;
 use common::test_password;
 
@@ -40,7 +40,34 @@ impl Write for CapturedLogs {
     }
 }
 
-// AC: SV-11.2, SV-11.6
+async fn wait_for_mails(server: &EmailServer) {
+    let started_at = Instant::now();
+    while server.password_reset_requests.lookup_count() + server.mail_queue.mail_count() > 0 {
+        assert!(started_at.elapsed() < Duration::from_secs(30));
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+/// Has the member confirm their address and answers the token of the mail, the server's first.
+async fn confirmed_with_token(server: &EmailServer, mail_server: &FakeSmtpServer) -> String {
+    let path = "/api/account/email-confirmation";
+    let member = Some(server.people.member_token.as_str());
+    let asked = server.send(Method::POST, path, None, member).await;
+    assert_eq!(asked.status, StatusCode::ACCEPTED);
+    wait_for_mails(server).await;
+    let mail_text = mail_server.received().mails[0].part("text/plain");
+    let token = mail_text
+        .split_once("/confirm-email#")
+        .and_then(|(_, rest)| rest.split_whitespace().next())
+        .expect("the mail has a link")
+        .to_owned();
+    let body = json!({ "token": token }).to_string();
+    let confirmed = server.send(Method::PUT, path, Some(&body), member).await;
+    assert_eq!(confirmed.status, StatusCode::NO_CONTENT);
+    token
+}
+
+// AC: AC-06.1, SV-11.2, SV-11.6
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
     let captured_logs = CapturedLogs::default();
@@ -114,11 +141,7 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
             reset_link: format!("https://diagrams.example.com/reset-password#{reset_token}"),
         };
         server.enqueue(Mail::new("queued@example.com".to_owned(), &mail));
-        let started_at = Instant::now();
-        while server.mail_queue.mail_count() > 0 {
-            assert!(started_at.elapsed() < Duration::from_secs(30));
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        wait_for_mails(&server).await;
         assert_eq!(mail_server.received().mails.len(), 1);
     }
 
@@ -126,16 +149,13 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
     let mail_server = FakeSmtpServerPlan::new(SmtpSecurity::Tls).start().await;
     server.mail_sender = Arc::new(mail_server.trusting_sender());
     server.save_accepted(mail_server.email_settings()).await;
+    let confirmation_token = confirmed_with_token(&server, &mail_server).await;
     let path = "/api/auth/password-reset";
     let request = json!({ "email": MEMBER_EMAIL }).to_string();
     let asked = server.send(Method::POST, path, Some(&request), None).await;
     assert_eq!(asked.status, StatusCode::ACCEPTED);
-    let started_at = Instant::now();
-    while server.password_reset_requests.lookup_count() + server.mail_queue.mail_count() > 0 {
-        assert!(started_at.elapsed() < Duration::from_secs(30));
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
-    let mail_text = mail_server.received().mails[0].part("text/plain");
+    wait_for_mails(&server).await;
+    let mail_text = mail_server.received().mails[1].part("text/plain");
     let mailed_token = mail_text
         .split_once("/reset-password#")
         .and_then(|(_, rest)| rest.split_whitespace().next())
@@ -176,6 +196,7 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
     ] {
         for (text_name, secret) in [
             ("the mailed token", &mailed_token),
+            ("the token of a confirmation", &confirmation_token),
             ("the reset password", &reset_password),
         ] {
             assert!(!text.contains(secret), "{place} holds {text_name}");

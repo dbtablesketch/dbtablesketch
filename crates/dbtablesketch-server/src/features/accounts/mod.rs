@@ -7,6 +7,7 @@ mod handlers;
 pub mod repository;
 pub mod reset_password;
 mod routes;
+pub mod security_notices;
 
 pub use routes::account_routes;
 
