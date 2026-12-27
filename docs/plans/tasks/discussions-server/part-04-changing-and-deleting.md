@@ -16,6 +16,9 @@ What is deleted is gone from the database, and nobody changes what somebody else
 - A route whose right depends on what it names has two lines in `ROUTE_RULES`, as `DELETE /versions/{version_id}` has: `Discuss` for one's own, `Change` for another person's.
 - `infrastructure/db/account_deletion_sql.rs` has the statements of a deleted account, in the order in which writes on a diagram lock their rows.
 - `Database::contents()` of the tests gives every row of every table.
+- `acceptance` of `8901de14` has passed too, so nothing of parts 1 and 2 is open.
+- `live-editor` (#1213) works in `features/live/` now, beside this task: leave that folder alone.
+- Begin with the check runs of `8d064d96`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
