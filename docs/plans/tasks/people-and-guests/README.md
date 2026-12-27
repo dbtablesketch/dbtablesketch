@@ -102,6 +102,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: parts 1 to 4. Part 4 is the server's invitations to a diagram: making, listing, revoking,
   reading, accepting and signing up with one. `cargo check`, `clippy` (tests too), `cargo fmt --check`
   and `bun run check` pass.
+- Checked by the adviser on part 4, from its commit and its Handoff; every test of parts 1 to 3 passed in CI on `fc76e69c`, and the adviser reads the code while part 5 runs
 - Left: parts 5 to 8.
 - **CI is still open** on part 4's commit, and none of its tests has run. Part 5 reads the check runs
   first. On `fc76e69c`, part 3's commit, no check failed: the tests

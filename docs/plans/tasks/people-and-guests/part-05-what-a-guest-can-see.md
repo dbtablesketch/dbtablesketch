@@ -15,6 +15,9 @@ A guest knows one diagram and nothing about whose it is.
 - `GET /api/diagrams?shared=true` lists the diagrams a person is a guest on.
 - Leaving a team is `DELETE .../members/me`; TM-06.4 has the same form for a diagram.
 - A version's answer has its author's name.
+- Decided by the adviser, record it in Decisions: a guest who leaves, and a guest whom an admin removes, also lose the diagram's unused invitations for their email, in the same transaction. Reason: the rule of D11, a kept link is no way back in; the admin can invite again. Removing a team member's direct grant deletes none, since they keep their team.
+- `email-sending` is in the server too until its part 4 ends: look with `pgrep -x cargo` before each `cargo` command and wait for the other one, and add lines to shared files without moving any.
+- Begin with the check runs of `4b17ebcb`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
