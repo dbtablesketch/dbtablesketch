@@ -77,7 +77,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 The editor's half (2026-12-27; the tests of `live_code_session_tests.rs` have not run yet, CI on the last commit is open)
 - [x] Part 4 The simulation with code (2026-12-28; on `9b3794a7` 999 of the 1,000 runs passed; the fix for the last, seed 951, has not run yet, CI on the last commit is open)
 - [x] Part 4b Following only what changed (2026-12-28; all 1,000 runs passed on `45b5f0ca` with both ways compared; CI on the last commit, which changes this file alone, is open)
-- [ ] Part 5 Code on the server (under way 2026-12-28: built, on `e16c716c` five tests of the new protocol were wrong and are mended; on `136ce031` all server tests passed on PostgreSQL; on `70dd60b5` all Rust tests on Ubuntu too; the speed test now changes the other diagrams ten times a second, whose times come with the next CI run)
+- [x] Part 5 Code on the server (2026-12-28; on `aae2ff4c` all 1,726 Rust tests passed on Ubuntu and all 802 of the server on PostgreSQL; the pull request is marked ready once every check on the last commit has passed)
 
 ## Decisions
 
@@ -109,50 +109,42 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D26 (2026-12-28, part 5): readings have places: as many whole texts at once as the machine has processors less one, at least one, and beside them the same number for operations whose text was read already. Who waits holds no thread. Reason: with one kind of place a change of 8 ms on one diagram would wait up to 0.3 s for the text of another; the second kind still bounds how many threads such changes take, since a few of them read a whole text.
 - D27 (2026-12-28, part 5): an app whose version is not the server's cannot join. It gets `reload_needed` with the server's `app_version`, which tells its editor to load the page again and not only the diagram. Reason: every copy writes the first text of a diagram itself, and a tab from before an upgrade would write another one; without the field it would load the diagram and join for ever.
 - D28 (2026-12-28, part 5): the first code of a diagram is stored with the text it was placed in (`first_text`), which no editor is told. Reason: a server that was killed and then upgraded would run the batch in the text of a newer writer, and could not open the diagram any more.
-- D29 (2026-12-28, part 5): the times of RT-06.8 are judged by medians and in an optimized build, in a step of its own on both databases; the other runs of the test do the same steps on fewer tables. Reason: without optimization the reader is many times slower, and one slow moment of a shared runner says nothing of the server.
+- D29 (2026-12-28, part 5): the times of RT-06.8 are judged by medians and in an optimized build, in a step of its own on both databases; the other runs of the test do the same steps on fewer tables. The other two diagrams change ten times a second each, as RT-01.9 has it. Reason: without optimization the reader is many times slower, and one slow moment of a shared runner says nothing of the server; what was slower than the limit is printed.
 
 ## Handoff
 
-- Done: parts 1 to 4b.
-  - Part 4b: a change on the canvas becomes edits of the text by reading only the blocks it concerns. `dbml/edits/follow_blocks.rs` (new) picks the blocks, edits them, reads them as a small text and checks that every other block stands where it did. Anything it is not sure of takes the whole reading, with nothing changed before.
-  - `dbml/edits/written_blocks.rs` (new): the edits of `dbml/edits/` get the blocks they go over, all of a text or a few, so both ways run the same code.
-  - `CodeReader::write` tries the short way first (`write_blocks_alone`), else `write_whole_text`. `live_code.rs` needed no change for it.
-  - In the core's tests each change that went the short way is made by the whole reading too (D25): answer, schema and what is kept have to be equal. `Sheet::follow` of `dbml/edits/tests.rs` compares both for the commands of CM-04.1 as well. The simulation counts how often the short way is taken, and fails under 20 in 250 runs.
-- Mended on the way:
-  - `dbml/reread.rs`: a comment typed right above a block belongs to it, but the block's place was kept without it, so deleting that table left the comment. The first CI run found it in 10 of the 1,000 runs. `reread_tests.rs` compares all that is kept now. That test found the same for the `\r` of a Windows line end whose `\n` went.
-  - `names.rs` and `references.rs`: a quoted enum type such as `"mood[]"` was written anew whenever any table got another name; now only when an enum or the table's own schema did.
-  - `diagram_moves.rs` of the server's tests, merged from `develop`, had no `code_changes` in its batch.
-  - `CHANGELOG.md`: the line under Fixed for part 4's fault of two schemas of one name.
-- Measured on CI's Ubuntu runner on `2cadd046`, 2,000 tables, 1.44 MB of text and a table that 50 more relationships name, 100 runs each, 20 for the whole text (`cargo run --release -p dbtablesketch-core --example live_code_speed`):
+- Done: all parts, 1 to 5 with 4b. The server takes typed code over the connection, stores it and tells everybody; no editor uses it yet.
+  - `sent_batch.rs`: a sent batch has a `SentChange`, operations or code. Code goes the way of operations: known `batch_id`, level, length, run, append, tell. `messages.rs` reads `code_changes` with `own_waiting`, `created_objects` and `reverts`; each kind of batch has only its own fields, else 1008.
+  - `BatchContent` (`repository.rs`) has `operations` or `schema_change`, `code_changes`, `is_code_written_again` and `first_text` (D28). `stored_document.rs` runs both kinds without a reader. A batch from before still reads. No migration: it is the JSON of `diagram_batches.batch`, so the next free number stays 0016.
+  - The reader is in the open document, reads with the first batch that needs it (`LiveDocument::follow_code_when_needed`), and starts again after a change of another server.
+  - `code_readings.rs` (new): the places for readings (D26).
+  - `join` with another `app_version` than the server's gets `reload_needed` with `app_version` (D27).
+- Left: nothing in this plan; the adviser merges, ticks the criteria and archives it.
+- Changed for people without an editor of live code: a whole document saved over REST while others are connected, whose text does not say what the diagram has, gets its text written again (`live_saving.rs` had expected the old text). That is CM-03.7, as with any other change.
+- Measured on `aae2ff4c` through `LiveService::accept`, 2,000 tables in each of three diagrams, optimized but without link-time optimization. One person types a table's new name in its block, its relationships and its group, while the two other diagrams change ten times a second:
 
-  | Batch on the server | Median | Slowest |
-  |---|---|---|
-  | A column renamed | 8.5 ms | 12.9 ms |
-  | A table renamed | 8.6 ms | 13.2 ms |
-  | A table added | 14.9 ms | 21.5 ms |
-  | A table that 50 relationships name renamed | 12.4 ms | 14.6 ms |
-  | A column deleted | 9.2 ms | 12.2 ms |
-  | A relationship added | 14.6 ms | 20.0 ms |
-  | A note changed | 6.4 ms | 9.6 ms |
-  | A table moved (no text) | 5.4 ms | 10.4 ms |
-  | An enum renamed, the whole reading | 438 ms | 462 ms |
-  | A schema added, the whole reading | 340 ms | 361 ms |
-  | Typed name of a table (`run_typed`, limit 300 ms) | 181 ms | 231 ms |
+  | Batch | SQLite, median | Slowest | PostgreSQL 15, median | Slowest | Limit |
+  |---|---|---|---|---|---|
+  | The table renamed in the code (39) | 127 ms | 310 ms | 131 ms | 219 ms | 300 ms |
+  | A diagram without a text (59, 58) | 1.4 ms | 170 ms | 2.5 ms | 61 ms | 20 ms |
+  | A diagram with a text (54) | 9.6 ms | 170 ms | 10.6 ms | 70 ms | 20 ms |
+  | The first typed change, which opens the text | 385 ms | | 386 ms | | none |
 
-  The reader keeps 15.8 MB beside a document of 11.0 MB of JSON.
-- These still take the whole reading, about 0.35 to 0.45 s on that diagram: a change of an enum, a schema, the dialect, or the place of relationships in the code; the diagram's name or description when the text has a `Project`; more than 400 blocks to read (a table that more than about 400 others name, renamed or with a column renamed or deleted) or 1,000 tables named in them; two tables or two groups of one name; a relationship that links the same columns as another; and any text with records at the top, a mistake, or a notice that the diagram shows something else than the text (a link written twice, a table in two groups).
-- An undo of typed code clones and compares the whole document on the server besides: not measured.
-- Local checks: `cargo clippy` for the workspace and for the core without features, with `dbml-import` and with `live,dbml-import`; `cargo fmt --check`; Prettier and ESLint. The type check of `apps/web` stops here because the WebAssembly modules are not built in this worktree; no TypeScript changed.
-- CI on `45b5f0ca`: every check passed but `rust (windows-latest)`, which was still running when this was written. All 1,692 Rust tests ran on Ubuntu, in 240 s (289 s in part 4), all four simulation tests in 40 s each, every seed compared both ways. No test is left that has not run there.
-- Checked by the adviser on Part 4b is checked from its Status, Handoff, commits and times; its code was not read yet when part 5 began.
-- Left: part 5.
-- For part 5:
-  - `messages.rs` has to read `own_waiting`, `created_objects` and `reverts` beside `code_changes` (and no `created_ids` there); `EarlierCode` needs the stored `code_changes` and `batch_id` of each batch after the `base_revision`. The `batch` message and the stored batch need `is_code_written_again`.
-  - A `reverts` that is no `changes.revert` fails with `invalid_op`; its length counts to the limit of a batch.
+  - The test judges the medians (D29). The slowest ones are over the limits, on both databases, and why was not looked into: a slow moment of the runner or of its disk would do it, and so could something of ours. The test prints how many are over the limit from the last commit on.
+  - With the two other diagrams changing without a pause (`70dd60b5`, thousands of batches) the typed change took 268 ms and 290 ms, slowest 347 ms and 367 ms, and theirs at most 13.1 ms, slowest 29 ms.
+  - Typing inside one table takes 9.5 ms (`136ce031`).
+- Not within 300 ms: the first change after the diagram was opened, and code that takes the whole text, such as a changed enum (part 4b: 0.35 to 0.45 s in the core). An undo of typed code also clones and compares the document: not measured.
+- Memory (RT-01.9, at most 10 times the JSON): added up from the measurements of part 4b and `live-server`, not measured here: 1.7 times for the document and 1.4 for the reader.
+- Image: 19,923,179 bytes on `12905c44`, with `develop` and this part 20,180,190; the budget of 21,560,000 stays.
+- Tests: `tests/live_code.rs` (new; RT-06.3, RT-06.4, RT-06.6, RT-06.7 and RT-04.7 over real sockets), `tests/live_code_speed.rs` (new; RT-06.8, run a second time optimized in the Linux rust job and in the PostgreSQL job, about 3 minutes each for the build), `tests/live_order.rs` (RT-04.9 with code among the batches of two servers), unit tests in `code_readings.rs`, `stored_document.rs`, `messages.rs` and `recent_batches.rs`.
+- Killed server: the test reads and types on through a second server on the same database that never wrote the document; it does not end a process.
+- Criteria whose Rust tests are there: RT-06.3, RT-06.4, RT-06.6, RT-06.7, RT-06.8. RT-06.3 names Playwright and RT-06.4 what a person sees too, which `live-editor` adds.
+- Part 4b's CI: `rust (windows-latest)` passed on `12905c44`, which has the code of `45b5f0ca`; nothing was to mend.
+- For `live-editor`:
+  - `reload_needed` with `app_version` means the page, not only the diagram, has to be loaded again.
   - A refused undo has no `user_id` from the server: the editor adds it.
-  - The first code of a diagram needs one version of the writer everywhere. This half compares nothing: an editor of another version would place its code in another text, be refused or end unequal. Part 5 decides by the `app_version` of `join`, for example `reload_needed`.
-  - The simulation never doubles a message of code within one connection, only after a lost one: each refusal has to be the answer to one try, so the server answers every message of code once.
-- For `live-editor`: the code view asks for the code again after `live.start` when the diagram has a text; `live.waiting` has `has_unsent_code` for the save status of RT-06.2, and `not_applied` has `is_code_kept` to tell refused code, which stays, from a refused undo.
-- Decisions: D23 to D25.
-- Files: in `crates/dbtablesketch-core/src/`: `dbml/edits/follow_blocks.rs`, `follow_blocks_tests.rs` and `written_blocks.rs` (new), the other files of `dbml/edits/`, `dbml/reread.rs`, `dbml/syntax_tree.rs`, `code_mode/code_reader.rs`, `code_mode/schema_change.rs`, the tests in `live/`; `examples/live_code_speed.rs`.
+  - The code view asks for the code again after `live.start` when the diagram has a text; `live.waiting` has `has_unsent_code` for the save status of RT-06.2, and `not_applied` has `is_code_kept` to tell refused code, which stays, from a refused undo.
+  - Two development builds of one version cannot be told apart by `app_version`.
+- Decisions: D26 to D29.
+- Files: `crates/dbtablesketch-server/src/features/live/`, its tests above, `examples/live_batch_speed.rs`, `crates/dbtablesketch-core/src/live/` (`live_document.rs`, `live_code.rs`, `typed_code.rs`), `examples/large_text/`, `.github/workflows/ci.yml`, `scripts/ci/server-tests-on-both-databases.ts`, `06-data-model.md`, `09-core-interface.md`.
 - Open questions: none.

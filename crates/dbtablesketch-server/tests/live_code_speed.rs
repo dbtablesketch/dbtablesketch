@@ -144,12 +144,15 @@ impl OpenDiagram {
     }
 }
 
-/// Prints the times and gives the median.
-fn median(step: &str, mut times: Vec<f64>) -> f64 {
+/// Prints the times and how many were over the limit, and gives the median.
+fn median(step: &str, limit: f64, mut times: Vec<f64>) -> f64 {
     times.sort_by(f64::total_cmp);
     let (median, slowest) = (times[times.len() / 2], times[times.len() - 1]);
     let count = times.len();
-    println!("{step:<44} {median:>8.3} ms, slowest {slowest:>8.3} ms of {count}");
+    let over_limit = times.iter().filter(|time| **time > limit).count();
+    println!(
+        "{step:<44} {median:>8.3} ms, slowest {slowest:>8.3} ms, {over_limit} of {count} over {limit} ms"
+    );
     median
 }
 
@@ -245,12 +248,12 @@ async fn rt_06_8_typed_code_on_a_large_text_slows_no_other_diagram_down() {
     let (typed_times, drawn_times, followed_times) =
         tokio::join!(typing, draw(&mut drawn), draw(&mut followed),);
 
-    let typed_median = median(
-        &format!("a table renamed in the text of {TABLE_COUNT}"),
-        typed_times,
-    );
-    let drawn_median = median("meanwhile, a diagram without a text", drawn_times);
-    let followed_median = median("meanwhile, a diagram with a text", followed_times);
+    let step = format!("a table renamed in the text of {TABLE_COUNT}");
+    let typed_median = median(&step, TYPED_LIMIT_MILLISECONDS, typed_times);
+    let step = "meanwhile, a diagram without a text";
+    let drawn_median = median(step, BATCH_LIMIT_MILLISECONDS, drawn_times);
+    let step = "meanwhile, a diagram with a text";
+    let followed_median = median(step, BATCH_LIMIT_MILLISECONDS, followed_times);
     if IS_OPTIMIZED {
         assert!(typed_median <= TYPED_LIMIT_MILLISECONDS);
         assert!(drawn_median <= BATCH_LIMIT_MILLISECONDS);
