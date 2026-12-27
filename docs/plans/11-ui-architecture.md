@@ -75,7 +75,7 @@ website's 404 page. So:
 
 | Route | Static mode | Server mode |
 | --- | --- | --- |
-| `/` | local diagram list (browser storage), New, Open file, drop a file (PG-08, PG-09) | dashboard: favorites, sort, diagram cards with thumbnails (DM-01, DM-10, DM-11; Phase 1b); in Phase 3 one place at a time, Personal, a team or Shared with me, with folders (`?team=`, `?folder=`, DM-02, DM-06) |
+| `/` | local diagram list (browser storage), New, Open file, drop a file (PG-08, PG-09); below the diagrams the sections Templates (TP-01) and Tools (IM-12.5), Phase 3 | dashboard: favorites, sort, diagram cards with thumbnails (DM-01, DM-10, DM-11; Phase 1b); the same sections Templates and Tools; in Phase 3 one place at a time, Personal, a team or Shared with me, with folders (`?team=`, `?folder=`, DM-02, DM-06) |
 | `/d/[id]` | editor | editor; `?discussion=<thread id>` opens that thread (DS-02.5, Phase 3) |
 | `/d/[id]/docs`, `/d/[id]/docs/[table]`, `/d/[id]/docs/[schema]/[table]` | the read-only docs view (DC-01 to DC-07, Phase 2): from the editor in the same tab and core session, showing unsaved changes; opened on its own it reads the diagram in browser storage and takes no tab lock; a column link ends in `#column-<name>` (DC-04, CO-16) | the same; opened on its own it reads the saved document; answers as the editor does, public or private; a public diagram's docs are `/s/<share id>/docs` (DC-06, D21); the embed form is `/embed/<share id>/docs` (SH-03) |
 | `/d/[id]/versions/[versionId]` | a tagged version, read-only, in a new tab, with Restore and Compare with current; reads browser storage and takes no tab lock (VH-03, Phase 2) | the same, from the server (VH-03) |
@@ -84,7 +84,7 @@ website's 404 page. So:
 | `/embed/d/[id]`, `/connect-embed` | none | the embed of a private diagram for people with access, and the small window that signs them in for it (SH-05, D24, Phase 3) |
 | `/invite` (the token after `#`) | none | an invitation to a team, a diagram or the instance: sign in or create an account, then join (TM-01.3, TM-06, SV-10.2, Phase 3) |
 | `/forgot-password`, `/reset-password`, `/confirm-email`, `/unsubscribe` (tokens after `#`) | none | password reset, confirming an address and turning a notification off from a mail (AC-05, AC-06, Phase 3) |
-| `/draw`, `/draw/d/[id]` | none: the whole app is the playground | the playground without signing in: the static build's diagram list and editor on browser storage, Save to account (PG-01 to PG-03, D22, Phase 2) |
+| `/draw`, `/draw/d/[id]` | none: the whole app is the playground | the playground without signing in: the static build's diagram list with Templates and Tools, and the editor, on browser storage, Save to account (PG-01 to PG-03, D22, Phase 2) |
 | `/#ddl=`, `#dbml=`, `#patch=`, `#gh=` (with `?driver=`) | opens a new local diagram from the link, not saved yet (PG-04, Phase 2) | signed in, a draft until saved; signed out, it opens on `/draw`; `/draw#...` opens in the playground |
 | `/#snapshot=` | opens a new local diagram from a snapshot link (PG-07, Phase 2) | none |
 | `/snapshot/[snapshotId]` | none | a playground snapshot: read-only view of a frozen copy with Open a copy, signed out (PG-07, PG-05, Phase 2) |
@@ -581,7 +581,7 @@ core, except the live position of a node during and right after a gesture
 | Import (IM-01) | Phase 1: paste or upload (or a file dropped on the editor) -> `import.parse` preview with stats, warnings and name conflicts -> keep both or override -> `import.apply`. Phase 2 (IM-14): multi-step dialog with the GitHub source and an import log |
 | Export (EX-01) | File > Export is a submenu: Export... (Mod+E) opens the dialog on the last format used, then every format (EX-11) grouped as SQL, Image, Code and Docs opens it with that format picked. The dialog runs scope first (all, selection, group) -> format -> options (SQL: comments, drop statements, a transaction where the dialect allows it; images: quality for WebP and JPG, scale, style, and a transparent background for PNG and SVG with the size checked against EX-07.3; AdonisJS version) -> download. The formats are a registry (`features/import-export/export-formats.ts`); the last one used is remembered |
 | Diagram settings | Phase 1: name, line notation (RL-10), defaults; the dialect changes from the status bar badge (DB-14, Phase 1 since 2026-12-02). Phase 1b (DM-05): description, default table color, default column type and comments collapsed in both modes, and autosave in server mode |
-| New diagram | name, dialect. Server mode (DM-07, the launchpad): start Empty, Import SQL (the editor opens with the Import dialog) or Open a file (`.dbts.json`), created on the server before the editor opens; an empty diagram shows the first-run card (CV-24). Templates in Phase 5 (TP-01) |
+| New diagram | name, dialect. Server mode (DM-07, the launchpad): start Empty, Import SQL (the editor opens with the Import dialog) or Open a file (`.dbts.json`), created on the server before the editor opens; an empty diagram shows the first-run card (CV-24). A template is not a choice here: it has a card on the start page (TP-01) |
 | Keyboard shortcuts, About | from the registry; version and channel, source link (SV-09) |
 
 Notifications use toasts (Sonner): saved, undo hints, import results,

@@ -108,6 +108,7 @@ Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-i
 - [x] IM-12.2 While text is entered, the page shows the import log's counts and its warnings and skipped statements with line numbers (IM-04.1), read in the browser by the core; text that cannot be read shows its error with line and column, and Create diagram stays disabled. (#975)
 - [x] IM-12.3 Create diagram makes a new diagram in the chosen or detected dialect with the import applied and laid out (CV-05.2) and opens it in the editor: a local diagram in browser storage in static mode (PG-08), a draft until saved in server mode, as a `#ddl=` link opens one (PG-04). (#975)
 - [x] IM-12.4 The diagram list in static mode and the dashboard in server mode have a Tools link to `/tools`, which lists SQL to diagram, DBML to diagram and the SQL formatter (TL-01) with a line on each; each tools page has its own page title and description. (#975)
+- [ ] IM-12.5 The start page of static mode, the dashboard and `/draw` have a section Tools with a card for each page of `/tools`, in its order, with the name and the line it has there; a card opens its page. No start page links to a design preview, in any build, and the previews' own addresses still open (Playwright on both builds).
 
 ## IM-13 Imported foreign keys link to existing tables
 

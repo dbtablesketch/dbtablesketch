@@ -59,14 +59,15 @@ test("DM-01.8 with 500 diagrams one list request, fewer than 60 cards in the pag
     expect(cardBox!.y).toBeLessThan(viewport.height + rowStride);
   }
 
-  // Name order puts "Diagram 500" last; scrolling to the end shows it.
+  // Name order puts "Diagram 500" last; scrolling to the list's end shows it.
   await page.getByRole("button", { name: /^Sort: / }).click();
   await page.getByRole("menuitemradio", { name: "Name" }).click();
   await expect(page.getByRole("button", { name: /^Sort: / })).toHaveText("Sort: Name");
   const lastCard = cardOf(page, diagramIds[499]!);
   await expect(async () => {
-    await page.evaluate(() =>
-      window.scrollTo(0, document.documentElement.scrollHeight + window.innerHeight),
+    // The templates and the tools come after the list, so its own end is scrolled to.
+    await cardGrid(page).evaluate((grid) =>
+      window.scrollBy(0, grid.getBoundingClientRect().bottom - window.innerHeight),
     );
     await expect(lastCard).toBeInViewport({ timeout: 1_000 });
   }).toPass({ timeout: 30_000 });

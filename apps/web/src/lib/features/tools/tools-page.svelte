@@ -4,6 +4,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { toolsMessages } from "#lib/i18n/tools-messages.ts";
 
+  import ToolCard from "./tool-card.svelte";
   import { toolPageNames, type ToolPageName } from "./tool-pages.ts";
   import ToolsPageFrame from "./tools-page-frame.svelte";
 
@@ -25,18 +26,7 @@
 >
   <ul class="mt-8 grid gap-4 sm:grid-cols-2" aria-label={toolsMessages.title}>
     {#each toolPageNames as name (name)}
-      <li
-        class="relative rounded-lg border bg-card p-4 shadow-xs hover:border-blueprint/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
-      >
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved by the caller -->
-        <a
-          href={hrefOf(name)}
-          class="font-medium after:absolute after:inset-0 focus-visible:outline-none"
-          >{toolsMessages.pages[name].title}</a
-        >
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
-        <p class="mt-1 text-sm text-muted-foreground">{toolsMessages.pages[name].line}</p>
-      </li>
+      <li><ToolCard pageName={name} href={hrefOf(name)} /></li>
     {/each}
   </ul>
 </ToolsPageFrame>

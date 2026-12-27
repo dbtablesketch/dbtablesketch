@@ -13,14 +13,20 @@ import { join, relative } from "node:path";
 export const designPreviewFolder = "src/lib/features/design-preview/";
 
 /**
- * Text that only the design preview and its sample diagram carry: the sample's id and name and
- * a comment from its schema. Its test checks that each one is still in their source.
+ * Text that only the design preview's sample diagrams carry: comments from their schemas. Its test
+ * checks that each one is still in their source. The samples' ids and names are no such text, since
+ * the start page's templates have the same ones (TP-01).
  */
 export const designPreviewMarkers = [
-  "online-shop",
-  "Online shop",
   "People who can sign in and order",
+  "Readers, authors and editors",
 ];
+
+/**
+ * An entry of the list of samples in a built file, whatever quotes the build writes: the database
+ * comes right after the name, where a template has its line.
+ */
+const sampleListEntry = /id:.online-shop.,name:.Online shop.,dialect:/;
 
 /** The app builds the check makes, by the build settings that differ from a default build. */
 export const flagBuilds: { name: string; settings: Record<string, string>; hasPreview: boolean }[] =
@@ -64,6 +70,9 @@ export function designPreviewTraces(buildFolder: string, clientManifestPath: str
       if (text.includes(marker)) {
         traces.push(`${builtPath}: has "${marker}"`);
       }
+    }
+    if (sampleListEntry.test(text)) {
+      traces.push(`${builtPath}: has the list of samples`);
     }
   }
   const clientManifest = JSON.parse(readFileSync(clientManifestPath, "utf8")) as Record<

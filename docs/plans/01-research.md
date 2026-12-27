@@ -27,8 +27,8 @@ MCP server, template gallery, SQL formatter, accounts. Code mode (DBML) is in
 - Closed-source products are researched from public information only.
   Matching features is fine; copying branding, UI assets, copy text or
   template content is not.
-- Templates: build the template gallery from open source projects'
-  published schemas and check each project's license.
+- Templates: the five on the start page are written by us (D28), so no other
+  project's schema or license comes with them.
 
 ## Where we stand out
 

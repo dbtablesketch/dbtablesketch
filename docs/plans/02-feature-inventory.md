@@ -557,17 +557,23 @@ Anthropic, local).
   VS Code
 - MC-06 Rate limits per IP and per token
 
-## 27. Template gallery
+## 27. Templates
 
-- TP-01 200+ templates from open source packages and real apps
-- TP-02 Tabs: Featured, Popular, New, All; 16 tags (Open-source, Laravel,
-  WordPress, CMS, Python, Django, Web frameworks, PHP, Sample apps, Rails,
-  SaaS starter-kits, Node.js, Lumen, Symfony, Adonis, PrestaShop)
-- TP-03 Card: thumbnail, name, one-line description, tags, a count
-- TP-04 Detail page: about text, what the schema covers, design notes,
-  related templates, Clone CTA
-- TP-05 Clone a template into your team and edit
-- TP-06 Search in the template gallery; usage counts on cards
+Five templates on the start page, not a gallery (D28, owner, 2026-12-27).
+
+- TP-01 Templates on the start page: Online shop (the full demo), Blog, Team
+  project tracker and Booking on PostgreSQL and School on MySQL, as cards
+  with a drawing, a name, a line, the database and the number of tables;
+  choosing one makes a new diagram of one's own
+- TP-02 Dropped (owner, 2026-12-27): tabs and tags; five templates need no
+  sorting
+- TP-03 Merged into TP-01 (owner, 2026-12-27): the card of a template
+- TP-04 Dropped (owner, 2026-12-27): a detail page; the template opens in the
+  editor, which shows more than a page about it
+- TP-05 Merged into TP-01 (owner, 2026-12-27): a template as a diagram of
+  one's own, on a server in Personal or a team
+- TP-06 Dropped (owner, 2026-12-27): search and usage counts; five templates
+  are seen at once
 
 ## 28. Tools
 
@@ -713,5 +719,6 @@ Website (`07-site.md`)
 - WS-06 Changelog page
 - WS-07 Download page
 - WS-08 REST API and MCP reference pages
-- WS-09 Template gallery pages
+- WS-09 Dropped (owner, 2026-12-27): template pages on the website; the
+  templates are on the app's start page (TP-01)
 - WS-10 Website tests: Playwright, axe, Lighthouse

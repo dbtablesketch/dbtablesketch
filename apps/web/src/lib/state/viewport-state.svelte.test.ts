@@ -48,6 +48,19 @@ describe("fit to view", () => {
     expect(move.y + (6000 / 2 + 24) * move.zoom).toBeCloseTo(400, 5);
   });
 
+  test("TP-01.2 a template's diagram opens whole below 45%, and fit to view still stops there", () => {
+    const { viewport, moves } = fittedView();
+    const wideBox = { x: 0, y: 0, w: 3680, h: 1000 };
+    viewport.openOn(wideBox);
+    expect(moves.at(-1)!.zoom).toBe(lowestFitZoom);
+
+    viewport.opensWhole = true;
+    viewport.openOn(wideBox);
+    expect(moves.at(-1)!.zoom).toBeCloseTo((1000 - 80) / 3680, 5);
+    viewport.fitTo(wideBox);
+    expect(moves.at(-1)!.zoom).toBe(lowestFitZoom);
+  });
+
   test("CV-17.1 a small diagram is not zoomed in past 100%", () => {
     const { viewport, moves } = fittedView();
     viewport.fitTo({ x: 0, y: 0, w: 200, h: 100 }, true);

@@ -31,7 +31,7 @@ storage, and server mode as a self-hosted Rust binary.
 | AI assistant (23) | user's own API key from the browser (verify provider CORS) | admin-configured provider |
 | AI links (24) | yes (URL-encoded links) | yes |
 | REST API (25), MCP (26) | no | yes |
-| Templates (27) | bundled with the build | bundled, plus team templates |
+| Templates (27) | five, part of the build (TP-01) | the same five; the diagram goes to Personal or a team |
 | SQL formatter (28) | yes | yes |
 | Accounts (29) | no | yes |
 
@@ -147,6 +147,8 @@ Goal: the same editor, self-hosted, with accounts and server storage.
 - Discussions: DS-01 to DS-10 (D27)
 - Auth: OpenID Connect sign-in (TM-08; SAML not in this milestone, D25),
   teams from a claim (TM-10), audit log (SV-12)
+- Start page: TP-01 five templates of common apps, and the tools as cards
+  (IM-12.5), in place of the design previews (owner, 2026-12-27, D28)
 - Email: SMTP settings (SV-11), invites (TM-09), notifications (AC-06) and
   password reset by email (AC-05; D6, D25; PostgreSQL as the app database moved to Phase 1b,
   SV-07)
@@ -240,8 +242,6 @@ feature before 1.0 exists.
 
 ## Phase 5: beyond the basics
 
-- Template gallery: TP-01 to TP-06 (our own templates from open source
-  schemas, license checked), WS-09 template pages
 - Advanced DBML: TablePartial, DiagramView, custom properties, module
   imports, data lineage, system architecture (`05-code-mode.md`)
 - Generate a migration from the diff between two versions (VH-09)
@@ -269,6 +269,12 @@ self-hosted app:
 - Watermarks on free exports (EX-07)
 - Table, diagram, user and playground caps (PG-02, PG-05): available as
   optional instance settings, off by default
+
+Dropped by the owner on 2026-12-27 (D28), since five templates are enough and
+more would waste storage:
+- The gallery of 200 and more templates with its tabs, tags, detail pages,
+  search and counts (TP-02, TP-04, TP-06) and its website pages (WS-09).
+  TP-03 and TP-05 are part of TP-01 in Phase 3
 
 Out of scope for now:
 - Connecting to live databases with stored credentials, running migrations,

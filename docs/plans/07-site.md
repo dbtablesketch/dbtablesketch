@@ -42,7 +42,6 @@ and work like SendMock's. The app stays Svelte.
 | `/download/` | Self-host install: Docker, binaries per OS, detected OS first | Phase 1b |
 | `/api/` | REST API reference generated from the OpenAPI spec | Phase 4 |
 | `/mcp/` | MCP tools reference | Phase 4 |
-| `/templates/` | Template gallery, each opens in `/app/` | Phase 5 |
 | `/next/...` | Same site built from `develop` (beta docs), with a "Beta" banner | with versioning |
 | `/vX.Y/...` | Older stable minor versions | with versioning |
 | `/llms.txt`, `/llms-full.txt` | Docs for AI agents | first public release |

@@ -2555,7 +2555,7 @@
       if (saved) {
         void flow.setViewport(saved);
       } else {
-        viewport.fitTo(index.bounds(), true);
+        viewport.openOn(index.bounds());
       }
       void requestViewport();
     });

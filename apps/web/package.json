@@ -14,6 +14,7 @@
     "build": "bunx --bun vite build",
     "build:server": "PUBLIC_APP_MODE=server bunx --bun vite build",
     "build:wasm": "bun ../../scripts/build-wasm.ts --out src/lib/core/wasm-modules",
+    "build:template-drawings": "bun src/lib/features/templates/write-template-drawings.ts && bunx --bun prettier --write src/lib/features/templates/template-drawings.json",
     "build:grammar": "bunx --bun lezer-generator --typeScript src/lib/features/code-mode/grammar/dbml.grammar -o src/lib/features/code-mode/grammar/dbml-parser.ts",
     "preview": "bunx --bun vite preview",
     "typecheck": "bunx --bun svelte-kit sync && bunx --bun svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",

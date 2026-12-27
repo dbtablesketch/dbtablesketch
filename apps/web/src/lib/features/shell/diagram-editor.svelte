@@ -90,7 +90,11 @@
     transferSearchParameter,
   } from "#lib/features/diagrams/file-transfer.ts";
   import FirstVisitDialog from "#lib/features/diagrams/first-visit-dialog.svelte";
-  import { rememberLastDiagram } from "#lib/features/diagrams/last-diagram.ts";
+  import {
+    isUnchangedTemplateDiagram,
+    rememberChangedDiagram,
+    rememberOpenedDiagram,
+  } from "#lib/features/diagrams/last-diagram.ts";
   import { loadAccountPlaces } from "#lib/features/diagrams/load-account-places.ts";
   import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
   import { newDiagramAddress } from "#lib/features/diagrams/new-diagram-link.ts";
@@ -325,6 +329,8 @@
   const selection = provideSelectionState(new SelectionState());
   // svelte-ignore state_referenced_locally
   const viewport = provideViewportState(new ViewportState(place.rememberedName(diagramId)));
+  // svelte-ignore state_referenced_locally
+  viewport.opensWhole = isUnchangedTemplateDiagram(diagramId, place);
   const codeJump = new CodeJump(
     codePaneState.sync,
     sessionJumpCanvas({ session, index, selection, viewport, layout }),
@@ -1399,7 +1405,7 @@
       .then(async (openedLink) => {
         const requested = takeRequestedVersionIds();
         if (controller.status === "ready") {
-          rememberLastDiagram(diagramId, place);
+          rememberOpenedDiagram(diagramId, place);
           await tabLock.start();
           if (tabLock.isEditingHere) {
             // A file just opened has nothing newer on disk, so this speaks for the list's copy.
@@ -1456,6 +1462,7 @@
       // Reading the revision makes every change run this again.
       void session.revision;
       controller.noteChange();
+      rememberChangedDiagram(diagramId, place);
     }
   });
 

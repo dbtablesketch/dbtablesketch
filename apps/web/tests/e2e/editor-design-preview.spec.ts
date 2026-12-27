@@ -6,9 +6,8 @@ import { basePath } from "../../playwright.config";
 // The editor's design preview on sample data: the layout, panels, menus and theme choice. The
 // acceptance tests for NV-01, NV-02, NV-05 and TH-01 come with the real editor in Phase 1.
 test.describe("editor design preview", () => {
-  test("a diagram on the list opens in the editor with its tables", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    await page.getByRole("link", { name: /Online shop/ }).click();
+  test("the online shop opens in the editor with its tables", async ({ page }) => {
+    await page.goto(`${basePath}/d/online-shop`);
     await expect(page.getByTestId("editor-title")).toHaveText("Online shop");
     await expect(page.locator("[data-table-node]")).toHaveCount(17);
     await expect(
@@ -1299,11 +1298,10 @@ test.describe("editor design preview", () => {
     await expect(usersColumns).toHaveCount(0);
   });
 
-  test("the MySQL blog sample opens from the start page in the same editor, on MySQL", async ({
+  test("the MySQL blog sample opens at its address in the same editor, on MySQL", async ({
     page,
   }) => {
-    await page.goto(`${basePath}/`);
-    await page.getByRole("link", { name: /Blog/ }).click();
+    await page.goto(`${basePath}/d/blog`);
     await expect(page.getByTestId("editor-title")).toHaveText("Blog");
     await expect(page.locator("[data-table-node]")).toHaveCount(14);
     await expect(page.getByRole("button", { name: /^Dialect: / })).toHaveText("MySQL");

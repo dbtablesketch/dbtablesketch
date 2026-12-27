@@ -1,0 +1,2144 @@
+{
+  "format": "dbtablesketch",
+  "format_version": 8,
+  "id": "019b5f05-0000-7000-8000-000000000001",
+  "name": "School",
+  "description": "Teachers and their courses, the classes of each term, and the students who take them, with their grades.",
+  "dialect": "mysql",
+  "settings": {
+    "default_table_color": "auto",
+    "default_column_type": {
+      "name": "int",
+      "params": [],
+      "array_dims": 0
+    },
+    "comments_collapsed": false,
+    "autosave_seconds": 20,
+    "relationship_style": "crows_foot",
+    "code_relationships": "separate"
+  },
+  "schema": {
+    "schemas": [],
+    "enums": [],
+    "tables": [
+      {
+        "id": "019b5f05-0000-7000-8000-000000000005",
+        "schema_id": null,
+        "name": "departments",
+        "alias": null,
+        "comment": "",
+        "color": "#0284c7",
+        "group_id": "019b5f05-0000-7000-8000-000000000002",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000006",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000007",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                80
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000008",
+            "name": "office",
+            "type": {
+              "name": "varchar",
+              "params": [
+                40
+              ],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-000000000007",
+            "019b5f05-0000-7000-8000-000000000008"
+          ],
+          "rows": [
+            [
+              "Science",
+              "Building A, room 12"
+            ],
+            [
+              "Languages",
+              "Building B, room 3"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000009",
+        "schema_id": null,
+        "name": "teachers",
+        "alias": null,
+        "comment": "",
+        "color": "#2563eb",
+        "group_id": "019b5f05-0000-7000-8000-000000000002",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000000a",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000000b",
+            "name": "department_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000000c",
+            "name": "first_name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                60
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000000d",
+            "name": "last_name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                60
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000000e",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [
+                255
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000000f",
+            "name": "hired_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000010",
+            "name": "is_active",
+            "type": {
+              "name": "boolean",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "boolean",
+              "value": true
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000011",
+            "name": "teachers_department_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-00000000000b",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-00000000000b",
+            "019b5f05-0000-7000-8000-00000000000c",
+            "019b5f05-0000-7000-8000-00000000000d",
+            "019b5f05-0000-7000-8000-00000000000e",
+            "019b5f05-0000-7000-8000-00000000000f"
+          ],
+          "rows": [
+            [
+              1,
+              "Helen",
+              "Marsh",
+              "helen@example.com",
+              "2019-08-01"
+            ],
+            [
+              2,
+              "Marco",
+              "Rossi",
+              "marco@example.com",
+              "2022-02-01"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000012",
+        "schema_id": null,
+        "name": "courses",
+        "alias": null,
+        "comment": "What is taught; a class is a course in one term",
+        "color": "#7c3aed",
+        "group_id": "019b5f05-0000-7000-8000-000000000002",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000013",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000014",
+            "name": "department_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000015",
+            "name": "code",
+            "type": {
+              "name": "varchar",
+              "params": [
+                12
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": "Such as BIO-1"
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000016",
+            "name": "title",
+            "type": {
+              "name": "varchar",
+              "params": [
+                120
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000017",
+            "name": "description",
+            "type": {
+              "name": "text",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000018",
+            "name": "credits",
+            "type": {
+              "name": "tinyint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": {
+              "kind": "number",
+              "value": 3
+            },
+            "checks": [
+              {
+                "id": "019b5f05-0000-7000-8000-000000000019",
+                "name": null,
+                "expression": "credits > 0"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000001a",
+            "name": "courses_department_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000014",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-000000000014",
+            "019b5f05-0000-7000-8000-000000000015",
+            "019b5f05-0000-7000-8000-000000000016",
+            "019b5f05-0000-7000-8000-000000000018"
+          ],
+          "rows": [
+            [
+              1,
+              "BIO-1",
+              "Introduction to biology",
+              4
+            ],
+            [
+              2,
+              "ITA-1",
+              "Italian for beginners",
+              3
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000001b",
+        "schema_id": null,
+        "name": "terms",
+        "alias": null,
+        "comment": "",
+        "color": "#ea580c",
+        "group_id": "019b5f05-0000-7000-8000-000000000003",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000001c",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000001d",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                40
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000001e",
+            "name": "starts_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000001f",
+            "name": "ends_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000020",
+            "name": "terms_end_after_start",
+            "expression": "ends_on > starts_on"
+          }
+        ],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-00000000001d",
+            "019b5f05-0000-7000-8000-00000000001e",
+            "019b5f05-0000-7000-8000-00000000001f"
+          ],
+          "rows": [
+            [
+              "Spring 2026",
+              "2026-02-02",
+              "2026-06-26"
+            ],
+            [
+              "Autumn 2026",
+              "2026-09-07",
+              "2026-12-18"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000021",
+        "schema_id": null,
+        "name": "classes",
+        "alias": null,
+        "comment": "A course in one term, with its teacher and room",
+        "color": "#d97706",
+        "group_id": "019b5f05-0000-7000-8000-000000000003",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000022",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000023",
+            "name": "course_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000024",
+            "name": "term_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000025",
+            "name": "teacher_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000026",
+            "name": "room",
+            "type": {
+              "name": "varchar",
+              "params": [
+                20
+              ],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000027",
+            "name": "weekday",
+            "type": {
+              "name": "enum",
+              "params": [],
+              "array_dims": 0,
+              "values": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday"
+              ]
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000028",
+            "name": "starts_at",
+            "type": {
+              "name": "time",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000029",
+            "name": "maximum_students",
+            "type": {
+              "name": "smallint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": {
+              "kind": "number",
+              "value": 25
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000002a",
+            "name": "classes_course_id_term_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000023",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000024",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000002b",
+            "name": "classes_term_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000024",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000002c",
+            "name": "classes_teacher_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000025",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-000000000023",
+            "019b5f05-0000-7000-8000-000000000024",
+            "019b5f05-0000-7000-8000-000000000025",
+            "019b5f05-0000-7000-8000-000000000026",
+            "019b5f05-0000-7000-8000-000000000027",
+            "019b5f05-0000-7000-8000-000000000028"
+          ],
+          "rows": [
+            [
+              1,
+              1,
+              1,
+              "A 104",
+              "monday",
+              "09:00:00"
+            ],
+            [
+              2,
+              1,
+              2,
+              "B 021",
+              "wednesday",
+              "14:00:00"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000002d",
+        "schema_id": null,
+        "name": "assessments",
+        "alias": null,
+        "comment": "Everything in a class that gets a grade",
+        "color": "#e11d48",
+        "group_id": "019b5f05-0000-7000-8000-000000000003",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000002e",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000002f",
+            "name": "class_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000030",
+            "name": "title",
+            "type": {
+              "name": "varchar",
+              "params": [
+                120
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000031",
+            "name": "kind",
+            "type": {
+              "name": "enum",
+              "params": [],
+              "array_dims": 0,
+              "values": [
+                "test",
+                "essay",
+                "project",
+                "exam"
+              ]
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "test"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000032",
+            "name": "maximum_points",
+            "type": {
+              "name": "decimal",
+              "params": [
+                5,
+                2
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "number",
+              "value": 100
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000033",
+            "name": "due_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000034",
+            "name": "assessments_class_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-00000000002f",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-00000000002f",
+            "019b5f05-0000-7000-8000-000000000030",
+            "019b5f05-0000-7000-8000-000000000031",
+            "019b5f05-0000-7000-8000-000000000032",
+            "019b5f05-0000-7000-8000-000000000033"
+          ],
+          "rows": [
+            [
+              1,
+              "Cells",
+              "test",
+              50,
+              "2026-03-16"
+            ],
+            [
+              1,
+              "Final exam",
+              "exam",
+              100,
+              "2026-06-15"
+            ],
+            [
+              2,
+              "My family",
+              "essay",
+              20,
+              "2026-04-08"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000035",
+        "schema_id": null,
+        "name": "enrolments",
+        "alias": null,
+        "comment": "Which student is in which class",
+        "color": "#0d9488",
+        "group_id": "019b5f05-0000-7000-8000-000000000004",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000036",
+            "name": "student_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000037",
+            "name": "class_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000038",
+            "name": "status",
+            "type": {
+              "name": "enum",
+              "params": [],
+              "array_dims": 0,
+              "values": [
+                "active",
+                "completed",
+                "withdrawn"
+              ]
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "active"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000039",
+            "name": "enrolled_at",
+            "type": {
+              "name": "datetime",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "expression",
+              "value": "CURRENT_TIMESTAMP"
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000003a",
+            "name": "enrolments_primary",
+            "kind": "primary",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000036",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000037",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000003b",
+            "name": "enrolments_class_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000037",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-000000000036",
+            "019b5f05-0000-7000-8000-000000000037",
+            "019b5f05-0000-7000-8000-000000000038"
+          ],
+          "rows": [
+            [
+              1,
+              1,
+              "active"
+            ],
+            [
+              1,
+              2,
+              "active"
+            ],
+            [
+              2,
+              1,
+              "active"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000003c",
+        "schema_id": null,
+        "name": "grades",
+        "alias": null,
+        "comment": "The points of a student in one assessment",
+        "color": "#16a34a",
+        "group_id": "019b5f05-0000-7000-8000-000000000004",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000003d",
+            "name": "assessment_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000003e",
+            "name": "student_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000003f",
+            "name": "points",
+            "type": {
+              "name": "decimal",
+              "params": [
+                5,
+                2
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [
+              {
+                "id": "019b5f05-0000-7000-8000-000000000040",
+                "name": null,
+                "expression": "points >= 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000041",
+            "name": "feedback",
+            "type": {
+              "name": "text",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000042",
+            "name": "graded_at",
+            "type": {
+              "name": "datetime",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "expression",
+              "value": "CURRENT_TIMESTAMP"
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000043",
+            "name": "grades_primary",
+            "kind": "primary",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-00000000003d",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f05-0000-7000-8000-00000000003e",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000044",
+            "name": "grades_student_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-00000000003e",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-00000000003d",
+            "019b5f05-0000-7000-8000-00000000003e",
+            "019b5f05-0000-7000-8000-00000000003f",
+            "019b5f05-0000-7000-8000-000000000041"
+          ],
+          "rows": [
+            [
+              1,
+              1,
+              43.5,
+              "Very clear drawings."
+            ],
+            [
+              1,
+              2,
+              38,
+              null
+            ],
+            [
+              3,
+              1,
+              17,
+              null
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000045",
+        "schema_id": null,
+        "name": "students",
+        "alias": null,
+        "comment": "",
+        "color": "#0891b2",
+        "group_id": "019b5f05-0000-7000-8000-000000000004",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000046",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000047",
+            "name": "student_number",
+            "type": {
+              "name": "varchar",
+              "params": [
+                12
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": "The number on the student card"
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000048",
+            "name": "first_name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                60
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000049",
+            "name": "last_name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                60
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000004a",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [
+                255
+              ],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000004b",
+            "name": "born_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-00000000004c",
+            "name": "enrolled_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000004d",
+            "name": "students_last_name_first_name_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000049",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000048",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-000000000047",
+            "019b5f05-0000-7000-8000-000000000048",
+            "019b5f05-0000-7000-8000-000000000049",
+            "019b5f05-0000-7000-8000-00000000004a",
+            "019b5f05-0000-7000-8000-00000000004b",
+            "019b5f05-0000-7000-8000-00000000004c"
+          ],
+          "rows": [
+            [
+              "S-1001",
+              "Lea",
+              "Fischer",
+              "lea@example.com",
+              "2010-04-12",
+              "2025-09-01"
+            ],
+            [
+              "S-1002",
+              "Omar",
+              "Haddad",
+              null,
+              "2009-11-30",
+              "2025-09-01"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000004e",
+        "schema_id": null,
+        "name": "guardians",
+        "alias": null,
+        "comment": "Whom the school calls",
+        "color": "#475569",
+        "group_id": "019b5f05-0000-7000-8000-000000000004",
+        "columns": [
+          {
+            "id": "019b5f05-0000-7000-8000-00000000004f",
+            "name": "id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000050",
+            "name": "student_id",
+            "type": {
+              "name": "int",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": true,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000051",
+            "name": "full_name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                120
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000052",
+            "name": "relation",
+            "type": {
+              "name": "enum",
+              "params": [],
+              "array_dims": 0,
+              "values": [
+                "parent",
+                "grandparent",
+                "other"
+              ]
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "parent"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000053",
+            "name": "phone",
+            "type": {
+              "name": "varchar",
+              "params": [
+                30
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f05-0000-7000-8000-000000000054",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [
+                255
+              ],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f05-0000-7000-8000-000000000055",
+            "name": "guardians_student_id_index",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f05-0000-7000-8000-000000000050",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f05-0000-7000-8000-000000000050",
+            "019b5f05-0000-7000-8000-000000000051",
+            "019b5f05-0000-7000-8000-000000000052",
+            "019b5f05-0000-7000-8000-000000000053"
+          ],
+          "rows": [
+            [
+              1,
+              "Anna Fischer",
+              "parent",
+              "+49 30 5550110"
+            ],
+            [
+              2,
+              "Samira Haddad",
+              "parent",
+              "+49 30 5550111"
+            ]
+          ]
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "019b5f05-0000-7000-8000-000000000056",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-000000000009",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-00000000000b"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000005",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000006"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000057",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-000000000012",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000014"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000005",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000006"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000058",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-000000000021",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000023"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000012",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000013"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000059",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-000000000021",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000024"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-00000000001b",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-00000000001c"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000005a",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-000000000021",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000025"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000009",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-00000000000a"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000005b",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-00000000002d",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-00000000002f"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000021",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000022"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000005c",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-000000000035",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000036"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000045",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000046"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000005d",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-000000000035",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000037"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000021",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000022"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000005e",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-00000000003c",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-00000000003d"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-00000000002d",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-00000000002e"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-00000000005f",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-00000000003c",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-00000000003e"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000045",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000046"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000060",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f05-0000-7000-8000-00000000004e",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000050"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f05-0000-7000-8000-000000000045",
+          "column_ids": [
+            "019b5f05-0000-7000-8000-000000000046"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    ],
+    "groups": [
+      {
+        "id": "019b5f05-0000-7000-8000-000000000002",
+        "name": "Teaching",
+        "color": "#2563eb",
+        "comment": "Who teaches, and what"
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000003",
+        "name": "Classes",
+        "color": "#d97706",
+        "comment": "A course in one term"
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000004",
+        "name": "Students",
+        "color": "#0d9488",
+        "comment": "Who takes a class, and how it went"
+      }
+    ],
+    "notes": [
+      {
+        "id": "019b5f05-0000-7000-8000-000000000061",
+        "name": null,
+        "content": "The primary key of enrolments has two columns, student_id and class_id, so a student can be in a class only once.",
+        "color": "green",
+        "font_size": "m",
+        "group_id": "019b5f05-0000-7000-8000-000000000004"
+      },
+      {
+        "id": "019b5f05-0000-7000-8000-000000000062",
+        "name": null,
+        "content": "A course is taught again and again. Each time is a class, with its own term, teacher and room.",
+        "color": "yellow",
+        "font_size": "m",
+        "group_id": "019b5f05-0000-7000-8000-000000000002"
+      }
+    ]
+  },
+  "layout": {
+    "tables": {
+      "019b5f05-0000-7000-8000-000000000005": {
+        "x": 0,
+        "y": 0,
+        "width": 230,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-000000000009": {
+        "x": 360,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-000000000012": {
+        "x": 360,
+        "y": 270,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-00000000001b": {
+        "x": 760,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-000000000021": {
+        "x": 760,
+        "y": 190,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-00000000002d": {
+        "x": 760,
+        "y": 484,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-000000000035": {
+        "x": 1160,
+        "y": 200,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-00000000003c": {
+        "x": 1160,
+        "y": 440,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-000000000045": {
+        "x": 1540,
+        "y": 60,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f05-0000-7000-8000-00000000004e": {
+        "x": 1540,
+        "y": 340,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      }
+    },
+    "groups": {
+      "019b5f05-0000-7000-8000-000000000002": {
+        "x": -20,
+        "y": -50,
+        "width": 640,
+        "height": 530,
+        "collapsed": false
+      },
+      "019b5f05-0000-7000-8000-000000000003": {
+        "x": 740,
+        "y": -50,
+        "width": 280,
+        "height": 744,
+        "collapsed": false
+      },
+      "019b5f05-0000-7000-8000-000000000004": {
+        "x": 1140,
+        "y": -50,
+        "width": 660,
+        "height": 674,
+        "collapsed": false
+      }
+    },
+    "notes": {
+      "019b5f05-0000-7000-8000-000000000061": {
+        "x": 1160,
+        "y": 0,
+        "width": 240,
+        "height": 170
+      },
+      "019b5f05-0000-7000-8000-000000000062": {
+        "x": 0,
+        "y": 270,
+        "width": 230,
+        "height": 150
+      }
+    },
+    "relationships": {
+      "019b5f05-0000-7000-8000-000000000059": {
+        "route": {
+          "from_side": "right",
+          "to_side": "right",
+          "vertical_xs": [
+            1028
+          ],
+          "horizontal_ys": []
+        }
+      },
+      "019b5f05-0000-7000-8000-00000000005a": {
+        "bend": {
+          "dx": 30,
+          "dy": 0
+        }
+      },
+      "019b5f05-0000-7000-8000-00000000005b": {
+        "route": {
+          "from_side": "left",
+          "to_side": "left",
+          "vertical_xs": [
+            732
+          ],
+          "horizontal_ys": []
+        }
+      },
+      "019b5f05-0000-7000-8000-000000000060": {
+        "route": {
+          "from_side": "left",
+          "to_side": "left",
+          "vertical_xs": [
+            1512
+          ],
+          "horizontal_ys": []
+        }
+      }
+    }
+  },
+  "dbml_text": null,
+  "meta": {
+    "created_at": "2026-12-27T00:00:00Z",
+    "updated_at": "2026-12-27T00:00:00Z",
+    "app_version": "0.1.0"
+  }
+}

@@ -1,8 +1,8 @@
 <script lang="ts">
   // The start page around a list of diagrams (11-ui-architecture.md, Routes): the bar, the heading
-  // with New diagram, Open file (PG-09.1) and Tools, the list, and in a build with the design
-  // preview (vite.config.ts) its note and the sample diagram. The browser's list
-  // (browser-diagram-list.svelte) and the server's dashboard (dashboard-start-page.svelte) fill it.
+  // with New diagram, Open file (PG-09.1) and Tools, the list, the templates (TP-01) and the tools
+  // (IM-12.5). The browser's list (browser-diagram-list.svelte) and the server's dashboard
+  // (dashboard-start-page.svelte) fill it.
   import FileUpIcon from "@lucide/svelte/icons/file-up";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import type { Snippet } from "svelte";
@@ -18,13 +18,15 @@
   import { loadLinkProblemDialog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import SourceCodeFooter from "#lib/features/source-code/source-code-footer.svelte";
   import { sourceLink } from "#lib/features/source-code/source-link.svelte.ts";
+  import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
+  import TemplateSection from "#lib/features/templates/template-section.svelte";
+  import ToolCard from "#lib/features/tools/tool-card.svelte";
+  import { toolPageNames } from "#lib/features/tools/tool-pages.ts";
   import { messages } from "#lib/i18n/en.ts";
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
   import { useAppStorage } from "#lib/storage/storage-context.ts";
 
   import FileDropTarget from "./file-drop-target.svelte";
-  import SampleDiagramCard from "./sample-diagram-card.svelte";
-  import { sampleDiagrams } from "./sample-diagrams.ts";
   import type { StartPageArrival } from "./start-page-arrival.svelte.ts";
 
   type Props = {
@@ -35,6 +37,8 @@
     /** Open file's choice; null when its window was cancelled. */
     onFileChosen: (file: OpenedFile | null) => void;
     onFileDropped: (file: OpenedFile | null, options: { isShiftHeld: boolean }) => void;
+    /** Makes a template's diagram and opens it (TP-01.2), or asks where first (TP-01.7). */
+    onTemplateChosen: (template: DiagramTemplate) => Promise<void>;
     /** Another dialog is asking first, so a link's problem waits. */
     isLinkProblemHeld?: boolean;
     /** The bar's button before the theme toggle. */
@@ -51,6 +55,7 @@
     onNewDiagram,
     onFileChosen,
     onFileDropped,
+    onTemplateChosen,
     isLinkProblemHeld = false,
     barButton,
     note,
@@ -115,14 +120,6 @@
           {arrival.linkStatus}
         </p>
       {/if}
-      {#if sampleDiagrams.length > 0}
-        <p
-          class="mb-6 inline-flex items-center gap-2 rounded-md border border-dashed border-blueprint/50 bg-card px-2.5 py-1 font-mono text-xs text-blueprint"
-          data-testid="editor-coming-soon"
-        >
-          {messages.designPreviewNote}
-        </p>
-      {/if}
 
       <div class="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -151,22 +148,16 @@
         {@render children()}
       </section>
 
-      {#if sampleDiagrams.length > 0}
-        <section class="mt-12" aria-labelledby="design-previews-heading">
-          <h2 id="design-previews-heading" class="text-lg font-semibold tracking-tight">
-            {messages.designPreviews}
-          </h2>
-          <p class="mt-1 text-sm text-muted-foreground">{messages.designPreviewsHint}</p>
-          <ul
-            class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            aria-label={messages.designPreviews}
-          >
-            {#each sampleDiagrams as diagram (diagram.id)}
-              <li><SampleDiagramCard {diagram} /></li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
+      <TemplateSection onChoose={onTemplateChosen} />
+
+      <section class="mt-10" aria-labelledby="tools-heading">
+        <h2 id="tools-heading" class="text-lg font-semibold tracking-tight">{messages.tools}</h2>
+        <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label={messages.tools}>
+          {#each toolPageNames as pageName (pageName)}
+            <li><ToolCard {pageName} href={resolve(`/tools/${pageName}`)} /></li>
+          {/each}
+        </ul>
+      </section>
     </div>
   </main>
 
