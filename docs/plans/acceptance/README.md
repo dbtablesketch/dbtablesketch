@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 278 features, 878 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 278 features, 882 / 1092 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing and discussions of Phase 3; later phases get theirs before they start.
 
@@ -332,7 +332,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [RT-02](05-sharing-teams.md#rt-02-who-is-here-cursors-and-selections) | Who is here, cursors and selections | Phase 3 | 9 | Not started |
 | [RT-03](05-sharing-teams.md#rt-03-discussions-live) | Discussions live | Phase 3 | 8 | Not started |
 | [RT-04](05-sharing-teams.md#rt-04-the-live-connection) | The live connection | Phase 3 | 10 | Not started |
-| [RT-05](05-sharing-teams.md#rt-05-undo-of-ones-own-steps) | Undo of one's own steps | Phase 3 | 7 | Not started |
+| [RT-05](05-sharing-teams.md#rt-05-undo-of-ones-own-steps) | Undo of one's own steps | Phase 3 | 7 | In progress |
 | [RT-06](05-sharing-teams.md#rt-06-code-mode-with-several-people) | Code mode with several people | Phase 3 | 8 | Not started |
 | [RT-07](05-sharing-teams.md#rt-07-saving-and-versions-while-live) | Saving and versions while live | Phase 3 | 8 | Not started |
 | [DS-01](05-sharing-teams.md#ds-01-threads) | Threads | Phase 3 | 7 | Not started |

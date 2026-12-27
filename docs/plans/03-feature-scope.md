@@ -207,6 +207,7 @@ task, and ticked once the task named here has added the rest:
 | TM-01.6, SV-12.1 | a suspended account; the writes of row C2 | `user-management` |
 | AC-05.5 | the notice of AC-06.7 | `email-notifications` |
 | RT-05.1, RT-05.5 | another person's changes in the editor | `live-editor` |
+| RT-05.6 | a connection that can be lost | `live-editor` |
 | DM-06.5 | discussions that move along (DS-06.7) | `discussions-panel` |
 | DS-07.4 | the badges | `discussion-badges` |
 | DS-03.6, DS-07.1 | mentions | `discussions-live-and-mails` |
