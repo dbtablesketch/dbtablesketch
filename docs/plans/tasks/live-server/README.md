@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/live-server` | 2026-12-27 |
 | Branch | `feat/live-server` from `origin/develop` at `ba4e2ff8`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#1053] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 7 marks it ready) | 2026-12-27 |
+| Pull request | #1154 (draft; part 7 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #1053 (RT-04), with #173 (RT-01) and #1056 (RT-07); part sub-issues #1147 to #1153 (label `part`) | 2026-12-27 |
 | Criteria | RT-01.1, RT-01.7, RT-04.1, RT-04.7, RT-04.9, RT-04.10, RT-07.3, RT-07.4. RT-01.9 is only measured here; `live-editor` closes it (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
