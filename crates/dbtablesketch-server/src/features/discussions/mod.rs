@@ -6,6 +6,7 @@ pub mod anchor;
 pub mod dto;
 pub mod handlers;
 pub mod message_text;
+pub mod page;
 pub mod repository;
 pub mod routes;
 pub mod service;

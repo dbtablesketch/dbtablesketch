@@ -17,3 +17,9 @@ threads-required = "num-test-threads"
 [[profile.default.overrides]]
 filter = "package(dbtablesketch-core) & test(=sql_format::tests::the_time_grows_with_the_text_and_not_with_its_square)"
 threads-required = "num-test-threads"
+
+# Judges no time and only prints it (DS-03.7), so a run shows what it printed.
+[[profile.default.overrides]]
+filter = "package(dbtablesketch-server) & test(=ds_03_7_the_summary_of_500_threads_with_20_messages_each)"
+threads-required = "num-test-threads"
+success-output = "immediate"

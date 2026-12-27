@@ -3,7 +3,10 @@
 use axum::Router;
 use axum::http::Method;
 
-use super::handlers::{add_message, start_thread};
+use super::handlers::{
+    add_message, list_threads, mark_all_read, mark_thread_read, read_summary, read_thread,
+    start_thread,
+};
 use crate::features::access::route_rules::{DiagramRouter, ROUTE_RULES};
 use crate::state::AppState;
 
@@ -11,7 +14,8 @@ use crate::state::AppState;
 /// escapes, 12 bytes each, and the ids.
 pub const MAX_MESSAGE_BODY_BYTES: usize = 128 * 1024;
 
-/// Starting a thread and answering in it, below a diagram (DS-01).
+/// The discussions of a diagram, below it (DS-01, DS-02.6, DS-03). `summary` and `read` go before
+/// `{thread_id}`, and neither is a UUID, so no thread is ever behind them.
 pub fn discussion_routes() -> Router<AppState> {
     DiagramRouter::from_rules(ROUTE_RULES)
         .route_with_body_limit(
@@ -25,6 +29,15 @@ pub fn discussion_routes() -> Router<AppState> {
             "/discussions/{thread_id}/messages",
             MAX_MESSAGE_BODY_BYTES,
             add_message,
+        )
+        .route(Method::GET, "/discussions", list_threads)
+        .route(Method::GET, "/discussions/summary", read_summary)
+        .route(Method::PUT, "/discussions/read", mark_all_read)
+        .route(Method::GET, "/discussions/{thread_id}", read_thread)
+        .route(
+            Method::PUT,
+            "/discussions/{thread_id}/read",
+            mark_thread_read,
         )
         .into_router()
 }

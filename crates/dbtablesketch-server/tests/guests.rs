@@ -10,9 +10,7 @@ use axum::http::header::{CONTENT_TYPE, COOKIE};
 use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::access::grants::repository::NOT_A_GUEST_MESSAGE;
 use dbtablesketch_server::features::access::level::AccessLevel;
-use dbtablesketch_server::features::access::route_rules::{
-    DIAGRAM_PATH, ROUTE_RULES, RightsRow, RouteRule,
-};
+use dbtablesketch_server::features::access::route_rules::{DIAGRAM_PATH, ROUTE_RULES, RouteRule};
 use dbtablesketch_server::features::teams::route_rules::{TEAM_PATH, TEAM_ROUTE_RULES};
 use serde_json::{Value, json};
 
@@ -262,7 +260,7 @@ async fn tm_06_3_no_answer_below_the_diagram_tells_a_guest_whose_it_is() {
     for rule in reading_rules.into_iter().chain(other_rules) {
         let case = format!("{} {DIAGRAM_PATH}{}", rule.method, rule.path);
         let path = team.filled_path(DIAGRAM_PATH, rule.path, LIBRARY_ID, "");
-        let answer = if rule.row == RightsRow::Discuss {
+        let answer = if rule.path.starts_with("/discussions") {
             team.guest_discusses(rule, &path).await
         } else {
             team.guest_sends(rule.method.clone(), &path).await

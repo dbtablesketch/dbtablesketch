@@ -67,7 +67,8 @@ use dbtablesketch_server::features::diagrams::repository::{
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::discussions::repository::{
-    DiscussionRepository, NewMessage, NewThread, StoredMessage, StoredThread,
+    AnchorNumbers, DiscussionRepository, ListedThread, NewMessage, NewThread, PagePlace, Reader,
+    ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
 };
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
@@ -1142,6 +1143,59 @@ impl DiscussionRepository for NoDiscussionRepository {
         _thread_id: &str,
         _new_message: NewMessage,
     ) -> Result<StoredMessage, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn find_reading_position(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+    ) -> Result<ReadingPosition, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn list_threads(
+        &self,
+        _diagram_id: &str,
+        _reader: Reader<'_>,
+        _status: ThreadStatus,
+        _place: PagePlace,
+    ) -> Result<Vec<ListedThread>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn find_thread(
+        &self,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _place: PagePlace,
+    ) -> Result<Option<StoredThread>, AppError> {
+        Ok(None)
+    }
+
+    async fn count_threads(
+        &self,
+        _diagram_id: &str,
+        _reader: Reader<'_>,
+    ) -> Result<Vec<AnchorNumbers>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn mark_thread_read(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _message_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn mark_all_read(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+    ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
 }

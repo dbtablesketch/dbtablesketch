@@ -1,6 +1,7 @@
 //! The port the discussions are stored behind.
 
 use async_trait::async_trait;
+use serde::Serialize;
 use time::OffsetDateTime;
 
 use super::anchor::Anchor;
@@ -79,10 +80,93 @@ pub struct StoredThread {
     pub messages: Vec<StoredMessage>,
 }
 
+/// Whether a thread is open, as the API writes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThreadStatus {
+    /// Nobody has resolved it, or it was opened again.
+    Open,
+    /// Somebody resolved it.
+    Resolved,
+}
+
+impl ThreadStatus {
+    /// The status this text names, `None` for any other text.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "open" => Some(Self::Open),
+            "resolved" => Some(Self::Resolved),
+            _ => None,
+        }
+    }
+}
+
+/// How far a person has read the discussions of a diagram.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadingPosition {
+    /// The diagram's `discussion_count`.
+    pub discussion_count: i64,
+    /// Every message stored at a count up to this one counts as read.
+    pub read_before: i64,
+}
+
+/// Whose marks decide what is unread.
+#[derive(Clone, Copy, Debug)]
+pub struct Reader<'a> {
+    /// The person.
+    pub user_id: &'a str,
+    /// Their [`ReadingPosition::read_before`] in the diagram.
+    pub read_before: i64,
+}
+
+/// Which entries of a list to read: the newest ones before a place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PagePlace {
+    /// Only entries whose place is below this one.
+    pub before: i64,
+    /// The most to read.
+    pub most: i64,
+}
+
+/// A thread as the list shows it. Not `Debug`, as it holds the beginning of a text.
+#[derive(Clone)]
+pub struct ListedThread {
+    /// The thread's id.
+    pub id: String,
+    /// What it is about.
+    pub anchor: Anchor,
+    /// The beginning of its first message, `None` when that one is deleted.
+    pub first_message_beginning: Option<String>,
+    /// How many messages came after the first.
+    pub answer_count: i64,
+    /// Who wrote its newest message, `None` when the account is deleted.
+    pub newest_author: Option<Participant>,
+    /// When its newest message was sent.
+    pub newest_created_at: OffsetDateTime,
+    /// Whether the reader has not seen a message of somebody else in it.
+    pub is_unread: bool,
+    /// The count its newest message was stored at, which is its place in the list.
+    pub newest_stored_at_count: i64,
+}
+
+/// How many threads one anchor has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnchorNumbers {
+    /// The anchor.
+    pub anchor: Anchor,
+    /// Its open threads.
+    pub open_count: i64,
+    /// Those of them the reader has not read to the end.
+    pub unread_open_count: i64,
+    /// Its unread threads, open or resolved.
+    pub unread_count: i64,
+}
+
 /// Where the discussions are stored. Each write judges the person's level in its own transaction,
 /// refused as [`LevelCheck::judge`] does, and has the diagram's row locked from there on, so two writes
-/// on one diagram come one after the other. It raises the diagram's `discussion_count` by one and
-/// changes nothing else of the diagram.
+/// on one diagram come one after the other. A write of a thread or a message raises the diagram's
+/// `discussion_count` by one; what a person has read is theirs alone and raises nothing. Neither
+/// changes anything else of the diagram. The reads judge no level: whoever calls them has asked.
 #[async_trait]
 pub trait DiscussionRepository: Send + Sync {
     /// Stores the thread and its first message by the person of `level_check`, and answers it. When it
@@ -106,4 +190,56 @@ pub trait DiscussionRepository: Send + Sync {
         thread_id: &str,
         new_message: NewMessage,
     ) -> Result<StoredMessage, AppError>;
+
+    /// How far the person of `level_check` has read in the diagram. The first time they ask, everything
+    /// there counts as read from then on, which is stored (DS-03.6).
+    async fn find_reading_position(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<ReadingPosition, AppError>;
+
+    /// The diagram's threads with this status by their newest message, the newest first. A thread's
+    /// place is its `newest_stored_at_count`.
+    async fn list_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+        status: ThreadStatus,
+        place: PagePlace,
+    ) -> Result<Vec<ListedThread>, AppError>;
+
+    /// The thread with the newest messages before the place, which is a message's number, the newest
+    /// first. `None` when the diagram has no such thread.
+    async fn find_thread(
+        &self,
+        diagram_id: &str,
+        thread_id: &str,
+        place: PagePlace,
+    ) -> Result<Option<StoredThread>, AppError>;
+
+    /// The numbers of every anchor of the diagram that has a thread.
+    async fn count_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+    ) -> Result<Vec<AnchorNumbers>, AppError>;
+
+    /// Marks the thread as read up to this message for the person of `level_check`. A mark that is
+    /// further already stays. `NotFound` when the diagram has no such thread or the thread no such
+    /// message.
+    async fn mark_thread_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError>;
+
+    /// Marks everything in the diagram as read for the person of `level_check`.
+    async fn mark_all_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<(), AppError>;
 }

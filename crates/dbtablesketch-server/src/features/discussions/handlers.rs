@@ -2,13 +2,18 @@
 //! `unauthenticated`).
 
 use axum::Json;
-use axum::extract::rejection::JsonRejection;
-use axum::extract::{Path, State};
+use axum::extract::rejection::{JsonRejection, QueryRejection};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 
-use super::dto::{AddMessageRequest, MessageBody, StartThreadRequest, ThreadBody};
+use super::dto::{
+    AddMessageRequest, DiscussionSummaryBody, MarkReadRequest, MessageBody, StartThreadRequest,
+    ThreadBody, ThreadListBody, ThreadPageBody,
+};
+use super::page::{ThreadListQuery, ThreadQuery};
 use super::service::{DiscussionService, MessageInput, ThreadInput};
 use crate::error::AppError;
+use crate::features::audit::filter::QUERY_INVALID;
 use crate::features::auth::current_user::CurrentUser;
 
 /// `POST /api/diagrams/{diagram_id}/discussions` (DS-01.1): 201 with the thread and its first message,
@@ -63,6 +68,94 @@ pub async fn add_message(
         StatusCode::CREATED,
         Json(MessageBody::from_stored(message)?),
     ))
+}
+
+/// `GET /api/diagrams/{diagram_id}/discussions?status=open|resolved&cursor=` (DS-02.6): 200 with 50
+/// threads, the one with the newest message first; open ones without a status. 404 `not_found`, 422
+/// `invalid_fields`.
+///
+/// A thread that gets a message between two pages goes to the front. No later page has it: when it was
+/// on an earlier one it is not there twice, and when it was not, it is on the first page now. The
+/// `discussion_count` of the later page is then higher than that of the first, which tells the reader to
+/// read the first page again and to put the threads together by their ids.
+pub async fn list_threads(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+    query: Result<Query<ThreadListQuery>, QueryRejection>,
+) -> Result<Json<ThreadListBody>, AppError> {
+    let Query(query) = query.map_err(query_rejection_error)?;
+    let page = discussion_service
+        .list_threads(&current_user.user, &diagram_id, &query)
+        .await?;
+    Ok(Json(ThreadListBody::from_page(page)?))
+}
+
+/// `GET /api/diagrams/{diagram_id}/discussions/{thread_id}?cursor=` (DS-02.6): 200 with the thread and
+/// its newest 100 messages, or the 100 before the cursor, in their order. 404 `not_found`, 422
+/// `invalid_fields`. A message sent between two pages is on neither, since the later page is older.
+pub async fn read_thread(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path((diagram_id, thread_id)): Path<(String, String)>,
+    query: Result<Query<ThreadQuery>, QueryRejection>,
+) -> Result<Json<ThreadPageBody>, AppError> {
+    let Query(query) = query.map_err(query_rejection_error)?;
+    let page = discussion_service
+        .read_thread(&current_user.user, &diagram_id, &thread_id, &query)
+        .await?;
+    Ok(Json(ThreadPageBody::from_page(page)?))
+}
+
+/// `GET /api/diagrams/{diagram_id}/discussions/summary` (DS-03.7): 200 with the open and unread numbers
+/// of each anchor with an open thread; 404 `not_found`.
+pub async fn read_summary(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+) -> Result<Json<DiscussionSummaryBody>, AppError> {
+    let summary = discussion_service
+        .summarize(&current_user.user, &diagram_id)
+        .await?;
+    Ok(Json(DiscussionSummaryBody::from(summary)))
+}
+
+/// `PUT /api/diagrams/{diagram_id}/discussions/{thread_id}/read` (DS-03.5): 204, also when the person
+/// has read further already; 400 `invalid_json`, 404 `not_found` for the diagram, the thread and the
+/// message, 422 `invalid_fields`.
+pub async fn mark_thread_read(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path((diagram_id, thread_id)): Path<(String, String)>,
+    request: Result<Json<MarkReadRequest>, JsonRejection>,
+) -> Result<StatusCode, AppError> {
+    let Json(request) = request.map_err(message_rejection_error)?;
+    discussion_service
+        .mark_thread_read(
+            &current_user.user,
+            &diagram_id,
+            &thread_id,
+            &request.message_id,
+        )
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `PUT /api/diagrams/{diagram_id}/discussions/read` (DS-03.6, Mark all as read): 204; 404
+/// `not_found`.
+pub async fn mark_all_read(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+) -> Result<StatusCode, AppError> {
+    discussion_service
+        .mark_all_read(&current_user.user, &diagram_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn query_rejection_error(_rejection: QueryRejection) -> AppError {
+    AppError::InvalidFields(vec![QUERY_INVALID])
 }
 
 /// A body over the route's limit answers 413 `body_too_large`; any other that is not the object

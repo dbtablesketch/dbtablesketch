@@ -1,7 +1,7 @@
 //! Steps of the tests with discussions: requests to start and answer them, changes of the document
 //! that people have made live, and a discussion that is there from the start.
 
-use axum::http::Method;
+use axum::http::{Method, StatusCode};
 use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::live::{LiveBatch, LiveDocument};
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
@@ -11,6 +11,7 @@ use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 use super::sharing_server::{Answer, LIBRARY_ID, SharingServer};
+use super::team_server::MEMBER_USER_ID;
 use super::{TestDatabase, fixed_now};
 
 /// A UUID v7 for each number, for threads and messages.
@@ -152,4 +153,120 @@ pub async fn insert_thread(
             &[thread_id, thread_id, user_id],
         )
         .await;
+}
+
+/// The id of the thread with this number of [`insert_threads`].
+pub fn inserted_thread_id(number: i64) -> String {
+    format!("0193b8a0-0000-7000-8001-{number:012}")
+}
+
+/// The id of the message of [`insert_threads`] that was stored at this count.
+pub fn inserted_message_id(stored_at_count: i64) -> String {
+    format!("0193b8a0-0000-7000-8002-{stored_at_count:012}")
+}
+
+/// Stores many open threads of one person's in a diagram without any, straight in the tables. The
+/// thread with the number `n` is about the table `table-n`. Every thread gets its first message, in the
+/// order of their numbers, then every thread its second, and so on.
+pub async fn insert_threads(
+    database: &TestDatabase,
+    diagram_id: &str,
+    user_id: &str,
+    thread_count: i64,
+    message_count: i64,
+) {
+    let total_count = (thread_count * message_count).to_string();
+    let earlier_count = (thread_count * (message_count - 1)).to_string();
+    let (thread_count, message_count) = (thread_count.to_string(), message_count.to_string());
+    database
+        .execute(
+            "INSERT INTO discussion_threads (id, diagram_id, anchor_kind, anchor_id, started_by, \
+             created_at, last_message_number, newest_stored_at_count) \
+             WITH RECURSIVE numbers (number) AS (SELECT 1 UNION ALL SELECT number + 1 FROM numbers \
+             WHERE number < CAST(CAST(? AS TEXT) AS BIGINT)) \
+             SELECT '0193b8a0-0000-7000-8001-' \
+             || SUBSTR(CAST(1000000000000 + number AS TEXT), 2), CAST(? AS TEXT), 'table', \
+             'table-' || CAST(number AS TEXT), CAST(? AS TEXT), '2026-12-13T09:30:00Z', \
+             CAST(CAST(? AS TEXT) AS BIGINT), CAST(CAST(? AS TEXT) AS BIGINT) + number FROM numbers",
+            &[
+                &thread_count,
+                diagram_id,
+                user_id,
+                &message_count,
+                &earlier_count,
+            ],
+        )
+        .await;
+    // Counted back from the thread's newest message, which has the highest number.
+    database
+        .execute(
+            "INSERT INTO discussion_messages (id, thread_id, number, author_user_id, text, \
+             created_at, stored_at_count) \
+             WITH RECURSIVE numbers (number) AS (SELECT 1 UNION ALL SELECT number + 1 FROM numbers \
+             WHERE number < CAST(CAST(? AS TEXT) AS BIGINT)), \
+             placed_messages (thread_id, number, stored_at_count) AS ( \
+             SELECT discussion_threads.id, numbers.number, \
+             discussion_threads.newest_stored_at_count \
+             - (discussion_threads.last_message_number - numbers.number) \
+             * CAST(CAST(? AS TEXT) AS BIGINT) \
+             FROM discussion_threads CROSS JOIN numbers WHERE discussion_threads.diagram_id = ?) \
+             SELECT '0193b8a0-0000-7000-8002-' \
+             || SUBSTR(CAST(1000000000000 + stored_at_count AS TEXT), 2), thread_id, number, \
+             CAST(? AS TEXT), 'Why is this here?', '2026-12-13T09:30:00Z', stored_at_count \
+             FROM placed_messages",
+            &[&message_count, &thread_count, diagram_id, user_id],
+        )
+        .await;
+    database
+        .execute(
+            "UPDATE diagrams SET discussion_count = CAST(CAST(? AS TEXT) AS BIGINT) WHERE id = ?",
+            &[&total_count, diagram_id],
+        )
+        .await;
+}
+
+/// The id of the library's owner, who is the only other account beside the member.
+pub async fn owner_user_id(server: &SharingServer) -> String {
+    server
+        .database
+        .text("SELECT id FROM users WHERE id <> ?", &[MEMBER_USER_ID])
+        .await
+}
+
+/// Gives the member this level on a diagram, which they have none on.
+pub async fn grant_member(server: &SharingServer, diagram_id: &str, level: AccessLevel) {
+    server
+        .database
+        .execute(
+            "INSERT INTO diagram_user_grants (diagram_id, user_id, level) VALUES (?, ?, ?)",
+            &[diagram_id, MEMBER_USER_ID, level.as_str()],
+        )
+        .await;
+}
+
+/// Reads below the library's discussions, `/summary` for example, which has to be there.
+pub async fn read_discussions(server: &SharingServer, session_token: &str, path: &str) -> Value {
+    let path = format!("{}{path}", discussions_path(LIBRARY_ID));
+    let answer = server
+        .send(Method::GET, &path, None, Some(session_token))
+        .await;
+    assert_eq!(answer.status, StatusCode::OK);
+    answer.json()
+}
+
+/// Marks a thread of the library as read up to a message.
+pub async fn mark_read(
+    server: &SharingServer,
+    session_token: &str,
+    thread_id: &str,
+    message_id: &str,
+) -> Answer {
+    server
+        .send(
+            Method::PUT,
+            &format!("{}/{thread_id}/read", discussions_path(LIBRARY_ID)),
+            Some(&json!({ "message_id": message_id }).to_string()),
+            Some(session_token),
+        )
+        .await
 }

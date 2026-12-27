@@ -1,5 +1,7 @@
 //! The rules of discussions (DS-01.1 to DS-01.3, DS-04.2, DS-10.4): whoever has comment on a diagram
 //! starts threads about what is in it and answers in them, and a request sent again changes nothing.
+//! Whoever can open the diagram reads them (DS-02.6, DS-03.7) and has marks of their own for what they
+//! have read (DS-03.5, DS-03.6).
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -10,7 +12,11 @@ use uuid::Uuid;
 
 use super::anchor::Anchor;
 use super::message_text::text_field_error;
-use super::repository::{DiscussionRepository, NewMessage, NewThread, StoredMessage, StoredThread};
+use super::page::{ThreadListQuery, ThreadQuery, end_page};
+use super::repository::{
+    AnchorNumbers, DiscussionRepository, ListedThread, NewMessage, NewThread, Reader,
+    StoredMessage, StoredThread,
+};
 use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
@@ -22,6 +28,15 @@ use crate::state::AppState;
 
 /// The message a missing thread answers with; a thread of another diagram answers the same.
 pub const THREAD_NOT_FOUND_MESSAGE: &str = "No discussion has this id.";
+
+/// The message a missing message answers with; one of another thread answers the same.
+pub const MESSAGE_NOT_FOUND_MESSAGE: &str = "No message of this discussion has this id.";
+
+/// How many threads a page of the list has.
+pub const PAGE_THREAD_COUNT: usize = 50;
+
+/// How many messages a page of a thread has.
+pub const PAGE_MESSAGE_COUNT: usize = 100;
 
 /// What a person gives to send a message. Not `Debug`, so the text stays out of every log line.
 pub struct MessageInput {
@@ -41,7 +56,36 @@ pub struct ThreadInput {
     pub first_message: MessageInput,
 }
 
-/// Starts threads and answers in them for the signed-in user, with the ports it needs.
+/// One page of a diagram's threads. Not `Debug`, as the threads are not.
+pub struct ThreadListPage {
+    /// The threads, the one with the newest message first.
+    pub threads: Vec<ListedThread>,
+    /// The cursor of the next page, `None` on the last.
+    pub next_cursor: Option<String>,
+    /// The diagram's `discussion_count` from before the threads were read.
+    pub discussion_count: i64,
+}
+
+/// A thread with one page of its messages. Not `Debug`, as the thread is not.
+pub struct ThreadPage {
+    /// The thread, its messages in their order.
+    pub thread: StoredThread,
+    /// The cursor of the messages before these, `None` when there are none.
+    pub next_cursor: Option<String>,
+}
+
+/// How many threads a diagram has, for one person.
+#[derive(Debug)]
+pub struct DiscussionSummary {
+    /// The anchors with an open thread.
+    pub open_anchors: Vec<AnchorNumbers>,
+    /// All unread threads, open or resolved.
+    pub unread_count: i64,
+    /// The diagram's `discussion_count` from before the threads were counted.
+    pub discussion_count: i64,
+}
+
+/// Starts threads, answers in them and reads them for the signed-in user, with the ports it needs.
 #[derive(Clone)]
 pub struct DiscussionService {
     discussions: Arc<dyn DiscussionRepository>,
@@ -122,6 +166,125 @@ impl DiscussionService {
             .await
     }
 
+    /// One page of the diagram's threads (DS-02.6), which needs view. The first look at them makes
+    /// everything there count as read (DS-03.6).
+    pub async fn list_threads(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        query: &ThreadListQuery,
+    ) -> Result<ThreadListPage, AppError> {
+        self.require_view(user, diagram_id).await?;
+        let (status, place) = query.read(PAGE_THREAD_COUNT)?;
+        let position = self
+            .discussions
+            .find_reading_position(view_check(user), diagram_id)
+            .await?;
+        let reader = Reader {
+            user_id: &user.id,
+            read_before: position.read_before,
+        };
+        let mut threads = self
+            .discussions
+            .list_threads(diagram_id, reader, status, place)
+            .await?;
+        let next_cursor = end_page(&mut threads, PAGE_THREAD_COUNT, |thread| {
+            thread.newest_stored_at_count
+        });
+        Ok(ThreadListPage {
+            threads,
+            next_cursor,
+            discussion_count: position.discussion_count,
+        })
+    }
+
+    /// A thread with one page of its messages from the newest (DS-02.6), which needs view.
+    pub async fn read_thread(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+        query: &ThreadQuery,
+    ) -> Result<ThreadPage, AppError> {
+        self.require_view(user, diagram_id).await?;
+        if !is_uuid_v7(thread_id) {
+            return Err(thread_not_found());
+        }
+        let place = query.read(PAGE_MESSAGE_COUNT)?;
+        let mut thread = self
+            .discussions
+            .find_thread(diagram_id, thread_id, place)
+            .await?
+            .ok_or_else(thread_not_found)?;
+        let next_cursor = end_page(&mut thread.messages, PAGE_MESSAGE_COUNT, |message| {
+            message.number
+        });
+        thread.messages.reverse();
+        Ok(ThreadPage {
+            thread,
+            next_cursor,
+        })
+    }
+
+    /// The numbers of the badges and the panel's tab (DS-03.7), which needs view. It reads no document,
+    /// so an anchor whose object is deleted is among them. The first look makes everything there count
+    /// as read (DS-03.6).
+    pub async fn summarize(
+        &self,
+        user: &User,
+        diagram_id: &str,
+    ) -> Result<DiscussionSummary, AppError> {
+        self.require_view(user, diagram_id).await?;
+        let position = self
+            .discussions
+            .find_reading_position(view_check(user), diagram_id)
+            .await?;
+        let reader = Reader {
+            user_id: &user.id,
+            read_before: position.read_before,
+        };
+        let mut anchors = self.discussions.count_threads(diagram_id, reader).await?;
+        let unread_count = anchors.iter().map(|numbers| numbers.unread_count).sum();
+        anchors.retain(|numbers| numbers.open_count > 0);
+        Ok(DiscussionSummary {
+            open_anchors: anchors,
+            unread_count,
+            discussion_count: position.discussion_count,
+        })
+    }
+
+    /// Marks a thread as read up to the last message the person has seen (DS-03.5), which needs view.
+    pub async fn mark_thread_read(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError> {
+        self.require_view(user, diagram_id).await?;
+        if !is_uuid_v7(thread_id) {
+            return Err(thread_not_found());
+        }
+        check_fields([id_field_error("message_id", message_id)])?;
+        self.discussions
+            .mark_thread_read(view_check(user), diagram_id, thread_id, message_id)
+            .await
+    }
+
+    /// Marks everything in the diagram as read (DS-03.6), which needs view.
+    pub async fn mark_all_read(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
+        self.discussions
+            .mark_all_read(view_check(user), diagram_id)
+            .await
+    }
+
+    async fn require_view(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::View)
+            .await?;
+        Ok(())
+    }
+
     /// Whether the diagram, with every confirmed change, has the anchor's object. A large document
     /// takes many milliseconds, so it is read before the transaction and away from the threads that
     /// answer requests.
@@ -158,6 +321,18 @@ pub(crate) fn thread_not_found() -> AppError {
     AppError::NotFound {
         message: THREAD_NOT_FOUND_MESSAGE.to_owned(),
     }
+}
+
+/// The 404 a missing message answers with.
+pub(crate) fn message_not_found() -> AppError {
+    AppError::NotFound {
+        message: MESSAGE_NOT_FOUND_MESSAGE.to_owned(),
+    }
+}
+
+/// The level that reading and one's own marks need, judged in the transaction of a mark.
+fn view_check(user: &User) -> LevelCheck<'_> {
+    LevelCheck::new(&user.id, AccessLevel::View)
 }
 
 /// Refuses the request with every field that breaks its rule.

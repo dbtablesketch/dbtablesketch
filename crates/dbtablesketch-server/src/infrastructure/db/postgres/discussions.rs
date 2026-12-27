@@ -6,13 +6,16 @@ use sqlx::PgConnection;
 use super::PostgresDatabase;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
+use crate::features::diagrams::service::diagram_not_found;
 use crate::features::discussions::repository::{
-    DiscussionRepository, NewMessage, NewThread, StoredMessage, StoredThread,
+    AnchorNumbers, DiscussionRepository, ListedThread, NewMessage, NewThread, PagePlace, Reader,
+    ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
 };
-use crate::features::discussions::service::thread_not_found;
+use crate::features::discussions::service::{message_not_found, thread_not_found};
 use crate::infrastructure::db::discussion_sql::{
-    self, KnownMessageRow, KnownThreadRow, MessageRow, ThreadRow, insert_error,
-    is_message_sent_again, is_thread_sent_again, stored_message, stored_thread,
+    self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MessageRow,
+    ThreadRow, anchor_numbers, insert_error, is_message_sent_again, is_thread_sent_again,
+    list_threads_statement, listed_thread, stored_message, stored_thread,
 };
 use crate::infrastructure::db::stored_time;
 
@@ -84,12 +87,7 @@ impl DiscussionRepository for PostgresDatabase {
         let user_id = level_check.user_id;
         // From here until the end writes on this diagram wait, so what is read below stays true.
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
-        let is_in_diagram = find_known_thread(&mut transaction, thread_id)
-            .await?
-            .is_some_and(|(known_diagram_id, _)| known_diagram_id == diagram_id);
-        if !is_in_diagram {
-            return Err(thread_not_found());
-        }
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
         let known_message = find_known_message(&mut transaction, &new_message.id).await?;
         if !is_message_sent_again(known_message, thread_id, user_id)? {
             let stored_at_count = raise_count(&mut transaction, diagram_id).await?;
@@ -112,6 +110,189 @@ impl DiscussionRepository for PostgresDatabase {
         let message = read_message(&mut transaction, &new_message.id).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(message)
+    }
+
+    async fn find_reading_position(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<ReadingPosition, AppError> {
+        let user_id = level_check.user_id;
+        let mut reader = self.pool.acquire().await.map_err(AppError::internal)?;
+        let (discussion_count, read_before) =
+            read_position(&mut reader, diagram_id, user_id).await?;
+        drop(reader);
+        if let Some(read_before) = read_before {
+            return Ok(ReadingPosition {
+                discussion_count,
+                read_before,
+            });
+        }
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query(discussion_sql::INSERT_FIRST_LOOK)
+            .bind(diagram_id)
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        // Another first look may have been a moment faster, and then its mark is the one.
+        let (discussion_count, read_before) =
+            read_position(&mut transaction, diagram_id, user_id).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ReadingPosition {
+            discussion_count,
+            read_before: read_before
+                .ok_or_else(|| AppError::internal("the first look has just been stored"))?,
+        })
+    }
+
+    async fn list_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+        status: ThreadStatus,
+        place: PagePlace,
+    ) -> Result<Vec<ListedThread>, AppError> {
+        sqlx::query_as::<_, ListedThreadRow>(list_threads_statement(status))
+            .bind(diagram_id)
+            .bind(reader.user_id)
+            .bind(reader.read_before)
+            .bind(place.before)
+            .bind(place.most)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(listed_thread)
+            .collect()
+    }
+
+    async fn find_thread(
+        &self,
+        diagram_id: &str,
+        thread_id: &str,
+        place: PagePlace,
+    ) -> Result<Option<StoredThread>, AppError> {
+        // One snapshot, so the status and the messages belong together.
+        let mut transaction = self
+            .pool
+            .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .await
+            .map_err(AppError::internal)?;
+        if !has_thread(&mut transaction, diagram_id, thread_id).await? {
+            return Ok(None);
+        }
+        let thread_row = sqlx::query_as::<_, ThreadRow>(discussion_sql::SELECT_THREAD)
+            .bind(thread_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let messages = sqlx::query_as::<_, MessageRow>(discussion_sql::SELECT_MESSAGE_PAGE)
+            .bind(thread_id)
+            .bind(place.before)
+            .bind(place.most)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(stored_message)
+            .collect::<Result<Vec<_>, AppError>>()?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        stored_thread(thread_row, messages).map(Some)
+    }
+
+    async fn count_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+    ) -> Result<Vec<AnchorNumbers>, AppError> {
+        sqlx::query_as::<_, AnchorNumbersRow>(discussion_sql::COUNT_THREADS)
+            .bind(diagram_id)
+            .bind(reader.user_id)
+            .bind(reader.read_before)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(anchor_numbers)
+            .collect()
+    }
+
+    async fn mark_thread_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let (_, _, number) = find_known_message(&mut transaction, message_id)
+            .await?
+            .filter(|(known_thread_id, _, _)| known_thread_id == thread_id)
+            .ok_or_else(message_not_found)?;
+        sqlx::query(discussion_sql::MARK_THREAD_READ)
+            .bind(thread_id)
+            .bind(user_id)
+            .bind(number)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn mark_all_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query(discussion_sql::MARK_ALL_READ)
+            .bind(diagram_id)
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+}
+
+/// The diagram's count and the person's `read_before`, `None` before their first look.
+async fn read_position(
+    connection: &mut PgConnection,
+    diagram_id: &str,
+    user_id: &str,
+) -> Result<(i64, Option<i64>), AppError> {
+    sqlx::query_as::<_, (i64, Option<i64>)>(discussion_sql::SELECT_READING_POSITION)
+        .bind(diagram_id)
+        .bind(user_id)
+        .fetch_optional(connection)
+        .await
+        .map_err(AppError::internal)?
+        .ok_or_else(diagram_not_found)
+}
+
+async fn has_thread(
+    connection: &mut PgConnection,
+    diagram_id: &str,
+    thread_id: &str,
+) -> Result<bool, AppError> {
+    let known_thread = find_known_thread(connection, thread_id).await?;
+    Ok(known_thread.is_some_and(|(known_diagram_id, _)| known_diagram_id == diagram_id))
+}
+
+/// Refuses with `NotFound` when the diagram has no such thread.
+async fn require_thread(
+    connection: &mut PgConnection,
+    diagram_id: &str,
+    thread_id: &str,
+) -> Result<(), AppError> {
+    if has_thread(connection, diagram_id, thread_id).await? {
+        Ok(())
+    } else {
+        Err(thread_not_found())
     }
 }
 

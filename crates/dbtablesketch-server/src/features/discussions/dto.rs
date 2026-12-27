@@ -5,7 +5,10 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use super::anchor::Anchor;
-use super::repository::{Participant, StoredMessage, StoredThread};
+use super::repository::{
+    AnchorNumbers, ListedThread, Participant, StoredMessage, StoredThread, ThreadStatus,
+};
+use super::service::{DiscussionSummary, ThreadListPage, ThreadPage};
 use crate::error::AppError;
 use crate::features::diagrams::dto::wire_time;
 
@@ -31,6 +34,13 @@ pub struct AddMessageRequest {
     /// The message's text.
     #[serde(default)]
     pub text: String,
+}
+
+/// `PUT .../discussions/{thread_id}/read`'s body (DS-03.5).
+#[derive(Debug, Deserialize)]
+pub struct MarkReadRequest {
+    /// The id of the last message the person has seen.
+    pub message_id: String,
 }
 
 /// Somebody in an answer: an id and a name, nothing else.
@@ -82,16 +92,6 @@ impl MessageBody {
     }
 }
 
-/// Whether a thread is open.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum ThreadStatus {
-    /// Nobody has resolved it, or it was opened again.
-    Open,
-    /// Somebody resolved it.
-    Resolved,
-}
-
 /// A thread with messages of it.
 #[derive(Serialize)]
 pub struct ThreadBody {
@@ -135,6 +135,142 @@ impl ThreadBody {
                 .map(MessageBody::from_stored)
                 .collect::<Result<Vec<_>, AppError>>()?,
         })
+    }
+}
+
+/// A thread with one page of its messages.
+#[derive(Serialize)]
+pub struct ThreadPageBody {
+    /// The thread, its messages in their order.
+    #[serde(flatten)]
+    pub thread: ThreadBody,
+    /// What to send as `cursor` for the messages before these, `null` when there are none.
+    pub next_cursor: Option<String>,
+}
+
+impl ThreadPageBody {
+    /// The wire shape of a page.
+    pub fn from_page(page: ThreadPage) -> Result<Self, AppError> {
+        Ok(Self {
+            thread: ThreadBody::from_stored(page.thread)?,
+            next_cursor: page.next_cursor,
+        })
+    }
+}
+
+/// Who wrote the newest message of a thread, and when.
+#[derive(Serialize)]
+pub struct NewestMessageBody {
+    /// Who wrote it, `null` when the account was deleted.
+    pub author: Option<ParticipantBody>,
+    /// When it was sent, as RFC 3339 text.
+    pub created_at: String,
+}
+
+/// A thread in the list.
+#[derive(Serialize)]
+pub struct ListedThreadBody {
+    /// The thread's id.
+    pub id: String,
+    /// What it is about.
+    pub anchor: Anchor,
+    /// The beginning of its first message as typed, `null` when that one was deleted.
+    pub first_message_beginning: Option<String>,
+    /// How many answers it has.
+    pub answer_count: i64,
+    /// Its newest message.
+    pub newest_message: NewestMessageBody,
+    /// Whether the person has not seen a message of somebody else in it.
+    pub is_unread: bool,
+}
+
+impl ListedThreadBody {
+    fn from_listed(thread: ListedThread) -> Result<Self, AppError> {
+        Ok(Self {
+            id: thread.id,
+            anchor: thread.anchor,
+            first_message_beginning: thread.first_message_beginning,
+            answer_count: thread.answer_count,
+            newest_message: NewestMessageBody {
+                author: thread.newest_author.map(ParticipantBody::from),
+                created_at: wire_time(thread.newest_created_at)?,
+            },
+            is_unread: thread.is_unread,
+        })
+    }
+}
+
+/// One page of the list of threads.
+#[derive(Serialize)]
+pub struct ThreadListBody {
+    /// The threads by their newest message, the newest first.
+    pub threads: Vec<ListedThreadBody>,
+    /// What to send as `cursor` for the next page, `null` on the last one.
+    pub next_cursor: Option<String>,
+    /// The diagram's count of what happened in its discussions, from before the threads were read.
+    pub discussion_count: i64,
+}
+
+impl ThreadListBody {
+    /// The wire shape of a page.
+    pub fn from_page(page: ThreadListPage) -> Result<Self, AppError> {
+        Ok(Self {
+            threads: page
+                .threads
+                .into_iter()
+                .map(ListedThreadBody::from_listed)
+                .collect::<Result<Vec<_>, AppError>>()?,
+            next_cursor: page.next_cursor,
+            discussion_count: page.discussion_count,
+        })
+    }
+}
+
+/// The numbers of one anchor with an open thread.
+#[derive(Debug, Serialize)]
+pub struct AnchorNumbersBody {
+    /// The anchor.
+    pub anchor: Anchor,
+    /// Its open threads.
+    pub open_count: i64,
+    /// Those of them that are unread.
+    pub unread_count: i64,
+}
+
+impl From<AnchorNumbers> for AnchorNumbersBody {
+    fn from(numbers: AnchorNumbers) -> Self {
+        Self {
+            anchor: numbers.anchor,
+            open_count: numbers.open_count,
+            unread_count: numbers.unread_open_count,
+        }
+    }
+}
+
+/// What the badges and the panel's tab show.
+#[derive(Debug, Serialize)]
+pub struct DiscussionSummaryBody {
+    /// Every anchor with an open thread, the whole diagram among them.
+    pub anchors: Vec<AnchorNumbersBody>,
+    /// All unread threads of the diagram. A resolved one counts too, when its last answers are
+    /// unread.
+    pub unread_count: i64,
+    /// The diagram's count of what happened in its discussions, from before the threads were
+    /// counted.
+    pub discussion_count: i64,
+}
+
+impl From<DiscussionSummary> for DiscussionSummaryBody {
+    fn from(summary: DiscussionSummary) -> Self {
+        Self {
+            anchors: summary
+                .open_anchors
+                .into_iter()
+                .map(AnchorNumbersBody::from)
+                .collect(),
+            unread_count: summary.unread_count,
+            discussion_count: summary.discussion_count,
+        }
     }
 }
 

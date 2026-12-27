@@ -3,7 +3,9 @@
 use super::{is_unique_violation, read_time};
 use crate::error::AppError;
 use crate::features::discussions::anchor::Anchor;
-use crate::features::discussions::repository::{Participant, StoredMessage, StoredThread};
+use crate::features::discussions::repository::{
+    AnchorNumbers, ListedThread, Participant, StoredMessage, StoredThread, ThreadStatus,
+};
 
 /// Counts one more write in the discussions of the diagram `$1`, whose row the transaction holds from
 /// then on, and answers the new count. `revision` and `updated_at` stay.
@@ -46,13 +48,123 @@ pub(super) const SELECT_THREAD: &str = "SELECT discussion_threads.id, \
      LEFT JOIN users AS resolver ON resolver.id = discussion_threads.resolved_by \
      WHERE discussion_threads.id = $1";
 
+/// The [`MessageRow`]s of the messages for which the condition holds.
+macro_rules! select_messages_sql {
+    ($condition:literal) => {
+        concat!(
+            "SELECT discussion_messages.id, discussion_messages.number, \
+             discussion_messages.author_user_id, author.name, discussion_messages.text, \
+             discussion_messages.created_at, discussion_messages.edited_at \
+             FROM discussion_messages \
+             LEFT JOIN users AS author ON author.id = discussion_messages.author_user_id \
+             WHERE ",
+            $condition
+        )
+    };
+}
+
 /// The [`MessageRow`] of the message `$1`.
-pub(super) const SELECT_MESSAGE: &str = "SELECT discussion_messages.id, \
-     discussion_messages.number, discussion_messages.author_user_id, author.name, \
-     discussion_messages.text, discussion_messages.created_at, discussion_messages.edited_at \
-     FROM discussion_messages \
-     LEFT JOIN users AS author ON author.id = discussion_messages.author_user_id \
-     WHERE discussion_messages.id = $1";
+pub(super) const SELECT_MESSAGE: &str = select_messages_sql!("discussion_messages.id = $1");
+
+/// The [`MessageRow`]s of the thread `$1` with a number below `$2`, the newest first and at most `$3`.
+pub(super) const SELECT_MESSAGE_PAGE: &str = select_messages_sql!(
+    "discussion_messages.thread_id = $1 AND discussion_messages.number < $2 \
+     ORDER BY discussion_messages.number DESC LIMIT $3"
+);
+
+/// The `discussion_count` of the diagram `$1`, and `read_before` of the person `$2` in it, NULL before
+/// their first look.
+pub(super) const SELECT_READING_POSITION: &str = "SELECT diagrams.discussion_count, \
+     diagram_discussion_reads.read_before FROM diagrams \
+     LEFT JOIN diagram_discussion_reads ON diagram_discussion_reads.diagram_id = diagrams.id \
+     AND diagram_discussion_reads.user_id = $2 WHERE diagrams.id = $1";
+
+/// Makes everything in the diagram `$1` count as read for the person `$2`, unless they have looked at
+/// its discussions before.
+pub(super) const INSERT_FIRST_LOOK: &str = "INSERT INTO diagram_discussion_reads \
+     (diagram_id, user_id, read_before) SELECT id, $2, discussion_count FROM diagrams WHERE id = $1 \
+     ON CONFLICT (diagram_id, user_id) DO NOTHING";
+
+/// Makes everything in the diagram `$1` count as read for the person `$2`. The count only goes up.
+pub(super) const MARK_ALL_READ: &str = "INSERT INTO diagram_discussion_reads \
+     (diagram_id, user_id, read_before) SELECT id, $2, discussion_count FROM diagrams WHERE id = $1 \
+     ON CONFLICT (diagram_id, user_id) DO UPDATE SET read_before = excluded.read_before";
+
+/// Marks the thread `$1` as read up to the number `$3` for the person `$2`, unless they have read
+/// further.
+pub(super) const MARK_THREAD_READ: &str = "INSERT INTO discussion_reads \
+     (thread_id, user_id, last_read_number) VALUES ($1, $2, $3) \
+     ON CONFLICT (thread_id, user_id) DO UPDATE SET last_read_number = excluded.last_read_number \
+     WHERE discussion_reads.last_read_number < excluded.last_read_number";
+
+/// Whether the thread of the row has a message that the person `$2`, whose `read_before` is `$3`, has
+/// not read: by somebody else, whose account may be deleted, and not deleted itself. The thread's
+/// newest message is looked at first, which settles most threads without reading any other.
+macro_rules! is_unread_sql {
+    () => {
+        "(discussion_threads.newest_stored_at_count > $3 AND EXISTS ( \
+         SELECT 1 FROM discussion_messages \
+         WHERE discussion_messages.thread_id = discussion_threads.id \
+         AND discussion_messages.number > COALESCE(( \
+         SELECT discussion_reads.last_read_number FROM discussion_reads \
+         WHERE discussion_reads.thread_id = discussion_threads.id \
+         AND discussion_reads.user_id = $2), 0) \
+         AND discussion_messages.stored_at_count > $3 \
+         AND discussion_messages.text IS NOT NULL \
+         AND (discussion_messages.author_user_id IS NULL \
+         OR discussion_messages.author_user_id <> $2)))"
+    };
+}
+
+/// The [`ListedThreadRow`]s of the diagram `$1` for the person of [`is_unread_sql`], whose newest
+/// message was stored at a count below `$4`, the newest first and at most `$5`. The beginning is 300
+/// characters, which both databases count as code points. The first message is number 1 as long as the
+/// thread is there.
+macro_rules! list_threads_sql {
+    ($status:literal) => {
+        concat!(
+            "SELECT discussion_threads.id, discussion_threads.anchor_kind, \
+             discussion_threads.anchor_id, SUBSTR(first_message.text, 1, 300), \
+             (SELECT COUNT(*) FROM discussion_messages AS answers \
+             WHERE answers.thread_id = discussion_threads.id AND answers.number > 1), \
+             newest_message.author_user_id, author.name, newest_message.created_at, ",
+            is_unread_sql!(),
+            ", discussion_threads.newest_stored_at_count FROM discussion_threads \
+             JOIN discussion_messages AS first_message \
+             ON first_message.thread_id = discussion_threads.id AND first_message.number = 1 \
+             JOIN discussion_messages AS newest_message \
+             ON newest_message.thread_id = discussion_threads.id \
+             AND newest_message.stored_at_count = discussion_threads.newest_stored_at_count \
+             LEFT JOIN users AS author ON author.id = newest_message.author_user_id \
+             WHERE discussion_threads.diagram_id = $1 AND discussion_threads.resolved_at ",
+            $status,
+            " AND discussion_threads.newest_stored_at_count < $4 \
+             ORDER BY discussion_threads.newest_stored_at_count DESC LIMIT $5"
+        )
+    };
+}
+
+const LIST_OPEN_THREADS: &str = list_threads_sql!("IS NULL");
+const LIST_RESOLVED_THREADS: &str = list_threads_sql!("IS NOT NULL");
+
+/// The list of the threads with this status. Each has its own statement, so each finds its index.
+pub(super) fn list_threads_statement(status: ThreadStatus) -> &'static str {
+    match status {
+        ThreadStatus::Open => LIST_OPEN_THREADS,
+        ThreadStatus::Resolved => LIST_RESOLVED_THREADS,
+    }
+}
+
+/// The [`AnchorNumbersRow`]s of the diagram `$1` for the person of [`is_unread_sql`].
+pub(super) const COUNT_THREADS: &str = concat!(
+    "SELECT anchor_kind, anchor_id, COUNT(CASE WHEN is_open THEN 1 END), \
+     COUNT(CASE WHEN is_open AND is_unread THEN 1 END), COUNT(CASE WHEN is_unread THEN 1 END) \
+     FROM (SELECT discussion_threads.anchor_kind, discussion_threads.anchor_id, \
+     discussion_threads.resolved_at IS NULL AS is_open, ",
+    is_unread_sql!(),
+    " AS is_unread FROM discussion_threads WHERE discussion_threads.diagram_id = $1) \
+     AS judged_threads GROUP BY anchor_kind, anchor_id ORDER BY anchor_kind, anchor_id"
+);
 
 /// A thread's diagram and who started it.
 pub(super) type KnownThreadRow = (String, Option<String>);
@@ -85,6 +197,26 @@ pub(super) type MessageRow = (
     String,
     Option<String>,
 );
+
+/// A thread as [`list_threads_statement`] reads it: `id`, `anchor_kind`, `anchor_id`, the beginning of
+/// its first message, the number of answers, the newest message's author's id and name and its
+/// `created_at`, whether it is unread, and `newest_stored_at_count`.
+pub(super) type ListedThreadRow = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    i64,
+    Option<String>,
+    Option<String>,
+    String,
+    bool,
+    i64,
+);
+
+/// An anchor as [`COUNT_THREADS`] reads it: `anchor_kind`, `anchor_id`, its open threads, the unread
+/// ones of these, and all its unread ones.
+pub(super) type AnchorNumbersRow = (String, Option<String>, i64, i64, i64);
 
 /// Whether a new thread with these two ids is the person's own, sent again; `IdTaken` when anything
 /// else has one of them.
@@ -155,8 +287,7 @@ pub(super) fn stored_thread(
     ) = row;
     Ok(StoredThread {
         id,
-        anchor: Anchor::from_parts(&anchor_kind, anchor_id)
-            .ok_or_else(|| AppError::internal("a stored anchor is one of the four"))?,
+        anchor: stored_anchor(&anchor_kind, anchor_id)?,
         started_by: participant(starter_id, starter_name),
         started_at: read_time(&started_at)?,
         resolved_at: resolved_at.as_deref().map(read_time).transpose()?,
@@ -177,6 +308,49 @@ pub(super) fn stored_message(
         created_at: read_time(&created_at)?,
         edited_at: edited_at.as_deref().map(read_time).transpose()?,
     })
+}
+
+/// The thread of a row of the list.
+pub(super) fn listed_thread(row: ListedThreadRow) -> Result<ListedThread, AppError> {
+    let (
+        id,
+        anchor_kind,
+        anchor_id,
+        first_message_beginning,
+        answer_count,
+        author_id,
+        author_name,
+        newest_created_at,
+        is_unread,
+        newest_stored_at_count,
+    ) = row;
+    Ok(ListedThread {
+        id,
+        anchor: stored_anchor(&anchor_kind, anchor_id)?,
+        first_message_beginning,
+        answer_count,
+        newest_author: participant(author_id, author_name),
+        newest_created_at: read_time(&newest_created_at)?,
+        is_unread,
+        newest_stored_at_count,
+    })
+}
+
+/// The numbers of a row.
+pub(super) fn anchor_numbers(
+    (anchor_kind, anchor_id, open_count, unread_open_count, unread_count): AnchorNumbersRow,
+) -> Result<AnchorNumbers, AppError> {
+    Ok(AnchorNumbers {
+        anchor: stored_anchor(&anchor_kind, anchor_id)?,
+        open_count,
+        unread_open_count,
+        unread_count,
+    })
+}
+
+fn stored_anchor(anchor_kind: &str, anchor_id: Option<String>) -> Result<Anchor, AppError> {
+    Anchor::from_parts(anchor_kind, anchor_id)
+        .ok_or_else(|| AppError::internal("a stored anchor is one of the four"))
 }
 
 fn participant(id: Option<String>, name: Option<String>) -> Option<Participant> {

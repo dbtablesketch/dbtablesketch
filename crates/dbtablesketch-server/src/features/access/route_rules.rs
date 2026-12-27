@@ -16,7 +16,7 @@ pub const DIAGRAM_PATH: &str = "/diagrams/{diagram_id}";
 /// the lowest level that may.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RightsRow {
-    /// A1: open the diagram, its thumbnail and versions, star it, get a token for its private
+    /// A1: open the diagram, its thumbnail, versions and discussions, star it, get a token for its private
     /// embed, and leave it as a guest.
     Open,
     /// A2: take part in its discussions.
@@ -140,6 +140,36 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(
         Method::POST,
         "/embed-tokens",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/discussions",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/discussions/summary",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PUT,
+        "/discussions/read",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::GET,
+        "/discussions/{thread_id}",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PUT,
+        "/discussions/{thread_id}/read",
         RightsRow::Open,
         WRITES_NO_EVENT,
     ),
