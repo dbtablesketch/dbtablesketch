@@ -4,6 +4,7 @@ use async_trait::async_trait;
 
 use super::user_group::{GroupChange, UserGroup};
 use crate::error::AppError;
+use crate::features::audit::event::AuditSource;
 use crate::features::teams::role::RoleCheck;
 
 /// A user group as the team's list has it.
@@ -19,7 +20,8 @@ pub struct ListedUserGroup {
 }
 
 /// Where user groups are stored. Every write is refused as [`RoleCheck::judge`] does and holds the
-/// team locked, so it never misses a change of the team's members or of another group.
+/// team locked, so it never misses a change of the team's members or of another group. What it changes
+/// it tells the team's log in the same transaction.
 #[async_trait]
 pub trait UserGroupRepository: Send + Sync {
     /// The team's groups, in no order. Whoever asks was checked before.
@@ -31,6 +33,7 @@ pub trait UserGroupRepository: Send + Sync {
         role_check: RoleCheck<'_>,
         team_id: &str,
         new_group: &UserGroup,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// Changes a group and answers it as it is now, refused as [`GroupChange::apply`] does. The
@@ -41,6 +44,7 @@ pub trait UserGroupRepository: Send + Sync {
         team_id: &str,
         group_id: &str,
         change: GroupChange,
+        audit_source: AuditSource<'_>,
     ) -> Result<UserGroup, AppError>;
 
     /// Deletes a group with its grants and its members' places in it. This and the two below refuse
@@ -50,6 +54,7 @@ pub trait UserGroupRepository: Send + Sync {
         role_check: RoleCheck<'_>,
         team_id: &str,
         group_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// Puts a member of the team into a group; anybody else answers [`AppError::NotInTeam`].
@@ -59,6 +64,7 @@ pub trait UserGroupRepository: Send + Sync {
         team_id: &str,
         group_id: &str,
         member_user_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// Takes a person out of a group, also one who is not in it.
@@ -68,5 +74,6 @@ pub trait UserGroupRepository: Send + Sync {
         team_id: &str,
         group_id: &str,
         member_user_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 }

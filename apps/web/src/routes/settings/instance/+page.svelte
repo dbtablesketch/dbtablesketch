@@ -1,7 +1,8 @@
 <script lang="ts">
   // The instance section (/settings/instance, SV-05.1): the admin's settings for everyone on this
   // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
-  // expiry of its snapshot links (PG-05.1), and the update check mode (SV-08.1), then Email
+  // expiry of its snapshot links (PG-05.1), the update check mode (SV-08.1) and the days the audit
+  // log keeps (SV-12.6), then Email
   // (SV-11, email-section.svelte) and the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
   // Save sends only the changed settings and shows the values the server saved, or its error
@@ -18,9 +19,9 @@
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import EmailSection from "#lib/features/settings/email-section.svelte";
   import { EmailSettingsState } from "#lib/features/settings/email-settings-state.svelte.ts";
+  import NumberSettingField from "#lib/features/settings/number-setting-field.svelte";
   import SettingSwitch from "#lib/features/settings/setting-switch.svelte";
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
-  import TableCapField from "#lib/features/settings/table-cap-field.svelte";
   import UpdatesSection from "#lib/features/settings/updates-section.svelte";
   import { messages } from "#lib/i18n/en.ts";
   import { EmailSettingsClient } from "#lib/server-api/email-settings-client.ts";
@@ -70,6 +71,8 @@
   let tableCapText = $state("");
   let isSnapshotExpiryOn = $state(false);
   let updateCheck = $state<UpdateCheckMode>("off");
+  /** The days as they are typed. */
+  let auditDaysText = $state("");
   let isSaving = $state(false);
   let isSavedNoticeShown = $state(false);
   /** The server's errors by the setting's API key (`sign_up_open`). */
@@ -83,13 +86,14 @@
   let checkProblem = $state<string | null>(null);
 
   /** The typed cap: null for none, NaN for a text that is no such number. */
-  const tableCap = $derived.by(() => {
-    const typedText = tableCapText.trim();
-    if (typedText === "") {
-      return null;
-    }
+  const tableCap = $derived(tableCapText.trim() === "" ? null : wholeNumberOf(tableCapText));
+  /** The typed days: NaN for a text that is no whole number, also for none. */
+  const auditDays = $derived(wholeNumberOf(auditDaysText));
+
+  function wholeNumberOf(text: string): number {
+    const typedText = text.trim();
     return /^\d{1,9}$/.test(typedText) ? Number(typedText) : Number.NaN;
-  });
+  }
 
   /** Only the settings that differ from the saved ones, which is what Save sends. */
   const changes = $derived.by(() => {
@@ -114,6 +118,9 @@
     }
     if (updateCheck !== savedSettings.updateCheck) {
       changedSettings.updateCheck = updateCheck;
+    }
+    if (auditDays !== savedSettings.auditDays) {
+      changedSettings.auditDays = auditDays;
     }
     return changedSettings;
   });
@@ -153,6 +160,7 @@
     tableCapText = settings.playgroundTableCap?.toString() ?? "";
     isSnapshotExpiryOn = settings.isSnapshotExpiryOn;
     updateCheck = settings.updateCheck;
+    auditDaysText = settings.auditDays.toString();
   }
 
   /** Reads the Updates section's status (after the settings load and after every save). */
@@ -206,14 +214,20 @@
     isSavedNoticeShown = false;
     fieldErrors = {};
     formProblem = null;
+    // JSON has no NaN: it would be sent as null, which is no cap.
     if (Number.isNaN(tableCap)) {
-      // JSON has no NaN: it would be sent as null, which is no cap.
-      fieldErrors = {
-        [instanceSettingWireKeys.playgroundTableCap]: {
-          code: "playground_table_cap_invalid",
-          message: labels.playgroundTableCapInvalid,
-        },
+      fieldErrors[instanceSettingWireKeys.playgroundTableCap] = {
+        code: "playground_table_cap_invalid",
+        message: labels.playgroundTableCapInvalid,
       };
+    }
+    if (Number.isNaN(auditDays)) {
+      fieldErrors[instanceSettingWireKeys.auditDays] = {
+        code: "audit_days_invalid",
+        message: labels.auditDaysInvalid,
+      };
+    }
+    if (Object.keys(fieldErrors).length > 0) {
       return;
     }
     isSaving = true;
@@ -303,8 +317,11 @@
             onChange={changed}
             isDisabled={isSaving}
           />
-          <TableCapField
+          <NumberSettingField
+            id="playground-table-cap"
             settingKey={instanceSettingWireKeys.playgroundTableCap}
+            label={labels.playgroundTableCapLabel}
+            hint={labels.playgroundTableCapHint}
             error={fieldErrors[instanceSettingWireKeys.playgroundTableCap]?.message}
             bind:text={tableCapText}
             onChange={changed}
@@ -358,6 +375,16 @@
               </p>
             {/if}
           </fieldset>
+          <NumberSettingField
+            id="audit-days"
+            settingKey={instanceSettingWireKeys.auditDays}
+            label={labels.auditDaysLabel}
+            hint={labels.auditDaysHint}
+            error={fieldErrors[instanceSettingWireKeys.auditDays]?.message}
+            bind:text={auditDaysText}
+            onChange={changed}
+            isDisabled={isSaving}
+          />
 
           <div class="flex items-center gap-3">
             <Button type="submit" disabled={isSaving || !hasChanges} aria-busy={isSaving}>

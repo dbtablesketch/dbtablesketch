@@ -5,6 +5,7 @@
 pub mod dto;
 pub mod handlers;
 pub mod repository;
+pub mod route_rules;
 pub mod routes;
 pub mod service;
 pub mod settings;

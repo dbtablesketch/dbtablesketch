@@ -8,6 +8,7 @@ use super::dto::{EmailSettingsBody, EmailSettingsRequest, TestMailBody};
 use super::service::EmailSettingsService;
 use super::test_mail::TestMailService;
 use crate::error::AppError;
+use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::instance::service::require_admin;
 
@@ -29,13 +30,14 @@ pub async fn read_email_settings(
 /// `public_url_required`.
 pub async fn save_email_settings(
     State(email_settings_service): State<EmailSettingsService>,
+    ClientAddress(client_address): ClientAddress,
     current_user: CurrentUser,
     request: Result<Json<EmailSettingsRequest>, JsonRejection>,
 ) -> Result<Json<EmailSettingsBody>, AppError> {
     require_admin(&current_user.user)?;
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     let settings = email_settings_service
-        .save(&current_user.user, request)
+        .save(&current_user.user, request, client_address)
         .await?;
     Ok(Json(settings))
 }

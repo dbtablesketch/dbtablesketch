@@ -2,6 +2,7 @@
 //! them, what the environment sets cannot be changed, the password is stored encrypted and is never
 //! used for another server than the one it was entered for.
 
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::extract::FromRef;
@@ -12,6 +13,7 @@ use super::settings::{
 };
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::instance::service::require_admin;
@@ -80,6 +82,7 @@ impl EmailSettingsService {
         &self,
         admin: &User,
         request: EmailSettingsRequest,
+        client_address: IpAddr,
     ) -> Result<EmailSettingsBody, AppError> {
         require_admin(admin)?;
         let mut refused_names = self.given.field_names();
@@ -97,10 +100,17 @@ impl EmailSettingsService {
         }
         let changed = self.changed_settings(&stored, &changes)?;
         let value_text = serde_json::to_string(&changed).map_err(AppError::internal)?;
+        let settings_after = self.settings_in_use(&changed);
+        let audit_source =
+            AuditSource::by_user(&admin.id, self.clock.now()).from_address(client_address);
         self.instance_settings
             .save(
                 vec![(EMAIL_SETTINGS_KEY.to_owned(), value_text)],
-                self.clock.now(),
+                &|stored_rows| {
+                    self.settings_in_use(&stored_email_settings(stored_rows))
+                        .changes_to(&settings_after)
+                },
+                audit_source,
             )
             .await?;
         Ok(self.settings_body(&changed))
@@ -152,12 +162,9 @@ impl EmailSettingsService {
     /// The stored settings, or those of a new instance when there are none or this version cannot
     /// read them.
     async fn stored_settings(&self) -> Result<StoredEmailSettings, AppError> {
-        let stored_rows = self.instance_settings.read_all().await?;
-        Ok(stored_rows
-            .iter()
-            .find(|(key, _)| key == EMAIL_SETTINGS_KEY)
-            .and_then(|(_, value_text)| serde_json::from_str(value_text).ok())
-            .unwrap_or_default())
+        Ok(stored_email_settings(
+            &self.instance_settings.read_all().await?,
+        ))
     }
 
     fn settings_in_use(&self, stored: &StoredEmailSettings) -> EmailSettings {
@@ -181,6 +188,16 @@ impl EmailSettingsService {
             self.given.field_names(),
         )
     }
+}
+
+/// The email settings among the stored rows, those of a new instance when there are none or this
+/// version cannot read them.
+fn stored_email_settings(stored_rows: &[(String, String)]) -> StoredEmailSettings {
+    stored_rows
+        .iter()
+        .find(|(key, _)| key == EMAIL_SETTINGS_KEY)
+        .and_then(|(_, value_text)| serde_json::from_str(value_text).ok())
+        .unwrap_or_default()
 }
 
 /// The answer to settings with these problems, `None` without one: every field left empty at once,

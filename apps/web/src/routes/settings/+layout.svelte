@@ -1,7 +1,7 @@
 <script lang="ts">
   // The settings pages of the server build (11-ui-architecture.md, Routes; SV-05.1): a top bar
   // back to the diagrams, the Settings heading, the navigation (Account and Teams for everyone,
-  // Instance only for the admin) and the section. It reads the signed-in user once and provides it to the
+  // Instance and Audit log only for the admin) and the section. It reads the signed-in user once and provides it to the
   // sections; the server sends a signed-out visitor to /login first (server-accounts D15), and a
   // session that ends while the page is open goes there too.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
@@ -25,7 +25,7 @@
   const session = provideSettingsSession(new AuthClient(messages.accountPages));
 
   type SettingsSection = {
-    path: "/settings/account" | "/settings/teams" | "/settings/instance";
+    path: "/settings/account" | "/settings/teams" | "/settings/instance" | "/settings/audit";
     label: string;
   };
 
@@ -33,7 +33,10 @@
     { path: "/settings/account", label: labels.account },
     { path: "/settings/teams", label: messages.teamSettings.teams },
     ...(session.isAdmin
-      ? [{ path: "/settings/instance", label: labels.instance } satisfies SettingsSection]
+      ? ([
+          { path: "/settings/instance", label: labels.instance },
+          { path: "/settings/audit", label: labels.auditLog },
+        ] satisfies SettingsSection[])
       : []),
   ]);
 

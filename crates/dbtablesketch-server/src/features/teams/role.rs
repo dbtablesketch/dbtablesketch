@@ -106,11 +106,11 @@ pub struct MemberChangeCheck<'a> {
 }
 
 impl MemberChangeCheck<'_> {
-    /// Whether the change may be made (rows B3, B5 and B6). `roles` holds the role of the person
-    /// asking, of the member and of every owner, as far as they are in the team. The refusals, in
-    /// order: 404 outside the team, 403 for a role that is too low, 404 for nobody to change, 403
-    /// for what only an owner may do to an owner, and 409 `last_owner`.
-    pub fn judge(&self, roles: &[(String, TeamRole)]) -> Result<(), AppError> {
+    /// Whether the change may be made (rows B3, B5 and B6), and the role the member has. `roles`
+    /// holds the role of the person asking, of the member and of every owner, as far as they are in
+    /// the team. The refusals, in order: 404 outside the team, 403 for a role that is too low, 404
+    /// for nobody to change, 403 for what only an owner may do to an owner, and 409 `last_owner`.
+    pub fn judge(&self, roles: &[(String, TeamRole)]) -> Result<TeamRole, AppError> {
         let role_of = |user_id: &str| {
             roles
                 .iter()
@@ -125,7 +125,7 @@ impl MemberChangeCheck<'_> {
         let role = RoleCheck::new(self.user_id, needed_role).judge(role_of(self.user_id))?;
         let member_role = role_of(self.member_user_id).ok_or_else(member_not_found)?;
         if member_role != TeamRole::Owner {
-            return Ok(());
+            return Ok(member_role);
         }
         if role != TeamRole::Owner {
             return Err(role_too_low());
@@ -138,7 +138,7 @@ impl MemberChangeCheck<'_> {
         if !stays_owner && owner_count == 1 {
             return Err(AppError::LastOwner);
         }
-        Ok(())
+        Ok(member_role)
     }
 }
 
@@ -183,6 +183,7 @@ mod tests {
             change,
         }
         .judge(&roles)
+        .map(|_| ())
         .map_err(|error| error.code())
     }
 

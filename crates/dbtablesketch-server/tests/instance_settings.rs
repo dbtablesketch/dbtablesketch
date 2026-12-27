@@ -30,6 +30,7 @@ fn new_instance_settings() -> Value {
         "playground_table_cap": null,
         "snapshot_expiry": false,
         "update_check": "off",
+        "audit_days": 365,
     })
 }
 
@@ -319,6 +320,24 @@ async fn sv_05_3_an_unknown_key_or_a_bad_value_answers_422_and_saves_nothing() {
             "update_check_invalid",
             "a number update_check",
         ),
+        (
+            json!({ "audit_days": 29 }),
+            "audit_days",
+            "audit_days_invalid",
+            "too few audit_days",
+        ),
+        (
+            json!({ "audit_days": 3651 }),
+            "audit_days",
+            "audit_days_invalid",
+            "too many audit_days",
+        ),
+        (
+            json!({ "audit_days": 90.5 }),
+            "audit_days",
+            "audit_days_invalid",
+            "a part of a day as audit_days",
+        ),
     ];
     for (body, field, field_code, case) in cases {
         let response = server.save_settings(body, Some(&server.admin_token)).await;
@@ -390,6 +409,7 @@ async fn sv_05_4_a_saved_setting_survives_a_restart() {
         "playground_table_cap": null,
         "snapshot_expiry": false,
         "update_check": "daily",
+        "audit_days": 365,
     });
     assert_eq!(body_json(response).await, saved);
 
@@ -416,6 +436,7 @@ async fn sv_05_5_sign_up_is_off_on_a_new_instance_and_the_admin_turns_it_on() {
         "playground_table_cap": null,
         "snapshot_expiry": false,
         "update_check": "off",
+        "audit_days": 365,
     });
     assert_eq!(body_json(response).await, expected);
     assert_eq!(server.admin_settings().await, expected);

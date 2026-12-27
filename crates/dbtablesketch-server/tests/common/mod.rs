@@ -2,11 +2,18 @@
 //! hasher, clock, release source) and a state that serves them. Each test binary uses only some of these.
 #![allow(dead_code)]
 
+pub mod account_requests;
+pub mod audit_log;
+pub mod audited_requests;
+pub mod clock_advancing_timer;
+pub mod diagram_requests;
 pub mod email_server;
 pub mod fake_smtp_server;
+pub mod instance_requests;
 pub mod invitation_steps;
 mod running_server;
 pub mod sharing_server;
+pub mod team_requests;
 pub mod team_server;
 mod test_database;
 
@@ -16,6 +23,7 @@ pub use running_server::*;
 pub use test_database::*;
 
 use std::collections::VecDeque;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -28,14 +36,20 @@ use dbtablesketch_server::features::access::grants::repository::{GrantRepository
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::access::repository::AccessRepository;
 use dbtablesketch_server::features::accounts::repository::{
-    NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
+    NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
+use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
+use dbtablesketch_server::features::audit::export::ExportFormat;
+use dbtablesketch_server::features::audit::filter::AuditFilter;
+use dbtablesketch_server::features::audit::repository::{AuditLog, AuditRepository, RecordedEvent};
 use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::auth::cookie::SESSION_COOKIE_NAME;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::repository::{
-    NewSession, SessionRepository, SetupState, StoredSession,
+    NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
 };
+use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
@@ -46,7 +60,9 @@ use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::health::HealthCheck;
-use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
+use dbtablesketch_server::features::instance::repository::{
+    InstanceSettingsRepository, SettingChangesReader,
+};
 use dbtablesketch_server::features::invitations::invitation::Invitation;
 use dbtablesketch_server::features::invitations::repository::{
     AcceptedInvitation, InvitationRepository, NewInvitation,
@@ -289,7 +305,11 @@ pub struct FakeUserRepository {
 
 #[async_trait]
 impl UserRepository for FakeUserRepository {
-    async fn create_first_user(&self, new_user: NewUser) -> Result<Option<User>, AppError> {
+    async fn create_first_user(
+        &self,
+        new_user: NewUser,
+        _client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         if !users.is_empty() {
             return Ok(None);
@@ -304,7 +324,12 @@ impl UserRepository for FakeUserRepository {
         Ok(Some(user))
     }
 
-    async fn create_member(&self, new_user: NewUser) -> Result<Option<User>, AppError> {
+    async fn create_member(
+        &self,
+        new_user: NewUser,
+        _way: AccountWay,
+        _client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         if users
             .iter()
@@ -352,7 +377,7 @@ impl UserRepository for FakeUserRepository {
         user_id: &str,
         name: &str,
         email: &str,
-        _updated_at: OffsetDateTime,
+        _audit_source: AuditSource<'_>,
     ) -> Result<ProfileUpdate, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         if users
@@ -377,7 +402,8 @@ impl UserRepository for FakeUserRepository {
         &self,
         user_id: &str,
         password_hash: &str,
-        _updated_at: OffsetDateTime,
+        _setter: PasswordSetter<'_>,
+        _audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         let stored_user = users.iter_mut().find(|(user, _)| user.id == user_id);
@@ -390,7 +416,11 @@ impl UserRepository for FakeUserRepository {
         })
     }
 
-    async fn delete_account(&self, user_id: &str) -> Result<bool, AppError> {
+    async fn delete_account(
+        &self,
+        user_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         let count_before = users.len();
         users.retain(|(user, _)| user.id != user_id);
@@ -411,9 +441,56 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
     async fn save(
         &self,
         _values: Vec<(String, String)>,
-        _updated_at: OffsetDateTime,
+        _read_changes: &SettingChangesReader<'_>,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
+    }
+}
+
+/// An audit log without events, for the router tests over fakes.
+pub struct NoAuditRepository;
+
+#[async_trait]
+impl AuditRepository for NoAuditRepository {
+    async fn read_events(
+        &self,
+        _log: AuditLog<'_>,
+        _filter: &AuditFilter,
+        _count: u32,
+        _now: OffsetDateTime,
+    ) -> Result<Vec<RecordedEvent>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn list_people(&self, _log: AuditLog<'_>) -> Result<Vec<(String, String)>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn record_instance_export(
+        &self,
+        _format: ExportFormat,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn record_team_export(
+        &self,
+        role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _format: ExportFormat,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        role_check.judge(None).map(|_| ())
+    }
+
+    async fn delete_events_before(
+        &self,
+        _moment: OffsetDateTime,
+        _count: u32,
+    ) -> Result<u64, AppError> {
+        Ok(0)
     }
 }
 
@@ -463,6 +540,7 @@ impl VersionRepository for NoVersionRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _version_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
         Err(diagram_not_found())
     }
@@ -479,6 +557,7 @@ impl SharingRepository for NoSharingRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
+        _audit_source: AuditSource<'_>,
     ) -> Result<ShareId, AppError> {
         Err(diagram_not_found())
     }
@@ -487,6 +566,7 @@ impl SharingRepository for NoSharingRepository {
         &self,
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -496,6 +576,7 @@ impl SharingRepository for NoSharingRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _new_share_id: &ShareId,
+        _audit_source: AuditSource<'_>,
     ) -> Result<NewShareIdOutcome, AppError> {
         Err(diagram_not_found())
     }
@@ -586,6 +667,7 @@ impl GrantRepository for NoGrantRepository {
         _diagram_id: &str,
         _grantee: Grantee<'_>,
         _level: AccessLevel,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -595,11 +677,17 @@ impl GrantRepository for NoGrantRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _grantee: Grantee<'_>,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
 
-    async fn leave(&self, _user_id: &str, _diagram_id: &str) -> Result<(), AppError> {
+    async fn leave(
+        &self,
+        _user_id: &str,
+        _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
 }
@@ -618,6 +706,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _new_group: &UserGroup,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -628,6 +717,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _team_id: &str,
         _group_id: &str,
         _change: GroupChange,
+        _audit_source: AuditSource<'_>,
     ) -> Result<UserGroup, AppError> {
         Err(team_not_found())
     }
@@ -637,6 +727,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _group_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -647,6 +738,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _team_id: &str,
         _group_id: &str,
         _member_user_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -657,6 +749,7 @@ impl UserGroupRepository for NoUserGroupRepository {
         _team_id: &str,
         _group_id: &str,
         _member_user_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -674,6 +767,7 @@ impl InvitationRepository for NoInvitationRepository {
         _team_id: &str,
         _role: TeamRole,
         _new_invitation: NewInvitation,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -684,6 +778,7 @@ impl InvitationRepository for NoInvitationRepository {
         _diagram_id: &str,
         _level: AccessLevel,
         _new_invitation: NewInvitation,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -697,6 +792,7 @@ impl InvitationRepository for NoInvitationRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _invitation_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -706,6 +802,7 @@ impl InvitationRepository for NoInvitationRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _invitation_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -754,6 +851,7 @@ impl PasswordResetRepository for NoPasswordResetRepository {
         _token_hash: &str,
         _password_hash: &str,
         _now: OffsetDateTime,
+        _client_address: IpAddr,
     ) -> Result<bool, AppError> {
         Ok(false)
     }
@@ -781,6 +879,7 @@ impl TeamRepository for NoTeamRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _name: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<TeamRole, AppError> {
         Err(team_not_found())
     }
@@ -790,6 +889,7 @@ impl TeamRepository for NoTeamRepository {
         _role_check: RoleCheck<'_>,
         _team_id: &str,
         _confirmation: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
@@ -804,6 +904,7 @@ impl TeamRepository for NoTeamRepository {
         _team_id: &str,
         _member_user_id: &str,
         _new_role: TeamRole,
+        _audit_source: AuditSource<'_>,
     ) -> Result<TeamMember, AppError> {
         Err(team_not_found())
     }
@@ -813,11 +914,17 @@ impl TeamRepository for NoTeamRepository {
         _user_id: &str,
         _team_id: &str,
         _member_user_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
 
-    async fn leave(&self, _user_id: &str, _team_id: &str) -> Result<(), AppError> {
+    async fn leave(
+        &self,
+        _user_id: &str,
+        _team_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
         Err(team_not_found())
     }
 }
@@ -853,6 +960,7 @@ impl DiagramRepository for NoDiagramRepository {
         &self,
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
@@ -909,7 +1017,19 @@ pub struct SignedInSessionRepository;
 
 #[async_trait]
 impl SessionRepository for SignedInSessionRepository {
-    async fn create_session(&self, _new_session: NewSession) -> Result<(), AppError> {
+    async fn create_session(
+        &self,
+        _new_session: NewSession,
+        _sign_in: Option<SignInAttempt<'_>>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn record_failed_sign_in(
+        &self,
+        _user_id: &str,
+        _sign_in: SignInAttempt<'_>,
+    ) -> Result<(), AppError> {
         Ok(())
     }
 
@@ -934,14 +1054,10 @@ impl SessionRepository for SignedInSessionRepository {
         Ok(())
     }
 
-    async fn delete_user_sessions(&self, _user_id: &str) -> Result<(), AppError> {
-        Ok(())
-    }
-
-    async fn delete_other_user_sessions(
+    async fn delete_user_sessions(
         &self,
         _user_id: &str,
-        _kept_token_hash: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
     }
@@ -1004,6 +1120,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         sharing: Arc::new(NoSharingRepository),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
+        audit: Arc::new(NoAuditRepository),
         instance_key: InstanceKey::of_this_process(),
         given_email_settings: Arc::new(GivenEmailSettings::default()),
         mail_sender: Arc::new(SmtpSender::default()),
@@ -1012,6 +1129,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         source_url: None,
         setup_token: None,
         sign_in_limiter: Arc::new(SignInLimiter::default()),
+        failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
         snapshot_limiter: Arc::new(SnapshotLimiter::default()),
         trust_proxy: false,
         max_diagram_bytes: DEFAULT_MAX_DIAGRAM_BYTES,

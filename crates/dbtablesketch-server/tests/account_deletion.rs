@@ -7,6 +7,8 @@ mod common;
 
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::accounts::repository::{MEMBER_ROLE, NewUser};
+use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
+use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
 use dbtablesketch_server::features::auth::repository::NewSession;
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramListFields, NewDiagram, ThumbnailOutcome,
@@ -62,14 +64,18 @@ async fn database_with_two_accounts(test_name: &str) -> TestDatabase {
         let created_user = database
             .database
             .users
-            .create_member(NewUser {
-                id: user_id.to_owned(),
-                name: name.to_owned(),
-                email: email.to_owned(),
-                password_hash: "stored-hash".to_owned(),
-                role: MEMBER_ROLE.to_owned(),
-                created_at: fixed_now(),
-            })
+            .create_member(
+                NewUser {
+                    id: user_id.to_owned(),
+                    name: name.to_owned(),
+                    email: email.to_owned(),
+                    password_hash: "stored-hash".to_owned(),
+                    role: MEMBER_ROLE.to_owned(),
+                    created_at: fixed_now(),
+                },
+                AccountWay::SignUp,
+                UNKNOWN_CLIENT_ADDRESS,
+            )
             .await
             .expect("the user is stored");
         assert!(created_user.is_some(), "the user is new");
@@ -95,12 +101,15 @@ async fn database_with_two_accounts(test_name: &str) -> TestDatabase {
         database
             .database
             .sessions
-            .create_session(NewSession {
-                token_hash: token_hash.to_owned(),
-                user_id: user_id.to_owned(),
-                created_at: fixed_now(),
-                expires_at: fixed_now() + time::Duration::days(30),
-            })
+            .create_session(
+                NewSession {
+                    token_hash: token_hash.to_owned(),
+                    user_id: user_id.to_owned(),
+                    created_at: fixed_now(),
+                    expires_at: fixed_now() + time::Duration::days(30),
+                },
+                None,
+            )
             .await
             .expect("the session is stored");
     }
@@ -246,7 +255,10 @@ async fn delete_account_removes_the_user_their_diagrams_sessions_and_favorites()
     let deleted = database
         .database
         .users
-        .delete_account(FIRST_USER_ID)
+        .delete_account(
+            FIRST_USER_ID,
+            AuditSource::by_user(FIRST_USER_ID, fixed_now()),
+        )
         .await
         .expect("the deletion runs");
 
@@ -290,7 +302,14 @@ async fn a_failure_after_the_diagrams_are_deleted_keeps_everything() {
     );
     refuse_user_deletes(&database).await;
 
-    let outcome = database.database.users.delete_account(FIRST_USER_ID).await;
+    let outcome = database
+        .database
+        .users
+        .delete_account(
+            FIRST_USER_ID,
+            AuditSource::by_user(FIRST_USER_ID, fixed_now()),
+        )
+        .await;
 
     assert!(outcome.is_err(), "the refused delete fails the deletion");
     assert_eq!(row_counts(&database).await, counts_before);
@@ -305,7 +324,10 @@ async fn deleting_an_unknown_user_answers_false_and_deletes_nothing() {
     let deleted = database
         .database
         .users
-        .delete_account("0193b8a0-0000-7000-8000-0000000000ff")
+        .delete_account(
+            "0193b8a0-0000-7000-8000-0000000000ff",
+            AuditSource::by_user("0193b8a0-0000-7000-8000-0000000000ff", fixed_now()),
+        )
         .await
         .expect("the deletion runs");
 

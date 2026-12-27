@@ -11,6 +11,7 @@ use super::user_group::{GroupChange, UserGroup};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::features::teams::service::{TeamService, checked_name};
@@ -73,7 +74,7 @@ impl UserGroupService {
             is_everyone: false,
         };
         self.groups
-            .create_group(manager(user), team_id, &new_group)
+            .create_group(manager(user), team_id, &new_group, self.audit_source(user))
             .await?;
         Ok(new_group)
     }
@@ -92,14 +93,20 @@ impl UserGroupService {
             default_level: default_level.map(checked_default_level).transpose()?,
         };
         self.groups
-            .change_group(manager(user), team_id, group_id, change)
+            .change_group(
+                manager(user),
+                team_id,
+                group_id,
+                change,
+                self.audit_source(user),
+            )
             .await
     }
 
     /// Deletes a group with its grants (TM-05.5).
     pub async fn delete(&self, user: &User, team_id: &str, group_id: &str) -> Result<(), AppError> {
         self.groups
-            .delete_group(manager(user), team_id, group_id)
+            .delete_group(manager(user), team_id, group_id, self.audit_source(user))
             .await
     }
 
@@ -112,7 +119,13 @@ impl UserGroupService {
         member_user_id: &str,
     ) -> Result<(), AppError> {
         self.groups
-            .add_group_member(manager(user), team_id, group_id, member_user_id)
+            .add_group_member(
+                manager(user),
+                team_id,
+                group_id,
+                member_user_id,
+                self.audit_source(user),
+            )
             .await
     }
 
@@ -125,8 +138,19 @@ impl UserGroupService {
         member_user_id: &str,
     ) -> Result<(), AppError> {
         self.groups
-            .remove_group_member(manager(user), team_id, group_id, member_user_id)
+            .remove_group_member(
+                manager(user),
+                team_id,
+                group_id,
+                member_user_id,
+                self.audit_source(user),
+            )
             .await
+    }
+
+    /// Who the log says did it, and when.
+    fn audit_source<'a>(&self, user: &'a User) -> AuditSource<'a> {
+        AuditSource::by_user(&user.id, self.clock.now())
     }
 }
 

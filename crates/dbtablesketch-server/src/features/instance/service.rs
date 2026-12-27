@@ -2,6 +2,7 @@
 //! changes them, every new value passes its setting's check, and a change with any refused key or
 //! value saves nothing.
 
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::extract::FromRef;
@@ -9,10 +10,11 @@ use axum::extract::FromRef;
 use super::dto::{InstanceSettingsBody, InstanceSettingsChanges};
 use super::repository::InstanceSettingsRepository;
 use super::settings::{
-    InstanceSettings, setting_definition, setting_values, unknown_setting_error,
+    InstanceSettings, setting_changes, setting_definition, setting_values, unknown_setting_error,
 };
 use crate::error::AppError;
 use crate::features::accounts::repository::{ADMIN_ROLE, User};
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::state::AppState;
 
@@ -68,6 +70,7 @@ impl InstanceSettingsService {
         &self,
         admin: &User,
         changes: InstanceSettingsChanges,
+        client_address: IpAddr,
     ) -> Result<InstanceSettingsBody, AppError> {
         require_admin(admin)?;
         let mut field_errors = Vec::new();
@@ -86,8 +89,14 @@ impl InstanceSettingsService {
             return Err(AppError::InvalidFields(field_errors));
         }
         if !values.is_empty() {
+            let audit_source =
+                AuditSource::by_user(&admin.id, self.clock.now()).from_address(client_address);
             self.instance_settings
-                .save(values, self.clock.now())
+                .save(
+                    values,
+                    &|stored_rows| setting_changes(stored_rows, &changes),
+                    audit_source,
+                )
                 .await?;
         }
         self.settings_body().await

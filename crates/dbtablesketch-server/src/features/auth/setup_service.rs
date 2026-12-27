@@ -1,6 +1,7 @@
 //! First-run setup (SV-03.3 to SV-03.6): checks the setup token and the fields, hashes the
 //! password and stores the instance admin as the first user.
 
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::extract::FromRef;
@@ -60,6 +61,8 @@ pub struct SetupInput {
     pub email: String,
     /// The admin's password, dropped once hashed.
     pub password: String,
+    /// Where the request came from, for the audit log.
+    pub client_address: IpAddr,
 }
 
 /// Creates the instance admin, with the ports it needs.
@@ -129,7 +132,7 @@ impl SetupService {
             created_at,
         };
         self.users
-            .create_first_user(new_user)
+            .create_first_user(new_user, input.client_address)
             .await?
             .ok_or(AppError::AlreadySetUp)
     }

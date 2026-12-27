@@ -14,6 +14,7 @@ use super::sign_in_limit::SignInLimiter;
 use crate::error::AppError;
 use crate::features::accounts::repository::{MEMBER_ROLE, NewUser, User, UserRepository};
 use crate::features::accounts::{email_field_error, name_field_error};
+use crate::features::audit::event::AccountWay;
 use crate::features::instance::service::InstanceSettingsService;
 use crate::state::AppState;
 
@@ -91,7 +92,7 @@ impl SignUpService {
     /// Public sign-up: [`Self::ensure_sign_up_allowed`], then [`Self::create_member`].
     pub async fn sign_up(&self, input: SignUpInput) -> Result<User, AppError> {
         self.ensure_sign_up_allowed(input.client_address).await?;
-        self.create_member(input).await
+        self.create_member(input, AccountWay::SignUp).await
     }
 
     /// Stores a new member, once the caller has checked that sign-up is allowed. In order: the
@@ -99,7 +100,11 @@ impl SignUpService {
     /// `email_taken` when an account has this email without regard to case (AC-01.3), which
     /// counts as a failed sign-in from the address, so sign-up cannot test many emails. Nothing is
     /// stored on any of them.
-    pub async fn create_member(&self, input: SignUpInput) -> Result<User, AppError> {
+    pub async fn create_member(
+        &self,
+        input: SignUpInput,
+        way: AccountWay,
+    ) -> Result<User, AppError> {
         let now = self.clock.now();
         if let Some(locked_until) =
             self.sign_in_limiter
@@ -141,7 +146,11 @@ impl SignUpService {
             role: MEMBER_ROLE.to_owned(),
             created_at,
         };
-        match self.users.create_member(new_user).await? {
+        match self
+            .users
+            .create_member(new_user, way, client_address)
+            .await?
+        {
             Some(user) => Ok(user),
             None => {
                 self.sign_in_limiter

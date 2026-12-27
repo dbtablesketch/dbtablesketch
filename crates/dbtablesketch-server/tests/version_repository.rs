@@ -6,6 +6,7 @@ mod common;
 
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListFields, NewDiagram, SaveOutcome,
 };
@@ -344,7 +345,12 @@ async fn vh_02_2_another_users_or_an_unknown_diagram_is_missing_to_tag_and_delet
             .await
             .expect_err("the tag is refused");
         let delete_refusal = repository
-            .delete(level_check, diagram_id, &version_id(1))
+            .delete(
+                level_check,
+                diagram_id,
+                &version_id(1),
+                AuditSource::by_user(level_check.user_id, fixed_now()),
+            )
             .await
             .expect_err("the delete is refused");
         for refusal in [tag_refusal, delete_refusal] {
@@ -369,7 +375,12 @@ async fn a_version_of_another_diagram_is_missing_to_find_and_delete() {
         .await
         .expect("the author is read");
     let is_deleted = repository
-        .delete(OWNER_EDITS, SECOND_DIAGRAM_ID, &version_id(1))
+        .delete(
+            OWNER_EDITS,
+            SECOND_DIAGRAM_ID,
+            &version_id(1),
+            AuditSource::by_user(OWNER_USER_ID, fixed_now()),
+        )
         .await
         .expect("the delete runs");
     let second_list = repository
@@ -401,7 +412,12 @@ async fn vh_02_3_deleting_one_version_keeps_the_others_even_of_the_same_name() {
 
     for (is_deleted, attempt) in [(true, "the first delete"), (false, "the second delete")] {
         let answer = versions(&database)
-            .delete(OWNER_EDITS, DIAGRAM_ID, &version_id(2))
+            .delete(
+                OWNER_EDITS,
+                DIAGRAM_ID,
+                &version_id(2),
+                AuditSource::by_user(OWNER_USER_ID, fixed_now()),
+            )
             .await
             .expect("the delete runs");
         assert_eq!(answer, is_deleted, "{attempt}");
@@ -435,6 +451,7 @@ async fn vh_01_5_deleting_the_diagram_deletes_its_versions_and_no_others() {
         .delete(
             LevelCheck::new(OWNER_USER_ID, AccessLevel::Admin),
             DIAGRAM_ID,
+            AuditSource::by_user(OWNER_USER_ID, fixed_now()),
         )
         .await
         .expect("the diagram is deleted");
@@ -452,7 +469,10 @@ async fn deleting_the_account_deletes_the_versions_of_its_diagrams() {
     let is_deleted = database
         .database
         .users
-        .delete_account(OWNER_USER_ID)
+        .delete_account(
+            OWNER_USER_ID,
+            AuditSource::by_user(OWNER_USER_ID, fixed_now()),
+        )
         .await
         .expect("the account is deleted");
 

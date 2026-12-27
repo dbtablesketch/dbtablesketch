@@ -33,6 +33,7 @@ pub async fn setup(
     State(setup_service): State<SetupService>,
     State(session_service): State<SessionService>,
     State(session_cookies): State<SessionCookies>,
+    ClientAddress(client_address): ClientAddress,
     request: Result<Json<SetupRequest>, JsonRejection>,
 ) -> Result<Response, AppError> {
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
@@ -42,6 +43,7 @@ pub async fn setup(
             name: request.name,
             email: request.email,
             password: request.password,
+            client_address,
         })
         .await?;
     let started_session = session_service.start_session(user).await?;
@@ -129,10 +131,11 @@ pub async fn sign_out(
 pub async fn sign_out_everywhere(
     State(session_service): State<SessionService>,
     State(session_cookies): State<SessionCookies>,
+    ClientAddress(client_address): ClientAddress,
     current_user: CurrentUser,
 ) -> Result<Response, AppError> {
     session_service
-        .sign_out_everywhere(&current_user.user.id)
+        .sign_out_everywhere(&current_user.user.id, client_address)
         .await?;
     Ok(cleared_cookie_answer(session_cookies))
 }

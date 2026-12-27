@@ -14,12 +14,15 @@ use axum::extract::FromRef;
 use dbtablesketch_server::config::{
     CONFIG_SETTING, ResetPasswordArguments, SETTING_DEFINITIONS, ServerCommand, load_startup,
 };
+use dbtablesketch_server::features::audit::kind::AuditKind;
+use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::session_service::{SessionService, session_token_hash};
 use dbtablesketch_server::features::auth::setup_service::{SetupInput, SetupService};
 use dbtablesketch_server::infrastructure::argon2_hasher::Argon2PasswordHasher;
 use dbtablesketch_server::infrastructure::db::AppDatabase;
 
+use common::audit_log::stored_events;
 use common::{TestDatabase, test_database, test_password, valid_password};
 
 /// The admin's email as setup stores it.
@@ -46,6 +49,7 @@ async fn set_up_instance(test_name: &str) -> SetUpInstance {
             name: "Admin".to_owned(),
             email: ADMIN_EMAIL.to_owned(),
             password: valid_password(),
+            client_address: UNKNOWN_CLIENT_ADDRESS,
         })
         .await
         .expect("setup creates the admin");
@@ -175,6 +179,41 @@ async fn sv_04_15_reset_password_with_password_stdin_sets_the_password_and_delet
         "the user's sessions are deleted"
     );
     database.close().await;
+}
+
+// AC: SV-12.2, SV-12.3
+#[tokio::test]
+async fn sv_12_2_the_command_writes_an_event_without_a_person_or_an_address() {
+    let mut instance = set_up_instance("reset-password-audit").await;
+    let new_password = test_password("new battery staple ", 2);
+    for (email, is_successful) in [("nobody@example.com", false), (ADMIN_EMAIL, true)] {
+        let output = run_reset_password(
+            &instance,
+            &["--email", email, "--password-stdin"],
+            Some(&format!("{new_password}\n")),
+        );
+        assert_eq!(output.status.success(), is_successful, "{email}");
+    }
+
+    instance.database.reopen().await;
+    let database = &instance.database;
+    let admin_id = database.text("SELECT id FROM users", &[]).await;
+    let mut events = stored_events(database).await;
+    events.retain(|event| event.kind != AuditKind::AccountCreated.as_str());
+    let [event] = events.as_slice() else {
+        panic!("one event, not {}", events.len());
+    };
+    assert_eq!(event.kind, AuditKind::PasswordReset.as_str());
+    assert_eq!(event.log, "instance");
+    assert_eq!(event.actor_user_id, "operator");
+    assert_eq!(event.subject_id, admin_id);
+    assert_eq!(event.details, serde_json::json!({ "way": "command" }));
+    assert_eq!(event.client_address, "none");
+    let log = format!("{:?}", database.contents().await["audit_events"]);
+    for forbidden_text in [ADMIN_EMAIL, new_password.trim_end(), "$argon2id$"] {
+        assert!(!log.contains(forbidden_text), "the log holds a secret");
+    }
+    database.database.close().await;
 }
 
 // AC: SV-04.15

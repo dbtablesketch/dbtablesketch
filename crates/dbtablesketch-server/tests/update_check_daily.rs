@@ -5,64 +5,21 @@
 
 mod common;
 
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
 
-use async_trait::async_trait;
 use axum::extract::FromRef;
-use dbtablesketch_server::features::auth::clock::{Clock, Timer};
+use dbtablesketch_server::features::audit::event::AuditSource;
+use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::update_check::daily_check::run_daily_checks;
 use dbtablesketch_server::features::update_check::service::{UpdateCheckService, UpdateCheckState};
 use dbtablesketch_server::features::update_check::source::ReleaseSourceProblem;
 use dbtablesketch_server::state::AppState;
-use tokio::sync::Notify;
 
+use common::clock_advancing_timer::ClockAdvancingTimer;
 use common::{
     FixedClock, RecordingReleaseSource, TestDatabase, published_release, stable_build,
     test_database,
 };
-
-/// One hour, the unit of a run's length.
-const ONE_HOUR: Duration = Duration::from_secs(60 * 60);
-
-/// A timer that moves the fixed clock on by each wait's length and returns at once, until the run's
-/// length is spent: then it tells the test the run is over and never returns.
-struct ClockAdvancingTimer {
-    clock: Arc<FixedClock>,
-    hours_left: Mutex<u32>,
-    finished: Notify,
-}
-
-impl ClockAdvancingTimer {
-    fn new(clock: Arc<FixedClock>, run_hours: u32) -> Self {
-        Self {
-            clock,
-            hours_left: Mutex::new(run_hours),
-            finished: Notify::new(),
-        }
-    }
-}
-
-#[async_trait]
-impl Timer for ClockAdvancingTimer {
-    async fn wait(&self, length: Duration) {
-        self.clock.set(self.clock.now() + length);
-        let length_in_hours = u32::try_from(length.as_secs() / ONE_HOUR.as_secs())
-            .expect("a beat is a few hours at most");
-        let is_run_over = {
-            let mut hours_left = self
-                .hours_left
-                .lock()
-                .expect("the hours lock is not poisoned");
-            *hours_left = hours_left.saturating_sub(length_in_hours);
-            *hours_left == 0
-        };
-        if is_run_over {
-            self.finished.notify_one();
-            std::future::pending::<()>().await;
-        }
-    }
-}
 
 /// A stable `0.2.0` server over a fresh app database, with the recording release source and the
 /// update check's state kept across runs.
@@ -108,7 +65,8 @@ impl DailyCheckServer {
             .instance_settings
             .save(
                 vec![("update_check".to_owned(), format!("\"{mode}\""))],
-                self.clock.now(),
+                &|_| Vec::new(),
+                AuditSource::by_user("the admin", self.clock.now()),
             )
             .await
             .expect("the mode is saved");

@@ -1,7 +1,7 @@
 // The admin's instance settings (SV-05.1 to SV-05.5) for the server build's /settings/instance:
 // `GET` and `PUT /api/instance/settings`. The wire keys are the server's (`sign_up_open`,
 // `invitations_create_accounts`, `playground_open`, `playground_table_cap`, `snapshot_expiry`,
-// `update_check`; decision D2 of the instance-settings-and-accounts plan); the page works with the names below. A member gets 403
+// `update_check`, `audit_days`; decision D2 of the instance-settings-and-accounts plan); the page works with the names below. A member gets 403
 // `forbidden` and a refused value 422 `invalid_fields` with the error under the setting's wire key
 // (decision D6), both as `AuthRequestError`.
 import { ServerApiRequester, type AuthClientMessages } from "#lib/server-api/server-api-request.ts";
@@ -24,6 +24,8 @@ export type InstanceSettings = {
   /** Whether snapshot links expire (PG-05.1); off on a new instance. */
   isSnapshotExpiryOn: boolean;
   updateCheck: UpdateCheckMode;
+  /** How many days the audit logs keep an event (SV-12.6); 365 on a new instance. */
+  auditDays: number;
 };
 
 /** Each setting's key in the API, which is also the key of its field error (decision D6). */
@@ -34,6 +36,7 @@ export const instanceSettingWireKeys = {
   playgroundTableCap: "playground_table_cap",
   isSnapshotExpiryOn: "snapshot_expiry",
   updateCheck: "update_check",
+  auditDays: "audit_days",
 } as const satisfies Record<keyof InstanceSettings, string>;
 
 /** The instance settings endpoints, on a `fetch` that tests can replace. */
@@ -78,6 +81,7 @@ export class InstanceSettingsClient {
 function instanceSettingsOf(answer: Record<string, unknown>): InstanceSettings {
   const updateCheck = answer[instanceSettingWireKeys.updateCheck];
   const playgroundTableCap = answer[instanceSettingWireKeys.playgroundTableCap];
+  const auditDays = answer[instanceSettingWireKeys.auditDays];
   return {
     isSignUpOpen: answer[instanceSettingWireKeys.isSignUpOpen] === true,
     canInvitationsCreateAccounts:
@@ -86,5 +90,6 @@ function instanceSettingsOf(answer: Record<string, unknown>): InstanceSettings {
     playgroundTableCap: typeof playgroundTableCap === "number" ? playgroundTableCap : null,
     isSnapshotExpiryOn: answer[instanceSettingWireKeys.isSnapshotExpiryOn] === true,
     updateCheck: updateCheckModes.find((mode) => mode === updateCheck) ?? "off",
+    auditDays: typeof auditDays === "number" ? auditDays : 365,
   };
 }

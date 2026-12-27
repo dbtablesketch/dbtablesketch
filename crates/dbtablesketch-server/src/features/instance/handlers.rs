@@ -7,6 +7,7 @@ use axum::extract::rejection::JsonRejection;
 use super::dto::{InstanceSettingsBody, InstanceSettingsChanges, PublicInstanceBody};
 use super::service::{InstanceSettingsService, require_admin};
 use crate::error::AppError;
+use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::email::service::EmailSettingsService;
 use crate::state::AppState;
@@ -28,13 +29,14 @@ pub async fn read_instance_settings(
 /// `invalid_json` for a body that is not a JSON object; 422 `invalid_fields`.
 pub async fn save_instance_settings(
     State(instance_settings_service): State<InstanceSettingsService>,
+    ClientAddress(client_address): ClientAddress,
     current_user: CurrentUser,
     changes: Result<Json<InstanceSettingsChanges>, JsonRejection>,
 ) -> Result<Json<InstanceSettingsBody>, AppError> {
     require_admin(&current_user.user)?;
     let Json(changes) = changes.map_err(|_| AppError::InvalidJson)?;
     let settings = instance_settings_service
-        .save(&current_user.user, changes)
+        .save(&current_user.user, changes, client_address)
         .await?;
     Ok(Json(settings))
 }

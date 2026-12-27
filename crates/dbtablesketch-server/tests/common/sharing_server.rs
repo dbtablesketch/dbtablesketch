@@ -8,13 +8,16 @@ use axum::http::header::{CONTENT_TYPE, COOKIE, IF_NONE_MATCH, SET_COOKIE};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
+use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
+use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::state::AppState;
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
+use super::audit_log::clear_audit_events;
 use super::{
     CountingPasswordHasher, FixedClock, TestDatabase, fixture_assets, test_database, valid_password,
 };
@@ -61,7 +64,7 @@ impl Answer {
 }
 
 /// What the router over `state` answers to the request.
-async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
+pub async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
     let response: Response = build_router(state)
         .oneshot(request)
         .await
@@ -80,7 +83,7 @@ async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
 }
 
 /// An API request, signed in when a session token is given.
-fn request_for(
+pub fn request_for(
     method: Method,
     path: &str,
     body: Option<&str>,
@@ -118,6 +121,8 @@ pub struct SharingServer {
     pub password_hasher: Arc<CountingPasswordHasher>,
     /// One limiter for every request, as one running server has.
     pub sign_in_limiter: Arc<SignInLimiter>,
+    /// Shared by every request too, or an event would end with the request it comes from.
+    pub failed_sign_in_events: Arc<AfterAnswerTasks>,
     pub owner_token: String,
     pub member_token: String,
 }
@@ -129,6 +134,7 @@ impl SharingServer {
             clock: Arc::new(FixedClock::default()),
             password_hasher: Arc::new(CountingPasswordHasher::default()),
             sign_in_limiter: Arc::new(SignInLimiter::default()),
+            failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
             owner_token: String::new(),
             member_token: String::new(),
         };
@@ -143,21 +149,25 @@ impl SharingServer {
             )
             .await;
         assert_eq!(created.status, StatusCode::CREATED);
+        // The accounts and the sign-in are only what the tests start from.
+        clear_audit_events(&server.database).await;
         server
     }
 
-    pub async fn send_request(&self, request: Request<Body>) -> Answer {
-        let state = AppState {
+    /// A new state over the database, as every request gets it.
+    pub fn state(&self) -> AppState {
+        AppState {
+            assets: fixture_assets(),
             clock: self.clock.clone(),
             password_hasher: self.password_hasher.clone(),
             sign_in_limiter: self.sign_in_limiter.clone(),
+            failed_sign_in_events: self.failed_sign_in_events.clone(),
             ..self.database.state()
-        };
-        let state = AppState {
-            assets: fixture_assets(),
-            ..state
-        };
-        answer_of(state, request).await
+        }
+    }
+
+    pub async fn send_request(&self, request: Request<Body>) -> Answer {
+        answer_of(self.state(), request).await
     }
 
     pub async fn send(
