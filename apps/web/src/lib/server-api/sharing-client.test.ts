@@ -131,12 +131,12 @@ test("a share id from the address stays inside its place in the path", async () 
 
 test("SH-01.6 only an answer that opens the diagram makes it the visitor's own", async () => {
   const owner = clientAnswering(() => new Response(null, { status: 200 }));
-  expect(await owner.client.isOwnDiagram("shop")).toBe(true);
+  expect(await owner.client.isOpenInEditorAllowed("shop")).toBe(true);
   expect(owner.sent).toEqual([{ path: "/api/diagrams/shop", method: "HEAD", ifNoneMatch: null }]);
   for (const status of [401, 404, 500]) {
     const visitor = clientAnswering(() => new Response(null, { status }));
-    expect(await visitor.client.isOwnDiagram("shop")).toBe(false);
+    expect(await visitor.client.isOpenInEditorAllowed("shop")).toBe(false);
   }
   const offline = clientAnswering(() => Promise.reject(new TypeError("Failed to fetch")));
-  expect(await offline.client.isOwnDiagram("shop")).toBe(false);
+  expect(await offline.client.isOpenInEditorAllowed("shop")).toBe(false);
 });

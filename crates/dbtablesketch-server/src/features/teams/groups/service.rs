@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use serde_json::Value;
 
-use super::repository::{UserGroupRepository, UserGroupWithMembers};
+use super::repository::{ListedUserGroup, UserGroupRepository};
 use super::user_group::{GroupChange, UserGroup};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
@@ -35,13 +35,11 @@ impl FromRef<AppState> for UserGroupService {
 }
 
 impl UserGroupService {
-    /// The team's groups with their members: Everyone first, then the others by name.
-    pub async fn list(
-        &self,
-        user: &User,
-        team_id: &str,
-    ) -> Result<Vec<UserGroupWithMembers>, AppError> {
-        self.teams.find(user, team_id).await?;
+    /// The team's groups with their members: Everyone first, then the others by name. Only who runs
+    /// the groups learns on how many diagrams each has a grant, since a plain member may not be able
+    /// to open them all.
+    pub async fn list(&self, user: &User, team_id: &str) -> Result<Vec<ListedUserGroup>, AppError> {
+        let team = self.teams.find(user, team_id).await?;
         let mut groups = self.groups.list_groups(team_id).await?;
         groups.sort_by_cached_key(|listed| {
             (
@@ -52,6 +50,9 @@ impl UserGroupService {
         });
         for listed in &mut groups {
             listed.member_user_ids.sort();
+            if team.role < TeamRole::Admin {
+                listed.diagram_count = None;
+            }
         }
         Ok(groups)
     }

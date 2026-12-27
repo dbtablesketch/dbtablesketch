@@ -293,6 +293,7 @@ describe("ServerStorage", () => {
           is_favorite: true,
           visibility: "public",
           share_id: "AAAAAAAAAAAAAAAAAAAAAA",
+          access: "comment",
         },
       ]),
     ]);
@@ -309,6 +310,7 @@ describe("ServerStorage", () => {
         thumbnailRevision: 2,
         isFavorite: true,
         visibility: "public",
+        access: "comment",
         revision: 3,
       },
     ]);
@@ -345,9 +347,44 @@ describe("ServerStorage", () => {
         thumbnailRevision: null,
         isFavorite: false,
         visibility: "private",
+        access: "view",
         revision: 0,
       },
     ]);
+  });
+
+  test("TM-03.6 the list says which diagrams the person may only look at", async () => {
+    const listed = (["view", "comment", "edit", "admin"] as const).map((access) => ({
+      id: access,
+      name: access,
+      dialect: "mysql",
+      table_count: 0,
+      updated_at: "2026-12-16T10:00:00Z",
+      access,
+    }));
+    const { storage } = fakeFetch([jsonResponse(200, listed)]);
+
+    const summaries = await storage.list();
+
+    expect(summaries.filter((summary) => summary.isChangeAllowed === false)).toHaveLength(2);
+    expect(summaries[2]).not.toHaveProperty("isChangeAllowed");
+    expect(summaries[3]).not.toHaveProperty("isChangeAllowed");
+  });
+
+  test("TM-03.5 readLevel asks for the level again and keeps the revision this tab holds", async () => {
+    const answer = (revision: number, access: string) =>
+      jsonResponse(200, {
+        revision,
+        updated_at: "2026-12-16T10:00:00Z",
+        document: {},
+        access,
+      });
+    const { storage } = fakeFetch([answer(2, "edit"), answer(5, "comment")]);
+    await storage.load(blogId);
+
+    expect(await storage.readLevel(blogId)).toBe("comment");
+    expect(storage.levelOf(blogId)).toBe("comment");
+    expect(storage.revisionOf(blogId)).toBe(2);
   });
 
   test("listDashboard fails with the unexpected answer when the list is not an array", async () => {
@@ -424,6 +461,47 @@ describe("ServerStorage", () => {
 
     await storage.save("copy", bytes);
     expect(storage.accessOf("copy")).toEqual({ visibility: "private", shareId: null });
+  });
+
+  test("TM-03.4 the level is what the last load said, view when it says none, admin for a new diagram", async () => {
+    const diagramWith = (access?: unknown) =>
+      jsonResponse(200, {
+        revision: 1,
+        updated_at: "2026-12-16T10:00:00Z",
+        document: blogDocument,
+        visibility: "private",
+        share_id: null,
+        access,
+      });
+    const { storage } = fakeFetch([
+      diagramWith("edit"),
+      savedResponse(200, 2),
+      diagramWith("comment"),
+      diagramWith(),
+      diagramWith("owner"),
+      savedResponse(201, 1),
+      savedResponse(201, 1),
+    ]);
+
+    expect(storage.levelOf(blogId)).toBeNull();
+    expect(storage.savedAtOf(blogId)).toBeNull();
+    const bytes = await storage.load(blogId);
+    expect(storage.levelOf(blogId)).toBe("edit");
+    expect(storage.savedAtOf(blogId)).toBe("2026-12-16T10:00:00Z");
+    await storage.save(blogId, bytes);
+    expect(storage.levelOf(blogId)).toBe("edit");
+    expect(storage.savedAtOf(blogId)).toBe("2026-12-16T10:05:00Z");
+    await storage.load(blogId);
+    expect(storage.levelOf(blogId)).toBe("comment");
+    for (let load = 0; load < 2; load += 1) {
+      await storage.load(blogId);
+      expect(storage.levelOf(blogId)).toBe("view");
+    }
+
+    await storage.save("saved copy", bytes);
+    await storage.create("created copy", bytes);
+    expect(storage.levelOf("saved copy")).toBe("admin");
+    expect(storage.levelOf("created copy")).toBe("admin");
   });
 
   test("SH-04.2 a save takes in an access another tab changed, but not over this tab's newer choice", async () => {
@@ -621,4 +699,18 @@ describe("the places of an account", () => {
     );
     expect(storage.revisionOf(blogId)).toBeNull();
   });
+});
+
+test("TM-06.4 leaving a diagram is one request, and a refusal says that it was one", async () => {
+  const { requests, storage } = fakeFetch([
+    new Response(null, { status: 204 }),
+    errorResponse(403, "forbidden", "Only a guest can leave a diagram."),
+  ]);
+  await storage.leave(blogId);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({
+    method: "DELETE",
+    path: `/api/diagrams/${blogId}/access/me`,
+  });
+  expect((await rejection(storage.leave(blogId))).serverCode).toBe("forbidden");
 });

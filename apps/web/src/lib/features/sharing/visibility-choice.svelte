@@ -11,10 +11,12 @@
     label: string;
     hint?: string;
     visibility: DiagramVisibility;
+    /** Whether nobody but the owner has access; when that is not known, Private does not say it. */
+    isOnlyForOwner?: boolean;
     onChoose: (visibility: DiagramVisibility) => void;
   };
 
-  let { label, hint, visibility, onChoose }: Props = $props();
+  let { label, hint, visibility, isOnlyForOwner = false, onChoose }: Props = $props();
 
   const choiceId = $props.id();
   const choices = [
@@ -53,7 +55,9 @@
           {shareMessages.visibility[choice.visibility]}
         </span>
         <span id="{choiceId}-{choice.visibility}-hint" class="text-xs text-foreground/80">
-          {shareMessages.visibilityHints[choice.visibility]}
+          {choice.visibility === "private" && !isOnlyForOwner
+            ? shareMessages.privateWithPeople
+            : shareMessages.visibilityHints[choice.visibility]}
         </span>
       </span>
     </label>

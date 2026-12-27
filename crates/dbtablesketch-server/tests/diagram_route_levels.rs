@@ -23,6 +23,9 @@ const MEMBER_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000002";
 /// A diagram id nobody has.
 const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
 
+/// A second diagram of the team, for the test that needs one.
+const OTHER_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000fc";
+
 /// The library of the server's owner, in a team, with something for every route to find: a thumbnail, the
 /// member's star, a version of the owner's and one of the member's.
 struct RouteServer {
@@ -71,7 +74,7 @@ impl ExampleRequest {
 /// A valid request to this diagram for each line of the table. A new line needs one here.
 fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
     match (rule.method.as_str(), rule.path) {
-        ("GET", "" | "/thumbnail" | "/versions" | "/versions/{version_id}") => {
+        ("GET", "" | "/thumbnail" | "/versions" | "/versions/{version_id}" | "/access") => {
             ExampleRequest::without_body(StatusCode::OK)
         }
         // A document with another id than the path's is refused before the level is asked.
@@ -110,7 +113,16 @@ fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
                 StatusCode::OK,
             )
         }
-        ("DELETE", "/access/users/{user_id}" | "/access/groups/{group_id}") => {
+        // The member who sends the requests is not in the team, so with a level they are a guest.
+        ("DELETE", "/access/me" | "/access/users/{user_id}" | "/access/groups/{group_id}") => {
+            ExampleRequest::without_body(StatusCode::NO_CONTENT)
+        }
+        ("POST", "/invitations") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "email": "guest@example.com", "level": "view" }).to_string(),
+            StatusCode::CREATED,
+        ),
+        ("DELETE", "/invitations/{invitation_id}") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }
         (method, path) => panic!("add a request for {method} {DIAGRAM_PATH}{path} to this test"),
@@ -161,7 +173,7 @@ impl RouteServer {
     }
 
     /// Puts the library into a team of its owner, with a colleague and a user group that both can
-    /// view it. The member who sends the requests is not in the team.
+    /// view it and a pending invitation to it. The member who sends the requests is not in the team.
     async fn move_into_a_team(&self) {
         let database = &self.server.database;
         for sql in [
@@ -180,9 +192,57 @@ impl RouteServer {
              SELECT id, 'colleague', 'view' FROM diagrams",
             "INSERT INTO diagram_group_grants (diagram_id, group_id, level) \
              SELECT id, 'readers', 'view' FROM diagrams",
+            "INSERT INTO invitations \
+             (id, token_hash, email, invited_by, expires_at, diagram_id, level) \
+             SELECT 'pending', 'hash', 'new@example.com', team_members.user_id, \
+             '2026-12-20T09:30:00Z', diagrams.id, 'view' FROM diagrams \
+             JOIN team_members ON team_members.team_id = diagrams.team_id \
+             WHERE team_members.role = 'owner'",
         ] {
             database.execute(sql, &[]).await;
         }
+    }
+
+    /// Makes the member who sends the requests a plain member of the team.
+    async fn join_team(&self) {
+        self.server
+            .database
+            .execute(
+                "INSERT INTO team_members (team_id, user_id, role) VALUES ('team', ?, 'member')",
+                &[MEMBER_USER_ID],
+            )
+            .await;
+    }
+
+    /// Adds a second diagram to the team, a copy of the library on which the member has admin.
+    async fn add_diagram_the_member_administers(&self) {
+        let database = &self.server.database;
+        database
+            .execute(
+                "INSERT INTO diagrams (id, team_id, revision, document, name, description, dialect, \
+                 table_count, created_at, updated_at) \
+                 SELECT ?, team_id, revision, document, name, description, dialect, table_count, \
+                 created_at, updated_at FROM diagrams",
+                &[OTHER_DIAGRAM_ID],
+            )
+            .await;
+        database
+            .execute(
+                "INSERT INTO diagram_user_grants (diagram_id, user_id, level) \
+                 VALUES (?, ?, 'admin')",
+                &[OTHER_DIAGRAM_ID, MEMBER_USER_ID],
+            )
+            .await;
+        let answer = self
+            .server
+            .send(
+                Method::GET,
+                &format!("/api/diagrams/{OTHER_DIAGRAM_ID}/access"),
+                None,
+                Some(&self.server.member_token),
+            )
+            .await;
+        assert_eq!(answer.status, StatusCode::OK);
     }
 
     /// Gives the member this level by a direct grant.
@@ -209,7 +269,8 @@ impl RouteServer {
             .replace("{diagram_id}", diagram_id)
             .replace("{version_id}", version_id)
             .replace("{user_id}", "colleague")
-            .replace("{group_id}", "readers");
+            .replace("{group_id}", "readers")
+            .replace("{invitation_id}", "pending");
         assert!(!path.contains('{'), "fill in every id of {path}");
         let mut request = Request::builder()
             .method(rule.method.clone())
@@ -334,6 +395,42 @@ async fn tm_03_1_with_edit_every_route_answers_as_its_row_says() {
 #[tokio::test]
 async fn tm_03_1_with_admin_every_route_answers_as_its_row_says() {
     check_every_route_with(AccessLevel::Admin).await;
+}
+
+// AC: TM-07.2
+#[tokio::test]
+async fn tm_07_2_a_member_with_an_admin_grant_does_all_of_row_a4_on_that_diagram() {
+    for rule in ROUTE_RULES {
+        if rule.row != RightsRow::Administer {
+            continue;
+        }
+        let route_server = RouteServer::start_public("member-admin").await;
+        route_server.join_team().await;
+        route_server.grant(AccessLevel::Admin).await;
+        let answer = route_server.member_sends(rule, LIBRARY_ID).await;
+        assert_eq!(
+            answer.status,
+            example_request(rule, LIBRARY_ID).allowed_status,
+            "{}",
+            case_name(rule, Some(AccessLevel::Admin))
+        );
+    }
+}
+
+// AC: TM-07.2
+#[tokio::test]
+async fn tm_07_2_admin_on_one_diagram_changes_nothing_on_another_the_member_can_view() {
+    let route_server = RouteServer::start_public("another-diagram").await;
+    route_server.join_team().await;
+    route_server.add_diagram_the_member_administers().await;
+    route_server.grant(AccessLevel::View).await;
+    for rule in ROUTE_RULES {
+        if [RightsRow::Change, RightsRow::Administer].contains(&rule.row) {
+            route_server
+                .assert_refused_without_a_change(rule, Some(AccessLevel::View))
+                .await;
+        }
+    }
 }
 
 // AC: TM-03.7

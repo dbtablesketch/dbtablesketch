@@ -1762,6 +1762,10 @@
       }
       return;
     }
+    // Below edit an object that is dragged stays where it is (TM-03.4).
+    if (diagram.isReadOnly) {
+      return;
+    }
     if (gesture.kind === "resize-table") {
       const table = diagram.table(gesture.id);
       if (!table) {
@@ -2223,6 +2227,7 @@
               schemaName={diagram.schemaNameOf(table)}
               isDimmed={dimmedTableIds.has(table.id)}
               issueCount={issueCountByTable[table.id] ?? 0}
+              isEditable={!diagram.isReadOnly}
               onIssueClick={() => editor.showRightPanelTab("issues")}
               onToggleLocked={(tableId) => {
                 const lockedTable = diagram.table(tableId);
@@ -2269,6 +2274,7 @@
               class="absolute"
               style="left: {note.x}px; top: {note.y}px; width: {note.width}px; height: {note.height}px;"
               isSelected={editor.isSelected("note", note.id)}
+              isEditable={!diagram.isReadOnly}
               startEditing={editor.noteToEdit === note.id}
               isSchemaEditable={diagram.isSchemaEditable}
               zoom={renderZoom}
@@ -2317,7 +2323,7 @@
 
           <SelectionOverlays guides={alignmentGuides} lasso={lassoRectangle} zoom={renderZoom} />
 
-          {#if selectedRelationshipLine && selectedLineHandles}
+          {#if selectedRelationshipLine && selectedLineHandles && !diagram.isReadOnly}
             <!-- Handles on every segment and corner of the selected line (pointer only). A
                  segment slides sideways; a corner moves both of its segments. -->
             <RouteHandles
@@ -2329,7 +2335,7 @@
             />
           {/if}
 
-          {#if selectedRelationshipLine && !selectedRelationshipLine.isManual}
+          {#if selectedRelationshipLine && !selectedRelationshipLine.isManual && !diagram.isReadOnly}
             {@const middle = selectedRelationshipLine.middle}
             <!-- The grip moves the line's bend point in any direction (RL-09.2); pointer only,
                  like the line itself. The relationship popup sits beside it. -->

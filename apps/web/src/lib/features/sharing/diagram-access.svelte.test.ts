@@ -100,3 +100,18 @@ test("SH-02.1 a diagram that is not on the server has no access to choose", asyn
   access.take({ visibility: "private", shareId: null });
   expect(access.visibility).toBe("private");
 });
+
+test("TM-07.4 ending closes Manage access and asks once for the level that is left", () => {
+  const onManagingEnded = vi.fn();
+  const request = async (): Promise<StoredAccess> => ({ visibility: "private", shareId: null });
+  const access = new DiagramAccess({
+    setVisibility: request,
+    makeNewLink: request,
+    onManagingEnded,
+  });
+  access.openDialog(null);
+  expect(access.endManaging()).toBe(true);
+  expect(access.isDialogOpen).toBe(false);
+  expect(access.endManaging()).toBe(false);
+  expect(onManagingEnded).toHaveBeenCalledTimes(1);
+});

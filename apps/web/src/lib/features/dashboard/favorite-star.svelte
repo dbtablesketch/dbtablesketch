@@ -8,10 +8,10 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";
   import { messages } from "#lib/i18n/en.ts";
   import type { DashboardDiagram } from "#lib/storage/server-storage.ts";
 
+  import { describeCardProblem } from "./describe-card-problem.ts";
   import { useDashboardState } from "./dashboard-state.svelte.ts";
 
   type Props = {
@@ -33,7 +33,7 @@
     const problem = await dashboard.setFavorite(diagram.id, !diagram.isFavorite);
     if (problem) {
       toast.error(messages.dashboard.favoriteFailed, {
-        description: describeStorageProblem(problem.problem, true),
+        description: describeCardProblem(problem),
       });
     }
   }

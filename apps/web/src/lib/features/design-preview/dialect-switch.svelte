@@ -12,5 +12,6 @@
 <DialectMenu
   dialect={diagram.dialect}
   dialects={previewDialects}
+  isDisabled={diagram.isReadOnly}
   onChangeDialect={(dialect) => diagram.setDialect(dialect)}
 />

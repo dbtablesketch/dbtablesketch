@@ -1,8 +1,12 @@
-// The invitation page's state (TM-01.3 to TM-01.5): what the link is about and who is looking at
+// The invitation page's state (TM-01.3 to TM-01.5, TM-06.2): what the link is about and who is looking at
 // it. The requests come in as functions, so the page on the server and the design preview share it.
 import type { AuthUser } from "#lib/server-api/auth-client.ts";
 import { AuthRequestError, type FieldError } from "#lib/server-api/server-api-request.ts";
-import type { InvitedSignUpDetails, OpenedInvitation, Team } from "#lib/server-api/teams-client.ts";
+import type {
+  AcceptedInvitation,
+  InvitedSignUpDetails,
+  OpenedInvitation,
+} from "#lib/server-api/teams-client.ts";
 
 export type InvitationView =
   | { kind: "loading" }
@@ -22,11 +26,11 @@ export type InvitationPorts = {
   /** The signed-in user, or null. */
   currentUser(): Promise<AuthUser | null>;
   signUp(details: InvitedSignUpDetails): Promise<AuthUser>;
-  accept(token: string): Promise<Team>;
+  accept(token: string): Promise<AcceptedInvitation>;
   signOut(): Promise<void>;
   /** The token is of no more use, so nothing may keep it. */
   forgetToken(): void;
-  onJoined(team: Team): void;
+  onAccepted(accepted: AcceptedInvitation): void;
   onDeclined(isSignedIn: boolean): void;
 };
 
@@ -39,7 +43,7 @@ export type InvitationProblemTexts = {
 export class InvitationState {
   view = $state.raw<InvitationView>({ kind: "loading" });
   /** The request that runs, for the button that started it. */
-  runningAction = $state<"join" | "create-account" | "sign-out" | null>(null);
+  runningAction = $state<"accept" | "create-account" | "sign-out" | null>(null);
   /** The last action's failure, above the buttons. */
   problem = $state.raw<string[] | null>(null);
   fieldErrors = $state.raw<Record<string, FieldError>>({});
@@ -90,11 +94,12 @@ export class InvitationState {
     await this.open(this.#token);
   }
 
-  async join(): Promise<void> {
-    await this.#run("join", async (token) => {
-      const team = await this.#ports.accept(token);
+  /** Joins the team, or becomes the diagram's guest. */
+  async accept(): Promise<void> {
+    await this.#run("accept", async (token) => {
+      const accepted = await this.#ports.accept(token);
       this.#forgetToken();
-      this.#ports.onJoined(team);
+      this.#ports.onAccepted(accepted);
     });
   }
 
@@ -133,7 +138,7 @@ export class InvitationState {
 
   /** Runs one action at a time and shows why it failed. */
   async #run(
-    action: "join" | "create-account" | "sign-out",
+    action: "accept" | "create-account" | "sign-out",
     steps: (token: string, invitation: OpenedInvitation) => Promise<void>,
   ): Promise<void> {
     const token = this.#token;

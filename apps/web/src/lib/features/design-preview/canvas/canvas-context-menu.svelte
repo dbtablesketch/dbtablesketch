@@ -44,6 +44,7 @@
     type GroupColorName,
     noteColorNames,
     type NoteColorName,
+    type SampleTable,
     tableColorNames,
     type TableColorName,
   } from "../sample-schema.ts";
@@ -151,6 +152,25 @@
     const duplicate = () => duplicateSelection(editor, diagram);
     const remove = () => deleteSelection(editor, diagram);
     const zoomTo = () => editor.zoomToSelection();
+    const showInCode = (tableId: string) => () => onShowInCode(tableId);
+    const viewDocs = (docsTable: SampleTable) => () => {
+      const tableName = { schemaName: diagram.schemaNameOf(docsTable), name: docsTable.name };
+      const docsAddress = place.docsPath(page.params.id ?? "");
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+      void goto(docsTableAddress(docsAddress, tableName));
+    };
+    // The entries that change nothing, as on the real canvas (TM-03.4).
+    if (diagram.isReadOnly) {
+      return target?.kind === "canvas"
+        ? { selectAll: () => selectAllTables(editor, diagram), fitToView: () => editor.fitToView() }
+        : note
+          ? {}
+          : {
+              ...(table ? { showInCode: showInCode(table.id), viewDocs: viewDocs(table) } : {}),
+              zoomTo,
+              ...(relationship ? {} : { copy }),
+            };
+    }
     if (table) {
       return {
         rename: () => {
@@ -165,13 +185,8 @@
         toggleLocked: () => diagram.setTablesLocked([table.id], !table.isLocked),
         toggleFocus: () => (editor.isFocusModeOn = !editor.isFocusModeOn),
         showInList: () => editor.revealTableInList(table.id),
-        showInCode: () => onShowInCode(table.id),
-        viewDocs: () => {
-          const tableName = { schemaName: diagram.schemaNameOf(table), name: table.name };
-          const docsAddress = place.docsPath(page.params.id ?? "");
-          // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
-          void goto(docsTableAddress(docsAddress, tableName));
-        },
+        showInCode: showInCode(table.id),
+        viewDocs: viewDocs(table),
         zoomTo,
         copy,
         duplicate,

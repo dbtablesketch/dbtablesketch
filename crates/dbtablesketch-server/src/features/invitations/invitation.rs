@@ -1,49 +1,131 @@
-//! An invitation to a team and the rule that says whether it still works (TM-01.6). The rule is
-//! pure, and accepting judges it in its own transaction.
+//! An invitation to a team or to a diagram and the rule that says whether it still works (TM-01.6,
+//! TM-06.2). The rule is pure, and accepting judges it in its own transaction.
 
+use serde::Serialize;
 use time::{Duration, OffsetDateTime};
 
 use crate::error::AppError;
+use crate::features::access::level::AccessLevel;
 use crate::features::teams::role::TeamRole;
 
 /// How long an invitation works (decision D24).
 pub const INVITATION_LIFETIME: Duration = Duration::days(7);
 
-/// The lowest role that may invite and revoke (row B5 of the rights matrix).
+/// The lowest role that may invite to a team and revoke (row B5 of the rights matrix).
 pub const INVITING_ROLE: TeamRole = TeamRole::Admin;
+
+/// The lowest level that may invite to a diagram and revoke (row A4 of the rights matrix).
+pub const INVITING_LEVEL: AccessLevel = AccessLevel::Admin;
+
+/// The highest level a guest can have on a diagram (decision D24, Guests).
+pub const HIGHEST_GUEST_LEVEL: AccessLevel = AccessLevel::Comment;
 
 /// What a role nobody can be invited with answers.
 const INVITED_ROLE_MESSAGE: &str = "Invite somebody as member or admin.";
 
-/// A stored invitation to a team, with what decides whether it still works.
+/// A stored invitation, with what decides whether it still works.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TeamInvitation {
+pub struct Invitation {
     /// A UUID v7.
     pub id: String,
-    /// The team's id.
-    pub team_id: String,
-    /// The team's name.
-    pub team_name: String,
     /// The invited email address.
     pub email: String,
-    /// The role the invitation gives.
-    pub role: TeamRole,
     /// When it stops working.
     pub expires_at: OffsetDateTime,
     /// The name of the person who made it.
     pub inviter_name: String,
-    /// The role that person has in the team now.
-    pub inviter_role: TeamRole,
     /// Whether that person's account is suspended.
     pub is_inviter_suspended: bool,
+    /// What it is to.
+    pub target: InvitationTarget,
 }
 
-impl TeamInvitation {
+/// What an invitation is to, what it gives there, and what its maker is there now.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InvitationTarget {
+    /// A team, whose member the invited person becomes.
+    Team {
+        /// The team's id.
+        team_id: String,
+        /// The team's name.
+        team_name: String,
+        /// The role the invitation gives.
+        role: TeamRole,
+        /// The role its maker has in the team now, `None` when they are not in it any more.
+        inviter_role: Option<TeamRole>,
+    },
+    /// A diagram, on which the invited person gets a direct grant.
+    Diagram {
+        /// The diagram's id.
+        diagram_id: String,
+        /// The diagram's name.
+        diagram_name: String,
+        /// The level the invitation gives.
+        level: AccessLevel,
+        /// The level its maker has on the diagram now.
+        inviter_level: Option<AccessLevel>,
+    },
+}
+
+/// What an invitation gives, as the API writes it: a field `role` or a field `level`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum InvitedRight {
+    /// A role in a team.
+    Role(TeamRole),
+    /// A level on a diagram.
+    Level(AccessLevel),
+}
+
+impl InvitationTarget {
+    /// What the invited person gets.
+    pub fn right(&self) -> InvitedRight {
+        match self {
+            Self::Team { role, .. } => InvitedRight::Role(*role),
+            Self::Diagram { level, .. } => InvitedRight::Level(*level),
+        }
+    }
+
+    /// Whether the maker's role or level still allows inviting.
+    fn could_be_made_now(&self) -> bool {
+        match self {
+            Self::Team { inviter_role, .. } => {
+                inviter_role.is_some_and(|role| role >= INVITING_ROLE)
+            }
+            Self::Diagram { inviter_level, .. } => {
+                inviter_level.is_some_and(|level| level >= INVITING_LEVEL)
+            }
+        }
+    }
+}
+
+impl Invitation {
     /// Whether the invitation works at `now`: it has not expired, and the person who made it could
     /// still make it.
     pub fn is_open(&self, now: OffsetDateTime) -> bool {
-        now < self.expires_at && self.inviter_role >= INVITING_ROLE && !self.is_inviter_suspended
+        now < self.expires_at && !self.is_inviter_suspended && self.target.could_be_made_now()
     }
+}
+
+/// The invitations that work at `now`, by email.
+pub fn pending_invitations(
+    mut invitations: Vec<Invitation>,
+    now: OffsetDateTime,
+) -> Vec<Invitation> {
+    invitations.retain(|invitation| invitation.is_open(now));
+    invitations
+        .sort_by_cached_key(|invitation| (invitation.email.to_lowercase(), invitation.id.clone()));
+    invitations
+}
+
+/// The level a request invites with: view or comment, otherwise 422 `guest_level` for edit and
+/// admin (TM-06.1) and 422 `invalid_level` for any other text.
+pub fn invited_level(text: &str) -> Result<AccessLevel, AppError> {
+    let level = AccessLevel::parse(text).ok_or(AppError::InvalidLevel)?;
+    if level > HIGHEST_GUEST_LEVEL {
+        return Err(AppError::GuestLevel);
+    }
+    Ok(level)
 }
 
 /// The role a request invites with: member or admin, otherwise 422 `invalid_role`. An owner is made
@@ -62,43 +144,87 @@ mod tests {
 
     const EXPIRES_AT: OffsetDateTime = OffsetDateTime::UNIX_EPOCH;
 
-    fn invitation_by(inviter_role: TeamRole, is_inviter_suspended: bool) -> TeamInvitation {
-        TeamInvitation {
+    fn invitation_to(target: InvitationTarget, is_inviter_suspended: bool) -> Invitation {
+        Invitation {
             id: "invitation".to_owned(),
-            team_id: "team".to_owned(),
-            team_name: "Shop".to_owned(),
             email: "new@example.com".to_owned(),
-            role: TeamRole::Member,
             expires_at: EXPIRES_AT,
             inviter_name: "Ada Lovelace".to_owned(),
-            inviter_role,
             is_inviter_suspended,
+            target,
+        }
+    }
+
+    fn to_team(inviter_role: Option<TeamRole>) -> InvitationTarget {
+        InvitationTarget::Team {
+            team_id: "team".to_owned(),
+            team_name: "Shop".to_owned(),
+            role: TeamRole::Member,
+            inviter_role,
+        }
+    }
+
+    fn to_diagram(inviter_level: Option<AccessLevel>) -> InvitationTarget {
+        InvitationTarget::Diagram {
+            diagram_id: "diagram".to_owned(),
+            diagram_name: "Library".to_owned(),
+            level: AccessLevel::View,
+            inviter_level,
         }
     }
 
     // AC: TM-01.6
     #[test]
     fn tm_01_6_an_invitation_works_until_it_expires() {
-        let invitation = invitation_by(TeamRole::Admin, false);
-        assert!(invitation.is_open(EXPIRES_AT - Duration::nanoseconds(1)));
-        assert!(!invitation.is_open(EXPIRES_AT));
+        for target in [
+            to_team(Some(TeamRole::Admin)),
+            to_diagram(Some(AccessLevel::Admin)),
+        ] {
+            let invitation = invitation_to(target, false);
+            assert!(invitation.is_open(EXPIRES_AT - Duration::nanoseconds(1)));
+            assert!(!invitation.is_open(EXPIRES_AT));
+        }
     }
 
     // AC: TM-01.6
     #[test]
     fn tm_01_6_an_invitation_works_while_its_maker_could_make_it() {
         let earlier = EXPIRES_AT - Duration::days(1);
-        for (inviter_role, is_suspended, is_open) in [
-            (TeamRole::Owner, false, true),
-            (TeamRole::Admin, false, true),
-            (TeamRole::Member, false, false),
-            (TeamRole::Owner, true, false),
+        for (target, is_open) in [
+            (to_team(Some(TeamRole::Owner)), true),
+            (to_team(Some(TeamRole::Admin)), true),
+            (to_team(Some(TeamRole::Member)), false),
+            (to_team(None), false),
+            (to_diagram(Some(AccessLevel::Admin)), true),
+            (to_diagram(Some(AccessLevel::Edit)), false),
+            (to_diagram(None), false),
         ] {
+            let case = format!("{target:?}");
             assert_eq!(
-                invitation_by(inviter_role, is_suspended).is_open(earlier),
+                invitation_to(target.clone(), false).is_open(earlier),
                 is_open,
-                "{inviter_role:?}, suspended: {is_suspended}"
+                "{case}"
             );
+            assert!(
+                !invitation_to(target, true).is_open(earlier),
+                "{case}, suspended"
+            );
+        }
+    }
+
+    // AC: TM-06.1
+    #[test]
+    fn tm_06_1_a_guest_is_invited_to_view_or_comment_only() {
+        assert_eq!(invited_level("view").ok(), Some(AccessLevel::View));
+        assert_eq!(invited_level("comment").ok(), Some(AccessLevel::Comment));
+        for (text, code) in [
+            ("edit", "guest_level"),
+            ("admin", "guest_level"),
+            ("View", "invalid_level"),
+            ("", "invalid_level"),
+        ] {
+            let refusal = invited_level(text).expect_err("no such level to invite with");
+            assert_eq!(refusal.code(), code, "{text:?}");
         }
     }
 

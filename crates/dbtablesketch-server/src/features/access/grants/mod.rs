@@ -1,6 +1,7 @@
-//! Who gets which level on a team's diagram (TM-04.1, decision D24): a direct grant to a member of
-//! the team, or one to a user group of it.
+//! Who gets which level on a diagram (TM-04, decision D24): a direct grant to a member of its team
+//! or to a guest, or one to a user group of the team; and the list of who has access.
 
+pub mod access_list;
 pub mod dto;
 pub mod handlers;
 pub mod repository;

@@ -31,6 +31,7 @@
   showsUnsigned={canBeUnsigned}
   saysAutoIncrement={!callsItIdentity(diagram.dialect)}
   identity={column.identity ?? null}
+  isDisabled={diagram.isReadOnly}
   onDefaultValueChange={(defaultValue) =>
     void diagram.setColumnAttributes(table.id, column.id, { defaultValue })}
   onAutoIncrementChange={(isAutoIncrement) =>

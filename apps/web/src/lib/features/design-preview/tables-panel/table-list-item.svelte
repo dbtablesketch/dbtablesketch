@@ -85,6 +85,9 @@
   });
 
   async function startRenaming() {
+    if (diagram.isReadOnly) {
+      return;
+    }
     isRenaming = true;
     await tick();
     nameField?.focus();
@@ -111,7 +114,7 @@
   }
 
   const iconButton =
-    "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none";
+    "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
 </script>
 
 <li bind:this={itemElement} class="relative" data-table-item={table.id}>
@@ -207,6 +210,7 @@
             class={iconButton}
             aria-label={messages.renameTable(shownName)}
             title="{messages.renameTable(shownName)} (F2)"
+            disabled={diagram.isReadOnly}
             onclick={startRenaming}
           >
             <PencilIcon aria-hidden="true" class="size-3.5" />
@@ -264,7 +268,7 @@
               <SlidersHorizontalIcon aria-hidden="true" />{messages.tableSettings}
             </DropdownMenu.Item>
             <DropdownMenu.Sub>
-              <DropdownMenu.SubTrigger>
+              <DropdownMenu.SubTrigger disabled={diagram.isReadOnly}>
                 <FolderInputIcon aria-hidden="true" />{messages.moveToGroup}
               </DropdownMenu.SubTrigger>
               <DropdownMenu.SubContent class="w-44">
@@ -284,6 +288,7 @@
               </DropdownMenu.SubContent>
             </DropdownMenu.Sub>
             <DropdownMenu.Item
+              disabled={diagram.isReadOnly}
               onSelect={() => {
                 editor.selectTable(table.id);
                 duplicateSelection(editor, diagram);
@@ -294,11 +299,18 @@
                 {formatShortcut("Mod+D")}
               </DropdownMenu.Shortcut>
             </DropdownMenu.Item>
-            <DropdownMenu.Item onSelect={() => (isCheckDraftOpen = true)}>
+            <DropdownMenu.Item
+              disabled={diagram.isReadOnly}
+              onSelect={() => (isCheckDraftOpen = true)}
+            >
               <ShieldCheckIcon aria-hidden="true" />{messages.addCheck}
             </DropdownMenu.Item>
             <DropdownMenu.Separator />
-            <DropdownMenu.Item variant="destructive" onSelect={() => diagram.deleteTable(table.id)}>
+            <DropdownMenu.Item
+              variant="destructive"
+              disabled={diagram.isReadOnly}
+              onSelect={() => diagram.deleteTable(table.id)}
+            >
               <Trash2Icon aria-hidden="true" />{messages.deleteTable}
             </DropdownMenu.Item>
           </DropdownMenu.Content>
@@ -319,7 +331,7 @@
             isDragged={columnDrag.rowId === column.id}
             dragOffsetY={columnDrag.offsetY}
             onGripPointerDown={(event) => {
-              if (columnList) {
+              if (columnList && !diagram.isReadOnly) {
                 columnDrag.start(event, columnList, column.id, columnIndex);
               }
             }}
@@ -379,6 +391,7 @@
                       {@const position = tableIndex.columnIds.indexOf(column.id)}
                       <DropdownMenu.CheckboxItem
                         checked={position !== -1}
+                        disabled={diagram.isReadOnly}
                         onCheckedChange={() =>
                           diagram.toggleIndexColumn(table.id, tableIndex.id, column.id)}
                         class="font-mono text-[12.5px]"
@@ -395,6 +408,7 @@
                   type="button"
                   class="shrink-0 rounded border px-1.5 font-mono text-[10.5px] uppercase aria-pressed:border-blueprint/50 aria-pressed:bg-blueprint-soft aria-pressed:text-blueprint"
                   aria-pressed={tableIndex.isUnique}
+                  disabled={diagram.isReadOnly}
                   onclick={() =>
                     diagram.setIndexUnique(table.id, tableIndex.id, !tableIndex.isUnique)}
                 >
@@ -404,6 +418,7 @@
                   type="button"
                   class="{iconButton} size-6"
                   aria-label={messages.deleteIndex}
+                  disabled={diagram.isReadOnly}
                   onclick={() => diagram.deleteIndex(table.id, tableIndex.id)}
                 >
                   <XIcon aria-hidden="true" class="size-3.5" />
@@ -422,20 +437,23 @@
         <!-- Column templates (feature 30): common sets in this dialect's types. -->
         <ColumnTemplatesMenu
           tableName={table.name}
+          isDisabled={diagram.isReadOnly}
           onAddTemplate={(template) => diagram.addColumnsFromTemplate(table.id, template)}
         />
         <button
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-3 text-sm hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-3 text-sm hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
           title="{messages.addIndex} ({formatShortcut("Mod+'")})"
+          disabled={diagram.isReadOnly}
           onclick={addIndex}
         >
           <ListTreeIcon aria-hidden="true" class="size-3.5" />{messages.addIndex}
         </button>
         <button
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
           title="{messages.addColumn} ({formatShortcut('Mod+Enter')})"
+          disabled={diagram.isReadOnly}
           onclick={addColumn}
         >
           <PlusIcon aria-hidden="true" class="size-3.5" />{messages.addColumn}

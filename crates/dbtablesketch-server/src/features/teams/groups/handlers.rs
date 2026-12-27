@@ -7,24 +7,21 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
-use super::dto::{ChangeGroupRequest, CreateGroupRequest, UserGroupBody, UserGroupWithMembersBody};
+use super::dto::{ChangeGroupRequest, CreateGroupRequest, ListedUserGroupBody, UserGroupBody};
 use super::service::UserGroupService;
 use crate::error::AppError;
 use crate::features::auth::current_user::CurrentUser;
 
 /// `GET /api/teams/{team_id}/groups`: 200 with Everyone and then the others by name, each with its
-/// members' ids.
+/// members' ids, and for an owner or admin its number of diagrams (TM-05.6).
 pub async fn list_groups(
     State(group_service): State<UserGroupService>,
     current_user: CurrentUser,
     Path(team_id): Path<String>,
-) -> Result<Json<Vec<UserGroupWithMembersBody>>, AppError> {
+) -> Result<Json<Vec<ListedUserGroupBody>>, AppError> {
     let groups = group_service.list(&current_user.user, &team_id).await?;
     Ok(Json(
-        groups
-            .into_iter()
-            .map(UserGroupWithMembersBody::from)
-            .collect(),
+        groups.into_iter().map(ListedUserGroupBody::from).collect(),
     ))
 }
 

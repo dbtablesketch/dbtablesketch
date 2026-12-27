@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The invitation page in the design preview (TM-01.3): the app's own page and state on a sample
+  // The invitation page in the design preview (TM-01.3, TM-06.2): the app's own page and state on a sample
   // invitation. Its buttons work, but nothing is asked of a server and nothing is kept.
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -11,7 +11,7 @@
   import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
   import {
-    previewInvitation,
+    previewInvitationOf,
     previewSignedInEmails,
     type PreviewInvitationName,
   } from "./preview-invitation-views.ts";
@@ -21,6 +21,7 @@
   // The page is made anew for each state (its route's key).
   // svelte-ignore state_referenced_locally
   const openedView = viewName;
+  const invitation = previewInvitationOf(openedView);
 
   const userWith = (email: string): AuthUser => ({
     id: "preview-user",
@@ -37,28 +38,46 @@
         if (openedView === "not-found") {
           throw new AuthRequestError({ code: "invitation_not_found", message: "", status: 404 });
         }
-        return { ...previewInvitation, canCreateAccount: openedView !== "sign-up-closed" };
+        return invitation;
       },
       currentUser: async () => {
         const email = previewSignedInEmails[openedView];
         return email === null ? null : userWith(email);
       },
-      signUp: async () => userWith(previewInvitation.email),
-      accept: async () => ({
-        id: "preview-team",
-        name: previewInvitation.teamName,
-        role: previewInvitation.role,
-      }),
+      signUp: async () => userWith(invitation.email),
+      accept: async () =>
+        invitation.kind === "team"
+          ? {
+              kind: "team",
+              id: "preview-team",
+              name: invitation.teamName,
+              role: invitation.role,
+            }
+          : {
+              kind: "diagram",
+              id: "online-shop",
+              name: invitation.diagramName,
+              level: invitation.level,
+            },
       signOut: async () => {},
       forgetToken: () => {},
-      onJoined: leave,
+      onAccepted: ({ kind }) => {
+        if (kind === "diagram") {
+          // eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved preview with its query
+          void goto(`${resolve("/d/[id]", { id: "online-shop" })}?show=can-comment`);
+        } else {
+          leave();
+        }
+      },
       onDeclined: leave,
     },
     messages.accountPages,
   );
   void invitationState.open("preview");
 
-  const signInHref = resolve("/design-preview/invitation/[[state]]", { state: "signed-in" });
+  const signInHref = resolve("/design-preview/invitation/[[state]]", {
+    state: invitation.kind === "team" ? "signed-in" : "diagram-signed-in",
+  });
 </script>
 
 <InvitationPage {invitationState} {signInHref} appHref={resolve("/")} />

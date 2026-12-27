@@ -22,7 +22,7 @@ import { ServerStorage } from "#lib/storage/server-storage.ts";
 import { StorageError, type StorageAdapter } from "#lib/storage/storage-adapter.ts";
 import { StoragePersistence } from "#lib/storage/storage-persistence.svelte.ts";
 
-import { DiagramStorageController } from "./diagram-storage-controller.svelte.ts";
+import { DiagramStorageController, type EndedAccess } from "./diagram-storage-controller.svelte.ts";
 import type { FileChangedNotice } from "./file-changed-notice.ts";
 import { makeDiagramCopy } from "./make-diagram-copy.ts";
 import { describeSaveStatus } from "./save-places.ts";
@@ -210,6 +210,10 @@ function browser(
     autosaveSecondMilliseconds?: number;
     /** Server mode: called after each successful server save (DM-01.6). */
     afterServerSave?: (diagramId: string) => void;
+    /** Server mode: whether the person's level lets them save (TM-03.4). */
+    isSavingAllowed?: () => boolean;
+    /** Server mode: called when a save was refused for the person's level (TM-03.5). */
+    onAccessEnded?: (endedAccess: EndedAccess) => void;
     /** Called when the linked file is found changed on disk. */
     onFileChanged?: (notice: FileChangedNotice) => void;
   } = {},
@@ -250,6 +254,8 @@ function browser(
         autosaveSecondMilliseconds: options.autosaveSecondMilliseconds ?? 10,
         isServerStorage: server !== undefined,
         afterServerSave: options.afterServerSave,
+        isSavingAllowed: options.isSavingAllowed,
+        onAccessEnded: options.onAccessEnded,
         onFileChanged: options.onFileChanged,
       });
       return { session, storage, controller };
@@ -268,6 +274,8 @@ function fakeDiagramServer(documentText: string) {
   const saves: Array<{ baseRevision: number; text: string }> = [];
   const created = new Map<string, { text: string; revision: number }>();
   const failure: { kind: "offline" | "server_error" | null } = { kind: null };
+  /** What a `PUT` is refused with once the person's level dropped (TM-03.2, TM-03.5). */
+  const refusal: { status: 403 | 404 | null } = { status: null };
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
       status,
@@ -329,6 +337,10 @@ function fakeDiagramServer(documentText: string) {
       const baseRevision = Number(address.searchParams.get("base_revision"));
       const text = new TextDecoder().decode(init?.body as ArrayBuffer);
       saves.push({ baseRevision, text });
+      if (refusal.status !== null) {
+        const code = refusal.status === 403 ? "forbidden" : "not_found";
+        return json(refusal.status, { error: { code, message: "The server's own words." } });
+      }
       if (baseRevision !== stored.revision) {
         return json(409, {
           error: { code: "revision_conflict", message: "Changed.", revision: stored.revision },
@@ -346,7 +358,7 @@ function fakeDiagramServer(documentText: string) {
     }
     return json(500, { error: { code: "internal", message: "Not in this fake." } });
   }) as typeof fetch;
-  return { stored, saves, created, failure, saveElsewhere, holdNextSave, fetchFunction };
+  return { stored, saves, created, failure, refusal, saveElsewhere, holdNextSave, fetchFunction };
 }
 
 function openedFile(
@@ -1255,6 +1267,99 @@ describe("DiagramStorageController", () => {
     await vi.waitFor(() => expect(controller.hasUnsavedChanges).toBe(false));
     expect(server.saves.map((save) => save.baseRevision)).toEqual([1, 2]);
     expect(server.stored.revision).toBe(3);
+  });
+
+  test("TM-03.4 below edit neither Save, autosave nor hiding the tab sends anything", async () => {
+    const server = fakeDiagramServer(blogFileText);
+    const thisBrowser = browser({ server, isSavingAllowed: () => false });
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+    expect(controller.saveStatus.kind).toBe("saved");
+
+    await controller.rename("Company blog");
+    controller.noteChange();
+    expect(controller.canAutosave).toBe(false);
+    expect(controller.savesBeforeLeaving).toBe(false);
+    await controller.saveWhenHidden();
+    await waitLongerThanAutosave();
+    expect(await controller.save()).toEqual({ ok: false, reason: "read_only" });
+    expect(server.saves).toEqual([]);
+    expect(server.stored.revision).toBe(1);
+  });
+
+  test.each([
+    { status: 403, endedAccess: "lowered" },
+    { status: 404, endedAccess: "gone" },
+  ] as const)(
+    "TM-03.5 a save answered $status ends saving and keeps the changes",
+    async ({ status, endedAccess }) => {
+      const server = fakeDiagramServer(blogFileText);
+      const onAccessEnded = vi.fn();
+      const thisBrowser = browser({ server, onAccessEnded });
+      const { controller, session, storage } = await thisBrowser.openPage();
+      await controller.openSaved(blogId);
+
+      server.refusal.status = status;
+      await controller.rename("Company blog");
+      controller.noteChange();
+      await vi.waitFor(() => expect(controller.endedAccess).toBe(endedAccess));
+      expect(onAccessEnded).toHaveBeenCalledExactlyOnceWith(endedAccess);
+      expect(controller.canAutosave).toBe(false);
+      expect(controller.hasUnsavedChanges).toBe(true);
+      expect(controller.saveStatus.kind).toBe("not_saved");
+      expect(controller.conflictQuestion).toBeNull();
+
+      // Nothing else is sent, by autosave, by hand, from a hidden tab or before leaving.
+      await controller.rename("Team blog");
+      controller.noteChange();
+      await controller.saveWhenHidden();
+      expect(await controller.save()).toEqual({ ok: false, reason: "read_only" });
+      expect(await controller.saveBeforeLeaving()).toBe(false);
+      await waitLongerThanAutosave();
+      expect(server.saves).toHaveLength(1);
+      expect(server.stored).toMatchObject({ revision: 1, text: blogFileText });
+
+      // The changes are on screen and in the recovery draft, and go into a copy.
+      expect(controller.diagramName).toBe("Team blog");
+      await controller.flushDraft();
+      const draft = await thisBrowser.recoveryDrafts.read(blogId);
+      expect(textOf(draft?.bytes ?? new ArrayBuffer(0))).toContain('"name": "Team blog"');
+      const copyId = await makeDiagramCopy({
+        source: session,
+        startSession: async () => (await thisBrowser.openPage()).session,
+        storage,
+        copyName: messages.makeCopy.copyName,
+        now: () => thisBrowser.clock.time,
+      });
+      expect(server.created.get(copyId)?.text).toContain("Copy of Team blog");
+    },
+  );
+
+  test("TM-03.5 a change made while a save is on its way is kept when the next one is refused", async () => {
+    const server = fakeDiagramServer(blogFileText);
+    const thisBrowser = browser({ server });
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+
+    const release = server.holdNextSave();
+    await controller.rename("Company blog");
+    const firstSave = controller.save();
+    await vi.waitFor(() => expect(server.saves).toHaveLength(1));
+    await controller.rename("Team blog");
+    controller.noteChange();
+    const secondSave = controller.save();
+    const thirdSave = controller.save();
+    server.refusal.status = 403;
+    release();
+
+    expect(await firstSave).toMatchObject({ ok: true });
+    expect(await secondSave).toMatchObject({ ok: false, reason: "storage" });
+    expect(await thirdSave).toEqual({ ok: false, reason: "read_only" });
+    expect(server.saves).toHaveLength(2);
+    expect(server.stored.revision).toBe(2);
+    await controller.flushDraft();
+    const draft = await thisBrowser.recoveryDrafts.read(blogId);
+    expect(textOf(draft?.bytes ?? new ArrayBuffer(0))).toContain('"name": "Team blog"');
   });
 
   test("DM-03.1 in server mode Save of a diagram the server does not have creates it there, never asking where", async () => {

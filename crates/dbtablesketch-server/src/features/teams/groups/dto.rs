@@ -3,7 +3,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use super::repository::UserGroupWithMembers;
+use super::repository::ListedUserGroup;
 use super::user_group::UserGroup;
 use crate::features::access::level::AccessLevel;
 
@@ -60,21 +60,25 @@ impl From<UserGroup> for UserGroupBody {
     }
 }
 
-/// A user group of the list, with who is in it.
+/// A user group of the list, with who is in it and what it has access to.
 #[derive(Debug, Serialize)]
-pub struct UserGroupWithMembersBody {
+pub struct ListedUserGroupBody {
     /// The group.
     #[serde(flatten)]
     pub group: UserGroupBody,
     /// The ids of the people in it, whom the team's members endpoint names.
     pub member_user_ids: Vec<String>,
+    /// How many diagrams the group has access to, left out for a plain member (TM-05.6).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diagram_count: Option<i64>,
 }
 
-impl From<UserGroupWithMembers> for UserGroupWithMembersBody {
-    fn from(group_with_members: UserGroupWithMembers) -> Self {
+impl From<ListedUserGroup> for ListedUserGroupBody {
+    fn from(listed_group: ListedUserGroup) -> Self {
         Self {
-            group: group_with_members.group.into(),
-            member_user_ids: group_with_members.member_user_ids,
+            group: listed_group.group.into(),
+            member_user_ids: listed_group.member_user_ids,
+            diagram_count: listed_group.diagram_count,
         }
     }
 }

@@ -1,4 +1,4 @@
-//! A team's user groups (TM-05.1 to TM-05.5) over the real router and a real database (SQLite, or
+//! A team's user groups (TM-05.1 to TM-05.6) over the real router and a real database (SQLite, or
 //! PostgreSQL when `DBTABLESKETCH_TEST_DATABASE_URL` is set). Diagrams are made in the team through
 //! the repository, until a request can.
 
@@ -133,6 +133,7 @@ async fn tm_05_1_everyone_gives_edit_and_always_holds_exactly_the_teams_members(
             "default_level": "edit",
             "is_everyone": true,
             "member_user_ids": member_user_ids,
+            "diagram_count": 0,
         }])
     };
     let owners_list = async || {
@@ -602,6 +603,66 @@ async fn tm_05_5_a_place_in_a_group_counts_from_the_next_request_and_ends_with_t
         "not_in_team",
         "a deleted group",
     );
+}
+
+// AC: TM-05.6
+#[tokio::test]
+async fn tm_05_6_owners_and_admins_see_how_many_diagrams_a_group_has_access_to() {
+    let team_server = start_with_member("diagram-count").await;
+    let editors_id = team_server.create_group("Editors", None).await;
+    team_server.create_group("Reviewers", None).await;
+    for diagram_id in [FIRST_DIAGRAM_ID, SECOND_DIAGRAM_ID] {
+        create_in_team(&team_server, &team_server.owner_user_id, diagram_id)
+            .await
+            .expect("the owner makes a diagram in the team");
+    }
+    let granted = team_server
+        .owner_sends(
+            Method::PUT,
+            &format!("/api/diagrams/{FIRST_DIAGRAM_ID}/access/groups/{editors_id}"),
+            Some("{\"level\":\"view\"}"),
+        )
+        .await;
+    assert_eq!(granted.status, StatusCode::OK);
+
+    let names_and_counts = async || {
+        let groups = listed_groups(&team_server).await;
+        let groups = groups.as_array().expect("a list").clone();
+        groups
+            .iter()
+            .map(|group| (group["name"].clone(), group.get("diagram_count").cloned()))
+            .collect::<Vec<_>>()
+    };
+    let counted = |everyone: i64, editors: i64| {
+        vec![
+            (json!("Everyone"), Some(json!(everyone))),
+            (json!("Editors"), Some(json!(editors))),
+            (json!("Reviewers"), Some(json!(0))),
+        ]
+    };
+    for role in ["admin", "owner"] {
+        team_server.set_role(MEMBER_USER_ID, role).await;
+        // Everyone has edit on each new diagram by default.
+        assert_eq!(names_and_counts().await, counted(2, 1), "{role}");
+    }
+    let deleted = team_server
+        .owner_sends(
+            Method::DELETE,
+            &format!("/api/diagrams/{FIRST_DIAGRAM_ID}"),
+            None,
+        )
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    assert_eq!(names_and_counts().await, counted(1, 0));
+
+    // A plain member may not be able to open them all, so the list does not tell them.
+    team_server.set_role(MEMBER_USER_ID, "member").await;
+    let shown_counts: Vec<_> = names_and_counts()
+        .await
+        .into_iter()
+        .map(|(_, diagram_count)| diagram_count)
+        .collect();
+    assert_eq!(shown_counts, [None, None, None]);
 }
 
 // AC: TM-01.7

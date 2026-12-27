@@ -8,25 +8,23 @@ import {
   admin,
   member,
   openSignUpThroughApi,
+  placesKeeping,
   setUpThroughApi,
   signedInUser,
   signInPage,
 } from "./account-steps";
 import { expect, test } from "./server-fixture";
-import { invitationDetail, inviteThroughApi, teamEmails, teamName } from "./team-invitation-steps";
+import {
+  invitationDetail,
+  inviteThroughApi,
+  recordAddresses,
+  teamEmails,
+  teamName,
+} from "./team-invitation-steps";
 
 const joinButton = (page: Page) => page.getByRole("button", { name: "Join", exact: true });
 const keptToken = (page: Page) =>
   page.evaluate(() => sessionStorage.getItem("dbtablesketch.invitation-token"));
-
-/** Every address and `Referer` the page's requests held from now on. */
-function recordRequests(page: Page): string[] {
-  const addresses: string[] = [];
-  page.on("request", (request) => {
-    addresses.push(request.url(), request.headers().referer ?? "");
-  });
-  return addresses;
-}
 
 /** Makes the member's account while sign-up is open, then closes it again. */
 async function makeMemberAccount(page: Page, request: Page["request"]): Promise<void> {
@@ -47,11 +45,13 @@ test("TM-01.3 TM-01.5 a signed-out person creates the invited account and joins,
 }) => {
   await setUpThroughApi(request);
   const { teamId, link, token } = await inviteThroughApi(request);
-  const addresses = recordRequests(page);
+  const addresses = recordAddresses(page);
 
   await page.goto(link);
   await expect(page.getByRole("heading", { name: `Join ${teamName}` })).toBeVisible();
   await expect(page).toHaveURL(`${server.origin}/invite`);
+  // The tab keeps it until it is used or declined; the address and its history entry do not.
+  await expect.poll(() => placesKeeping(page, token)).toEqual(["session storage"]);
   await expect(invitationDetail(page, "Team")).toHaveText(teamName);
   await expect(invitationDetail(page, "Invited by")).toHaveText(admin.name);
   await expect(invitationDetail(page, "Role")).toHaveText("Member");
@@ -75,7 +75,7 @@ test("TM-01.3 TM-01.5 a signed-out person creates the invited account and joins,
   await expect(page).toHaveURL(`${server.origin}/?team=${teamId}`);
   await expect(page.getByText(`You joined ${teamName}.`)).toBeVisible();
   expect(await teamEmails(request, teamId)).toEqual([admin.email, member.email]);
-  expect(await keptToken(page)).toBeNull();
+  expect(await placesKeeping(page, token)).toEqual([]);
   expect(addresses).toContain(`${server.origin}/api/invitations/accept`);
   expect(addresses.filter((address) => address.includes(token))).toEqual([]);
 });
@@ -89,7 +89,7 @@ test("TM-01.3 signing in leads back to the invitation, whose token is in no addr
   await makeMemberAccount(page, request);
   await signOutPage(page);
   const { teamId, link, token } = await inviteThroughApi(request);
-  const addresses = recordRequests(page);
+  const addresses = recordAddresses(page);
 
   await page.goto(link);
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
@@ -177,7 +177,7 @@ test("TM-01.3 a link that opens nothing says so and is forgotten, and Not now fo
   server,
 }) => {
   await setUpThroughApi(request);
-  const { link } = await inviteThroughApi(request);
+  const { link, token } = await inviteThroughApi(request);
   const notWorking = page.getByText("This invitation does not work.");
 
   await page.goto("/invite");
@@ -191,9 +191,10 @@ test("TM-01.3 a link that opens nothing says so and is forgotten, and Not now fo
   await page.goto(link);
   await expect(page.getByRole("heading", { name: `Join ${teamName}` })).toBeVisible();
   await expect(page).toHaveURL(`${server.origin}/invite`);
+  await expect.poll(() => placesKeeping(page, token)).toEqual(["session storage"]);
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(page).toHaveURL(`${server.origin}/login`);
-  expect(await keptToken(page)).toBeNull();
+  expect(await placesKeeping(page, token)).toEqual([]);
 });
 
 test("TM-01.3 the page looks as in the design preview, and axe finds nothing on it", async ({

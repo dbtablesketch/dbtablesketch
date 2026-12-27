@@ -1,5 +1,6 @@
-//! The rules of invitations to a team (TM-01.2 to TM-01.6): owners and admins make, list and
-//! revoke them, and whoever has the link reads it, makes an account with it and joins.
+//! The rules of invitations to a team (TM-01.2 to TM-01.6) and to a diagram (TM-06.1, TM-06.2):
+//! owners and admins of the team, or whoever has admin on the diagram, make, list and revoke them,
+//! and whoever has the link reads it, makes an account with it and accepts it.
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -7,17 +8,21 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use time::OffsetDateTime;
 
-use super::invitation::{INVITATION_LIFETIME, INVITING_ROLE, TeamInvitation, invited_role};
-use super::repository::{InvitationRepository, NewTeamInvitation};
+use super::invitation::{
+    INVITATION_LIFETIME, INVITING_LEVEL, INVITING_ROLE, Invitation, InvitedRight, invited_level,
+    invited_role, pending_invitations,
+};
+use super::repository::{AcceptedInvitation, InvitationRepository, NewInvitation};
 use super::token::InvitationToken;
 use crate::error::AppError;
+use crate::features::access::level::LevelCheck;
 use crate::features::accounts::email_field_error;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::auth::sign_up_service::{SignUpInput, SignUpService};
 use crate::features::instance::service::InstanceSettingsService;
-use crate::features::teams::repository::{Team, TeamRepository};
-use crate::features::teams::role::{RoleCheck, TeamRole};
+use crate::features::teams::repository::TeamRepository;
+use crate::features::teams::role::RoleCheck;
 use crate::state::AppState;
 
 /// An invitation just made, with the token only its link ever holds.
@@ -26,18 +31,41 @@ pub struct MadeInvitation {
     pub id: String,
     /// The invited email address, trimmed.
     pub email: String,
-    /// The role it gives.
-    pub role: TeamRole,
+    /// The role or the level it gives.
+    pub right: InvitedRight,
     /// When it stops working.
     pub expires_at: OffsetDateTime,
     /// The link's secret.
     pub token: InvitationToken,
 }
 
+impl MadeInvitation {
+    /// An invitation made at `now` with a new token, not stored yet.
+    fn new(email: &str, right: InvitedRight, now: OffsetDateTime) -> Result<Self, AppError> {
+        Ok(Self {
+            id: uuid_v7_at(now),
+            email: email.trim().to_owned(),
+            right,
+            expires_at: now + INVITATION_LIFETIME,
+            token: InvitationToken::generate()?,
+        })
+    }
+
+    /// What is stored of it: the token's hash, never the token.
+    fn to_store(&self) -> NewInvitation {
+        NewInvitation {
+            id: self.id.clone(),
+            token_hash: self.token.hash(),
+            email: self.email.clone(),
+            expires_at: self.expires_at,
+        }
+    }
+}
+
 /// An invitation that works, as whoever has its link sees it.
 pub struct OpenedInvitation {
     /// The invitation.
-    pub invitation: TeamInvitation,
+    pub invitation: Invitation,
     /// Whether an account can be made with it (TM-01.5).
     pub can_create_account: bool,
 }
@@ -80,65 +108,90 @@ impl FromRef<AppState> for InvitationService {
 impl InvitationService {
     /// Invites an email address into the team. The answer never says whether the email has an
     /// account or is in the team already (decision D24).
-    pub async fn invite(
+    pub async fn invite_to_team(
         &self,
         user: &User,
         team_id: &str,
         email: &str,
         role_text: &str,
     ) -> Result<MadeInvitation, AppError> {
-        if let Some(field_error) = email_field_error(email) {
-            return Err(AppError::InvalidFields(vec![field_error]));
-        }
+        ensure_email(email)?;
         let role = invited_role(role_text)?;
-        let now = self.clock.now();
-        let made = MadeInvitation {
-            id: uuid_v7_at(now),
-            email: email.trim().to_owned(),
-            role,
-            expires_at: now + INVITATION_LIFETIME,
-            token: InvitationToken::generate()?,
-        };
+        let made = MadeInvitation::new(email, InvitedRight::Role(role), self.clock.now())?;
         self.invitations
-            .invite(
+            .invite_to_team(
                 RoleCheck::new(&user.id, INVITING_ROLE),
                 team_id,
-                NewTeamInvitation {
-                    id: made.id.clone(),
-                    token_hash: made.token.hash(),
-                    email: made.email.clone(),
-                    role,
-                    expires_at: made.expires_at,
-                },
+                role,
+                made.to_store(),
             )
             .await?;
         Ok(made)
     }
 
-    /// The team's invitations that work now, by email.
-    pub async fn list(&self, user: &User, team_id: &str) -> Result<Vec<TeamInvitation>, AppError> {
-        let team = self.teams.find(&user.id, team_id).await?;
-        RoleCheck::new(&user.id, INVITING_ROLE).judge(team.map(|team| team.role))?;
-        let now = self.clock.now();
-        let mut invitations = self.invitations.list_invitations(team_id).await?;
-        invitations.retain(|invitation| invitation.is_open(now));
-        invitations.sort_by_cached_key(|invitation| {
-            (invitation.email.to_lowercase(), invitation.id.clone())
-        });
-        Ok(invitations)
+    /// Invites an email address to the diagram as a guest (TM-06.1). As for a team, the answer never
+    /// says whether the email has an account or access already.
+    pub async fn invite_to_diagram(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        email: &str,
+        level_text: &str,
+    ) -> Result<MadeInvitation, AppError> {
+        ensure_email(email)?;
+        let level = invited_level(level_text)?;
+        let made = MadeInvitation::new(email, InvitedRight::Level(level), self.clock.now())?;
+        self.invitations
+            .invite_to_diagram(
+                LevelCheck::new(&user.id, INVITING_LEVEL),
+                diagram_id,
+                level,
+                made.to_store(),
+            )
+            .await?;
+        Ok(made)
     }
 
-    /// Ends an invitation nobody has used yet.
-    pub async fn revoke(
+    /// The team's invitations that work now, by email. A diagram's are in the list of who has
+    /// access.
+    pub async fn list_of_team(
+        &self,
+        user: &User,
+        team_id: &str,
+    ) -> Result<Vec<Invitation>, AppError> {
+        let team = self.teams.find(&user.id, team_id).await?;
+        RoleCheck::new(&user.id, INVITING_ROLE).judge(team.map(|team| team.role))?;
+        let invitations = self.invitations.list_team_invitations(team_id).await?;
+        Ok(pending_invitations(invitations, self.clock.now()))
+    }
+
+    /// Ends an invitation to the team nobody has used yet.
+    pub async fn revoke_from_team(
         &self,
         user: &User,
         team_id: &str,
         invitation_id: &str,
     ) -> Result<(), AppError> {
         self.invitations
-            .revoke(
+            .revoke_from_team(
                 RoleCheck::new(&user.id, INVITING_ROLE),
                 team_id,
+                invitation_id,
+            )
+            .await
+    }
+
+    /// Ends an invitation to the diagram nobody has used yet (TM-06.5).
+    pub async fn revoke_from_diagram(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        invitation_id: &str,
+    ) -> Result<(), AppError> {
+        self.invitations
+            .revoke_from_diagram(
+                LevelCheck::new(&user.id, INVITING_LEVEL),
+                diagram_id,
                 invitation_id,
             )
             .await
@@ -154,8 +207,12 @@ impl InvitationService {
         })
     }
 
-    /// Makes the user a member of the invitation's team, which uses the invitation up.
-    pub async fn accept(&self, user: &User, token: &InvitationToken) -> Result<Team, AppError> {
+    /// Lets the user into the invitation's team or onto its diagram, which uses the invitation up.
+    pub async fn accept(
+        &self,
+        user: &User,
+        token: &InvitationToken,
+    ) -> Result<AcceptedInvitation, AppError> {
         self.invitations
             .accept(&token.hash(), &user.id, self.clock.now())
             .await
@@ -169,8 +226,8 @@ impl InvitationService {
             .await
     }
 
-    /// Stores a new member with the invited email (TM-01.5). The invitation stays, since joining
-    /// the team is a step of its own.
+    /// Stores a new member with the invited email (TM-01.5). The invitation stays, since accepting
+    /// it is a step of its own.
     pub async fn sign_up(&self, input: InvitedSignUpInput) -> Result<User, AppError> {
         self.ensure_sign_up_allowed(input.client_address).await?;
         let invitation = self.find_open(&input.token).await?;
@@ -185,12 +242,20 @@ impl InvitationService {
     }
 
     /// The invitation with this token while it works; 404 `invitation_not_found` for every other.
-    async fn find_open(&self, token: &InvitationToken) -> Result<TeamInvitation, AppError> {
+    async fn find_open(&self, token: &InvitationToken) -> Result<Invitation, AppError> {
         let now = self.clock.now();
         self.invitations
             .find_invitation(&token.hash())
             .await?
             .filter(|invitation| invitation.is_open(now))
             .ok_or(AppError::InvitationNotFound)
+    }
+}
+
+/// 422 `invalid_fields` for a text that is no email address.
+fn ensure_email(email: &str) -> Result<(), AppError> {
+    match email_field_error(email) {
+        Some(field_error) => Err(AppError::InvalidFields(vec![field_error])),
+        None => Ok(()),
     }
 }

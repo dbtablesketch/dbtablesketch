@@ -22,6 +22,7 @@
     tableIds={tables.map((table) => table.id)}
     defaultName={diagram.defaultSchemaName}
     {schemas}
+    isDisabled={diagram.isReadOnly}
     chosen={chosenSchemaOf(
       tables.map((table) => diagram.schemaNameOf(table)),
       schemas,

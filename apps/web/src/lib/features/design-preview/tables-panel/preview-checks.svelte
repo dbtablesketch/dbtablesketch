@@ -16,6 +16,7 @@
   ownerName={column?.name ?? table.name}
   checks={(column ?? table).checks ?? []}
   bind:isDraftOpen
+  isDisabled={diagram.isReadOnly}
   onAdd={(check) => diagram.addCheck(table.id, column?.id, check)}
   onChange={(checkId, change) => diagram.updateCheck(table.id, column?.id, checkId, change)}
   onDelete={(checkId) => diagram.deleteCheck(table.id, column?.id, checkId)}

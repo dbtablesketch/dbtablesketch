@@ -67,7 +67,11 @@ test("TM-01.8 TM-02.4 the preview's owner reads why they cannot leave and what a
 });
 
 test("TM-02.6 the static build has no team pages", async ({ page }) => {
-  for (const address of ["/settings/teams", "/settings/teams/some-team"]) {
+  for (const address of [
+    "/settings/teams",
+    "/settings/teams/some-team",
+    "/settings/teams/some-team/groups",
+  ]) {
     await page.goto(`${basePath}${address}`);
     await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
   }

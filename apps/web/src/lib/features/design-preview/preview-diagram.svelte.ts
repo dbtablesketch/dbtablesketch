@@ -141,6 +141,8 @@ export class PreviewDiagram {
 
   /** Why the schema waits though tables can be moved (the code has errors, CM-04.7), else null. */
   schemaPauseReason = $state<string | null>(null);
+  /** Whether the person's level lets them only look (TM-03.4): every change does nothing. */
+  isReadOnly = $state(false);
 
   /** Opens a sample diagram (feature 13): the online shop or the blog, under its name. */
   constructor(sample: SampleDiagramData, diagramName = "") {
@@ -170,7 +172,7 @@ export class PreviewDiagram {
   canRedo = $derived(this.redoStack.length > 0);
 
   get isSchemaEditable(): boolean {
-    return this.schemaPauseReason === null;
+    return !this.isReadOnly && this.schemaPauseReason === null;
   }
 
   table(tableId: string): SampleTable | undefined {
@@ -246,6 +248,9 @@ export class PreviewDiagram {
   }
 
   private nudge(target: string, label: string, applyMove: () => void) {
+    if (this.isReadOnly) {
+      return;
+    }
     const now = Date.now();
     const isSameBurst =
       this.lastNudge !== null &&
@@ -277,8 +282,11 @@ export class PreviewDiagram {
     }
   }
 
-  /** Whether the schema waits, which is told. */
+  /** Whether the schema waits, which is told, or never changes here. */
   isSchemaPaused(): boolean {
+    if (this.isReadOnly) {
+      return true;
+    }
     if (this.schemaPauseReason === null) {
       return false;
     }
@@ -288,6 +296,9 @@ export class PreviewDiagram {
 
   /** One undo step that changes no schema: places, sizes, settings, or a whole diagram. */
   private arrange(label: string, applyChange: () => void) {
+    if (this.isReadOnly) {
+      return;
+    }
     this.recordStep(label);
     applyChange();
     this.announcement = label;

@@ -78,3 +78,17 @@ export async function openInstanceSettings(page: Page): Promise<void> {
   await settingsAnswer;
   await expect(page.getByRole("switch", { name: "Public sign-up" })).toBeVisible();
 }
+
+/** Where the tab keeps the token, by name; the token itself is in no message. */
+export async function placesKeeping(page: Page, token: string): Promise<string[]> {
+  return page.evaluate((text) => {
+    const keptTexts = {
+      "local storage": JSON.stringify({ ...localStorage }),
+      "session storage": JSON.stringify({ ...sessionStorage }),
+      "the history entry": JSON.stringify(history.state),
+    };
+    return Object.entries(keptTexts)
+      .filter(([, keptText]) => keptText.includes(text))
+      .map(([place]) => place);
+  }, token);
+}

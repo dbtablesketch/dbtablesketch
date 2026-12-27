@@ -2,7 +2,7 @@
   // The shared view of a public diagram (SH-01.5): its name and the read-only canvas in a core
   // session of its own, kept up to date with the owner's saves (SH-03.6). It has no menus, toolbar,
   // Share or save state, keeps nothing in this browser and changes nothing on the server. Open in
-  // editor is there for the owner only (SH-01.6), and asked for once the diagram shows. History
+  // editor is there for whoever has a level on the diagram (SH-01.6, TM-03.6), and asked for once the diagram shows. History
   // lists the versions (VH-06.1), and compare mode takes the view's place while it is open (VH-06.3).
   import { onMount, tick } from "svelte";
 
@@ -29,14 +29,14 @@
 
   type Props = {
     readDiagram: ReadSharedDiagram;
-    /** Whether the visitor owns the diagram. */
-    isOwnDiagram: (diagramId: string) => Promise<boolean>;
+    /** Whether the visitor has a level on the diagram, any of the four. */
+    isOpenInEditorAllowed: (diagramId: string) => Promise<boolean>;
     versions: SharedVersionsSource;
     /** The shared docs (DC-06.1). */
     docsAddress: ResolvedPathname;
   };
 
-  let { readDiagram, isOwnDiagram, versions, docsAddress }: Props = $props();
+  let { readDiagram, isOpenInEditorAllowed, versions, docsAddress }: Props = $props();
 
   const place = useDiagramPlace();
   const opened = new SharedDiagramSession((entityTag) => readDiagram(entityTag));
@@ -52,9 +52,9 @@
       return;
     }
     let isOutdated = false;
-    void isOwnDiagram(diagramId).then((isOwn) => {
+    void isOpenInEditorAllowed(diagramId).then((isAllowed) => {
       if (!isOutdated) {
-        editorAddress = isOwn ? place.diagramPath(diagramId) : null;
+        editorAddress = isAllowed ? place.diagramPath(diagramId) : null;
       }
     });
     return () => {

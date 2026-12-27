@@ -238,6 +238,7 @@
       </DropdownMenu.RadioGroup>
       <DropdownMenu.Separator />
       <DropdownMenu.Item
+        disabled={diagram.isReadOnly}
         onSelect={() =>
           diagram.setTablesCollapsed(
             diagram.tables.map((table) => table.id),
@@ -247,6 +248,7 @@
         {messages.collapseAllCanvasTables}
       </DropdownMenu.Item>
       <DropdownMenu.Item
+        disabled={diagram.isReadOnly}
         onSelect={() =>
           diagram.setTablesCollapsed(
             diagram.tables.map((table) => table.id),
@@ -262,7 +264,10 @@
         </DropdownMenu.Shortcut>
       </DropdownMenu.Item>
       <DropdownMenu.Separator />
-      <DropdownMenu.Item onSelect={() => (editor.isResetPositionsDialogOpen = true)}>
+      <DropdownMenu.Item
+        disabled={diagram.isReadOnly}
+        onSelect={() => (editor.isResetPositionsDialogOpen = true)}
+      >
         {messages.resetAllPositions}…
       </DropdownMenu.Item>
     </DropdownMenu.Content>
