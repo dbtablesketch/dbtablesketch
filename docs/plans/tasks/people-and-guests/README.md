@@ -97,6 +97,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   banner, Save as a copy and Export, and the changes stay on screen and in the recovery draft. The
   dashboard's cards show View only or Can comment, and their menus have what the level allows. Open in
   editor on the shared view follows the level. `bun run check` passes (format, lint and types).
+- Checked by the adviser on part 2, from its commit and its Handoff; its tests had not run in CI yet, and the adviser reads the code while part 3 runs
 - Left: parts 3 to 8.
 - **CI is still open** on part 2's commit, and none of its tests has run. Part 3 reads the check runs
   first. When part 2 was written, no check had failed on `959f29de`, but `js`, `server e2e`, every

@@ -16,6 +16,9 @@ A diagram's admin can read who may do what, and nobody else can.
 
 - `features/access/grants/` has `PUT` and `DELETE` for users and groups; `PUT` refuses everybody outside the team with `not_in_team` (its D6), also a guest until now.
 - `diagram_levels_sql!` in `infrastructure/db/mod.rs` reads one person's level; the list needs all people of one diagram in one query or a few, never one for each person.
+- `email-sending` is in the server too (its parts 3 and 4) while part 3 runs, so look with `pgrep -x cargo` before each `cargo` command and wait for the other one. It has changed `state.rs`, `error.rs`, `config.rs`, `routes.rs` and `scripts/ci/server-tests-on-both-databases.ts` on its branch: add lines there, move none.
+- A new test file goes into `databaseTestFiles` or `otherTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`. No failure message or variable name in a test may look like a secret or hold a user id, or CodeQL reports cleartext logging.
+- Begin with the check runs of the branch's newest commit (the handover after `eab09cb4`; its push cancels the run of the one before).
 
 ## Code
 
