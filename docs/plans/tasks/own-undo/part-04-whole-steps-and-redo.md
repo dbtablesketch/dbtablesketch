@@ -15,6 +15,12 @@ Big steps go back whole or not at all, and undo with redo ends where it began.
 
 - Restore is `document.replace`; a change of dialect and an import are batches of many changes; code mode's steps are `DocumentChange` in the same history (`code_change`).
 - Redo replays the operations today, which would run over what others set since.
+- Do not wait for CI at the end of this part (README, Rules); step 4 of this file is older than that rule.
+- Read the jobs `rust (ubuntu-latest)` and `server e2e` of the handover commit first: the first run with the tests of part 3 (`came_and_went_tests.rs`) and its two type files written by hand. Fix what failed in a commit of its own.
+- Redo after an undo that went back only in part puts back only what that undo took back, and never fails for what stayed.
+- `core.wasm` has 1,081 bytes left (470,919 of 472,000, D9). Taking the replay of operations out of redo may save some; make new code small first, and raise `coreGzipBytes` only with the numbers in Decisions.
+- For part 5, to write into Handoff: undoing the large delete took 11.9 ms before part 1 and the roll back 13.3 ms after part 2, on two different runs. RT-05.7 allows 10%, so part 5 has to measure the code from before part 1 (`76ffc83c`) and the new one in one CI run.
+- Begin with the check runs of the branch's newest commit (the handover after `c5e10154`; its push cancels the run of the one before).
 
 ## Code
 

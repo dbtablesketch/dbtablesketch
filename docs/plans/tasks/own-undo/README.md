@@ -139,6 +139,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `own_undo_tests.rs` (every undo there now also reads the document back), and the rest of the
   suite on this change. `UndoResult.ts` and `NotRestoredRelationship.ts` were written by hand: the
   CI step "Protocol types match their Rust source (CR-03.13)" says whether they are right.
+- Checked by the adviser on part 3 (2026-12-27): read from its commits; the tests of parts 1 and 2 passed in CI (1,215), those of part 3 had not run yet.
 - Left: parts 4 and 5.
 - For part 4: a whole document (`DiagramValue::Whole`) still goes back without comparing. `mode`
   `whole` fails at the first thing that stays. Redo still replays the operations, so it can fail
