@@ -265,7 +265,8 @@
    * since, `?show=opened-file` starts linked to a file opened from the
    * computer, which has no folder (D10), `?show=playground` is a server's playground, with Save to
    * account (PG-03.1) and its snapshot links (PG-07.3), `?show=sharing` is a diagram on a server,
-   * with Share (SH-02), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
+   * with Share (SH-02), `?show=sharing-team` is one in a team, with its people and groups in Manage
+   * access (TM-04), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
    * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
    * `?show=access-ended` are a diagram whose last save was refused (TM-03.5). Read once, when the preview opens.
    */
@@ -285,10 +286,11 @@
         : "admin";
   const access =
     shownOnOpen === "sharing" ||
+    shownOnOpen === "sharing-team" ||
     shownLevel !== "admin" ||
     endedAccess !== null ||
     (isServerMode && place.kind === "server")
-      ? createPreviewAccess(shownLevel)
+      ? createPreviewAccess(shownLevel, shownOnOpen === "sharing-team")
       : null;
   if (endedAccess === "gone") {
     access?.end();

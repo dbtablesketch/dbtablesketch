@@ -1,15 +1,23 @@
 <script lang="ts">
-  // Manage access (SH-02.2 to SH-02.4): Private or Public, sent as soon as it is chosen, and the
-  // link of a public diagram with Copy and New link.
+  // Manage access (SH-02.2 to SH-02.4): the people and groups with access (TM-04), Private or
+  // Public, sent as soon as it is chosen, and the link of a public diagram with Copy and New link.
+  // It closes when the server says that the person may not manage access any more (TM-07.4).
+  import { untrack } from "svelte";
+
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { shareMessages } from "#lib/i18n/share-messages.ts";
   import type { DiagramVisibility } from "#lib/storage/server-storage.ts";
 
   import type { DiagramAccess } from "./diagram-access.svelte.ts";
+  import { isManagingOver } from "./managing-over.ts";
   import NewLinkDialog from "./new-link-dialog.svelte";
+  import PeopleAccessList from "./people-access-list.svelte";
+  import { PeopleAccess } from "./people-access.svelte.ts";
   import { copyShareLink, shareLinkOf } from "./share-link.ts";
   import VisibilityChoice from "./visibility-choice.svelte";
 
@@ -23,9 +31,35 @@
 
   const shareLink = $derived(access.shareId === null ? null : shareLinkOf(access.shareId));
 
+  function endManaging() {
+    isNewLinkAsked = false;
+    if (access.endManaging()) {
+      toast.error(peopleMessages.manageAccess.ended);
+    }
+  }
+
+  /** The dialog is the diagram's own, so what it was made with never changes. */
+  const loadPorts = untrack(() => access.loadPeoplePorts);
+  const people =
+    loadPorts === null
+      ? null
+      : new PeopleAccess({
+          loadPorts,
+          unexpectedAnswer: messages.accountPages.unexpectedAnswer,
+          onManagingEnded: endManaging,
+        });
+
+  $effect(() => {
+    if (access.isDialogOpen) {
+      untrack(() => void people?.load());
+    }
+  });
+
   async function choose(visibility: DiagramVisibility) {
     const problem = await access.choose(visibility);
-    if (problem !== null) {
+    if (isManagingOver(problem)) {
+      endManaging();
+    } else if (problem !== null) {
       toast.error(shareMessages.notChanged, { description: problem.message });
     }
   }
@@ -50,16 +84,20 @@
 </script>
 
 <Dialog.Root bind:open={access.isDialogOpen}>
-  <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-md" onCloseAutoFocus={returnFocus}>
+  <Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={returnFocus}>
     <Dialog.Header>
       <Dialog.Title>{shareMessages.manageAccess}</Dialog.Title>
       <Dialog.Description class="text-sm text-muted-foreground">
-        {shareMessages.dialogText}
+        {peopleMessages.manageAccess.dialogText}
       </Dialog.Description>
     </Dialog.Header>
+    {#if people !== null}
+      <PeopleAccessList {people} />
+    {/if}
     <VisibilityChoice
       label={shareMessages.generalAccess}
       visibility={access.visibility ?? "private"}
+      isOnlyForOwner={people?.isOnlyForOwner ?? true}
       onChoose={(visibility) => void choose(visibility)}
     />
     {#if shareLink !== null}
@@ -100,5 +138,6 @@
   {access}
   isOpen={isNewLinkAsked}
   onClose={() => (isNewLinkAsked = false)}
+  onManagingEnded={endManaging}
   opener={newLinkButton}
 />

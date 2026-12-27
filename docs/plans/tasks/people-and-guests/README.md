@@ -79,7 +79,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 The access list (2026-12-27; its tests have not run yet, see Handoff)
 - [x] Part 4 Guest invitations (2026-12-27; its tests have not run yet, see Handoff)
 - [x] Part 5 What a guest can see (2026-12-27; its tests have not run yet, see Handoff)
-- [ ] Part 6 Manage access
+- [x] Part 6 Manage access (2026-12-27; its tests have not run yet, see Handoff)
 - [ ] Part 7 Guests on screen
 - [ ] Part 8 The groups page
 
@@ -98,18 +98,40 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D11 (2026-12-27, part 4): ending a membership also deletes the unused invitations for that person's email to the team's diagrams. Reason: the rule for the team's own invitations, so a kept link is no way back in.
 - D12 (2026-12-27, adviser): a guest who leaves, and a guest whom an admin removes, also lose the diagram's unused invitations for their email, in the same transaction. Removing a team member's direct grant deletes none. Reason: the rule of D11, a kept link is no way back in; the admin can invite again, and a member keeps their team.
 - D13 (2026-12-27, part 5): a group's number of diagrams is `diagram_count` in the list of groups for owners and admins only, and a plain member's answer has no such field. Reason: a member may not be able to open them all, and only who can delete a group needs it.
+- D14 (2026-12-27, part 6): `totalGzipBytes` goes from 910,000 to 920,000. Reason: 915,667 bytes measured with this part, 909,120 before it (6,547 more); the static build has the dialog for the design preview only, and its first load is as it was, 174,673.
+- D15 (2026-12-27, part 6): View access in Diagram settings says "Only people with access can open it" for Private, always. Reason: it does not read who has access, and "Only you can open it" is wrong for a team's diagram; Manage access knows, and says that only for a personal diagram without guests.
+- D16 (2026-12-27, part 6): lowering one's own level asks first, as removing one's own entry does, and the list is read again after every change; when that read is refused, managing is over (TM-07.4's sentence). Reason: one rule for every way to lose admin, also when a group still gives it.
 
 ## Handoff
 
-- Done: parts 1 to 5. The server side of this task is complete; what is left is screens. Part 5 is
-  leaving a diagram, the tests of what a guest can see, and a group's number of diagrams. `clippy`
-  (tests too), `cargo fmt --check` and `bun run check` pass.
-- Checked by the adviser on The adviser read part 5 in full (2026-12-27): leaving and removing share one path in one transaction on both databases, and the guest tests cover both route tables. No fault but the missing list entries named in Handoff.
-- Left: parts 6 to 8.
-- **CI is still open** on part 5's commit when it was handed over. Part 6 read the check runs
-  first. On `4b17ebcb`, part 4's commit, nothing had failed when part 5 was pushed: the server
-  tests on PostgreSQL passed with part 4's among them, while `rust`, `js`, `server e2e`, the `e2e`
-  shards and `performance` were still running and may have been cancelled by the push.
+- Done: parts 1 to 6. Part 6 is people and groups in Manage access, in the app and in the design
+  preview (`?show=sharing-team` is a diagram in a team; `?show=sharing` is a personal one). `bun run
+  check`'s format, lint and type checks pass, and the static build is within its budgets.
+- Part 6 first fixed what had failed on `88b3a125`: `diagram_invitations` and `guests` are in
+  `databaseTestFiles`, in a commit of its own.
+- Left: parts 7 and 8.
+- **CI is still open** on part 6's commit, and none of its tests has run; nobody has looked at the
+  dialog in a browser either. Part 7 reads the check runs first. `scripts/acceptance.ts` also runs
+  for the first time on the tests of parts 4 and 5.
+- New tests in part 6: `people-access.svelte.test.ts`, `access-client.test.ts`, one more each in
+  `teams-client.test.ts` and `diagram-access.svelte.test.ts`; `tests/e2e/manage-access-people.spec.ts`
+  (preview) and `tests/server/manage-access-people.spec.ts` (TM-04.3 to TM-04.5, TM-04.7, TM-07.3,
+  TM-07.4), with their steps in `tests/e2e/manage-access-people-pages.ts`.
+- Bundle, for the later merge with `email-sending`: this task adds 6,547 bytes to `totalGzipBytes` so
+  far (909,120 to 915,667), and its budget is 920,000 (D14); 4,333 are left for parts 7 and 8.
+- Manage access, for part 7, in `features/sharing/`:
+  - `PeopleAccess` (`people-access.svelte.ts`) is the state, on `PeopleAccessPorts`: the server's in
+    `server-people-access.ts`, the preview's in `preview-people-access.ts`. `people-access-rules.ts` has
+    what levels mean together, `people-access-list.svelte` the list, `people-search.svelte` the search.
+  - `AccessClient.readAccessList` leaves `invitations` out: part 7 adds them to `AccessList`, with the
+    form to invite and Revoke. A guest is in the list already, with Guest, view and comment, and Remove;
+    the list is read again after each change, so the invitations that go with a guest (D12) go too.
+  - A personal diagram has no search, so there the form to invite is the only way to add somebody.
+  - `DiagramAccess.endManaging()` closes the dialog and has the editor read the level that is left;
+    `isManagingOver()` tells the refusals that mean it. A new request of the dialog uses them too.
+  - `AccessEndedBanner` says that changes were not saved only when there are some.
+- For part 8: `TeamsClient.listGroups` has a group's id, name, `isEveryone` and `memberUserIds`; the
+  default level and `diagram_count` are still to be added.
 - New tests in part 5: `tests/guests.rs` (TM-06.3 to TM-06.6), TM-05.6 in `tests/user_groups.rs`, and
   a unit test in `grants/repository.rs`. The guest's tests take the routes below a diagram and a team
   from the route tables, so a new one joins by itself; every other `GET` of the API is a list in
@@ -138,8 +160,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - A guest can have a second invitation pending, since inviting never says that somebody has access. It
   goes with their access (D12), so Manage access reads the list again after removing a guest.
 - For part 7: `TeamsClient.readInvitation` and `acceptInvitation` know only a team's, so until then
-  `/invite` shows a diagram's as an unexpected answer. No changelog line was added yet: nobody can
-  invite a guest before parts 6 and 7.
+  `/invite` shows a diagram's as an unexpected answer. The changelog names people and groups; guests
+  are not in it yet, since nobody can invite one on a screen before part 7.
 - Test helpers: `tests/common/invitation_steps.rs` (`InvitedTo`, `BOTH_KINDS`, `owner_invites`,
   `member_accepts`), and `TeamServer::add_guest` and `everyone_group_id` in `tests/common/team_server.rs`.
 - Not measured: the bundle sizes of part 2. Its banner is in the static build only for the design
@@ -157,8 +179,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - `PUT` of a grant: `GranteeStanding::check_level` in `grants/repository.rs` is the rule. A guest gets
   view or comment, else 422 `guest_level` (`AppError::GuestLevel`, with the message of TM-06.1); a
   stranger gets 422 `not_in_team`. Only an invitation makes a guest.
-- For part 6: the search reads the team's members and groups (D6) and leaves out who is in the list.
-  "Still can edit, from Everyone." is a person whose `level` is above `granted_level`.
 - For the screens (parts 6 and 7), from parts 1 and 2:
   - `DiagramStorageController.endedAccess` is `lowered`, `gone` or null, set by `endAccess()`. It is
     cleared only when the diagram is loaded from the server again. The editor's `isChangeAllowed()`
@@ -176,7 +196,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - From part 1: `ServerStorage.levelOf(id)` has the level of the last load, `access.allowed` the rule,
     and `takeAccess()` in `diagram-editor.svelte` copies the first to the second. A tab opened below edit
     takes no tab lock. A recovery draft is still offered below edit, to copy or export.
-- Decisions: D1 to D13.
+- Decisions: D1 to D16.
 - Files: those of parts 3 and 4 are named above; of part 2 `features/sharing/access-ended-banner.svelte`, `features/dashboard/describe-card-problem.ts`,
   `i18n/people-messages.ts`, `tests/e2e/access-ended-pages.ts` and the ones above. The preview shows the
   banner with `?show=access-lowered` and `?show=access-ended`.

@@ -17,6 +17,9 @@ export type Team = { id: string; name: string; role: TeamRole };
 /** A person in a team, as its members see each other. */
 export type TeamMember = { userId: string; name: string; email: string; role: TeamRole };
 
+/** A user group of a team (TM-05), with the ids of the people in it. */
+export type UserGroup = { id: string; name: string; isEveryone: boolean; memberUserIds: string[] };
+
 /** The roles an invitation can give (TM-01.2). */
 export type InvitedRole = "member" | "admin";
 
@@ -94,6 +97,17 @@ export class TeamsClient {
   async listMembers(teamId: string): Promise<TeamMember[]> {
     const members = await this.#list<TeamMemberBody>(teamPath(teamId, "members"));
     return members.map(teamMemberOf);
+  }
+
+  /** `GET /api/teams/{team_id}/groups`: Everyone and the team's own. */
+  async listGroups(teamId: string): Promise<UserGroup[]> {
+    const groups = await this.#list<UserGroupBody>(teamPath(teamId, "groups"));
+    return groups.map(({ id, name, is_everyone, member_user_ids }) => ({
+      id,
+      name,
+      isEveryone: is_everyone,
+      memberUserIds: member_user_ids,
+    }));
   }
 
   /** `PATCH /api/teams/{team_id}/members/{user_id}` (TM-02.3): 409 `last_owner`. */
@@ -203,6 +217,13 @@ export class TeamsClient {
 }
 
 type TeamMemberBody = { user_id: string; name: string; email: string; role: TeamRole };
+
+type UserGroupBody = {
+  id: string;
+  name: string;
+  is_everyone: boolean;
+  member_user_ids: string[];
+};
 
 type PendingInvitationBody = {
   id: string;

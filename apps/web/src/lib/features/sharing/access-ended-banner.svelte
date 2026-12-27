@@ -10,13 +10,21 @@
 
   type Props = {
     endedAccess: EndedAccess;
+    /** False when the level ended without a save (TM-07.4), so nothing is only on this screen. */
+    hasUnsavedChanges?: boolean;
     /** True while the copy is made, so it is not made twice. */
     isBusy?: boolean;
     onSaveAsCopy: () => void;
     onExport: () => void;
   };
 
-  let { endedAccess, isBusy = false, onSaveAsCopy, onExport }: Props = $props();
+  let {
+    endedAccess,
+    hasUnsavedChanges = true,
+    isBusy = false,
+    onSaveAsCopy,
+    onExport,
+  }: Props = $props();
   const labels = peopleMessages.accessEnded;
 </script>
 
@@ -27,7 +35,7 @@
 >
   <p role="alert">
     <strong class="font-medium">{labels[endedAccess]}</strong>
-    {labels.keepChanges}
+    {#if hasUnsavedChanges}{labels.keepChanges}{/if}
   </p>
   <Button size="sm" disabled={isBusy} onclick={onSaveAsCopy}>{labels.saveAsCopy}</Button>
   <Button size="sm" variant="outline" onclick={onExport}>{labels.export}</Button>

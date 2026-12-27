@@ -9,7 +9,6 @@ export const shareMessages = {
   copyByHand: "This browser does not allow it here. Select the link and copy it by hand.",
   /** Why the other entries of the menu are disabled. */
   publicFirst: "Make the diagram public to share it.",
-  dialogText: "Choose who can look at this diagram. Nobody else can change it.",
   generalAccess: "General access",
   /** The same choice in Diagram settings (SH-02.5). */
   viewAccess: "View access",
@@ -23,6 +22,8 @@ export const shareMessages = {
     private: "Only you can open it",
     public: "Anyone with the link can view it",
   },
+  /** Private where others may have access: a team's diagram, or one with guests (TM-04.3). */
+  privateWithPeople: "Only people with access can open it",
   link: "Link",
   copy: "Copy",
   linkHint: "Visitors see every change once it is saved.",

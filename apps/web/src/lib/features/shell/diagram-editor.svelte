@@ -141,9 +141,11 @@
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
   import { orderPanelIssues } from "#lib/features/issues/order-panel-issues.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
+  import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
   import {
     loadManageAccessDialog,
+    loadServerPeopleAccess,
     loadShareImage,
     loadShareControls,
     loadSnapshotShare,
@@ -232,6 +234,8 @@
   // comes first, so the static build has none of ServerStorage.
   const serverStorage =
     isServerMode && storage.diagrams instanceof ServerStorage ? storage.diagrams : null;
+  /** Manage access's people and groups (TM-04); a constant here, so its check holds in a function. */
+  const loadPeopleRequests = loadServerPeopleAccess;
   /**
    * Who can look at the diagram (SH-02) and what this person may do with it (TM-03.4), null for
    * diagrams kept in this browser.
@@ -251,6 +255,10 @@
             sendShareImage();
             return stored;
           },
+          loadPeoplePorts:
+            loadPeopleRequests &&
+            (async () => (await loadPeopleRequests()).createServerPeopleAccessPorts(diagramId)),
+          onManagingEnded: () => void followEndedManaging(),
         });
   /** Whether the person's level lets them change the diagram (TM-03.4), until a save says no (TM-03.5). */
   const isChangeAllowed = (): boolean =>
@@ -286,6 +294,25 @@
       takeAccess();
     } catch (error) {
       // Without an answer the editor stays read-only as it is.
+      if (storageProblemOf(error) === "not_found") {
+        controller.endAccess("gone");
+      }
+    }
+  }
+  /** Manage access was refused (TM-07.4): the editor turns to the level that is left. */
+  async function followEndedManaging(): Promise<void> {
+    if (serverStorage === null) {
+      return;
+    }
+    try {
+      const level = await serverStorage.readLevel(diagramId);
+      if (allowedActionsOf(level).change) {
+        takeAccess();
+      } else {
+        controller.endAccess("lowered");
+      }
+    } catch (error) {
+      // Without an answer the next save says it.
       if (storageProblemOf(error) === "not_found") {
         controller.endAccess("gone");
       }
@@ -2149,6 +2176,7 @@
       {#await loadShareControls() then { AccessEndedBanner }}
         <AccessEndedBanner
           {endedAccess}
+          hasUnsavedChanges={controller.hasUnsavedChanges}
           isBusy={isAnsweringConflict}
           onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
           onExport={() => layout.openExport()}

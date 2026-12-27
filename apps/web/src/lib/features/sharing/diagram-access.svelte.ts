@@ -8,10 +8,16 @@ import { messages } from "#lib/i18n/en.ts";
 import type { AccessLevel, DiagramVisibility, StoredAccess } from "#lib/storage/server-storage.ts";
 import { toStorageError, type StorageError } from "#lib/storage/storage-adapter.ts";
 
+import type { PeopleAccessPorts } from "./people-access.svelte.ts";
+
 /** The requests for one diagram: the server's, or the design preview's pretend ones. */
 export type DiagramAccessClient = {
   setVisibility: (visibility: DiagramVisibility) => Promise<StoredAccess>;
   makeNewLink: () => Promise<StoredAccess>;
+  /** The requests for people and groups (TM-04), loaded when Manage access is first opened. */
+  loadPeoplePorts?: () => Promise<PeopleAccessPorts>;
+  /** The server said that the person may not manage access any more (TM-07.4). */
+  onManagingEnded?: () => void;
 };
 
 export class DiagramAccess {
@@ -45,8 +51,12 @@ export class DiagramAccess {
   );
   readonly isChanging = $derived(this.#chosen !== null);
 
+  /** Null where people and groups are not shown. */
+  readonly loadPeoplePorts: (() => Promise<PeopleAccessPorts>) | null;
+
   constructor(client: DiagramAccessClient) {
     this.#client = client;
+    this.loadPeoplePorts = client.loadPeoplePorts ?? null;
   }
 
   /** Takes what the server said when the diagram was opened or first saved. */
@@ -62,6 +72,19 @@ export class DiagramAccess {
     this.isEnded = true;
     this.isDialogOpen = false;
     this.#stored = null;
+  }
+
+  /**
+   * The person may not manage access any more: Manage access closes, and the editor turns to the
+   * level that is left. False when it was closed already, so it is said once.
+   */
+  endManaging(): boolean {
+    if (!this.isDialogOpen) {
+      return false;
+    }
+    this.isDialogOpen = false;
+    this.#client.onManagingEnded?.();
+    return true;
   }
 
   /**

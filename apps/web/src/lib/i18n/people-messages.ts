@@ -28,4 +28,56 @@ export const peopleMessages = {
   versionNotRestored: "The version was not restored",
   /** Why the Share menu's entries are disabled for somebody who cannot make the diagram public. */
   publicByManager: "This diagram is private. Somebody who manages its access can make it public.",
+  /** Manage access (TM-04): people and groups above General access. */
+  manageAccess: {
+    dialogText: "Choose who can open this diagram and what they can do with it.",
+    heading: "People and groups",
+    loading: "Loading who has access...",
+    failed: "Who has access could not be loaded",
+    tryAgain: "Try again",
+    levels: {
+      view: "Can view",
+      comment: "Can comment",
+      edit: "Can edit",
+      admin: "Can manage access",
+    },
+    /** What a screen reader says of an entry's level choice (TM-04.7). */
+    accessOf: (name: string, levelName: string) => `Access for ${name}, ${inSentence(levelName)}`,
+    levelMenu: "Access",
+    remove: "Remove",
+    removeAccessOf: (name: string) => `Remove access for ${name}`,
+    you: "(you)",
+    guest: "Guest",
+    group: "Group",
+    everyone: "Everybody in the team",
+    owner: "Owns this diagram and can always manage access",
+    teamManagers: "Owners and admins of the team can always manage access",
+    /** Where the level a person really has comes from (TM-04.3). */
+    givenDirectly: (levelName: string) => `${levelName}, given directly`,
+    fromGroup: (levelName: string, groupName: string) => `${levelName}, from ${groupName}`,
+    /** A group gives more than the person's own entry says (TM-04.5). */
+    stillFromGroup: (levelName: string, groupName: string) =>
+      `Still ${inSentence(levelName)}, from ${groupName}.`,
+    search: "Add people or groups of the team",
+    searchPlaceholder: "Name or email",
+    searchMatches: "People and groups to add",
+    noMatches: "Nobody else in the team has this name or email.",
+    newEntry: "whoever you add",
+    changed: (name: string, levelName: string) => `${name}: ${levelName}`,
+    removed: (name: string) => `${name} was removed from the list.`,
+    removeOwnTitle: "Remove your own access?",
+    lowerOwnTitle: "Lower your own access?",
+    ownText:
+      "You may not be able to manage access to this diagram any more, and you cannot give it back to yourself.",
+    lowerOwn: "Lower my access",
+    removeOwn: "Remove my access",
+    cancel: "Cancel",
+    /** The person's admin level ended while the dialog was open (TM-07.4). */
+    ended: "You can no longer manage access to this diagram.",
+  },
 };
+
+/** A level's name in the middle of a sentence. */
+function inSentence(levelName: string): string {
+  return levelName.charAt(0).toLowerCase() + levelName.slice(1);
+}

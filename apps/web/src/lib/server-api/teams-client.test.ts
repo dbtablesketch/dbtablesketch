@@ -153,3 +153,21 @@ test("TM-01.8 the team's diagrams are counted from its list, and another answer 
   const broken = clientAnswering(() => Response.json({}));
   await expect(broken.client.countTeamDiagrams("shop")).rejects.toThrow("Not understood.");
 });
+
+test("TM-04.4 a team's groups come with the people in them", async () => {
+  const { client, sent } = clientAnswering(() =>
+    Response.json([
+      {
+        id: "backend",
+        name: "Backend",
+        default_level: null,
+        is_everyone: false,
+        member_user_ids: ["bea"],
+      },
+    ]),
+  );
+  expect(await client.listGroups("shop")).toEqual([
+    { id: "backend", name: "Backend", isEveryone: false, memberUserIds: ["bea"] },
+  ]);
+  expect(sent[0]?.path).toBe("/api/teams/shop/groups");
+});
