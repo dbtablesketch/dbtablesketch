@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/audit-log` | 2026-12-27 |
 | Branch | `feat/audit-log` from `origin/develop` at `b4119d27`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#1063] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-27 |
+| Pull request | #1162 (draft; part 5 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #1063 (SV-12); part sub-issues #1157 to #1161 (label `part`) | 2026-12-27 |
 | Criteria | SV-12.3 to SV-12.8. SV-12.1 waits for `user-management` and SV-12.2 for `single-sign-on` (`docs/plans/03-feature-scope.md`, Building order of Phase 3); everything of them that exists today is built and tested here (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
