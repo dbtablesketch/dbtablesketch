@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 280 features, 948 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 280 features, 959 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3; later phases get theirs before they start.
 
@@ -231,7 +231,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [NV-09](01-canvas-editor.md#nv-09-shortcut-scopes) | Shortcut scopes | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-11](01-canvas-editor.md#nv-11-keyboard-shortcuts-sheet) | Keyboard shortcuts sheet | Phase 1 | 1 | Accepted 2026-12-24 |
 | [DM-01](02-diagrams-and-storage.md#dm-01-dashboard-listing-diagrams) | Dashboard listing diagrams | Phase 1b | 8 | Accepted 2026-12-24 |
-| [DM-02](02-diagrams-and-storage.md#dm-02-folders) | Folders | Phase 3 | 6 | Not started |
+| [DM-02](02-diagrams-and-storage.md#dm-02-folders) | Folders | Phase 3 | 6 | In progress |
 | [DM-03](02-diagrams-and-storage.md#dm-03-save-button-and-autosave) | Save button and autosave | Phase 1b | 7 | Accepted 2026-12-24 |
 | [DM-04](02-diagrams-and-storage.md#dm-04-make-a-copy) | Make a copy | Phase 1 | 2 | Accepted 2026-12-24 |
 | [DM-05](02-diagrams-and-storage.md#dm-05-diagram-settings-dialog) | Diagram settings dialog | Phase 1b | 7 | Accepted 2026-12-24 |
