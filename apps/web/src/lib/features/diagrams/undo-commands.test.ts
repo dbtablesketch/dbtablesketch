@@ -2,7 +2,8 @@
 // changed what the step did. Nobody else is in the editor yet, so the session is played here.
 import { beforeEach, expect, test, vi } from "vitest";
 
-vi.mock("$app/paths", () => ({ resolve: (route: string) => route }));
+// Opening a file goes to its page with SvelteKit's navigation, which the unit test build lacks.
+vi.mock("./open-file-command.ts", () => ({ openFileInEditor: vi.fn() }));
 vi.mock("#lib/features/canvas-ui/undo-message.ts", () => ({
   showUndoMessage: vi.fn(),
   showRefusedStepMessage: vi.fn(),

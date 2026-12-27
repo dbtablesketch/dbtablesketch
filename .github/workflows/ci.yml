@@ -132,24 +132,7 @@ jobs:
       # Printed, not judged: the time to delete 2,000 tables and take it back depends on the runner.
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         name: Undo speed of the native core (RT-05.7)
-        run: |
-          git fetch --depth=1 origin 76ffc83c4799dd31f82347c4ee679024e982f9df
-          git worktree add ../before-own-undo FETCH_HEAD
-          # Few runs in turns: each deletes the tables with requests that take seconds.
-          sed -i 's/const RUN_COUNT: usize = 20;/const RUN_COUNT: usize = 5;/' \
-            crates/dbtablesketch-core/examples/undo_speed.rs \
-            ../before-own-undo/crates/dbtablesketch-core/examples/undo_speed.rs
-          (cd ../before-own-undo && CARGO_TARGET_DIR=target cargo build --release -p dbtablesketch-core --example undo_speed --locked) &
-          before_build=$!
-          cargo build --release -p dbtablesketch-core --example undo_speed --locked
-          wait "$before_build"
-          for round in 1 2 3; do
-            echo "Before, round $round"
-            ../before-own-undo/target/release/examples/undo_speed
-            echo "Now, round $round"
-            target/release/examples/undo_speed
-          done
-          git checkout crates/dbtablesketch-core/examples/undo_speed.rs
+        run: cargo run --release -p dbtablesketch-core --example undo_speed --locked
       # The conformance suite against the native Rust core, through its harness binary (CR-03.3).
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         name: Conformance suite against the native Rust core (CR-03.3)

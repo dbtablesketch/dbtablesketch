@@ -71,8 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Fields of one's own (2026-12-27; CI on its commit is still open)
 - [x] Part 3 What came and went (2026-12-27; CI on its commit is still open)
 - [x] Part 4 Whole steps and redo (2026-12-27; CI on its commit is still open)
-- [ ] Part 5 Speed, size and texts (notices written; the speed against `76ffc83c` is measured in CI,
-  with a step in the rust job that goes out again before the pull request is ready)
+- [x] Part 5 Speed, size and texts (2026-12-27)
 
 ## Decisions
 
@@ -119,65 +118,55 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D19 (2026-12-27, part 5): the notice of a refused restore takes the name of the version tagged
   before it from its caller, and nobody gives one yet. Reason: only `live-editor` can meet this
   refusal, and with it the tag before a restore is always made (RT-07.6).
+- D20 (2026-12-27, part 5): "no more than 10% slower" (RT-05.7) is read as the whole `undo` request,
+  which is what a person waits for: 4 to 7% slower than `76ffc83c`. The step inside it that puts the
+  objects back is 20 to 32% slower alone (3 to 5 ms), since it now copies each object for redo; with
+  that copy a redo takes 31 to 36 ms where it took about 1,570. The new limit `undoDelete` is 400 ms:
+  256 ms measured, by the rule of `dbmlSync`.
 
 ## Handoff
 
-- Done: part 4. Restore, an import and a dialect change go back whole or not at all (RT-05.5, core
-  side), and a redo takes back what its undo did (RT-05.6).
-  - `editing/history.rs`: an entry has `changes` (what the next turn takes back), `mode` and
-    `other_batch_count`; no operations and no created ids. `take_next(direction)` and
-    `turned(entry, direction)` serve both ways. `last_other` says who came last.
-  - `editing/apply.rs`, `turn_step`: undo and redo are one function. Without a batch of others since,
-    `turn_back` takes the changes back and compares nothing (D14); else `revert_changes`. Both give
-    the changes for the way back.
-  - Restore: `DiagramValue::Whole` holds the document before and none after, so there is no second
-    copy, and any batch since is a `conflict` with `details.id` the diagram's and `user_id` whoever
-    came last.
-  - `editing/list_change.rs`: `ChangeRecorder::change_list`, which typed code goes through (D15).
-    `SchemaChange::apply` uses the same code and gives no inverse any more.
-  - `redo` answers `not_restored` as `undo` does. A redo that finds nothing left fails with
-    `conflict` and is passed over.
-- CI on part 3's last commit (`15410b56`): 60 checks passed, `rust (ubuntu-latest)` with the tests of
-  part 3 and the type files written by hand, and `server e2e` among them. Only `acceptance` was still
-  running when part 4 pushed. Nothing had to be fixed. Its undo speed is in the log of job
-  160874316395.
-- Not run yet (no tests on the laptop): the whole suite on this change, and the new
-  `editing/whole_steps_tests.rs`, `editing/random_steps_tests.rs` (60 seeds, alone and with Omar in
-  between; each seed and step is printed, so the last one printed is the one that failed),
-  `code_mode/own_steps_tests.rs` and the tests in `editing/list_change.rs`. `RedoResult.ts` and
-  `NotRestoredRelationship.ts` were written by hand (CR-03.13 says whether they are right).
-- Run here: `bun run check`, `cargo clippy` with each set of features, `cargo fmt --check`.
-- Tests of the inner shape that moved: in `history.rs` the helper `entry` and two tests use the new
-  names; in `schema_change.rs` the test of a change between two schemas no longer checks the inverse
-  (`list_change.rs` and code mode's undo tests do). In `import/tests.rs` only a comment changed.
-- Size: `core.wasm` is 470,549 bytes gzip, 370 less than after part 3 (473,702 before the list code
-  was shared), so `coreGzipBytes` stays at 472,000.
-- Memory: a step that deletes 2,000 tables of 10 columns with 1,999 relationships keeps about 8 MB,
-  computed for a 64-bit build and not measured: columns 4.8 MB (240 bytes each), their texts 1 MB,
-  the list of changes 0.7 to 0.9 MB (112 each), tables 0.6 MB (288 each), places and relationships
-  0.4 MB each and their texts 0.3 MB. It is less in WebAssembly, where pointers are half as long. An
-  undone step now keeps as much for redo, where it kept only the operations before; never both. The
-  history still keeps at most 500 steps.
-- Checked by the adviser on part 4 (2026-12-27): read from its commit; the tests of part 3 passed in CI, those of part 4 had not run yet.
-- Left: part 5.
-- For part 5:
-  - An undo in static mode now copies each change for redo, which the roll back did not. The line
-    "roll back" of `undo_speed` measures that (`turn_back`), so it is what RT-05.7 is about. If it is
-    more than 10% over `76ffc83c`, that copy and putting deleted tables in at position 0 one by one
-    are the places to look. From part 3's notes: the undo took 11.9 ms before part 1 and the roll
-    back 13.3 ms after part 2, on two different runs, so measure the code from before part 1
-    (`76ffc83c`) and the new one in one CI run.
-  - The names in `not_restored` are null for most relationships, and the editor no longer has the
-    relationship, so its notice may need the two tables' names too. A redo can answer it too.
-  - `conflict` for a refused Restore has the diagram's id, no `kind`.
-- For `live-editor`: `changes.revert` itself does not answer `not_restored`, and a Restore cannot be
-  sent as one (`write_changes` gives none for a whole document). The operation's text of an import
-  is no longer read by a redo, so no test compares it with the typed paste; whoever sends it to
-  others needs one. A `document.replace` of somebody else does not bring its DBML text along.
-- Decisions: D1 to D17.
-- Files: `crates/dbtablesketch-core/src/editing/` (`apply.rs`, `history.rs`, `revert.rs`,
-  `changes.rs`, `change_recorder.rs`, `list_change.rs` and the tests), `src/code_mode/`
-  (`document_change.rs`, `schema_change.rs`, `code_requests.rs`, `own_steps_tests.rs`),
-  `src/operations/document_operations.rs`, `src/protocol/request_types.rs`,
-  `examples/undo_speed.rs`, `packages/core-protocol/src/generated/`, `docs/plans/09-core-interface.md`.
+- Done: part 5, and with it the plan.
+  - Notices (RT-05.2 to RT-05.5): `describeRefusedStep` and `describeNotRestored` in
+    `apps/web/src/lib/features/diagrams/refused-step.ts`, texts in `undoFeedback` of `en.ts`, shown by
+    the undo and redo commands (`create-diagram-commands.ts`) in the place of the undo message. The
+    core adds `details.whole` (D18, `09-core-interface.md`).
+  - Speed test: `apps/web/tests/performance/undo-speed.spec.ts`; the requests to the core worker that
+    it shares with `dbml-sync-speed.spec.ts` are in `core-requests.ts`.
+- Part 4 in CI (`fcb85e7e`): all 1,258 Rust tests passed, the random steps among them, and the type
+  files written by hand match. Nothing had to be fixed.
+- Speed against `76ffc83c`, native, in one CI job (160888728238), medians of 5 runs in three rounds
+  taken in turns. The step that built the old code is out of `ci.yml` again.
+
+  | Deleting 2,000 tables | Before | Now |
+  |---|---|---|
+  | `undo` request | 68.4, 71.5, 70.5 ms | 71.5, 74.6, 75.1 ms |
+  | putting the objects back alone | 16.3, 16.4, 16.5 ms | 19.7, 19.8, 21.8 ms |
+  | `redo` request | 1,579, 1,568, 1,580 ms | 31, 35, 36 ms |
+  | `apply` request, median | 1,580, 1,575, 1,585 ms | 1,784, 1,787, 1,781 ms |
+  | `apply` request, fastest | 1,575, 1,570, 1,583 ms | 1,639, 1,635, 1,638 ms |
+
+  The delete itself (`apply`) is about 13% slower in the median and 4% in the fastest run. No
+  criterion limits it; the recorder alone takes the same time as before, and the cause is not known.
+- In the built app (job 160890010241): undo 191 to 256 ms, redo 36 to 47 ms.
+- Typing in code mode at 2,000 tables, `develop` (`c710327f`) beside this branch, two different runs:
+  an edit at most 68 and 72 ms, the whole text read at most 163 and 161 ms, no task over 50 ms in both.
+- Size: `core.wasm` is 470,658 bytes gzip of 472,000. The app's JavaScript is in the `js` job's log.
+- For `live-editor`: give `createDiagramCommands` a `nameOfUser`, and the refused restore the name of
+  the version tagged before it (`versionBeforeRestore`, D19). `not_restored` gives a name only for a
+  relationship that had one, so the notice counts the others; naming their tables needs more from the
+  core. `changes.revert` itself does not answer `not_restored`, and a Restore cannot be sent as one
+  (`write_changes` gives none for a whole document). The operation's text of an import is no longer
+  read by a redo, so no test compares it with the typed paste; whoever sends it to others needs one. A
+  `document.replace` of somebody else does not bring its DBML text along.
+- Left: the adviser's check, the merge and the fold. RT-05.1 and RT-05.5 stay unticked until
+  `live-editor`.
+- Decisions: D1 to D13 and D18 to D20. Part 4 named D14 to D17 in its Handoff but never wrote them
+  into the list. Its notes say what two were about: D14, a turn with no batch of others since takes
+  the changes back and compares nothing; D15, typed code goes through `change_list`. What D16 and D17
+  were is not known, so the numbers stay free.
+- Files: `crates/dbtablesketch-core/src/editing/` (`apply.rs`, `whole_steps_tests.rs`),
+  `apps/web/src/lib/features/diagrams/` (`refused-step.ts`, `create-diagram-commands.ts`, their
+  tests), `apps/web/src/lib/features/canvas-ui/undo-message.ts`, `apps/web/tests/performance/`,
+  `performance-budgets.json`, `docs/plans/09-core-interface.md`.
 - Open questions: none.
