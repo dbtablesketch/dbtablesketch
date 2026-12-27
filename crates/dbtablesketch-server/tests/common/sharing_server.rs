@@ -60,6 +60,56 @@ impl Answer {
     }
 }
 
+/// What the router over `state` answers to the request.
+async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
+    let response: Response = build_router(state)
+        .oneshot(request)
+        .await
+        .expect("the router always answers");
+    let (parts, body) = response.into_parts();
+    Answer {
+        status: parts.status,
+        headers: parts.headers,
+        body: body
+            .collect()
+            .await
+            .expect("the body is readable")
+            .to_bytes()
+            .to_vec(),
+    }
+}
+
+/// An API request, signed in when a session token is given.
+fn request_for(
+    method: Method,
+    path: &str,
+    body: Option<&str>,
+    session_token: Option<&str>,
+) -> Request<Body> {
+    let mut request = Request::builder().method(method).uri(path);
+    if let Some(session_token) = session_token {
+        request = request.header(COOKIE, format!("dbtablesketch_session={session_token}"));
+    }
+    match body {
+        Some(body) => request
+            .header(CONTENT_TYPE, "application/json")
+            .body(Body::from(body.to_owned())),
+        None => request.body(Body::empty()),
+    }
+    .expect("the request is valid")
+}
+
+/// Sends a request to a server with the given state, for the test servers that build their own.
+pub async fn send_to(
+    state: AppState,
+    method: Method,
+    path: &str,
+    body: Option<&str>,
+    session_token: Option<&str>,
+) -> Answer {
+    answer_of(state, request_for(method, path, body, session_token)).await
+}
+
 /// A server over a fresh app database with a signed-in owner, who has the library diagram, and
 /// another signed-in user.
 pub struct SharingServer {
@@ -107,21 +157,7 @@ impl SharingServer {
             assets: fixture_assets(),
             ..state
         };
-        let response: Response = build_router(state)
-            .oneshot(request)
-            .await
-            .expect("the router always answers");
-        let (parts, body) = response.into_parts();
-        Answer {
-            status: parts.status,
-            headers: parts.headers,
-            body: body
-                .collect()
-                .await
-                .expect("the body is readable")
-                .to_bytes()
-                .to_vec(),
-        }
+        answer_of(state, request).await
     }
 
     pub async fn send(
@@ -131,18 +167,8 @@ impl SharingServer {
         body: Option<&str>,
         session_token: Option<&str>,
     ) -> Answer {
-        let mut request = Request::builder().method(method).uri(path);
-        if let Some(session_token) = session_token {
-            request = request.header(COOKIE, format!("dbtablesketch_session={session_token}"));
-        }
-        let request = match body {
-            Some(body) => request
-                .header(CONTENT_TYPE, "application/json")
-                .body(Body::from(body.to_owned())),
-            None => request.body(Body::empty()),
-        }
-        .expect("the request is valid");
-        self.send_request(request).await
+        self.send_request(request_for(method, path, body, session_token))
+            .await
     }
 
     pub async fn set_up_owner(&self) -> String {

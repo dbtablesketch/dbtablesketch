@@ -15,6 +15,9 @@ pub type InstanceSettingsBody = Map<String, Value>;
 pub struct PublicInstanceBody {
     /// Whether `/login` links to `/sign-up` and sign-up works (SV-05.6).
     pub sign_up_open: bool,
+    /// Whether this instance sends email, so `/login` links to `/forgot-password` (AC-05.1). Off,
+    /// and on with settings that cannot work, both answer `false`; no other email setting is here.
+    pub email_on: bool,
     /// Where the running version's source code is, for the footer of every server page
     /// (SV-09.3): `DBTABLESKETCH_SOURCE_URL` when it is set, else the build's own source.
     pub source_url: String,

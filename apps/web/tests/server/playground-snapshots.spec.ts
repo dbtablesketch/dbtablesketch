@@ -247,7 +247,7 @@ test("PG-05.1 PG-05.3 the admin turns expiry on, and a link past its date says i
   const expirySwitch = page.getByRole("switch", { name: "Snapshot links expire" });
   await expect(expirySwitch).not.toBeChecked();
   await expirySwitch.check();
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByTestId("settings-saved")).toHaveText("Settings saved.");
   await page.reload();
   await expect(expirySwitch).toBeChecked();

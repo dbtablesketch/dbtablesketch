@@ -1028,8 +1028,8 @@ a new instance, and a server with neither works as before.
 - The SMTP password and the provider's client secret come from the
   environment or from the admin's page. One set by the environment wins and
   is read-only on the page. No answer or log line ever holds one
-- Set on the page, a secret is stored encrypted (an AEAD cipher; the crate is
-  chosen in SV-11) with the instance key: `DBTABLESKETCH_SECRET_KEY`, else
+- Set on the page, a secret is stored encrypted (ChaCha20-Poly1305 from
+  `ring`, bound to the mail server it was entered for) with the instance key: `DBTABLESKETCH_SECRET_KEY`, else
   the file `secret.key` that the server makes in the data folder, readable
   only by its user. Reason: a database backup alone then gives no secret
   away. Whoever has the data folder has both. The AI provider's key (D8,
@@ -1037,8 +1037,7 @@ a new instance, and a server with neither works as before.
 
 **Email**
 - `lettre` sends over SMTP, with rustls as the update check already uses it
-  (its `ring` backend is marked deprecated; which one to build with: (verify)
-  in SV-11).
+  (its `ring` backend, the one the server already has).
   There is no other way to send, so every mail service with an SMTP address
   works
 - Links in mails start with `DBTABLESKETCH_PUBLIC_URL`, never with the

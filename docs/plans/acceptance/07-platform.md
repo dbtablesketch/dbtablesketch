@@ -175,7 +175,7 @@ Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#routes) (`/logi
 - [x] SV-04.11 After 5 failed sign-ins for one email from one client address in 15 minutes, or 20 failed sign-ins from one client address, sign-in from that address answers 429 with `Retry-After` until the 15 minutes have passed, even with the right password; a successful sign-in clears that email's count (a test with a fake clock). (#729)
 - [x] SV-04.12 The client address is the connection's address, or the last `X-Forwarded-For` address (the one the trusted proxy added) only when `DBTABLESKETCH_TRUST_PROXY=true`, so a client cannot dodge SV-04.11 by sending the header, behind a proxy or not. An IPv6 address counts by its first 64 bits, and an IPv4-mapped one as its IPv4 address. (#729)
 - [x] SV-04.13 A `POST`, `PUT`, `PATCH` or `DELETE` to `/api/` whose `Origin` header is not the instance's origin (from `DBTABLESKETCH_PUBLIC_URL`, else the request's `Host`), or that has no `Origin` and `Sec-Fetch-Site: cross-site`, answers 403 with the code `cross_origin` and changes nothing; sign-in and setup are checked too. (#729)
-- [x] SV-04.14 Every `/api/` request that needs a user answers 401 with the code `unauthenticated` without a valid session, and every page path except `/login`, `/sign-up` (AC-01.4) and `/setup` redirects a signed-out visitor to `/login?next=<path>`. (#729)
+- [x] SV-04.14 Every `/api/` request that needs a user answers 401 with the code `unauthenticated` without a valid session, and every page path except `/login`, `/sign-up` (AC-01.4), `/forgot-password` and `/reset-password` (AC-05.1) and `/setup` redirects a signed-out visitor to `/login?next=<path>`. (#729)
 - [x] SV-04.15 A forgotten password is reset by the operator with `dbtablesketch reset-password --email <email>`, which asks for the new password twice (or reads it from standard input with `--password-stdin`), applies SV-04.10, deletes that user's sessions and exits 0; an unknown email exits non-zero with a message naming it (a test runs the command on a SQLite file). (#729)
 
 ## SV-05 Instance settings
@@ -188,10 +188,10 @@ Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#routes) (`/sett
 - [x] SV-05.4 A saved instance setting survives a restart: a test saves it on a SQLite file, builds a new `AppState` on the same file and `GET /api/instance/settings` answers the saved value. (#757)
 - [x] SV-05.5 Public sign-up is off on a new instance (`sign_up_open: false`) and the admin can turn it on. (#757)
 - [x] SV-05.6 While sign-up is off, `POST /api/auth/sign-up` answers 403 with the code `sign_up_closed` and creates no user, `/login` shows no link to create an account, and AC-01's sign-up page says "Sign-up is closed on this instance. Ask its admin for an account."; while it is on, the link shows and sign-up works (AC-01). (#757)
-- [x] SV-05.7 `GET /api/instance/public` needs no session and answers only what the signed-out pages need (`sign_up_open` and the source link of SV-09.3), never another setting. (#757)
+- [x] SV-05.7 `GET /api/instance/public` needs no session and answers only what the signed-out pages need (`sign_up_open`, `email_on` for AC-05.1 and the source link of SV-09.3), never another setting. (#757)
 - [x] SV-05.8 A request body larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES` (default 64 MiB, a safety bound well above the largest supported diagram, not a feature limit) answers 413 with the code `diagram_too_large`; the editor shows that message and keeps the unsaved changes. (#757)
 
-Later: whether email is on and the name of the provider's button in SV-05.7's answer, which `/login` needs, and nothing more of either (Phase 3, AC-05.1 and TM-08.2). Later: SMTP settings and email: invites, notifications and password reset by email (Phase 3, SV-11, TM-09, AC-05, AC-06). Later: user management by the admin (Phase 3, SV-10).
+Later: the name of the provider's button in SV-05.7's answer, which `/login` needs, and nothing more of it (Phase 3, TM-08.2). Later: SMTP settings and email: invites, notifications and password reset by email (Phase 3, SV-11, TM-09, AC-05, AC-06). Later: user management by the admin (Phase 3, SV-10).
 
 ## SV-06 Server storage with autosave
 

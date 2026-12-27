@@ -80,14 +80,8 @@ impl PasswordResetService {
         user: &User,
         new_password: String,
     ) -> Result<(), PasswordResetError> {
-        if let Some(field_error) = password_field_error(&new_password) {
-            return Err(PasswordResetError::InvalidPassword(field_error));
-        }
-        let password_hasher = self.password_hasher.clone();
-        let password_hash =
-            tokio::task::spawn_blocking(move || password_hasher.hash(&new_password))
-                .await
-                .map_err(AppError::internal)??;
+        Self::check_password(&new_password)?;
+        let password_hash = self.hash_password(new_password).await?;
         let is_stored = self
             .users
             .set_password_hash(&user.id, &password_hash, self.clock.now())
@@ -97,5 +91,26 @@ impl PasswordResetService {
         }
         self.sessions.delete_user_sessions(&user.id).await?;
         Ok(())
+    }
+
+    /// Refuses a password that breaks SV-04.10.
+    pub(crate) fn check_password(new_password: &str) -> Result<(), PasswordResetError> {
+        match password_field_error(new_password) {
+            Some(field_error) => Err(PasswordResetError::InvalidPassword(field_error)),
+            None => Ok(()),
+        }
+    }
+
+    /// The new password's hash. The password is dropped once hashed.
+    pub(crate) async fn hash_password(
+        &self,
+        new_password: String,
+    ) -> Result<String, PasswordResetError> {
+        let password_hasher = self.password_hasher.clone();
+        let password_hash =
+            tokio::task::spawn_blocking(move || password_hasher.hash(&new_password))
+                .await
+                .map_err(AppError::internal)??;
+        Ok(password_hash)
     }
 }

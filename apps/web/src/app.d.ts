@@ -1,5 +1,12 @@
 // Values the build fills in (vite.config.ts).
 declare global {
+  namespace App {
+    /** What a history entry of the app keeps; a reload forgets it. */
+    interface PageState {
+      /** Set on /login by /reset-password: the password was just changed (AC-05.5). */
+      isPasswordChanged?: boolean;
+    }
+  }
   const __APP_VERSION__: string;
   const __APP_CHANNEL__: string;
   /** From PUBLIC_APP_MODE: "static" when unset, "server" for the build the binary serves. */

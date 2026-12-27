@@ -24,6 +24,8 @@ export class AuthRequestError extends Error {
   readonly fields: Record<string, FieldError>;
   /** Seconds until sign-in may be tried again, for `too_many_sign_ins`; null otherwise. */
   readonly retryAfterSeconds: number | null;
+  /** The whole error of the answer, for what only one code has, such as the step of `email_failed`. */
+  readonly details: Record<string, unknown>;
 
   constructor(details: {
     code: string;
@@ -31,6 +33,7 @@ export class AuthRequestError extends Error {
     status: number;
     fields?: Record<string, FieldError>;
     retryAfterSeconds?: number | null;
+    details?: Record<string, unknown>;
   }) {
     super(details.message);
     this.name = "AuthRequestError";
@@ -38,6 +41,7 @@ export class AuthRequestError extends Error {
     this.status = details.status;
     this.fields = details.fields ?? {};
     this.retryAfterSeconds = details.retryAfterSeconds ?? null;
+    this.details = details.details ?? {};
   }
 }
 
@@ -131,6 +135,7 @@ export class ServerApiRequester {
       status: response.status,
       fields: fieldErrorsOf(fields),
       retryAfterSeconds: retryAfterSecondsOf(response.headers.get("Retry-After")),
+      details: error as Record<string, unknown>,
     });
   }
 

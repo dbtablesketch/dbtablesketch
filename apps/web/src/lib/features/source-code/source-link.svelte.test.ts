@@ -34,7 +34,7 @@ describe("SourceLink", () => {
 
   test("SV-09.3 server mode takes the server's link and asks only once", async () => {
     const { calls, readPublicInstance } = readerAnswering([
-      { isSignUpOpen: false, sourceUrl: "https://git.example.com/fork" },
+      { isSignUpOpen: false, isEmailOn: false, sourceUrl: "https://git.example.com/fork" },
     ]);
     const sourceLink = new SourceLink(buildSourceUrl, readPublicInstance);
     expect(sourceLink.url).toBe(buildSourceUrl);
@@ -54,7 +54,8 @@ describe("SourceLink", () => {
 
     const withoutLink = new SourceLink(
       buildSourceUrl,
-      readerAnswering([{ isSignUpOpen: true, sourceUrl: null }]).readPublicInstance,
+      readerAnswering([{ isSignUpOpen: true, isEmailOn: false, sourceUrl: null }])
+        .readPublicInstance,
     );
     await withoutLink.askServer();
     expect(withoutLink.url).toBe(buildSourceUrl);

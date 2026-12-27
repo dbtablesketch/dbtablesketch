@@ -88,7 +88,7 @@ test("SV-08.1 a new instance has the update check off and the admin picks daily"
     (response) =>
       response.url().endsWith("/api/instance/settings") && response.request().method() === "PUT",
   );
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saveAnswer).status()).toBe(200);
   await expect(page.getByTestId("settings-saved")).toHaveText("Settings saved.");
 

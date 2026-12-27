@@ -49,6 +49,7 @@ mod diagram_list_sql;
 mod grant_sql;
 mod group_sql;
 mod invitation_sql;
+mod password_reset_sql;
 mod postgres;
 mod sqlite;
 mod team_sql;
@@ -78,6 +79,7 @@ use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
+use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::sharing::repository::{
     DiagramAccess, SharedVersion, SharedVersionListEntry, SharingRepository, Visibility,
 };
@@ -110,6 +112,8 @@ pub struct AppDatabase {
     pub user_groups: Arc<dyn UserGroupRepository>,
     /// Where invitations are stored.
     pub invitations: Arc<dyn InvitationRepository>,
+    /// Where the links to set a new password are stored.
+    pub password_resets: Arc<dyn PasswordResetRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored.
@@ -153,6 +157,7 @@ impl From<SqliteDatabase> for AppDatabase {
             teams: ports.clone(),
             user_groups: ports.clone(),
             invitations: ports.clone(),
+            password_resets: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
@@ -176,6 +181,7 @@ impl From<PostgresDatabase> for AppDatabase {
             teams: ports.clone(),
             user_groups: ports.clone(),
             invitations: ports.clone(),
+            password_resets: ports.clone(),
             diagrams: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),

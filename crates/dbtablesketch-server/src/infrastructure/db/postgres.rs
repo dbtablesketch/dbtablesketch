@@ -5,6 +5,7 @@ mod account_deletion;
 mod grants;
 mod groups;
 mod invitations;
+mod password_resets;
 mod teams;
 
 use std::str::FromStr;
@@ -405,7 +406,8 @@ impl UserRepository for PostgresDatabase {
         // The unique index on the email refuses another user's email inside this statement, so
         // two changes at the same time cannot both store it (AC-01.5).
         let updated = sqlx::query_as::<_, (String, String, String, String)>(
-            "UPDATE users SET name = $1, email = $2, updated_at = $3 WHERE id = $4 \
+            "UPDATE users SET name = $1, email = $2, updated_at = $3, email_confirmed_at = \
+             CASE WHEN lower(email) = lower($2) THEN email_confirmed_at END WHERE id = $4 \
              RETURNING id, name, email, role",
         )
         .bind(name)

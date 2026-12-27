@@ -21,10 +21,13 @@ use crate::features::auth::guards::{
     SIGN_IN_PAGE_PATH, refuse_cross_origin_requests, require_setup, sign_in_page_location,
 };
 use crate::features::diagrams::routes::diagram_routes;
+use crate::features::email::routes::email_routes;
 use crate::features::health::health_routes;
 use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
 use crate::features::invitations::routes::invitation_routes;
+use crate::features::password_reset::routes::password_reset_routes;
+use crate::features::password_reset::service::RESET_PAGE_PATH;
 use crate::features::playground::routes::playground_routes;
 use crate::features::sharing::routes::{
     EMBED_PATH_PREFIX, SHARE_ID_PATH_PREFIXES, SHARED_VIEW_PATH_PREFIX, sharing_routes,
@@ -50,6 +53,9 @@ pub const SIGN_UP_PAGE_PATH: &str = "/sign-up";
 /// The invitation page (TM-01.3), open to signed-out visitors: the token stands after the `#` of the
 /// link, so the server never sees it.
 pub const INVITATION_PAGE_PATH: &str = "/invite";
+
+/// Where a person asks for a link to set a new password (AC-05.1), open to signed-out visitors.
+pub const FORGOT_PASSWORD_PAGE_PATH: &str = "/forgot-password";
 
 /// The tools list (IM-12.4). It and the tools pages below it need no signing in: what they are given
 /// is read in the browser.
@@ -124,6 +130,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(health_routes())
         .merge(auth_routes())
         .merge(account_routes())
+        .merge(password_reset_routes())
         .merge(diagram_routes(state.max_diagram_bytes))
         .merge(version_routes())
         .merge(sharing_routes())
@@ -132,6 +139,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(invitation_routes())
         .merge(snapshot_routes(state.max_diagram_bytes))
         .merge(instance_routes())
+        .merge(email_routes())
         .merge(playground_routes())
         .merge(update_check_routes());
     #[cfg(debug_assertions)]
@@ -186,7 +194,7 @@ async fn serve_app_path(State(state): State<AppState>, request: Request) -> Resp
 /// Where a page path sends the visitor instead of the app's page, if anywhere. The one place that
 /// decides it, in order: while no user exists every page but `/setup` goes to `/setup`
 /// (SV-03.1); after that `/setup` goes to `/` when signed in and to `/login` when not (SV-03.4);
-/// `/login`, `/sign-up`, `/invite` (TM-01.3) and the tools pages (IM-12.1) are open, and so are the shared view and the
+/// `/login`, `/sign-up`, `/invite` (TM-01.3), `/forgot-password` and `/reset-password` (AC-05.1) and the tools pages (IM-12.1) are open, and so are the shared view and the
 /// embed for every share id and the snapshot page for every snapshot id (PG-07.5), since the page
 /// itself says when one opens nothing (SH-03.7); the
 /// playground is open unless its setting closes it (PG-01.1), when it sends a signed-in visitor to
@@ -205,6 +213,8 @@ async fn page_redirect(
     if path == SIGN_IN_PAGE_PATH
         || path == SIGN_UP_PAGE_PATH
         || path == INVITATION_PAGE_PATH
+        || path == FORGOT_PASSWORD_PAGE_PATH
+        || path == RESET_PAGE_PATH
         || is_page_at_or_below(TOOLS_PAGE_PATH, &path)
         || path.starts_with(SHARED_VIEW_PATH_PREFIX)
         || path.starts_with(EMBED_PATH_PREFIX)

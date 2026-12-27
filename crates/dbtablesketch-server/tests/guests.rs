@@ -306,6 +306,7 @@ async fn tm_06_3_no_answer_outside_the_two_tables_tells_a_guest_about_the_team()
         ("/api/diagrams?shared=true".to_owned(), StatusCode::OK),
         ("/api/instance/public".to_owned(), StatusCode::OK),
         ("/api/instance/settings".to_owned(), StatusCode::FORBIDDEN),
+        ("/api/instance/email".to_owned(), StatusCode::FORBIDDEN),
         (format!("/api{UPDATE_CHECK_PATH}"), StatusCode::FORBIDDEN),
         (shared_path.clone(), StatusCode::OK),
         (format!("{shared_path}/image.png"), StatusCode::OK),

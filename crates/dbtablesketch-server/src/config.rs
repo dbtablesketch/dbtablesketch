@@ -16,9 +16,13 @@ use std::time::Duration;
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde::Deserialize;
 
+use crate::features::email::settings::{
+    GivenEmailSettings, SmtpSecurity, is_host, is_sender_address, is_sender_name, is_sign_in_text,
+};
 use crate::infrastructure::db::{
     POSTGRES_URL_PREFIXES, SQLITE_URL_PREFIX, redacted_database_address,
 };
+use crate::infrastructure::instance_key::InstanceKey;
 
 /// The exit code for every settings error, the same as clap's usage errors.
 pub const SETTINGS_ERROR_EXIT_CODE: u8 = 2;
@@ -145,6 +149,66 @@ pub const MAX_DIAGRAM_BYTES_SETTING: SettingDefinition = SettingDefinition {
     default: SettingDefault::Value("67108864"),
 };
 
+/// The key that encrypts the passwords an admin enters on a page (SV-11.3): 64 hexadecimal
+/// characters.
+pub const SECRET_KEY_SETTING: SettingDefinition = SettingDefinition {
+    key: "secret_key",
+    variable: "DBTABLESKETCH_SECRET_KEY",
+    default: SettingDefault::Described("secret.key in the data folder, made at the first start"),
+};
+
+/// The mail server's host (SV-11.3). Setting it turns email on.
+pub const SMTP_HOST_SETTING: SettingDefinition = SettingDefinition {
+    key: "smtp_host",
+    variable: "DBTABLESKETCH_SMTP_HOST",
+    default: SettingDefault::Described("not set, so email is set up on the instance settings page"),
+};
+
+/// The mail server's port.
+pub const SMTP_PORT_SETTING: SettingDefinition = SettingDefinition {
+    key: "smtp_port",
+    variable: "DBTABLESKETCH_SMTP_PORT",
+    default: SettingDefault::Described("587 for starttls, 465 for tls, 25 for none"),
+};
+
+/// How the connection to the mail server is protected. `Described`, since the settings page can set
+/// it when this does not.
+pub const SMTP_SECURITY_SETTING: SettingDefinition = SettingDefinition {
+    key: "smtp_security",
+    variable: "DBTABLESKETCH_SMTP_SECURITY",
+    default: SettingDefault::Described("starttls"),
+};
+
+/// The username at the mail server.
+pub const SMTP_USERNAME_SETTING: SettingDefinition = SettingDefinition {
+    key: "smtp_username",
+    variable: "DBTABLESKETCH_SMTP_USERNAME",
+    default: SettingDefault::Described(
+        "not set, so the server does not sign in to the mail server",
+    ),
+};
+
+/// The password at the mail server. With it the whole server comes from here, never from the page.
+pub const SMTP_PASSWORD_SETTING: SettingDefinition = SettingDefinition {
+    key: "smtp_password",
+    variable: "DBTABLESKETCH_SMTP_PASSWORD",
+    default: SettingDefault::Described("not set"),
+};
+
+/// The address mails come from.
+pub const SMTP_SENDER_ADDRESS_SETTING: SettingDefinition = SettingDefinition {
+    key: "smtp_sender_address",
+    variable: "DBTABLESKETCH_SMTP_SENDER_ADDRESS",
+    default: SettingDefault::Described("not set"),
+};
+
+/// The name mails come from.
+pub const SMTP_SENDER_NAME_SETTING: SettingDefinition = SettingDefinition {
+    key: "smtp_sender_name",
+    variable: "DBTABLESKETCH_SMTP_SENDER_NAME",
+    default: SettingDefault::Described("not set"),
+};
+
 /// How log lines are written.
 pub const LOG_FORMAT_SETTING: SettingDefinition = SettingDefinition {
     key: "log_format",
@@ -160,7 +224,7 @@ pub const LOG_LEVEL_SETTING: SettingDefinition = SettingDefinition {
 };
 
 /// Every setting the file can hold, in the order `--help` lists them.
-pub const SETTING_DEFINITIONS: [SettingDefinition; 12] = [
+pub const SETTING_DEFINITIONS: [SettingDefinition; 20] = [
     HOST_SETTING,
     PORT_SETTING,
     PUBLIC_URL_SETTING,
@@ -171,6 +235,14 @@ pub const SETTING_DEFINITIONS: [SettingDefinition; 12] = [
     DATABASE_URL_SETTING,
     DATABASE_CONNECT_SECONDS_SETTING,
     MAX_DIAGRAM_BYTES_SETTING,
+    SECRET_KEY_SETTING,
+    SMTP_HOST_SETTING,
+    SMTP_PORT_SETTING,
+    SMTP_SECURITY_SETTING,
+    SMTP_USERNAME_SETTING,
+    SMTP_PASSWORD_SETTING,
+    SMTP_SENDER_ADDRESS_SETTING,
+    SMTP_SENDER_NAME_SETTING,
     LOG_FORMAT_SETTING,
     LOG_LEVEL_SETTING,
 ];
@@ -200,6 +272,11 @@ pub struct Settings {
     pub database_connect_seconds: u64,
     /// The largest diagram document the server takes, in bytes, 1 or more (SV-05.8).
     pub max_diagram_bytes: usize,
+    /// The key that encrypts the instance's secrets; `None` means `secret.key` in the data folder
+    /// (SV-11.3).
+    pub secret_key: Option<InstanceKey>,
+    /// The email settings given here, which win over the settings page (SV-11.3).
+    pub email: GivenEmailSettings,
     /// How log lines are written.
     pub log_format: LogFormat,
     /// The lowest level that is logged.
@@ -330,8 +407,8 @@ pub struct Startup {
 }
 
 /// The flags. Every one is optional, so the merge can tell a flag from a default. Every setting
-/// is global, so it can come before or after a subcommand. Not `Debug`, since it holds the setup
-/// token.
+/// is global, so it can come before or after a subcommand. Not `Debug`, since it holds
+/// secrets.
 #[derive(Parser)]
 #[command(
     name = "dbtablesketch",
@@ -373,6 +450,30 @@ struct CommandLine {
     /// The largest diagram document the server takes, in bytes: a safety bound well above the largest supported diagram, not a feature limit.
     #[arg(long, global = true, value_name = "BYTES")]
     max_diagram_bytes: Option<String>,
+    /// The key that encrypts the passwords an admin enters on a page: 64 hexadecimal characters, for example from openssl rand -hex 32.
+    #[arg(long, global = true, value_name = "KEY")]
+    secret_key: Option<String>,
+    /// The mail server's host; setting it turns email on and needs a public URL.
+    #[arg(long, global = true, value_name = "HOST")]
+    smtp_host: Option<String>,
+    /// The mail server's port (1 to 65535).
+    #[arg(long, global = true, value_name = "PORT")]
+    smtp_port: Option<String>,
+    /// How the connection to the mail server is protected: starttls, tls or none.
+    #[arg(long, global = true, value_name = "SECURITY")]
+    smtp_security: Option<String>,
+    /// The username at the mail server; it needs starttls or tls.
+    #[arg(long, global = true, value_name = "NAME")]
+    smtp_username: Option<String>,
+    /// The password at the mail server; with it, host, port and security are read from here only.
+    #[arg(long, global = true, value_name = "PASSWORD")]
+    smtp_password: Option<String>,
+    /// The address mails come from.
+    #[arg(long, global = true, value_name = "EMAIL")]
+    smtp_sender_address: Option<String>,
+    /// The name mails come from.
+    #[arg(long, global = true, value_name = "NAME")]
+    smtp_sender_name: Option<String>,
     /// How log lines are written: text or json (one JSON object per line).
     #[arg(long, global = true, value_name = "FORMAT")]
     log_format: Option<String>,
@@ -403,7 +504,7 @@ enum CommandLineSubcommand {
 }
 
 /// The settings file. Unknown keys are refused before this is read (and by serde as well). Not
-/// `Debug`, since it holds the setup token.
+/// `Debug`, since it holds secrets.
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SettingsFile {
@@ -417,6 +518,14 @@ struct SettingsFile {
     database_url: Option<String>,
     database_connect_seconds: Option<i64>,
     max_diagram_bytes: Option<i64>,
+    secret_key: Option<String>,
+    smtp_host: Option<String>,
+    smtp_port: Option<i64>,
+    smtp_security: Option<String>,
+    smtp_username: Option<String>,
+    smtp_password: Option<String>,
+    smtp_sender_address: Option<String>,
+    smtp_sender_name: Option<String>,
     log_format: Option<String>,
     log_level: Option<String>,
 }
@@ -450,6 +559,15 @@ impl SettingValue<'_> {
             SettingSource::Environment => self.definition.variable.to_string(),
             SettingSource::File(path) => format!("{} in {}", self.definition.key, path.display()),
             SettingSource::Default => format!("the default {}", self.definition.key),
+        }
+    }
+
+    /// [`Self::invalid`] for a secret, whose text the message leaves out.
+    fn invalid_secret(&self, reason: &str) -> SettingsError {
+        SettingsError::Invalid {
+            setting: self.setting_name(),
+            value: "[hidden]".to_owned(),
+            reason: reason.to_owned(),
         }
     }
 
@@ -583,6 +701,46 @@ fn merge_settings(
         max_diagram_bytes: parse_max_diagram_bytes(
             sources.pick_required(MAX_DIAGRAM_BYTES_SETTING, command_line.max_diagram_bytes),
         )?,
+        secret_key: sources
+            .pick_not_empty(SECRET_KEY_SETTING, command_line.secret_key)
+            .map(parse_secret_key)
+            .transpose()?,
+        email: GivenEmailSettings {
+            host: sources
+                .pick_not_empty(SMTP_HOST_SETTING, command_line.smtp_host)
+                .map(|value| parse_checked_text(value, is_host, "a host name without a port"))
+                .transpose()?,
+            port: sources
+                .pick_not_empty(SMTP_PORT_SETTING, command_line.smtp_port)
+                .map(parse_port)
+                .transpose()?,
+            security: sources
+                .pick_not_empty(SMTP_SECURITY_SETTING, command_line.smtp_security)
+                .map(parse_smtp_security)
+                .transpose()?,
+            username: sources
+                .pick_not_empty(SMTP_USERNAME_SETTING, command_line.smtp_username)
+                .map(|value| parse_checked_text(value, is_sign_in_text, "one line of text"))
+                .transpose()?,
+            password: sources
+                .pick_not_empty(SMTP_PASSWORD_SETTING, command_line.smtp_password)
+                .map(parse_smtp_password)
+                .transpose()?,
+            sender_address: sources
+                .pick_not_empty(
+                    SMTP_SENDER_ADDRESS_SETTING,
+                    command_line.smtp_sender_address,
+                )
+                .map(|value| parse_checked_text(value, is_sender_address, "an email address"))
+                .transpose()?,
+            sender_name: sources
+                .pick_not_empty(SMTP_SENDER_NAME_SETTING, command_line.smtp_sender_name)
+                .map(|value| {
+                    let reason = "one line of at most 100 characters";
+                    parse_checked_text(value, is_sender_name, reason)
+                })
+                .transpose()?,
+        },
         log_format: parse_log_format(
             sources.pick_required(LOG_FORMAT_SETTING, command_line.log_format),
         )?,
@@ -639,6 +797,16 @@ impl<'a> SettingSources<'a> {
             })
     }
 
+    /// `pick` for a setting whose empty value counts as not set, wherever it was set.
+    fn pick_not_empty(
+        &self,
+        definition: SettingDefinition,
+        flag: Option<String>,
+    ) -> Option<SettingValue<'a>> {
+        self.pick(definition, flag)
+            .filter(|value| !value.text.is_empty())
+    }
+
     /// `pick` for a setting with a default value, which always has a value.
     fn pick_required(
         &self,
@@ -693,6 +861,17 @@ fn read_settings_file(path: PathBuf) -> Result<FileValues, SettingsError> {
             file.max_diagram_bytes
                 .map(|max_diagram_bytes| max_diagram_bytes.to_string()),
         ),
+        (SECRET_KEY_SETTING.key, file.secret_key),
+        (SMTP_HOST_SETTING.key, file.smtp_host),
+        (
+            SMTP_PORT_SETTING.key,
+            file.smtp_port.map(|port| port.to_string()),
+        ),
+        (SMTP_SECURITY_SETTING.key, file.smtp_security),
+        (SMTP_USERNAME_SETTING.key, file.smtp_username),
+        (SMTP_PASSWORD_SETTING.key, file.smtp_password),
+        (SMTP_SENDER_ADDRESS_SETTING.key, file.smtp_sender_address),
+        (SMTP_SENDER_NAME_SETTING.key, file.smtp_sender_name),
         (LOG_FORMAT_SETTING.key, file.log_format),
         (LOG_LEVEL_SETTING.key, file.log_level),
     ];
@@ -780,6 +959,37 @@ fn parse_max_diagram_bytes(value: SettingValue<'_>) -> Result<usize, SettingsErr
         Ok(max_diagram_bytes) if max_diagram_bytes > 0 => Ok(max_diagram_bytes),
         _ => Err(value.invalid("a whole number of bytes (1 or more)")),
     }
+}
+
+/// The instance key (SV-11.3). An invalid one is named without its text.
+fn parse_secret_key(value: SettingValue<'_>) -> Result<InstanceKey, SettingsError> {
+    InstanceKey::from_hex(&value.text)
+        .ok_or_else(|| value.invalid_secret("a key of 64 hexadecimal characters"))
+}
+
+/// The mail server's password. An invalid one is named without its text.
+fn parse_smtp_password(value: SettingValue<'_>) -> Result<SecretSetting, SettingsError> {
+    if !is_sign_in_text(&value.text) {
+        return Err(value.invalid_secret("one line of text"));
+    }
+    Ok(SecretSetting::new(value.text))
+}
+
+fn parse_smtp_security(value: SettingValue<'_>) -> Result<SmtpSecurity, SettingsError> {
+    SmtpSecurity::from_name(&value.text)
+        .ok_or_else(|| value.invalid("a connection security (starttls, tls or none)"))
+}
+
+/// A text that passes `is_valid`, as it was set.
+fn parse_checked_text(
+    value: SettingValue<'_>,
+    is_valid: fn(&str) -> bool,
+    reason: &str,
+) -> Result<String, SettingsError> {
+    if !is_valid(&value.text) {
+        return Err(value.invalid(reason));
+    }
+    Ok(value.text)
 }
 
 fn parse_log_format(value: SettingValue<'_>) -> Result<LogFormat, SettingsError> {

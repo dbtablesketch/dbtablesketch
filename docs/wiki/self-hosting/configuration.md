@@ -38,6 +38,14 @@ environment variable, then the file.
 | `DBTABLESKETCH_DATABASE_URL` | Not set | The database. Without it, a SQLite file in the data folder. See [Database](./database.md) |
 | `DBTABLESKETCH_DATABASE_CONNECT_SECONDS` | `30` | How long to wait for PostgreSQL when the server starts, in seconds |
 | `DBTABLESKETCH_MAX_DIAGRAM_BYTES` | `67108864` | The largest diagram the server saves, in bytes. The default is 64 MiB |
+| `DBTABLESKETCH_SECRET_KEY` | Not set | The key that encrypts the passwords the server stores for other services: 64 hexadecimal characters. Without it, the server makes `secret.key` in the data folder. Keep it: with another key those passwords must be entered again |
+| `DBTABLESKETCH_SMTP_HOST` | Not set | The mail server's host, without a port. It turns email on, which also needs `DBTABLESKETCH_PUBLIC_URL` |
+| `DBTABLESKETCH_SMTP_PORT` | Not set | The mail server's port. Without it, 587 for `starttls`, 465 for `tls` and 25 for `none` |
+| `DBTABLESKETCH_SMTP_SECURITY` | Not set | How the connection to the mail server is protected: `starttls`, `tls` or `none`. Without it, `starttls` |
+| `DBTABLESKETCH_SMTP_USERNAME` | Not set | The username at the mail server. It needs `starttls` or `tls` |
+| `DBTABLESKETCH_SMTP_PASSWORD` | Not set | The password at the mail server |
+| `DBTABLESKETCH_SMTP_SENDER_ADDRESS` | Not set | The address mails come from. Email needs it |
+| `DBTABLESKETCH_SMTP_SENDER_NAME` | Not set | The name mails come from |
 | `DBTABLESKETCH_LOG_FORMAT` | `text` | `text`, or `json` for one JSON object per line |
 | `DBTABLESKETCH_LOG_LEVEL` | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`, from least to most |
 | `DBTABLESKETCH_CONFIG` | Not set | The path of a settings file |
