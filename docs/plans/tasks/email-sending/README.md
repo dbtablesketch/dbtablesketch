@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/email-sending` | 2026-12-27 |
 | Branch | `feat/email-sending` from `origin/develop` at `627abccb`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#1062] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 6 marks it ready) | 2026-12-27 |
+| Pull request | #1137 (draft; part 6 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #1062 (SV-11), with #1059 (AC-05); part sub-issues #1131 to #1136 (label `part`) | 2026-12-27 |
 | Criteria | SV-11.1 to SV-11.8, AC-05.1 to AC-05.6; AC-05.3 (accounts without a password) is ticked after `single-sign-on`, AC-05.5 (the notice of AC-06.7) after `email-notifications` (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
