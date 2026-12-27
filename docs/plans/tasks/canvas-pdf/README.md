@@ -49,6 +49,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The PDF's code and fonts load only when a PDF is asked for. Nothing of it is in the first load.
 - `totalGzipBytes` is nearly full (883,013 of 890,000 on 2026-12-27). It may be raised with the numbers in Handoff, after making the code small. Speed limits are never widened.
 - The design preview's dialog is the same component, so it lists PDF too; the owner asked for the format. Nothing else in the preview changes.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
@@ -83,6 +84,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: nothing yet; the plan is written.
 - Left: parts 1 to 3.
 - For part 1: start from this README and the part's Code section.
+- The WASM modules are copied into `apps/web/src/lib/core/wasm-modules/` (not
+  committed), so nothing has to be built.
+- On `develop` the `js` job failed once in `dbml-language.test.ts` (CM-06.3): its
+  editor state kept a tree cut off after 20 ms. This branch has the fix; part 1
+  reads that `js` passes on it.
 - Decisions: D1 to D6.
 - Files: none yet.
 - Open questions: none.
