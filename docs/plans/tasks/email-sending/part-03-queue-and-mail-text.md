@@ -14,6 +14,8 @@ No request waits for a mail server, and no name a person chose can change a mail
 ## Known facts
 
 - `features/update_check/daily_check.rs` is the one task that runs in the background today; `Clock` is the port for the time.
+- The docs page `docs/wiki/self-hosting/configuration.md` has the rows of `DBTABLESKETCH_SECRET_KEY` and `DBTABLESKETCH_SMTP_*` since part 2; a new setting always needs its row there.
+- Begin with the check runs of the branch's newest commit (the handover after `c8b49e1e`; its push cancels the run of the one before).
 
 ## Code
 
