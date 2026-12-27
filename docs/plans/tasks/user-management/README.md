@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Accounts, suspending and admins
 - [x] Part 2 Inviting and deleting
-- [ ] Part 3 The Users page
+- [x] Part 3 The Users page
 - [ ] Part 4 Inviting and deleting on the page
 
 ## Decisions
@@ -88,22 +88,27 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D11 (2026-12-27, part 2): one's own account answers 409 `last_admin` for the last admin and 409 `own_account` with a second one; asking what its deletion would do answers `own_account` too. Reason: SV-10.4 names the first, and the page can tell the two apart.
 - D12 (2026-12-27, part 2): a named owner answers 422 `not_in_team` when they are not another member of the team now, when everybody else has left it (the team would go, which the admin was not told), and when the person is not in that team. Named for a team that has another owner by now, they stay what they are. The 422 goes before the 409 `last_owner`.
 - D13 (2026-12-27, part 2): deleting an account as the admin also deletes the pending invitation to the instance for its email, without an event. Reason: a link the person kept would let them back in, as TM-01.7 says of a team. Those to teams and diagrams stay, as when somebody deletes their own account.
+- D14 (2026-12-27, part 3): `GET /api/instance/users` also answers `last_admin_id`, the only admin who is not suspended, null while there is another, whatever the search and the page leave of the list. `/settings/users` disables Suspend and Remove as admin with it, and `/settings/account` shows AC-02.5's sentence only to that admin. Reason: neither page can know it from 50 accounts, and one request serves both.
+- D15 (2026-12-27, part 3): `totalGzipBytes` goes from 960,000 to 970,000 for the Users page and its preview. Reason: 966,228 bytes measured on the laptop, 9,586 more than the 956,642 of the audit log.
+- D16 (2026-12-27, part 3): the row the keyboard was at last stays in the DOM with the one before and after it, wherever the page is scrolled to, so that Tab goes on from there and a closing dialog finds its button. With at most 50 rows for the view it stays under 60.
+- D17 (2026-12-27, part 3): the search is not in the page's address, unlike the filters of the audit log. Reason: it is somebody's name or email, which browsers and proxies keep.
+- D18 (2026-12-27, part 3): a refusal is said in the open dialog, not on the page, which may be scrolled far from its top. After `last_admin` and `not_found` the list is read again as far as it was loaded, and the dialog has only Close.
 
 ## Handoff
 
-- Done: part 2, on the server.
-  - `POST /api/instance/invitations` with `email` (201 with `id`, `email`, `role`, `expires_at` and `link`), `GET` (the pending ones: `id`, `email`, `role`, `inviter_name`, `expires_at`) and `DELETE /api/instance/invitations/{invitation_id}` (204).
-  - `POST /api/invitations/read` answers `kind: "instance"` with `inviter_name`, `email` and `can_create_account`, which is always true for it. `POST /api/invitations/sign-up` makes the account and uses the invitation up; accepting one answers 404 and leaves it.
-  - `GET /api/instance/users/{user_id}/deletion`: `personal_diagram_count`, `deleted_team_count` and `ownerless_teams` (`id`, `name`, `members` with `id` and `name`).
-  - `DELETE /api/instance/users/{user_id}` with `confirmation` and `new_owners` (team id to user id): 204, 422 `confirmation_mismatch` or `not_in_team`, 409 `last_admin`, `own_account` or `last_owner` with `teams`.
-- Fixed from part 1's checks (`3beade6d`), in a commit of its own: CodeQL had four alerts for assertion messages with a `user_id` in `instance_admins.rs` and `user_list.rs`. No message of a test may print an id from a variable named so.
-- Part 1's checks when part 2 pushed: all green but CodeQL, with the Rust tests on SQLite (three systems) and PostgreSQL 15, `js` and the e2e shards; `acceptance` had not started.
-- Checked locally: `bun run check`, `cargo clippy --all-targets`, `cargo fmt --check`. Each request was tried by hand on a debug build with SQLite, with two sign-ups by one link at once and a member who left the team between the two requests. Not tried on PostgreSQL.
-- Not run yet, CI on part 2's commit is still open: the new `instance_invitations.rs` and `account_deletion_by_admin.rs`, the changed `audit_events_of_settings.rs`, `audit_secrets.rs` (its requests come from the changed `common/instance_requests.rs`) and `account_deletion.rs`, the unit tests of `invitation.rs`, `admin_count.rs` and `teams/account_deletion.rs`, and `describe-audit-event.test.ts`. Part 3 reads those check runs first.
-- Checked by the adviser on Part 2 is checked from its commits and Handoff; its tests had not run when part 3 began.
-- Left: parts 3 and 4.
-- For part 3: `/settings/account` still hides Delete account from every admin (AC-02.5's old rule) and shows its own text; the server refuses only the last admin now. The changelog has no line yet, since nobody sees any of this before the page.
-- For part 4: the audit log's sentences for the new kinds are there, in the app and the preview (step 5 of its Code section), as a test compares the kinds. `/invite` does not know `kind: "instance"` yet. The message of `last_owner` with `teams` no longer says "You", since an admin reads it too.
-- Decisions: D1 to D13.
-- Files: `features/invitations/`, `features/users/`, `features/teams/account_deletion.rs`, `features/auth/sign_up_service.rs`, both adapters' `invitations.rs`, `account_deletion.rs` and `users.rs`, `insert_member` in `sqlite.rs` and `postgres.rs`.
+- Done: part 3. `/settings/users` with the search, the list, Suspend, Unsuspend, Make admin and Remove as admin; Users in the settings navigation of an instance admin; the preview at `/design-preview/users/<state>` (`few`, `many`, `failed`, `more-failed`, `suspend`, `unsuspend`, `make-admin`, `remove-admin`, `suspend-self`, `remove-self`, `refused`); Delete account on `/settings/account` for an admin who is not the last one. The changelog has its line.
+- `/login` needed no change: it shows the server's words for `account_suspended`. The test of SV-10.3 checks them.
+- On the server only `last_admin_id` is new (D14), in `user_page.rs` and `dto.rs`.
+- Part 2's checks (`c350adc8`) when part 3 pushed: nothing had failed. CodeQL, the release builds and the Rust tests on macOS had passed; the Rust tests on Linux and Windows and the server tests on PostgreSQL 15 were running, and `js`, the e2e shards, `server e2e` and `performance` had not started. The push cancelled what was left, so the run of part 3's commit is the first whole one for part 2's tests too.
+- Checked locally: `bun run check`, `cargo clippy --all-targets`, `cargo fmt --check`. The preview was looked at in both themes and at a width of 500, and driven by keyboard in headless Chrome: 500 accounts to the end with at most 23 rows, Tab and Shift+Tab from a row scrolled far away, the last admin's menu, one change. The page was not tried against a real server.
+- Not run yet, CI on part 3's commit is still open: `users-client.test.ts`, `user-list-window.test.ts`, `users-state.svelte.test.ts`, `tests/e2e/users-preview.spec.ts`, `tests/server/users-page.spec.ts`, the new test in `tests/server/account-deletion.spec.ts`, the new unit test in `user_page.rs` and the changed `user_list.rs`. Part 4 reads those check runs first, and those of part 2's tests.
+- Left: part 4.
+- For part 4:
+  - Delete account goes into the menu of `user-row.svelte`, not on one's own row (the server answers `own_account`). Two more entries change `askByKeyboard` in `tests/e2e/users-pages.ts`, which counts on two.
+  - `UsersState` has one question at a time (`ask`, `answerQuestion`); the two dialogs of part 4 have forms, so they want a state of their own, with `load(count)` after a deletion. `UsersPorts` is what the preview fakes (`preview-users.ts`).
+  - The preview's states are named twice, in `preview-users.ts` and in the route's `+page.ts`.
+  - The bundle has 3,772 bytes left under D15's budget.
+  - From part 2: `/invite` does not know `kind: "instance"` yet, and the message of `last_owner` with `teams` no longer says "You", since an admin reads it too. The audit log's sentences for the new kinds are there.
+- Decisions: D14 to D18 are new.
+- Files: `apps/web/src/lib/features/users/`, `server-api/users-client.ts`, `i18n/users-messages.ts`, `features/design-preview/preview-users.*`, `routes/settings/users/`, `routes/settings/account/+page.svelte`, `routes/design-preview/users/`, `tests/e2e/users-*.ts`, `tests/server/users-page.spec.ts`, `performance-budgets.json`.
 - Open questions: none.

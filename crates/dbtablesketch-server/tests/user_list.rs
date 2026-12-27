@@ -91,6 +91,7 @@ async fn sv_10_1_the_list_tells_exactly_these_things_of_an_account() {
                 },
             ],
             "next_cursor": null,
+            "last_admin_id": owner_user_id(&server).await,
         })
     );
     insert_people(&server, 1).await;

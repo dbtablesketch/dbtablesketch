@@ -6,6 +6,7 @@
   import AuditLog from "#lib/features/audit/audit-log.svelte";
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { usersMessages } from "#lib/i18n/users-messages.ts";
 
   import { previewAuditPorts, type PreviewAuditView } from "./preview-audit.ts";
 
@@ -29,6 +30,11 @@
     {
       href: resolve("/design-preview/email/[[state]]", { state: "off" }),
       label: messages.settingsPages.instance,
+      isCurrent: false,
+    },
+    {
+      href: resolve("/design-preview/users/[[state]]", { state: "few" }),
+      label: usersMessages.heading,
       isCurrent: false,
     },
     {

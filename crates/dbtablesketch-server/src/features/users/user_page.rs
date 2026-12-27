@@ -5,6 +5,7 @@
 use serde::Deserialize;
 use uuid::Uuid;
 
+use super::instance_role::InstanceRole;
 use super::repository::ListedUser;
 use crate::error::AppError;
 use crate::features::audit::filter::CURSOR_INVALID;
@@ -60,6 +61,18 @@ pub struct UserPage {
     pub users: Vec<ListedUser>,
     /// What the next page is asked for with, `None` on the last one.
     pub next_cursor: Option<String>,
+    /// The one admin who is not suspended, `None` while there are more: whatever the page shows, what
+    /// takes an admin away is refused for them (SV-10.4).
+    pub last_admin_id: Option<String>,
+}
+
+/// The id of the only admin who is not suspended, `None` when there is another.
+fn last_admin_id(users: &[ListedUser]) -> Option<String> {
+    let mut working_admins = users.iter().filter(|user| {
+        InstanceRole::parse(&user.role) == Some(InstanceRole::Admin) && !user.is_suspended
+    });
+    let first = working_admins.next()?;
+    working_admins.next().is_none().then(|| first.id.clone())
 }
 
 impl UserListQuery {
@@ -72,6 +85,7 @@ impl UserListQuery {
             ),
             None => None,
         };
+        let last_admin_id = last_admin_id(&users);
         let search = self.search.as_deref().unwrap_or("").trim().to_lowercase();
         users.retain(|user| {
             user.name.to_lowercase().contains(&search)
@@ -88,7 +102,11 @@ impl UserListQuery {
             .last()
             .filter(|_| has_next_page)
             .map(|user| UserCursor::of(user).to_text());
-        Ok(UserPage { users, next_cursor })
+        Ok(UserPage {
+            users,
+            next_cursor,
+            last_admin_id,
+        })
     }
 }
 
@@ -164,6 +182,30 @@ mod tests {
         }
         let every_id: Vec<_> = (0..120).map(|number| user(number, "").id).collect();
         assert_eq!(listed_ids, every_id);
+    }
+
+    // AC: SV-10.4
+    #[test]
+    fn sv_10_4_the_page_names_the_last_admin_who_is_not_suspended() {
+        let admin = |number, is_suspended| ListedUser {
+            role: "admin".to_owned(),
+            is_suspended,
+            ..user(number, "Ada")
+        };
+        let last_admin = |users: Vec<ListedUser>| {
+            // The search leaves none of them on the page.
+            let page = query(None, "nobody").page_of(users).expect("a page");
+            assert!(page.users.is_empty());
+            page.last_admin_id
+        };
+        let first_id = user(1, "").id;
+        let member = user(3, "Ben");
+        assert_eq!(
+            last_admin(vec![admin(1, false), admin(2, true), member.clone()]),
+            Some(first_id)
+        );
+        assert_eq!(last_admin(vec![admin(1, false), admin(2, false)]), None);
+        assert_eq!(last_admin(vec![member]), None);
     }
 
     // AC: SV-10.1

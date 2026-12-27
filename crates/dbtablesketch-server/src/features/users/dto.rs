@@ -49,6 +49,8 @@ pub struct UserPageBody {
     pub users: Vec<ListedUserBody>,
     /// What to send as `cursor` for the next page, null on the last one.
     pub next_cursor: Option<String>,
+    /// The id of the last admin who is not suspended, null while there is another (SV-10.4).
+    pub last_admin_id: Option<String>,
 }
 
 impl UserPageBody {
@@ -61,6 +63,7 @@ impl UserPageBody {
                 .map(ListedUserBody::from_user)
                 .collect::<Result<_, _>>()?,
             next_cursor: page.next_cursor,
+            last_admin_id: page.last_admin_id,
         })
     }
 }

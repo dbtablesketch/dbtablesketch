@@ -46,6 +46,14 @@ async function openAccountPage(page: Page, email: string) {
   ).toHaveValue(email);
 }
 
+/** Makes the person an instance admin or a member, as an admin. */
+async function giveRole(request: APIRequestContext, email: string, role: "admin" | "member") {
+  const listed = await request.get(`/api/instance/users?search=${encodeURIComponent(email)}`);
+  const { users } = (await listed.json()) as { users: { id: string }[] };
+  const changed = await request.put(`/api/instance/users/${users[0]!.id}/role`, { data: { role } });
+  expect(changed.status()).toBe(204);
+}
+
 function deleteAccountSection(page: Page) {
   return page.getByRole("region", { name: "Delete account" });
 }
@@ -165,6 +173,22 @@ test("AC-02.5 the admin sees why they cannot delete their account", async ({ pag
   await expect(deleteAccountSection(page)).toContainText(
     "The instance admin cannot delete their account.",
   );
+  await expect(page.getByRole("button", { name: "Delete account" })).toHaveCount(0);
+});
+
+test("AC-02.5 SV-10.4 an admin can delete their account while there is another admin", async ({
+  page,
+  request,
+}) => {
+  await signUpMemberInPage(page, request);
+  await giveRole(request, member.email, "admin");
+  await openAccountPage(page, member.email);
+  await expect(page.getByTestId("admin-cannot-delete-account")).toHaveCount(0);
+  await openDeleteAccountDialog(page);
+
+  await giveRole(request, admin.email, "member");
+  await openAccountPage(page, member.email);
+  await expect(page.getByTestId("admin-cannot-delete-account")).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete account" })).toHaveCount(0);
 });
 
