@@ -2,7 +2,6 @@
 
 use std::fmt;
 
-use rowan::GreenNode;
 use serde_json::json;
 
 use super::text_edit::{byte_offset, unit_count};
@@ -74,13 +73,20 @@ impl LastReading {
     }
 }
 
+/// The tree of a text that was read.
+#[cfg(not(feature = "live"))]
+type ReadTree = crate::dbml::ParsedText;
+/// The tree of a text that was read, without the handle on it: a server's reader goes from one thread
+/// to another, which that cannot.
+#[cfg(feature = "live")]
+type ReadTree = rowan::GreenNode;
+
 /// Reads one diagram's text again and again.
 #[derive(Default)]
 pub struct CodeReader {
     last: Option<LastReading>,
-    /// What the last text was read with, until `tidy` frees it. The tree without the handle on it,
-    /// which cannot go to another thread, as a server's reader does.
-    leftovers: Option<(GreenNode, SchemaSection)>,
+    /// What the last text was read with, until `tidy` frees it.
+    leftovers: Option<(ReadTree, SchemaSection)>,
 }
 
 /// Written by hand: a derived one would put the formatting of the whole model into `dbml.wasm`.
@@ -256,7 +262,9 @@ impl CodeReader {
             has_project_note: has_note,
             known_text,
         });
-        self.leftovers = Some((parsed.tree.green().to_owned(), previous_schema));
+        #[cfg(feature = "live")]
+        let parsed = parsed.tree.green().to_owned();
+        self.leftovers = Some((parsed, previous_schema));
         Ok(CodeReadingAnswer::Read(Box::new(reading)))
     }
 

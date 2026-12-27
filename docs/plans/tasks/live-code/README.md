@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 The text follows
+- [x] Part 1 The text follows (2026-12-27; the tests of `live_code_tests.rs` have not run yet, CI on the last commit is open)
 - [ ] Part 2 Typed code
 - [ ] Part 3 The editor's half
 - [ ] Part 4 The simulation with code
@@ -83,12 +83,39 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-27, adviser): the server reads code, everybody else runs what the server made of it: a stored and a sent batch hold the text edits and the schema change as data. Reason: running a batch again (opening a diagram, another server, an editor without the code open) must not need a reader, and must give the same bytes.
 - D3 (2026-12-27, adviser): what an editor makes of its own typed code before the server's answer is only for the person to see at once; the confirmed batch takes its place. Reason: two readings of moved text could differ, and every copy has to end equal.
 - D4 (2026-12-27, adviser): a diagram whose stored text has errors keeps it (D26). Operations on it change the schema and leave the text; the first code without errors makes both agree again. Until then RT-06.6 does not speak of it, since no batch made that text. Reason: refusing every change would lock such a diagram for all.
+- D5 (2026-12-27, part 1): when the reader answers `CannotWrite` for a text without errors, the batch writes the text again from the diagram, without its comments. When the reader fails, the batch fails with `internal` and nothing changes. Reason: RT-06.6 holds after each accepted batch.
+- D6 (2026-12-27, part 1): a diagram that no text can say (two tables of one name) has a text with that error, as in the editor today, and keeps its comments. RT-06.6 does not speak of it. When the document is opened again such a text is told from one that somebody typed with errors (D4): following the diagram leaves it as it is. Reason: refusing the second name would go against D26 (both stay, and Issues names them).
+- D7 (2026-12-27, part 1): `code_changes` are placed in the text that the operations leave, which is another one than before only after a `document.replace`. They are null without a text and an empty list when the text stays. Reason: a new document whose text is behind is brought in line by its own batch.
+- D8 (2026-12-27, part 1): what `LiveCode` keeps only saves reading. After a failure behind the operations, or a batch that brings its `code_changes`, it is dropped, and the next batch reads the text again. Reason: it can never disagree with the document.
 
 ## Handoff
 
-- Done: part 1 is under way: `LiveCode` and `LiveDocument::follow_code` are written with their tests, which CI runs for the first time; `examples/live_code_speed.rs` measures them, in CI by the workflow `live-code-timing.yml`, which goes out again before the part ends.
-- Left: the rest of part 1, then parts 2 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
-- Open questions: none.
+- Done: part 1. The DBML text of a `LiveDocument` follows each batch of operations.
+  - `LiveDocument::follow_code(make_id)` turns it on and reads the text. Without it a document with a text takes only batches that bring `code_changes`, and a `document.replace` alone. The server does not call it yet (part 5), so it still refuses other batches on a diagram with a text; its core is built with `dbml-import` now.
+  - `LiveBatch::code_changes` (given) and `RunBatch::code_changes` (made): D7. The size limit of `run_within` counts the text.
+  - `live/live_code.rs`: `LiveCode` with `open`, `follow`, `follow_new_document` and `forget`, on `CodeReader` with `know_diagram` in place of a schema in JSON. `code_mode/known_document.rs` came out of `CodeSession`, which uses it too.
+  - The names on the wire are in `09-core-interface.md`, Live editing.
+- Measured on CI's Ubuntu runner: 2,000 tables, 1.44 MB of text, 10.95 MB of JSON, 100 runs each (`cargo run --release -p dbtablesketch-core --example live_code_speed`):
+
+  | Step | Median | Slowest | Limit |
+  |---|---|---|---|
+  | Opening (`follow_code`, one run) | 114 ms | | |
+  | Typed change inside one table | 0.2 ms | 0.6 ms | 300 ms (RT-06.8) |
+  | Typed change that takes the whole text (a sticky note) | 130 to 141 ms | 158 ms | 300 ms (RT-06.8) |
+  | Batch: a table moved | 5.9 ms | 11.7 ms | 20 ms (RT-01.9) |
+  | Batch: a column renamed | 411 ms | 494 ms | 20 ms: missed |
+  | Batch: a table renamed | 408 ms | 449 ms | 20 ms: missed |
+  | Batch: a table added | 419 ms | 475 ms | 20 ms: missed |
+  | The same batches on a copy without a reader | 0.3 to 4.6 ms | 9.1 ms | |
+
+  The whole-text case was measured with a sticky note, not with a renamed table as the part file says. The reader keeps 15 MB, 1.4 times the JSON, and needs 54 MB at most while it reads (RT-01.9 allows 10 times for the open document).
+- Following a change reads the whole text before and after it and compares both schemas. Keeping the tree from one batch to the next saved only about 65 ms and took 25 MB more, so it is not kept.
+- Tests: `live/live_code_tests.rs`, written and checked by clippy only. No test of this part has run anywhere yet; CI on this commit is open, and on `064315ed` the Rust jobs had not finished. Part 2 reads the check runs first and fixes what failed.
+- Local checks: `cargo clippy` and `cargo fmt --check` pass. `bun run check` stops at the type check of `apps/web`, since the WebAssembly modules are not built in this worktree; no TypeScript changed.
+- Sizes on `064315ed`: `core.wasm` 470,677 bytes gzip (19 more than on `e03c0e01`), `dbml.wasm` 401,114 (149 more). The commit after it takes the cause in `dbml.wasm` out again, which the `wasm` job has to show. `live_batch_speed` was not run again. The image's budget is checked by the Docker workflow.
+- Left: parts 2 to 5.
+- For part 2: typed code goes through the same `CodeReader`. After `open` or `follow` in the state `Follows` its last reading is the document. In the state `HasErrors` the reader is empty, so give it the diagram first (`start_reader`).
+- For part 3: when a batch wrote the whole text again (D5, CM-03.7) nothing in it says so; an editor that wants to warn that the comments are gone needs a field for it.
+- Decisions: D1 to D8.
+- Files: those above, `examples/large_text/mod.rs` (the text of `dbml_speed`, shared now), `examples/live_code_speed.rs`.
+- Open questions: for the adviser: a batch that changes the schema of a 2,000-table diagram with code takes about 0.4 s, 20 times RT-01.9's limit, which was measured without a text. Part 5 keeps it off the request threads, so other diagrams do not wait, but people on that diagram do. Is that enough, or does following only the changed blocks become a part of its own?
