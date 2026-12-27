@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/live-code` | 2026-12-27 |
 | Branch | `feat/live-code` from `origin/develop` at `b75d6014`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#1055] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-27 |
+| Pull request | #1174 (draft; part 5 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #1055 (RT-06); part sub-issues #1169 to #1173 (label `part`) | 2026-12-27 |
 | Criteria | RT-06.3, RT-06.4, RT-06.6, RT-06.7, RT-06.8. RT-06.3 and RT-06.4 also name what a person sees, which `live-editor` adds: here their Rust tests (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
