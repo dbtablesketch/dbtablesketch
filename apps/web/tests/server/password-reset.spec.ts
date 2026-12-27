@@ -70,6 +70,20 @@ function recordRequests(page: Page): string[] {
   return addresses;
 }
 
+/** Where the tab keeps the token, by name; the token itself is in no message. */
+function placesKeeping(page: Page, token: string): Promise<string[]> {
+  return page.evaluate((text) => {
+    const keptTexts = {
+      "local storage": JSON.stringify({ ...localStorage }),
+      "session storage": JSON.stringify({ ...sessionStorage }),
+      "the history entry": JSON.stringify(history.state),
+    };
+    return Object.entries(keptTexts)
+      .filter(([, keptText]) => keptText.includes(text))
+      .map(([place]) => place);
+  }, token);
+}
+
 const passwordField = (page: Page) => page.getByLabel("New password");
 const setPasswordButton = (page: Page) => page.getByRole("button", { name: "Set password" });
 
@@ -102,16 +116,7 @@ test.describe("with a public URL", () => {
     await page.goto(link);
     await expect(passwordField(page)).toBeFocused();
     await expect(page).toHaveURL(`${server.origin}/reset-password`);
-    const isTokenKept = await page.evaluate(
-      (text) =>
-        [
-          JSON.stringify({ ...localStorage }),
-          JSON.stringify({ ...sessionStorage }),
-          JSON.stringify(history.state),
-        ].some((kept) => kept.includes(text)),
-      token,
-    );
-    expect(isTokenKept).toBe(false);
+    expect(await placesKeeping(page, token)).toEqual([]);
     await expectNoAxeViolationsInBothThemes(page, "/reset-password");
 
     // A password that breaks the rule leaves the link working.
@@ -226,6 +231,7 @@ test.describe("with a public URL", () => {
     await page.goto(link);
     await expect(passwordField(page)).toBeFocused();
     await expect(page).toHaveURL(`${server.origin}/reset-password`);
+    expect(await placesKeeping(page, new URL(link).hash.slice(1))).toEqual([]);
     await passwordField(page).fill(newPassword);
     await setPasswordButton(page).click();
 
