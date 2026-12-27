@@ -641,13 +641,14 @@ async fn ac_05_6_one_address_gets_3_mails_in_an_hour() {
     // A request without a mail leaves the last link working.
     let answer = reset.set_password(&last_token, &new_password()).await;
     assert_eq!(answer.status, StatusCode::OK);
+    assert_eq!(reset.mail_count(), 5, "the notice of the new password");
 
     reset.advance(Duration::hours(1) - Duration::SECOND);
     reset.ask(MEMBER_EMAIL).await;
-    assert_eq!(reset.mail_count(), 4);
+    assert_eq!(reset.mail_count(), 5);
     reset.advance(Duration::SECOND);
     reset.ask(MEMBER_EMAIL).await;
-    assert_eq!(reset.mail_count(), 5);
+    assert_eq!(reset.mail_count(), 6);
 }
 
 // AC: AC-05.6
