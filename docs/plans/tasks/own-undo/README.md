@@ -130,6 +130,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   and `PatchApplyPayload.ts` were written by hand, since the generator is a `cargo test`: the CI step
   "Protocol types match their Rust source (CR-03.13)" says whether they are right.
 - Checked by the adviser on part 2 (2026-12-27): read from its commits; its tests and those of part 1 had not finished in CI yet.
+- Part 3 first added the check "RT-05.2 changes.revert" to `passing-checks.txt`, which CI asked for.
 - Left: parts 3 to 5.
 - For part 3: `rest_of_object` lets an object that came go, and one that went come back, as long as
   what holds it is there; nothing is compared yet. A place that somebody changed stays, and is
