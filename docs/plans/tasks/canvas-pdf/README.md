@@ -101,6 +101,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI on part 1's head `5388b3c1`: CodeQL failed (`js/bad-tag-filter` in
   `read-drawing.ts`), so part 2 began by reading tags without a pattern that
   looks like an HTML filter.
+- CI on `176d4374`: CodeQL passes; `js` failed on one test that took the
+  hexadecimal codes of the texts for a broken number, fixed in the test.
 - Checked by the adviser on Checked by the adviser: the page writer read whole; it reads only what the renderer writes and throws on the rest; `js` with the CM-06.3 fix passed on `e5b99b7d`.
 - Left: parts 2 and 3. Part 2 has the worker, the dialog, the size budget and
   the CHANGELOG line (part 1 added none: users see nothing yet).

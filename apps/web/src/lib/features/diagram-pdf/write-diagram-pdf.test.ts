@@ -165,7 +165,9 @@ describe("drawPage", () => {
     expect(counts["q"]).toBeGreaterThan(0);
     expect(counts["Q"]).toBe(counts["q"]);
     expect(counts["BT"] ?? counts["Tm"]).toBe(counts["ET"]);
-    expect(content).not.toMatch(/NaN|undefined|Infinity|\de[+-]?\d/);
+    // Without the texts' glyph codes, whose hexadecimal digits can look like an exponent.
+    const withoutCodes = content.replaceAll(/<[0-9a-f]*>/g, "<>");
+    expect(withoutCodes).not.toMatch(/NaN|undefined|Infinity|\de[+-]?\d/);
   });
 
   test("EX-15.2 Print has no shadow and no grid, so far fewer opacities", async () => {
