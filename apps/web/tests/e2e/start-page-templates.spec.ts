@@ -12,7 +12,13 @@ import { renameDiagram } from "./diagram-files";
 import { firstVisitAnswered, reopenLastDiagramStorageState } from "./first-visit-answered";
 import { issuesPanel, openIssuesPanel, statusIssueCount } from "./issues-pages";
 import { saveStatus } from "./saving-editor-pages";
-import { chooseTemplate, startPageTools, templateCard, templateCards } from "./start-page-pages";
+import {
+  chooseTemplate,
+  expectCardsInTheColumn,
+  startPageTools,
+  templateCard,
+  templateCards,
+} from "./start-page-pages";
 
 const templates = [
   { name: "Online shop", database: "PostgreSQL", tableCount: 18 },
@@ -102,6 +108,26 @@ test.describe("templates on the start page", () => {
     expect(new Set(leftEdges).size).toBe(1);
     const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(pageWidth).toBeLessThanOrEqual(390);
+  });
+
+  test("TP-01.1 on a phone saved diagrams with long names stay in the page's column", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openStartPage(page);
+    await saveDiagramsInBrowser(page, [
+      {
+        id: "orders",
+        name: "Orders, invoices, refunds and deliveries of every shop",
+        dialect: "postgresql",
+        tableCount: 12,
+        savedAt: minutesAgo(5),
+      },
+      { id: "shop", name: "Shop", dialect: "mysql", tableCount: 6, savedAt: minutesAgo(90) },
+    ]);
+    await page.reload();
+    await expect(savedDiagramList(page).getByRole("article")).toHaveCount(2);
+    await expectCardsInTheColumn(page);
   });
 
   for (const { name, tableCount } of templates) {

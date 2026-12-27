@@ -17,6 +17,7 @@
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
   import DeleteDiagramDialog from "#lib/features/diagrams/delete-diagram-dialog.svelte";
+  import { forgetUnchangedTemplateDiagram } from "#lib/features/diagrams/last-diagram.ts";
   import type { MakeCopyChoice } from "#lib/features/diagrams/make-copy-dialog.svelte";
   import type { SavedDiagramChoice } from "#lib/features/diagrams/saved-diagrams-dialog.svelte";
   import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";
@@ -29,6 +30,7 @@
   } from "#lib/storage/account-place.ts";
   import type { DashboardDiagram, ServerStorage } from "#lib/storage/server-storage.ts";
   import { StorageError, storageProblemOf } from "#lib/storage/storage-adapter.ts";
+  import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
   import type { DashboardCopyStorage } from "./copy-dashboard-diagram.ts";
   import DashboardFirstUse from "./dashboard-first-use.svelte";
@@ -58,6 +60,7 @@
   let { onNewDiagram, onImport, storage, accountPlaces, startSession }: Props = $props();
 
   const dashboard = useDashboardState();
+  const place = useDiagramPlace();
   let now = $state(new Date());
   let diagramToDelete = $state<DashboardDiagram | null>(null);
   let diagramToEdit = $state<DashboardDiagram | null>(null);
@@ -275,6 +278,7 @@
           gridStep: new LayoutState().gridStep,
         }),
       );
+      forgetUnchangedTemplateDiagram(target.id, place);
       toast.success(messages.makeCopyDialog.addedTo(target.name));
     } catch (error) {
       toast.error(messages.makeCopy.notMade, {
@@ -305,12 +309,14 @@
       description,
     });
     dashboard.replace(updated);
+    forgetUnchangedTemplateDiagram(updated.id, place);
     diagramToEdit = null;
   }
 
   async function deleteDiagram(diagram: DashboardDiagram) {
     try {
       await dashboard.remove(diagram.id);
+      forgetUnchangedTemplateDiagram(diagram.id, place);
       diagramToDelete = null;
       toast.success(messages.diagramDeleted(diagram.name));
     } catch (error) {
@@ -365,7 +371,7 @@
              never moves the scroll when the drawn rows change (DM-01.8). -->
         <ul
           bind:this={gridElement}
-          class="grid gap-4 [overflow-anchor:none] sm:grid-cols-2 lg:grid-cols-3"
+          class="grid grid-cols-1 gap-4 [overflow-anchor:none] sm:grid-cols-2 lg:grid-cols-3"
           style:padding-top="{gridWindow.spaceAbove}px"
           style:padding-bottom="{gridWindow.spaceBelow}px"
           aria-label={messages.dashboard.yourDiagrams}

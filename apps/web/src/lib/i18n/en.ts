@@ -39,6 +39,9 @@ export const messages = {
     hint: "Choose one to open it as a diagram of your own. Choose it again for a fresh copy.",
     creating: "Creating...",
     creatingFrom: (templateName: string) => `Creating ${templateName}...`,
+    /** The question where, on a server for a person in a team (TP-01.7). */
+    placeTitle: (templateName: string) => `New diagram from ${templateName}`,
+    placeDescription: "The template opens as a new diagram, saved on this server.",
   },
   diagramActions: (diagramName: string) => `Actions for ${diagramName}`,
   renameDiagram: "Rename",

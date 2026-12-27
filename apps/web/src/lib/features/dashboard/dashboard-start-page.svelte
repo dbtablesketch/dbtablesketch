@@ -21,7 +21,10 @@
     createServerDiagram,
     createServerDiagramFromFile,
   } from "#lib/features/diagrams/create-new-diagram.ts";
-  import { lastDiagramId } from "#lib/features/diagrams/last-diagram.ts";
+  import {
+    lastDiagramId,
+    noteUnchangedTemplateDiagram,
+  } from "#lib/features/diagrams/last-diagram.ts";
   import LaunchpadDialog, {
     type DiagramStart,
     type LaunchpadChoice,
@@ -37,6 +40,9 @@
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import NewTeamDialog from "#lib/features/teams/new-team-dialog.svelte";
   import { TeamListState } from "#lib/features/teams/team-list-state.svelte.ts";
+  import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
+  import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
+  import TemplatePlaceDialog from "#lib/features/templates/template-place-dialog.svelte";
   import { messages } from "#lib/i18n/en.ts";
   import { TeamsClient, type Team } from "#lib/server-api/teams-client.ts";
   import {
@@ -83,7 +89,8 @@
     },
     messages.accountPages.unexpectedAnswer,
   );
-  void teamList.load();
+  /** The newest read of the teams, which a chosen template waits for. */
+  let teamsLoading = teamList.load();
   const teams = $derived(teamList.view.kind === "ready" ? teamList.view.teams : []);
   /** The place shown is chosen first where a new diagram is made (DM-06.3). */
   const accountPlaces: AccountPlaceChoices = $derived({
@@ -150,7 +157,7 @@
   function askForPlaces() {
     void dashboard.askForShared();
     if (teamList.view.kind === "failed") {
-      void teamList.load();
+      teamsLoading = teamList.load();
     }
   }
 
@@ -229,6 +236,65 @@
     return null;
   }
 
+  /** The template whose diagram waits for the question where (TP-01.7). */
+  let templateToPlace = $state.raw<DiagramTemplate | null>(null);
+
+  /**
+   * The person's teams once they are read, asked again after a failure; null when the server gave
+   * none, which a message then says, since nothing is created without knowing whether to ask.
+   */
+  async function readTeams(): Promise<readonly Team[] | null> {
+    await teamsLoading;
+    if (teamList.view.kind === "failed") {
+      teamsLoading = teamList.load();
+      await teamsLoading;
+    }
+    const view = teamList.view;
+    if (view.kind === "failed") {
+      toast.error(messages.newDiagramDialog.notCreated, { description: view.reason });
+    }
+    return view.kind === "ready" ? view.teams : null;
+  }
+
+  /** A chosen template (TP-01.7): one click makes it in Personal, and a person in a team is asked. */
+  async function openTemplate(template: DiagramTemplate) {
+    const teamsOfPerson = await readTeams();
+    if (teamsOfPerson === null) {
+      return;
+    }
+    if (teamsOfPerson.length > 0) {
+      templateToPlace = template;
+      return;
+    }
+    const problem = await createFromTemplate(template, null);
+    if (problem !== null) {
+      toast.error(messages.newDiagramDialog.notCreated, { description: problem });
+    }
+  }
+
+  /** Creates the template's diagram on the server and opens it; answers why it was not created. */
+  async function createFromTemplate(
+    template: DiagramTemplate,
+    teamId: string | null,
+  ): Promise<string | null> {
+    const storage = serverStorage.creatingIn(teamId);
+    let diagramId: string;
+    try {
+      diagramId = await createDiagramFromTemplate({
+        template,
+        save: (id, bytes, summary) => storage.save(id, bytes, summary),
+        now: currentTimeIso,
+      });
+    } catch (error) {
+      return (error as Error).message;
+    }
+    noteUnchangedTemplateDiagram(diagramId, place);
+    templateToPlace = null;
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+    await goto(place.diagramPath(diagramId));
+    return null;
+  }
+
   /** Opens the launchpad with Empty, as the New diagram button and `?new` do. */
   function openLaunchpad() {
     launchpadStart = { start: "empty", file: null };
@@ -266,6 +332,7 @@
   onNewDiagram={openLaunchpad}
   onFileChosen={openFile}
   onFileDropped={openLaunchpadWithFile}
+  onTemplateChosen={openTemplate}
 >
   {#snippet barButton()}
     <!-- The account and instance settings (SV-05.1). Preferences, which holds only View here, opens
@@ -301,6 +368,13 @@
   initialStart={launchpadStart.start}
   initialFile={launchpadStart.file}
   {accountPlaces}
+/>
+
+<TemplatePlaceDialog
+  template={templateToPlace}
+  {accountPlaces}
+  onClose={() => (templateToPlace = null)}
+  onCreate={createFromTemplate}
 />
 
 <NewTeamDialog listState={teamList} bind:isOpen={isNewTeamOpen} />

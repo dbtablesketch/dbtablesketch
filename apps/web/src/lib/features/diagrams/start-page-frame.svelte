@@ -37,8 +37,8 @@
     /** Open file's choice; null when its window was cancelled. */
     onFileChosen: (file: OpenedFile | null) => void;
     onFileDropped: (file: OpenedFile | null, options: { isShiftHeld: boolean }) => void;
-    /** Makes a template's diagram and opens it (TP-01.2); without it the page has no templates. */
-    onTemplateChosen?: (template: DiagramTemplate) => Promise<void>;
+    /** Makes a template's diagram and opens it (TP-01.2), or asks where first (TP-01.7). */
+    onTemplateChosen: (template: DiagramTemplate) => Promise<void>;
     /** Another dialog is asking first, so a link's problem waits. */
     isLinkProblemHeld?: boolean;
     /** The bar's button before the theme toggle. */
@@ -148,9 +148,7 @@
         {@render children()}
       </section>
 
-      {#if onTemplateChosen}
-        <TemplateSection onChoose={onTemplateChosen} />
-      {/if}
+      <TemplateSection onChoose={onTemplateChosen} />
 
       <section class="mt-10" aria-labelledby="tools-heading">
         <h2 id="tools-heading" class="text-lg font-semibold tracking-tight">{messages.tools}</h2>

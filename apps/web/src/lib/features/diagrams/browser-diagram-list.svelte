@@ -307,7 +307,10 @@
       <p class="mt-1 text-sm text-muted-foreground">{messages.noDiagramsHint}</p>
     </div>
   {:else}
-    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={messages.yourDiagrams}>
+    <ul
+      class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      aria-label={messages.yourDiagrams}
+    >
       {#each diagramList.diagrams as diagram (diagram.id)}
         <li>
           <SavedDiagramCard

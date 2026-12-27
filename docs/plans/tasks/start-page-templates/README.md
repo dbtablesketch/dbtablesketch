@@ -86,59 +86,30 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 3. The start page has Templates and Tools under the saved
-  diagrams, in static mode and on `/draw`; the dashboard has Tools, and
-  Templates once it passes `onTemplateChosen` to `StartPageFrame`. The design
-  previews' cards and note are gone in every build, their pages untouched.
-- First load of `/`: 170,943 bytes before, 174,422 after (budget 190,000).
-  All JavaScript: 882,980 (D7). Both from a build on the laptop; the `js` job
-  measures them again.
-- Looked at in the built app (Chrome, 1440 and 390 px wide): the page in light
-  and dark, and the five templates in the editor. That showed notes with their
-  last line cut off, so notes of all five templates are higher now, with a
-  line to spare; none overlaps. `deliveries.supplier_id` of Online shop has an
-  index, or its fix would have brought a fourth warning.
-- Not run yet, all in CI: `start-page-templates.spec.ts` and
-  `playground-templates.spec.ts` (new), `template-drawing.test.ts` (new), the
-  new tests in `last-diagram.test.ts` and `viewport-state.svelte.test.ts`, the
-  changed ones in `diagram-list`, `app-shell` and `editor-design-preview`, and
-  the SQL of Online shop again. `bun run check` passes.
-- Part 4 began with the check runs of `4c91ec9e`: `js` failed, since the check that
-  a stable build has none of the design preview looked for Online shop, which is a
-  template now. It looks for the list of samples and their comments instead
+- Done: parts 1 to 3, and part 4's code. The dashboard has Templates: without a
+  team one click makes the diagram in Personal; a person in a team gets
+  `template-place-dialog.svelte` with Save in, the place shown chosen first
+  (Personal on Shared with me). While the teams cannot be read nothing is made,
+  and the next choice asks for them again. D5 holds on a server too, and Edit,
+  Delete and adding a copy on a card count as a change or an end.
+- Fixed: the saved diagrams' cards on a phone were wider than the page's column,
+  in the browser's list and on the dashboard (`grid-cols-1`).
+- Fixed first, from the check runs of `4c91ec9e`: `js` failed, since the check that
+  a stable build has none of the design preview looked for Online shop, a template
+  now. It looks for the list of samples and their comments instead
   (`scripts/design-preview-flag.ts`, run on the four real builds).
-- CI: on `ccca4b6d` (the commit part 3 started from) nothing had failed when part 3 pushed (`js` and every `sql` job passed); still running: e2e (app 1/6) and server e2e. CI on part 3's
-  commit is open: part 4 reads its check runs first.
-- Pictures of the page with and without saved diagrams, on a laptop and a
-  phone, light and dark: artifact `pictures-app-<n>` of the e2e job that ran
-  them, kept for a day. With saved diagrams nobody has looked at it yet.
-- Checked by the adviser on the code, the tests and the pictures of the page and the editor were read; one fault on a phone goes to part 4
-- Left: part 4.
-- For part 4:
-  - `openTemplate` in `browser-diagram-list.svelte` is the pattern:
-    `createDiagramFromTemplate`, then `noteUnchangedTemplateDiagram(id, place)`
-    before `goto`, a failure as a toast. The section itself ignores a second
-    click while the promise is open, so a dialog that asks where may resolve it
-    at once.
-  - The editor already does D5 and D9 for any place. The dashboard has to call
-    `forgetUnchangedTemplateDiagram(id, place)` after a rename or delete on a
-    card, as the browser's list does.
-  - Steps for tests: `tests/e2e/start-page-pages.ts` (`chooseTemplate`,
-    `templateCard`, `startPageTools`). IM-12.5 needs its test on the dashboard.
-  - The changelog has its lines; they say "kept in your browser", so add the
-    server.
-- After a change of a template: `cd apps/web && bun run build:template-drawings`,
-  or `template-drawing.test.ts` fails. The templates' own scripts and `look.sh`
-  (pictures of the built app) are in
-  `~/prefetch/dbtablesketch/start-page-templates/`; `bun online-shop.ts` writes
-  the file.
-- For the adviser at the fold: TP-02 to TP-06 and WS-09 are in no phase any
-  more, so `scripts/roadmap/sync.ts` leaves their issues alone; close them by
-  hand (#224 to #228, #287). TP-01.2 now names the whole view (D9); CV-17.1
-  says opening stops at 45%, so it needs the exception in its words.
+- `dashboard-many-diagrams.spec.ts` scrolls to the list's end, not the page's, since
+  the templates come after the list.
+- New tests: `tests/server/dashboard-templates.spec.ts` (TP-01.1, TP-01.3, TP-01.7,
+  IM-12.5) and the phone test with saved diagrams in `start-page-templates.spec.ts`.
+- Sizes on the laptop: all JavaScript 883,009 bytes (budget 890,000, D7).
+- `bun run check` passes. No Playwright, Vitest or `bun test` ran on the laptop, and
+  nobody has looked at the dashboard's dialog in a browser.
+- Left: the checks on the head commit, then the description and `gh pr ready`.
+- For the adviser at the fold: TP-02 to TP-06 and WS-09 are in no phase any more, so
+  `scripts/roadmap/sync.ts` leaves their issues alone; close them by hand (#224 to
+  #228, #287). CV-17.1 names the exception for templates now (D9), its tick unchanged.
+- After a change of a template: `cd apps/web && bun run build:template-drawings`, or
+  `template-drawing.test.ts` fails.
 - Decisions: D1 to D9.
-- Files: `apps/web/src/lib/features/templates/`, `features/diagrams/`
-  (`start-page-frame.svelte`, `browser-diagram-list.svelte`, `last-diagram.ts`),
-  `features/tools/tool-card.svelte`, `i18n/tool-card-messages.ts`,
-  `state/viewport-state.svelte.ts`, `ci.yml` (the pictures' artifact).
 - Open questions: none.
