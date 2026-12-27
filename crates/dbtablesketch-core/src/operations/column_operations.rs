@@ -13,28 +13,34 @@ use crate::document_lookup::{
     ObjectKind, require_column, require_enum_reference, require_table, require_unused_ids,
 };
 use crate::editing::ListOwner;
-use crate::field_checks::{COLUMN_FIELD_CHECKS, with_field_changes};
+use crate::field_checks::{COLUMN_FIELD_CHECKS, is_whole_number, with_field_changes};
 use crate::identity_columns::{settle_new_identity, settle_updated_identity};
 use crate::protocol::{CoreFailure, ErrorCode};
 
-/// A position in a list from an operation's `index` ([`OperationContext::list_position`]).
+/// A position in a list from an operation's `index`: a whole number up to `largest`.
 fn require_list_position(
     context: &OperationContext<'_>,
     value: Option<&Value>,
     largest: usize,
     place: &str,
 ) -> Result<usize, CoreFailure> {
-    context.list_position(value, largest).ok_or_else(|| {
-        let mut details = Map::new();
-        if let Some(value) = value {
-            details.insert("index".to_string(), value.clone());
+    let position = value.and_then(Value::as_f64);
+    match position.map(|position| context.settled_position(position, largest)) {
+        Some(position) if value.is_some_and(is_whole_number) && position <= largest as f64 => {
+            Ok(position as usize)
         }
-        CoreFailure::with_details(
-            ErrorCode::InvalidOp,
-            format!("{place}: index must be a whole number from 0 to {largest}"),
-            details,
-        )
-    })
+        _ => {
+            let mut details = Map::new();
+            if let Some(value) = value {
+                details.insert("index".to_string(), value.clone());
+            }
+            Err(CoreFailure::with_details(
+                ErrorCode::InvalidOp,
+                format!("{place}: index must be a whole number from 0 to {largest}"),
+                details,
+            ))
+        }
+    }
 }
 
 /// `column.add { table_id, index?, column }`.

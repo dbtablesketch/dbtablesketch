@@ -62,3 +62,5 @@ serde_json = "1"
 [dev-dependencies]
 # Reads the zips in the shared `export-files` fixtures.
 base64 = "0.22"
+# Counts the memory in the `live_speed` example (RT-01.9).
+peak_alloc = "=0.3.0"

@@ -1,5 +1,5 @@
 //! What an open diagram of 2,000 tables costs the server (RT-01.9): the time of one batch, of reading
-//! and of writing the document, and the memory it takes beside the size of its JSON (Linux only):
+//! and of writing the document, and the memory it takes beside the size of its JSON:
 //!
 //! ```text
 //! cargo run --release -p dbtablesketch-core --example live_speed
@@ -10,13 +10,18 @@ use std::time::Instant;
 use dbtablesketch_core::file_format::read_written_document;
 use dbtablesketch_core::live::{LiveBatch, LiveDocument, find_replaced};
 use large_diagram::{TABLE_COUNT, large_diagram};
+use peak_alloc::PeakAlloc;
 use serde_json::{Value, json};
 
 mod large_diagram;
 
 const RUN_COUNT: usize = 100;
-/// Open at once for the memory of one, since the system counts in pages.
+/// Open at once for the memory of one.
 const OPEN_COUNT: usize = 10;
+
+/// Counts every byte the program takes and gives back.
+#[global_allocator]
+static MEMORY: PeakAlloc = PeakAlloc;
 
 /// Runs a step 100 times and prints its median and its slowest time.
 fn measure(step: &str, mut run: impl FnMut(usize)) {
@@ -55,34 +60,40 @@ fn measure_batch(step: &str, document: &mut LiveDocument, operation: impl Fn(usi
     });
 }
 
-/// The bytes of memory the process has in use, where the system tells it.
-fn memory_in_use() -> Option<usize> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let line = status.lines().find(|line| line.starts_with("VmRSS:"))?;
-    let kilobytes: usize = line.split_whitespace().nth(1)?.parse().ok()?;
-    Some(kilobytes * 1_024)
+fn open_document(text: &str) -> LiveDocument {
+    let diagram = read_written_document(text.as_bytes()).expect("the document reads");
+    LiveDocument::new(diagram, 0)
+}
+
+/// Prints the memory of an open document, and the highest use while one is read.
+fn measure_memory(text: &str) {
+    let times_json = |bytes: usize| bytes as f64 / text.len() as f64;
+    let before = MEMORY.current_usage();
+    let documents: Vec<LiveDocument> = (0..OPEN_COUNT).map(|_| open_document(text)).collect();
+    let bytes = (MEMORY.current_usage() - before) / documents.len();
+    println!(
+        "open document: {bytes} bytes of memory, {:.2} times its JSON",
+        times_json(bytes)
+    );
+    drop(documents);
+
+    let before = MEMORY.current_usage();
+    MEMORY.reset_peak_usage();
+    let document = open_document(text);
+    let bytes = MEMORY.peak_usage() - before;
+    println!(
+        "while it is read: {bytes} bytes at most, {:.2} times its JSON",
+        times_json(bytes)
+    );
+    drop(document);
 }
 
 fn main() {
     let text = LiveDocument::new(large_diagram(), 0).to_json();
     println!("{TABLE_COUNT} tables, {} bytes of JSON", text.len());
-    let open = || {
-        let diagram = read_written_document(text.as_bytes()).expect("the document reads");
-        LiveDocument::new(diagram, 0)
-    };
+    let open = || open_document(&text);
 
-    // First, while the memory that other steps gave back does not hide what these take.
-    let before = memory_in_use();
-    let documents: Vec<LiveDocument> = (0..OPEN_COUNT).map(|_| open()).collect();
-    match (before, memory_in_use()) {
-        (Some(before), Some(after)) => {
-            let bytes = after.saturating_sub(before) / OPEN_COUNT;
-            let times = bytes as f64 / text.len() as f64;
-            println!("open document: {bytes} bytes of memory, {times:.2} times its JSON");
-        }
-        _ => println!("open document: this system does not tell the memory"),
-    }
-    drop(documents);
+    measure_memory(&text);
 
     let mut document = open();
     measure("read", |_| assert_eq!(open().revision(), 0));

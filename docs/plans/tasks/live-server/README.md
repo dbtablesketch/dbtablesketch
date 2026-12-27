@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 The live document
+- [x] Part 1 The live document (2026-12-27; CI on its last commit is still open)
 - [ ] Part 2 The editor's half
 - [ ] Part 3 Stored batches
 - [ ] Part 4 One order for each diagram
@@ -90,12 +90,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-27, adviser): the connection checks session and level every 30 seconds already here and closes with 4401 or 4404. Reason: the socket is reachable as soon as this is merged, and nobody may go on receiving after their access ended. Doing it at once (RT-04.3, RT-04.4) is `live-editor`.
 - D5 (2026-12-27, adviser): `presence` messages are read, checked for their size and dropped. Reason: `presence` is a task of its own, and RT-04.10 limits them.
 - D6 (2026-12-27, adviser): `PUT` stays the way today's editor saves, and joins the same order: with nobody connected it does what it did, at the same cost. Reason: every self-hosted server runs on it until `live-editor`.
+- D7 (2026-12-27, part 1): `replaced` names only the last person who set a value, and leaves out what the core changed by itself (a check that follows a renamed column, an index that lost a deleted one). A group or schema that an object lost by a delete is in it. Reason: the ones before were told when their value was replaced, and nobody set a derived value.
+- D8 (2026-12-27, part 1): D3 is kept inside `LiveDocument::run`, and a `document.replace` alone in its batch is the exception. Reason: no caller can store a text beside another schema, and `PUT` of a document with text needs it (part 7).
+- D9 (2026-12-27, part 1): `peak_alloc` 0.3.0 (MIT) is a dev dependency of the core. Reason: the memory has to be counted, and the workspace forbids the `unsafe` that an allocator of our own needs. No product carries it.
 
 ## Handoff
 
-- Done: part 1 is written (`crates/dbtablesketch-core/src/live/`); its speed is being measured in CI.
-- Left: part 1's numbers, then parts 2 to 7.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Done: part 1, in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules).
+  - `LiveDocument::new(diagram, revision)`, `run(LiveBatch { operations, created_ids, updated_at }, make_id)` gives `RunBatch { revision, created_ids, updated_at, written }`; `to_json`, `diagram`, `revision`. `operations` is the JSON list. A failure leaves the document as it was.
+  - An id in `created_ids` that the document has already is refused with `conflict`.
+  - `find_replaced(written, sender_id, base_revision, earlier)` and `find_reason(failure, sender_id, base_revision, earlier)` (`same_moment.rs`) take the `EarlierBatch`es in the order they ran. `ReplacedValue` serializes as `09-core-interface.md` says.
+- Measured (RT-01.9) with `cargo run --release -p dbtablesketch-core --example live_speed`, 2,000 tables of 10 columns, 5,859,256 bytes of JSON:
+  - Memory, counted by the allocator on the laptop: an open document 9,985,555 bytes, 1.70 times its JSON (limit 10); the highest use while one is read is the same. The first number from CI (0.01 times, from `VmRSS`) was wrong: the documents took memory the program had given back.
+  - Time in CI, median and slowest of 100 (limit 20 ms): move a table 1.6 and 3.2 ms, rename a column 0.05 and 0.13, add a column 1.7 and 2.4; read the document 27.8 and 29.4, write it 7.1 and 8.2. These are the core alone, without the database. The step is out of `ci.yml` again.
+- `core.wasm`: built on the laptop before `wasm-bindgen`, 1,714,737 bytes against 1,714,734. CI on `270998fd` said 470,712 bytes gzip against 470,658 before; the 3 bytes left come after that was made smaller, so look at the number of the new commit.
+- CI: on `270998fd` all 1,342 Rust tests passed on Ubuntu, those of `live/` among them. The checks of the last commit are still open; it changes how a position past the end is read (`OperationContext::settled_position`), the example and `ci.yml`.
+- For part 2: `run` does not touch `meta.app_version`, while a session writes its own app's version there with each change (`commit_code_change` in `session/mod.rs`). On a live document it must not, or the copies differ.
+- For parts 3 and 4: `WrittenFields` lives in memory only. After a document is opened again, the batches that are already in the stored document have none, so a batch with an older `base_revision` than that finds no `replaced` and no `details.user_id`. Part 3 decides whether that is stored.
+- A second primary key that meets a primary index somebody just added has no `user_id`: the failure names only the table.
+- Left: parts 2 to 7.
+- Decisions: D1 to D9.
+- Files: `crates/dbtablesketch-core/src/live/`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs` (shared with `undo_speed.rs`), `docs/plans/09-core-interface.md` (Live editing).
 - Open questions: none.

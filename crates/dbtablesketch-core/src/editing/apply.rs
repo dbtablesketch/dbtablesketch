@@ -95,7 +95,7 @@ pub(super) fn run_operations_with(
     make_id: &mut dyn FnMut() -> Id,
     replay_ids: &[Id],
     prepared_paste: Option<&ClipboardPayload>,
-    is_live: bool,
+    #[cfg_attr(not(feature = "live"), expect(unused_variables))] is_live: bool,
 ) -> Result<BatchResult, CoreFailure> {
     let mut recorder = ChangeRecorder::new();
     let mut change = ChangeTracker::new();
@@ -116,6 +116,7 @@ pub(super) fn run_operations_with(
             change: &mut change,
             new_id: &mut new_id,
             prepared_paste,
+            #[cfg(feature = "live")]
             is_live,
         };
         if let Err(failure) = run_operation(registry, operation, &mut context) {

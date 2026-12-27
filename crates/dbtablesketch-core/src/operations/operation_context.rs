@@ -4,12 +4,9 @@
 
 use std::collections::HashSet;
 
-use serde_json::Value;
-
 use crate::clipboard::ClipboardPayload;
 use crate::dialect_conversion::DialectChangeReport;
 use crate::editing::ChangeRecorder;
-use crate::field_checks::is_whole_number;
 use crate::model::{Diagram, Id};
 
 /// The ids a batch touched, in the order they were first touched, whether the schema changed (a
@@ -81,19 +78,19 @@ pub struct OperationContext<'run> {
     pub prepared_paste: Option<&'run ClipboardPayload>,
     /// Whether the batch is one of a live document: a list position past the end is the end there,
     /// since somebody may have deleted objects meanwhile (D26).
+    #[cfg(feature = "live")]
     pub is_live: bool,
 }
 
 impl OperationContext<'_> {
-    /// The list position that `index` names, a whole number up to `largest`, or none when it does not
-    /// name one.
-    pub(super) fn list_position(&self, index: Option<&Value>, largest: usize) -> Option<usize> {
-        let position = index
-            .filter(|index| is_whole_number(index))
-            .and_then(Value::as_f64)?;
-        if position <= largest as f64 {
-            return Some(position as usize);
+    /// The list position to use for `position`, which an operation gives: in a live batch one past
+    /// `largest` is `largest`, and everywhere else it stays, for the operation to refuse.
+    pub(super) fn settled_position(&self, position: f64, largest: usize) -> f64 {
+        #[cfg(feature = "live")]
+        if self.is_live {
+            return position.min(largest as f64);
         }
-        (cfg!(feature = "live") && self.is_live).then_some(largest)
+        let _ = largest;
+        position
     }
 }
