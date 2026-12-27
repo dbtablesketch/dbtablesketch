@@ -17,6 +17,11 @@ A person picks PDF in the export dialog and gets the diagram.
 - `features/docs/pdf/data-dictionary-file.ts` and `data-dictionary-worker.ts` show the worker: handing over in steps, progress, cancel.
 - The dialog shows the size in pixels and refuses images over 25 megapixels (EX-07.3); a PDF has neither.
 - `export-dialog-formats.spec.ts`, `export-every-format.spec.ts` and `export-design-preview.spec.ts` read the list of formats on both pages. The File > Export submenu comes from the registry too.
+- D9 (2026-12-27, adviser), in place of D8 of part 1 and of the 10 mm in the Code section: on A4 and A3 a diagram is never drawn larger than at 100% (0.75 points for a pixel of the canvas); the margin stays half an inch as part 1 made it. Reason: one table filling an A3 sheet looks like no canvas, and shrinking is what the paper sizes are for. Change `pageLayoutOf` and its test, write D9 into Decisions, and add to EX-15.4 in `docs/plans/acceptance/03-import-export.md` that a small diagram is not enlarged past 100%.
+- The layout is already `pageLayoutOf` in `write-diagram-pdf.ts`; the dialog needs the page's size before anything is written, so move it to `page-size.ts` without pulling the writer into the page's JavaScript.
+- `writeDiagramPdf` names the characters no font has: say so to the person as the data dictionary's export does.
+- `writeDiagramPdf` loads the fonts before it finds the scope empty: the dialog must not offer an empty scope, as for the other formats.
+- Begin with the check runs of the branch's newest commit (the handover after `b0cff5d2`; its push cancels the run of the one before).
 
 ## Code
 

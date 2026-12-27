@@ -101,6 +101,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI: nothing had failed on the start commit `e5b99b7d` when part 1 pushed,
   but `js` (the CM-06.3 fix) and the e2e jobs had not finished there. Part 2
   first reads the check runs of part 1's commit, `js` above all.
+- Checked by the adviser on Checked by the adviser: the page writer read whole; it reads only what the renderer writes and throws on the rest; `js` with the CM-06.3 fix passed on `e5b99b7d`.
 - Left: parts 2 and 3. Part 2 has the worker, the dialog, the size budget and
   the CHANGELOG line (part 1 added none: users see nothing yet).
 - For part 2: the paper around the drawing on A4 and A3 stays white, also with
