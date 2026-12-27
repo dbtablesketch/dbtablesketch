@@ -182,12 +182,14 @@ test("EX-15.5 the PDF's writer and fonts load with the first PDF, from the app's
   await checkFirstDiagramPdf(page, () => openSample(page, "real"));
 });
 
-// Pictures to look at, which CI keeps for a day (ci.yml, e2e); they are compared with nothing.
+// Each keeps a picture to look at, which CI does for a day (ci.yml, e2e).
 for (const [screen, viewport] of [
   ["laptop", { width: 1440, height: 900 }],
   ["phone", { width: 390, height: 844 }],
 ] as const) {
-  test(`a picture of the export dialog with PDF chosen, on a ${screen}`, async ({ page }) => {
+  test(`the export dialog keeps its title in view with PDF chosen, on a ${screen}`, async ({
+    page,
+  }) => {
     await openSample(page, "real");
     await page.setViewportSize(viewport);
     const dialog = await openExportWithFormat(page, "PDF");
@@ -195,6 +197,7 @@ for (const [screen, viewport] of [
     const pageSizeText = dialog.locator("[data-export-page-size]");
     await pageSizeText.scrollIntoViewIfNeeded();
     await expect(pageSizeText).toBeInViewport();
+    await expect(dialog.getByRole("heading", { name: "Export" })).toBeInViewport({ ratio: 1 });
     keepPicture(`export-dialog-pdf-${screen}`, await page.screenshot());
   });
 }

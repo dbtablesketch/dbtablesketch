@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Shapes and text (2026-12-27; CI on its commit not read yet)
 - [x] Part 2 In the export dialog (2026-12-27; CI on its commit not read yet)
-- [ ] Part 3 Looks and speed
+- [x] Part 3 Looks and speed (2026-12-27)
 
 ## Decisions
 
@@ -83,15 +83,39 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-27, adviser), in place of D8: on A4 and A3 a diagram is never drawn larger than at 100% (0.75 points for a pixel of the canvas); the margin stays half an inch. Reason: one table filling an A3 sheet looks like no canvas, and shrinking is what the paper sizes are for.
 - D10 (2026-12-27, part 2): `totalGzipBytes` goes from 890,000 to 910,000, 905,520 measured on a local build. The strings a drawing has moved out of `en.ts` first, which made the new worker 20 kB instead of about 35. One worker for both PDFs would save about 5 kB more, but each PDF would then load the other's code.
 - D11 (2026-12-27, part 2): characters no font has are named in the message after the download, since this PDF has no cover to say it on.
+- D12 (2026-12-27, part 3): the `diagramPdf` budget is 600 ms and no task over 50 ms for 500 tables: 468 ms on CI, times 874 / 762 and plus about 10%, the rule of the data dictionary's PDF. The pixel comparison allows 0.007% of the pixels outside the texts (0.0045% measured at most) and 8 levels in a text's average color (6.3 measured). Reason: close to what CI measured; a missing grid alone changes 7.8% of an empty area.
+- D13 (2026-12-27, part 3): the choices of the export dialog scroll inside its middle part. Reason: the picture of the dialog on a phone showed its title scrolled away and an empty strip under its buttons after a choice low in the list; the preview's dialog is the same component and gets the same fix.
 
 ## Handoff
 
-- Part 3 is under way. Part 2's last commit (`70e04fc8`) passed every check, so
-  nothing had to be fixed first.
-- Written, and not run yet: `design-parity-diagram-pdf.spec.ts` (EX-15.2, with
-  its reader in `diagram-pdf-pictures.ts`), `diagram-pdf-speed.spec.ts` and the
-  host tests on both builds (EX-15.5), and pictures of the dialog.
-- Left: set the limits from what CI measures, look at the pictures, fix what
-  they show, the pull request's description and `gh pr ready 1129`.
-- Decisions: D1 to D11.
+- Done: part 3, the last one. EX-15.2 is tested by
+  `design-parity-diagram-pdf.spec.ts` (Online docs light, dark and dark with
+  dots, and Print) and EX-15.5 by `export-diagram-pdf.spec.ts` on the static
+  build, `tests/server/export-diagram-pdf.spec.ts` on the server build and
+  `diagram-pdf-speed.spec.ts`.
+- CI: part 2's last commit (`70e04fc8`) passed every check, so nothing was fixed
+  first; so did part 3's first commit (`caeefa51`). The pull request is made
+  ready only when every check on the head commit has passed.
+- Compared with the PNG: 0.0029% to 0.0045% of the pixels outside the texts
+  differ, with 86% of the picture compared. The pictures were looked at, also
+  A4 in the dark theme: all is readable.
+- Speed on CI: 162 ms for 100 tables and 468 ms for 500, no long task in either,
+  so `renderScope` in one message is no problem.
+- Sizes: a PDF of 100 tables is 29,392 bytes and of 500 tables 73,320. All of
+  the app's JavaScript went from 882,929 to 905,557 bytes (gzip, the `js` job;
+  budget 910,000), the first load from 174,420 to 174,427.
+- Fixed on the way: the export dialog on a small screen (D13). The import dialog
+  is built the same way and may have the same fault; nobody has looked.
+- `scripts/ci/changes.ts` runs the performance job for changes to
+  `features/diagram-pdf/` too.
+- For the adviser: EX-15.1 to EX-15.5 have tests that name them; tick them at the
+  fold.
+- Left: nothing in this plan; the adviser merges, folds and archives it.
+- Decisions: D1 to D13.
+- Files: `apps/web/tests/e2e/` (`design-parity-diagram-pdf.spec.ts`,
+  `diagram-pdf-pictures.ts`, `export-diagram-pdf.spec.ts`,
+  `export-diagram-pdf-pages.ts`), `apps/web/tests/server/export-diagram-pdf.spec.ts`,
+  `apps/web/tests/performance/` (`diagram-pdf-speed.spec.ts`,
+  `pdf-speed-pages.ts`, `pdf-speed.spec.ts`), `export-dialog.svelte`,
+  `performance-budgets.json`, `scripts/ci/changes.ts`, `CHANGELOG.md`.
 - Open questions: none.

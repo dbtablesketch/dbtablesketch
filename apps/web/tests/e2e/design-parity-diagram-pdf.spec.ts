@@ -51,9 +51,10 @@ const looks: Look[] = [
   },
 ];
 
-/** The limits of the comparison; what CI measured is in the comment beside each. */
-const differentShareLimit = 0.01;
-const textColorDifferenceLimit = 20;
+/** CI measured 0.0029% to 0.0045%: pixels of rounded corners and of the key icon. */
+const differentShareLimit = 0.00007;
+/** CI measured 6.2 to 6.3 levels: the fonts' letters are not equally heavy. */
+const textColorDifferenceLimit = 8;
 
 type ShownDiagram = {
   id: string;
@@ -66,7 +67,7 @@ async function openShop(page: Page, { theme, relationshipStyle, hasDots }: Look)
   await page.emulateMedia({ colorScheme: theme });
   const diagram = JSON.parse(readFixture("online-shop").text) as ShownDiagram;
   diagram.settings.relationship_style = relationshipStyle;
-  diagram.layout.tables["archived_orders"]!.collapsed = true;
+  diagram.layout.tables["suppliers"]!.collapsed = true;
   diagram.layout.tables["orders"]!.locked = true;
   await openDiagramFile(page, { id: diagram.id, text: JSON.stringify(diagram) }, "online-shop");
   for (const choice of ["Kind (1:1, N:1)", ...(hasDots ? ["Dots"] : [])]) {

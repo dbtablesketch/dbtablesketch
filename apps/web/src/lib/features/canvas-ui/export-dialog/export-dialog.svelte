@@ -270,7 +270,9 @@
       </Dialog.Description>
     </Dialog.Header>
 
-    <div class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+    <!-- Positioned, so the choices' hidden inputs scroll in here: placed on the dialog, a focused one
+      scrolls the dialog's title away. -->
+    <div class="relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
       <section aria-labelledby="export-scope-heading" class="flex flex-col gap-2">
         {@render sectionHeading("export-scope-heading", labels.scopeStep)}
         <fieldset class="grid gap-1.5 sm:grid-cols-3">
