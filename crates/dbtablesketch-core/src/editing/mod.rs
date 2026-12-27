@@ -11,6 +11,7 @@ mod history;
 mod link_ids;
 mod link_layout;
 mod link_patch;
+mod list_change;
 mod other_batch;
 mod revert;
 mod revert_fit;
@@ -22,14 +23,16 @@ pub use apply::{
 pub use change_checks::ChangeChecks;
 pub use change_json::{ChangeToRevert, read_change, write_changes};
 pub use change_recorder::ChangeRecorder;
+pub(crate) use changes::ObjectList;
 pub use changes::{
     CellChange, Change, DiagramChange, DiagramValue, DocumentObject, ListOwner, ListedObject,
     ObjectChange, ObjectPlace, OwnerPlace, Place, PlaceChange, RecordsChange, position_of,
     undo_all,
 };
 pub use history::{History, HistoryEntry};
+pub use list_change::ListChange;
 pub(crate) use other_batch::apply_other_batch;
-pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with};
+pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn_back};
 
 #[cfg(test)]
 mod came_and_went_tests;
@@ -39,5 +42,9 @@ mod changes_tests;
 mod link_patch_tests;
 #[cfg(test)]
 mod own_undo_tests;
+#[cfg(all(test, feature = "dbml-import"))]
+mod random_steps_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod whole_steps_tests;

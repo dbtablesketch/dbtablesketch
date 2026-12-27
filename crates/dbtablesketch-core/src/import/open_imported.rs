@@ -74,7 +74,7 @@ fn open_parsed_import(
     let outside = links_to_diagram(&diagram, &parsed, &HashSet::new());
     parsed.warnings.extend(outside.warnings);
     sort_warnings(&mut parsed.warnings);
-    // No history replays this paste, so it needs no clipboard text: the parsed objects go in
+    // Nobody else runs this paste, so it needs no clipboard text: the parsed objects go in
     // as they are, typed.
     let layout = laid_out(&parsed, state.view, None);
     let (x, y) = FIRST_IMPORT_POSITION;

@@ -195,7 +195,10 @@ impl ChangeRecorder {
 
     /// Puts a value in a field of the diagram itself, or another document in its place.
     pub fn replace_value(&mut self, document: &mut Diagram, value: DiagramValue) {
-        let after = value.clone();
+        let after = match &value {
+            DiagramValue::Whole(_) => DiagramValue::Whole(None),
+            value => value.clone(),
+        };
         let before = value.put_in(document);
         self.changes
             .push(Change::Diagram(DiagramChange { before, after }));
@@ -203,6 +206,11 @@ impl ChangeRecorder {
 
     /// Takes `change` back, which the document still has as it is.
     pub(super) fn take_back(&mut self, document: &mut Diagram, change: Change) {
+        if change.is_of_whole_document()
+            && let Change::Diagram(change) = change
+        {
+            return self.replace_value(document, change.before);
+        }
         self.changes.push(change.clone().reversed());
         change.take_back(document);
     }

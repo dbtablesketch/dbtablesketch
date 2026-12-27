@@ -44,9 +44,10 @@ impl Operation for DocumentReplace {
                 .touch(collect_object_ids(document).into_keys());
         }
         context.change.mark_schema_changed();
-        context
-            .recorder
-            .replace_value(context.document, DiagramValue::Whole(Box::new(replacement)));
+        context.recorder.replace_value(
+            context.document,
+            DiagramValue::Whole(Some(Box::new(replacement))),
+        );
         Ok(())
     }
 }

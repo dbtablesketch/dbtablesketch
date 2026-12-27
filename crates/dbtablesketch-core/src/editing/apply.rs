@@ -5,10 +5,10 @@
 use serde_json::{Map, Value, json};
 
 use super::change_recorder::ChangeRecorder;
-use super::changes::{Change, undo_all};
+use super::changes::Change;
 use super::history::HistoryEntry;
 use super::link_patch::patch_apply_request;
-use super::revert::{RevertMode, Reverted, revert_changes};
+use super::revert::{RevertMode, Reverted, revert_changes, turn_back};
 use crate::clipboard::ClipboardPayload;
 use crate::code_mode::{ChangeSource, StepDirection};
 use crate::core::{CoreEnvironment, RequestHandler};
@@ -40,8 +40,8 @@ pub struct BatchResult {
 }
 
 /// Runs the batch on the document. `make_id` makes ids for objects the core creates;
-/// `replay_ids` (from a redo) hands back the ids the first run made, in order, before `make_id`
-/// is asked for more. A failure rolls the batch back and carries `details.op_index`.
+/// `replay_ids` (of somebody else's batch) hands back the ids the first run made, in order, before
+/// `make_id` is asked for more. A failure rolls the batch back and carries `details.op_index`.
 pub fn run_operations(
     document: &mut Diagram,
     operations: &[Value],
@@ -52,7 +52,7 @@ pub fn run_operations(
 }
 
 /// `run_operations` whose `objects.paste` uses `prepared_paste` (see
-/// `OperationContext::prepared_paste`), for a batch no history replays.
+/// `OperationContext::prepared_paste`), for a batch that is no step.
 pub fn run_operations_with_paste(
     document: &mut Diagram,
     operations: &[Value],
@@ -211,8 +211,8 @@ pub fn apply_as_one_step(
 }
 
 /// `apply_as_one_step` for an import, whose `objects.paste` uses `prepared_paste` (see
-/// `OperationContext::prepared_paste`); the history keeps `operations` for redo. `dbml_text` is the
-/// imported text when an empty diagram takes it as its code.
+/// `OperationContext::prepared_paste`). It goes back whole or not at all. `dbml_text` is the imported
+/// text when an empty diagram takes it as its code.
 pub fn apply_import_as_one_step(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
@@ -300,17 +300,22 @@ fn apply_batch_as_one_step(
     let touched = batch.change.touched().to_vec();
     let schema_changed = batch.change.is_schema_changed();
     let dialect_change = batch.change.dialect_change().cloned();
-    let created_ids = batch.created_ids.clone();
+    let is_whole =
+        prepared_paste.is_some() || batch.undo_steps.iter().any(Change::needs_whole_step);
     state.history.record(HistoryEntry {
         label: label.to_string(),
         merge_key,
-        operations: operations.to_vec(),
-        undo_steps: batch.undo_steps,
-        created_ids: batch.created_ids,
+        changes: batch.undo_steps,
+        mode: if is_whole {
+            RevertMode::Whole
+        } else {
+            RevertMode::Fields
+        },
         touched: touched.clone(),
         schema_changed,
-        code_change: None,
+        is_code_step: false,
         texts: Vec::new(),
+        other_batch_count: 0,
     });
     let source = match dbml_text {
         Some(text) => ChangeSource::ImportedText(text),
@@ -318,7 +323,7 @@ fn apply_batch_as_one_step(
     };
     let issues_changed = state.commit_change(&touched, schema_changed, source, environment);
     Ok(AppliedStep {
-        created_ids,
+        created_ids: batch.created_ids,
         issues_changed,
         dialect_change,
     })
@@ -368,54 +373,81 @@ fn undo_request(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
 ) -> Result<Value, CoreFailure> {
-    state.require_editable_document("undo")?;
-    let Some(mut entry) = state.history.take_next_undo() else {
+    turn_step(state, environment, StepDirection::Undo)
+}
+
+fn redo_request(
+    _payload: &Map<String, Value>,
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+) -> Result<Value, CoreFailure> {
+    turn_step(state, environment, StepDirection::Redo)
+}
+
+/// Takes the changes of the next step back and keeps what that did for the other direction, so a
+/// redo makes again only what its undo took back.
+fn turn_step(
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+    direction: StepDirection,
+) -> Result<Value, CoreFailure> {
+    let request_type = match direction {
+        StepDirection::Undo => "undo",
+        StepDirection::Redo => "redo",
+    };
+    state.require_editable_document(request_type)?;
+    let Some(mut entry) = state.history.take_next(direction) else {
         return Err(CoreFailure::new(
             ErrorCode::InvalidRequest,
-            "Nothing to undo",
+            format!("Nothing to {request_type}"),
         ));
     };
     state.prepare_text_for_change();
+    let has_others = state.history.has_others_since(&entry);
+    let changes = std::mem::take(&mut entry.changes);
+    let is_of_whole_document = changes.iter().any(Change::is_of_whole_document);
+    let document = state.require_editable_document_mut(request_type)?;
+    let (turned, _) = apart_from_text(document, |document| {
+        if has_others {
+            return revert_changes(document, &changes, entry.mode);
+        }
+        // Nothing came after the changes, so there is nothing to compare.
+        let reverted = Reverted {
+            is_complete: true,
+            ..Reverted::default()
+        };
+        Ok((reverted, turn_back(document, changes)))
+    });
+    let (reverted, changes) = match turned {
+        Ok(turned) => turned,
+        // The step is passed over: the next request takes the one behind it.
+        Err(failure) => {
+            return Err(pass_over(
+                state,
+                failure,
+                &entry.touched,
+                is_of_whole_document,
+            ));
+        }
+    };
+    entry.changes = changes;
     let touched = entry.touched.clone();
-    let schema_changed = entry.schema_changed;
-    let has_others = state.history.has_others();
-    let mut not_restored = Vec::new();
-    let mut source = ChangeSource::History(entry.texts.clone(), StepDirection::Undo);
-    let document = state.require_editable_document_mut("undo")?;
-    if let Some(change) = entry.code_change.take() {
-        entry.code_change = Some(change.apply(document));
-        state.history.undone(entry);
+    let (schema_changed, is_code_step) = (entry.schema_changed, entry.is_code_step);
+    if !reverted.is_complete {
+        // The edits of the step say more than the part that went back. The reader makes new ones,
+        // now and for every later turn, since the old ones no longer lead from text to text.
+        entry.texts.clear();
+    }
+    let source = ChangeSource::History(entry.texts.clone(), direction);
+    state.history.turned(entry, direction);
+    if is_code_step {
         state.commit_code_turn(&touched, schema_changed, source, environment);
     } else {
-        let undo_steps = std::mem::take(&mut entry.undo_steps);
-        let (undone, _) = apart_from_text(document, |document| {
-            if has_others {
-                return revert_changes(document, &undo_steps, RevertMode::Fields);
-            }
-            // Nothing came after the step, so there is nothing to compare.
-            undo_all(undo_steps, document);
-            Ok(Reverted {
-                is_complete: true,
-                ..Reverted::default()
-            })
-        });
-        match undone {
-            Ok(reverted) => {
-                if !reverted.is_complete {
-                    // The edits of the step say more than what went back: the reader makes new ones.
-                    source = ChangeSource::History(Vec::new(), StepDirection::Undo);
-                }
-                not_restored = reverted.not_restored;
-            }
-            // The step is passed over: the next undo takes the one before it.
-            Err(failure) => return Err(pass_over(state, failure, &touched)),
-        }
-        state.history.undone(entry);
         state.commit_change(&touched, schema_changed, source, environment);
     }
     let mut result = json!({ "revision": state.revision });
-    if !not_restored.is_empty() {
-        let relationships = not_restored.into_iter();
+    if !reverted.not_restored.is_empty() {
+        let relationships = reverted.not_restored.into_iter();
         result["not_restored"] = relationships
             .map(|(id, name)| json!({ "id": id, "name": name }))
             .collect();
@@ -424,8 +456,14 @@ fn undo_request(
 }
 
 /// Announces that a step left the history without a change, and adds who changed its objects since
-/// to the failure (`details.user_id`), when somebody is known.
-fn pass_over(state: &mut CoreState, mut failure: CoreFailure, touched: &[Id]) -> CoreFailure {
+/// to the failure (`details.user_id`), when somebody is known. Any batch keeps a step that put
+/// another document in the place of this one, so there it is whoever came last.
+fn pass_over(
+    state: &mut CoreState,
+    mut failure: CoreFailure,
+    touched: &[Id],
+    is_of_whole_document: bool,
+) -> CoreFailure {
     let history_status = state.history.status();
     state.emit("history", &history_status);
     let details = failure.details.get_or_insert_with(Map::new);
@@ -433,51 +471,13 @@ fn pass_over(state: &mut CoreState, mut failure: CoreFailure, touched: &[Id]) ->
         .get("id")
         .and_then(Value::as_str)
         .map(str::to_string);
-    if let Some(user_id) = state.history.other_of(kept_id.iter().chain(touched)) {
+    let user_id = if is_of_whole_document {
+        state.history.last_other()
+    } else {
+        state.history.other_of(kept_id.iter().chain(touched))
+    };
+    if let Some(user_id) = user_id {
         details.insert("user_id".to_string(), json!(user_id));
     }
     failure
-}
-
-fn redo_request(
-    _payload: &Map<String, Value>,
-    state: &mut CoreState,
-    environment: &mut dyn CoreEnvironment,
-) -> Result<Value, CoreFailure> {
-    state.require_editable_document("redo")?;
-    state.prepare_text_for_change();
-    if let Some(mut entry) = state.history.take_next_code_redo() {
-        let touched = entry.touched.clone();
-        let schema_changed = entry.schema_changed;
-        let source = ChangeSource::History(entry.texts.clone(), StepDirection::Redo);
-        let document = state.require_editable_document_mut("redo")?;
-        entry.code_change = entry.code_change.map(|change| change.apply(document));
-        state.history.redone_code_change(entry);
-        state.commit_code_turn(&touched, schema_changed, source, environment);
-        return Ok(json!({ "revision": state.revision }));
-    }
-    let Some(entry) = state.history.next_redo() else {
-        return Err(CoreFailure::new(
-            ErrorCode::InvalidRequest,
-            "Nothing to redo",
-        ));
-    };
-    let operations = entry.operations.clone();
-    let created_ids = entry.created_ids.clone();
-    let touched = entry.touched.clone();
-    let schema_changed = entry.schema_changed;
-    let source = ChangeSource::History(entry.texts.clone(), StepDirection::Redo);
-    let document = state.require_editable_document_mut("redo")?;
-    let (batch, _) = apart_from_text(document, |document| {
-        run_operations(
-            document,
-            &operations,
-            &mut || environment.new_id(),
-            &created_ids,
-        )
-    });
-    let batch = batch?;
-    state.history.redone(batch.undo_steps);
-    state.commit_change(&touched, schema_changed, source, environment);
-    Ok(json!({ "revision": state.revision }))
 }

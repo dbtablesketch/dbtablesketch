@@ -2,7 +2,7 @@
 //! editing: Undo; RT-05). A field goes back only while it still has the value the change gave it.
 //! Undo and the operation `changes.revert` both go through [`Revert`].
 //!
-//! While nobody else edits, an undo does not come here (`apply.rs`). An object that still is as the
+//! While nobody else edits, an undo compares nothing ([`turn_back`]). An object that still is as the
 //! change left it goes back whole; only one that is not is compared field by field, as JSON.
 //!
 //! Whether an object can go or come back shows only once everything else went back: an added group
@@ -527,10 +527,10 @@ impl Revert {
     ) -> Option<DiagramChange> {
         let id = &document.id;
         let Some(after) = change.after.current(document) else {
-            // Another document takes the place of this one, with other ids.
-            self.taken_ids = None;
-            self.is_anything_taken_back = true;
-            return Some(change);
+            // Nothing is kept to compare the document with, and somebody changed it since, or the
+            // change would not be here.
+            self.keep(id, "document");
+            return None;
         };
         let is_same = after == change.after;
         let is_settings = matches!(after, DiagramValue::Settings(_));
@@ -709,15 +709,25 @@ pub fn revert_with(
     }
 }
 
-/// Takes the changes of a step back, given oldest first. Fails with `conflict` when nothing went
+/// Takes changes back that nobody else's came after, given oldest first, and gives what that did,
+/// which makes them again when it is taken back in turn.
+pub fn turn_back(document: &mut Diagram, changes: Vec<Change>) -> Vec<Change> {
+    let mut recorder = ChangeRecorder::new();
+    for change in changes.into_iter().rev() {
+        recorder.take_back(document, change);
+    }
+    recorder.into_changes()
+}
+
+/// Takes the changes of a step back, given oldest first, and gives what that did too. Fails with `conflict` when nothing went
 /// back, or with [`RevertMode::Whole`] when something stays, which leaves the document as it was.
 pub fn revert_changes(
     document: &mut Diagram,
     changes: &[Change],
     mode: RevertMode,
-) -> Result<Reverted, CoreFailure> {
+) -> Result<(Reverted, Vec<Change>), CoreFailure> {
     let mut recorder = ChangeRecorder::new();
-    revert_with(
+    let reverted = revert_with(
         document,
         &mut recorder,
         mode,
@@ -725,5 +735,6 @@ pub fn revert_changes(
             let mut newest_first = changes.iter().rev();
             newest_first.try_for_each(|change| revert.take_back(document, recorder, change.clone()))
         },
-    )
+    )?;
+    Ok((reverted, recorder.into_changes()))
 }

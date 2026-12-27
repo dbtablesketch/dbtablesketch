@@ -1,17 +1,19 @@
 //! What a good text changes in the document: the schema, the places of what came and went, and
-//! the diagram's name and description. Applying one gives the change that takes it back, so an
-//! undo step is one of these, turned around each time it is undone or redone.
+//! the diagram's name and description. It is made through the change recorder, as an operation is,
+//! so an undo step of code mode holds changes as every other step does.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::SchemaChange;
+use crate::document_lookup::ObjectKind;
+use crate::editing::{ChangeRecorder, DiagramValue, ListOwner, Place};
 use crate::model::{
     Check, Column, ColumnType, Diagram, GroupLayout, Id, Index, Layout, NoteLayout, Relationship,
     RelationshipLayout, SchemaSection, Table, TableLayout,
 };
 
 /// New places by object id; `None` takes the place away.
-type Places<Place> = Vec<(Id, Option<Place>)>;
+type Places<Layout> = Vec<(Id, Option<Layout>)>;
 
 /// A change of places on the canvas.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -26,21 +28,22 @@ pub struct LayoutChange {
     pub relationships: Places<RelationshipLayout>,
 }
 
-fn change_places<Place>(changes: Places<Place>, places: &mut BTreeMap<Id, Place>) -> Places<Place> {
-    changes
-        .into_iter()
-        .map(|(id, place)| {
-            let before = match place {
-                Some(place) => places.insert(id.clone(), place),
-                None => places.remove(&id),
-            };
-            (id, before)
-        })
-        .collect()
+fn record_places<Layout: Into<Place>>(
+    document: &mut Diagram,
+    recorder: &mut ChangeRecorder,
+    kind: ObjectKind,
+    changes: Places<Layout>,
+) {
+    for (id, place) in changes {
+        match place {
+            Some(place) => recorder.set_place(document, id, place),
+            None => recorder.remove_place(document, kind, &id),
+        }
+    }
 }
 
 /// Takes away the places that the `removed` objects have in `places`.
-fn without_removed<Place>(removed: &[Id], places: &BTreeMap<Id, Place>) -> Places<Place> {
+fn without_removed<Layout>(removed: &[Id], places: &BTreeMap<Id, Layout>) -> Places<Layout> {
     let with_place = removed.iter().filter(|id| places.contains_key(*id));
     with_place.map(|id| (id.clone(), None)).collect()
 }
@@ -67,14 +70,17 @@ impl LayoutChange {
         }
     }
 
-    /// Changes `layout` and gives the change that takes it back.
-    pub fn apply(self, layout: &mut Layout) -> Self {
-        Self {
-            tables: change_places(self.tables, &mut layout.tables),
-            groups: change_places(self.groups, &mut layout.groups),
-            notes: change_places(self.notes, &mut layout.notes),
-            relationships: change_places(self.relationships, &mut layout.relationships),
-        }
+    /// Changes the places in `document`.
+    pub fn record(self, document: &mut Diagram, recorder: &mut ChangeRecorder) {
+        record_places(document, recorder, ObjectKind::Table, self.tables);
+        record_places(document, recorder, ObjectKind::Group, self.groups);
+        record_places(document, recorder, ObjectKind::Note, self.notes);
+        record_places(
+            document,
+            recorder,
+            ObjectKind::Relationship,
+            self.relationships,
+        );
     }
 }
 
@@ -93,14 +99,11 @@ fn turned_line(mut line: RelationshipLayout) -> RelationshipLayout {
     line
 }
 
-/// A change of the document. In an undo step of code mode it is ready for its next turn: undo
-/// while the step is on the undo stack, redo while it is on the other.
+/// A change of the document, but for the places on the canvas.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DocumentChange {
     /// The database objects.
     pub schema: SchemaChange,
-    /// Their places.
-    pub layout: LayoutChange,
     /// The diagram's new name.
     pub name: Option<String>,
     /// The diagram's new description.
@@ -108,15 +111,16 @@ pub struct DocumentChange {
 }
 
 impl DocumentChange {
-    /// Changes `document` and gives the change that takes it back.
-    pub fn apply(self, document: &mut Diagram) -> Self {
-        let replace =
-            |new: Option<String>, text: &mut String| new.map(|new| std::mem::replace(text, new));
-        Self {
-            schema: self.schema.apply(&mut document.schema),
-            layout: self.layout.apply(&mut document.layout),
-            name: replace(self.name, &mut document.name),
-            description: replace(self.description, &mut document.description),
+    /// Changes `document`.
+    pub fn record(self, document: &mut Diagram, recorder: &mut ChangeRecorder) {
+        let (lists, removed) = self.schema.into_lists();
+        for list in lists {
+            recorder.change_list(document, ListOwner::Diagram, list, &removed);
+        }
+        let name = self.name.map(DiagramValue::Name);
+        let description = self.description.map(DiagramValue::Description);
+        for value in [name, description].into_iter().flatten() {
+            recorder.replace_value(document, value);
         }
     }
 }

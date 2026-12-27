@@ -14,8 +14,10 @@ use crate::core::tests::FixedEnvironment;
 use crate::document_lookup::ids_in_table;
 use crate::file_format::{read_document, write_document};
 use crate::model::{Column, Diagram, Table};
-use crate::protocol::ErrorCode;
-use crate::session::OpenDocument;
+#[cfg(feature = "import")]
+use crate::protocol::Bytes;
+use crate::protocol::{CoreFailure, ErrorCode};
+use crate::session::{HistoryStatus, OpenDocument};
 
 /// A core with the diagram open, whose owner works in it while Omar does too.
 pub(super) struct SharedDiagram {
@@ -56,15 +58,49 @@ impl SharedDiagram {
 
     /// A batch of Omar's.
     pub(super) fn omar_applies(&mut self, operations: Value) -> Vec<Value> {
+        self.other_applies("omar", operations)
+            .expect("Omar's batch runs")
+    }
+
+    /// A batch of somebody else's, which can be refused.
+    pub(super) fn other_applies(
+        &mut self,
+        user_id: &str,
+        operations: Value,
+    ) -> Result<Vec<Value>, CoreFailure> {
         let operations = operations.as_array().expect("a list of operations");
         self.core
-            .apply_batch_of("omar", operations, &[], &mut self.environment)
-            .expect("Omar's batch runs")
+            .apply_batch_of(user_id, operations, &[], &mut self.environment)
+    }
+
+    /// Imports the text as one step of one's own.
+    #[cfg(feature = "import")]
+    pub(super) fn import(&mut self, sql: &str) {
+        let bytes = Bytes(sql.as_bytes().to_vec()).into_json();
+        let mut messages = self.send("import.parse", json!({ "bytes": bytes, "format": "sql" }));
+        while self.core.has_pending_work() {
+            messages.extend(self.core.run_pending_work(&mut self.environment));
+        }
+        let parsed = messages.iter().find(|message| message["ok"] == true);
+        let import_id = &parsed.expect("a parsed import")["result"]["import_id"];
+        let payload = json!({ "import_id": import_id, "on_conflict": "keep_both" });
+        let messages = self.send("import.apply", payload);
+        let answer = messages.last().expect("an answer");
+        assert_eq!(answer["ok"], true, "{answer}");
     }
 
     /// Undoes a step, which leaves a sound document, and gives the result.
     pub(super) fn undo(&mut self) -> Value {
-        let messages = self.send("undo", json!({}));
+        self.turn("undo")
+    }
+
+    /// Makes an undone step again, which leaves a sound document, and gives the result.
+    pub(super) fn redo(&mut self) -> Value {
+        self.turn("redo")
+    }
+
+    fn turn(&mut self, request_type: &str) -> Value {
+        let messages = self.send(request_type, json!({}));
         let answer = messages.last().expect("an answer");
         assert_eq!(answer["ok"], true, "{answer}");
         require_sound(&self.diagram());
@@ -73,9 +109,18 @@ impl SharedDiagram {
 
     /// An undo that finds nothing left of its step; gives the failure.
     pub(super) fn undo_nothing(&mut self) -> Value {
+        self.turn_nothing("undo")
+    }
+
+    /// [`Self::undo_nothing`] for a redo.
+    pub(super) fn redo_nothing(&mut self) -> Value {
+        self.turn_nothing("redo")
+    }
+
+    fn turn_nothing(&mut self, request_type: &str) -> Value {
         let before = self.diagram();
         let revision = self.core.state_for_tests().revision;
-        let messages = self.send("undo", json!({}));
+        let messages = self.send(request_type, json!({}));
         assert_eq!(self.diagram(), before, "nothing changes");
         assert_eq!(self.core.state_for_tests().revision, revision);
         let events: Vec<&Value> = messages.iter().map(|message| &message["event"]).collect();
@@ -87,6 +132,20 @@ impl SharedDiagram {
         let open = self.core.state_for_tests().open.as_ref();
         let mut document = open.expect("a diagram").diagram.clone();
         document.meta = diagram().meta;
+        document
+    }
+
+    /// What undo and redo would do now.
+    pub(super) fn status(&mut self) -> HistoryStatus {
+        self.core.state_for_tests().history.status()
+    }
+
+    /// The diagram but for the time of its last change.
+    #[cfg(feature = "dbml-import")]
+    pub(super) fn undated_diagram(&mut self) -> Diagram {
+        let open = self.core.state_for_tests().open.as_ref();
+        let mut document = open.expect("a diagram").diagram.clone();
+        document.meta.updated_at = String::new();
         document
     }
 

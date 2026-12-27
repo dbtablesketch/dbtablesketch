@@ -259,7 +259,7 @@ impl Table {
 
 /// A list of objects of one kind. `core.wasm` holds these methods once for each kind, so they are
 /// few and short, and everything else works on any list.
-pub(super) trait ObjectList {
+pub(crate) trait ObjectList {
     /// How many objects there are.
     fn count(&self) -> usize;
 
@@ -597,8 +597,9 @@ pub enum DiagramValue {
     Dialect(Dialect),
     /// The editor's settings.
     Settings(Box<Settings>),
-    /// Everything, when another document takes its place.
-    Whole(Box<Diagram>),
+    /// Everything, when another document takes its place. The value after such a change is not kept
+    /// (none): it would be a second copy of the document, only to compare with.
+    Whole(Option<Box<Diagram>>),
 }
 
 impl DiagramValue {
@@ -638,7 +639,9 @@ impl DiagramValue {
                 Self::Settings(settings)
             }
             Self::Whole(mut diagram) => {
-                std::mem::swap(document, &mut diagram);
+                if let Some(diagram) = &mut diagram {
+                    std::mem::swap(document, diagram);
+                }
                 Self::Whole(diagram)
             }
         }
@@ -670,6 +673,17 @@ pub enum Change {
 }
 
 impl Change {
+    /// Whether another document took the place of this one.
+    pub(super) fn is_of_whole_document(&self) -> bool {
+        matches!(self, Self::Diagram(change) if matches!(change.before, DiagramValue::Whole(_)))
+    }
+
+    /// Whether the step with this change goes back whole or not at all (RT-05.5).
+    pub(super) fn needs_whole_step(&self) -> bool {
+        let is_dialect = matches!(self, Self::Diagram(change) if matches!(change.before, DiagramValue::Dialect(_)));
+        is_dialect || self.is_of_whole_document()
+    }
+
     /// The change that makes this one again after it was taken back, and the other way round.
     pub fn reversed(mut self) -> Self {
         use std::mem::swap;

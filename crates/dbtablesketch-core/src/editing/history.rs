@@ -1,14 +1,13 @@
 //! The undo and redo stacks (`09-core-interface.md`, History; `history.ts` in the TypeScript
-//! core). One entry per `apply` batch, or per run of batches with the same `merge_key`. Undo takes
-//! the recorded changes back; redo replays the operations, which records them again for the next
-//! undo.
+//! core). One entry per `apply` batch, or per run of batches with the same `merge_key`. An entry
+//! holds changes as data. Undo takes them back and keeps what it did in their place, which is what
+//! redo takes back, and so on: both are the same turn.
 
 use std::collections::{HashMap, HashSet};
 
-use serde_json::Value;
-
 use super::changes::Change;
-use crate::code_mode::{DocumentChange, StepText, TextStep};
+use super::revert::RevertMode;
+use crate::code_mode::{StepDirection, StepText, TextStep};
 use crate::model::Id;
 use crate::session::HistoryStatus;
 
@@ -19,20 +18,21 @@ pub struct HistoryEntry {
     pub label: String,
     /// Consecutive batches with the same key merge into one entry.
     pub merge_key: Option<String>,
-    /// The operations, as they were sent, for redo.
-    pub operations: Vec<Value>,
-    /// What the entry changed, oldest first.
-    pub undo_steps: Vec<Change>,
-    /// Ids the core made while applying the entry (pasted copies), handed back on redo.
-    pub created_ids: Vec<Id>,
+    /// What the next turn takes back, oldest first: the step itself while it can be undone, what
+    /// the undo did while it can be made again.
+    pub changes: Vec<Change>,
+    /// Whether the entry goes back in part when somebody else changed something of it.
+    pub mode: RevertMode,
     /// The ids the entry changed, for the `changed` event of its undo and redo.
     pub touched: Vec<Id>,
     /// Whether the entry changed the schema, not only the layout.
     pub schema_changed: bool,
-    /// The next turn of an edit of the DBML text, which has no operations and no undo steps.
-    pub code_change: Option<DocumentChange>,
+    /// Whether the entry is an edit of the DBML text, whose issues do not keep its answer waiting.
+    pub is_code_step: bool,
     /// What the entry changed in the DBML text, oldest first.
     pub texts: Vec<StepText>,
+    /// How many batches of others the document had when `changes` were made. The history sets it.
+    pub other_batch_count: usize,
 }
 
 /// The most undo steps kept; the oldest goes first.
@@ -45,6 +45,10 @@ pub struct History {
     redo_entries: Vec<HistoryEntry>,
     /// Who else changed an object last, by its id.
     others: HashMap<Id, Id>,
+    /// Who made the last batch that is no entry of these stacks.
+    last_other: Option<Id>,
+    /// How many of those there were.
+    other_batch_count: usize,
 }
 
 impl History {
@@ -54,15 +58,18 @@ impl History {
     }
 
     /// Adds an applied batch; it merges into the last entry when both carry the same merge key.
-    pub fn record(&mut self, entry: HistoryEntry) {
+    pub fn record(&mut self, mut entry: HistoryEntry) {
         self.redo_entries.clear();
+        entry.other_batch_count = self.other_batch_count;
         if let Some(last) = self.undo_entries.last_mut()
             && entry.merge_key.is_some()
             && last.merge_key == entry.merge_key
         {
-            last.operations.extend(entry.operations);
-            last.undo_steps.extend(entry.undo_steps);
-            last.created_ids.extend(entry.created_ids);
+            // The count stays: a batch of somebody else can stand between the two.
+            last.changes.extend(entry.changes);
+            if entry.mode == RevertMode::Whole {
+                last.mode = entry.mode;
+            }
             last.texts.extend(entry.texts);
             let mut seen: HashSet<Id> = last.touched.iter().cloned().collect();
             for id in entry.touched {
@@ -84,11 +91,19 @@ impl History {
         let touched = touched.iter().cloned();
         self.others
             .extend(touched.map(|id| (id, user_id.to_string())));
+        self.last_other = Some(user_id.to_string());
+        self.other_batch_count += 1;
     }
 
-    /// Whether somebody else changed the document since the history began.
-    pub(crate) fn has_others(&self) -> bool {
-        !self.others.is_empty()
+    /// Whether somebody else changed the document since the changes of `entry` were made. If not,
+    /// it still is as they left it: the steps after them went back before.
+    pub(crate) fn has_others_since(&self, entry: &HistoryEntry) -> bool {
+        self.other_batch_count > entry.other_batch_count
+    }
+
+    /// Who else changed the document last.
+    pub(crate) fn last_other(&self) -> Option<&Id> {
+        self.last_other.as_ref()
     }
 
     /// Who else changed one of the objects last, the first that somebody did.
@@ -96,43 +111,29 @@ impl History {
         ids.into_iter().find_map(|id| self.others.get(id))
     }
 
-    /// Takes the entry to undo off the undo stack; the caller runs its undo steps, then hands it
-    /// to `undone`.
-    pub fn take_next_undo(&mut self) -> Option<HistoryEntry> {
-        self.undo_entries.pop()
-    }
-
-    /// The undone entry goes on the redo stack. Its undo steps are spent: redo records new ones.
-    pub fn undone(&mut self, mut entry: HistoryEntry) {
-        entry.undo_steps = Vec::new();
-        self.redo_entries.push(entry);
-    }
-
-    /// The entry redo would apply again.
-    pub fn next_redo(&self) -> Option<&HistoryEntry> {
-        self.redo_entries.last()
-    }
-
-    /// Takes the entry to redo off the redo stack when it is a step of code mode; the caller makes
-    /// it again, then hands it to `redone_code_change`.
-    pub fn take_next_code_redo(&mut self) -> Option<HistoryEntry> {
-        self.redo_entries
-            .pop_if(|entry| entry.code_change.is_some())
-    }
-
-    /// The step of code mode that was made again.
-    pub fn redone_code_change(&mut self, entry: HistoryEntry) {
-        self.undo_entries.push(entry);
-    }
-
-    /// The redo replayed the operations; its fresh undo steps replace the old ones.
-    pub fn redone(&mut self, undo_steps: Vec<Change>) {
-        if let Some(mut entry) = self.redo_entries.pop() {
-            // A redone entry never merges with the next batch: the user stepped through history.
-            entry.undo_steps = undo_steps;
-            entry.merge_key = None;
-            self.undo_entries.push(entry);
+    fn entries_to(&mut self, direction: StepDirection) -> &mut Vec<HistoryEntry> {
+        match direction {
+            StepDirection::Undo => &mut self.undo_entries,
+            StepDirection::Redo => &mut self.redo_entries,
         }
+    }
+
+    /// Takes the entry to undo or to redo off its stack; the caller takes its changes back, puts
+    /// what that did in their place and hands it to `turned`.
+    pub(crate) fn take_next(&mut self, direction: StepDirection) -> Option<HistoryEntry> {
+        self.entries_to(direction).pop()
+    }
+
+    /// Puts the entry that went in `direction` on the other stack.
+    pub(crate) fn turned(&mut self, mut entry: HistoryEntry, direction: StepDirection) {
+        // It never merges with the next batch: the user stepped through history.
+        entry.merge_key = None;
+        entry.other_batch_count = self.other_batch_count;
+        let opposite = match direction {
+            StepDirection::Undo => StepDirection::Redo,
+            StepDirection::Redo => StepDirection::Undo,
+        };
+        self.entries_to(opposite).push(entry);
     }
 
     /// The last applied batch changes the DBML text too; its edit comes later under `number`.
@@ -156,6 +157,8 @@ impl History {
         self.undo_entries.clear();
         self.redo_entries.clear();
         self.others.clear();
+        self.last_other = None;
+        self.other_batch_count = 0;
     }
 
     /// What undo and redo would do now, for the `history` event.
@@ -174,19 +177,27 @@ impl History {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editing::changes::{DiagramChange, DiagramValue};
 
     fn entry(label: &str, merge_key: Option<&str>, touched: &[&str]) -> HistoryEntry {
         HistoryEntry {
             label: label.to_string(),
             merge_key: merge_key.map(str::to_string),
-            operations: vec![Value::Null],
-            undo_steps: Vec::new(),
-            created_ids: Vec::new(),
+            changes: vec![name_change()],
+            mode: RevertMode::Fields,
             touched: touched.iter().map(|id| id.to_string()).collect(),
             schema_changed: false,
-            code_change: None,
+            is_code_step: false,
             texts: Vec::new(),
+            other_batch_count: 0,
         }
+    }
+
+    fn name_change() -> Change {
+        Change::Diagram(DiagramChange {
+            before: DiagramValue::Name("Shop".to_string()),
+            after: DiagramValue::Name("Blog".to_string()),
+        })
     }
 
     #[test]
@@ -194,11 +205,11 @@ mod tests {
         let mut history = History::new();
         history.record(entry("Nudge", Some("nudge"), &["t-1"]));
         history.record(entry("Nudge again", Some("nudge"), &["t-1", "t-2"]));
-        let merged = history.take_next_undo().expect("one entry");
+        let merged = history.take_next(StepDirection::Undo).expect("one entry");
         assert_eq!(merged.label, "Nudge");
-        assert_eq!(merged.operations.len(), 2);
+        assert_eq!(merged.changes.len(), 2);
         assert_eq!(merged.touched, ["t-1", "t-2"]);
-        assert!(history.take_next_undo().is_none());
+        assert!(history.take_next(StepDirection::Undo).is_none());
     }
 
     #[test]
@@ -207,7 +218,7 @@ mod tests {
         history.record(entry("First", None, &[]));
         history.record(entry("Second", None, &[]));
         assert_eq!(history.status().undo_label.as_deref(), Some("Second"));
-        history.take_next_undo();
+        history.take_next(StepDirection::Undo);
         assert_eq!(history.status().undo_label.as_deref(), Some("First"));
     }
 
@@ -215,12 +226,33 @@ mod tests {
     fn a_redone_entry_does_not_merge_with_the_next_batch() {
         let mut history = History::new();
         history.record(entry("Nudge", Some("nudge"), &[]));
-        let undone = history.take_next_undo().expect("an entry");
-        history.undone(undone);
-        history.redone(Vec::new());
+        for direction in [StepDirection::Undo, StepDirection::Redo] {
+            let entry = history.take_next(direction).expect("an entry");
+            history.turned(entry, direction);
+        }
         history.record(entry("Nudge", Some("nudge"), &[]));
-        history.take_next_undo();
+        history.take_next(StepDirection::Undo);
         assert!(history.status().can_undo, "the redone entry stayed apart");
+    }
+
+    #[test]
+    fn an_entry_knows_whether_somebody_else_came_after_it() {
+        let mut history = History::new();
+        history.note_other("omar", &["t-1".to_string()]);
+        history.record(entry("Nudge", Some("nudge"), &["t-1"]));
+        let first = history.take_next(StepDirection::Undo).expect("an entry");
+        assert!(!history.has_others_since(&first), "Omar came before it");
+        history.turned(first, StepDirection::Undo);
+        history.note_other("sara", &[]);
+        let undone = history.take_next(StepDirection::Redo).expect("an entry");
+        assert!(history.has_others_since(&undone));
+        assert_eq!(history.last_other().map(String::as_str), Some("sara"));
+
+        history.record(entry("Move", Some("move"), &[]));
+        history.note_other("omar", &[]);
+        history.record(entry("Move", Some("move"), &[]));
+        let merged = history.take_next(StepDirection::Undo).expect("an entry");
+        assert!(history.has_others_since(&merged), "he came in between");
     }
 
     #[test]
@@ -231,7 +263,7 @@ mod tests {
         }
         let mut count = 0;
         let mut oldest = String::new();
-        while let Some(entry) = history.take_next_undo() {
+        while let Some(entry) = history.take_next(StepDirection::Undo) {
             count += 1;
             oldest = entry.label;
         }

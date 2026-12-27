@@ -8,7 +8,7 @@
 use std::time::Instant;
 
 use dbtablesketch_core::defaults::{NewDiagram, new_diagram};
-use dbtablesketch_core::editing::{RevertMode, revert_changes, run_operations, undo_all};
+use dbtablesketch_core::editing::{RevertMode, revert_changes, run_operations, turn_back};
 use dbtablesketch_core::file_format::write_document;
 use dbtablesketch_core::model::{Diagram, Dialect, SchemaSection, TableLayout};
 use dbtablesketch_core::protocol::Bytes;
@@ -123,13 +123,13 @@ fn measure_recorder(diagram: &Diagram, operations: &[Value]) {
         // compares with what somebody else did once they do.
         if run % 2 == 0 {
             timed(&mut roll_backs, || {
-                undo_all(batch.undo_steps, &mut document)
+                turn_back(&mut document, batch.undo_steps)
             });
         } else {
             let undone = timed(&mut undos, || {
                 revert_changes(&mut document, &batch.undo_steps, RevertMode::Fields)
             });
-            assert!(undone.is_ok_and(|reverted| reverted.is_complete));
+            assert!(undone.is_ok_and(|(reverted, _)| reverted.is_complete));
         }
         assert!(document == *diagram, "undo brings back every table");
     }
