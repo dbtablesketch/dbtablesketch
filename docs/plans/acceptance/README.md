@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 280 features, 905 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 280 features, 926 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3; later phases get theirs before they start.
 
@@ -324,8 +324,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [TM-03](05-sharing-teams.md#tm-03-access-levels-on-a-diagram) | Access levels on a diagram | Phase 3 | 8 | In progress |
 | [TM-04](05-sharing-teams.md#tm-04-grants-to-members-and-user-groups) | Grants to members and user groups | Phase 3 | 7 | In progress |
 | [TM-05](05-sharing-teams.md#tm-05-user-groups) | User groups | Phase 3 | 6 | In progress |
-| [TM-06](05-sharing-teams.md#tm-06-guests) | Guests | Phase 3 | 6 | Not started |
-| [TM-07](05-sharing-teams.md#tm-07-who-manages-access) | Who manages access | Phase 3 | 4 | Not started |
+| [TM-06](05-sharing-teams.md#tm-06-guests) | Guests | Phase 3 | 6 | In progress |
+| [TM-07](05-sharing-teams.md#tm-07-who-manages-access) | Who manages access | Phase 3 | 4 | In progress |
 | [TM-08](05-sharing-teams.md#tm-08-single-sign-on) | Single sign-on | Phase 3 | 9 | Not started |
 | [TM-09](05-sharing-teams.md#tm-09-invitations-by-email) | Invitations by email | Phase 3 | 5 | Not started |
 | [TM-10](05-sharing-teams.md#tm-10-teams-from-the-identity-provider) | Teams from the identity provider | Phase 3 | 6 | Not started |
