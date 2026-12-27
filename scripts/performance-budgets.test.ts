@@ -39,6 +39,7 @@ describe("performance budgets file", () => {
       "export",
       "docs",
       "pdf",
+      "diagramPdf",
       "bundle",
       "wasm",
       "docker",
@@ -61,7 +62,7 @@ describe("performance budgets file", () => {
       join(performanceTestsFolder, "dbml-sync-speed.spec.ts"),
       join(performanceTestsFolder, "undo-speed.spec.ts"),
       join(performanceTestsFolder, "docs-speed.spec.ts"),
-      join(performanceTestsFolder, "pdf-speed.spec.ts"),
+      join(performanceTestsFolder, "pdf-speed-pages.ts"),
       join(repositoryRoot, "scripts", "bundle-size.ts"),
       join(repositoryRoot, "scripts", "ci", "docker-image-size.ts"),
     ];

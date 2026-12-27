@@ -87,6 +87,12 @@
     "longestTaskMilliseconds": 50,
     "attempts": 2
   },
+  "diagramPdf": {
+    "tableCount": 500,
+    "milliseconds": 1000,
+    "longestTaskMilliseconds": 50,
+    "attempts": 2
+  },
   "bundle": {
     "firstLoadGzipBytes": 190000,
     "codeEditorGzipBytes": 150000,

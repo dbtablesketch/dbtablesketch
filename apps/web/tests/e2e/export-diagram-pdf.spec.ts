@@ -7,8 +7,10 @@ import type { ReadPdf } from "../../src/lib/features/docs/pdf/read-pdf.ts";
 
 import { clickHeader, openSample, sides } from "./canvas-behavior-pages";
 import { generateDiagram } from "./canvas-diagrams";
+import { keepPicture } from "./diagram-pdf-pictures";
 import { onlineShopDiagram } from "./docs-pages";
 import { readPdfBytes } from "./docs-pdf-pages";
+import { checkFirstDiagramPdf } from "./export-diagram-pdf-pages";
 import {
   downloadBytes,
   exportDialog,
@@ -173,3 +175,26 @@ test("EX-15.4 a diagram larger than 200 inches is made smaller, not refused", as
   expect(showsName(pdf, firstTable!.name)).toBe(true);
   expect(showsName(pdf, secondTable!.name)).toBe(true);
 });
+
+test("EX-15.5 the PDF's writer and fonts load with the first PDF, from the app's own host", async ({
+  page,
+}) => {
+  await checkFirstDiagramPdf(page, () => openSample(page, "real"));
+});
+
+// Pictures to look at, which CI keeps for a day (ci.yml, e2e); they are compared with nothing.
+for (const [screen, viewport] of [
+  ["laptop", { width: 1440, height: 900 }],
+  ["phone", { width: 390, height: 844 }],
+] as const) {
+  test(`a picture of the export dialog with PDF chosen, on a ${screen}`, async ({ page }) => {
+    await openSample(page, "real");
+    await page.setViewportSize(viewport);
+    const dialog = await openExportWithFormat(page, "PDF");
+    await dialog.getByText("A4", { exact: true }).click();
+    const pageSizeText = dialog.locator("[data-export-page-size]");
+    await pageSizeText.scrollIntoViewIfNeeded();
+    await expect(pageSizeText).toBeInViewport();
+    keepPicture(`export-dialog-pdf-${screen}`, await page.screenshot());
+  });
+}

@@ -175,6 +175,7 @@ describe("ci.yml", () => {
       binaryRelease: false,
     });
     expect(areasFor(["apps/web/src/lib/features/docs/docs-page.svelte"]).canvas).toBe(true);
+    expect(areasFor(["apps/web/src/lib/features/diagram-pdf/draw-page.ts"]).canvas).toBe(true);
     expect(areasFor([".github/dependabot.yml"])).toEqual({
       rust: false,
       js: true,

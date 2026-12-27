@@ -86,45 +86,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 2. PDF is under Image in the export dialog and in File > Export,
-  with Style and Page size; the dialog says the page in millimeters and, when
-  the diagram is made smaller, its percent. The editor writes it for the whole
-  diagram, a selection and a group; the preview lists it and says it comes with
-  the editor, as for the other images.
-- Local: `bun run check` passes and the app builds. Nobody has opened the
-  dialog or a PDF from it in a browser yet.
-- Not run yet, since tests run only in CI: `page-size.test.ts`,
-  `diagram-pdf-file.test.ts`, `missing-characters.test.ts` and
-  `export-diagram-pdf.spec.ts` (new); `write-diagram-pdf.test.ts`,
-  `editor-export-source.test.ts`, `preview-export-source.test.ts`,
-  `data-dictionary-file.test.ts`, `export-dialog-formats.spec.ts`,
-  `export-design-preview.spec.ts`, `export-every-format.spec.ts`, `docs-pdf.spec.ts`
-  and the website's `product-facts.test.ts` and `landing-page.spec.ts` (changed,
-  or their code did).
-- CI: part 2 found two failures of part 1 and fixed both. CodeQL
-  (`js/bad-tag-filter` in `read-drawing.ts`) passes on `176d4374`, which reads
-  tags without a pattern that looks like an HTML filter. `js` failed there on one
-  test of `write-diagram-pdf.test.ts`, whose search for a broken number took the
-  hexadecimal codes of the texts for an exponent; the page it printed has none,
-  and the test now leaves the codes out. The e2e, performance and docker jobs had
-  not finished on that commit. Part 3 first reads the check runs of part 2's last
-  commit, `js` above all.
-- Checked by the adviser on Checked by the adviser: the dialog, the worker, the shared caller and the size budget read; no fault found. Its tests had not finished in CI.
-- Left: part 3 (the comparison with the PNG, EX-15.5's requests and long tasks,
-  the pull request ready).
-- For part 3: the page's side is `diagram-pdf-file.ts`, loaded by
-  `load-diagram-pdf.ts`; it hands over 100 objects a task. `renderScope` gives
-  the whole scope in one message before that, the likeliest long task with 500
-  tables. The worker's file is `diagram-pdf-worker-<hash>.js`, for the test of
-  what is loaded when. A shadow is eight see-through shapes (`shadowLayers` in
-  `draw-page.ts`), the place to tune if the comparison is off. The paper around
-  the drawing on A4 and A3 stays white, also with dark colors.
-- For the adviser: EX-11.1 has PDF in its list and stays ticked, since its test
-  reads the new list; EX-15.4 has D9's sentence.
+- Part 3 is under way. Part 2's last commit (`70e04fc8`) passed every check, so
+  nothing had to be fixed first.
+- Written, and not run yet: `design-parity-diagram-pdf.spec.ts` (EX-15.2, with
+  its reader in `diagram-pdf-pictures.ts`), `diagram-pdf-speed.spec.ts` and the
+  host tests on both builds (EX-15.5), and pictures of the dialog.
+- Left: set the limits from what CI measures, look at the pictures, fix what
+  they show, the pull request's description and `gh pr ready 1129`.
 - Decisions: D1 to D11.
-- Files: `features/diagram-pdf/` (`page-size.ts`, `diagram-pdf-worker.ts`,
-  `diagram-pdf-file.ts`, `load-diagram-pdf.ts`), `features/docs/pdf/`
-  (`ask-pdf-worker.ts`, `fetch-font.ts` and `missing-characters.ts`, shared by
-  both PDFs), `export-formats.ts`, `editor-export-source.ts`, `export-dialog/`,
-  `i18n/drawing-messages.ts`, `product-facts.ts` of the website, `CHANGELOG.md`.
 - Open questions: none.
