@@ -50,6 +50,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The dashboard's design preview comes before the page, for the owner's look. The design preview of the canvas (`/d/online-shop`) stays as it is.
 - `live-code` (#1174) runs beside this task: leave `features/live/` and `crates/dbtablesketch-core/` alone, and touch `state.rs` as little as possible. Before a `cargo` command look whether another one runs (`pgrep -x cargo`) and wait for it; stop no process that is not yours.
 - No assertion message of a test prints an id from a variable named after a person (CodeQL refuses it).
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
