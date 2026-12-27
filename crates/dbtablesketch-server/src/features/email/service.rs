@@ -174,7 +174,12 @@ impl EmailSettingsService {
     fn settings_body(&self, stored: &StoredEmailSettings) -> EmailSettingsBody {
         let settings = self.settings_in_use(stored);
         let problem = self.problem_of(&settings);
-        EmailSettingsBody::new(settings, problem, self.given.field_names())
+        EmailSettingsBody::new(
+            settings,
+            problem,
+            self.has_public_url,
+            self.given.field_names(),
+        )
     }
 }
 

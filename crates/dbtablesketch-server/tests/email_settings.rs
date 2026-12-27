@@ -25,6 +25,7 @@ fn new_instance_email_settings() -> Value {
         "password_set": false,
         "sender_address": "",
         "sender_name": "",
+        "public_url_set": true,
         "set_by_environment": [],
     })
 }
@@ -41,6 +42,7 @@ fn working_answer() -> Value {
         "password_set": true,
         "sender_address": "diagrams@example.com",
         "sender_name": "Diagrams",
+        "public_url_set": true,
         "set_by_environment": [],
     })
 }
@@ -182,6 +184,8 @@ async fn sv_11_1_email_needs_the_public_url() {
         "turning email on",
     );
     assert!(server.stored_rows().await.is_empty());
+    // The page learns it before anybody turns email on.
+    assert_eq!(server.read().await["public_url_set"], false);
 
     server.public_url = public_url;
     server.save_accepted(working_email_settings()).await;

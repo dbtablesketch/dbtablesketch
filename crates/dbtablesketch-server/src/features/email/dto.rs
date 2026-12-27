@@ -38,6 +38,8 @@ pub struct EmailSettingsBody {
     pub sender_address: String,
     /// The name mails come from, empty for none.
     pub sender_name: String,
+    /// Whether `DBTABLESKETCH_PUBLIC_URL` is set, without which email cannot be turned on.
+    pub public_url_set: bool,
     /// The fields the environment sets, which `PUT` refuses (SV-11.3).
     pub set_by_environment: Vec<&'static str>,
 }
@@ -47,6 +49,7 @@ impl EmailSettingsBody {
     pub fn new(
         settings: EmailSettings,
         problem: Option<EmailProblem>,
+        public_url_set: bool,
         set_by_environment: Vec<&'static str>,
     ) -> Self {
         Self {
@@ -59,6 +62,7 @@ impl EmailSettingsBody {
             password_set: settings.password.is_some(),
             sender_address: settings.sender_address,
             sender_name: settings.sender_name,
+            public_url_set,
             set_by_environment,
         }
     }

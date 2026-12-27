@@ -1,7 +1,8 @@
 <script lang="ts">
   // The instance section (/settings/instance, SV-05.1): the admin's settings for everyone on this
   // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
-  // expiry of its snapshot links (PG-05.1), and the update check mode (SV-08.1), then the Updates
+  // expiry of its snapshot links (PG-05.1), and the update check mode (SV-08.1), then Email
+  // (SV-11, email-section.svelte) and the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
   // Save sends only the changed settings and shows the values the server saved, or its error
   // under the refused setting (decision D6). Anyone but the admin is sent to /settings/account
@@ -15,11 +16,14 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import EmailSection from "#lib/features/settings/email-section.svelte";
+  import { EmailSettingsState } from "#lib/features/settings/email-settings-state.svelte.ts";
   import SettingSwitch from "#lib/features/settings/setting-switch.svelte";
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
   import TableCapField from "#lib/features/settings/table-cap-field.svelte";
   import UpdatesSection from "#lib/features/settings/updates-section.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { EmailSettingsClient } from "#lib/server-api/email-settings-client.ts";
   import {
     InstanceSettingsClient,
     instanceSettingWireKeys,
@@ -36,6 +40,16 @@
   const session = useSettingsSession();
   const settingsClient = new InstanceSettingsClient(messages.accountPages);
   const updateCheckClient = new UpdateCheckClient(messages.accountPages);
+  const emailClient = new EmailSettingsClient(messages.accountPages);
+  const emailState = new EmailSettingsState(
+    {
+      readSettings: () => emailClient.readSettings(),
+      saveSettings: (changes) => emailClient.saveSettings(changes),
+      sendTestMail: () => emailClient.sendTestMail(),
+      onForbidden: () => void goto(resolve("/settings/account"), { replaceState: true }),
+    },
+    messages.accountPages.unexpectedAnswer,
+  );
 
   /** The three update check modes with their labels and hints, in the order the page shows them. */
   const updateCheckChoices: Array<{ mode: UpdateCheckMode; label: string; hint: string }> = [
@@ -122,6 +136,7 @@
       showSettings(await settingsClient.readSettings());
       loadState = "ready";
       void loadUpdateStatus();
+      void emailState.load();
     } catch (error) {
       if (await leaveWhenForbidden(error)) {
         return;
@@ -370,6 +385,10 @@
         </p>
       {/if}
     </section>
+
+    {#if loadState === "ready"}
+      <EmailSection {emailState} />
+    {/if}
 
     {#if loadState === "ready" && updateStatusState !== "loading"}
       <section

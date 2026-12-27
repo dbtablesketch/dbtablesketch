@@ -233,7 +233,7 @@ test("PG-02.1 the admin sets the cap on the settings page, and takes it off", as
   await signInPage(page, admin);
   await openInstanceSettings(page);
   const capField = page.getByRole("textbox", { name: "Tables per playground diagram" });
-  const saveButton = page.getByRole("button", { name: "Save" });
+  const saveButton = page.getByRole("button", { name: "Save", exact: true });
   const savedNotice = page.getByTestId("settings-saved");
   const capProblem = page.locator('[data-field-error="playground_table_cap"]');
   await expect(capField).toHaveValue("");
