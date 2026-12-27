@@ -66,6 +66,7 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(Method::PUT, "/visibility", RightsRow::Administer),
     rule(Method::POST, "/share-link", RightsRow::Administer),
     rule(Method::PUT, "/share-image", RightsRow::Change),
+    rule(Method::GET, "/access", RightsRow::Administer),
     rule(
         Method::PUT,
         "/access/users/{user_id}",

@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use dbtablesketch_server::assets::EmbeddedFolder;
 use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::grants::access_list::StoredAccess;
 use dbtablesketch_server::features::access::grants::repository::{GrantRepository, Grantee};
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::access::repository::AccessRepository;
@@ -564,6 +565,10 @@ pub struct NoGrantRepository;
 
 #[async_trait]
 impl GrantRepository for NoGrantRepository {
+    async fn read_access(&self, _diagram_id: &str) -> Result<Option<StoredAccess>, AppError> {
+        Ok(None)
+    }
+
     async fn set_grant(
         &self,
         _level_check: LevelCheck<'_>,

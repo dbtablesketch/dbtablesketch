@@ -4,27 +4,49 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 
+use super::access_list::AccessList;
 use super::repository::{GrantRepository, Grantee};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
+use crate::features::diagrams::service::diagram_not_found;
 use crate::state::AppState;
 
 /// Gives and takes grants for the signed-in user, with the port it needs.
 #[derive(Clone)]
 pub struct GrantService {
     grants: Arc<dyn GrantRepository>,
+    access: AccessService,
 }
 
 impl FromRef<AppState> for GrantService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             grants: state.grants.clone(),
+            access: AccessService::from_ref(state),
         }
     }
 }
 
 impl GrantService {
+    /// Who has access to the diagram, for whoever may change it (row A4).
+    pub async fn read_access_list(
+        &self,
+        user: &User,
+        diagram_id: &str,
+    ) -> Result<AccessList, AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Admin)
+            .await?;
+        let stored_access = self
+            .grants
+            .read_access(diagram_id)
+            .await?
+            .ok_or_else(diagram_not_found)?;
+        Ok(stored_access.into())
+    }
+
     /// Gives a person or a group this level on the diagram, in place of the one they had. The
     /// highest source decides, so a lower grant takes nothing away that another source gives.
     pub async fn set_grant(

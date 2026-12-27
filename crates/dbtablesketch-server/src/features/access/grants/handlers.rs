@@ -6,15 +6,29 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
-use super::dto::{GrantRequest, GroupGrantBody, UserGrantBody};
+use super::dto::{AccessListBody, GrantRequest, GroupGrantBody, UserGrantBody};
 use super::repository::Grantee;
 use super::service::GrantService;
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::auth::current_user::CurrentUser;
 
+/// `GET /api/diagrams/{diagram_id}/access` (TM-04.3): 200 with who has access, the level each
+/// person really has and where it comes from.
+pub async fn read_access_list(
+    State(grant_service): State<GrantService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+) -> Result<Json<AccessListBody>, AppError> {
+    let access_list = grant_service
+        .read_access_list(&current_user.user, &diagram_id)
+        .await?;
+    Ok(Json(access_list.into()))
+}
+
 /// `PUT /api/diagrams/{diagram_id}/access/users/{user_id}` (TM-04.1): 200 with the grant; 400
-/// `invalid_json`, 422 `invalid_level`, 422 `not_in_team`.
+/// `invalid_json`, 422 `invalid_level`, 422 `not_in_team`, 422 `guest_level` for edit or admin to a
+/// guest (TM-06.5).
 pub async fn set_user_grant(
     State(grant_service): State<GrantService>,
     current_user: CurrentUser,

@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 The read-only editor (2026-12-27; its tests have not run yet, see Handoff)
 - [x] Part 2 When access ends (2026-12-27; its tests have not run yet, see Handoff)
-- [ ] Part 3 The access list
+- [x] Part 3 The access list (2026-12-27; its tests have not run yet, see Handoff)
 - [ ] Part 4 Guest invitations
 - [ ] Part 5 What a guest can see
 - [ ] Part 6 Manage access
@@ -90,25 +90,45 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-27, adviser): a guest is a person with a direct grant on a diagram who is not in its team; there is no table or mark for guests. Reason: TM-06.6 has a guest become a member and back by nothing but their membership.
 - D4 (2026-12-27, adviser): comment opens the same read-only editor as view, with another badge. Reason: discussions are a later task (D27).
 - D5 (2026-12-27, part 2): a save answered 404 always says "You no longer have access to this diagram.", also when the diagram was deleted. Reason: the two answers are equal byte for byte. The texts for a card and for the editor's not found page name both.
+- D6 (2026-12-27, part 3): the people and groups that can be added are not in the answer of `GET /api/diagrams/{diagram_id}/access`. It names `team_id`, and the dialog reads `GET /api/teams/{team_id}/members` and `/groups`. Reason: whoever has admin on a team's diagram is in the team, so row B1 lets them read both, and the list stays small.
+- D7 (2026-12-27, part 3): the owner of a personal diagram and the team's owners and admins are `managers`, never `people`, also with a direct grant, which their entry then names as `granted_level`. Reason: one entry for each person, and no grant changes their level.
+- D8 (2026-12-27, part 3): when two sources give the same level, the person's own grant is named, then Everyone, then the other groups by name. Reason: "from Everyone" is there to explain a level that the person's own entry does not give.
 
 ## Handoff
 
-- Done: parts 1 and 2. A save refused with 403 or 404 ends saving: the editor is read-only with a
-  banner, Save as a copy and Export, and the changes stay on screen and in the recovery draft. The
-  dashboard's cards show View only or Can comment, and their menus have what the level allows. Open in
-  editor on the shared view follows the level. `bun run check` passes (format, lint and types).
-- Checked by the adviser on part 2, from its commit and its Handoff; its tests had not run in CI yet, and the adviser reads the code while part 3 runs
-- Left: parts 3 to 8.
-- **CI is still open** on part 2's commit, and none of its tests has run. Part 3 reads the check runs
-  first. When part 2 was written, no check had failed on `959f29de`, but `js`, `server e2e`, every
-  `e2e` shard, `performance` and `docker image` had not finished, and part 2's push may have cancelled
-  them. So part 1's tests may have their first result on part 2's commit too.
-- New tests in part 2: `tests/server/access-lowered.spec.ts` (TM-03.5), `tests/server/dashboard-access.spec.ts`
-  (TM-03.6, SH-01.6), `tests/e2e/access-ended-preview.spec.ts`, `describe-card-problem.test.ts`, and cases
-  named TM-03.5 or TM-03.6 in `diagram-storage-controller.svelte.test.ts` and `server-storage.test.ts`.
-- Not measured: the bundle sizes. The banner is in the static build only for the design preview; watch
-  `totalGzipBytes` in the `js` job.
-- For the next parts:
+- Done: parts 1 to 3. Part 3 is the server's list of who has access and the rule for guests in grants.
+  `cargo check`, `clippy`, `cargo fmt --check` and `bun run check` pass.
+- Left: parts 4 to 8.
+- **CI is still open** on part 3's commit, and none of its tests has run. Part 4 reads the check runs
+  first. On `6fe3eae4`, where part 3 began, no check had failed, but `js`, `server e2e`, every `e2e`
+  shard, `performance` and `docker image` had not finished, and part 3's push may have cancelled them.
+  So the tests of parts 1 and 2 may have their first result on part 3's commit too.
+- New tests in part 3: `tests/diagram_access_list.rs` (TM-04.3, TM-07.1, TM-07.3), cases in
+  `diagram_grants.rs` (TM-04.2, TM-04.6, a guest's levels), `diagram_route_levels.rs` and
+  `team_route_roles.rs` (TM-07.2), and unit tests in `grants/access_list.rs` and `grants/repository.rs`.
+- Not measured: the bundle sizes of part 2. Its banner is in the static build only for the design
+  preview; watch `totalGzipBytes` in the `js` job.
+- The access list, `GET /api/diagrams/{diagram_id}/access`, row A4:
+  - `team_id` (`null` for a personal diagram), `managers`, `people` and `groups`.
+  - A person has `user_id`, `name`, `email`, `is_guest`, `granted_level` (`null` without a direct
+    grant), `level` (the real one) and `source`: `{"kind":"owner"}`, `{"kind":"team_role","role"}`,
+    `{"kind":"grant"}` or `{"kind":"group","group_id","name"}`.
+  - A group has `group_id`, `name`, `is_everyone` and `level`. People who have a level only by a group
+    are not listed.
+  - `AccessList` in `features/access/grants/access_list.rs` works it out from `StoredAccess`, which
+    `GrantRepository::read_access` reads in one snapshot. **A new source of a level goes there too**,
+    besides the two level queries.
+- `PUT` of a grant: `GranteeStanding::check_level` in `grants/repository.rs` is the rule. A guest gets
+  view or comment, else 422 `guest_level` (`AppError::GuestLevel`, with the message of TM-06.1); a
+  stranger gets 422 `not_in_team`. Only an invitation makes a guest.
+- For part 4: use `AppError::GuestLevel` for `edit` and `admin`; add `invitations` to `StoredAccess`,
+  `AccessList` and `AccessListBody`; add inviting a guest to the requests of the TM-07.1 test in
+  `diagram_access_list.rs`, which TM-07.1 still lacks. TM-06.5 lacks revoking an invitation. The new
+  routes are lines of `ROUTE_RULES`, so the TM-07.2 tests send them by themselves.
+- For part 6: the search reads the team's members and groups (D6) and leaves out who is in the list.
+  "Still can edit, from Everyone." is a person whose `level` is above `granted_level`.
+- Test helpers: `TeamServer::add_guest` and `everyone_group_id` in `tests/common/team_server.rs`.
+- For the screens (parts 6 and 7), from parts 1 and 2:
   - `DiagramStorageController.endedAccess` is `lowered`, `gone` or null, set by `endAccess()`. It is
     cleared only when the diagram is loaded from the server again. The editor's `isChangeAllowed()`
     reads it before the level, so a raised level needs a reload (RT-04.3 changes that later).
@@ -125,8 +145,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - From part 1: `ServerStorage.levelOf(id)` has the level of the last load, `access.allowed` the rule,
     and `takeAccess()` in `diagram-editor.svelte` copies the first to the second. A tab opened below edit
     takes no tab lock. A recovery draft is still offered below edit, to copy or export.
-- Decisions: D1 to D5.
-- Files: `features/sharing/access-ended-banner.svelte`, `features/dashboard/describe-card-problem.ts`,
+- Decisions: D1 to D8.
+- Files: those of part 3 are named above; of part 2 `features/sharing/access-ended-banner.svelte`, `features/dashboard/describe-card-problem.ts`,
   `i18n/people-messages.ts`, `tests/e2e/access-ended-pages.ts` and the ones above. The preview shows the
   banner with `?show=access-lowered` and `?show=access-ended`.
 - Open questions: none.

@@ -51,6 +51,8 @@
 //! - `not_in_team` (422): a grant on a diagram, or a place in a user group, for somebody who is not
 //!   in the team, whether or not they have an account, or for a group of another team (TM-04.2,
 //!   TM-05.3).
+//! - `guest_level` (422): a guest of a diagram, who is not in its team, would get edit or admin
+//!   (TM-06.5).
 //! - `group_name_taken` (409): the team has a user group with this name, compared without case
 //!   (TM-05.2).
 //! - `built_in_group` (409): the group Everyone is renamed, deleted or given other members
@@ -230,6 +232,9 @@ pub enum AppError {
     /// `not_in_team`, the same whether or not they exist (TM-04.2, TM-05.3).
     #[error("not in the team")]
     NotInTeam,
+    /// Edit or admin for a guest of a diagram: 422, code `guest_level` (TM-06.5).
+    #[error("guest level")]
+    GuestLevel,
     /// Another user group of the team has this name: 409, code `group_name_taken` (TM-05.2).
     #[error("group name taken")]
     GroupNameTaken,
@@ -333,6 +338,7 @@ impl AppError {
             Self::LastOwner | Self::LastOwnerOfTeams { .. } => "last_owner",
             Self::InvalidLevel => "invalid_level",
             Self::NotInTeam => "not_in_team",
+            Self::GuestLevel => "guest_level",
             Self::GroupNameTaken => "group_name_taken",
             Self::BuiltInGroup => "built_in_group",
             Self::InvitationNotFound => "invitation_not_found",
@@ -365,6 +371,7 @@ impl AppError {
             | Self::InvalidRole { .. }
             | Self::InvalidLevel
             | Self::NotInTeam
+            | Self::GuestLevel
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. }
@@ -431,6 +438,7 @@ impl AppError {
             }
             Self::InvalidLevel => "A level is view, comment, edit or admin.",
             Self::NotInTeam => "Only the team's own members and groups can be chosen.",
+            Self::GuestLevel => "Guests can view or comment. To edit together, use a team.",
             Self::GroupNameTaken => "The team has a group with this name already.",
             Self::BuiltInGroup => {
                 "Everyone always holds the whole team: only its default level can be changed."

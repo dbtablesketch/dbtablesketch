@@ -211,6 +211,27 @@ async fn tm_02_1_to_a_member_every_route_answers_as_its_row_says() {
     check_every_route_with(TeamRole::Member).await;
 }
 
+// AC: TM-07.2
+#[tokio::test]
+async fn tm_07_2_admin_on_a_diagram_gives_a_member_nothing_of_rows_b5_and_b6() {
+    let team_server = start_with_colleagues("diagram-admin").await;
+    team_server.set_role(MEMBER_USER_ID, "member").await;
+    team_server.move_library_into_team().await;
+    team_server.grant_to_member(LIBRARY_ID, "admin").await;
+    assert_eq!(team_server.member_level().await.as_deref(), Some("admin"));
+    let contents_before = team_server.server.database.contents().await;
+    for rule in TEAM_ROUTE_RULES {
+        if rule.row.needed_role() == TeamRole::Member {
+            continue;
+        }
+        let case = case_name(rule, "a member with admin on a diagram");
+        let answer = member_sends(&team_server, rule, &team_server.team_id).await;
+        assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");
+        assert_eq!(answer.error_code(), "forbidden", "{case}");
+    }
+    assert!(team_server.server.database.contents().await == contents_before);
+}
+
 // AC: TM-02.1
 #[tokio::test]
 async fn tm_02_1_to_an_admin_every_route_answers_as_its_row_says() {

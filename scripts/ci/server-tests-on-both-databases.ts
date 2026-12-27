@@ -35,6 +35,7 @@ export const databaseTestFiles = [
   "account_deletion_teams",
   "binary",
   "database_choice",
+  "diagram_access_list",
   "diagram_api",
   "diagram_favorites",
   "diagram_grants",
