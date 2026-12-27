@@ -234,7 +234,7 @@ impl AccountRequest {
     /// The person the event is about, who causes it too.
     pub fn user_id(self, answer: &Answer) -> String {
         match self {
-            Self::SetUp | Self::SignUp | Self::SignUpWithInvitation => answer.json()["id"]
+            Self::SetUp | Self::SignUp | Self::SignUpWithInvitation => answer.json()["user"]["id"]
                 .as_str()
                 .expect("a new account has an id")
                 .to_owned(),
