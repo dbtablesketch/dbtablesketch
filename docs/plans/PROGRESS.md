@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 280 features accepted, 890 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 280 features accepted, 895 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -245,9 +245,15 @@ in [HISTORY.md](HISTORY.md).
   (owner, 2026-12-25: "go one by one at a time"). Milestone 0.3.0 is out as
   `0.1.0-beta.2`, and the user docs describe all of it (#281). Next:
   milestone 0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels`,
-  `own-undo` and `start-page-templates` are merged. Next is `canvas-pdf`
-  (EX-15, #1124, asked for by the owner on 2026-12-27: a PDF of the diagram that
-  looks like the canvas), then `email-sending`.
+  `own-undo`, `start-page-templates` and `canvas-pdf` are merged. Next is
+  `email-sending` (#1062 with #1059; its plan is written and checked).
+- The diagram as a PDF merged and folded (#1129 for #1124, part issues #1126
+  to #1128; plan in `archive/canvas-pdf/`). It is made from the image export's
+  drawing, so both show the same. 500 tables take 468 ms on CI (budget
+  600 ms) and 73 kB. All JavaScript is 905,462 bytes of 910,000, so the next
+  feature will need more. The import dialog may lose its title on a phone, as
+  the export dialog did (D13); nobody has looked. EX-15 is Accepted after the
+  next beta.
 - Tools and templates on the start page merged and folded (#1123 for #223,
   part issues #1119 to #1122; plan in `archive/start-page-templates/`). They
   took the place of the design previews, whose addresses still open. The
@@ -769,3 +775,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-27: Merged tools and templates on the start page (#1123, four
   parts): 8 criteria ticked, 890 / 1105 with the five new ones of EX-15;
   archived.
+- 2026-12-27: Merged the diagram as a PDF (#1129, three parts):
+  5 criteria ticked, 895 / 1105; archived.
