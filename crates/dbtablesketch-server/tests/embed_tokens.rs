@@ -307,6 +307,7 @@ async fn sh_05_5_every_other_route_that_needs_a_user_answers_401_to_a_token() {
             .replace("{team_id}", &team_server.team_id)
             .replace("{user_id}", MEMBER_USER_ID)
             .replace("{version_id}", "some-version")
+            .replace("{thread_id}", "some-thread")
             .replace("{group_id}", "some-group")
             .replace("{folder_id}", "some-folder")
             .replace("{invitation_id}", "some-invitation");

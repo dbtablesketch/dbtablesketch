@@ -144,6 +144,18 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         WRITES_NO_EVENT,
     ),
     rule(
+        Method::POST,
+        "/discussions",
+        RightsRow::Discuss,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::POST,
+        "/discussions/{thread_id}/messages",
+        RightsRow::Discuss,
+        WRITES_NO_EVENT,
+    ),
+    rule(
         Method::GET,
         "/access",
         RightsRow::Administer,

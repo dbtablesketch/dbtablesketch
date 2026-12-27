@@ -10,6 +10,7 @@ use dbtablesketch_server::features::access::route_rules::{
 };
 use serde_json::json;
 
+use super::discussion_steps::{insert_thread, message_body, numbered_id, thread_body};
 use super::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
 };
@@ -21,8 +22,11 @@ pub const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
 /// A second diagram of the team, for the test that needs one.
 pub const OTHER_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000fc";
 
+/// The number of the id of the library's one discussion, which the member started.
+const MEMBERS_THREAD_NUMBER: u64 = 0xd0;
+
 /// The library of the server's owner, in a team, with something for every route to find: a thumbnail, the
-/// member's star, a version of the owner's and one of the member's.
+/// member's star, a version of the owner's and one of the member's, and a discussion the member started.
 pub struct RouteServer {
     pub server: SharingServer,
     pub owners_version_id: String,
@@ -105,6 +109,21 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             json!({ "name": "Checked", "revision": 1 }).to_string(),
             StatusCode::CREATED,
         ),
+        ("POST", "/discussions") => ExampleRequest::with_body(
+            "application/json",
+            thread_body(
+                &numbered_id(0xd1),
+                &numbered_id(0xd2),
+                &json!({ "kind": "diagram" }),
+                "Is this complete?",
+            ),
+            StatusCode::CREATED,
+        ),
+        ("POST", "/discussions/{thread_id}/messages") => ExampleRequest::with_body(
+            "application/json",
+            message_body(&numbered_id(0xd3), "Not yet."),
+            StatusCode::CREATED,
+        ),
         ("PUT", "/visibility") => ExampleRequest::with_body(
             "application/json",
             json!({ "visibility": "private" }).to_string(),
@@ -171,6 +190,13 @@ impl RouteServer {
                 &[LIBRARY_ID, MEMBER_USER_ID],
             )
             .await;
+        insert_thread(
+            database,
+            &numbered_id(MEMBERS_THREAD_NUMBER),
+            LIBRARY_ID,
+            MEMBER_USER_ID,
+        )
+        .await;
         let route_server = Self {
             server,
             owners_version_id,
@@ -305,6 +331,7 @@ impl RouteServer {
         let path = format!("/api{DIAGRAM_PATH}{}{}", rule.path, example.query)
             .replace("{diagram_id}", diagram_id)
             .replace("{version_id}", version_id)
+            .replace("{thread_id}", &numbered_id(MEMBERS_THREAD_NUMBER))
             .replace("{user_id}", "colleague")
             .replace("{group_id}", "readers")
             .replace("{invitation_id}", "pending");

@@ -4,6 +4,7 @@ mod account_deletion;
 mod audit_events;
 mod batches;
 mod diagram_moves;
+mod discussions;
 mod documents;
 mod email_confirmations;
 mod embed_tokens;

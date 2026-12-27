@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use common::audit_log::{clear_audit_events, event_by, hide_audit_events, stored_events};
 use common::diagram_requests::MISSING_DIAGRAM_ID;
+use common::discussion_steps::{insert_thread, numbered_id};
 use common::invitation_steps::{InvitedTo, assert_error, invitation_count, member_accepts};
 use common::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, MEMBER_EMAIL, diagram_path, fake_png,
@@ -31,13 +32,15 @@ const COLLEAGUE_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000003";
 const GUEST_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000004";
 
 /// The tables whose rows stay with a diagram that moves.
-const STAYING_TABLES: [&str; 6] = [
+const STAYING_TABLES: [&str; 8] = [
     "diagram_batches",
+    "diagram_discussion_reads",
     "diagram_documents",
     "diagram_favorites",
     "diagram_share_images",
     "diagram_thumbnails",
     "diagram_versions",
+    "discussion_threads",
 ];
 
 /// The tables whose rows a diagram loses when it moves.
@@ -362,9 +365,13 @@ async fn fill_library(team_server: &TeamServer) {
         "INSERT INTO folders (id, team_id, name) \
          SELECT 'drafts', team_id, 'Drafts' FROM diagrams",
         "UPDATE diagrams SET folder_id = 'drafts'",
+        "INSERT INTO diagram_discussion_reads (diagram_id, user_id, read_before) \
+         SELECT diagrams.id, users.id, 0 FROM diagrams CROSS JOIN users \
+         WHERE users.role = 'admin'",
     ] {
         database.execute(sql, &[]).await;
     }
+    insert_thread(database, &numbered_id(0xd0), LIBRARY_ID, MEMBER_USER_ID).await;
     InvitedTo::Diagram
         .owner_invites(team_server, "new@example.com", "view")
         .await;
@@ -380,7 +387,7 @@ async fn stored_library(team_server: &TeamServer) -> Vec<Vec<String>> {
         .database
         .text_rows(
             "SELECT id, CAST(revision AS TEXT), name, description, dialect, \
-             CAST(table_count AS TEXT), created_at, updated_at, visibility, share_id, \
+             CAST(table_count AS TEXT), CAST(discussion_count AS TEXT), created_at, updated_at, visibility, share_id, \
              COALESCE(creator_user_id, '') FROM diagrams WHERE id = ?",
             &[LIBRARY_ID],
         )

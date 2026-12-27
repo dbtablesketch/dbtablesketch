@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 Threads and messages
+- [x] Part 1 Threads and messages (2026-12-28; its tests have not run yet, CI on the commit is open)
 - [ ] Part 2 Reading and marks
 - [ ] Part 3 Status and attaching
 - [ ] Part 4 Changing and deleting
@@ -86,12 +86,16 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-28, adviser): `last_anchor_name` is made here and stays null; `discussion-badges` writes it, in the transactions that change a document. Reason: those are in `features/live/`, where another task works now.
 - D6 (2026-12-28, adviser): the first request for the summary or the list of a diagram makes the person's `diagram_discussion_reads` row. Reason: that is the first time they open it in an editor that knows of discussions, and no request more is needed. A `GET` that stores this one mark is safe to send twice.
 - D7 (2026-12-28, adviser): a character of DS-10.4 is a Unicode code point, on the server and in the field. Reason: UTF-16 units would count an emoji twice, and what a person sees as one can be any length.
+- D8 (2026-12-28, part 1): the ids of threads and messages must be UUID v7 in their usual spelling, as those of live batches, and not any text that is not empty, as a diagram's are; anything else is a 422 with the field code `id_invalid`. Reason: a diagram's id can come from a file, these never do, and PostgreSQL would answer 500 for one with U+0000 or too long for its index.
+- D9 (2026-12-28, part 1): a thread sent again answers with its first message only, also when it has answers by then, and with its status of now. Reason: the request made only that message, and the list of messages can be long; part 2 reads the rest.
+- D10 (2026-12-28, part 1): `discussion_threads.newest_stored_at_count` holds the `stored_at_count` of the thread's newest message, with one partial index for open and one for resolved threads. Reason: the list by newest message needs one ordered column, and a count has no ties. Whoever deletes the newest message (part 4) sets it back to that of the newest one left.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D7.
-- Files: none yet.
+- Done: part 1. Migration 0019 on both databases, `POST /discussions` and `POST /discussions/{thread_id}/messages`, both adapters, `AppError::AnchorNotFound` (422 `anchor_not_found`) and `AppError::IdTaken` (409 `id_taken`). Starting is judged in this order: level, fields, then in the transaction the level again, the ids, the anchor.
+- Not run yet: every Rust test of this part (`tests/discussion_threads.rs`, 12 tests, and the unit tests in `anchor.rs` and `message_text.rs`), and the changed `diagram_moves`, `guests`, `embed_tokens`, `guards` and `diagram_route_levels`. `cargo clippy --all-targets` and `cargo fmt --check` pass. CI on the commit is open: part 2 reads its check runs first. `bun run check` passes format and lint and stops at the web typecheck, since this worktree has no built `wasm-modules/`; nothing in `apps/web/` changed.
+- Left: parts 2 to 5.
+- For part 2: `stored_thread` and `stored_message` in `discussion_sql.rs` make both answers from rows, and `ThreadBody` takes any messages. Replying writes no read mark; whether one's own answer marks the thread as read is for part 2. `tests/common/discussion_steps.rs` has `start_thread`, `add_message`, `insert_thread` (straight into the tables), `change_library` (a live batch) and `numbered_id`. `RouteServer` and `SecretiveTeam` have one thread the member started, for `{thread_id}`; a new route needs its line in `example_request` and `SIGNED_IN_API_ROUTES`. In `guests.rs` a row `Open` route with a body needs one there too, and an answer that names the owner needs `may_name_an_author`.
+- Decisions: D1 to D10.
+- Files: `crates/dbtablesketch-server/src/features/discussions/`, `src/infrastructure/db/discussion_sql.rs`, `sqlite/discussions.rs` and `postgres/discussions.rs` beside it, `migrations/*/0019_discussions.sql`, `tests/discussion_threads.rs`, `tests/common/discussion_steps.rs`, `docs/plans/06-data-model.md`.
 - Open questions: none.

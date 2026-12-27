@@ -436,17 +436,22 @@ Discussions (Phase 3, D27):
 
 | Table | Holds | Goes with |
 | --- | --- | --- |
-| `discussion_threads` | `id` (made by the browser), `diagram_id`, `anchor_kind` (`table`, `group`, `note`, `diagram`), `anchor_id` (null for the diagram), `last_anchor_name` (set when the object is deleted), `started_by` (null when the account is deleted), `created_at`, `resolved_at` and `resolved_by` (null while open) | the diagram |
-| `discussion_messages` | `id` (made by the browser), `thread_id`, `number` (its place in the thread, never used again), `author_user_id` (null when the account is deleted), `text` as typed (null for a deleted first message), `created_at`, `edited_at` | the thread |
+| `discussion_threads` | `id` (a UUIDv7 made by the browser), `diagram_id`, `anchor_kind` (`table`, `group`, `note`, `diagram`), `anchor_id` (null for the diagram), `last_anchor_name` (set when the object is deleted), `started_by` (null when the account is deleted), `created_at`, `resolved_at` and `resolved_by` (null while open), `last_message_number` (the highest one ever given), `newest_stored_at_count` (its newest message's `stored_at_count`, the order of the list) | the diagram |
+| `discussion_messages` | `id` (a UUIDv7 made by the browser), `thread_id`, `number` (its place in the thread, never used again), `author_user_id` (null when the account is deleted), `text` as typed (null for a deleted first message), `created_at`, `edited_at`, `stored_at_count` (the diagram's `discussion_count` it was stored at) | the thread |
 | `discussion_mentions` | `message_id`, `user_id` | the message, the user |
-| `discussion_reads` | `thread_id`, `user_id`, `last_read_number`, `reply_mailed_at` (null once read again) | the thread, the user |
-| `diagram_discussion_reads` | `diagram_id`, `user_id`, `read_before`: the first time the person opened the diagram, or Mark all as read | the diagram, the user |
+| `discussion_reads` | `thread_id`, `user_id`, `last_read_number`; with the mails also `reply_mailed_at` (null once read again) | the thread, the user |
+| `diagram_discussion_reads` | `diagram_id`, `user_id`, `read_before`: the `discussion_count` when the person first opened the diagram, or at Mark all as read; every message stored up to it counts as read | the diagram, the user |
 
 - A mention stands in the text as `@[<user id>]` and is shown with the
   account's name now. Deleting an account replaces the id in those texts, so
   none is left
-- `diagrams` gains `discussion_count`, raised by one with each event (RT-03),
-  and no route under the share id reads it
+- `diagrams` gains `discussion_count`, raised by one with each event (RT-03)
+  while the diagram's row is locked, and no route under the share id reads it.
+  It gives the order of everything, not a time: a time is taken before the
+  transaction, so a message could be stored after a mark and still be older
+- A thread's numbers come from `last_message_number`, so the number of a
+  deleted newest message is not given again
+- `discussion_mentions` and `reply_mailed_at` come with the mentions and mails
 - Whether an object is deleted is not stored: it is read from the document
 
 Static mode keeps versions in IndexedDB the same way, beside the diagram

@@ -10,10 +10,14 @@ use axum::http::header::{CONTENT_TYPE, COOKIE};
 use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::access::grants::repository::NOT_A_GUEST_MESSAGE;
 use dbtablesketch_server::features::access::level::AccessLevel;
-use dbtablesketch_server::features::access::route_rules::{DIAGRAM_PATH, ROUTE_RULES};
+use dbtablesketch_server::features::access::route_rules::{
+    DIAGRAM_PATH, ROUTE_RULES, RightsRow, RouteRule,
+};
 use dbtablesketch_server::features::teams::route_rules::{TEAM_PATH, TEAM_ROUTE_RULES};
 use serde_json::{Value, json};
 
+use common::diagram_requests::example_request;
+use common::discussion_steps::{insert_thread, numbered_id};
 use common::invitation_steps::{
     ACCEPT_PATH, InvitedTo, NEW_EMAIL, READ_PATH, assert_error, invitation_count, member_accepts,
     token_body,
@@ -113,6 +117,7 @@ struct SecretiveTeam {
     team_server: TeamServer,
     group_id: String,
     version_id: String,
+    thread_id: String,
     share_id: String,
 }
 
@@ -157,30 +162,51 @@ impl SecretiveTeam {
             )
             .await;
         assert_eq!(made.status, StatusCode::CREATED);
+        // The guest's own, so an answer that names who started it tells nothing.
+        let thread_id = numbered_id(0xd0);
+        insert_thread(
+            &team_server.server.database,
+            &thread_id,
+            LIBRARY_ID,
+            MEMBER_USER_ID,
+        )
+        .await;
         Self {
             team_server,
             group_id,
             version_id,
+            thread_id,
             share_id,
         }
     }
 
-    /// A path of a route table with its ids filled in.
     /// The guest's request without a body, from a page of this server.
     async fn guest_sends(&self, method: Method, path: &str) -> Answer {
-        let server = &self.team_server.server;
-        let request = own_page_request(path, &server.member_token)
+        let request = own_page_request(path, &self.team_server.server.member_token)
             .method(method)
             .body(Body::empty())
             .expect("the request is valid");
-        server.send_request(request).await
+        self.team_server.server.send_request(request).await
     }
 
+    /// The guest's request to discuss the library, with the body its line of the table asks for.
+    async fn guest_discusses(&self, rule: &RouteRule, path: &str) -> Answer {
+        let body = example_request(rule, LIBRARY_ID).body;
+        let request = own_page_request(path, &self.team_server.server.member_token)
+            .method(rule.method.clone())
+            .header(CONTENT_TYPE, "application/json")
+            .body(Body::from(body))
+            .expect("the request is valid");
+        self.team_server.server.send_request(request).await
+    }
+
+    /// A path of a route table with its ids filled in.
     fn filled_path(&self, base_path: &str, path: &str, diagram_id: &str, team_id: &str) -> String {
         let filled_path = format!("/api{base_path}{path}")
             .replace("{diagram_id}", diagram_id)
             .replace("{team_id}", team_id)
             .replace("{version_id}", &self.version_id)
+            .replace("{thread_id}", &self.thread_id)
             .replace("{user_id}", COLLEAGUE_USER_ID)
             .replace("{group_id}", &self.group_id)
             .replace("{folder_id}", "some-folder")
@@ -236,7 +262,11 @@ async fn tm_06_3_no_answer_below_the_diagram_tells_a_guest_whose_it_is() {
     for rule in reading_rules.into_iter().chain(other_rules) {
         let case = format!("{} {DIAGRAM_PATH}{}", rule.method, rule.path);
         let path = team.filled_path(DIAGRAM_PATH, rule.path, LIBRARY_ID, "");
-        let answer = team.guest_sends(rule.method.clone(), &path).await;
+        let answer = if rule.row == RightsRow::Discuss {
+            team.guest_discusses(rule, &path).await
+        } else {
+            team.guest_sends(rule.method.clone(), &path).await
+        };
         if rule.path == "/live" {
             // No WebSocket, which is asked after the level.
             assert_eq!(answer.status, StatusCode::UPGRADE_REQUIRED, "{case}");

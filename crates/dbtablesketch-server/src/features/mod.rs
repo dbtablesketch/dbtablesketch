@@ -6,6 +6,7 @@ pub mod after_answer;
 pub mod audit;
 pub mod auth;
 pub mod diagrams;
+pub mod discussions;
 pub mod email;
 pub mod email_confirmation;
 pub mod embeds;

@@ -57,6 +57,7 @@ export const databaseTestFiles = [
   "diagram_repository",
   "diagram_route_levels",
   "diagram_thumbnails",
+  "discussion_threads",
   "email_confirmation",
   "email_queue",
   "email_secrets",
