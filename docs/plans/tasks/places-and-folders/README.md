@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/places-and-folders` | 2026-12-27 |
 | Branch | `feat/places-and-folders` from `origin/develop` at `b3784911`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#104] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2026-12-27 |
+| Pull request | #1181 (draft; part 4 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #104 (DM-02), with #113 (DM-06); part sub-issues #1177 to #1180 (label `part`) | 2026-12-27 |
 | Criteria | DM-02.1 to DM-02.6, DM-06.4, DM-06.6, DM-06.7, TM-01.8, TM-05.4. DM-06.5 is built and tested here but for discussions; it is ticked after `discussions-panel` (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
