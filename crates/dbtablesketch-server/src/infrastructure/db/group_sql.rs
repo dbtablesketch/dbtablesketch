@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
-use crate::features::teams::groups::repository::UserGroupWithMembers;
+use crate::features::teams::groups::repository::ListedUserGroup;
 use crate::features::teams::groups::user_group::UserGroup;
 
 /// A [`UserGroupRow`] for each group of the team `$1`.
@@ -19,6 +19,11 @@ pub(super) const SELECT_GROUP_MEMBERS: &str = "SELECT user_groups.id, user_group
      UNION ALL SELECT user_groups.id, team_members.user_id \
      FROM user_groups JOIN team_members ON team_members.team_id = user_groups.team_id \
      WHERE user_groups.team_id = $1 AND user_groups.is_everyone";
+
+/// A group's id and on how many diagrams it has a grant, for each group of the team `$1` with one.
+pub(super) const SELECT_GROUP_DIAGRAM_COUNTS: &str = "SELECT user_groups.id, COUNT(*) \
+     FROM user_groups JOIN diagram_group_grants ON diagram_group_grants.group_id = user_groups.id \
+     WHERE user_groups.team_id = $1 GROUP BY user_groups.id";
 
 pub(super) const INSERT_GROUP: &str = "INSERT INTO user_groups \
      (id, team_id, name, default_level, is_everyone) VALUES ($1, $2, $3, $4, FALSE)";
@@ -63,20 +68,24 @@ pub(super) fn user_groups(rows: Vec<UserGroupRow>) -> Result<Vec<UserGroup>, App
         .collect()
 }
 
-/// The groups with their members from the rows of [`SELECT_GROUPS`] and [`SELECT_GROUP_MEMBERS`].
-pub(super) fn user_groups_with_members(
+/// The list from the rows of [`SELECT_GROUPS`], [`SELECT_GROUP_MEMBERS`] and
+/// [`SELECT_GROUP_DIAGRAM_COUNTS`].
+pub(super) fn listed_user_groups(
     group_rows: Vec<UserGroupRow>,
     member_rows: Vec<(String, String)>,
-) -> Result<Vec<UserGroupWithMembers>, AppError> {
+    diagram_count_rows: Vec<(String, i64)>,
+) -> Result<Vec<ListedUserGroup>, AppError> {
     let mut members_by_group: HashMap<String, Vec<String>> = HashMap::new();
     for (group_id, user_id) in member_rows {
         members_by_group.entry(group_id).or_default().push(user_id);
     }
+    let diagram_counts: HashMap<String, i64> = diagram_count_rows.into_iter().collect();
     let groups = user_groups(group_rows)?;
     Ok(groups
         .into_iter()
-        .map(|group| UserGroupWithMembers {
+        .map(|group| ListedUserGroup {
             member_user_ids: members_by_group.remove(&group.id).unwrap_or_default(),
+            diagram_count: Some(diagram_counts.get(&group.id).copied().unwrap_or(0)),
             group,
         })
         .collect())

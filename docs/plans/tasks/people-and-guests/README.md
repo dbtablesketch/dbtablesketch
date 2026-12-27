@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 When access ends (2026-12-27; its tests have not run yet, see Handoff)
 - [x] Part 3 The access list (2026-12-27; its tests have not run yet, see Handoff)
 - [x] Part 4 Guest invitations (2026-12-27; its tests have not run yet, see Handoff)
-- [ ] Part 5 What a guest can see
+- [x] Part 5 What a guest can see (2026-12-27; its tests have not run yet, see Handoff)
 - [ ] Part 6 Manage access
 - [ ] Part 7 Guests on screen
 - [ ] Part 8 The groups page
@@ -96,23 +96,32 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-27, part 4): accepting an invitation to a diagram only raises a direct grant. A guest with view who accepts comment has comment, one with comment who accepts view keeps it, and a member's edit or admin stays. The owner of a personal diagram who accepts one to it uses it up and gets no grant. Reason: somebody who opens a link never loses anything by it, and lowering is for Manage access.
 - D10 (2026-12-27, part 4): the answers of `POST /api/invitations/read` and `/accept` have `kind`, `team` or `diagram`; a team's other fields are as before. Reason: one link and one page for both, and the page has to know which it shows.
 - D11 (2026-12-27, part 4): ending a membership also deletes the unused invitations for that person's email to the team's diagrams. Reason: the rule for the team's own invitations, so a kept link is no way back in.
+- D12 (2026-12-27, adviser): a guest who leaves, and a guest whom an admin removes, also lose the diagram's unused invitations for their email, in the same transaction. Removing a team member's direct grant deletes none. Reason: the rule of D11, a kept link is no way back in; the admin can invite again, and a member keeps their team.
+- D13 (2026-12-27, part 5): a group's number of diagrams is `diagram_count` in the list of groups for owners and admins only, and a plain member's answer has no such field. Reason: a member may not be able to open them all, and only who can delete a group needs it.
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4 is the server's invitations to a diagram: making, listing, revoking,
-  reading, accepting and signing up with one. `cargo check`, `clippy` (tests too), `cargo fmt --check`
-  and `bun run check` pass.
-- Checked by the adviser on part 4, from its commit and its Handoff; every test of parts 1 to 3 passed in CI on `fc76e69c`, and the adviser reads the code while part 5 runs
-- Left: parts 5 to 8.
-- **CI is still open** on part 4's commit, and none of its tests has run. Part 5 reads the check runs
-  first. On `fc76e69c`, part 3's commit, no check failed: the tests
-  of parts 1 to 3 passed, `server e2e`, every `e2e` shard and PostgreSQL among them. The closing checks
-  after `server e2e` may have been cancelled by part 4's push.
-- New tests in part 4: `tests/diagram_invitations.rs` (TM-06.1, TM-06.2, TM-06.5, TM-06.6, TM-01.7);
-  `tests/invitations.rs` now runs the steps of TM-01.2 and TM-01.4 to TM-01.6 for both kinds (TM-06.2);
-  TM-01.7 in `team_roles.rs` has invitations to diagrams; TM-07.1 in `diagram_access_list.rs` has
-  inviting and revoking; unit tests in `invitations/invitation.rs`. TM-01.3 is the page, so its steps
-  for a diagram come with part 7.
+- Done: parts 1 to 5. The server side of this task is complete; what is left is screens. Part 5 is
+  leaving a diagram, the tests of what a guest can see, and a group's number of diagrams. `clippy`
+  (tests too), `cargo fmt --check` and `bun run check` pass.
+- Left: parts 6 to 8.
+- **CI is still open** on part 5's commit, and none of its tests has run. Part 6 reads the check runs
+  first. On `4b17ebcb`, part 4's commit, nothing had failed when part 5 was pushed: the server
+  tests on PostgreSQL passed with part 4's among them, while `rust`, `js`, `server e2e`, the `e2e`
+  shards and `performance` were still running and may have been cancelled by the push.
+- New tests in part 5: `tests/guests.rs` (TM-06.3 to TM-06.6), TM-05.6 in `tests/user_groups.rs`, and
+  a unit test in `grants/repository.rs`. The guest's tests take the routes below a diagram and a team
+  from the route tables, so a new one joins by itself; every other `GET` of the API is a list in
+  `tm_06_3_no_answer_outside_the_two_tables_tells_a_guest_about_the_team`, to which a new one is added.
+- Tests of part 4: `tests/diagram_invitations.rs`, and `tests/invitations.rs` for both kinds. TM-01.3
+  is the page, so its steps for a diagram come with part 7.
+- Leaving, for part 7: `DELETE /api/diagrams/{diagram_id}/access/me`, row A1: 204 for a guest, then
+  404; 403 `forbidden` ("Only a guest can leave a diagram.") for anybody else who can open it. The
+  diagrams of `GET /api/diagrams?shared=true` are exactly those a person can leave.
+- The list of groups, for part 8: `GET /api/teams/{team_id}/groups` has `diagram_count` in each group
+  for owners and admins (D13), Everyone's too. The answers of making and changing a group have none.
+- A guest is told no name but a version's author and, by a link, who invited them. No code had to
+  change for TM-06.3; the tests are there to keep it so.
 - Invitations to a diagram, row A4, in `features/invitations/`:
   - `POST /api/diagrams/{diagram_id}/invitations` with `email` and `level`: 201 with `id`, `email`,
     `level`, `expires_at` and `link`; 422 `invalid_fields`, `invalid_level` or `guest_level`.
@@ -125,9 +134,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `Invitation` has an `InvitationTarget`, `Team` or `Diagram`, with what its maker is there now;
     `is_open` is the one rule. In PostgreSQL accepting locks the diagram's team, then the diagram
     (`begin_with_team_of`, `lock_diagram` in `postgres.rs`), then reads the invitation again.
-- For part 5: a guest can have a second invitation pending, since inviting never says that somebody has
-  access. Removing their grant leaves it, and the admin sees and revokes it in the list. Decide whether
-  leaving, or removing a guest, also deletes the diagram's invitations for their email.
+- A guest can have a second invitation pending, since inviting never says that somebody has access. It
+  goes with their access (D12), so Manage access reads the list again after removing a guest.
 - For part 7: `TeamsClient.readInvitation` and `acceptInvitation` know only a team's, so until then
   `/invite` shows a diagram's as an unexpected answer. No changelog line was added yet: nobody can
   invite a guest before parts 6 and 7.
@@ -167,7 +175,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - From part 1: `ServerStorage.levelOf(id)` has the level of the last load, `access.allowed` the rule,
     and `takeAccess()` in `diagram-editor.svelte` copies the first to the second. A tab opened below edit
     takes no tab lock. A recovery draft is still offered below edit, to copy or export.
-- Decisions: D1 to D11.
+- Decisions: D1 to D13.
 - Files: those of parts 3 and 4 are named above; of part 2 `features/sharing/access-ended-banner.svelte`, `features/dashboard/describe-card-problem.ts`,
   `i18n/people-messages.ts`, `tests/e2e/access-ended-pages.ts` and the ones above. The preview shows the
   banner with `?show=access-lowered` and `?show=access-ended`.

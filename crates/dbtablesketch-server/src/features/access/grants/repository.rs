@@ -7,6 +7,9 @@ use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::invitations::invitation::HIGHEST_GUEST_LEVEL;
 
+/// The message somebody answers with who leaves a diagram that they are no guest on.
+pub const NOT_A_GUEST_MESSAGE: &str = "Only a guest can leave a diagram.";
+
 /// Whom a grant on a diagram is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grantee<'a> {
@@ -39,10 +42,21 @@ impl GranteeStanding {
             Self::Outsider => Err(AppError::NotInTeam),
         }
     }
+
+    /// Whether somebody who can open the diagram may leave it: only a guest, whose access is their
+    /// own grant and nothing else (TM-06.4).
+    pub fn check_leaving(self) -> Result<(), AppError> {
+        match self {
+            Self::Guest => Ok(()),
+            Self::InTeam | Self::Outsider => Err(AppError::Forbidden {
+                message: NOT_A_GUEST_MESSAGE,
+            }),
+        }
+    }
 }
 
-/// Where grants are stored. Both writes are refused as [`LevelCheck::judge`] does, in their own
-/// transaction, and leave the diagram's `revision` and `updated_at` as they are.
+/// Where grants are stored. Every write is refused as [`LevelCheck::judge`] does, in its own
+/// transaction, and leaves the diagram's `revision` and `updated_at` as they are.
 #[async_trait]
 pub trait GrantRepository: Send + Sync {
     /// Everything the list of who has access is made of; `None` for a diagram that does not exist.
@@ -59,13 +73,20 @@ pub trait GrantRepository: Send + Sync {
         level: AccessLevel,
     ) -> Result<(), AppError>;
 
-    /// Takes the grant away; without one it changes nothing.
+    /// Takes the grant away; without one it changes nothing. With a guest's grant go the unused
+    /// invitations to the diagram for their email, so a link they kept is no way back in. A member
+    /// of the team keeps theirs.
     async fn remove_grant(
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         grantee: Grantee<'_>,
     ) -> Result<(), AppError>;
+
+    /// Ends a guest's own access, with what [`GrantRepository::remove_grant`] takes from a guest.
+    /// Without a level the diagram is missing; then it is refused as
+    /// [`GranteeStanding::check_leaving`] does.
+    async fn leave(&self, user_id: &str, diagram_id: &str) -> Result<(), AppError>;
 }
 
 #[cfg(test)]
@@ -82,6 +103,18 @@ mod tests {
             assert!(matches!(
                 GranteeStanding::Guest.check_level(level),
                 Err(AppError::GuestLevel)
+            ));
+        }
+    }
+
+    // AC: TM-06.4
+    #[test]
+    fn tm_06_4_only_a_guest_leaves_a_diagram() {
+        assert!(GranteeStanding::Guest.check_leaving().is_ok());
+        for standing in [GranteeStanding::InTeam, GranteeStanding::Outsider] {
+            assert!(matches!(
+                standing.check_leaving(),
+                Err(AppError::Forbidden { .. })
             ));
         }
     }

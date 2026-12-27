@@ -48,6 +48,10 @@ pub(super) const DELETE_OF_TEAM_FOR_EMAIL: &str =
 pub(super) const DELETE_OF_DIAGRAM_FOR_EMAIL: &str =
     "DELETE FROM invitations WHERE diagram_id = $1 AND lower(email) = lower($2)";
 
+/// Deletes the unused invitations to the diagram `$1` for the email of the person `$2`.
+pub(super) const DELETE_OF_DIAGRAM_FOR_PERSON: &str = "DELETE FROM invitations \
+     WHERE diagram_id = $1 AND lower(email) = (SELECT lower(email) FROM users WHERE id = $2)";
+
 pub(super) const INSERT_TO_TEAM: &str = "INSERT INTO invitations \
      (id, token_hash, email, invited_by, expires_at, team_id, role) \
      VALUES ($1, $2, $3, $4, $5, $6, $7)";

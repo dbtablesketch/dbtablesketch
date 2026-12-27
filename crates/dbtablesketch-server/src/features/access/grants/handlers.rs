@@ -1,5 +1,5 @@
 //! The grant endpoints: parse, call the service, answer. Every one needs a session (401
-//! `unauthenticated`) and admin on the diagram (404 `not_found`, 403 `forbidden`).
+//! `unauthenticated`) and, but for leaving, admin on the diagram (404 `not_found`, 403 `forbidden`).
 
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
@@ -89,6 +89,17 @@ pub async fn remove_group_grant(
     grant_service
         .remove_grant(&current_user.user, &diagram_id, Grantee::Group(&group_id))
         .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `DELETE /api/diagrams/{diagram_id}/access/me` (TM-06.4): 204 for a guest, whose access it ends;
+/// 403 `forbidden` for anybody else who can open the diagram.
+pub async fn leave_diagram(
+    State(grant_service): State<GrantService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+) -> Result<StatusCode, AppError> {
+    grant_service.leave(&current_user.user, &diagram_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

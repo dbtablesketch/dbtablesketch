@@ -65,7 +65,8 @@ impl GrantService {
             .await
     }
 
-    /// Takes a person's or a group's grant on the diagram away, also when there is none.
+    /// Takes a person's or a group's grant on the diagram away, also when there is none. A guest
+    /// loses the unused invitations to the diagram for their email with it.
     pub async fn remove_grant(
         &self,
         user: &User,
@@ -76,5 +77,9 @@ impl GrantService {
         self.grants
             .remove_grant(level_check, diagram_id, grantee)
             .await
+    }
+    /// Ends the person's own access to a diagram they are a guest on.
+    pub async fn leave(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
+        self.grants.leave(&user.id, diagram_id).await
     }
 }

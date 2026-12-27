@@ -5,14 +5,12 @@ use sqlx::{Postgres, Transaction};
 
 use super::PostgresDatabase;
 use crate::error::AppError;
-use crate::features::teams::groups::repository::{UserGroupRepository, UserGroupWithMembers};
+use crate::features::teams::groups::repository::{ListedUserGroup, UserGroupRepository};
 use crate::features::teams::groups::user_group::{
     GroupChange, UserGroup, find_own_group, require_free_name,
 };
 use crate::features::teams::role::RoleCheck;
-use crate::infrastructure::db::group_sql::{
-    self, UserGroupRow, user_groups, user_groups_with_members,
-};
+use crate::infrastructure::db::group_sql::{self, UserGroupRow, listed_user_groups, user_groups};
 use crate::infrastructure::db::team_sql;
 
 impl PostgresDatabase {
@@ -34,7 +32,7 @@ impl PostgresDatabase {
 
 #[async_trait]
 impl UserGroupRepository for PostgresDatabase {
-    async fn list_groups(&self, team_id: &str) -> Result<Vec<UserGroupWithMembers>, AppError> {
+    async fn list_groups(&self, team_id: &str) -> Result<Vec<ListedUserGroup>, AppError> {
         let group_rows = sqlx::query_as::<_, UserGroupRow>(group_sql::SELECT_GROUPS)
             .bind(team_id)
             .fetch_all(&self.pool)
@@ -45,7 +43,13 @@ impl UserGroupRepository for PostgresDatabase {
             .fetch_all(&self.pool)
             .await
             .map_err(AppError::internal)?;
-        user_groups_with_members(group_rows, member_rows)
+        let diagram_count_rows =
+            sqlx::query_as::<_, (String, i64)>(group_sql::SELECT_GROUP_DIAGRAM_COUNTS)
+                .bind(team_id)
+                .fetch_all(&self.pool)
+                .await
+                .map_err(AppError::internal)?;
+        listed_user_groups(group_rows, member_rows, diagram_count_rows)
     }
 
     async fn create_group(

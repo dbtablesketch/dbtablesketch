@@ -113,7 +113,8 @@ fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
                 StatusCode::OK,
             )
         }
-        ("DELETE", "/access/users/{user_id}" | "/access/groups/{group_id}") => {
+        // The member who sends the requests is not in the team, so with a level they are a guest.
+        ("DELETE", "/access/me" | "/access/users/{user_id}" | "/access/groups/{group_id}") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }
         ("POST", "/invitations") => ExampleRequest::with_body(

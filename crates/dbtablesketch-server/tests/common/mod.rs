@@ -58,7 +58,7 @@ use dbtablesketch_server::features::snapshots::repository::{
 use dbtablesketch_server::features::snapshots::snapshot_id::SnapshotId;
 use dbtablesketch_server::features::snapshots::snapshot_limit::SnapshotLimiter;
 use dbtablesketch_server::features::teams::groups::repository::{
-    UserGroupRepository, UserGroupWithMembers,
+    ListedUserGroup, UserGroupRepository,
 };
 use dbtablesketch_server::features::teams::groups::user_group::{GroupChange, UserGroup};
 use dbtablesketch_server::features::teams::repository::{
@@ -588,6 +588,10 @@ impl GrantRepository for NoGrantRepository {
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
+
+    async fn leave(&self, _user_id: &str, _diagram_id: &str) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
 }
 
 /// A user group store that keeps nothing, for the router tests over fakes: every team is missing.
@@ -595,7 +599,7 @@ pub struct NoUserGroupRepository;
 
 #[async_trait]
 impl UserGroupRepository for NoUserGroupRepository {
-    async fn list_groups(&self, _team_id: &str) -> Result<Vec<UserGroupWithMembers>, AppError> {
+    async fn list_groups(&self, _team_id: &str) -> Result<Vec<ListedUserGroup>, AppError> {
         Ok(Vec::new())
     }
 
