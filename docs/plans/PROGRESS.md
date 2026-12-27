@@ -813,6 +813,10 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   926 / 1105; archived.
 - 2026-12-27: Merged the audit log (#1162, five parts):
   6 criteria ticked, 932 / 1105; archived.
+- 2026-12-27: The text of a primary button under the pointer had a
+  contrast of 4.44:1 in light mode, which made the axe test of the import
+  dialog fail now and then: the hover color is 85% now, as on the app's
+  other primary buttons (4.90:1; #1183, also in the design preview).
 - 2026-12-27: Merged the server's order of live changes (#1154, seven parts):
   8 criteria ticked, 940 / 1105; archived.
 - 2026-12-27: Merged user management (#1167, four parts):
