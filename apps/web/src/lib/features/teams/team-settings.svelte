@@ -26,9 +26,11 @@
     teamListHref: string;
     /** The page of the team's groups (TM-05.6). */
     groupsHref: string;
+    /** The team's audit log (SV-12.7), which its owners and admins read. */
+    auditHref: string;
   };
 
-  let { teamState, teamListHref, groupsHref }: Props = $props();
+  let { teamState, teamListHref, groupsHref, auditHref }: Props = $props();
 
   const labels = messages.teamSettings;
   const view = $derived(teamState.view);
@@ -271,6 +273,16 @@
             {/each}
           </ul>
         {/if}
+      </section>
+
+      <section class={sectionClass} aria-labelledby="team-audit-heading">
+        <h2 id="team-audit-heading" class="text-lg font-semibold tracking-tight">
+          {messages.settingsPages.auditLog}
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">{peopleMessages.teamAudit.linkText}</p>
+        <div class="mt-4">
+          <Button variant="outline" href={auditHref}>{peopleMessages.teamAudit.link}</Button>
+        </div>
       </section>
     {/if}
 

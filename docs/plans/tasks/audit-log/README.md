@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Events of diagrams and of the instance (2026-12-27; its tests run in CI only, see Handoff)
 - [x] Part 3 Events of accounts (2026-12-27; its tests run in CI only, see Handoff)
 - [x] Part 4 Reading, keeping and exporting (2026-12-27; its tests run in CI only, see Handoff)
-- [ ] Part 5 The pages
+- [x] Part 5 The pages (2026-12-27; the pull request is marked ready once every check on its head commit has passed)
 
 ## Decisions
 
@@ -97,38 +97,23 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D17 (2026-12-27, part 4): an export writes `team_log_exported` or `instance_log_exported` with the kind of file, not with its filters. An export without a `format` is CSV. It holds the events from before the moment it began, so never its own.
 - D18 (2026-12-27, part 4): the search for people answers names only, never an email: the log can name people who left the team, and whoever reads it may not know their address of today. Deleted accounts are not in it.
 - D19 (2026-12-27, part 4): an export that fails on the way breaks the download off, so that half a log never looks like a whole one.
+- D20 (2026-12-27, part 5): `totalGzipBytes` goes from 950,000 to 960,000 for the audit logs' pages and their preview. Reason: 956,642 bytes measured, 13,791 more than before this part.
+- D21 (2026-12-27, part 5): one page component shows both logs, and the page's address holds the filters (`person`, `kind`, `from`, `until`), as an id and days, never a name. An address with a filter nobody can choose on the page is read without it.
+- D22 (2026-12-27, part 5): a deleted team, diagram or account is told with its id below the sentence, so that two of them can be told apart. An invitation that is no longer pending says somebody.
+- D23 (2026-12-27, part 5): a plain member who opens the team's log reads the server's words, "Your role in this team does not allow this.", with the way back to the team; whoever is not the instance admin is sent from `/settings/audit` to `/settings/account`, as from `/settings/instance`.
 
 ## Handoff
 
-- Done: part 4. `GET /api/instance/audit` and `GET /api/teams/{team_id}/audit`, each with `/people` and `/export`; the setting `audit_days`; the daily clean-up, which runs when the server starts and then every 24 hours.
-- Not run yet: every new or changed test of this part (`audit_reading.rs`, `audit_export.rs`, `audit_clean_up.rs`, the unit tests in `src/features/audit/`, the lists in `guards.rs` and `guests.rs`, the export in `audit_events_of_teams.rs` and `audit_events_of_settings.rs`, `audit_days` in `instance_settings.rs` and in the two settings specs of `apps/web/tests/server/`, and `update_check_daily.rs`, whose timer moved to `tests/common/clock_advancing_timer.rs`). Locally `cargo fmt --check`, `clippy --all-targets`, and Prettier and ESLint on the changed TypeScript files pass; `bun run typecheck` was not run, since the WebAssembly modules are not built here. CI on this part's commit is still open.
-- CI on part 3's commit (`8389ccfb`), read just before the first push of this part: `server tests (PostgreSQL 15)` failed in one test, `sv_12_2_each_change_of_an_account_writes_one_event_with_the_client_address`, whose helper read a new account's `id` where the answer has `user.id`. It is fixed in a commit of its own (`2fc395ca`), not yet seen to pass. The other 604 passed. The Rust jobs on Linux and Windows, `server e2e` and four e2e shards were still running, and the push can have cancelled them.
-- Checked by the adviser on part 4's files, commits and numbers (2026-12-27): a page takes at most 3.6 ms with 100,000 events; its tests have not run yet. Its diff is being read while part 5 runs; what is found comes to that tab.
-- CodeQL on `7fb983c8` failed: a failed assertion in `tests/audit_reading.rs` could print a person's id. Fixed in a commit of its own.
-- Left: part 5. It first reads the check runs of the head commit and fixes what failed.
-- Time with 100,000 events in one log, the median of 7 requests through the router, server code optimized, on GitHub's Linux runner (SQLite / PostgreSQL 15; the measurement is taken out again):
-
-  | Request | A team's log | The instance's |
-  |---|---|---|
-  | First page of 50 | 1.4 / 3.6 ms | 1.5 / 3.2 ms |
-  | A page near the end | 1.4 / 3.3 ms | 1.5 / 2.8 ms |
-  | A person with every event | 1.4 / 3.1 ms | 1.5 / 2.3 ms |
-  | A person with no event (reads the whole log) | 24 / 22 ms | 22 / 16 ms |
-  | People to filter by | 53 / 60 ms | 47 / 47 ms |
-  | The whole export as CSV | 610 / 416 ms | 686 / 406 ms |
-
-  So neither the filter by person nor the search has an index of its own.
-- For part 5, the list: `{ events, next_cursor }`, the newest first, 50 at a time; send `next_cursor` back as `cursor`, null on the last page. Filters are `person_id`, `kind`, `from` (included) and `to` (not included), both RFC 3339 moments, so a day in the reader's time zone is its start and the start of the next day; a `+` in an offset is sent as `%2B`. What cannot be read answers 422 `invalid_fields` under the field's name, a kind of the other log too (`audit_kind_unknown`).
-- For part 5, an event: `id`, `at`, `kind`, `person` (`id`, `name`, `is_deleted`; null for the operator and for a failed sign-in), `subject` (`type`, `id`, `name`, `is_deleted`), `details` as before, `concerned_person` (as `person`: whom `details.user_id` names) and `invited_email` (the invitation in `details.invitation_id`). `client_address` is only there in the instance's log, and not when the event has none.
-  - A name is the one of now, null when it is gone. The page writes Deleted account; the CSV file does so itself.
-  - An invitation's name is its email while it is pending; used, revoked and expired ones are `is_deleted`. A setting and the instance have no name and are never deleted. A deleted team has only its id.
-  - An account from before names were asked for has the empty text as its name.
-  - A new subject type is `instance`; `details.format` is `csv` or `json`. The list of all kinds is `AuditKind::ALL` in `src/features/audit/kind.rs`.
-- For part 5, the people: `/people?search=` answers at most 20 `{ id, name }` by name, compared without case, all of them without a search.
-- For part 5, the export: `/export?format=csv` or `json` with the same filters, as a plain link; the file is `audit-log-<day in UTC>.csv`.
-- For part 5, the setting: `audit_days`, a whole number, 365 at first, 30 to 3650, else `audit_days_invalid`. `instance-settings-client.ts` does not know it yet. The changelog has no line for the log yet.
-- For tests: `insert_events` in `tests/common/audit_log.rs` stores any number of events, three days older than the clock. With the fixed clock an export leaves out what was written at the same moment, so move the clock on first.
-- `futures-util` is a direct dependency of the server now, in the version that was in `Cargo.lock` already.
-- Decisions: D16 to D19 are new.
-- Files: `src/features/audit/`, `src/features/instance/`, `src/features/teams/route_rules.rs`, `src/state.rs`, `src/routes.rs`, `src/main.rs`, `src/infrastructure/db/` and both migrations 0015, all in `crates/dbtablesketch-server/`; `docs/plans/06-data-model.md`; `scripts/ci/server-tests-on-both-databases.ts`.
+- Done: part 5, the last one. `/settings/audit` and `/settings/teams/<team id>/audit` with filters, Show more and the export; Audit log in the settings navigation of the instance admin and on the team's page for its owners and admins; Keep log for days in `/settings/instance`; the preview at `/design-preview/audit/<state>` (`instance`, `team`, `empty`, `failed`; a filter that leaves nothing is `team?until=2020-01-01`).
+- Not run on the laptop: every new test (`describe-audit-event.test.ts`, `audit-filters.test.ts`, `audit-log-state.svelte.test.ts`, `audit-client.test.ts`, one in `instance-settings-client.test.ts`, `tests/server/audit-log.spec.ts`, `tests/e2e/audit-log-preview.spec.ts`). They run in CI; the pull request is marked ready only when all of its checks have passed.
+- Local checks that pass: `bun run check`, `cargo fmt --check` and `clippy` on the one Rust test file that changed.
+- CI on `7fb983c8`, read before the push of this part: the server tests on PostgreSQL 15 passed. CodeQL failed with two alerts on `tests/audit_reading.rs` (a message of a failed assertion could print a person's id); the messages no longer do.
+- `describe-audit-event.test.ts` reads the server's `kind.rs`: a new kind there fails it until the table in `describe-audit-event.ts` and the name in `audit-messages.ts` have it.
+- The pictures of the preview were looked at in the light and the dark theme and at a width of 360.
+- `table-cap-field.svelte` is `number-setting-field.svelte` now, for both numbers of the instance settings.
+- Bundle: 956,642 bytes of a budget of 960,000 (D20).
+- The exact time of an event is only in the tooltip of its time and in the export.
+- Left: for the adviser, check, merge, tick SV-12.3 to SV-12.8 and fold. The changelog has its line.
+- Files: `apps/web/src/lib/features/audit/`, `server-api/audit-client.ts`, `i18n/audit-messages.ts`, `features/design-preview/preview-audit.*`, the three routes, `tests/server/audit-log.spec.ts`, `tests/e2e/audit-log-*.ts`, `performance-budgets.json`.
+- Decisions: D20 to D23 are new.
 - Open questions: none.

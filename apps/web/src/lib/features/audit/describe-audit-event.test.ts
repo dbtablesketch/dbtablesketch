@@ -1,0 +1,140 @@
+// What the audit log's pages say of each event (SV-12.7), and that they know every kind of the server.
+import { readFileSync } from "node:fs";
+
+import { expect, test } from "vitest";
+
+import { auditMessages } from "#lib/i18n/audit-messages.ts";
+import type { AuditEvent } from "#lib/server-api/audit-client.ts";
+
+import { auditKindsOf, deletedIdOf, describeAuditEvent } from "./describe-audit-event.ts";
+
+const mara = { id: "mara", name: "Mara" };
+const ben = { id: "ben", name: "Ben" };
+const orders = { type: "diagram", id: "orders", name: "Orders", isDeleted: false };
+
+function eventOf(kind: string, event: Partial<AuditEvent> = {}): AuditEvent {
+  return {
+    id: "event",
+    at: "2026-12-13T09:30:00Z",
+    kind,
+    person: mara,
+    subject: { type: "user", ...ben, isDeleted: false },
+    details: {},
+    concernedPerson: null,
+    invitedEmail: null,
+    clientAddress: null,
+    ...event,
+  };
+}
+
+test("SV-12.7 the pages know every kind of the server, each in its own log", () => {
+  const serverKinds = readFileSync(
+    new URL(
+      "../../../../../../crates/dbtablesketch-server/src/features/audit/kind.rs",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  for (const log of ["team", "instance"] as const) {
+    const entries = serverKinds.matchAll(new RegExp(`=> of_${log}\\(\\s*"([a-z_]+)"`, "g"));
+    const names = [...entries].map(([, name]) => name);
+    expect(names.length, log).toBeGreaterThan(0);
+    expect(auditKindsOf(log).toSorted(), log).toEqual(names.toSorted());
+  }
+});
+
+test("SV-12.7 every kind has a sentence, also when the event tells nothing beside its ids", () => {
+  for (const kind of Object.keys(auditMessages.kindNames)) {
+    const sentence = describeAuditEvent(eventOf(kind));
+    expect(sentence, kind).not.toBe(kind);
+    expect(sentence, kind).not.toMatch(/undefined|null|\[object/);
+  }
+});
+
+test.each<[string, Partial<AuditEvent>, string]>([
+  [
+    "member_role_changed",
+    { details: { role: { old: "member", new: "admin" } } },
+    "Mara changed Ben's role from member to admin",
+  ],
+  [
+    "member_role_changed",
+    { person: ben, details: { role: { old: "owner", new: "admin" } } },
+    "Ben changed their own role from owner to admin",
+  ],
+  [
+    "member_removed",
+    {
+      subject: { type: "user", id: "gone", name: null, isDeleted: true },
+      details: { role: { old: "member", new: null } },
+    },
+    "Mara removed Deleted account (member) from the team",
+  ],
+  [
+    "group_changed",
+    {
+      details: { name: { old: "Back", new: "Backend" }, level: { old: "edit", new: null } },
+    },
+    "Mara renamed the group Back to Backend and changed its default level from Can edit to None",
+  ],
+  [
+    "diagram_access_given",
+    { subject: orders, concernedPerson: ben, details: { level: { old: null, new: "view" } } },
+    "Mara gave Ben access to Orders: Can view",
+  ],
+  [
+    "diagram_access_given",
+    { subject: orders, concernedPerson: mara, details: { level: { old: null, new: "view" } } },
+    "Mara got access to Orders: Can view",
+  ],
+  [
+    "diagram_access_changed",
+    {
+      subject: { ...orders, name: null, isDeleted: true },
+      details: { group: { id: "backend", name: "Backend" }, level: { old: "view", new: "admin" } },
+    },
+    "Mara changed the access of Backend to Deleted diagram from Can view to Can manage access",
+  ],
+  [
+    "setting_changed",
+    {
+      subject: { type: "setting", id: "playground_table_cap", name: null, isDeleted: false },
+      details: { value: { old: null, new: 20 } },
+    },
+    "Mara changed the setting Tables per playground diagram from nothing to 20",
+  ],
+  [
+    "setting_changed",
+    { subject: { type: "setting", id: "email.password", name: null, isDeleted: false } },
+    "Mara changed the setting Email, Password",
+  ],
+  [
+    "password_reset",
+    { person: null, details: { way: "command" } },
+    "The operator of the server reset the password of Ben",
+  ],
+  [
+    "sign_in_failed",
+    { person: null },
+    "Somebody tried to sign in to the account of Ben with a wrong password",
+  ],
+])("SV-12.7 %s with %j reads as a sentence", (kind, event, sentence) => {
+  expect(describeAuditEvent(eventOf(kind, event))).toBe(sentence);
+});
+
+test("SV-12.7 a kind or a value of a later server shows as it is", () => {
+  expect(describeAuditEvent(eventOf("team_painted"))).toBe("team_painted");
+  expect(describeAuditEvent(eventOf("constructor"))).toBe("constructor");
+  const role = { old: "member", new: "auditor" };
+  expect(describeAuditEvent(eventOf("member_role_changed", { details: { role } }))).toBe(
+    "Mara changed Ben's role from member to auditor",
+  );
+});
+
+test("SV-12.5 a deleted team is told by its id alone", () => {
+  const subject = { type: "team", id: "shop", name: null, isDeleted: true };
+  const event = eventOf("team_deleted", { subject });
+  expect(describeAuditEvent(event)).toBe("Mara deleted a team");
+  expect(deletedIdOf(event)).toBe("shop");
+  expect(deletedIdOf(eventOf("signed_in"))).toBeNull();
+});
