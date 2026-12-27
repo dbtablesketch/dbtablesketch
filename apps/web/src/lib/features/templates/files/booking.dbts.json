@@ -1,0 +1,1941 @@
+{
+  "format": "dbtablesketch",
+  "format_version": 8,
+  "id": "019b5f04-0000-7000-8000-000000000001",
+  "name": "Booking",
+  "description": "Places with rooms to stay in, the guests who book them, and their payments and reviews.",
+  "dialect": "postgresql",
+  "settings": {
+    "default_table_color": "auto",
+    "default_column_type": {
+      "name": "bigint",
+      "params": [],
+      "array_dims": 0
+    },
+    "comments_collapsed": false,
+    "autosave_seconds": null,
+    "relationship_style": "crows_foot",
+    "code_relationships": "separate"
+  },
+  "schema": {
+    "schemas": [],
+    "enums": [
+      {
+        "id": "019b5f04-0000-7000-8000-000000000002",
+        "schema_id": null,
+        "name": "booking_status",
+        "values": [
+          {
+            "name": "requested",
+            "comment": "Waits for an answer"
+          },
+          {
+            "name": "confirmed",
+            "comment": ""
+          },
+          {
+            "name": "checked_in",
+            "comment": ""
+          },
+          {
+            "name": "checked_out",
+            "comment": ""
+          },
+          {
+            "name": "cancelled",
+            "comment": ""
+          }
+        ],
+        "comment": "How far a booking has come"
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000003",
+        "schema_id": null,
+        "name": "payment_method",
+        "values": [
+          {
+            "name": "card",
+            "comment": ""
+          },
+          {
+            "name": "bank_transfer",
+            "comment": ""
+          },
+          {
+            "name": "cash",
+            "comment": ""
+          }
+        ],
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000004",
+        "schema_id": null,
+        "name": "payment_status",
+        "values": [
+          {
+            "name": "open",
+            "comment": ""
+          },
+          {
+            "name": "paid",
+            "comment": ""
+          },
+          {
+            "name": "failed",
+            "comment": ""
+          },
+          {
+            "name": "refunded",
+            "comment": "The money went back to the guest"
+          }
+        ],
+        "comment": ""
+      }
+    ],
+    "tables": [
+      {
+        "id": "019b5f04-0000-7000-8000-000000000007",
+        "schema_id": null,
+        "name": "places",
+        "alias": null,
+        "comment": "A hotel, a guest house or a holiday home",
+        "color": "#0d9488",
+        "group_id": "019b5f04-0000-7000-8000-000000000005",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000008",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000009",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                120
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000000a",
+            "name": "street",
+            "type": {
+              "name": "varchar",
+              "params": [
+                160
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000000b",
+            "name": "city",
+            "type": {
+              "name": "varchar",
+              "params": [
+                80
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000000c",
+            "name": "country_code",
+            "type": {
+              "name": "char",
+              "params": [
+                2
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000000d",
+            "name": "check_in_from",
+            "type": {
+              "name": "time",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "15:00"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000000e",
+            "name": "check_out_until",
+            "type": {
+              "name": "time",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "11:00"
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f04-0000-7000-8000-00000000000f",
+            "name": "places_country_code_city_idx",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-00000000000c",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f04-0000-7000-8000-00000000000b",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-000000000009",
+            "019b5f04-0000-7000-8000-00000000000a",
+            "019b5f04-0000-7000-8000-00000000000b",
+            "019b5f04-0000-7000-8000-00000000000c"
+          ],
+          "rows": [
+            [
+              "Harbor House",
+              "Quay Street 3",
+              "Galway",
+              "IE"
+            ],
+            [
+              "Pine Lodge",
+              "Forest Road 21",
+              "Bergen",
+              "NO"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000010",
+        "schema_id": null,
+        "name": "room_type_amenities",
+        "alias": null,
+        "comment": "What each type of room has",
+        "color": "#65a30d",
+        "group_id": "019b5f04-0000-7000-8000-000000000005",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000011",
+            "name": "room_type_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000012",
+            "name": "amenity_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000013",
+            "name": "room_type_amenities_pkey",
+            "kind": "primary",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-000000000011",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f04-0000-7000-8000-000000000012",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000014",
+            "name": "room_type_amenities_amenity_id_idx",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-000000000012",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-000000000011",
+            "019b5f04-0000-7000-8000-000000000012"
+          ],
+          "rows": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000015",
+        "schema_id": null,
+        "name": "amenities",
+        "alias": null,
+        "comment": "",
+        "color": "#16a34a",
+        "group_id": "019b5f04-0000-7000-8000-000000000005",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000016",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000017",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                60
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-000000000017"
+          ],
+          "rows": [
+            [
+              "Wireless internet"
+            ],
+            [
+              "Sea view"
+            ],
+            [
+              "Kitchen"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000018",
+        "schema_id": null,
+        "name": "room_types",
+        "alias": null,
+        "comment": "Rooms of one type have the same beds and price",
+        "color": "#0891b2",
+        "group_id": "019b5f04-0000-7000-8000-000000000005",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000019",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000001a",
+            "name": "place_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000001b",
+            "name": "name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                80
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000001c",
+            "name": "description",
+            "type": {
+              "name": "text",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000001d",
+            "name": "maximum_guests",
+            "type": {
+              "name": "smallint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "number",
+              "value": 2
+            },
+            "checks": [
+              {
+                "id": "019b5f04-0000-7000-8000-00000000001e",
+                "name": null,
+                "expression": "maximum_guests > 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000001f",
+            "name": "price_per_night",
+            "type": {
+              "name": "numeric",
+              "params": [
+                8,
+                2
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [
+              {
+                "id": "019b5f04-0000-7000-8000-000000000020",
+                "name": null,
+                "expression": "price_per_night >= 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000021",
+            "name": "is_bookable",
+            "type": {
+              "name": "boolean",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "boolean",
+              "value": true
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000022",
+            "name": "room_types_place_id_name_key",
+            "kind": "unique",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-00000000001a",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f04-0000-7000-8000-00000000001b",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-00000000001a",
+            "019b5f04-0000-7000-8000-00000000001b",
+            "019b5f04-0000-7000-8000-00000000001d",
+            "019b5f04-0000-7000-8000-00000000001f"
+          ],
+          "rows": [
+            [
+              1,
+              "Single room",
+              1,
+              65
+            ],
+            [
+              1,
+              "Double room with a view",
+              2,
+              110
+            ],
+            [
+              2,
+              "Family cabin",
+              5,
+              180
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000023",
+        "schema_id": null,
+        "name": "rooms",
+        "alias": null,
+        "comment": "The rooms themselves, each with a number on its door",
+        "color": "#0284c7",
+        "group_id": "019b5f04-0000-7000-8000-000000000005",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000024",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000025",
+            "name": "room_type_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000026",
+            "name": "room_number",
+            "type": {
+              "name": "varchar",
+              "params": [
+                10
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000027",
+            "name": "floor",
+            "type": {
+              "name": "smallint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "number",
+              "value": 0
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000028",
+            "name": "is_out_of_order",
+            "type": {
+              "name": "boolean",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "boolean",
+              "value": false
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000029",
+            "name": "rooms_room_type_id_room_number_key",
+            "kind": "unique",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-000000000025",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f04-0000-7000-8000-000000000026",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-000000000025",
+            "019b5f04-0000-7000-8000-000000000026",
+            "019b5f04-0000-7000-8000-000000000027"
+          ],
+          "rows": [
+            [
+              1,
+              "101",
+              1
+            ],
+            [
+              2,
+              "201",
+              2
+            ],
+            [
+              2,
+              "202",
+              2
+            ],
+            [
+              3,
+              "A",
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-00000000002a",
+        "schema_id": null,
+        "name": "bookings",
+        "alias": null,
+        "comment": "",
+        "color": "#7c3aed",
+        "group_id": "019b5f04-0000-7000-8000-000000000006",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-00000000002b",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000002c",
+            "name": "code",
+            "type": {
+              "name": "varchar",
+              "params": [
+                12
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": "What the guest shows on arrival"
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000002d",
+            "name": "room_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000002e",
+            "name": "guest_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000002f",
+            "name": "arrives_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000030",
+            "name": "leaves_on",
+            "type": {
+              "name": "date",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": "The morning after the last night"
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000031",
+            "name": "guest_count",
+            "type": {
+              "name": "smallint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "number",
+              "value": 1
+            },
+            "checks": [
+              {
+                "id": "019b5f04-0000-7000-8000-000000000032",
+                "name": null,
+                "expression": "guest_count > 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000033",
+            "name": "status",
+            "type": {
+              "enum_id": "019b5f04-0000-7000-8000-000000000002",
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "requested"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000034",
+            "name": "total_amount",
+            "type": {
+              "name": "numeric",
+              "params": [
+                10,
+                2
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [
+              {
+                "id": "019b5f04-0000-7000-8000-000000000035",
+                "name": null,
+                "expression": "total_amount >= 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000036",
+            "name": "special_request",
+            "type": {
+              "name": "text",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000037",
+            "name": "booked_at",
+            "type": {
+              "name": "timestamptz",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "expression",
+              "value": "now()"
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000038",
+            "name": "bookings_room_id_arrives_on_idx",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-00000000002d",
+                "order": "asc"
+              },
+              {
+                "column_id": "019b5f04-0000-7000-8000-00000000002f",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000039",
+            "name": "bookings_guest_id_idx",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-00000000002e",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [
+          {
+            "id": "019b5f04-0000-7000-8000-00000000003a",
+            "name": "bookings_at_least_one_night",
+            "expression": "leaves_on > arrives_on"
+          }
+        ],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-00000000002c",
+            "019b5f04-0000-7000-8000-00000000002d",
+            "019b5f04-0000-7000-8000-00000000002e",
+            "019b5f04-0000-7000-8000-00000000002f",
+            "019b5f04-0000-7000-8000-000000000030",
+            "019b5f04-0000-7000-8000-000000000031",
+            "019b5f04-0000-7000-8000-000000000033",
+            "019b5f04-0000-7000-8000-000000000034"
+          ],
+          "rows": [
+            [
+              "HH-7K2P",
+              2,
+              1,
+              "2026-05-04",
+              "2026-05-07",
+              2,
+              "checked_out",
+              330
+            ],
+            [
+              "PL-3M9X",
+              4,
+              2,
+              "2026-07-11",
+              "2026-07-18",
+              4,
+              "confirmed",
+              1260
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-00000000003b",
+        "schema_id": null,
+        "name": "guests",
+        "alias": null,
+        "comment": "The person who books, not everybody who stays",
+        "color": "#2563eb",
+        "group_id": "019b5f04-0000-7000-8000-000000000006",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-00000000003c",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000003d",
+            "name": "full_name",
+            "type": {
+              "name": "varchar",
+              "params": [
+                120
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000003e",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [
+                255
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000003f",
+            "name": "phone",
+            "type": {
+              "name": "varchar",
+              "params": [
+                30
+              ],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000040",
+            "name": "country_code",
+            "type": {
+              "name": "char",
+              "params": [
+                2
+              ],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000041",
+            "name": "created_at",
+            "type": {
+              "name": "timestamptz",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "expression",
+              "value": "now()"
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-00000000003d",
+            "019b5f04-0000-7000-8000-00000000003e",
+            "019b5f04-0000-7000-8000-000000000040"
+          ],
+          "rows": [
+            [
+              "Clara Novak",
+              "clara@example.com",
+              "CZ"
+            ],
+            [
+              "Tom Berg",
+              "tom@example.com",
+              "SE"
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000042",
+        "schema_id": null,
+        "name": "payments",
+        "alias": null,
+        "comment": "A deposit and the rest are two rows",
+        "color": "#d97706",
+        "group_id": "019b5f04-0000-7000-8000-000000000006",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-000000000043",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000044",
+            "name": "booking_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000045",
+            "name": "method",
+            "type": {
+              "enum_id": "019b5f04-0000-7000-8000-000000000003",
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000046",
+            "name": "status",
+            "type": {
+              "enum_id": "019b5f04-0000-7000-8000-000000000004",
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "string",
+              "value": "open"
+            },
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000047",
+            "name": "amount",
+            "type": {
+              "name": "numeric",
+              "params": [
+                10,
+                2
+              ],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [
+              {
+                "id": "019b5f04-0000-7000-8000-000000000048",
+                "name": null,
+                "expression": "amount > 0"
+              }
+            ],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000049",
+            "name": "paid_at",
+            "type": {
+              "name": "timestamptz",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [
+          {
+            "id": "019b5f04-0000-7000-8000-00000000004a",
+            "name": "payments_booking_id_idx",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f04-0000-7000-8000-000000000044",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-000000000044",
+            "019b5f04-0000-7000-8000-000000000045",
+            "019b5f04-0000-7000-8000-000000000046",
+            "019b5f04-0000-7000-8000-000000000047",
+            "019b5f04-0000-7000-8000-000000000049"
+          ],
+          "rows": [
+            [
+              1,
+              "card",
+              "paid",
+              330,
+              "2026-05-07 08:40:00+00"
+            ],
+            [
+              2,
+              "bank_transfer",
+              "paid",
+              300,
+              "2026-03-02 12:00:00+00"
+            ],
+            [
+              2,
+              "card",
+              "open",
+              960,
+              null
+            ]
+          ]
+        }
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-00000000004b",
+        "schema_id": null,
+        "name": "reviews",
+        "alias": null,
+        "comment": "One review for each stay",
+        "color": "#e11d48",
+        "group_id": "019b5f04-0000-7000-8000-000000000006",
+        "columns": [
+          {
+            "id": "019b5f04-0000-7000-8000-00000000004c",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000004d",
+            "name": "booking_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": true,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-00000000004e",
+            "name": "rating",
+            "type": {
+              "name": "smallint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [
+              {
+                "id": "019b5f04-0000-7000-8000-00000000004f",
+                "name": null,
+                "expression": "rating BETWEEN 1 AND 5"
+              }
+            ],
+            "comment": "One to five stars"
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000050",
+            "name": "body",
+            "type": {
+              "name": "text",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": true,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": null,
+            "checks": [],
+            "comment": ""
+          },
+          {
+            "id": "019b5f04-0000-7000-8000-000000000051",
+            "name": "created_at",
+            "type": {
+              "name": "timestamptz",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": false,
+            "unique": false,
+            "auto_increment": false,
+            "identity": null,
+            "unsigned": false,
+            "default": {
+              "kind": "expression",
+              "value": "now()"
+            },
+            "checks": [],
+            "comment": ""
+          }
+        ],
+        "indexes": [],
+        "checks": [],
+        "records": {
+          "columns": [
+            "019b5f04-0000-7000-8000-00000000004d",
+            "019b5f04-0000-7000-8000-00000000004e",
+            "019b5f04-0000-7000-8000-000000000050"
+          ],
+          "rows": [
+            [
+              1,
+              5,
+              "Quiet room, and the best breakfast."
+            ]
+          ]
+        }
+      }
+    ],
+    "relationships": [
+      {
+        "id": "019b5f04-0000-7000-8000-000000000052",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-000000000018",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-00000000001a"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-000000000007",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000008"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000053",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-000000000010",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000011"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-000000000018",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000019"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000054",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-000000000010",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000012"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-000000000015",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000016"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000055",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-000000000023",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000025"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-000000000018",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000019"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000056",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-00000000002a",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-00000000002d"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-000000000023",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000024"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000057",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-00000000002a",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-00000000002e"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-00000000003b",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-00000000003c"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000058",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-000000000042",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-000000000044"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-00000000002a",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-00000000002b"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "restrict",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000059",
+        "name": null,
+        "kind": "one_to_one",
+        "from": {
+          "table_id": "019b5f04-0000-7000-8000-00000000004b",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-00000000004d"
+          ]
+        },
+        "to": {
+          "table_id": "019b5f04-0000-7000-8000-00000000002a",
+          "column_ids": [
+            "019b5f04-0000-7000-8000-00000000002b"
+          ]
+        },
+        "from_optional": false,
+        "to_optional": true,
+        "on_delete": "cascade",
+        "on_update": null,
+        "color": null,
+        "comment": ""
+      }
+    ],
+    "groups": [
+      {
+        "id": "019b5f04-0000-7000-8000-000000000005",
+        "name": "Places",
+        "color": "#0d9488",
+        "comment": "What can be booked"
+      },
+      {
+        "id": "019b5f04-0000-7000-8000-000000000006",
+        "name": "Bookings",
+        "color": "#7c3aed",
+        "comment": "Who stays when, and what was paid"
+      }
+    ],
+    "notes": [
+      {
+        "id": "019b5f04-0000-7000-8000-00000000005a",
+        "name": null,
+        "content": "A guest books a room from arrives_on to leaves_on. A check makes sure that a stay has at least one night.\n\nThat two stays in one room do not overlap is for the app to check.",
+        "color": "violet",
+        "font_size": "m",
+        "group_id": "019b5f04-0000-7000-8000-000000000006"
+      }
+    ]
+  },
+  "layout": {
+    "tables": {
+      "019b5f04-0000-7000-8000-000000000007": {
+        "x": 0,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-000000000010": {
+        "x": 0,
+        "y": 290,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-000000000015": {
+        "x": 0,
+        "y": 422,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-000000000018": {
+        "x": 370,
+        "y": 0,
+        "width": 260,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-000000000023": {
+        "x": 370,
+        "y": 290,
+        "width": 260,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-00000000002a": {
+        "x": 790,
+        "y": 0,
+        "width": 260,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-00000000003b": {
+        "x": 1190,
+        "y": 0,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-000000000042": {
+        "x": 1190,
+        "y": 236,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      },
+      "019b5f04-0000-7000-8000-00000000004b": {
+        "x": 1190,
+        "y": 472,
+        "width": 240,
+        "collapsed": false,
+        "locked": false
+      }
+    },
+    "groups": {
+      "019b5f04-0000-7000-8000-000000000005": {
+        "x": -20,
+        "y": -50,
+        "width": 670,
+        "height": 578,
+        "collapsed": false
+      },
+      "019b5f04-0000-7000-8000-000000000006": {
+        "x": 770,
+        "y": -50,
+        "width": 680,
+        "height": 706,
+        "collapsed": false
+      }
+    },
+    "notes": {
+      "019b5f04-0000-7000-8000-00000000005a": {
+        "x": 790,
+        "y": 380,
+        "width": 260,
+        "height": 220
+      }
+    },
+    "relationships": {
+      "019b5f04-0000-7000-8000-000000000053": {
+        "bend": {
+          "dx": 25,
+          "dy": 0
+        }
+      },
+      "019b5f04-0000-7000-8000-000000000054": {
+        "route": {
+          "from_side": "right",
+          "to_side": "right",
+          "vertical_xs": [
+            268
+          ],
+          "horizontal_ys": []
+        }
+      },
+      "019b5f04-0000-7000-8000-000000000055": {
+        "route": {
+          "from_side": "right",
+          "to_side": "right",
+          "vertical_xs": [
+            658
+          ],
+          "horizontal_ys": []
+        }
+      },
+      "019b5f04-0000-7000-8000-000000000058": {
+        "bend": {
+          "dx": -25,
+          "dy": 0
+        }
+      },
+      "019b5f04-0000-7000-8000-000000000059": {
+        "bend": {
+          "dx": -25,
+          "dy": 0
+        }
+      }
+    }
+  },
+  "dbml_text": null,
+  "meta": {
+    "created_at": "2026-12-27T00:00:00Z",
+    "updated_at": "2026-12-27T00:00:00Z",
+    "app_version": "0.1.0"
+  }
+}

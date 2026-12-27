@@ -1,9 +1,11 @@
 // EX-02.2, CO-20.4, DB-11.2 (MariaDB), DB-10.5 (SQLite), DB-15.7 (SQL Server): the SQL the exporter writes runs without errors on
-// real databases (./database-under-test.ts). Without a database every test is skipped.
+// real databases (./database-under-test.ts); TP-01.5: so does the SQL of every template, with its sample data. Without a database every test is skipped.
 import { readFileSync } from "node:fs";
 
 import { encodeDocument, inProcessTransport } from "@dbtablesketch/core-protocol/conformance";
 import { describe, expect, test } from "vitest";
+
+import { diagramTemplates } from "#lib/features/templates/diagram-templates.ts";
 
 import { CoreClient } from "../../core-client";
 import libraryMariadbDump from "../import/sql/fixtures/mariadb-dump/library.sql?raw";
@@ -86,7 +88,19 @@ function onlineShop(dialect: TestedDialect): ArrayBuffer {
   return bytesOf(readFileSync(file, "utf8"));
 }
 
+/** Every template of the start page (TP-01.5), so a new one is run here without a new test. */
+const templateFixtures: ExportFixture[] = await Promise.all(
+  diagramTemplates.map(async (template) => ({
+    slug: `template_${template.id.replaceAll("-", "_")}`,
+    dialect: template.dialect,
+    source: bytesOf(await template.loadDocument()),
+    criterion: "TP-01.5",
+    hasRecords: true,
+  })),
+);
+
 const exportFixtures: ExportFixture[] = [
+  ...templateFixtures,
   { slug: "shop_mysql", dialect: "mysql", source: shopMysqlDump },
   { slug: "shop_postgresql", dialect: "postgresql", source: shopPostgresqlDump },
   { slug: "sakila_mysql", dialect: "mysql", source: sakilaMysqlDump },
