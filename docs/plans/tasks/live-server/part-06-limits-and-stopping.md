@@ -17,6 +17,9 @@ One bad connection never costs the others anything, and a stop loses nothing.
 - `max_diagram_bytes` in `AppState` is `DBTABLESKETCH_MAX_DIAGRAM_BYTES`; a `PUT` over it is refused today with `diagram_too_large`.
 - `tests/binary.rs` starts the real binary and sends it signals.
 - From part 3: `write_document` deletes old batches of its own diagram only, so the last ones of a diagram that nobody edits again stay for good. Add a sweep over all diagrams (those older than 24 hours that are in the stored document, at the start and once a day through the port `Timer`, in small steps), with a test on both databases.
+- Read the image's size on part 5's commit (`docker image` job) and write it into Handoff beside the one before, 18,761,404 bytes gzip of 19,490,000.
+- `audit-log` part 4 runs `cargo` in its own worktree at the same time: look with `pgrep -x cargo` first.
+- Begin with the check runs of `c549c9f6`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
