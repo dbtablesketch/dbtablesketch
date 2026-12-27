@@ -134,6 +134,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   | Batch: a column renamed, a table renamed, a table added | 359 to 371 ms | 407 ms | 20 ms: missed, part 4b |
 
   An undo of typed code clones and compares the whole document on the server besides: not measured.
+- Checked by the adviser on Part 4 is checked from its Status, Handoff, commits and code; all 1,000 runs passed on `8dba3291`.
 - Left: parts 4b and 5.
 - For part 4b:
   - The simulation is the proof: let `check_text` of `code_simulation_tests.rs` compare the edits of the short way with those of the whole reading, or run both.

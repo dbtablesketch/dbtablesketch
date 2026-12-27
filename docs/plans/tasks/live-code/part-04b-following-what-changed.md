@@ -18,6 +18,10 @@ People who draw on a large diagram with code do not wait for its text.
 - Keeping the tree between batches saved only about 65 ms and took 25 MB: reading less is what helps, not keeping more.
 - `KnownText` (`dbml/reread.rs`) reads an edit inside one table alone, in 0.2 ms: it knows where the blocks stand, and gives nothing when more could depend on the edit. `reread_tests.rs` compares it with a reading of the whole text.
 - `SchemaChange` names the objects a batch touched. A renamed table or column stands in other blocks too: `Ref` lines, `TableGroup`, inline `ref` settings, indexes, `records`.
+- Part 4 mended a fault that people have today in code mode without a server (`code_reader.rs`, `write`: after a text with errors, such as two schemas of one name, the next change on the canvas could mix their tables). Give it one line under Fixed in `CHANGELOG.md`, written for users: the rule that this task writes no changelog line is about live editing.
+- The Rust tests already take 70 s longer since part 4. Running every batch both ways must not double that: take fewer seeds for the comparison if you have to, and say how many in Handoff.
+- `develop` has moved on (`c28abc2d`). Merge it in with your first push (`git merge origin/develop -m "chore:[#1055] merge develop into feat/live-code"`).
+- CI on `8dba3291`: every Rust job passed, so all 1,000 runs of the simulation hold; what Handoff lists as not run has run.
 
 ## Code
 
