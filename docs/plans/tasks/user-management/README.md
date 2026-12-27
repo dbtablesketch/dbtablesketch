@@ -104,6 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Nothing changed on the server. `invitations_create_accounts` was on `/settings/instance` already, and the audit log has its sentences from part 2.
 - Checked locally: `bun run check`, the bundle size, and the preview in both themes and at a width of 360, driven by keyboard in headless Chrome. The page was not tried against a real server; `users-invite.spec.ts` and `users-delete.spec.ts` do that in CI.
 - The tests of part 4, first run by CI on its commit: `email-typed-out.test.ts`, `instance-invitations-state.svelte.test.ts`, `user-deletion-state.svelte.test.ts`, more in `users-client.test.ts`, `teams-client.test.ts` and `invitation-state.svelte.test.ts`, `tests/e2e/users-dialogs-preview.spec.ts`, more states in `users-preview.spec.ts` and `invitation-preview.spec.ts`, `tests/server/users-invite.spec.ts` and `tests/server/users-delete.spec.ts`.
+- Part 3's run (`516c5d9b`): every Rust test of parts 2 and 3 passed, on PostgreSQL too. Two tests failed on one thing, axe's landmark rule on an open account menu, which is checked now as the dashboard's menus are; the test of the 500 accounts was flaky when End came before the last rows were laid out, and presses it again now. Both are fixed in a commit of their own.
 - Criteria with tests now: SV-10.1 to SV-10.6, TM-01.6 (its suspended account) and SV-12.1 (the writes of row C2).
 - Left: the adviser's merge and fold.
 - Decisions: D19 to D22 are new.

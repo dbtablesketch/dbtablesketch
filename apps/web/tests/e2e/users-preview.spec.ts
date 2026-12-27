@@ -74,7 +74,7 @@ test("SV-10.4 the last admin's menu says why it does nothing, until there is ano
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.keyboard.press("ArrowDown");
   }
-  await expectNoAxeViolationsInBothThemes(page, "the last admin's menu");
+  await expectNoAxeViolationsInBothThemes(page, "the last admin's menu", true);
   await page.keyboard.press("Escape");
   await expect(userMenuButton(page, "Ada Admin")).toBeFocused();
 

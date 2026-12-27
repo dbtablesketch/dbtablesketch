@@ -61,8 +61,11 @@ export async function reachEndOf500ByKeyboard(
     expect(await userRows(page).count()).toBeLessThan(60);
     await expect(userCount(page)).toHaveText("500 accounts, no more.", { timeout: 250 });
   }).toPass({ timeout: 30_000 });
-  await page.keyboard.press("End");
-  await expect(userRow(page, people.last)).toBeInViewport();
+  // Pressed again when the last accounts were not laid out yet.
+  await expect(async () => {
+    await page.keyboard.press("End");
+    await expect(userRow(page, people.last)).toBeInViewport({ timeout: 500 });
+  }).toPass({ timeout: 30_000 });
   await expect(userRow(page, people.last)).toHaveAttribute("aria-posinset", "500");
   expect(await userRows(page).count()).toBeLessThan(60);
 

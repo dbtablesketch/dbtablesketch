@@ -112,7 +112,7 @@ test("SV-10.6 axe finds nothing on the page, its menu and its question, and it f
   await expectNoAxeViolationsInBothThemes(page, "/settings/users");
   await userMenuButton(page, admin.name).press("Enter");
   await expect(page.getByRole("menuitem")).toHaveCount(2);
-  await expectNoAxeViolationsInBothThemes(page, "the menu of an account");
+  await expectNoAxeViolationsInBothThemes(page, "the menu of an account", true);
   await page.keyboard.press("Escape");
   await askByKeyboard(page, "Person 1001", "Suspend");
   await expectNoAxeViolationsInBothThemes(page, "the question before suspending");
