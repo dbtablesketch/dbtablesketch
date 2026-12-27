@@ -25,9 +25,19 @@
     /** Enter was pressed (after any pick); Ctrl/Cmd+Enter reports `withModifier`. */
     onEnter: (withModifier: boolean) => void;
     onFocus: () => void;
+    isDisabled?: boolean;
   };
 
-  let { value, types, columnId, ariaLabel, onCommit, onEnter, onFocus }: Props = $props();
+  let {
+    value,
+    types,
+    columnId,
+    ariaLabel,
+    onCommit,
+    onEnter,
+    onFocus,
+    isDisabled = false,
+  }: Props = $props();
 
   let field = $state<HTMLInputElement | null>(null);
   let draftText = $state("");
@@ -192,6 +202,7 @@
     bind:this={field}
     bind:value={draftText}
     data-column-type={columnId}
+    disabled={isDisabled}
     role="combobox"
     aria-label={ariaLabel}
     aria-autocomplete="list"
@@ -202,7 +213,7 @@
       : undefined}
     spellcheck="false"
     autocomplete="off"
-    class="h-8 w-full min-w-0 rounded-md border bg-background pr-6 pl-2 font-mono text-[12.5px] text-muted-foreground focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
+    class="h-8 w-full min-w-0 rounded-md border bg-background pr-6 pl-2 font-mono text-[12.5px] text-muted-foreground focus-visible:border-ring focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none disabled:opacity-60"
     onfocus={() => {
       onFocus();
       open();
@@ -224,6 +235,7 @@
     type="button"
     tabindex="-1"
     aria-hidden="true"
+    disabled={isDisabled}
     class="absolute top-1/2 right-1 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
     onpointerdown={(event) => {
       event.preventDefault();

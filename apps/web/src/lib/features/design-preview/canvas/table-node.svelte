@@ -54,6 +54,8 @@
     issueCount: number;
     onIssueClick: () => void;
     onToggleLocked: (tableId: string) => void;
+    /** Without it the table has no connection dots and no resize corners (TM-03.4). */
+    isEditable: boolean;
   };
 
   let {
@@ -83,6 +85,7 @@
     issueCount,
     onIssueClick,
     onToggleLocked,
+    isEditable,
   }: Props = $props();
 
   /** MySQL shows the values in the type, `enum('draft','paid')`; PostgreSQL the enum's name. */
@@ -165,7 +168,7 @@
   {connectionTargetColumnId}
   {isDimmed}
   {issueCount}
-  canResize
+  canResize={isEditable}
   class="absolute focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none aria-pressed:z-10"
   style="left: {table.x}px; top: {table.y}px;"
   attributes={{
@@ -190,7 +193,7 @@
     table.columns.length,
     relationshipCount,
   )}
-  {connectionDot}
+  connectionDot={isEditable ? connectionDot : undefined}
   onColumnDoubleClick={(columnId) => onColumnDoubleClick(table.id, columnId)}
   onResizeStart={(event, edge) => onResizeStart(event, table.id, edge)}
   onFitWidth={() => onFitWidth(table.id)}

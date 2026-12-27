@@ -354,3 +354,20 @@ describe("preview schemas", () => {
     expect(schemaNameOf(diagram, "users")).toBe("core");
   });
 });
+
+describe("a preview diagram that is only looked at", () => {
+  test("TM-03.4 no change, move or nudge does anything", () => {
+    const diagram = blogDiagram();
+    diagram.isReadOnly = true;
+    const before = JSON.stringify(diagram.copyDiagram());
+    diagram.renameTable("users", "people");
+    diagram.deleteTables(["users"]);
+    diagram.nudgeTables(["users"], 20, 20);
+    diagram.setTablesCollapsed(["users"], true);
+    diagram.setTablesLocked(["users"], true);
+    diagram.setDialect("postgresql");
+    expect(diagram.isSchemaEditable).toBe(false);
+    expect(diagram.canUndo).toBe(false);
+    expect(JSON.stringify(diagram.copyDiagram())).toBe(before);
+  });
+});

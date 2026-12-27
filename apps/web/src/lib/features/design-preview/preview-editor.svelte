@@ -15,6 +15,7 @@
   import {
     CommandRegistry,
     provideCommandRegistry,
+    type CommandId,
     type EditorCommand,
   } from "#lib/commands/command-registry.ts";
   import { createCodeViewCommands } from "#lib/commands/code-view-commands.ts";
@@ -93,6 +94,7 @@
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
   import { documentBytes } from "#lib/storage/diagram-document.ts";
   import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
@@ -164,7 +166,7 @@
     handOff,
     // svelte-ignore state_referenced_locally
     diagramId,
-    isReadOnly: () => false,
+    isReadOnly: () => diagram.isReadOnly,
     openSettings: () => openDiagramSettings(),
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
     openDiagram: (copyId) => goto(place.diagramPath(copyId)),
@@ -234,7 +236,7 @@
   const codeActions = new CodeActions(codePaneState.sync, {
     diagramName: () => diagram.settings.name,
     dialect: () => diagram.dialect,
-    isEditable: () => !editor.isPresenting,
+    isEditable: () => !editor.isPresenting && !diagram.isReadOnly,
     appAddress: () => new URL(resolve("/"), location.origin).href,
     saveToFile: () => saving.openSaveAs(),
     snapshotLink: () => snapshotShare?.openDialog ?? null,
@@ -261,8 +263,9 @@
    * linked file changed on disk, `?show=newer-file` opens the diagram with its linked file changed
    * since, `?show=opened-file` starts linked to a file opened from the
    * computer, which has no folder (D10), `?show=playground` is a server's playground, with Save to
-   * account (PG-03.1) and its snapshot links (PG-07.3), `?show=sharing` is a diagram on a server, with Share (SH-02). Read once, when
-   * the preview opens.
+   * account (PG-03.1) and its snapshot links (PG-07.3), `?show=sharing` is a diagram on a server,
+   * with Share (SH-02), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
+   * a server, which this person may not change (TM-03.4). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -270,10 +273,13 @@
   const canSaveToAccount =
     shownOnOpen === "playground" || (isServerMode && place.kind === "browser");
   /** Share (SH-02): where the server keeps the diagrams, and where `?show=sharing` asks for it. */
+  const shownLevel =
+    shownOnOpen === "view-only" ? "view" : shownOnOpen === "can-comment" ? "comment" : "admin";
   const access =
-    shownOnOpen === "sharing" || (isServerMode && place.kind === "server")
-      ? createPreviewAccess()
+    shownOnOpen === "sharing" || shownLevel !== "admin" || (isServerMode && place.kind === "server")
+      ? createPreviewAccess(shownLevel)
       : null;
+  diagram.isReadOnly = access !== null && !access.allowed.change;
   /** The sign-in page a signed-out visitor passes; signing in there only pretends. */
   let isSignInStepShown = $state(false);
 
@@ -834,11 +840,39 @@
     },
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
   ];
+  /** The commands that change the diagram, or save it, where the level allows only looking (TM-03.4). */
+  const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
+    "file.import",
+    "file.save",
+    "file.saveAs",
+    "file.tagVersion",
+    "file.settings",
+    "edit.addTable",
+    "edit.addColumn",
+    "edit.addIndex",
+    "edit.addNote",
+    "edit.group",
+    "edit.cut",
+    "edit.paste",
+    "edit.duplicate",
+    "edit.delete",
+  ]);
+  if (diagram.isReadOnly) {
+    for (const command of previewCommands) {
+      if (changingCommandIds.has(command.id)) {
+        command.isAvailable = () => false;
+      }
+    }
+  }
   commands.register(...withSchemaPause(previewCommands, () => diagram.schemaPauseReason));
 
   /** A file dropped on the open editor goes to the import dialog, read at once (IM-01.2, D15). */
   function importDroppedFile(file: OpenedFile | null) {
     if (!file || editor.isPresenting) {
+      return;
+    }
+    if (diagram.isReadOnly) {
+      toast.error(editorMessages.importDialog.readOnlyDiagram);
       return;
     }
     editor.openImport();
@@ -915,6 +949,9 @@
     // Open, Save and Save as work while typing too.
     if (hasModifier && !event.altKey && event.key.toLowerCase() === "s") {
       event.preventDefault();
+      if (diagram.isReadOnly) {
+        return;
+      }
       if (event.shiftKey) {
         saving.openSaveAs();
       } else {
@@ -929,7 +966,9 @@
     }
     if (hasModifier && !event.shiftKey && !event.altKey && event.key === ",") {
       event.preventDefault();
-      openDiagramSettings();
+      if (!diagram.isReadOnly) {
+        openDiagramSettings();
+      }
       return;
     }
     if (hasModifier && event.shiftKey && event.code === "Backslash") {
@@ -959,7 +998,9 @@
     }
     if (hasModifier && !event.shiftKey && event.key.toLowerCase() === "i") {
       event.preventDefault();
-      editor.openImport();
+      if (!diagram.isReadOnly) {
+        editor.openImport();
+      }
       return;
     }
     if (hasModifier && event.key === "Enter" && !isTypingNow) {
@@ -1111,6 +1152,9 @@
         focusCanvasRegionFromInside();
       },
       F2: () => {
+        if (diagram.isReadOnly) {
+          return;
+        }
         if (editor.selection?.kind === "group") {
           editor.groupToRename = editor.selection.id;
           return;
@@ -1189,12 +1233,14 @@
       diagramName={diagram.settings.name}
       {savedState}
       linkedFile={saving.linkedFile}
-      onSaveStatusClick={() => void saveFromPreview()}
+      onSaveStatusClick={diagram.isReadOnly ? undefined : () => void saveFromPreview()}
       {diagramSwitch}
     >
       {#snippet afterName()}
         {#if access && loadShareControls}
-          {#await loadShareControls() then { PublicBadge }}<PublicBadge {access} />{/await}
+          {#await loadShareControls() then { LevelBadge, PublicBadge }}<PublicBadge
+              {access}
+            /><LevelBadge {access} />{/await}
         {/if}
       {/snippet}
       {#snippet afterViewSwitch()}
@@ -1254,7 +1300,7 @@
             jump={codeJump}
             actions={codeActions}
             documentVersion={1}
-            isReadOnly={false}
+            isReadOnly={diagram.isReadOnly}
             isResting={host.isBehindDocs}
             onCollapse={() => editor.setView("canvas")}
           />
@@ -1277,6 +1323,7 @@
           {#await loadHistoryPanel() then { default: HistoryPanel }}
             <HistoryPanel
               versions={versions.versions}
+              readOnlyReason={diagram.isReadOnly ? peopleMessages.cannotChange : null}
               onTag={() => openVersionDialog({ kind: "tag" })}
               onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
               onRestore={(version) => openVersionDialog({ kind: "restore", version })}
@@ -1401,7 +1448,7 @@
     {/await}
   {/if}
   <ResetPositionsDialog />
-  <DiagramSettingsDialog {access} />
+  <DiagramSettingsDialog access={access?.allowed.manageAccess ? access : null} />
   {#if access?.hasOpenedDialog && loadManageAccessDialog}
     {#await loadManageAccessDialog() then { default: ManageAccessDialog }}
       <ManageAccessDialog {access} />

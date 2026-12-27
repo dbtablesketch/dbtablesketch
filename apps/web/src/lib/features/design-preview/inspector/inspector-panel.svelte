@@ -128,6 +128,7 @@
             type="checkbox"
             class="size-3.5 accent-(--blueprint)"
             checked={Boolean(table.isCollapsed)}
+            disabled={diagram.isReadOnly}
             onchange={(event) =>
               diagram.setTablesCollapsed([table.id], event.currentTarget.checked)}
           />
@@ -139,6 +140,7 @@
             type="checkbox"
             class="size-3.5 accent-(--blueprint)"
             checked={Boolean(table.isLocked)}
+            disabled={diagram.isReadOnly}
             onchange={(event) => diagram.setTablesLocked([table.id], event.currentTarget.checked)}
           />
           {messages.lockedInPlace}
@@ -168,7 +170,7 @@
 {:else if multipleTables.length > 1}
   <SeveralTablesInspector
     isEditable={diagram.isSchemaEditable}
-    canArrange
+    canArrange={!diagram.isReadOnly}
     tables={multipleTables.map((table) => ({
       id: table.id,
       name: table.name,

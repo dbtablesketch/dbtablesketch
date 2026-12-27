@@ -109,7 +109,7 @@
   isExpanded={editor.isRelationshipPopupExpanded}
   {canTidyLine}
   isEditable={diagram.isSchemaEditable}
-  canArrange
+  canArrange={!diagram.isReadOnly}
   canResetLine={Boolean(relationship.bend || relationship.route)}
   {left}
   {top}

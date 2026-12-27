@@ -96,4 +96,6 @@ export const shareMessages = {
   },
   /** The badge beside the diagram's name (DM-09.1). */
   publicBadge: "Public diagram, manage access",
+  /** The same badge for somebody who cannot manage access. */
+  publicOnly: "Public diagram",
 };

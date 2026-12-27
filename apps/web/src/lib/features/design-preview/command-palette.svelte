@@ -23,6 +23,32 @@
   const diagram = usePreviewDiagram();
   const labels = messages.commandPalette;
 
+  /** The preview's own actions that change the diagram, left out where nothing may (TM-03.4). */
+  const arrangingActions: PaletteAction[] = [
+    {
+      key: "reset-positions",
+      label: messages.resetAllPositions,
+      run: () => (editor.isResetPositionsDialogOpen = true),
+    },
+    {
+      key: "collapse-all",
+      label: messages.collapseAllCanvasTables,
+      run: () =>
+        diagram.setTablesCollapsed(
+          diagram.tables.map((table) => table.id),
+          true,
+        ),
+    },
+    {
+      key: "expand-all",
+      label: messages.expandAllCanvasTables,
+      run: () =>
+        diagram.setTablesCollapsed(
+          diagram.tables.map((table) => table.id),
+          false,
+        ),
+    },
+  ];
   /** The preview's own actions, then the menus' commands. */
   const actions = $derived<PaletteAction[]>([
     {
@@ -72,29 +98,7 @@
       shortcut: "Shift+2",
       run: () => editor.zoomToSelection(),
     },
-    {
-      key: "reset-positions",
-      label: messages.resetAllPositions,
-      run: () => (editor.isResetPositionsDialogOpen = true),
-    },
-    {
-      key: "collapse-all",
-      label: messages.collapseAllCanvasTables,
-      run: () =>
-        diagram.setTablesCollapsed(
-          diagram.tables.map((table) => table.id),
-          true,
-        ),
-    },
-    {
-      key: "expand-all",
-      label: messages.expandAllCanvasTables,
-      run: () =>
-        diagram.setTablesCollapsed(
-          diagram.tables.map((table) => table.id),
-          false,
-        ),
-    },
+    ...(diagram.isReadOnly ? [] : arrangingActions),
     ...commandActions(commands),
   ]);
   const tables = $derived<PaletteTable[]>(

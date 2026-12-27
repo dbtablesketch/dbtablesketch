@@ -47,6 +47,13 @@ type CommandOptions = {
   diagramId: string;
   /** True for a file from a newer format version, or while another tab edits the diagram. */
   isReadOnly: () => boolean;
+  /**
+   * Whether Make a copy works now, also where the diagram cannot be changed (TM-03.4). When not
+   * given, only where it can be changed.
+   */
+  isCopyAllowed?: () => boolean;
+  /** Why the person's level keeps them from saving, in words, or null when it does not. */
+  levelReason?: () => string | null;
   /** Opens the Diagram settings dialog. */
   openSettings: () => void;
   /**
@@ -191,7 +198,9 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     } else if (result.ok) {
       toast.success(isOnServer ? messages.saving.saved : messages.saving.savedInBrowser);
     } else if (result.reason === "read_only") {
-      toast.error(messages.saving.notSaved, { description: messages.saving.readOnly });
+      toast.error(messages.saving.notSaved, {
+        description: options.levelReason?.() ?? messages.saving.readOnly,
+      });
     } else if (result.downloadedAs !== undefined) {
       // Download still gave the user the file; only the browser's copy is missing.
       toast.warning(messages.saving.downloadedWithoutBrowserCopy(result.downloadedAs), {
@@ -407,7 +416,8 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     cancelReplace: () => controller?.cancelReplace(),
     makeCopy,
     makeCopyAs,
-    canMakeCopy: () => controller?.status === "ready" && !isReadOnly(),
+    canMakeCopy: () =>
+      controller?.status === "ready" && (options.isCopyAllowed?.() ?? !isReadOnly()),
     history,
     openSettings: () => {
       if (!controller) {

@@ -426,6 +426,47 @@ describe("ServerStorage", () => {
     expect(storage.accessOf("copy")).toEqual({ visibility: "private", shareId: null });
   });
 
+  test("TM-03.4 the level is what the last load said, view when it says none, admin for a new diagram", async () => {
+    const diagramWith = (access?: unknown) =>
+      jsonResponse(200, {
+        revision: 1,
+        updated_at: "2026-12-16T10:00:00Z",
+        document: blogDocument,
+        visibility: "private",
+        share_id: null,
+        access,
+      });
+    const { storage } = fakeFetch([
+      diagramWith("edit"),
+      savedResponse(200, 2),
+      diagramWith("comment"),
+      diagramWith(),
+      diagramWith("owner"),
+      savedResponse(201, 1),
+      savedResponse(201, 1),
+    ]);
+
+    expect(storage.levelOf(blogId)).toBeNull();
+    expect(storage.savedAtOf(blogId)).toBeNull();
+    const bytes = await storage.load(blogId);
+    expect(storage.levelOf(blogId)).toBe("edit");
+    expect(storage.savedAtOf(blogId)).toBe("2026-12-16T10:00:00Z");
+    await storage.save(blogId, bytes);
+    expect(storage.levelOf(blogId)).toBe("edit");
+    expect(storage.savedAtOf(blogId)).toBe("2026-12-16T10:05:00Z");
+    await storage.load(blogId);
+    expect(storage.levelOf(blogId)).toBe("comment");
+    for (let load = 0; load < 2; load += 1) {
+      await storage.load(blogId);
+      expect(storage.levelOf(blogId)).toBe("view");
+    }
+
+    await storage.save("saved copy", bytes);
+    await storage.create("created copy", bytes);
+    expect(storage.levelOf("saved copy")).toBe("admin");
+    expect(storage.levelOf("created copy")).toBe("admin");
+  });
+
   test("SH-04.2 a save takes in an access another tab changed, but not over this tab's newer choice", async () => {
     const savedWith = (revision: number, access: object) =>
       jsonResponse(200, { revision, updated_at: "2026-12-16T10:00:00Z", ...access });

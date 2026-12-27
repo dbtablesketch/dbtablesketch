@@ -29,6 +29,11 @@ export interface StorageAdapter {
   rename(diagramId: string, diagramName: string): Promise<DiagramSummary>;
   /** Deletes a saved diagram, its recovery draft, its file link and its versions. */
   remove(diagramId: string): Promise<void>;
+  /**
+   * When the diagram this adapter loaded was last saved. Given by the server's, whose `list` leaves
+   * out the diagrams of teams and other people.
+   */
+  savedAtOf?(diagramId: string): string | null;
 }
 
 /**

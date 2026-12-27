@@ -210,6 +210,8 @@ function browser(
     autosaveSecondMilliseconds?: number;
     /** Server mode: called after each successful server save (DM-01.6). */
     afterServerSave?: (diagramId: string) => void;
+    /** Server mode: whether the person's level lets them save (TM-03.4). */
+    isSavingAllowed?: () => boolean;
     /** Called when the linked file is found changed on disk. */
     onFileChanged?: (notice: FileChangedNotice) => void;
   } = {},
@@ -250,6 +252,7 @@ function browser(
         autosaveSecondMilliseconds: options.autosaveSecondMilliseconds ?? 10,
         isServerStorage: server !== undefined,
         afterServerSave: options.afterServerSave,
+        isSavingAllowed: options.isSavingAllowed,
         onFileChanged: options.onFileChanged,
       });
       return { session, storage, controller };
@@ -1255,6 +1258,24 @@ describe("DiagramStorageController", () => {
     await vi.waitFor(() => expect(controller.hasUnsavedChanges).toBe(false));
     expect(server.saves.map((save) => save.baseRevision)).toEqual([1, 2]);
     expect(server.stored.revision).toBe(3);
+  });
+
+  test("TM-03.4 below edit neither Save, autosave nor hiding the tab sends anything", async () => {
+    const server = fakeDiagramServer(blogFileText);
+    const thisBrowser = browser({ server, isSavingAllowed: () => false });
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+    expect(controller.saveStatus.kind).toBe("saved");
+
+    await controller.rename("Company blog");
+    controller.noteChange();
+    expect(controller.canAutosave).toBe(false);
+    expect(controller.savesBeforeLeaving).toBe(false);
+    await controller.saveWhenHidden();
+    await waitLongerThanAutosave();
+    expect(await controller.save()).toEqual({ ok: false, reason: "read_only" });
+    expect(server.saves).toEqual([]);
+    expect(server.stored.revision).toBe(1);
   });
 
   test("DM-03.1 in server mode Save of a diagram the server does not have creates it there, never asking where", async () => {

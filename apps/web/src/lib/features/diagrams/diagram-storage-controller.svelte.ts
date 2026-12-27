@@ -125,6 +125,11 @@ type ControllerOptions = {
    */
   isServerStorage?: boolean;
   /**
+   * Server mode (TM-03.4): whether the person's level lets them save; without it nothing is saved,
+   * by hand or by autosave. Always when not given.
+   */
+  isSavingAllowed?: () => boolean;
+  /**
    * Server mode (DM-01.6): called after each successful server write (Save, autosave, saving
    * before leaving), once the save has answered, so the save request always goes before any
    * thumbnail work. What it does never changes the save's result or status.
@@ -149,6 +154,7 @@ export class DiagramStorageController {
   readonly #isAutosaveOn: () => boolean;
   readonly #autosaveTimer: AutosaveTimer;
   readonly #isServerStorage: boolean;
+  readonly #isSavingAllowed: () => boolean;
   readonly #autosaveSecondMilliseconds: number;
   readonly #afterServerSave: ((diagramId: string) => void) | null;
   readonly #onFileChanged: ((notice: FileChangedNotice) => void) | null;
@@ -238,6 +244,7 @@ export class DiagramStorageController {
     this.#now = options.now ?? currentTimeIso;
     this.#persistence = options.persistence ?? null;
     this.#isServerStorage = options.isServerStorage ?? false;
+    this.#isSavingAllowed = options.isSavingAllowed ?? (() => true);
     this.#afterServerSave = options.afterServerSave ?? null;
     this.#onFileChanged = options.onFileChanged ?? null;
     // Server mode: autosave is a setting of the diagram, the same in every browser (DM-03.4).
@@ -360,7 +367,7 @@ export class DiagramStorageController {
       const bytes = await this.#storage.load(diagramId);
       await this.#openBytes(bytes);
       const summary = await this.#savedSummaryOf(diagramId);
-      this.savedAt = summary?.savedAt ?? null;
+      this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
       // Blocked storage opens the diagram without its link; Save then writes browser storage only.
       this.link = await this.#fileLinks.read(diagramId).catch(() => null);
       this.downloadFileName = this.link ? null : (summary?.downloadFileName ?? null);
@@ -448,12 +455,13 @@ export class DiagramStorageController {
   }
 
   /**
-   * Whether autosave may run now (PG-17.2, PG-17.4, SV-06.10): it is on, the diagram is editable,
+   * Whether autosave may run now (PG-17.2, PG-17.4, SV-06.10, TM-03.4): it is on, the diagram is editable,
    * has been saved somewhere (a diagram from a link by its first Save), is open, and no file changed or revision conflict question is waiting.
    */
   get canAutosave(): boolean {
     return (
       this.#isAutosaveOn() &&
+      this.#isSavingAllowed() &&
       !this.#session.isReadOnly &&
       this.savePlace !== null &&
       !(this.#isLinkDraft && this.savedAt === null) &&
@@ -619,7 +627,7 @@ export class DiagramStorageController {
    * nothing when there are no unsaved changes.
    */
   async save(options: { isOverwriteAllowed?: boolean } = {}): Promise<SaveResult> {
-    if (this.#session.isReadOnly) {
+    if (this.#session.isReadOnly || !this.#isSavingAllowed()) {
       return { ok: false, reason: "read_only" };
     }
     if (this.savePlace === null) {
@@ -884,7 +892,7 @@ export class DiagramStorageController {
     await this.#open(async () => {
       await this.#openBytes(await this.#storage.load(diagramId));
       const summary = await this.#savedSummaryOf(diagramId);
-      this.savedAt = summary?.savedAt ?? null;
+      this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
     });
     if (this.status !== "ready") {
       return;

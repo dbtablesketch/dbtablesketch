@@ -181,7 +181,7 @@
             title={messages.reorderGroupHint}
             class="flex cursor-grab items-center self-stretch pl-1 text-muted-foreground opacity-0 group-hover/folder:opacity-100 active:cursor-grabbing"
             onpointerdown={(event) => {
-              if (folderList && editor.tableSearchText.trim() === "") {
+              if (folderList && !diagram.isReadOnly && editor.tableSearchText.trim() === "") {
                 groupDrag.start(event, folderList, folder.id, folderIndex);
               }
             }}

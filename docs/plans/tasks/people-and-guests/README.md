@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 The read-only editor
+- [x] Part 1 The read-only editor (2026-12-27; its tests have not run yet, see Handoff)
 - [ ] Part 2 When access ends
 - [ ] Part 3 The access list
 - [ ] Part 4 Guest invitations
@@ -92,9 +92,34 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 8.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1. Below edit the editor is read-only with a "View only" or "Can comment" badge, in the
+  app and in the preview (`?show=view-only`, `?show=can-comment`). With edit, Manage access and the
+  visibility are left out. `bun run check` passes.
+- Left: parts 2 to 8.
+- **CI is still open** on part 1's commit, and none of its tests has run. Part 2 reads the check runs
+  first. New tests: `tests/server/access-read-only.spec.ts`, `tests/e2e/access-read-only-preview.spec.ts`,
+  `access-level-rules.test.ts`, and cases named TM-03.4 in `server-storage.test.ts`,
+  `diagram-storage-controller.svelte.test.ts` and `preview-diagram.svelte.test.ts`. On the commit
+  part 1 started from (`cd40b873`) no check had failed; `acceptance` and `release site` were still open.
+- For part 2:
+  - `ServerStorage.levelOf(id)` holds the level of the last load (admin after a create, view when an
+    answer names none). `DiagramAccess.level` is the state the editor follows and `access.allowed` the
+    rule (`features/diagrams/access-level-rules.ts`). Setting `access.level` turns the editor
+    read-only at once: canvas, Code, commands, History, Save and autosave (`isSavingAllowed` of the
+    storage controller). `takeAccess()` in `diagram-editor.svelte` copies it from the storage, so a
+    lowered level goes into the storage too, or the next opening effect puts the old one back.
+  - `none` is no `AccessLevel`; a 404 on a save needs its own state.
+  - The reason text is one sentence, `peopleMessages.cannotChange`, given by `levelReason()`.
+  - A save already waiting in the controller's queue is not checked against the level again unless it
+    is an autosave (`#write`).
+  - Make a copy works below edit (`isCopyAllowed`), and copies what is on screen.
+  - A recovery draft is still offered below edit: restoring it shows the changes, which can then be
+    copied or exported, not saved.
+  - A tab below edit takes no tab lock, so it never shows "open in another tab".
+  - `tests/server/access-steps.ts` has `shareShopWithMember` and `grantLevel` to lower a level.
+- Also fixed: the save time of a team's or somebody else's diagram, which was "never saved" in the
+  editor since the list of Personal does not hold it; it now falls back to `savedAtOf` of the storage.
 - Decisions: D1 to D4.
-- Files: none yet.
+- Files: `apps/web/src/lib/i18n/people-messages.ts`, `features/sharing/level-badge.svelte`,
+  `features/diagrams/access-level-rules.ts`, `tests/e2e/read-only-editor-pages.ts` and the ones above.
 - Open questions: none.

@@ -312,11 +312,12 @@
     <button
       type="button"
       data-column-grip={column.id}
-      class="-mr-0.5 flex h-8 w-3.5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground opacity-0 group-focus-within/column:opacity-100 group-hover/column:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none active:cursor-grabbing pointer-coarse:opacity-100 {isDragged
+      class="-mr-0.5 flex h-8 w-3.5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground opacity-0 group-focus-within/column:opacity-100 group-hover/column:opacity-100 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none active:cursor-grabbing disabled:hidden pointer-coarse:opacity-100 {isDragged
         ? 'cursor-grabbing text-blueprint opacity-100'
         : ''}"
       aria-label={messages.columnGripOf(column.name)}
       title={messages.columnGripOf(column.name)}
+      disabled={diagram.isReadOnly}
       onpointerdown={onGripPointerDown}
     >
       <GripVerticalIcon aria-hidden="true" class="size-3.5" />
@@ -336,6 +337,7 @@
           ? 'pr-7'
           : ''} {column.keyType === 'primary' ? 'font-semibold' : ''}"
         value={column.name}
+        disabled={diagram.isReadOnly}
         spellcheck="false"
         autocomplete="off"
         aria-label={messages.columnNameOf(column.name)}
@@ -360,6 +362,7 @@
       value={column.type}
       types={pickerTypes}
       columnId={column.id}
+      isDisabled={diagram.isReadOnly}
       ariaLabel={messages.columnTypeOf(column.name)}
       onFocus={() => onFocusColumn(column.id)}
       onCommit={(typeText) => diagram.setColumnType(table.id, column.id, typeText)}
@@ -371,7 +374,7 @@
       aria-pressed={column.isNullable}
       aria-label={messages.columnNullableOf(column.name)}
       title={messages.nullableToggleHint}
-      disabled={column.keyType === "primary"}
+      disabled={diagram.isReadOnly || column.keyType === "primary"}
       onclick={() => diagram.updateColumn(table.id, column.id, { isNullable: !column.isNullable })}
     >
       ?
@@ -379,6 +382,7 @@
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
         class={iconButton}
+        disabled={diagram.isReadOnly}
         aria-label={messages.columnKeyTypeOf(column.name, messages.keyTypes[column.keyType])}
         title={messages.keyTypes[column.keyType]}
       >
@@ -425,7 +429,7 @@
         }}
       >
         <DropdownMenu.Sub>
-          <DropdownMenu.SubTrigger>
+          <DropdownMenu.SubTrigger disabled={diagram.isReadOnly}>
             <LinkIcon aria-hidden="true" />{messages.linkTo}
           </DropdownMenu.SubTrigger>
           <DropdownMenu.SubContent class="max-h-72 w-56 overflow-y-auto">
@@ -448,12 +452,13 @@
             <Settings2Icon aria-hidden="true" />{messages.editLinkTo(attachedLink.otherLabel)}
           </DropdownMenu.Item>
           <DropdownMenu.Item
+            disabled={diagram.isReadOnly}
             onSelect={() => diagram.deleteRelationship(attachedLink.relationship.id)}
           >
             <UnlinkIcon aria-hidden="true" />{messages.unlinkFrom(attachedLink.otherLabel)}
           </DropdownMenu.Item>
         {/each}
-        <DropdownMenu.Item onSelect={startEditingComment}>
+        <DropdownMenu.Item disabled={diagram.isReadOnly} onSelect={startEditingComment}>
           <MessageSquareIcon aria-hidden="true" />{column.comment
             ? messages.editComment
             : messages.addComment}
@@ -466,7 +471,7 @@
         </DropdownMenu.Item>
         <DropdownMenu.Separator />
         <DropdownMenu.Item
-          disabled={columnIndex === 0}
+          disabled={diagram.isReadOnly || columnIndex === 0}
           onSelect={() => diagram.moveColumn(table.id, column.id, -1)}
         >
           <ArrowUpIcon aria-hidden="true" />{messages.moveColumnUp}
@@ -475,7 +480,7 @@
           </DropdownMenu.Shortcut>
         </DropdownMenu.Item>
         <DropdownMenu.Item
-          disabled={columnIndex === table.columns.length - 1}
+          disabled={diagram.isReadOnly || columnIndex === table.columns.length - 1}
           onSelect={() => diagram.moveColumn(table.id, column.id, 1)}
         >
           <ArrowDownIcon aria-hidden="true" />{messages.moveColumnDown}
@@ -483,7 +488,7 @@
             {formatShortcut("Alt+↓")}
           </DropdownMenu.Shortcut>
         </DropdownMenu.Item>
-        <DropdownMenu.Item onSelect={() => void addColumnAfterThis()}>
+        <DropdownMenu.Item disabled={diagram.isReadOnly} onSelect={() => void addColumnAfterThis()}>
           {messages.addColumnBelow}
           <DropdownMenu.Shortcut class="font-mono tracking-normal">
             {formatShortcut("Mod+Enter")}
@@ -492,6 +497,7 @@
         <DropdownMenu.Separator />
         <DropdownMenu.Item
           variant="destructive"
+          disabled={diagram.isReadOnly}
           onSelect={() => diagram.deleteColumn(table.id, column.id)}
         >
           <Trash2Icon aria-hidden="true" />{messages.deleteColumn}
@@ -510,6 +516,7 @@
       bind:this={commentField}
       columnId={column.id}
       columnName={column.name}
+      isDisabled={diagram.isReadOnly}
       comment={column.comment ?? ""}
       placeholder={editor.areCommentFieldsShown
         ? messages.addCommentPlaceholder
@@ -564,7 +571,7 @@
       {/each}
     </ul>
   {/if}
-  {#if linkSuggestion}
+  {#if linkSuggestion && !diagram.isReadOnly}
     <button
       type="button"
       class="mt-0.5 mb-1 ml-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11.5px] text-blueprint hover:bg-blueprint-soft"

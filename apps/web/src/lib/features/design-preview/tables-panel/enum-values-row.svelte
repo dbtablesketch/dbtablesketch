@@ -39,6 +39,7 @@
   columnId={column.id}
   columnName={column.name}
   {values}
+  isDisabled={diagram.isReadOnly}
   namedEnum={namedEnum
     ? {
         name: namedEnum.name,

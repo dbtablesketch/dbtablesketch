@@ -1,6 +1,7 @@
 // The design preview's pretend server for sharing (SH-02): it answers like the real one and keeps
 // nothing, so a link it makes opens "This diagram is not shared.".
 import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
+import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
 /** 22 URL-safe characters from 16 random bytes, as the server makes them. */
 function pretendShareId(): string {
@@ -11,7 +12,7 @@ function pretendShareId(): string {
     .replaceAll("=", "");
 }
 
-export function createPreviewAccess(): DiagramAccess {
+export function createPreviewAccess(level: AccessLevel = "admin"): DiagramAccess {
   const access = new DiagramAccess({
     setVisibility: async (visibility) => ({
       visibility,
@@ -20,5 +21,6 @@ export function createPreviewAccess(): DiagramAccess {
     makeNewLink: async () => ({ visibility: "public", shareId: pretendShareId() }),
   });
   access.take({ visibility: "private", shareId: null });
+  access.level = level;
   return access;
 }
