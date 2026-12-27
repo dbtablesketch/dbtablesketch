@@ -213,27 +213,31 @@ async fn sv_11_4_the_test_gives_up_after_10_seconds_at_every_step() {
     assert_eq!(SEND_TIME_LIMIT, Duration::from_secs(10));
     assert_eq!(SmtpSender::default().time_limit(), SEND_TIME_LIMIT);
 
-    // The same limit made shorter, so the test does not wait 10 seconds for each step.
-    let short_limit = Duration::from_secs(1);
-    for (moment, step) in [
-        (SmtpMoment::Greeting, "connect"),
-        (SmtpMoment::Starttls, "tls"),
-        (SmtpMoment::SignIn, "sign_in"),
-        (SmtpMoment::Content, "send"),
-    ] {
-        let mail_server = FakeSmtpServerPlan::new(SmtpSecurity::Starttls)
-            .silent_at(moment)
-            .start()
-            .await;
-        let mut server = server_sending_to(&format!("silent-{moment:?}"), &mail_server).await;
-        let sender = mail_server.trusting_sender().with_time_limit(short_limit);
-        server.mail_sender = Arc::new(sender);
-        let started_at = Instant::now();
-        let answer = server.send_test_mail().await;
-        let case = format!("{moment:?}");
-        assert_eq!(failed_reply(&answer, step, &case), Value::Null);
-        assert!(started_at.elapsed() < SEND_TIME_LIMIT, "{case}");
-    }
+    tokio::join!(
+        assert_gives_up_at(SmtpMoment::Greeting, "connect"),
+        assert_gives_up_at(SmtpMoment::Starttls, "tls"),
+        assert_gives_up_at(SmtpMoment::SignIn, "sign_in"),
+        assert_gives_up_at(SmtpMoment::Content, "send"),
+    );
+}
+
+/// Checks that a mail server that goes silent at the moment ends the test mail at this step.
+async fn assert_gives_up_at(moment: SmtpMoment, step: &str) {
+    // Shorter than the real limit, with room for Windows: it tries `localhost` as `::1` first, where
+    // the fake server does not listen, and takes about 2 seconds to see that.
+    let short_limit = Duration::from_secs(4);
+    let mail_server = FakeSmtpServerPlan::new(SmtpSecurity::Starttls)
+        .silent_at(moment)
+        .start()
+        .await;
+    let mut server = server_sending_to(&format!("silent-{moment:?}"), &mail_server).await;
+    let sender = mail_server.trusting_sender().with_time_limit(short_limit);
+    server.mail_sender = Arc::new(sender);
+    let started_at = Instant::now();
+    let answer = server.send_test_mail().await;
+    let case = format!("{moment:?}");
+    assert_eq!(failed_reply(&answer, step, &case), Value::Null);
+    assert!(started_at.elapsed() < SEND_TIME_LIMIT, "{case}");
 }
 
 // AC: SV-11.4
