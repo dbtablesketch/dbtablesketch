@@ -4,7 +4,7 @@
 //! things that happened to this history, so it goes back the way it came, newest first.
 
 use super::{History, HistoryEntry, LARGEST_UNDO_DEPTH};
-use crate::code_mode::StepDirection;
+use crate::code_mode::{StepDirection, StepText, TextStep};
 use crate::editing::Change;
 use crate::model::Id;
 
@@ -76,6 +76,20 @@ impl History {
             self.undo_entries.remove(0);
         }
         OwnPart { number, start: 0 }
+    }
+
+    /// What the entry `number`, on either stack, changed in the DBML text.
+    pub(crate) fn texts_of(&self, number: u64) -> Vec<StepText> {
+        let mut entries = self.undo_entries.iter().chain(&self.redo_entries);
+        let entry = entries.find(|entry| entry.number == number);
+        entry.map_or_else(Vec::new, |entry| entry.texts.clone())
+    }
+
+    /// The edits of the DBML text of every entry.
+    pub(crate) fn text_steps_mut(&mut self) -> impl Iterator<Item = &mut TextStep> {
+        let entries = self.undo_entries.iter_mut().chain(&mut self.redo_entries);
+        let texts = entries.flat_map(|entry| &mut entry.texts);
+        texts.filter_map(|text| text.step.as_mut())
     }
 
     /// Takes the changes of a waiting batch out of the history.

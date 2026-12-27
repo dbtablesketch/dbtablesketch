@@ -1085,20 +1085,39 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 
 | Core request / event | Payload |
 | --- | --- |
-| `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code changes also make `live.send` |
+| `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
 | `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | event `live.send` | `{ message }`: a batch for the server |
-| event `live.waiting` | `{ count }`, when it changed: batches the server has not confirmed; the save status shows it |
+| event `live.waiting` | `{ count, has_unsent_code }`, when it changed: `count` batches the server has not confirmed; `has_unsent_code` when typed code stays here, since it has errors or the server refused it. The save status shows both |
 
 - **`not_applied`** lists the own batches that are gone with the message, as
-  `{ batch_id, label, code, message, details }`: the refused one, and each that
+  `{ batch_id, label, code, message, details, is_code_kept }`: the refused one, and each that
   no longer runs behind the batch that came in. `label` is that of its undo
   step, which is gone too. `details.user_id` is who changed what it needed,
   which can be the person's own id when it was another tab. The `refused` that
   the server then sends for the same batch changes nothing and answers an empty
   list. When the server took such a batch after all, it comes back as a
   `batch` like those of others
+- **The code in the editor** is the server's text with the edits of the waiting
+  batches on top, and above them the code that no batch has. A batch of somebody
+  else's goes in at the bottom, and what stands above is moved by the rules below,
+  also while it has errors; `dbml.edits` tells the difference.
+  - Code without errors becomes one batch, a comment too. Code with errors is not
+    sent; once it reads, also through somebody else's change, all of it is
+  - The confirmed batch takes the place of what was made of the code here. When
+    both are the same, neither `dbml.edits` nor an id in `changed` is sent
+  - A change on the canvas gets its edits from the server. No code is read, and
+    `serialize` waits, until they are here. Without a connection the reader makes
+    them. An editor without the code open asks no reader for anything
+  - Refused code goes out of the diagram and stays in the text (`is_code_kept` in
+    `not_applied`). It is not sent again before more is typed (`dbml.edit`), and
+    neither is code that replaced the same text as somebody else's change
+  - A refusal with `can_be_sent_again` is not told: the same `batch_id` is sent
+    with the code where it belongs now
+  - When the text is behind the diagram, the editor of whoever may change it sends
+    a change of nothing (`settings.update` of no setting), with which the server
+    writes the text again
 - **`changed`** has no ids when only a confirmation came in, and leaves out the
   waiting batches that did the same as before
 - **`dirty`** is true while a batch waits, and a batch of somebody else does not
@@ -1132,14 +1151,14 @@ connection with 1008.
 | From the editor | Fields |
 | --- | --- |
 | `join` | `revision` (what `GET` answered or the last one received), `app_version` |
-| `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`) and `created_objects` (`[{ id, kind, name }]`), below |
+| `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`), `created_objects` (`[{ id, kind, name }]`) and, for an undo or a redo of typed code, `reverts` (`{ mode, changes }`), below |
 | `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `view` (the visible rectangle) |
 
 | From the server | Fields |
 | --- | --- |
 | `joined` | `revision`, `access`, `connection_id`, `people`; the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown |
-| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
+| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level |
 | `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
@@ -1175,6 +1194,15 @@ connection with 1008.
   step that goes back only whole `details.whole`: `diagram` for a restore,
   else `step`.
   The TypeScript core answers `unsupported`
+- **Undo of typed code** is a batch of `code_changes` that takes one's own
+  characters back (a redo makes them again) and leaves what others typed since. The
+  server reads the text it makes as that of any typed code, and refuses it with
+  `code_conflict` when it has errors. `reverts` has what the step changed in the
+  diagram, in the form of `changes.revert`: the server takes that back beside the
+  document and reads the text against the result, so an object that comes back has
+  its id, its place and its sample data. The text decides wherever the two differ.
+  When somebody typed over the characters, `undo` fails with `conflict` and the
+  step is passed over. A refused undo leaves the text as it was before it
 - **`created_ids`** are taken in order. When running a batch needs others (a
   dialect change that met a new column), the server's list in `batch` counts,
   and the sender runs its batch again with it. New objects of typed code take
@@ -1202,6 +1230,8 @@ connection with 1008.
   A text with errors stays, with empty `code_changes`, until code without errors
   comes. A diagram that no text can say (two tables of one name) keeps its comments
   and has a text with that error until a batch mends it
+- **`is_code_written_again`** is true when the server wrote the whole text again, so
+  its comments are gone (CM-03.7); the editor tells the person with `dbml.rewritten`
 - **A `document.replace`** beside other operations is `unsupported` when either
   document has a text. Until part 5 of `live-code` the server takes only a
   `document.replace` alone for a diagram with a text

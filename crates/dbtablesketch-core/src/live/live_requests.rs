@@ -6,7 +6,7 @@
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use super::live_session::{receive_batch, receive_refusal, start, stop};
+use super::live_session::{receive_batch, receive_refusal, require_edit_access, start, stop};
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
 use crate::session::CoreState;
@@ -33,8 +33,12 @@ pub(crate) fn answer_live_request(
     environment: &mut dyn CoreEnvironment,
 ) -> Option<Result<Value, CoreFailure>> {
     let request_type = message["type"].as_str()?;
-    if let Err(failure) = refuse_code(request_type, state) {
-        return Some(Err(failure));
+    if request_type == "dbml.edit" {
+        if let Err(failure) = require_edit_access(state) {
+            return Some(Err(failure));
+        }
+        // Typing goes on, so what the server refused is tried again with it.
+        state.code.is_code_held = false;
     }
     let mut requests = LIVE_REQUESTS.iter();
     let (_, handler) = requests.find(|(name, _)| *name == request_type)?;
@@ -44,22 +48,6 @@ pub(crate) fn answer_live_request(
         ))));
     };
     Some(handler(payload, state, environment))
-}
-
-/// The server cannot change the DBML text yet, so nothing changes it here: typed code does, and so
-/// does the reader when a kept text does not say what the diagram has.
-fn refuse_code(request_type: &str, state: &CoreState) -> Result<(), CoreFailure> {
-    let Some(open) = state.open.as_ref().filter(|_| state.live.is_some()) else {
-        return Ok(());
-    };
-    let has_text = open.diagram.dbml_text.is_some();
-    if request_type == "dbml.edit" || (request_type == "dbml.get" && has_text) {
-        return Err(CoreFailure::new(
-            ErrorCode::Unsupported,
-            "Live editing does not support changing the code yet",
-        ));
-    }
-    Ok(())
 }
 
 fn start_request(

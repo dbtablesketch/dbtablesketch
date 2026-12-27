@@ -48,6 +48,17 @@ pub(super) struct LiveCode {
     /// The document as the reader knows it.
     known_document: KnownDocument,
     last_reading_id: u64,
+    /// Whether the last batch wrote the whole text again.
+    pub(super) is_written_again: bool,
+}
+
+/// What typed code is read beside.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Beside<'diagram> {
+    /// The document itself, which the reader may know already.
+    Document(&'diagram Diagram),
+    /// The document with the changes of an undo taken back.
+    Another(&'diagram Diagram),
 }
 
 /// A copy reads its text itself once it needs to.
@@ -129,6 +140,7 @@ impl LiveCode {
                 let changes = vec![change];
                 match self.write_with(diagram, changes, false, code_relationships, make_id)? {
                     CodeReadingAnswer::Written(written) => {
+                        self.is_written_again = written.is_written_again;
                         let mut edits = written.edits.into_iter();
                         edits.next().ok_or_else(unexpected_answer)
                     }
@@ -155,16 +167,20 @@ impl LiveCode {
         Ok(TextEdit::default())
     }
 
-    /// Reads `text`, the text of `diagram` with typed code in it. What is new gets the id it has in
+    /// Reads `text`, the text of the document with typed code in it, beside `known`. What is new gets the id it has in
     /// `created_objects`, and one from `make_id` when it is not there. [`LiveCode::open`] was called
     /// before; [`LiveCode::take_in`] follows once the document changed.
     pub(super) fn read_typed(
         &mut self,
-        diagram: &Diagram,
+        known: Beside<'_>,
         text: &str,
         created_objects: &[CreatedObject],
         make_id: &mut dyn FnMut() -> Id,
     ) -> Result<TypedReading, CoreFailure> {
+        let (diagram, is_another) = match known {
+            Beside::Document(diagram) => (diagram, false),
+            Beside::Another(diagram) => (diagram, true),
+        };
         if self.state == TextState::IsBehind {
             // Taking the code would take back what the diagram has and the text does not.
             return Err(CoreFailure::new(
@@ -174,7 +190,7 @@ impl LiveCode {
         }
         let sent_ids = created_objects.iter().map(|object| Some(&object.id));
         let sent_ids: Vec<Option<&Id>> = sent_ids.collect();
-        let mut is_beside_diagram = self.state != TextState::Follows;
+        let mut is_beside_diagram = is_another || self.state != TextState::Follows;
         let (mut reading, mut ids) =
             self.read_with_ids(diagram, text, is_beside_diagram, &sent_ids, make_id)?;
         let is_new = !reading.change.is_empty();
@@ -197,10 +213,14 @@ impl LiveCode {
             mut change,
             name,
             description,
+            created_ids: _,
         } = reading;
         let has_error = |found: &DbmlDiagnostic| found.severity == DbmlSeverity::Error;
         if diagnostics.iter().any(has_error) {
-            if is_beside_diagram {
+            if is_another {
+                // The reader knows a document that there will not be.
+                self.forget();
+            } else if is_beside_diagram {
                 self.reader = CodeReader::new();
             }
             let errors = diagnostics.into_iter().filter(has_error);
@@ -258,6 +278,7 @@ impl LiveCode {
     /// Writes the whole text again from the diagram, without its comments.
     fn write_again(&mut self, diagram: &Diagram) -> TextEdit {
         self.forget();
+        self.is_written_again = true;
         let code_relationships = diagram.settings.code_relationships;
         let written = write_dbml_as(&diagram.schema, code_relationships);
         TextEdit::between(text_of(diagram), &written)

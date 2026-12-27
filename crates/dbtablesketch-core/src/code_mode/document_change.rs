@@ -52,11 +52,47 @@ fn without_removed<Layout>(removed: &[Id], places: &BTreeMap<Id, Layout>) -> Pla
     with_place.map(|id| (id.clone(), None)).collect()
 }
 
+/// The places that differ in `after`.
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+fn other_places<Layout: Clone + PartialEq>(
+    before: &BTreeMap<Id, Layout>,
+    after: &BTreeMap<Id, Layout>,
+) -> Places<Layout> {
+    let gone = before.keys().filter(|id| !after.contains_key(*id));
+    let gone = gone.map(|id| (id.clone(), None));
+    let set = after
+        .iter()
+        .filter(|(id, place)| before.get(*id) != Some(*place));
+    let set = set.map(|(id, place)| (id.clone(), Some(place.clone())));
+    gone.chain(set).collect()
+}
+
 impl LayoutChange {
     /// Whether every place stays as it is.
     #[cfg(feature = "live")]
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// The objects whose places change.
+    #[cfg(feature = "live")]
+    pub fn ids(&self) -> impl Iterator<Item = &Id> {
+        let tables = self.tables.iter().map(|(id, _)| id);
+        let groups = self.groups.iter().map(|(id, _)| id);
+        let notes = self.notes.iter().map(|(id, _)| id);
+        let relationships = self.relationships.iter().map(|(id, _)| id);
+        tables.chain(groups).chain(notes).chain(relationships)
+    }
+
+    /// The change that makes `before` into `after`.
+    #[cfg(all(feature = "live", feature = "dbml-import"))]
+    pub fn between(before: &Layout, after: &Layout) -> Self {
+        Self {
+            tables: other_places(&before.tables, &after.tables),
+            groups: other_places(&before.groups, &after.groups),
+            notes: other_places(&before.notes, &after.notes),
+            relationships: other_places(&before.relationships, &after.relationships),
+        }
     }
 
     /// The places a change of the schema takes away, and the lines it turns around. Called before

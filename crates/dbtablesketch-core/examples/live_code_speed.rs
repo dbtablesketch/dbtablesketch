@@ -266,6 +266,7 @@ fn measure_typed_renames(text: &str, schema: &SchemaSection) {
             code_changes: &changes,
             own_waiting: &[],
             created_objects: &[],
+            reverts: None,
             earlier: &[],
             updated_at: "2026-12-27T10:00:00.000Z",
         };

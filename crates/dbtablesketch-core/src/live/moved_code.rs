@@ -6,12 +6,16 @@
 //! whole lines. The same change made twice counts once. Where both put other text in the place of
 //! the same text, or anything else would be lost or run together, the code cannot be moved.
 
+#[cfg(feature = "dbml-import")]
 use std::collections::HashMap;
 
+#[cfg(feature = "dbml-import")]
 use super::same_moment::EarlierBatch;
+#[cfg(feature = "dbml-import")]
 use super::typed_code::OwnWaiting;
 use crate::protocol::TextChange;
 
+#[cfg(feature = "dbml-import")]
 /// A batch that ran after the typed code's `base_revision`, with what it did to the text.
 #[derive(Debug, Clone, Copy)]
 pub struct EarlierCode<'batch> {
@@ -61,6 +65,7 @@ impl PlacedChange {
 /// A part of the text, from its first unit to the one behind it.
 type Span = (usize, usize);
 
+#[cfg(feature = "dbml-import")]
 /// Why code cannot be moved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum CannotMove {
@@ -112,6 +117,7 @@ fn placed(changes: &[TextChange]) -> Option<Vec<PlacedChange>> {
     Some(placed)
 }
 
+#[cfg(feature = "dbml-import")]
 /// The edit that takes `changes` back, without the text it brings back.
 fn taken_back(changes: &[PlacedChange]) -> Vec<PlacedChange> {
     let (mut inserted, mut removed) = (0, 0);
@@ -239,6 +245,7 @@ pub(super) struct MovedCode {
     /// Its changes of that text.
     pub changes: Vec<TextChange>,
     /// The batches that changed the same places, by their place in the list.
+    #[cfg_attr(not(feature = "dbml-import"), expect(dead_code))]
     pub met: Vec<usize>,
     /// What stands in the text after the changes where the text around it was deleted.
     left_alone: Vec<Span>,
@@ -265,12 +272,14 @@ impl MovedCode {
     }
 }
 
+#[cfg(feature = "dbml-import")]
 /// Another's edit on the way to where the typed code stands.
 struct OtherEdit {
     batch: usize,
     changes: Vec<PlacedChange>,
 }
 
+#[cfg(feature = "dbml-import")]
 /// The edits by others that lie between the text the person typed in and the text of now, each
 /// placed in the text behind the ones before it.
 fn edits_between(
@@ -343,6 +352,7 @@ fn edits_between(
     }
 }
 
+#[cfg(feature = "dbml-import")]
 /// Moves `code_changes`, placed in the text of the `base_revision` with `own_waiting` made, behind
 /// the batches after it, which are `earlier` in the order they ran.
 pub(super) fn move_code(
@@ -365,6 +375,15 @@ pub(super) fn move_code(
         left_alone.extend(next.left_alone);
         moved = next.changes;
     }
+    finish_moving(moved, met, left_alone).ok_or(CannotMove::IsNoEdit)
+}
+
+/// The changes as they are sent, with what they leave alone. `None` when a place is too far away.
+fn finish_moving(
+    moved: Vec<PlacedChange>,
+    met: Vec<usize>,
+    mut left_alone: Vec<Span>,
+) -> Option<MovedCode> {
     // From here on the places are those after the changes.
     for span in &mut left_alone {
         let from = place_behind(span.0, &moved);
@@ -395,16 +414,37 @@ pub(super) fn move_code(
             insert: change.insert.unwrap_or_default(),
         })
     };
-    Ok(MovedCode {
-        changes: (moved.into_iter().map(as_change))
-            .collect::<Option<_>>()
-            .ok_or(CannotMove::IsNoEdit)?,
+    Some(MovedCode {
+        changes: moved.into_iter().map(as_change).collect::<Option<_>>()?,
         met,
         left_alone,
     })
 }
 
-#[cfg(test)]
+/// `edit` behind `earlier`, another edit of the same text, as the server moves typed code. `None` when
+/// both put other text in one place.
+pub(super) fn move_behind(edit: &[TextChange], earlier: &[TextChange]) -> Option<MovedCode> {
+    let moved = behind(&placed(edit)?, &placed(earlier)?, true)?;
+    let has_met = moved.has_met.then_some(0);
+    finish_moving(
+        moved.changes,
+        has_met.into_iter().collect(),
+        moved.left_alone,
+    )
+}
+
+/// The edit `earlier` as it is behind `later`, so that both end at the text that [`move_behind`] gives.
+pub(super) fn move_in_front(
+    earlier: &[TextChange],
+    later: &[TextChange],
+) -> Option<Vec<TextChange>> {
+    let (earlier, later) = (placed(earlier)?, placed(later)?);
+    behind(&later, &earlier, true)?;
+    let moved = behind(&earlier, &later, false)?;
+    Some(finish_moving(moved.changes, Vec::new(), Vec::new())?.changes)
+}
+
+#[cfg(all(test, feature = "dbml-import"))]
 mod tests {
     use super::*;
     use crate::code_mode::TextEdit;
@@ -629,5 +669,31 @@ mod tests {
         // The own batch was refused, so nobody has the text that this was typed in.
         let refused = move_code(&next, &waiting(&own), &[earlier_other]);
         assert_eq!(refused.err(), Some(CannotMove::HasNoPlace(None)));
+    }
+
+    #[test]
+    fn the_editors_two_halves_end_where_the_server_does() {
+        let text = "0123456789abcdef";
+        let mut moved_count = 0;
+        for seed in 0..5_000 {
+            let mut dice = Dice::new(seed);
+            let earlier = random_changes(&mut dice, text.len(), "F");
+            let later = random_changes(&mut dice, text.len(), "S");
+            let (behind, in_front) = (
+                move_behind(&later, &earlier),
+                move_in_front(&earlier, &later),
+            );
+            let (Some(behind), Some(in_front)) = (&behind, &in_front) else {
+                assert!(behind.is_none() && in_front.is_none(), "seed {seed}");
+                continue;
+            };
+            moved_count += 1;
+            assert_eq!(
+                made(&made(text, &earlier), &behind.changes),
+                made(&made(text, &later), in_front),
+                "seed {seed}"
+            );
+        }
+        assert!(moved_count > 1_000);
     }
 }

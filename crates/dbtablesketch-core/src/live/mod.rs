@@ -6,27 +6,28 @@
 //! moved behind what others typed ([`TypedBatch`]) and reaches every copy as a change of the schema
 //! with edits of the text ([`CodeBatch`]).
 
-#[cfg(feature = "dbml-import")]
 mod created_objects;
 #[cfg(feature = "dbml-import")]
 mod live_code;
+mod live_code_session;
 mod live_document;
 mod live_requests;
 mod live_session;
-#[cfg(feature = "dbml-import")]
 mod moved_code;
+mod own_code;
 mod same_moment;
 mod typed_code;
 mod written_fields;
 
-#[cfg(feature = "dbml-import")]
 pub use created_objects::name_created_objects;
+pub(crate) use live_code_session::take_reader_edits;
 pub use live_document::{BatchFailure, LiveBatch, LiveDocument, RunBatch};
 pub(crate) use live_requests::{RECEIVE_REQUEST, answer_live_request};
 pub use live_session::LiveSession;
-pub(crate) use live_session::{apply_own_step, require_edit_access, turn_own_step};
+pub(crate) use live_session::{apply_own_step, require_edit_access, tell_waiting, turn_own_step};
 #[cfg(feature = "dbml-import")]
 pub use moved_code::EarlierCode;
+pub(crate) use own_code::{note_text_behind, send_typed_code};
 pub use same_moment::{EarlierBatch, ReplacedValue, find_reason, find_replaced};
 #[cfg(feature = "dbml-import")]
 pub use typed_code::TypedBatch;
@@ -35,6 +36,8 @@ pub use typed_code::{
 };
 pub use written_fields::{NameChange, WrittenCell, WrittenField, WrittenFields, WrittenName};
 
+#[cfg(all(test, feature = "dbml-import"))]
+mod live_code_session_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod live_code_tests;
 #[cfg(test)]

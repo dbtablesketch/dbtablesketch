@@ -34,6 +34,7 @@ struct Typed {
     code_changes: Vec<TextChange>,
     own_waiting: Vec<OwnWaiting>,
     created_objects: Vec<CreatedObject>,
+    reverts: Option<Value>,
 }
 
 impl Typed {
@@ -105,6 +106,7 @@ impl Shared {
             code_changes: &typed.code_changes,
             own_waiting: &typed.own_waiting,
             created_objects: &typed.created_objects,
+            reverts: typed.reverts.as_ref(),
             earlier: &earlier,
             updated_at: LATER,
         };
@@ -163,7 +165,12 @@ impl Shared {
             ..batch
         };
         let repeated = self.copy.run(batch, &mut make_id);
-        assert_eq!(repeated.as_ref(), Ok(&run));
+        // Only the server's copy knows whether it wrote the text again.
+        let expected = RunBatch {
+            is_code_written_again: false,
+            ..run.clone()
+        };
+        assert_eq!(repeated, Ok(expected));
         self.finish(user_id, &run);
         run
     }

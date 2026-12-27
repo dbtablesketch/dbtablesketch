@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{SchemaChange, TextEdit};
 use crate::dbml::WrittenObject;
+#[cfg(feature = "live")]
+use crate::model::Id;
 use crate::model::{CodeRelationships, Dialect};
 use crate::protocol::{DbmlDiagnostic, TextChange};
 
@@ -158,6 +160,9 @@ pub struct CodeReading {
     pub name: Option<String>,
     /// The diagram's new description, when the `Note` of the text's `Project` changed.
     pub description: Option<String>,
+    /// The ids made while reading, in order. A live document sends them with the code.
+    #[cfg(feature = "live")]
+    pub created_ids: Vec<Id>,
 }
 
 /// The edits that make a text follow its diagram.

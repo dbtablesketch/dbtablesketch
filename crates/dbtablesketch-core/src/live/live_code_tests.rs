@@ -169,7 +169,12 @@ impl Copies {
             .editor
             .run(batch, &mut || unreachable!("the batch brings its ids"))
             .unwrap_or_else(|failure| panic!("{operations}: {failure:?}"));
-        assert_eq!(run, repeated, "{operations}");
+        // Only the server's copy knows whether it wrote the text again.
+        let expected = RunBatch {
+            is_code_written_again: false,
+            ..run.clone()
+        };
+        assert_eq!(expected, repeated, "{operations}");
         assert!(
             self.server.to_json() == self.editor.to_json(),
             "{operations}: the copies differ"

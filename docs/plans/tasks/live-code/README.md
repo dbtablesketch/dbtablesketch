@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 The text follows (2026-12-27; the tests of `live_code_tests.rs` have not run yet, CI on the last commit is open)
 - [x] Part 2 Typed code (2026-12-27; RT-06.3 and RT-06.4 passed on `6bfcf6ff`; six smaller tests mended after it have not run yet, CI on the last commit is open)
-- [ ] Part 3 The editor's half
+- [x] Part 3 The editor's half (2026-12-27; the tests of `live_code_session_tests.rs` have not run yet, CI on the last commit is open)
 - [ ] Part 4 The simulation with code
 - [ ] Part 4b Following only what changed
 - [ ] Part 5 Code on the server
@@ -96,17 +96,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D13 (2026-12-27, part 2): the first code of a diagram without a text cannot be placed after somebody else's change of the diagram but for its layout, and is refused with `can_be_sent_again`. Reason: no edit says how the writer's text changed, and the server does not have the diagram of the `base_revision`.
 - D14 (2026-12-27, part 2): code for a text that is behind the diagram is refused with `conflict`. Reason: taking it would take back what the diagram has; the next batch of operations writes the text again.
 - D15 (2026-12-27, part 2): the image's `compressedBytes` from 19,490,000 to 21,560,000, by the rule of its `$comment` (measured plus about 10%, up to the next 10 kB). Reason: the server reads DBML since part 1, 19,598,746 bytes measured on `d57cd22c`.
+- D16 (2026-12-27, part 3): an undo of typed code is a batch of `code_changes`, one's own characters moved behind what others typed since, with `reverts`: the step's changes in the form of `changes.revert`. The server takes those back on a copy of the document, reads the text beside that copy and sends the difference to its own. Reason: the text decides, as for any typed code, and still what comes back has the id, the place and the sample data that no text says. A `changes.revert` alone would lose the characters, `code_changes` alone the rest.
+- D17 (2026-12-27, part 3): while connected, a change on the canvas gets its edits of the text from the server only; the editor's reader makes them without a connection. No typed code is read until they are here. Reason: two readers would each work for the same edits, and the text would change twice; typed code read before would take the change back.
+- D18 (2026-12-27, part 3): code that put other text where somebody else did too is not sent by itself, also when it was never refused. It waits until its person types again. Reason: it would take the place of the other's text without anybody having decided that.
+- D19 (2026-12-27, part 3): a batch says `is_code_written_again` when the whole text was written again, and the editor sends `dbml.rewritten`. Reason: comments are gone then (CM-03.7), and nobody would hear why.
+- D20 (2026-12-27, part 3): when the text is behind its diagram, the editor of whoever may change the diagram sends a change of nothing as soon as the code is opened, not only with the first code (as D14 has it). Reason: code typed in the old text would meet a text in which nearly every line is another.
 
 ## Handoff
 
-- Done: parts 1 and 2. The server's `LiveDocument` takes typed code; nothing calls it yet.
-  - `LiveDocument::run_typed(TypedBatch, make_id, most_bytes)` (server, needs `follow_code`): moves the code, reads it, changes the schema or gives `BatchFailure::CodeConflict`. A refusal changes nothing.
-  - `LiveDocument::run_code(CodeBatch)` (every other copy, no reader): makes `RunBatch::schema_change` (`TypedChange`, the type on the wire) and `code_changes`. A `RunBatch` of operations has `schema_change: None`.
-  - `live/moved_code.rs`: `move_code`, by places in UTF-16 units alone (D10, D11). `live/typed_code.rs`: the types on the wire and who is the reason. `live/created_objects.rs`: `name_created_objects` (D12).
-  - `WrittenFields::names` (new, stored in `written_fields`): the names that came, went or changed, for `details.object`.
-  - `sent_batch.rs` on the server already turns a `CodeConflict` into a `refused` with `code_conflict`.
-  - The rules and names on the wire are in `09-core-interface.md`, Live editing, from **Code** on.
-- Measured on CI's Ubuntu runner: 2,000 tables, 1.44 MB of text, 100 runs each (`cargo run --release -p dbtablesketch-core --example live_code_speed`):
+- Done: parts 1 to 3. The editor's core sends, receives and undoes typed code; no app uses it yet, and the server does not take such a batch over the connection.
+  - `live/live_code_session.rs`: the text as layers. The server's text, an edit of each waiting batch (`TextLayer`), and the unsent code (`later_edits` of `CodeSession`). `take_text` takes them apart, `move_layer` and `show_text` put them together behind a change.
+  - `live/own_code.rs`: `send_typed_code`, `turn_own_code` (undo and redo), `send_code_again` (`can_be_sent_again`), `note_text_behind`.
+  - `live/live_session.rs`: `BatchContent` is `Operations` or `Code`; `run_again` runs the waiting batches and moves their text in one pass. Typed code runs again as its own changes, field by field, until the server's reading comes.
+  - `code_mode/code_session/live_text.rs`: what others changed counts as edits between the undo steps, so the steps of code mode still find their characters.
+  - `TypedBatch::reverts` (server, D16) and `RunBatch::is_code_written_again` (D19) are new. `CodeReading::created_ids` too, only with the feature `live`.
+  - The rules and names are in `09-core-interface.md`, Live editing.
+- CI on `4b8b7491`, read before the first push: the Rust jobs on Ubuntu, Windows and macOS, the server tests on PostgreSQL, `wasm` and CodeQL passed, so the six tests mended in part 2 are right. `server e2e` and five `e2e (app)` shards were still running; the push of this part cancels them, and they run again on it.
+- **Not run yet**: every test of `live/live_code_session_tests.rs`, `the_editors_two_halves_end_where_the_server_does` in `moved_code.rs`, and all older live tests on the changed session. Expect that some need mending: about 900 changed lines ran for the first time in CI.
+- Local checks: `cargo clippy` for the workspace, and for the core without features and with `dbml-import` and `live,dbml-import`; `cargo fmt --check`. With `live` alone the library is clean, but its test target has helpers that nobody uses, as before this part. `bun run check` stops at the type check of `apps/web`, since the WebAssembly modules are not built here; no TypeScript changed.
+- Measured in part 2 on CI's Ubuntu runner, not again since: 2,000 tables, 1.44 MB of text, 100 runs each (`cargo run --release -p dbtablesketch-core --example live_code_speed`):
 
   | Step | Median | Slowest | Limit |
   |---|---|---|---|
@@ -116,24 +124,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
   | Batch: a table moved | 4.3 ms | 7.1 ms | 20 ms (RT-01.9) |
   | Batch: a column renamed, a table renamed, a table added | 359 to 371 ms | 407 ms | 20 ms: missed, part 4b |
 
-  When new objects come in another order than the sender met them (D12), the text is read twice: not measured, about 130 ms more.
-- Sizes on `6bfcf6ff`: `core.wasm` 470,677 and `dbml.wasm` 400,967 bytes gzip, neither grown by this part; the image 19,611,057 (12,311 more than on `d57cd22c`), budget 21,560,000 (D15).
-- CI on `6bfcf6ff`, read before the last commit: 1,576 of 1,582 Rust tests passed, among them both of RT-06.3 and both of RT-06.4. What failed and was mended after it, so has not run again:
-  - `typed_code_tests.rs`: `code_that_mends_a_text_with_errors_makes_both_agree_again`, `code_with_errors_of_its_own_is_nobody_elses_fault`, `the_first_code_after_a_change_of_the_diagram_has_to_be_sent_again`, `two_people_who_type_the_first_code_both_keep_it` (mistakes in the tests) and `typed_code_that_makes_the_document_too_large_changes_nothing` (a real one: code that changes no object gave places to objects without one). `same_moment_tests.rs`: `a_batch_tells_the_names_that_came_went_and_changed` (the test).
-  - CodeQL: two tests put a user id in a panic's message. `js`: the workflow that measured, taken out again.
-  - `server e2e` was still running.
-- CI on `d57cd22c` (part 1): two wrong tests and the image's budget, mended in `3ca728c3`.
-- Local checks: `cargo clippy` (also without features, and with `live` or `dbml-import` alone) and `cargo fmt` pass. `bun run check` was not run: it stops at the type check of `apps/web`, since the WebAssembly modules are not built in this worktree; no TypeScript changed.
-- Checked by the adviser on Part 2 is checked from its Status, Handoff and commits; its last fixes had not run when part 3 began.
-- Left: parts 3, 4, 4b and 5.
-- For part 3:
-  - The editor sends `own_waiting` with each batch of code, also for its waiting canvas changes, with the edit its own text got; and `created_objects`, from `name_created_objects` with the ids its reader was given. `moved_code.rs` and `created_objects.rs` are built with `dbml-import` only: lift that where the editor's core needs them, and look at the size of `core.wasm`.
-  - `can_be_sent_again`: move the code behind the batches received since and send it again, without telling the person.
-  - A text that is behind its diagram takes no code (D14): send a batch of operations first, which writes it again.
-  - New objects get their places from the server, which does not know the sender's grid or whether comments are shown, so a new table can move a little when its batch comes back.
-  - When a batch wrote the whole text again (D5, CM-03.7) nothing in it says so; an editor that wants to warn that the comments are gone needs a field for it.
-- For part 5: `messages.rs` has to read `own_waiting` and `created_objects` beside `code_changes` (and no `created_ids` there), and `EarlierCode` needs the stored `code_changes` and `batch_id` of each batch after the `base_revision`. The first code of a diagram needs one version of the writer everywhere (`09-core-interface.md`): decide what an editor of an older version gets, for example `reload_needed` by the `app_version` of `join`.
-- Decisions: D10 to D15.
-- Files: in `crates/dbtablesketch-core/src/live/`: `moved_code.rs`, `typed_code.rs`, `created_objects.rs`, `typed_code_tests.rs` (new), `live_code.rs`, `live_document.rs`, `written_fields.rs`; `examples/live_code_speed.rs`; `crates/dbtablesketch-server/src/features/live/sent_batch.rs`; `performance-budgets.json`; `09-core-interface.md`, `06-data-model.md`.
-- `develop` was merged in at the end of part 2; the only conflict was the comment of `performance-budgets.json`.
+  An undo of typed code clones and compares the whole document on the server besides: not measured.
+- Sizes: `core.wasm` and `dbml.wasm` are built without `live`, so what is new is not in them; the `wasm` job on this commit has the numbers.
+- Left: parts 4, 4b and 5.
+- For part 4:
+  - `simulated_network.rs` has a server that reads code (`accept_code`) and an editor with the code on screen (`open_code`, `type_over`, `start_typing`, `finish`). `any_row_of_typing_drawing_and_undoing_ends_equal` is a small run with two editors and no lost connections; the simulation can start from it.
+  - Not tried at random yet: a reading that is under way when a batch comes in (one test), batches made offline between typed code, another document in between.
+  - An undo that is refused and code typed on top of it: the code is sent again by itself.
+- For part 5:
+  - `messages.rs` has to read `own_waiting`, `created_objects` and `reverts` beside `code_changes` (and no `created_ids` there); `EarlierCode` needs the stored `code_changes` and `batch_id` of each batch after the `base_revision`. The `batch` message and the stored batch need `is_code_written_again`.
+  - A `reverts` that is no `changes.revert` fails with `invalid_op`; its length counts to the limit of a batch.
+  - A refused undo has no `user_id` from the server: the editor adds it.
+  - The first code of a diagram needs one version of the writer everywhere. This half compares nothing: an editor of another version would place its code in another text, be refused or end unequal. Part 5 decides by the `app_version` of `join`, for example `reload_needed`.
+- For `live-editor`: the code view asks for the code again after `live.start` when the diagram has a text; `live.waiting` has `has_unsent_code` for the save status of RT-06.2, and `not_applied` has `is_code_kept` to tell refused code, which stays, from a refused undo.
+- Decisions: D16 to D20.
+- Files: in `crates/dbtablesketch-core/src/`: the above, `live/live_code_session_tests.rs` (new), `live/live_document.rs`, `live/live_code.rs`, `live/typed_code.rs`, `live/moved_code.rs`, `live/live_requests.rs`, `code_mode/code_requests.rs`, `code_mode/text_sync.rs`, `code_mode/document_change.rs`, `editing/history/live_steps.rs`, `session/mod.rs`; `docs/plans/09-core-interface.md`.
 - Open questions: none.

@@ -10,10 +10,11 @@ use super::moved_code::{CannotMove, EarlierCode, MovedCode};
 use super::written_fields::NameChange;
 #[cfg(feature = "dbml-import")]
 use super::written_fields::WrittenName;
-use crate::code_mode::{DocumentChange, LayoutChange, SchemaChange};
+use crate::code_mode::{DocumentChange, LayoutChange, SchemaChange, place_new_objects};
 #[cfg(feature = "dbml-import")]
 use crate::dbml::{ParsedText, WrittenObject, parse, place_at};
 use crate::editing::{Change, ChangeRecorder};
+use crate::geometry::ViewOptions;
 use crate::model::{Diagram, Id};
 use crate::protocol::{DbmlDiagnostic, TextChange};
 
@@ -53,6 +54,9 @@ pub struct TypedBatch<'batch> {
     pub own_waiting: &'batch [OwnWaiting],
     /// The new objects, in the order the sender's reader met them.
     pub created_objects: &'batch [CreatedObject],
+    /// For an undo or a redo of typed code, `{ mode, changes }` as `changes.revert` has them: what the
+    /// step changed. The text decides, and this gives back what no text says.
+    pub reverts: Option<&'batch Value>,
     /// Every batch after the `base_revision`, the sender's own too, in the order they ran.
     pub earlier: &'batch [EarlierCode<'batch>],
     /// The time of the change, which becomes `meta.updated_at` in every copy.
@@ -108,14 +112,10 @@ impl TypedChange {
         change.record(document, recorder);
     }
 
-    /// [`TypedChange::record`] of a change without its layout, which it gets here: new objects go
-    /// beside those they belong to, as if one person had typed the code alone. Code that changes no
-    /// object, such as a comment, changes no place either.
-    #[cfg(feature = "dbml-import")]
+    /// [`TypedChange::record`] of a change without its layout, which it gets here: new
+    /// objects go beside those they belong to, as if one person had typed the code alone. Code that
+    /// changes no object, such as a comment, changes no place either.
     pub(super) fn record_with_places(&mut self, document: &mut Diagram) -> Vec<Change> {
-        use crate::code_mode::place_new_objects;
-        use crate::geometry::ViewOptions;
-
         if self.schema.is_empty() {
             return self.record(document);
         }
@@ -125,6 +125,18 @@ impl TypedChange {
         place_new_objects(document, ViewOptions::default(), None, &mut self.layout);
         self.layout.clone().record(document, &mut recorder);
         recorder.into_changes()
+    }
+
+    /// The change that makes `before` into `after`, as far as code says it.
+    #[cfg(feature = "dbml-import")]
+    pub(super) fn between(before: &Diagram, after: &Diagram) -> Self {
+        let other = |before: &String, after: &String| (before != after).then(|| after.clone());
+        Self {
+            schema: SchemaChange::between(&before.schema, &after.schema),
+            name: other(&before.name, &after.name),
+            description: other(&before.description, &after.description),
+            layout: LayoutChange::between(&before.layout, &after.layout),
+        }
     }
 }
 

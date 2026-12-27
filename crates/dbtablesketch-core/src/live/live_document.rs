@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use serde_json::{Map, Value, json};
 
 #[cfg(feature = "dbml-import")]
-use super::live_code::{LiveCode, TypedReading};
+use super::live_code::{Beside, LiveCode, TypedReading};
 #[cfg(feature = "dbml-import")]
 use super::moved_code::{MovedCode, move_code};
 #[cfg(feature = "dbml-import")]
@@ -16,7 +16,7 @@ use super::written_fields::WrittenFields;
 use crate::code_mode::{TextEdit, shown_text};
 use crate::document_lookup::ids_in_table;
 #[cfg(feature = "dbml-import")]
-use crate::document_lookup::require_unused_ids;
+use crate::document_lookup::{collect_object_ids, require_unused_ids};
 use crate::editing::{
     AfterOperation, BatchResult, Change, growth_of, json_bytes, require_operations,
     run_live_operations, undo_all,
@@ -55,6 +55,9 @@ pub struct RunBatch {
     pub code_changes: Option<Vec<TextChange>>,
     /// What typed code changed beside the text; `None` for a batch of operations.
     pub schema_change: Option<TypedChange>,
+    /// Whether the whole text was written again from the diagram, so its comments are gone (CM-03.7).
+    /// Only the document that let the text follow knows; everybody else is told.
+    pub is_code_written_again: bool,
 }
 
 /// Why a batch changed nothing.
@@ -293,7 +296,12 @@ impl LiveDocument {
         let reading = self.read_typed_checked(&mut code, batch, &moved, make_id);
         self.code = Some(code);
         let (text, mut schema_change, created_ids) = reading?;
-        let changes = schema_change.record_with_places(&mut self.diagram);
+        let changes = if schema_change.layout.is_empty() {
+            schema_change.record_with_places(&mut self.diagram)
+        } else {
+            // An undo brings its places.
+            schema_change.record(&mut self.diagram)
+        };
         let batch = CodeBatch {
             schema_change: &schema_change,
             code_changes: &moved.changes,
@@ -319,15 +327,29 @@ impl LiveDocument {
     ) -> Result<(String, TypedChange, Vec<Id>), BatchFailure> {
         let conflict = |conflict| BatchFailure::CodeConflict(Box::new(conflict));
         code.open(&self.diagram, make_id)?;
+        let reverted = match batch.reverts {
+            Some(reverts) => self.reverted(reverts, make_id)?,
+            None => None,
+        };
         let (text, edit) = self.edit_of_code(&moved.changes)?;
         let text = edit.apply(&text);
         if !moved.stands_alone(&text) {
             let joined = CodeConflict::of_joined_text(moved, batch.earlier);
             return Err(conflict(joined));
         }
-        match code.read_typed(&self.diagram, &text, batch.created_objects, make_id) {
-            Ok(TypedReading::Changes(schema_change, created_ids)) => {
-                Ok((text, *schema_change, created_ids))
+        let known = match &reverted {
+            Some(reverted) => Beside::Another(reverted),
+            None => Beside::Document(&self.diagram),
+        };
+        match code.read_typed(known, &text, batch.created_objects, make_id) {
+            Ok(TypedReading::Changes(mut schema_change, created_ids)) => {
+                let Some(mut reverted) = reverted else {
+                    return Ok((text, *schema_change, created_ids));
+                };
+                schema_change.record_with_places(&mut reverted);
+                let change = TypedChange::between(&self.diagram, &reverted);
+                let created_ids = new_ids(&self.diagram, &reverted);
+                Ok((text, change, created_ids))
             }
             Ok(TypedReading::HasErrors(errors)) => {
                 let errors = CodeConflict::of_errors(&text, errors, moved, batch.earlier);
@@ -338,6 +360,31 @@ impl LiveDocument {
                 code.forget();
                 Err(failure.into())
             }
+        }
+    }
+
+    /// The document as it would be with the changes of an undo taken back. The text of an undo is read
+    /// beside it, so what comes back has the id, the place and everything else that no text says.
+    /// `None` when nothing of them can go back.
+    #[cfg(feature = "dbml-import")]
+    fn reverted(
+        &self,
+        reverts: &Value,
+        make_id: &mut dyn FnMut() -> Id,
+    ) -> Result<Option<Diagram>, CoreFailure> {
+        let operation = json!({ "op": "changes.revert", "mode": reverts["mode"],
+            "changes": reverts["changes"] });
+        let mut document = self.diagram.clone();
+        match run_operations_once(
+            &mut document,
+            &[operation],
+            make_id,
+            &[],
+            &mut |_, _| Ok(()),
+        ) {
+            Ok(_) => Ok(Some(document)),
+            Err(failure) if failure.code == ErrorCode::Conflict => Ok(None),
+            Err(failure) => Err(failure),
         }
     }
 
@@ -394,6 +441,7 @@ impl LiveDocument {
             written: WrittenFields::of_typed_code(&self.diagram, &changes),
             code_changes: Some(batch.code_changes.to_vec()),
             schema_change: Some(batch.schema_change.clone()),
+            is_code_written_again: false,
         })
     }
 
@@ -432,6 +480,7 @@ impl LiveDocument {
             written: WrittenFields::of(&self.diagram, operations, &result.undo_steps),
             code_changes,
             schema_change: None,
+            is_code_written_again: self.take_written_again(),
         })
     }
 
@@ -508,10 +557,7 @@ impl LiveDocument {
     ) -> Result<TextEdit, CoreFailure> {
         let is_replace_alone = is_replace_alone(operations);
         if !is_replace_alone && operations.iter().any(replaces_document) {
-            return Err(CoreFailure::new(
-                ErrorCode::Unsupported,
-                "Another document with DBML code needs a batch of its own",
-            ));
+            return Err(replaced_beside_others());
         }
         #[cfg(feature = "dbml-import")]
         if let Some(code) = &mut self.code {
@@ -526,6 +572,15 @@ impl LiveDocument {
         Ok(TextEdit::default())
     }
 
+    /// Whether the last batch wrote the whole text again.
+    fn take_written_again(&mut self) -> bool {
+        #[cfg(feature = "dbml-import")]
+        if let Some(code) = &mut self.code {
+            return std::mem::take(&mut code.is_written_again);
+        }
+        false
+    }
+
     /// The document changed in a way that the reader of its text did not see.
     fn forget_code(&mut self) {
         #[cfg(feature = "dbml-import")]
@@ -535,7 +590,7 @@ impl LiveDocument {
     }
 }
 
-fn changes_do_not_fit() -> CoreFailure {
+pub(super) fn changes_do_not_fit() -> CoreFailure {
     CoreFailure::new(
         ErrorCode::InvalidOp,
         "The changes of the DBML code do not fit its text",
@@ -550,9 +605,22 @@ fn is_replace_alone(operations: &[Value]) -> bool {
     matches!(operations, [operation] if replaces_document(operation))
 }
 
+/// The ids that `after` has and `before` does not, in an order of their own.
+#[cfg(feature = "dbml-import")]
+fn new_ids(before: &Diagram, after: &Diagram) -> Vec<Id> {
+    let known = collect_object_ids(before);
+    let ids = collect_object_ids(after).into_keys();
+    let mut ids: Vec<Id> = ids
+        .filter(|id| !known.contains_key(id))
+        .map(str::to_owned)
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
 /// Runs a batch on the live document of an editor, as [`LiveDocument`] does on the server: what one of
-/// them did otherwise would leave the copies unequal. Its time is for the caller to set. A document
-/// with a text takes only another one in its place.
+/// them did otherwise would leave the copies unequal. Its time and its text are for the caller to set.
+/// Another document in place of one with a text, or with one, needs a batch of its own.
 pub(super) fn run_batch(
     document: &mut Diagram,
     operations: &[Value],
@@ -560,16 +628,22 @@ pub(super) fn run_batch(
     created_ids: &[Id],
     after_operation: AfterOperation<'_>,
 ) -> Result<BatchResult, CoreFailure> {
-    let is_replace_alone = is_replace_alone(operations);
-    if !is_replace_alone {
-        require_no_text(document)?;
-    }
+    let has_text = document.dbml_text.is_some();
     let result = run_operations_once(document, operations, make_id, created_ids, after_operation)?;
-    if !is_replace_alone && let Err(failure) = require_no_text(document) {
+    let is_beside_others =
+        !is_replace_alone(operations) && operations.iter().any(replaces_document);
+    if is_beside_others && (has_text || document.dbml_text.is_some()) {
         undo_all(result.undo_steps, document);
-        return Err(failure);
+        return Err(replaced_beside_others());
     }
     Ok(result)
+}
+
+fn replaced_beside_others() -> CoreFailure {
+    CoreFailure::new(
+        ErrorCode::Unsupported,
+        "Another document with DBML code needs a batch of its own",
+    )
 }
 
 /// Runs the operations, all or nothing, and refuses ids that the document has.
@@ -586,16 +660,6 @@ fn run_operations_once(
         return Err(failure);
     }
     Ok(result)
-}
-
-fn require_no_text(document: &Diagram) -> Result<(), CoreFailure> {
-    if document.dbml_text.is_some() {
-        return Err(CoreFailure::new(
-            ErrorCode::Unsupported,
-            "Live editing does not support a diagram with DBML code yet",
-        ));
-    }
-    Ok(())
 }
 
 /// Fails with `conflict` when one of the ids a batch made names two objects now. The ids come from

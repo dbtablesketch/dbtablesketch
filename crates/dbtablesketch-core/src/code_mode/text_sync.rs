@@ -299,6 +299,40 @@ impl CoreState {
         self.tell_edit(edit, &text);
     }
 
+    /// Puts the text of a live document in the place of the one before, which `edit` made of it. `None`
+    /// is a diagram that keeps no text: then an editor has the writer's.
+    #[cfg(feature = "live")]
+    pub(crate) fn show_live_text(
+        &mut self,
+        before: Option<String>,
+        after: Option<String>,
+        edit: &TextEdit,
+    ) {
+        let Some(after) = after else {
+            if before.is_some() {
+                self.code.written_text = before;
+                self.code.is_written_text_due = self.code.text_revision > 0;
+            }
+            return;
+        };
+        let is_first = before.is_none();
+        let before = before.or_else(|| self.code.written_text.take());
+        let is_same = before.as_ref() == Some(&after);
+        let first_edit = match &before {
+            Some(before) if is_first && !is_same => Some(TextEdit::between(before, &after)),
+            _ => None,
+        };
+        keep_text(self, after);
+        self.code.is_written_text_due = false;
+        if is_same {
+            return;
+        }
+        self.code.text_changed();
+        if let Some(before) = before {
+            self.tell_edit(first_edit.as_ref().unwrap_or(edit), &before);
+        }
+    }
+
     /// Tells the editor, when there is one, about an edit that was made in `text_before`.
     fn tell_edit(&mut self, edit: &TextEdit, text_before: &str) {
         if self.code.is_followed {
@@ -394,6 +428,14 @@ pub(super) fn take_in_edits(
     state.code.base_schema = None;
     let count = started.written_count.min(state.code.pending.len());
     let changes: Vec<PendingText> = state.code.pending.drain(..count).collect();
+    #[cfg(feature = "live")]
+    if state.live.is_some() {
+        let edits = written.edits.iter();
+        let edit = edits.fold(TextEdit::default(), |all, edit| all.then(edit));
+        crate::live::take_reader_edits(state, &edit);
+        state.commit_text(environment);
+        return finish_edits(state, written.diagnostics, written.is_written_again);
+    }
     let mut all_edits = TextEdit::default();
     for (change, edit) in changes.into_iter().zip(written.edits) {
         let is_new_step = matches!(
@@ -421,7 +463,16 @@ pub(super) fn take_in_edits(
         state.make_edit(&all_edits);
         state.commit_text(environment);
     }
-    if written.is_written_again {
+    finish_edits(state, written.diagnostics, written.is_written_again)
+}
+
+/// Tells what the reader found in the text with its edits, and goes on with the queue.
+fn finish_edits(
+    state: &mut CoreState,
+    diagnostics: Vec<DbmlDiagnostic>,
+    is_written_again: bool,
+) -> Option<Vec<DbmlDiagnostic>> {
+    if is_written_again {
         tell_rewritten(state, WRITTEN_WHOLE_MESSAGE);
     }
     let is_text_read = state.code.unread_edit().is_empty();
@@ -432,7 +483,7 @@ pub(super) fn take_in_edits(
         return None;
     }
     let event = DbmlDiagnosticsEvent {
-        diagnostics: written.diagnostics,
+        diagnostics,
         text_revision: revision,
     };
     state.emit("dbml.diagnostics", &event);

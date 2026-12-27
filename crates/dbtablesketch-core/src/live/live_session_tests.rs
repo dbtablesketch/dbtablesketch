@@ -272,7 +272,7 @@ fn a_step_is_sent_at_once_and_its_confirmation_changes_nothing_on_the_canvas() {
     room.omar.step(add_column("omars"));
     assert_eq!(
         room.omar.event("live.waiting"),
-        Some(&json!({ "count": 1 }))
+        Some(&json!({ "count": 1, "has_unsent_code": false }))
     );
     assert!(!room.omar.is_saved());
     let sent: Value = serde_json::from_str(&room.omar.sent[0]).expect("a message");
@@ -284,7 +284,7 @@ fn a_step_is_sent_at_once_and_its_confirmation_changes_nothing_on_the_canvas() {
     assert_eq!(changed["ids"], json!([]));
     assert_eq!(
         room.omar.event("live.waiting"),
-        Some(&json!({ "count": 0 }))
+        Some(&json!({ "count": 0, "has_unsent_code": false }))
     );
     let changed = room.sara.event("changed").expect("an event");
     assert_eq!(changed["ids"], json!(["omars", "users"]));
@@ -368,7 +368,7 @@ fn a_refused_batch_goes_and_takes_along_what_was_made_on_top_of_it() {
     assert!(!room.sara.history().can_undo);
     assert_eq!(
         room.sara.event("live.waiting"),
-        Some(&json!({ "count": 0 }))
+        Some(&json!({ "count": 0, "has_unsent_code": false }))
     );
     // The server refuses the second one too, which she knows already.
     let refused = Server::refuse(&room.sara.sent[1]);
@@ -386,7 +386,7 @@ fn batches_made_without_a_connection_are_sent_when_it_is_back() {
     assert!(room.sara.sent.is_empty());
     assert_eq!(
         room.sara.event("live.waiting"),
-        Some(&json!({ "count": 2 }))
+        Some(&json!({ "count": 2, "has_unsent_code": false }))
     );
     let other = json!({ "revision": 9, "access": "edit" });
     let failure = room.sara.send("live.start", other).expect_err("not there");
@@ -441,6 +441,7 @@ fn who_can_only_view_changes_nothing_and_still_receives() {
             json!({ "label": "Edit", "merge_key": null, "ops": add_column("saras") }),
         ),
         ("undo", json!({})),
+        ("dbml.edit", json!({ "changes": [], "editor_revision": 0 })),
     ] {
         let failure = room.sara.send(request_type, payload).expect_err("refused");
         assert_eq!(failure["code"], "unsupported");
@@ -528,25 +529,6 @@ fn an_import_reaches_everybody_as_the_operations_that_ran() {
     room.sara.send("undo", json!({})).expect("an undo");
     room.settle();
     assert_eq!(room.diagram().schema.tables.len(), 2);
-}
-
-#[test]
-fn a_live_document_takes_no_typed_code() {
-    let mut room = Room::new();
-    let payload = json!({ "changes": [], "editor_revision": 0 });
-    let failure = room.sara.send("dbml.edit", payload).expect_err("refused");
-    assert_eq!(failure["code"], "unsupported");
-
-    let mut with_text = diagram();
-    with_text.dbml_text = Some("// mine".to_string());
-    let restore = json!([{ "op": "document.replace", "json": write_document(&with_text) }]);
-    room.omar.step(restore);
-    room.settle();
-    let failure = room.sara.send("dbml.get", json!({})).expect_err("refused");
-    assert_eq!(failure["code"], "unsupported");
-    let failure = room.sara.try_step(&add_column("saras"));
-    assert_eq!(failure.expect_err("a text")["code"], "unsupported");
-    room.require_equal();
 }
 
 #[test]

@@ -1,5 +1,8 @@
 //! How far the text of the open document was read, and what waits for a reading.
 
+#[cfg(feature = "live")]
+mod live_text;
+
 use serde_json::Value;
 
 use super::text_sync::PendingText;
@@ -108,6 +111,16 @@ pub struct CodeSession {
     pub(super) cancelled: Vec<Value>,
     /// The grid of the last edit, for the places of new objects.
     pub(super) snap_step: Option<f64>,
+    /// Whether the document is a live one: then typed code is read to be sent, also when no editor
+    /// shows the text any more.
+    #[cfg(feature = "live")]
+    pub(crate) is_live: bool,
+    /// Whether the server tells soon how the text follows a change, so nothing is read before.
+    #[cfg(feature = "live")]
+    pub(crate) is_waiting_for_server: bool,
+    /// Whether the server refused the typed code, which then waits until more is typed.
+    #[cfg(feature = "live")]
+    pub(crate) is_code_held: bool,
     answer: Option<Result<CodeReadingAnswer, CoreFailure>>,
     started_request: Option<CodeRequestKind>,
     last_reading_id: u64,
@@ -162,7 +175,24 @@ impl CodeSession {
     pub(crate) fn is_text_behind(&self) -> bool {
         let mut waiting = self.waiting.iter();
         let is_edit_read = !waiting.any(|request| request.kind == CodeRequestKind::Edit);
-        !self.is_waiting_over && !(is_edit_read && (self.pending.is_empty() || self.is_paused))
+        let is_followed = self.pending.is_empty() || self.is_paused;
+        !self.is_waiting_over && !(is_edit_read && is_followed && !self.waits_for_server())
+    }
+
+    /// Whether the server tells how the text follows a change of the diagram.
+    fn waits_for_server(&self) -> bool {
+        #[cfg(feature = "live")]
+        return self.is_waiting_for_server;
+        #[cfg(not(feature = "live"))]
+        false
+    }
+
+    /// Whether typed code is to be read since it is sent then.
+    fn has_code_to_send(&self) -> bool {
+        #[cfg(feature = "live")]
+        return self.is_live && !self.is_code_held && !self.later_edits.is_empty();
+        #[cfg(not(feature = "live"))]
+        false
     }
 
     /// Lets the request being handled wait while the text is behind; false when it is not. The
@@ -210,8 +240,11 @@ impl CodeSession {
     /// Whether the text has to be read or to follow the diagram, and no reading is under way.
     pub(crate) fn needs_reading(&self) -> bool {
         // An editor hears what there is to tell about every text it shows.
-        let is_untold = self.is_followed && self.diagnostics.is_none() && !self.is_paused;
+        let is_untold = (self.is_followed || self.has_code_to_send())
+            && self.diagnostics.is_none()
+            && !self.is_paused;
         self.started_reading.is_none()
+            && !self.waits_for_server()
             && !self.is_written_text_due
             && (!self.waiting.is_empty() || self.needs_writing() || is_untold)
     }

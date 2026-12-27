@@ -52,6 +52,8 @@ impl LastReading {
             change,
             name: None,
             description: None,
+            #[cfg(feature = "live")]
+            created_ids: Vec::new(),
         })
     }
 
@@ -150,7 +152,40 @@ impl CodeReader {
 
     /// Reads `text`. A text with errors changes nothing, and the reading before it stays the one
     /// the next text is compared with.
+    #[cfg(feature = "live")]
     pub fn read(
+        &mut self,
+        request: CodeReadingRequest,
+        text: &str,
+        schema_json: Option<&str>,
+        new_id: &mut dyn FnMut() -> Id,
+    ) -> Result<CodeReadingAnswer, CoreFailure> {
+        let mut created_ids = Vec::new();
+        let mut answer = self.read_text(request, text, schema_json, &mut || {
+            let id = new_id();
+            created_ids.push(id.clone());
+            id
+        })?;
+        if let CodeReadingAnswer::Read(reading) = &mut answer {
+            reading.created_ids = created_ids;
+        }
+        Ok(answer)
+    }
+
+    /// Reads `text`. A text with errors changes nothing, and the reading before it stays the one
+    /// the next text is compared with.
+    #[cfg(not(feature = "live"))]
+    pub fn read(
+        &mut self,
+        request: CodeReadingRequest,
+        text: &str,
+        schema_json: Option<&str>,
+        new_id: &mut dyn FnMut() -> Id,
+    ) -> Result<CodeReadingAnswer, CoreFailure> {
+        self.read_text(request, text, schema_json, new_id)
+    }
+
+    fn read_text(
         &mut self,
         request: CodeReadingRequest,
         text: &str,
@@ -218,6 +253,8 @@ impl CodeReader {
             change: SchemaChange::default(),
             name: None,
             description: None,
+            #[cfg(feature = "live")]
+            created_ids: Vec::new(),
         };
         if has_errors {
             self.last = Some(LastReading {
