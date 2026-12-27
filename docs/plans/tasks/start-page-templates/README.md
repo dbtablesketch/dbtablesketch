@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 Criteria and the first template (2026-12-27; CI on its commit is read by part 2)
 - [x] Part 2 The other templates (2026-12-27; CI on its commit is read by part 3)
 - [x] Part 3 The start page (2026-12-27; CI on its commit is read by part 4)
-- [ ] Part 4 On a server
+- [x] Part 4 On a server (2026-12-27; every check passed on `a21ee007`)
 
 ## Decisions
 
@@ -86,7 +86,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 3, and part 4's code. The dashboard has Templates: without a
+- Done: all four parts. The dashboard has Templates: without a
   team one click makes the diagram in Personal; a person in a team gets
   `template-place-dialog.svelte` with Save in, the place shown chosen first
   (Personal on Shared with me). While the teams cannot be read nothing is made,
@@ -106,10 +106,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
   the templates come after the list.
 - New tests: `tests/server/dashboard-templates.spec.ts` (TP-01.1, TP-01.3, TP-01.7,
   IM-12.5) and the phone test with saved diagrams in `start-page-templates.spec.ts`.
-- Sizes on the laptop: all JavaScript 883,009 bytes (budget 890,000, D7).
-- `bun run check` passes. No Playwright, Vitest or `bun test` ran on the laptop, and
-  nobody has looked at the dashboard's dialog in a browser.
-- Left: the checks on the head commit, then the description and `gh pr ready`.
+- Sizes in the `js` job: first load 174,436 bytes (budget 190,000), all JavaScript
+  883,013 (budget 890,000, D7).
+- CI: all 62 checks passed on `a21ee007`, CodeQL too; the commit after it changes only
+  this README. Nobody has looked at the dashboard's dialog in a browser: its tests and
+  axe in both themes pass.
+- Left: nothing in the plan; the adviser checks, merges and folds.
 - For the adviser at the fold: TP-02 to TP-06 and WS-09 are in no phase any more, so
   `scripts/roadmap/sync.ts` leaves their issues alone; close them by hand (#224 to
   #228, #287). CV-17.1 names the exception for templates now (D9), its tick unchanged.
