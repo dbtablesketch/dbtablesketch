@@ -16,6 +16,7 @@ use axum::http::header::{CONTENT_TYPE, HOST, RETRY_AFTER, SET_COOKIE};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use dbtablesketch_server::build_router;
 use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::auth::session_service::session_token_hash;
 use dbtablesketch_server::features::email::mail_sender::Mail;
 use dbtablesketch_server::features::email::mail_text::TestMail;
@@ -284,9 +285,10 @@ impl PasswordResetRepository for GatedRepository {
         token_hash: &str,
         password_hash: &str,
         now: OffsetDateTime,
+        client_address: IpAddr,
     ) -> Result<bool, AppError> {
         self.repository
-            .use_reset(token_hash, password_hash, now)
+            .use_reset(token_hash, password_hash, now, client_address)
             .await
     }
 }
@@ -539,8 +541,8 @@ async fn ac_05_4_of_two_requests_at_once_one_sets_the_password() {
     let repository = reset.server.state().password_resets;
     let (first_hash, second_hash) = (test_password("first ", 2), test_password("second ", 2));
     let (first, second) = tokio::join!(
-        repository.use_reset(&token_hash, &first_hash, fixed_now()),
-        repository.use_reset(&token_hash, &second_hash, fixed_now()),
+        repository.use_reset(&token_hash, &first_hash, fixed_now(), CLIENT),
+        repository.use_reset(&token_hash, &second_hash, fixed_now(), OTHER_CLIENT),
     );
     let first = first.expect("the first request ends");
     let second = second.expect("the second request ends");
@@ -603,7 +605,12 @@ async fn ac_05_5_another_address_is_not_confirmed() {
         (MEMBER_EMAIL, "never"),
     ] {
         users
-            .update_profile(&user_id, "Grace Hopper", email, fixed_now())
+            .update_profile(
+                &user_id,
+                "Grace Hopper",
+                email,
+                AuditSource::by_user(&user_id, fixed_now()),
+            )
             .await
             .expect("the profile is stored");
         let stored = reset.confirmed_at("Grace Hopper").await;

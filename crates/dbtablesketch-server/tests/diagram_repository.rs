@@ -7,6 +7,7 @@ mod common;
 
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListFields, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
@@ -36,6 +37,10 @@ const OWNER_DELETES: LevelCheck<'static> = LevelCheck {
     user_id: OWNER_USER_ID,
     needed_level: AccessLevel::Admin,
 };
+
+fn owner_as_source() -> AuditSource<'static> {
+    AuditSource::by_user(OWNER_USER_ID, fixed_now())
+}
 
 /// A database with the owner and the other user stored.
 async fn database_with_two_users(test_name: &str) -> TestDatabase {
@@ -363,6 +368,7 @@ async fn another_users_diagram_is_missing_to_save_star_and_delete() {
         .delete(
             LevelCheck::new(OTHER_USER_ID, AccessLevel::Admin),
             DIAGRAM_ID,
+            AuditSource::by_user(OTHER_USER_ID, fixed_now()),
         )
         .await
         .expect_err("the delete is refused");
@@ -410,11 +416,11 @@ async fn a_deleted_diagram_is_no_longer_found() {
     let repository = diagrams(&database);
 
     repository
-        .delete(OWNER_DELETES, DIAGRAM_ID)
+        .delete(OWNER_DELETES, DIAGRAM_ID, owner_as_source())
         .await
         .expect("the diagram is deleted");
     let refusal = repository
-        .delete(OWNER_DELETES, DIAGRAM_ID)
+        .delete(OWNER_DELETES, DIAGRAM_ID, owner_as_source())
         .await
         .expect_err("the second delete is refused");
 
@@ -716,7 +722,7 @@ async fn deleting_a_diagram_deletes_its_thumbnail() {
     save_owner_thumbnail(&database, 1, b"image", 0).await;
 
     diagrams(&database)
-        .delete(OWNER_DELETES, DIAGRAM_ID)
+        .delete(OWNER_DELETES, DIAGRAM_ID, owner_as_source())
         .await
         .expect("the diagram is deleted");
 

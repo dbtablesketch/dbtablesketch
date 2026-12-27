@@ -11,10 +11,12 @@ use time::{Duration, OffsetDateTime};
 
 use super::clock::Clock;
 use super::password::PasswordHasher;
-use super::repository::{NewSession, SessionRepository};
+use super::repository::{NewSession, SessionRepository, SignInAttempt};
 use super::sign_in_limit::SignInLimiter;
 use crate::error::{AppError, FieldError};
 use crate::features::accounts::repository::{User, UserRepository};
+use crate::features::after_answer::AfterAnswerTasks;
+use crate::features::audit::event::{AccountWay, AuditSource};
 use crate::state::AppState;
 
 /// How long a session works after its last renewal (SV-04.8); also the cookie's `Max-Age`.
@@ -26,6 +28,10 @@ pub const SESSION_RENEWAL_INTERVAL: Duration = Duration::days(1);
 
 /// How many random bytes a session token holds (SV-04.5).
 pub const SESSION_TOKEN_BYTES: usize = 32;
+
+/// The most events of failed sign-ins that wait to be stored, with the one that is. One beyond them
+/// is lost with a warning, so a flood of guesses takes neither memory nor connections.
+pub const FAILED_SIGN_IN_EVENT_CAPACITY: usize = 100;
 
 /// A session token as the cookie holds it: 32 random bytes from the operating system as 64
 /// lowercase hex characters. Not `Debug`, so it never reaches a log line by accident.
@@ -99,6 +105,7 @@ pub struct SessionService {
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
     sign_in_limiter: Arc<SignInLimiter>,
+    failed_sign_in_events: Arc<AfterAnswerTasks>,
 }
 
 impl FromRef<AppState> for SessionService {
@@ -109,6 +116,7 @@ impl FromRef<AppState> for SessionService {
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
             sign_in_limiter: state.sign_in_limiter.clone(),
+            failed_sign_in_events: state.failed_sign_in_events.clone(),
         }
     }
 }
@@ -119,7 +127,7 @@ impl SessionService {
     /// against the hasher's dummy hash, so neither answer nor timing tells them apart (SV-04.3).
     /// A locked address or email answers `too_many_sign_ins` before the password is checked, even
     /// a right one; a wrong password counts as a failure, a right one clears that email's count
-    /// (SV-04.11).
+    /// (SV-04.11). Both write an event when the account exists (SV-12.2).
     pub async fn sign_in(&self, input: SignInInput) -> Result<StartedSession, AppError> {
         let now = self.clock.now();
         if let Some(locked_until) =
@@ -149,44 +157,86 @@ impl SessionService {
         } = input;
         let found_user = self.users.find_by_email(&email).await?;
         let password_hasher = self.password_hasher.clone();
-        let signed_in_user = tokio::task::spawn_blocking(move || match found_user {
-            Some(found_user) => password_hasher
-                .verify(&password, &found_user.password_hash)
-                .then_some(found_user.user),
+        let (user, is_right_password) = tokio::task::spawn_blocking(move || match found_user {
+            Some(found_user) => {
+                let is_right_password =
+                    password_hasher.verify(&password, &found_user.password_hash);
+                (Some(found_user.user), is_right_password)
+            }
             None => {
                 password_hasher.verify(&password, &password_hasher.dummy_hash());
-                None
+                (None, false)
             }
         })
         .await
         .map_err(AppError::internal)?;
 
-        match signed_in_user {
-            Some(user) => {
+        match user {
+            Some(user) if is_right_password => {
                 self.sign_in_limiter.record_success(client_address, &email);
-                self.start_session(user).await
+                self.store_session(user, Some(client_address)).await
             }
-            None => {
+            other_user => {
+                let failed_at = self.clock.now();
                 self.sign_in_limiter
-                    .record_failure(client_address, &email, self.clock.now());
+                    .record_failure(client_address, &email, failed_at);
+                if let Some(user) = other_user {
+                    self.record_failed_sign_in(user.id, failed_at, client_address);
+                }
                 Err(AppError::InvalidCredentials)
             }
         }
     }
 
-    /// Starts a session for the user: a new random token, stored only as its hash, that works
-    /// for [`SESSION_LIFETIME`] (SV-04.5).
+    /// Writes the event of a failed sign-in in the background and returns at once: an answer that
+    /// waited for the database would tell that the account exists (SV-04.3).
+    fn record_failed_sign_in(
+        &self,
+        user_id: String,
+        failed_at: OffsetDateTime,
+        client_address: IpAddr,
+    ) {
+        let sessions = self.sessions.clone();
+        let is_taken = self.failed_sign_in_events.run(async move {
+            let sign_in = SignInAttempt {
+                audit_source: AuditSource::by_nobody_known(failed_at).from_address(client_address),
+                way: AccountWay::Password,
+            };
+            if let Err(error) = sessions.record_failed_sign_in(&user_id, sign_in).await {
+                tracing::error!(%error, "the event of a failed sign-in could not be stored");
+            }
+        });
+        if !is_taken {
+            tracing::warn!("too many events of failed sign-ins are waiting, so one was lost");
+        }
+    }
+
+    /// Starts the session of somebody who just made their account, which is no sign-in of its own
+    /// in the audit log.
     pub async fn start_session(&self, user: User) -> Result<StartedSession, AppError> {
+        self.store_session(user, None).await
+    }
+
+    /// Starts a session for the user: a new random token, stored only as its hash, that works
+    /// for [`SESSION_LIFETIME`] (SV-04.5). A sign-in gives the address it came from.
+    async fn store_session(
+        &self,
+        user: User,
+        signed_in_from: Option<IpAddr>,
+    ) -> Result<StartedSession, AppError> {
         let token = SessionToken::generate()?;
         let now = self.clock.now();
-        self.sessions
-            .create_session(NewSession {
-                token_hash: session_token_hash(token.as_str()),
-                user_id: user.id.clone(),
-                created_at: now,
-                expires_at: now + SESSION_LIFETIME,
-            })
-            .await?;
+        let new_session = NewSession {
+            token_hash: session_token_hash(token.as_str()),
+            user_id: user.id.clone(),
+            created_at: now,
+            expires_at: now + SESSION_LIFETIME,
+        };
+        let sign_in = signed_in_from.map(|client_address| SignInAttempt {
+            audit_source: AuditSource::by_user(&user.id, now).from_address(client_address),
+            way: AccountWay::Password,
+        });
+        self.sessions.create_session(new_session, sign_in).await?;
         Ok(StartedSession { user, token })
     }
 
@@ -234,8 +284,16 @@ impl SessionService {
     }
 
     /// Ends every session of the user, in every browser (SV-04.9).
-    pub async fn sign_out_everywhere(&self, user_id: &str) -> Result<(), AppError> {
-        self.sessions.delete_user_sessions(user_id).await
+    pub async fn sign_out_everywhere(
+        &self,
+        user_id: &str,
+        client_address: IpAddr,
+    ) -> Result<(), AppError> {
+        let audit_source =
+            AuditSource::by_user(user_id, self.clock.now()).from_address(client_address);
+        self.sessions
+            .delete_user_sessions(user_id, audit_source)
+            .await
     }
 }
 

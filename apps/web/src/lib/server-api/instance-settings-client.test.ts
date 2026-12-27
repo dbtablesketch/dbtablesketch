@@ -54,6 +54,7 @@ describe("the instance settings client", () => {
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
       updateCheck: "off",
+      auditDays: 365,
     });
     expect(requests).toHaveLength(1);
     expect(requests[0]?.path).toBe("/api/instance/settings");
@@ -71,6 +72,7 @@ describe("the instance settings client", () => {
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
       updateCheck: "off",
+      auditDays: 365,
     });
   });
 
@@ -88,6 +90,7 @@ describe("the instance settings client", () => {
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
       updateCheck: "daily",
+      auditDays: 365,
     });
     expect(requests[0]?.path).toBe("/api/instance/settings");
     expect(requests[0]?.init.method).toBe("PUT");
@@ -116,6 +119,13 @@ describe("the instance settings client", () => {
       { playground_table_cap: 25 },
       { playground_table_cap: null },
     ]);
+  });
+
+  test("SV-12.6 the days the audit log keeps are read and saved under their API key", async () => {
+    const { client, requests } = fakeFetch([jsonResponse(200, { audit_days: 90 })]);
+
+    expect((await client.saveSettings({ auditDays: 90 })).auditDays).toBe(90);
+    expect(JSON.parse(String(requests[0]?.init.body))).toEqual({ audit_days: 90 });
   });
 
   test("PG-05.1 the snapshot expiry is read and saved under its API key", async () => {

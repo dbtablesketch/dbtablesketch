@@ -46,7 +46,7 @@
     {#if sections}
       <div class="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
         <nav aria-label={labels.navigationLabel} class="sm:w-48 sm:shrink-0">
-          <ul class="flex gap-1 sm:flex-col">
+          <ul class="flex flex-wrap gap-1 sm:flex-col">
             <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved by whoever gives them -->
             {#each sections as section (section.href)}
               <li>

@@ -1,10 +1,15 @@
 //! The links to set a new password in PostgreSQL.
 
+use std::net::IpAddr;
+
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
 use super::PostgresDatabase;
+use super::audit_events::insert_audit_event;
 use crate::error::AppError;
+use crate::features::audit::event::{AccountWay, AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::kind::AuditKind;
 use crate::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
 };
@@ -59,6 +64,7 @@ impl PasswordResetRepository for PostgresDatabase {
         token_hash: &str,
         password_hash: &str,
         now: OffsetDateTime,
+        client_address: IpAddr,
     ) -> Result<bool, AppError> {
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
         let found = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET)
@@ -109,6 +115,11 @@ impl PasswordResetRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        // Whoever has the link reads the account's mail, so they count as the person.
+        let source = AuditSource::by_user(&user_id, now).from_address(client_address);
+        let details = AuditDetails::way(AccountWay::Mail);
+        let event = AuditEvent::of_instance(AuditKind::PasswordReset, &user_id, details);
+        insert_audit_event(&mut transaction, source, event).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(true)
     }

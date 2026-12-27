@@ -45,6 +45,7 @@ macro_rules! diagram_levels_sql {
 }
 
 mod account_deletion_sql;
+mod audit_sql;
 mod batch_sql;
 mod diagram_list_sql;
 mod document_sql;
@@ -76,6 +77,7 @@ use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
+use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::health::HealthCheck;
@@ -129,6 +131,8 @@ pub struct AppDatabase {
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored.
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
+    /// Where the audit log is read, and old events are deleted.
+    pub audit: Arc<dyn AuditRepository>,
     connections: DatabaseConnections,
 }
 
@@ -168,7 +172,8 @@ impl From<SqliteDatabase> for AppDatabase {
             versions: ports.clone(),
             sharing: ports.clone(),
             snapshots: ports.clone(),
-            instance_settings: ports,
+            instance_settings: ports.clone(),
+            audit: ports,
             connections: DatabaseConnections::Sqlite(database),
         }
     }
@@ -193,7 +198,8 @@ impl From<PostgresDatabase> for AppDatabase {
             versions: ports.clone(),
             sharing: ports.clone(),
             snapshots: ports.clone(),
-            instance_settings: ports,
+            instance_settings: ports.clone(),
+            audit: ports,
             connections: DatabaseConnections::Postgres(database),
         }
     }

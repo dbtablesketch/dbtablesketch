@@ -152,6 +152,11 @@ export const peopleMessages = {
     },
     deleted: (name: string) => `The group ${name} was deleted.`,
   },
+  /** The way from a team's page to its audit log (SV-12.7). */
+  teamAudit: {
+    linkText: "See who came, left and was given access, and who changed it.",
+    link: "See the audit log",
+  },
   /** Leave in a card's menu under Shared with me (TM-06.4). */
   leaveDiagram: {
     menuItem: "Leave",

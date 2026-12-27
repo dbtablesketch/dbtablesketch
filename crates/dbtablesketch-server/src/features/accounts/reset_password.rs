@@ -7,11 +7,11 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 
-use super::repository::{User, UserRepository};
+use super::repository::{PasswordSetter, User, UserRepository};
 use crate::error::{AppError, FieldError};
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::password::{PasswordHasher, password_field_error};
-use crate::features::auth::repository::SessionRepository;
 use crate::state::AppState;
 
 /// Why a password could not be reset. Its `Display` is the message the command prints.
@@ -47,7 +47,6 @@ impl From<AppError> for PasswordResetError {
 #[derive(Clone)]
 pub struct PasswordResetService {
     users: Arc<dyn UserRepository>,
-    sessions: Arc<dyn SessionRepository>,
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
 }
@@ -56,7 +55,6 @@ impl FromRef<AppState> for PasswordResetService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             users: state.users.clone(),
-            sessions: state.sessions.clone(),
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
         }
@@ -84,12 +82,16 @@ impl PasswordResetService {
         let password_hash = self.hash_password(new_password).await?;
         let is_stored = self
             .users
-            .set_password_hash(&user.id, &password_hash, self.clock.now())
+            .set_password_hash(
+                &user.id,
+                &password_hash,
+                PasswordSetter::Operator,
+                AuditSource::by_nobody_known(self.clock.now()),
+            )
             .await?;
         if !is_stored {
             return Err(PasswordResetError::UnknownEmail(user.email.clone()));
         }
-        self.sessions.delete_user_sessions(&user.id).await?;
         Ok(())
     }
 

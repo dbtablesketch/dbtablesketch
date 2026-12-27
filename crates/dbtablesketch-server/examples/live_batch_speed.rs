@@ -9,6 +9,7 @@
 
 use std::collections::HashMap;
 use std::error::Error;
+use std::net::Ipv4Addr;
 use std::time::Instant;
 
 use axum::extract::FromRef;
@@ -76,7 +77,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         role: "admin".to_owned(),
         created_at: now,
     };
-    database.users.create_first_user(user).await?;
+    database
+        .users
+        .create_first_user(user, Ipv4Addr::LOCALHOST.into())
+        .await?;
     let diagram = large_diagram();
     let document = write_compact_json(&diagram);
     println!("document                     {:>8} bytes", document.len());

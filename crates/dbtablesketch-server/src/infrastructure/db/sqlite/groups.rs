@@ -4,10 +4,13 @@ use async_trait::async_trait;
 use sqlx::{Sqlite, Transaction};
 
 use super::SqliteDatabase;
+use super::audit_events::insert_audit_event;
 use crate::error::AppError;
+use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::kind::AuditKind;
 use crate::features::teams::groups::repository::{ListedUserGroup, UserGroupRepository};
 use crate::features::teams::groups::user_group::{
-    GroupChange, UserGroup, find_own_group, require_free_name,
+    GroupChange, UserGroup, find_group, find_own_group, require_free_name,
 };
 use crate::features::teams::role::RoleCheck;
 use crate::infrastructure::db::group_sql::{self, UserGroupRow, listed_user_groups, user_groups};
@@ -57,6 +60,7 @@ impl UserGroupRepository for SqliteDatabase {
         role_check: RoleCheck<'_>,
         team_id: &str,
         new_group: &UserGroup,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let (mut transaction, groups) = self.begin_group_write(role_check, team_id).await?;
         require_free_name(&groups, None, &new_group.name)?;
@@ -68,6 +72,9 @@ impl UserGroupRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let details = AuditDetails::group(None, Some(new_group));
+        let event = AuditEvent::of_team(AuditKind::GroupCreated, team_id, &new_group.id, details);
+        insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)
     }
 
@@ -77,9 +84,14 @@ impl UserGroupRepository for SqliteDatabase {
         team_id: &str,
         group_id: &str,
         change: GroupChange,
+        audit_source: AuditSource<'_>,
     ) -> Result<UserGroup, AppError> {
         let (mut transaction, groups) = self.begin_group_write(role_check, team_id).await?;
+        let old_group = find_group(&groups, group_id)?;
         let changed_group = change.apply(&groups, group_id)?;
+        if changed_group == *old_group {
+            return Ok(changed_group);
+        }
         sqlx::query(group_sql::UPDATE_GROUP)
             .bind(&changed_group.name)
             .bind(changed_group.default_level.map(|level| level.as_str()))
@@ -87,6 +99,9 @@ impl UserGroupRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let details = AuditDetails::group(Some(old_group), Some(&changed_group));
+        let event = AuditEvent::of_team(AuditKind::GroupChanged, team_id, group_id, details);
+        insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(changed_group)
     }
@@ -96,9 +111,10 @@ impl UserGroupRepository for SqliteDatabase {
         role_check: RoleCheck<'_>,
         team_id: &str,
         group_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let (mut transaction, groups) = self.begin_group_write(role_check, team_id).await?;
-        find_own_group(&groups, group_id)?;
+        let group = find_own_group(&groups, group_id)?;
         for statement in group_sql::DELETE_GROUP {
             sqlx::query(statement)
                 .bind(group_id)
@@ -106,6 +122,9 @@ impl UserGroupRepository for SqliteDatabase {
                 .await
                 .map_err(AppError::internal)?;
         }
+        let details = AuditDetails::group(Some(group), None);
+        let event = AuditEvent::of_team(AuditKind::GroupDeleted, team_id, group_id, details);
+        insert_audit_event(&mut transaction, audit_source, event).await?;
         transaction.commit().await.map_err(AppError::internal)
     }
 
@@ -115,9 +134,10 @@ impl UserGroupRepository for SqliteDatabase {
         team_id: &str,
         group_id: &str,
         member_user_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let (mut transaction, groups) = self.begin_group_write(role_check, team_id).await?;
-        find_own_group(&groups, group_id)?;
+        let group = find_own_group(&groups, group_id)?;
         let member_role = sqlx::query_scalar::<_, String>(team_sql::SELECT_ROLE)
             .bind(team_id)
             .bind(member_user_id)
@@ -127,12 +147,22 @@ impl UserGroupRepository for SqliteDatabase {
         if member_role.is_none() {
             return Err(AppError::NotInTeam);
         }
-        sqlx::query(group_sql::INSERT_GROUP_MEMBER)
+        let added = sqlx::query(group_sql::INSERT_GROUP_MEMBER)
             .bind(group_id)
             .bind(member_user_id)
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        if added.rows_affected() > 0 {
+            let details = AuditDetails::group_of_member(group);
+            let event = AuditEvent::of_team(
+                AuditKind::GroupMemberAdded,
+                team_id,
+                member_user_id,
+                details,
+            );
+            insert_audit_event(&mut transaction, audit_source, event).await?;
+        }
         transaction.commit().await.map_err(AppError::internal)
     }
 
@@ -142,15 +172,26 @@ impl UserGroupRepository for SqliteDatabase {
         team_id: &str,
         group_id: &str,
         member_user_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let (mut transaction, groups) = self.begin_group_write(role_check, team_id).await?;
-        find_own_group(&groups, group_id)?;
-        sqlx::query(group_sql::DELETE_GROUP_MEMBER)
+        let group = find_own_group(&groups, group_id)?;
+        let removed = sqlx::query(group_sql::DELETE_GROUP_MEMBER)
             .bind(group_id)
             .bind(member_user_id)
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        if removed.rows_affected() > 0 {
+            let details = AuditDetails::group_of_member(group);
+            let event = AuditEvent::of_team(
+                AuditKind::GroupMemberRemoved,
+                team_id,
+                member_user_id,
+                details,
+            );
+            insert_audit_event(&mut transaction, audit_source, event).await?;
+        }
         transaction.commit().await.map_err(AppError::internal)
     }
 }

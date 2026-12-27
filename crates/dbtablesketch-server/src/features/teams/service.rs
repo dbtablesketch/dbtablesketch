@@ -1,6 +1,7 @@
 //! The rules of teams (TM-01.1, TM-01.7, TM-02): anybody makes one and owns it, its members see it
 //! and nobody else does, and it is run by role.
 
+use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::extract::FromRef;
@@ -10,6 +11,7 @@ use super::role::{RoleCheck, TeamRole, team_not_found};
 use crate::error::AppError;
 use crate::features::accounts::name_field_error;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::state::AppState;
 
@@ -71,7 +73,12 @@ impl TeamService {
         let name = checked_name(name)?;
         let role = self
             .teams
-            .rename(RoleCheck::new(&user.id, TeamRole::Admin), team_id, &name)
+            .rename(
+                RoleCheck::new(&user.id, TeamRole::Admin),
+                team_id,
+                &name,
+                self.audit_source(user),
+            )
             .await?;
         Ok(Team {
             id: team_id.to_owned(),
@@ -81,18 +88,20 @@ impl TeamService {
     }
 
     /// Deletes the team with all its diagrams, which only an owner may, after typing its name out
-    /// (TM-01.8).
+    /// (TM-01.8). The instance's log keeps the address the request came from.
     pub async fn delete(
         &self,
         user: &User,
         team_id: &str,
         confirmation: &str,
+        client_address: IpAddr,
     ) -> Result<(), AppError> {
         self.teams
             .delete(
                 RoleCheck::new(&user.id, TeamRole::Owner),
                 team_id,
                 confirmation,
+                self.audit_source(user).from_address(client_address),
             )
             .await
     }
@@ -122,7 +131,13 @@ impl TeamService {
             message: "A role in a team is owner, admin or member.",
         })?;
         self.teams
-            .change_role(&user.id, team_id, member_user_id, new_role)
+            .change_role(
+                &user.id,
+                team_id,
+                member_user_id,
+                new_role,
+                self.audit_source(user),
+            )
             .await
     }
 
@@ -134,13 +149,20 @@ impl TeamService {
         member_user_id: &str,
     ) -> Result<(), AppError> {
         self.teams
-            .remove_member(&user.id, team_id, member_user_id)
+            .remove_member(&user.id, team_id, member_user_id, self.audit_source(user))
             .await
     }
 
     /// Ends the user's own membership, as [`TeamService::remove_member`] does another's.
     pub async fn leave(&self, user: &User, team_id: &str) -> Result<(), AppError> {
-        self.teams.leave(&user.id, team_id).await
+        self.teams
+            .leave(&user.id, team_id, self.audit_source(user))
+            .await
+    }
+
+    /// Who the log says did it, and when.
+    fn audit_source<'a>(&self, user: &'a User) -> AuditSource<'a> {
+        AuditSource::by_user(&user.id, self.clock.now())
     }
 }
 

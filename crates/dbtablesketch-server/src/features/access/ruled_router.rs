@@ -1,6 +1,6 @@
-//! Routers built from a table of rights: every route below one diagram or one team has a line that
-//! says which row of decision D24's rights matrix decides who may use it, and a route without one
-//! stops the server and every test before the first request.
+//! Routers built from a table of rights: every route below one diagram, one team or the instance has
+//! a line that says which row of decision D24's rights matrix decides who may use it, and a route
+//! without one stops the server and every test before the first request.
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -8,6 +8,7 @@ use axum::handler::Handler;
 use axum::http::Method;
 use axum::routing::{MethodFilter, MethodRouter, on};
 
+use crate::features::audit::kind::AuditKind;
 use crate::state::AppState;
 
 /// One line of a table: a request and the row of the rights matrix that decides it.
@@ -19,6 +20,9 @@ pub struct RuledRoute<Row> {
     pub path: &'static str,
     /// Who may send it.
     pub row: Row,
+    /// The kinds of events it can write to the audit log (SV-12.1), one for each change;
+    /// `WRITES_NO_EVENT` when it writes none.
+    pub audit_kinds: &'static [AuditKind],
 }
 
 /// Builds a feature's routes below one path, each only when the table has a line for it. It takes

@@ -8,7 +8,8 @@
 //! - `invalid_fields` (422): some fields break their rules; the answer adds `fields`, one entry
 //!   per failing field with its own code (`name_required`, `name_too_long`, `email_invalid`,
 //!   `email_required`, `password_length`, `password_required`, `unknown_setting`,
-//!   `setting_boolean_required`, `update_check_invalid`) and message.
+//!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, those of the audit
+//!   log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
 //!   answer for both (SV-04.3).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one

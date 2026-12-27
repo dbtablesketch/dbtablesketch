@@ -1,0 +1,74 @@
+//! A request for every line of the instance's table of routes, and the server they are sent to: one
+//! with a mail server when the request needs one.
+
+use std::sync::Arc;
+
+use axum::http::StatusCode;
+use dbtablesketch_server::features::email::settings::SmtpSecurity;
+use dbtablesketch_server::features::instance::route_rules::{INSTANCE_PATH, InstanceRouteRule};
+use serde_json::json;
+
+use super::audit_log::clear_audit_events;
+use super::email_server::{EmailServer, working_email_settings};
+use super::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan};
+use super::sharing_server::Answer;
+
+/// The path of the test mail below the instance's.
+const TEST_MAIL_PATH: &str = "/email/test";
+
+/// A valid body for a line of the table and what it answers whoever may send it. A new line needs one
+/// here.
+pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode) {
+    match (rule.method.as_str(), rule.path) {
+        (
+            "GET",
+            "/public" | "/settings" | "/email" | "/update-check" | "/audit" | "/audit/people"
+            | "/audit/export",
+        )
+        | ("POST", TEST_MAIL_PATH | "/update-check") => (None, StatusCode::OK),
+        // One of the three has the value it has on a new instance.
+        ("PUT", "/settings") => (
+            Some(
+                json!({
+                    "sign_up_open": true,
+                    "playground_open": true,
+                    "playground_table_cap": 20,
+                })
+                .to_string(),
+            ),
+            StatusCode::OK,
+        ),
+        ("PUT", "/email") => (Some(working_email_settings().to_string()), StatusCode::OK),
+        (method, path) => panic!("add a request for {method} {INSTANCE_PATH}{path} to this test"),
+    }
+}
+
+/// A server on which the admin's request for this line is done, with an empty log. The mail server
+/// runs as long as it is held.
+pub async fn start_for(
+    rule: &InstanceRouteRule,
+    test_name: &str,
+) -> (EmailServer, Option<FakeSmtpServer>) {
+    let mut server = EmailServer::start(test_name).await;
+    if rule.path != TEST_MAIL_PATH {
+        return (server, None);
+    }
+    let mail_server = FakeSmtpServerPlan::new(SmtpSecurity::Tls).start().await;
+    server.mail_sender = Arc::new(mail_server.trusting_sender());
+    server.save_accepted(mail_server.email_settings()).await;
+    clear_audit_events(&server.people.database).await;
+    (server, Some(mail_server))
+}
+
+/// The request for this line of the table, signed in when a session token is given.
+pub async fn send(
+    server: &EmailServer,
+    rule: &InstanceRouteRule,
+    session_token: Option<&str>,
+) -> Answer {
+    let (body, _) = example_request(rule);
+    let path = format!("/api{INSTANCE_PATH}{}", rule.path);
+    server
+        .send(rule.method.clone(), &path, body.as_deref(), session_token)
+        .await
+}

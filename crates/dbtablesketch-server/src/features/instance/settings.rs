@@ -3,10 +3,13 @@
 //! never another `match` arm, and needs no migration.
 
 use std::borrow::Cow;
+use std::ops::RangeInclusive;
 
 use serde_json::{Map, Value};
 
+use super::repository::SettingChange;
 use crate::error::FieldError;
+use crate::features::audit::event::AuditDetails;
 
 /// Whether visitors may create an account on the sign-up page (SV-05.5, SV-05.6).
 pub const SIGN_UP_OPEN_KEY: &str = "sign_up_open";
@@ -29,6 +32,15 @@ pub const SNAPSHOT_EXPIRY_KEY: &str = "snapshot_expiry";
 /// How the server checks for a newer release (SV-08.1): `off`, `manual` or `daily`.
 pub const UPDATE_CHECK_KEY: &str = "update_check";
 
+/// How many days the audit log keeps an event (SV-12.6).
+pub const AUDIT_DAYS_KEY: &str = "audit_days";
+
+/// How long a new instance keeps an event.
+const DEFAULT_AUDIT_DAYS: u32 = 365;
+
+/// The fewest and the most days an admin may set (SV-12.6).
+const AUDIT_DAYS_RANGE: RangeInclusive<u32> = 30..=3650;
+
 /// The code a key that names no instance setting answers with (SV-05.3).
 pub const UNKNOWN_SETTING_CODE: &str = "unknown_setting";
 
@@ -41,6 +53,9 @@ pub struct SettingDefinition {
     pub default_value: fn() -> Value,
     /// Checks a new value; the field error names this key.
     pub check: fn(&Value) -> Result<(), FieldError>,
+    /// Whether the audit log may show the value. `false` for a secret, a name or an address, and
+    /// whenever in doubt: the log then says only that it changed (SV-12.3).
+    pub shows_value_in_log: bool,
 }
 
 /// Every instance setting, in the order `GET /api/instance/settings` lists them.
@@ -49,31 +64,43 @@ pub const INSTANCE_SETTINGS: &[SettingDefinition] = &[
         key: SIGN_UP_OPEN_KEY,
         default_value: sign_up_open_default,
         check: check_sign_up_open,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: INVITATIONS_CREATE_ACCOUNTS_KEY,
         default_value: invitations_create_accounts_default,
         check: check_invitations_create_accounts,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: PLAYGROUND_OPEN_KEY,
         default_value: playground_open_default,
         check: check_playground_open,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: PLAYGROUND_TABLE_CAP_KEY,
         default_value: playground_table_cap_default,
         check: check_playground_table_cap,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: SNAPSHOT_EXPIRY_KEY,
         default_value: snapshot_expiry_default,
         check: check_snapshot_expiry,
+        shows_value_in_log: true,
     },
     SettingDefinition {
         key: UPDATE_CHECK_KEY,
         default_value: update_check_default,
         check: check_update_check,
+        shows_value_in_log: true,
+    },
+    SettingDefinition {
+        key: AUDIT_DAYS_KEY,
+        default_value: audit_days_default,
+        check: check_audit_days,
+        shows_value_in_log: true,
     },
 ];
 
@@ -138,6 +165,8 @@ pub struct InstanceSettings {
     pub snapshot_expiry: bool,
     /// How the server checks for a newer release (SV-08).
     pub update_check: UpdateCheckMode,
+    /// How many days the audit log keeps an event (SV-12.6).
+    pub audit_days: u32,
 }
 
 impl InstanceSettings {
@@ -171,6 +200,10 @@ impl InstanceSettings {
                 .and_then(Value::as_str)
                 .and_then(UpdateCheckMode::from_name)
                 .unwrap_or(UpdateCheckMode::Off),
+            audit_days: values
+                .get(AUDIT_DAYS_KEY)
+                .and_then(audit_days_of)
+                .unwrap_or(DEFAULT_AUDIT_DAYS),
         }
     }
 }
@@ -189,6 +222,34 @@ pub fn setting_values(stored_rows: &[(String, String)]) -> Map<String, Value> {
                 .filter(|value| (definition.check)(value).is_ok());
             let value = stored_value.unwrap_or_else(definition.default_value);
             (definition.key.to_owned(), value)
+        })
+        .collect()
+}
+
+/// The settings these new values, already checked, change when the rows are stored, for the audit
+/// log. A key without a row changes from its default.
+pub fn setting_changes(
+    stored_rows: &[(String, String)],
+    new_values: &Map<String, Value>,
+) -> Vec<SettingChange> {
+    let old_values = setting_values(stored_rows);
+    INSTANCE_SETTINGS
+        .iter()
+        .filter_map(|definition| {
+            let old_value = old_values.get(definition.key)?;
+            let new_value = new_values.get(definition.key)?;
+            if old_value == new_value {
+                return None;
+            }
+            let details = if definition.shows_value_in_log {
+                AuditDetails::setting_value(old_value.clone(), new_value.clone())
+            } else {
+                AuditDetails::none()
+            };
+            Some(SettingChange {
+                key: definition.key.to_owned(),
+                details,
+            })
         })
         .collect()
 }
@@ -278,6 +339,29 @@ fn check_update_check(value: &Value) -> Result<(), FieldError> {
     })
 }
 
+fn audit_days_default() -> Value {
+    Value::from(DEFAULT_AUDIT_DAYS)
+}
+
+fn check_audit_days(value: &Value) -> Result<(), FieldError> {
+    if audit_days_of(value).is_some() {
+        return Ok(());
+    }
+    Err(FieldError {
+        field: Cow::Borrowed(AUDIT_DAYS_KEY),
+        code: "audit_days_invalid",
+        message: "Give a whole number of days from 30 to 3650.",
+    })
+}
+
+/// The days a value gives, `None` when it is not a whole number from 30 to 3650.
+fn audit_days_of(value: &Value) -> Option<u32> {
+    value
+        .as_u64()
+        .and_then(|days| u32::try_from(days).ok())
+        .filter(|days| AUDIT_DAYS_RANGE.contains(days))
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -296,6 +380,7 @@ mod tests {
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
                 "update_check": "off",
+                "audit_days": 365,
             })
         );
         assert_eq!(
@@ -307,6 +392,7 @@ mod tests {
                 playground_table_cap: None,
                 snapshot_expiry: false,
                 update_check: UpdateCheckMode::Off,
+                audit_days: 365,
             }
         );
     }
@@ -317,6 +403,7 @@ mod tests {
             ("sign_up_open".to_owned(), "true".to_owned()),
             ("update_check".to_owned(), "\"hourly\"".to_owned()),
             ("playground_table_cap".to_owned(), "0".to_owned()),
+            ("audit_days".to_owned(), "29".to_owned()),
             ("retired_setting".to_owned(), "1".to_owned()),
         ];
         let values = setting_values(&stored_rows);
@@ -329,7 +416,34 @@ mod tests {
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
                 "update_check": "off",
+                "audit_days": 365,
             })
+        );
+    }
+
+    // AC: SV-12.1
+    #[test]
+    fn sv_12_1_only_a_value_that_is_another_one_is_a_change() {
+        let stored_rows = vec![("sign_up_open".to_owned(), "true".to_owned())];
+        let new_values = json!({
+            "sign_up_open": true,
+            "playground_open": true,
+            "playground_table_cap": 20,
+            "update_check": "daily",
+        });
+        let new_values = new_values.as_object().expect("the values are an object");
+        assert_eq!(
+            setting_changes(&stored_rows, new_values),
+            [
+                SettingChange {
+                    key: "playground_table_cap".to_owned(),
+                    details: AuditDetails::setting_value(json!(null), json!(20)),
+                },
+                SettingChange {
+                    key: "update_check".to_owned(),
+                    details: AuditDetails::setting_value(json!("off"), json!("daily")),
+                },
+            ]
         );
     }
 

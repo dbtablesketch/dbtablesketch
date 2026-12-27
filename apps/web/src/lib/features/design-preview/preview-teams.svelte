@@ -105,6 +105,7 @@
       teamState={shown.teamState}
       teamListHref={previewAddress("list")}
       groupsHref={shown.groupsHref}
+      auditHref={resolve("/design-preview/audit/[[state]]", { state: "team" })}
     />
   {:else if shown.groupsState}
     <TeamGroups groupsState={shown.groupsState} teamHref={shown.teamHref} />

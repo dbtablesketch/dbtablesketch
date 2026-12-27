@@ -18,6 +18,8 @@ use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
+use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::service::{diagram_not_found, is_content_type};
 use crate::state::AppState;
@@ -41,6 +43,7 @@ pub struct SharingService {
     sharing: Arc<dyn SharingRepository>,
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
+    clock: Arc<dyn Clock>,
 }
 
 impl FromRef<AppState> for SharingService {
@@ -49,6 +52,7 @@ impl FromRef<AppState> for SharingService {
             sharing: state.sharing.clone(),
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
+            clock: state.clock.clone(),
         }
     }
 }
@@ -63,14 +67,17 @@ impl SharingService {
         visibility: Visibility,
     ) -> Result<DiagramAccess, AppError> {
         let level_check = LevelCheck::new(&user.id, AccessLevel::Admin);
+        let audit_source = AuditSource::by_user(&user.id, self.clock.now());
         match visibility {
             Visibility::Public => self
                 .sharing
-                .make_public(level_check, diagram_id, &ShareId::generate()?)
+                .make_public(level_check, diagram_id, &ShareId::generate()?, audit_source)
                 .await
                 .map(DiagramAccess::public),
             Visibility::Private => {
-                self.sharing.make_private(level_check, diagram_id).await?;
+                self.sharing
+                    .make_private(level_check, diagram_id, audit_source)
+                    .await?;
                 Ok(DiagramAccess::private())
             }
         }
@@ -90,6 +97,7 @@ impl SharingService {
                 LevelCheck::new(&user.id, AccessLevel::Admin),
                 diagram_id,
                 &new_share_id,
+                AuditSource::by_user(&user.id, self.clock.now()),
             )
             .await?;
         match outcome {

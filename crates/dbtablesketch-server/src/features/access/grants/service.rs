@@ -10,6 +10,7 @@ use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::service::diagram_not_found;
 use crate::state::AppState;
@@ -61,7 +62,13 @@ impl GrantService {
     ) -> Result<(), AppError> {
         let level_check = LevelCheck::new(&user.id, AccessLevel::Admin);
         self.grants
-            .set_grant(level_check, diagram_id, grantee, level)
+            .set_grant(
+                level_check,
+                diagram_id,
+                grantee,
+                level,
+                self.audit_source(user),
+            )
             .await
     }
 
@@ -75,12 +82,18 @@ impl GrantService {
     ) -> Result<(), AppError> {
         let level_check = LevelCheck::new(&user.id, AccessLevel::Admin);
         self.grants
-            .remove_grant(level_check, diagram_id, grantee)
+            .remove_grant(level_check, diagram_id, grantee, self.audit_source(user))
             .await
     }
 
     /// Ends the person's own access to a diagram they are a guest on.
     pub async fn leave(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
-        self.grants.leave(&user.id, diagram_id).await
+        self.grants
+            .leave(&user.id, diagram_id, self.audit_source(user))
+            .await
+    }
+
+    fn audit_source<'a>(&self, user: &'a User) -> AuditSource<'a> {
+        AuditSource::by_user(&user.id, self.clock.now())
     }
 }

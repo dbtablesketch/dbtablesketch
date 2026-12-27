@@ -579,6 +579,11 @@ async fn tm_01_8_a_team_goes_with_everything_in_it_or_stays_as_it_is() {
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     let contents_after = database.contents().await;
     for (table_name, rows) in &contents_without {
+        if table_name == "audit_events" {
+            // What is left of the team: the instance's event of its deletion.
+            assert_eq!(contents_after[table_name].len(), rows.len() + 1);
+            continue;
+        }
         assert!(
             contents_after[table_name] == *rows,
             "{table_name} is not as it was without the team"

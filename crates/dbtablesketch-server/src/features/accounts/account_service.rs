@@ -8,12 +8,12 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 
-use super::repository::{ADMIN_ROLE, ProfileUpdate, User, UserRepository};
+use super::repository::{ADMIN_ROLE, PasswordSetter, ProfileUpdate, User, UserRepository};
 use super::{email_field_error, name_field_error};
 use crate::error::{AppError, FieldError};
+use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::password::{PasswordHasher, password_field_error};
-use crate::features::auth::repository::SessionRepository;
 use crate::features::auth::session_service::seconds_until;
 use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::state::AppState;
@@ -57,7 +57,6 @@ pub struct AccountDeletion {
 #[derive(Clone)]
 pub struct AccountService {
     users: Arc<dyn UserRepository>,
-    sessions: Arc<dyn SessionRepository>,
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
     sign_in_limiter: Arc<SignInLimiter>,
@@ -67,7 +66,6 @@ impl FromRef<AppState> for AccountService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             users: state.users.clone(),
-            sessions: state.sessions.clone(),
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
             sign_in_limiter: state.sign_in_limiter.clone(),
@@ -114,9 +112,11 @@ impl AccountService {
                 .await?;
         }
 
+        let audit_source =
+            AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address);
         match self
             .users
-            .update_profile(&user.id, &name, &email, self.clock.now())
+            .update_profile(&user.id, &name, &email, audit_source)
             .await?
         {
             ProfileUpdate::Updated(updated_user) => Ok(updated_user),
@@ -160,14 +160,19 @@ impl AccountService {
                 .map_err(AppError::internal)??;
         let was_stored = self
             .users
-            .set_password_hash(&user.id, &password_hash, self.clock.now())
+            .set_password_hash(
+                &user.id,
+                &password_hash,
+                PasswordSetter::Person {
+                    kept_session_token_hash,
+                },
+                AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address),
+            )
             .await?;
         if !was_stored {
             return Err(AppError::Unauthenticated);
         }
-        self.sessions
-            .delete_other_user_sessions(&user.id, kept_session_token_hash)
-            .await
+        Ok(())
     }
 
     /// Deletes the signed-in user's account (AC-02.2, AC-02.5, D4): the admin is refused first
@@ -195,7 +200,9 @@ impl AccountService {
         }
         self.check_current_password(user, Some(password), client_address)
             .await?;
-        if !self.users.delete_account(&user.id).await? {
+        let audit_source =
+            AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address);
+        if !self.users.delete_account(&user.id, audit_source).await? {
             return Err(AppError::Unauthenticated);
         }
         Ok(())

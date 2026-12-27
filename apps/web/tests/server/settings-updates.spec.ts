@@ -103,6 +103,7 @@ test("SV-08.1 a new instance has the update check off and the admin picks daily"
     playground_table_cap: null,
     snapshot_expiry: false,
     update_check: "daily",
+    audit_days: 365,
   });
 });
 

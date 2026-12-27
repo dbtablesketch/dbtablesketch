@@ -4,6 +4,7 @@ use async_trait::async_trait;
 
 use super::role::{RoleCheck, TeamRole};
 use crate::error::AppError;
+use crate::features::audit::event::AuditSource;
 
 /// A team to store, with its first owner and its group Everyone (TM-01.1, TM-05.1).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,7 +44,9 @@ pub struct TeamMember {
 }
 
 /// Where teams and their members are stored. A write judges who asks in its own transaction, with
-/// the team locked, so two changes of one team's members never miss each other (TM-02.4).
+/// the team locked, so two changes of one team's members never miss each other (TM-02.4). It takes who
+/// causes it as an [`AuditSource`] and writes its event in the same transaction, unless what it stores
+/// is there already (SV-12.1, SV-12.4).
 #[async_trait]
 pub trait TeamRepository: Send + Sync {
     /// Stores the team, its owner and its group Everyone, which gives edit on new diagrams, in one
@@ -63,6 +66,7 @@ pub trait TeamRepository: Send + Sync {
         role_check: RoleCheck<'_>,
         team_id: &str,
         name: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<TeamRole, AppError>;
 
     /// Deletes the team with its diagrams and everything stored beside them, its folders, groups,
@@ -73,6 +77,7 @@ pub trait TeamRepository: Send + Sync {
         role_check: RoleCheck<'_>,
         team_id: &str,
         confirmation: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// The team's members, in no order. Whoever asks was checked before.
@@ -86,6 +91,7 @@ pub trait TeamRepository: Send + Sync {
         team_id: &str,
         member_user_id: &str,
         new_role: TeamRole,
+        audit_source: AuditSource<'_>,
     ) -> Result<TeamMember, AppError>;
 
     /// Removes a member, and in the same transaction their direct grants on the team's diagrams,
@@ -96,8 +102,14 @@ pub trait TeamRepository: Send + Sync {
         user_id: &str,
         team_id: &str,
         member_user_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// Ends the person's own membership, with what [`TeamRepository::remove_member`] takes along.
-    async fn leave(&self, user_id: &str, team_id: &str) -> Result<(), AppError>;
+    async fn leave(
+        &self,
+        user_id: &str,
+        team_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
 }

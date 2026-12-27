@@ -1288,6 +1288,7 @@ export const messages = {
     backToDiagrams: "Back to diagrams",
     navigationLabel: "Settings sections",
     account: "Account",
+    auditLog: "Audit log",
     instance: "Instance",
     instanceDescription: "Settings for everyone on this server. Only its admin sees them.",
     nameLabel: "Name",
@@ -1307,6 +1308,10 @@ export const messages = {
     snapshotExpiryLabel: "Snapshot links expire",
     snapshotExpiryHint:
       "A link expires 30 days after it was made when nobody opens it, and a year after it was last opened. Its copy of the diagram is then deleted when the next link is made. Links made before you turn this on count too. While it is off, this server keeps every copy for good.",
+    auditDaysLabel: "Keep log for days",
+    auditDaysHint:
+      "How long the audit log of this server and those of its teams keep an event, from 30 to 3650 days. Older events are deleted once a day.",
+    auditDaysInvalid: "Give a whole number of days from 30 to 3650.",
     playgroundTableCapInvalid: "Give a whole number from 1 to 10000, or nothing for no limit.",
     save: "Save",
     saving: "Saving...",

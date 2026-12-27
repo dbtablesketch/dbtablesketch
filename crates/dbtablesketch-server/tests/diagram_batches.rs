@@ -15,6 +15,7 @@ use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::live::{LiveBatch, LiveDocument};
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::auth::clock::{Clock, Timer};
 use dbtablesketch_server::features::diagrams::service::list_fields_of;
 use dbtablesketch_server::features::live::repository::{
@@ -677,7 +678,14 @@ async fn an_accounts_batches_stay_without_a_person_and_a_diagrams_batches_go_wit
         .append(library.run_numbered(2, fixed_now()))
         .await;
 
-    let is_deleted = database.database.users.delete_account(MEMBER_USER_ID).await;
+    let is_deleted = database
+        .database
+        .users
+        .delete_account(
+            MEMBER_USER_ID,
+            AuditSource::by_user(MEMBER_USER_ID, fixed_now()),
+        )
+        .await;
     assert!(is_deleted.expect("the account is deleted"));
     let batches = batch_server.batches_after(1).await.expect("both batches");
     let user_ids: Vec<Option<&str>> = batches

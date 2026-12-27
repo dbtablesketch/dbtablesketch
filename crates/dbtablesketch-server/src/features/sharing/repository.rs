@@ -1,14 +1,17 @@
 //! The port a diagram's visibility and share id are stored behind.
 
 use async_trait::async_trait;
+use serde::Serialize;
 use time::OffsetDateTime;
 
 use super::share_id::ShareId;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
+use crate::features::audit::event::AuditSource;
 
 /// Who can open a diagram (SH-01).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Visibility {
     /// Only the people with a level on it (TM-03).
     Private,
@@ -130,7 +133,7 @@ pub struct SharedVersion {
 /// diagram's revision or `updated_at`. The methods that read through
 /// a share id take only that; every other one takes who asks and the level it needs, and judges
 /// both in its own transaction: a refusal is the error of [`LevelCheck::judge`], and nothing
-/// changed.
+/// changed. What is made of a team's diagram is in the team's log.
 #[async_trait]
 pub trait SharingRepository: Send + Sync {
     /// Makes the diagram public and answers its share id: the one it has when it is public
@@ -140,6 +143,7 @@ pub trait SharingRepository: Send + Sync {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
+        audit_source: AuditSource<'_>,
     ) -> Result<ShareId, AppError>;
 
     /// Makes the diagram private and drops its share id and share image.
@@ -147,6 +151,7 @@ pub trait SharingRepository: Send + Sync {
         &self,
         level_check: LevelCheck<'_>,
         diagram_id: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
     /// Puts `new_share_id` in the place of a public diagram's share id and drops its share image
@@ -156,6 +161,7 @@ pub trait SharingRepository: Send + Sync {
         level_check: LevelCheck<'_>,
         diagram_id: &str,
         new_share_id: &ShareId,
+        audit_source: AuditSource<'_>,
     ) -> Result<NewShareIdOutcome, AppError>;
 
     /// The public diagram this share id opens now, its document with every confirmed batch in it

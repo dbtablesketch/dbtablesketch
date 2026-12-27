@@ -5,6 +5,7 @@ use time::OffsetDateTime;
 
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::audit::event::AuditSource;
 use crate::features::sharing::repository::DiagramAccess;
 
 /// The fields the list shows, read from the document at each save (decision D6).
@@ -173,8 +174,13 @@ pub trait DiagramRepository: Send + Sync {
         change: DiagramChange,
     ) -> Result<SaveOutcome, AppError>;
 
-    /// Deletes the diagram.
-    async fn delete(&self, level_check: LevelCheck<'_>, diagram_id: &str) -> Result<(), AppError>;
+    /// Deletes the diagram. A team's is in the team's log.
+    async fn delete(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
 
     /// The diagrams of one place the person has a level on, newest `updated_at` first, without
     /// documents, each with that level, whether the person marked it as a favorite and its

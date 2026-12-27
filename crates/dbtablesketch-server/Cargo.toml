@@ -25,8 +25,9 @@ clap = { version = "=4.6.10", default-features = false, features = ["std", "deri
 # The core reads each stored document (decision D4 of the server-storage plan): without its `import`
 # feature, so the server carries no SQL parser. A path crate of this workspace, so not pinned.
 dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["live"] }
-# Splits a live connection, so that one who reads slowly is still heard; already here for axum.
-futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
+# Splits a live connection, so that one who reads slowly is still heard, and streams the export of the
+# audit log in pages (SV-12.8). Already here for axum.
+futures-util = { version = "=0.3.34", default-features = false, features = ["alloc", "sink", "std"] }
 http-body-util = "=0.1.5"
 hyper = { version = "=1.12.0", default-features = false, features = ["client", "http1"] }
 hyper-rustls = { version = "=0.27.11", default-features = false, features = ["http1", "native-tokio", "ring", "tls12"] }

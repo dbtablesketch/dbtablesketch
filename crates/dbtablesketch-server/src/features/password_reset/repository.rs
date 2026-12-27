@@ -1,5 +1,7 @@
 //! The port the links to set a new password are stored behind.
 
+use std::net::IpAddr;
+
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
@@ -48,13 +50,15 @@ pub trait PasswordResetRepository: Send + Sync {
         now: OffsetDateTime,
     ) -> Result<bool, AppError>;
 
-    /// Uses the link up, stores the new password's hash, marks the address as confirmed and deletes
-    /// every session of the person, all in one transaction. `false` when the link does not work,
+    /// Uses the link up, stores the new password's hash, marks the address as confirmed, deletes
+    /// every session of the person and writes the event with the client's address, all in one
+    /// transaction. `false` when the link does not work,
     /// and nothing changed then: of two requests at once, one finds it gone.
     async fn use_reset(
         &self,
         token_hash: &str,
         password_hash: &str,
         now: OffsetDateTime,
+        client_address: IpAddr,
     ) -> Result<bool, AppError>;
 }

@@ -62,4 +62,5 @@
   {teamState}
   teamListHref={resolve("/settings/teams")}
   groupsHref={resolve("/settings/teams/[teamId]/groups", { teamId: openedTeamId })}
+  auditHref={resolve("/settings/teams/[teamId]/audit", { teamId: openedTeamId })}
 />

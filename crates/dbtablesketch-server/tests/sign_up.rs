@@ -14,6 +14,8 @@ use axum::http::{Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
 use dbtablesketch_server::features::accounts::repository::{MEMBER_ROLE, NewUser};
+use dbtablesketch_server::features::audit::event::AccountWay;
+use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::sign_in_limit::{
     FAILED_SIGN_INS_PER_ADDRESS, FAILED_SIGN_INS_PER_EMAIL, SignInLimiter,
@@ -484,12 +486,20 @@ async fn ac_01_3_the_repository_stores_one_member_per_email_without_regard_to_ca
     };
 
     let stored = users
-        .create_member(new_member(stored_member_id(1), MEMBER_EMAIL))
+        .create_member(
+            new_member(stored_member_id(1), MEMBER_EMAIL),
+            AccountWay::SignUp,
+            UNKNOWN_CLIENT_ADDRESS,
+        )
         .await
         .expect("the insert runs");
     assert_eq!(stored.map(|user| user.role), Some(MEMBER_ROLE.to_owned()));
     let clash = users
-        .create_member(new_member(stored_member_id(2), "ANA@example.COM"))
+        .create_member(
+            new_member(stored_member_id(2), "ANA@example.COM"),
+            AccountWay::SignUp,
+            UNKNOWN_CLIENT_ADDRESS,
+        )
         .await
         .expect("the insert runs");
     assert!(clash.is_none(), "the same email in another case");

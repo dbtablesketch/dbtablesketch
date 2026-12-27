@@ -123,6 +123,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D37 (2026-12-27, part 7): a document saved as a batch is not held to `DBTABLESKETCH_MAX_DIAGRAM_BYTES` again. Reason: the route limited it, and the same `PUT` must not depend on who is connected.
 - D38 (2026-12-27, part 7): without a `revision` a version is tagged from the document as it is read, and a batch that comes right after is no conflict. Reason: with several people editing a large diagram, trying again could fail each time (RT-07.5).
 - D39 (2026-12-27, part 7): the size of a document is counted when the diagram is opened. Reason: the first batch after opening took 24 to 29 ms on 2,000 tables, more than RT-01.9 allows, since it wrote the whole document to count it.
+- D40 (2026-12-27, part 7): a server that stops writes the open diagrams and the last audit events beside each other. Reason: one after the other, behind 8 seconds of grace, could pass the 10 seconds of SV-01.9.
 
 ## Handoff
 
@@ -147,8 +148,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
   After D39, 17 of 1,200 batches took more than 20 ms, from 22 to 447 ms, at other places in each run. That looks like the runner's disk, but the time of the commit was not measured apart. RT-01.9 is `live-editor`'s to close and has to say how it counts those.
 - Known flake: `a_chain_of_750_tables_is_laid_out_quickly` took 5.05 s against its 5 s on a loaded Ubuntu runner on `f1064cf0`; it takes 2.3 to 2.9 s otherwise, on `develop` and here.
-- For the adviser: `audit-log` (#1162) was not merged when part 7 ended, so whichever comes second merges the other in. The part file of part 7 lists what it touches. RT-01.7, RT-07.3 and RT-07.4 have their tests; RT-07.5 has only its server half.
-- Decisions: D1 to D39.
+- For the adviser: every check passed on `91bd1467`, then `audit-log` (#1162) came to `develop` and is merged in. Opening a live connection writes no audit event (`WRITES_NO_EVENT`); its request is in `tests/common/diagram_requests.rs`. RT-01.7, RT-07.3 and RT-07.4 have their tests; RT-07.5 has only its server half.
+- Decisions: D1 to D40.
 - Left: nothing in this plan.
 - Open questions: none.
 - Part 6, for part 7:

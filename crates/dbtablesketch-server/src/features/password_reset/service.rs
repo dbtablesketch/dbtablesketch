@@ -129,6 +129,7 @@ impl ResetByMailService {
         &self,
         token: &str,
         new_password: String,
+        client_address: IpAddr,
     ) -> Result<(), AppError> {
         PasswordResetService::check_password(&new_password).map_err(app_error)?;
         let token_hash = session_token_hash(token);
@@ -147,7 +148,12 @@ impl ResetByMailService {
         // Decides again, since another request can have used the link meanwhile.
         let is_used = self
             .password_resets
-            .use_reset(&token_hash, &password_hash, self.clock.now())
+            .use_reset(
+                &token_hash,
+                &password_hash,
+                self.clock.now(),
+                client_address,
+            )
             .await?;
         if is_used {
             Ok(())
