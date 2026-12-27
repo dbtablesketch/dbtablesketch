@@ -199,6 +199,7 @@ export const editorMessages = {
       png: "PNG",
       jpg: "JPG",
       svg: "SVG",
+      pdf: "PDF",
       dbml: "DBML",
       json: "JSON",
       laravelMigrations: "Laravel migrations",
@@ -219,6 +220,7 @@ export const editorMessages = {
       png: "A lossless image, with a transparent background if you like.",
       jpg: "An image that opens anywhere.",
       svg: "A vector image that stays sharp at any size, with text kept as text.",
+      pdf: "The diagram on one page, as the canvas shows it, sharp at any size and with text you can search.",
       dbml: "The schema as DBML, the same text as the code view.",
       json: "Everything in the diagram, to open again later.",
       laravelMigrations: "A zip with one migration class per table.",
@@ -244,6 +246,11 @@ export const editorMessages = {
     backgrounds: { style: "From the style", transparent: "Transparent", white: "White" },
     imageSize: (width: number, height: number) =>
       `About ${width.toLocaleString("en")} by ${height.toLocaleString("en")} px`,
+    pageSize: "Page size",
+    pageSizes: { fit: "Fit to diagram", a4: "A4", a3: "A3" },
+    pdfPage: (widthMillimeters: number, heightMillimeters: number, percent: number) =>
+      `One page of about ${widthMillimeters.toLocaleString("en")} by ${heightMillimeters.toLocaleString("en")} mm` +
+      (percent < 100 ? `, with the diagram at ${percent}%` : ""),
     imageTooLarge:
       "Too large: images are limited to 25 megapixels and 16,384 px per edge. Pick a smaller scale or scope.",
     imageTooLargeToWrite: "The image is too large. Pick a smaller scale or scope.",

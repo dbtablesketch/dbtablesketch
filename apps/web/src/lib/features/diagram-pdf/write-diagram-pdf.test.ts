@@ -15,7 +15,7 @@ import { drawPage } from "./draw-page.ts";
 import { everyKindOfObject } from "./every-kind-of-object.ts";
 import { drawnTextStyles, pdfTextMeasurer, shownText } from "./pdf-text-measurer.ts";
 import { readDrawing, type DrawingElement } from "./read-drawing.ts";
-import { pageLayoutOf, writeDiagramPdf, type DiagramPdfOptions } from "./write-diagram-pdf.ts";
+import { writeDiagramPdf, type DiagramPdfOptions } from "./write-diagram-pdf.ts";
 
 const onlineDocs: DiagramPdfOptions = {
   style: "onlineDocs",
@@ -140,6 +140,15 @@ describe("the diagram's PDF", () => {
     expect(missingCharacters).toEqual(["文", "注"]);
   });
 
+  test("EX-15.4 the page has the paper's size, whatever the diagram's", async () => {
+    const { file } = await write(everyKindOfObject, { ...onlineDocs, pageSize: "a4" });
+    const { size, pages } = await readPdf(file);
+    expect(pages).toHaveLength(1);
+    expect([size.width, size.height].toSorted((first, second) => first - second)).toEqual([
+      595.28, 841.89,
+    ]);
+  });
+
   test("EX-15.3 nothing to draw gives no file", async () => {
     expect(await writeDiagramPdf([], onlineDocs, readFontFromPackage)).toBeNull();
   });
@@ -185,32 +194,5 @@ describe("drawPage", () => {
     expect(content).toContain("[0.01 23.99] 0 d");
     const lines = await countsOf(onlineDocs);
     expect(lines.content).not.toContain("[0.01 23.99] 0 d");
-  });
-});
-
-describe("pageLayoutOf", () => {
-  test("EX-15.4 a page fit to the diagram has its size at 100%", () => {
-    expect(pageLayoutOf({ width: 1000, height: 400 }, "fit")).toEqual({
-      width: 750,
-      height: 300,
-      placement: { pageHeight: 300, left: 0, top: 0, scale: 0.75 },
-    });
-  });
-
-  test("EX-15.4 a diagram larger than 200 inches is made smaller to fit", () => {
-    const { width, height } = pageLayoutOf({ width: 50_000, height: 10_000 }, "fit");
-    expect(width).toBeCloseTo(14_400);
-    expect(height).toBeCloseTo(2880);
-  });
-
-  test("EX-15.4 paper stands upright or lies on its side, whichever makes the diagram larger", () => {
-    const wide = pageLayoutOf({ width: 2000, height: 1000 }, "a4");
-    expect(wide).toMatchObject({ width: 841.89, height: 595.28 });
-    const tall = pageLayoutOf({ width: 1000, height: 2000 }, "a3");
-    expect(tall).toMatchObject({ width: 841.89, height: 1190.55 });
-    const { placement } = wide;
-    expect(placement.left).toBeCloseTo(36);
-    expect(placement.top).toBeCloseTo((595.28 - 1000 * placement.scale) / 2);
-    expect(2000 * placement.scale).toBeCloseTo(841.89 - 72);
   });
 });

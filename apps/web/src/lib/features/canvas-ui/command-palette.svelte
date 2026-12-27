@@ -9,6 +9,7 @@
 
   import { formatShortcut } from "#lib/commands/shortcut-format.ts";
   import type { DiagramSwitch, OtherDiagram } from "#lib/features/diagrams/diagram-switch.ts";
+  import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   import type {
@@ -83,7 +84,7 @@
       key: `table:${table.id}`,
       group: "tables",
       label: table.name,
-      detail: messages.columnCount(table.columnCount),
+      detail: drawingMessages.columnCount(table.columnCount),
       run: () => onGoToTable(table.id),
     }));
     const columnEntries: PaletteEntry[] = columnMatches.map((column) => ({

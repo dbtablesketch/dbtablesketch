@@ -38,6 +38,7 @@ describe("design preview export source", () => {
     expect(source.canWrite(formatNamed("dataDictionaryPdf"))).toBe(true);
     expect(source.canWrite(formatNamed("postgresql"))).toBe(false);
     expect(source.canWrite(formatNamed("png"))).toBe(false);
+    expect(source.canWrite(formatNamed("pdf"))).toBe(false);
   });
 
   test("the download note says which formats come with the editor", () => {
@@ -83,6 +84,7 @@ describe("design preview export source", () => {
         imageStyle: "onlineDocs",
         pngBackground: "style",
         svgBackground: "transparent",
+        pdfPageSize: "fit",
         adonisVersion: "v7",
       },
     });

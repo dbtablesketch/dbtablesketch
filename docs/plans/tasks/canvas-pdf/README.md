@@ -67,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Shapes and text (2026-12-27; CI on its commit not read yet)
-- [ ] Part 2 In the export dialog
+- [x] Part 2 In the export dialog (2026-12-27; CI on its commit not read yet)
 - [ ] Part 3 Looks and speed
 
 ## Decisions
@@ -80,40 +80,50 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-27, adviser): a character that no embedded font has is treated as the data dictionary does it. Reason: one rule for both PDFs.
 - D7 (2026-12-27, part 1): a name the canvas cuts is cut in the PDF too, so the test of EX-15.3 takes the whole name or its cut form, as the one of EX-08.1 does. Reason: the drawing is the image export's; two names of the online shop are cut.
 - D8 (2026-12-27, part 1): on A4 and A3 a small diagram is made larger to fill the paper inside its half inch margin. Reason: EX-15.4 asks for whichever way makes it larger, with no upper limit.
+- D9 (2026-12-27, adviser), in place of D8: on A4 and A3 a diagram is never drawn larger than at 100% (0.75 points for a pixel of the canvas); the margin stays half an inch. Reason: one table filling an A3 sheet looks like no canvas, and shrinking is what the paper sizes are for.
+- D10 (2026-12-27, part 2): `totalGzipBytes` goes from 890,000 to 910,000, 905,520 measured on a local build. The strings a drawing has moved out of `en.ts` first, which made the new worker 20 kB instead of about 35. One worker for both PDFs would save about 5 kB more, but each PDF would then load the other's code.
+- D11 (2026-12-27, part 2): characters no font has are named in the message after the download, since this PDF has no cover to say it on.
 
 ## Handoff
 
-- Done: part 1. `writeDiagramPdf(render, options, loadFont)` in
-  `apps/web/src/lib/features/diagram-pdf/write-diagram-pdf.ts` gives
-  `{ file, missingCharacters }`, or null for an empty scope. The options are
-  those of `diagramSvg` without `scale` and `measureText`, plus `pageSize`
-  (`fit`, `a4`, `a3`) and `title` (the diagram's name). It uses nothing of the
-  page, so part 2 can call it in a worker; `loadFont` is the one of
-  `docs/pdf/data-dictionary-worker.ts`.
-- `bun run check` passes. Four sample files were written with a script and
-  looked at through Poppler (online shop, every kind of object with lines and
-  labels, dots on dark colors, Print on A4): they look as they should. They
-  were not compared with the PNG; that is part 3.
-- Not run yet, since tests run only in CI: `path-operators.test.ts`,
-  `read-drawing.test.ts` and `write-diagram-pdf.test.ts` (new), and
-  `write-data-dictionary.test.ts` (its font reading moved to
-  `read-font-from-package.ts`).
-- CI on part 1's head `5388b3c1`: CodeQL failed (`js/bad-tag-filter` in
-  `read-drawing.ts`), so part 2 began by reading tags without a pattern that
-  looks like an HTML filter.
-- CI on `176d4374`: CodeQL passes; `js` failed on one test that took the
-  hexadecimal codes of the texts for a broken number, fixed in the test.
-- Checked by the adviser on Checked by the adviser: the page writer read whole; it reads only what the renderer writes and throws on the rest; `js` with the CM-06.3 fix passed on `e5b99b7d`.
-- Left: parts 2 and 3. Part 2 has the worker, the dialog, the size budget and
-  the CHANGELOG line (part 1 added none: users see nothing yet).
-- For part 2: the paper around the drawing on A4 and A3 stays white, also with
-  dark colors. `font-addresses.ts` has six more files (Plex Mono 600), each
-  fetched only when needed; the data dictionary still loads its three.
-- For part 3: a shadow is eight see-through shapes made from the filter's own
-  numbers (`shadowLayers` in `draw-page.ts`), the place to tune if the
-  comparison is off.
-- Decisions: D1 to D8.
-- Files: `features/diagram-pdf/` (all new); `features/docs/pdf/`
-  `pdf-fonts.ts` (`styles` of `load`, `fontHeight`), `font-sources.ts`
-  (`monoSemibold`), `font-addresses.ts`, `read-font-from-package.ts`.
+- Done: part 2. PDF is under Image in the export dialog and in File > Export,
+  with Style and Page size; the dialog says the page in millimeters and, when
+  the diagram is made smaller, its percent. The editor writes it for the whole
+  diagram, a selection and a group; the preview lists it and says it comes with
+  the editor, as for the other images.
+- Local: `bun run check` passes and the app builds. Nobody has opened the
+  dialog or a PDF from it in a browser yet.
+- Not run yet, since tests run only in CI: `page-size.test.ts`,
+  `diagram-pdf-file.test.ts`, `missing-characters.test.ts` and
+  `export-diagram-pdf.spec.ts` (new); `write-diagram-pdf.test.ts`,
+  `editor-export-source.test.ts`, `preview-export-source.test.ts`,
+  `data-dictionary-file.test.ts`, `export-dialog-formats.spec.ts`,
+  `export-design-preview.spec.ts`, `export-every-format.spec.ts`, `docs-pdf.spec.ts`
+  and the website's `product-facts.test.ts` and `landing-page.spec.ts` (changed,
+  or their code did).
+- CI: part 2 found two failures of part 1 and fixed both. CodeQL
+  (`js/bad-tag-filter` in `read-drawing.ts`) passes on `176d4374`, which reads
+  tags without a pattern that looks like an HTML filter. `js` failed there on one
+  test of `write-diagram-pdf.test.ts`, whose search for a broken number took the
+  hexadecimal codes of the texts for an exponent; the page it printed has none,
+  and the test now leaves the codes out. The e2e, performance and docker jobs had
+  not finished on that commit. Part 3 first reads the check runs of part 2's last
+  commit, `js` above all.
+- Left: part 3 (the comparison with the PNG, EX-15.5's requests and long tasks,
+  the pull request ready).
+- For part 3: the page's side is `diagram-pdf-file.ts`, loaded by
+  `load-diagram-pdf.ts`; it hands over 100 objects a task. `renderScope` gives
+  the whole scope in one message before that, the likeliest long task with 500
+  tables. The worker's file is `diagram-pdf-worker-<hash>.js`, for the test of
+  what is loaded when. A shadow is eight see-through shapes (`shadowLayers` in
+  `draw-page.ts`), the place to tune if the comparison is off. The paper around
+  the drawing on A4 and A3 stays white, also with dark colors.
+- For the adviser: EX-11.1 has PDF in its list and stays ticked, since its test
+  reads the new list; EX-15.4 has D9's sentence.
+- Decisions: D1 to D11.
+- Files: `features/diagram-pdf/` (`page-size.ts`, `diagram-pdf-worker.ts`,
+  `diagram-pdf-file.ts`, `load-diagram-pdf.ts`), `features/docs/pdf/`
+  (`ask-pdf-worker.ts`, `fetch-font.ts` and `missing-characters.ts`, shared by
+  both PDFs), `export-formats.ts`, `editor-export-source.ts`, `export-dialog/`,
+  `i18n/drawing-messages.ts`, `product-facts.ts` of the website, `CHANGELOG.md`.
 - Open questions: none.

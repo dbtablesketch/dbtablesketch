@@ -5,7 +5,7 @@ import { describeDocsInTasks } from "../docs-description.ts";
 import { nextTask } from "#lib/state/next-task.ts";
 import { writeDataDictionaryFile } from "./data-dictionary-file.ts";
 import { documentInScope } from "./document-in-scope.ts";
-import type { WrittenDataDictionary } from "./write-data-dictionary.ts";
+import type { WrittenPdf } from "./ask-pdf-worker.ts";
 
 export { writeDataDictionaryFile };
 
@@ -13,7 +13,7 @@ export { writeDataDictionaryFile };
 export async function writeDocumentDataDictionary(
   document: Diagram,
   tableIds: readonly Id[] | "all",
-): Promise<WrittenDataDictionary> {
+): Promise<WrittenPdf> {
   await nextTask();
   const description = await describeDocsInTasks(
     tableIds === "all" ? document : documentInScope(document, tableIds),

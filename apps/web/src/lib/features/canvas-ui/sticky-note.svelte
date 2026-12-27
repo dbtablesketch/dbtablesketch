@@ -11,6 +11,7 @@
   import { tick } from "svelte";
 
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
+  import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   import type { ChangeMark } from "./change-marks.ts";
@@ -159,7 +160,7 @@
     tabindex: 0,
     "aria-pressed": isSelected,
     "aria-label": editorMessages.withChange(
-      text ? messages.noteLabel(text) : messages.emptyNote,
+      text ? messages.noteLabel(text) : drawingMessages.emptyNote,
       change,
     ),
     onpointerdown: (event) => {

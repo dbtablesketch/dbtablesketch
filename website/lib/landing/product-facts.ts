@@ -138,6 +138,7 @@ export const exportFormats: readonly ProductFormat[] = [
   },
   { id: "jpg", name: "JPG", detail: "An image that opens anywhere." },
   { id: "svg", name: "SVG", detail: "A vector image that stays sharp at any size." },
+  { id: "pdf", name: "PDF", detail: "The diagram on one page, as the canvas shows it." },
 ];
 
 /** The numbers the landing page shows, each the length of the list it links to. */

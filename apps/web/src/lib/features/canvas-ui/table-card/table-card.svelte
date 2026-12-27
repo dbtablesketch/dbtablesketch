@@ -13,6 +13,7 @@
   import type { HTMLAttributes } from "svelte/elements";
 
   import InfoTooltip from "#lib/components/info-tooltip.svelte";
+  import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { identityMessages } from "#lib/i18n/identity-messages.ts";
 
@@ -259,7 +260,7 @@
   >{#if table.schemaName}{@render schemaPrefix(table.schemaName)}{/if}<span aria-hidden="true" class="truncate font-semibold text-foreground" data-testid="table-name"
       >{table.name}</span
     ><span aria-hidden="true" class="ml-auto shrink-0 text-[11px] text-muted-foreground" data-collapsed-count
-      >{messages.columnCount(table.columnCount)}</span
+      >{drawingMessages.columnCount(table.columnCount)}</span
     >{#if issueCount > 0}{@render issueBadge()}{/if}{#if showsLockBadge}{@render lockBadge()}{/if}{#if onToggleCollapsed}<span
         aria-hidden="true"
         data-collapse-toggle={table.id}

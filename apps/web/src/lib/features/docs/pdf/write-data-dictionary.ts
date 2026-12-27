@@ -22,18 +22,12 @@ import {
 } from "./page-painter.ts";
 import { PdfFile, pdfNumber, pdfText } from "./pdf-file.ts";
 import { PdfFonts, type LoadFont } from "./pdf-fonts.ts";
-
-export type WrittenDataDictionary = {
-  file: Blob;
-  /** Characters the fonts lack: drawn as a box, and named on the cover. */
-  missingCharacters: readonly string[];
-};
+import { missingCharactersText } from "./missing-characters.ts";
+import type { WrittenPdf } from "./ask-pdf-worker.ts";
 
 export type DataDictionaryProgress = { writtenTables: number; tableCount: number };
 
 const words = dataDictionaryMessages;
-/** How many missing characters the cover names. */
-const namedCharacterCount = 24;
 
 /** What a link to a table leads by; of two tables of one name the first is taken, as in the docs. */
 const targetOf = ({ schemaName, name }: DocsTableName) => JSON.stringify([schemaName, name]);
@@ -74,16 +68,10 @@ function paintCover(
     });
     painter.space(3);
   }
-  if (missingCharacters.length > 0) {
+  const missingText = missingCharactersText(missingCharacters);
+  if (missingText !== null) {
     painter.space(20);
-    const codes = missingCharacters
-      .slice(0, namedCharacterCount)
-      .map(
-        (character) => `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`,
-      );
-    painter.paragraph(
-      paragraph(words.missingCharacters(missingCharacters.length, codes), "regular", "muted", 9),
-    );
+    painter.paragraph(paragraph(missingText, "regular", "muted", 9));
   }
 }
 
@@ -264,7 +252,7 @@ export async function writeDataDictionary(
   content: DataDictionaryContent,
   loadFont: LoadFont,
   onProgress: (progress: DataDictionaryProgress) => void = () => {},
-): Promise<WrittenDataDictionary> {
+): Promise<WrittenPdf> {
   const { tables } = content;
   const footerText = `${content.name} · ${words.title}`;
   const fonts = await PdfFonts.load([content, footerText, words, docsMessages], loadFont);

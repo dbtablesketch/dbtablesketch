@@ -5,9 +5,9 @@
 export const exportFormatCategories = ["sql", "image", "code", "docs"] as const;
 export type ExportFormatCategory = (typeof exportFormatCategories)[number];
 
-/** Which options the dialog shows for a format (EX-02, EX-05, EX-07, EX-08). */
+/** Which options the dialog shows for a format (EX-02, EX-05, EX-07, EX-08, EX-15). */
 export type ExportOptionsKind =
-  "sql" | "lossyImage" | "png" | "svg" | "laravelMigrations" | "adonisMigrations" | "none";
+  "sql" | "lossyImage" | "png" | "svg" | "pdf" | "laravelMigrations" | "adonisMigrations" | "none";
 
 export type ExportFormat = {
   id: string;
@@ -90,6 +90,13 @@ export const exportFormats = [
     category: "image",
     optionsKind: "svg",
     fileExtension: ".svg",
+    isDownloadableInPreview: false,
+  },
+  {
+    id: "pdf",
+    category: "image",
+    optionsKind: "pdf",
+    fileExtension: ".pdf",
     isDownloadableInPreview: false,
   },
   {

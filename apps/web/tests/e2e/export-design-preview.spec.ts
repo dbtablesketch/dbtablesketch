@@ -31,6 +31,7 @@ test.describe("export design preview", () => {
       "PNG",
       "JPG",
       "SVG",
+      "PDF",
     ]);
     await expect(page.getByRole("group", { name: "SQL" }).getByRole("menuitem")).toHaveCount(5);
     await expect(page.getByRole("group", { name: "Code" }).getByRole("menuitem")).toHaveCount(5);
