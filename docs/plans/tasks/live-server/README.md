@@ -53,6 +53,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Tests of time use the fake clock of `tests/common/`; no test sleeps for seconds to wait for one.
 - Another task may run beside this one. Before a `cargo` command look whether another one runs (`pgrep -x cargo`) and wait for it; stop no process that is not yours. Touch `state.rs`, `routes.rs`, `config.rs` and `tests/guards.rs` as little as possible.
 - The names on the wire are those of `09-core-interface.md`. A name may change when building shows a better one, a rule not without a new decision; change the document in the same commit.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
