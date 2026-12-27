@@ -17,6 +17,7 @@ A thread can be started on each kind of object and answered, once for each reque
 - `features/embeds/` is the newest small feature with routes, service, port and both adapters; copy its shape. The port goes into `AppState` as `Arc<dyn Trait>`.
 - `begin_checked_write(level_check, diagram_id)` of both adapters opens the transaction, judges the level and answers 404 or 403.
 - The stored document can lack the batches after it (`infrastructure/db/document_sql.rs`): `DiagramRepository::find` gives it with all of them. On 2,000 tables that takes many milliseconds, so it comes before the transaction and off the threads that answer (`spawn_blocking`).
+- `email-notifications` is merged with migrations 0016 to 0018, so the next free number is 0019. `live-code` (#1174) is merged soon and may take one: look again before the first push.
 - PostgreSQL refuses a text with the character U+0000 with an error of its own, which would answer 500.
 - Ten thousand emoji written as `\ud83d\ude00` are 120 kB of JSON; `route_with_body_limit` gives a route its limit.
 - `tests/diagram_moves.rs` lists the tables that stay with a diagram that moves and fails for a new one.

@@ -52,6 +52,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - SQL exists for SQLite and PostgreSQL, statements that are the same in `infrastructure/db/discussion_sql.rs`; a new test file goes into `databaseTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`. Time comes from the `Clock` port. The next free migration number is taken; look at `develop` and at the open pull requests before the first push of a migration, since `email-notifications` brings some too.
 - Other tasks run beside this one: leave `features/live/`, `features/email/`, `features/notifications/`, `features/invitations/` and `crates/dbtablesketch-core/` alone, and `apps/web/` too. Before a `cargo` command look whether another one runs (`pgrep -x cargo`) and wait for it; stop no process that is not yours.
 - No text of a message, no name and no id from a variable is in a log line or in the assertion message of a test.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
