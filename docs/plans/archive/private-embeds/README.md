@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue private-embeds part N from docs/plans/tasks/private-embeds/README.md.
+Continue private-embeds part N from docs/plans/archive/private-embeds/README.md.
 ```
 
 The session then:
