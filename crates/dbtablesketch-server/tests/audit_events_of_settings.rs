@@ -17,6 +17,7 @@ use common::audit_log::{
 };
 use common::email_server::{EmailServer, mail_password, working_email_settings};
 use common::instance_requests::{example_request, send, start_for};
+use common::team_server::MEMBER_USER_ID;
 
 fn case_name(rule: &InstanceRouteRule) -> String {
     format!("{} {INSTANCE_PATH}{}", rule.method, rule.path)
@@ -26,7 +27,7 @@ async fn admin_user_id(server: &EmailServer) -> String {
     server
         .people
         .database
-        .text("SELECT id FROM users WHERE role = 'admin'", &[])
+        .text("SELECT id FROM users WHERE id <> ?", &[MEMBER_USER_ID])
         .await
 }
 
@@ -42,7 +43,19 @@ async fn expected_events(server: &EmailServer, rule: &InstanceRouteRule) -> Vec<
         let details = json!({ "format": "csv" });
         return vec![event_by(&admin_user_id, kind, "", "instance", details)];
     }
-    setting_events(server, &expected_changes(rule)).await
+    let account_details = match rule.path {
+        "/users/{user_id}/suspension" => json!({}),
+        "/users/{user_id}/role" => json!({ "role": { "old": "member", "new": "admin" } }),
+        _ => return setting_events(server, &expected_changes(rule)).await,
+    };
+    let admin_user_id = admin_user_id(server).await;
+    rule.audit_kinds
+        .iter()
+        .map(|kind| {
+            let details = account_details.clone();
+            event_by(&admin_user_id, *kind, "", MEMBER_USER_ID, details)
+        })
+        .collect()
 }
 
 /// The events of settings the admin changed, given as key and details in the order of the keys.
@@ -95,7 +108,7 @@ fn expected_changes(rule: &InstanceRouteRule) -> Vec<(&'static str, Value)> {
 
 // AC: SV-12.1, SV-12.3
 #[tokio::test]
-async fn sv_12_1_each_setting_that_really_changes_writes_one_event() {
+async fn sv_12_1_each_change_of_the_instance_writes_one_event() {
     for rule in INSTANCE_ROUTE_RULES {
         let case = case_name(rule);
         let (server, _mail_server) = start_for(rule, "audit-allowed").await;

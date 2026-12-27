@@ -12,8 +12,11 @@
 //!   log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
 //!   answer for both (SV-04.3).
+//! - `account_suspended` (403): sign-in with the right password to a suspended account (SV-10.3).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
+//! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
+//!   deleted (SV-10.4, AC-02.5).
 //! - `forbidden` (403): the signed-in user may not do this, such as a user who is not the
 //!   instance admin changing the instance settings (SV-05.2), or a level on the diagram that is too
 //!   low (TM-03.1), or a role in the team (TM-02.1).
@@ -44,7 +47,7 @@
 //! - `diagram_private` (409): a new link or a share image for a diagram that is private, so has
 //!   neither (SH-02.4, SH-04.2).
 //! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3), or an
-//!   invitation's is neither `admin` nor `member` (TM-01.2).
+//!   invitation's or one on the instance is neither `admin` nor `member` (TM-01.2, SV-10.4).
 //! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
 //!   (TM-02.4).
 //! - `invalid_level` (422): a level on a diagram, or a group's default level, is none of `view`,
@@ -157,6 +160,10 @@ pub enum AppError {
     /// Sign-in with a wrong password or an unknown email: 401, code `invalid_credentials`.
     #[error("invalid credentials")]
     InvalidCredentials,
+    /// Sign-in with the right password to a suspended account: 403, code `account_suspended`
+    /// (SV-10.3).
+    #[error("account suspended")]
+    AccountSuspended,
     /// No working session: 401, code `unauthenticated`.
     #[error("unauthenticated")]
     Unauthenticated,
@@ -187,7 +194,8 @@ pub enum AppError {
         /// What to type.
         message: &'static str,
     },
-    /// The instance admin asked to delete their own account: 409, code `last_admin` (AC-02.5).
+    /// The last instance admin who is not suspended would be demoted, suspended or deleted: 409, code
+    /// `last_admin` (SV-10.4, AC-02.5).
     #[error("last admin")]
     LastAdmin,
     /// Setup without the server's setup token, or with a wrong one: 403, code
@@ -392,6 +400,7 @@ impl AppError {
             Self::InvalidJson => "invalid_json",
             Self::InvalidFields(_) => "invalid_fields",
             Self::InvalidCredentials => "invalid_credentials",
+            Self::AccountSuspended => "account_suspended",
             Self::Unauthenticated => "unauthenticated",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
@@ -466,6 +475,7 @@ impl AppError {
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. }
+            | Self::AccountSuspended
             | Self::CrossOrigin
             | Self::SignUpClosed
             | Self::InvitationEmailMismatch
@@ -539,6 +549,7 @@ impl AppError {
             Self::InvalidJson => "The request body must be a JSON object.",
             Self::InvalidFields(_) => "Some fields need changes.",
             Self::InvalidCredentials => "Email or password is incorrect.",
+            Self::AccountSuspended => "This account is suspended. Ask the admin of this instance.",
             Self::Unauthenticated => "Sign in to continue.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",
@@ -548,7 +559,9 @@ impl AppError {
             Self::EmailTaken => "An account with this email already exists.",
             Self::WrongPassword => WRONG_PASSWORD_MESSAGE,
             Self::ConfirmationMismatch { message } => message,
-            Self::LastAdmin => "The instance admin cannot delete their account.",
+            Self::LastAdmin => {
+                "This is the last instance admin. Make somebody else an admin first."
+            }
             Self::SetupTokenInvalid => "The setup token is missing or wrong.",
             Self::SetupRequired => "Set up this server first.",
             Self::AlreadySetUp => "This server is already set up.",

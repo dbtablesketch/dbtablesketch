@@ -88,6 +88,30 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
     ),
     rule(
         Method::GET,
+        "/users",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PUT,
+        "/users/{user_id}/suspension",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountSuspended],
+    ),
+    rule(
+        Method::DELETE,
+        "/users/{user_id}/suspension",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountUnsuspended],
+    ),
+    rule(
+        Method::PUT,
+        "/users/{user_id}/role",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountRoleChanged],
+    ),
+    rule(
+        Method::GET,
         "/audit",
         InstanceRightsRow::Administer,
         WRITES_NO_EVENT,

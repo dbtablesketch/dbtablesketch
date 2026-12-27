@@ -16,7 +16,7 @@ use super::sign_in_limit::SignInLimiter;
 use crate::error::{AppError, FieldError};
 use crate::features::accounts::repository::{User, UserRepository};
 use crate::features::after_answer::AfterAnswerTasks;
-use crate::features::audit::event::{AccountWay, AuditSource};
+use crate::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 use crate::state::AppState;
 
 /// How long a session works after its last renewal (SV-04.8); also the cookie's `Max-Age`.
@@ -127,7 +127,9 @@ impl SessionService {
     /// against the hasher's dummy hash, so neither answer nor timing tells them apart (SV-04.3).
     /// A locked address or email answers `too_many_sign_ins` before the password is checked, even
     /// a right one; a wrong password counts as a failure, a right one clears that email's count
-    /// (SV-04.11). Both write an event when the account exists (SV-12.2).
+    /// (SV-04.11). Both write an event when the account exists (SV-12.2). The right password of a
+    /// suspended account answers `account_suspended`, which only somebody who knows it learns, and
+    /// is a failed sign-in in the log (SV-10.3).
     pub async fn sign_in(&self, input: SignInInput) -> Result<StartedSession, AppError> {
         let now = self.clock.now();
         if let Some(locked_until) =
@@ -174,14 +176,29 @@ impl SessionService {
         match user {
             Some(user) if is_right_password => {
                 self.sign_in_limiter.record_success(client_address, &email);
-                self.store_session(user, Some(client_address)).await
+                let user_id = user.id.clone();
+                let started = self.store_session(user, Some(client_address)).await;
+                if matches!(started, Err(AppError::AccountSuspended)) {
+                    self.record_failed_sign_in(
+                        user_id,
+                        self.clock.now(),
+                        client_address,
+                        SignInFailure::AccountSuspended,
+                    );
+                }
+                started
             }
             other_user => {
                 let failed_at = self.clock.now();
                 self.sign_in_limiter
                     .record_failure(client_address, &email, failed_at);
                 if let Some(user) = other_user {
-                    self.record_failed_sign_in(user.id, failed_at, client_address);
+                    self.record_failed_sign_in(
+                        user.id,
+                        failed_at,
+                        client_address,
+                        SignInFailure::WrongPassword,
+                    );
                 }
                 Err(AppError::InvalidCredentials)
             }
@@ -195,6 +212,7 @@ impl SessionService {
         user_id: String,
         failed_at: OffsetDateTime,
         client_address: IpAddr,
+        failure: SignInFailure,
     ) {
         let sessions = self.sessions.clone();
         let is_taken = self.failed_sign_in_events.run(async move {
@@ -202,7 +220,10 @@ impl SessionService {
                 audit_source: AuditSource::by_nobody_known(failed_at).from_address(client_address),
                 way: AccountWay::Password,
             };
-            if let Err(error) = sessions.record_failed_sign_in(&user_id, sign_in).await {
+            if let Err(error) = sessions
+                .record_failed_sign_in(&user_id, sign_in, failure)
+                .await
+            {
                 tracing::error!(%error, "the event of a failed sign-in could not be stored");
             }
         });

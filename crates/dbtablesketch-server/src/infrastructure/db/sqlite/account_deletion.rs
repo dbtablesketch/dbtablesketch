@@ -2,10 +2,12 @@
 
 use super::SqliteDatabase;
 use super::audit_events::insert_audit_event;
+use super::users::read_standings;
 use crate::error::AppError;
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
 use crate::features::teams::account_deletion::judge_account_deletion;
+use crate::features::users::admin_count::ensure_an_admin_stays;
 use crate::infrastructure::db::account_deletion_sql::{
     self, GuestGrantRow, TeamOfPersonRow, team_of_person,
 };
@@ -13,7 +15,8 @@ use crate::infrastructure::db::grant_sql::stored_level;
 use crate::infrastructure::db::team_sql;
 
 impl SqliteDatabase {
-    /// Deletes the person in one transaction (AC-02.3, TM-01.9), `false` when there is none. The one
+    /// Deletes the person in one transaction (AC-02.3, TM-01.9), `false` when there is none and 409
+    /// `last_admin` for the last instance admin (AC-02.5). The one
     /// writer connection belongs to it until it ends, so nobody joins or leaves a team in between.
     pub(super) async fn delete_account_with_teams(
         &self,
@@ -21,6 +24,8 @@ impl SqliteDatabase {
         audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
         let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        let accounts = read_standings(&mut transaction, [user_id, user_id]).await?;
+        ensure_an_admin_stays(user_id, &accounts)?;
         let team_rows =
             sqlx::query_as::<_, TeamOfPersonRow>(account_deletion_sql::SELECT_TEAMS_OF_PERSON)
                 .bind(user_id)

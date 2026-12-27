@@ -60,6 +60,7 @@ export const databaseTestFiles = [
   "first_run",
   "guards",
   "guests",
+  "instance_admins",
   "instance_settings",
   "invitations",
   "migrations",
@@ -84,6 +85,8 @@ export const databaseTestFiles = [
   "update_check_api",
   "update_check_daily",
   "user_groups",
+  "user_list",
+  "user_suspension",
   "version_api",
   "version_repository",
 ];

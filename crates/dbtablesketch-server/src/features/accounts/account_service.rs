@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 
-use super::repository::{ADMIN_ROLE, PasswordSetter, ProfileUpdate, User, UserRepository};
+use super::repository::{PasswordSetter, ProfileUpdate, User, UserRepository};
 use super::{email_field_error, name_field_error};
 use crate::error::{AppError, FieldError};
 use crate::features::audit::event::AuditSource;
@@ -175,11 +175,12 @@ impl AccountService {
         Ok(())
     }
 
-    /// Deletes the signed-in user's account (AC-02.2, AC-02.5, D4): the admin is refused first
-    /// (`last_admin`), then a confirmation other than the user's email, compared after trimming
-    /// and without case (`confirmation_mismatch`), then the password as `change_password` checks
-    /// it (`too_many_sign_ins`, then `wrong_password`, counted, AC-01.7); then the user, their
-    /// diagrams and their sessions go in one transaction.
+    /// Deletes the signed-in user's account (AC-02.2, AC-02.5, D4): refused first is a
+    /// confirmation other than the user's email, compared after trimming and without case
+    /// (`confirmation_mismatch`), then the password as `change_password` checks it
+    /// (`too_many_sign_ins`, then `wrong_password`, counted, AC-01.7); then the user, their
+    /// diagrams and their sessions go in one transaction, which refuses the last instance admin who
+    /// is not suspended (`last_admin`, SV-10.4).
     pub async fn delete_account(
         &self,
         user: &User,
@@ -190,9 +191,6 @@ impl AccountService {
             confirmation,
             client_address,
         } = deletion;
-        if user.role == ADMIN_ROLE {
-            return Err(AppError::LastAdmin);
-        }
         if !confirmation.trim().eq_ignore_ascii_case(user.email.trim()) {
             return Err(AppError::ConfirmationMismatch {
                 message: "Type your email to confirm.",

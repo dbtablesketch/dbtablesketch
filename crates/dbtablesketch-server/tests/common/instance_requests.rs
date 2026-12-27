@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use axum::http::StatusCode;
+use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::email::settings::SmtpSecurity;
 use dbtablesketch_server::features::instance::route_rules::{INSTANCE_PATH, InstanceRouteRule};
 use serde_json::json;
@@ -12,6 +12,7 @@ use super::audit_log::clear_audit_events;
 use super::email_server::{EmailServer, working_email_settings};
 use super::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan};
 use super::sharing_server::Answer;
+use super::team_server::MEMBER_USER_ID;
 
 /// The path of the test mail below the instance's.
 const TEST_MAIL_PATH: &str = "/email/test";
@@ -23,7 +24,7 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
         (
             "GET",
             "/public" | "/settings" | "/email" | "/update-check" | "/audit" | "/audit/people"
-            | "/audit/export",
+            | "/audit/export" | "/users",
         )
         | ("POST", TEST_MAIL_PATH | "/update-check") => (None, StatusCode::OK),
         // One of the three has the value it has on a new instance.
@@ -38,18 +39,34 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             ),
             StatusCode::OK,
         ),
+        ("PUT" | "DELETE", "/users/{user_id}/suspension") => (None, StatusCode::NO_CONTENT),
+        ("PUT", "/users/{user_id}/role") => (
+            Some(json!({ "role": "admin" }).to_string()),
+            StatusCode::NO_CONTENT,
+        ),
         ("PUT", "/email") => (Some(working_email_settings().to_string()), StatusCode::OK),
         (method, path) => panic!("add a request for {method} {INSTANCE_PATH}{path} to this test"),
     }
 }
 
-/// A server on which the admin's request for this line is done, with an empty log. The mail server
+/// A server on which the admin's request for this line is done, with an empty log. The member is
+/// suspended for the line that ends it. The mail server
 /// runs as long as it is held.
 pub async fn start_for(
     rule: &InstanceRouteRule,
     test_name: &str,
 ) -> (EmailServer, Option<FakeSmtpServer>) {
     let mut server = EmailServer::start(test_name).await;
+    if rule.method == Method::DELETE {
+        server
+            .people
+            .database
+            .execute(
+                "UPDATE users SET suspended_at = '2026-12-13T09:30:00Z' WHERE id = ?",
+                &[MEMBER_USER_ID],
+            )
+            .await;
+    }
     if rule.path != TEST_MAIL_PATH {
         return (server, None);
     }
@@ -60,14 +77,14 @@ pub async fn start_for(
     (server, Some(mail_server))
 }
 
-/// The request for this line of the table, signed in when a session token is given.
+/// The request for this line of the table, about the member when it is about a person, signed in when a session token is given.
 pub async fn send(
     server: &EmailServer,
     rule: &InstanceRouteRule,
     session_token: Option<&str>,
 ) -> Answer {
     let (body, _) = example_request(rule);
-    let path = format!("/api{INSTANCE_PATH}{}", rule.path);
+    let path = format!("/api{INSTANCE_PATH}{}", rule.path).replace("{user_id}", MEMBER_USER_ID);
     server
         .send(rule.method.clone(), &path, body.as_deref(), session_token)
         .await

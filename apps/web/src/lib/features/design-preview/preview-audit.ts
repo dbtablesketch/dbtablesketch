@@ -180,6 +180,11 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
     { person: bea, subject: account(bea), details: { way: "sign_up" } },
   ],
   account_deleted: [{ person: deletedPerson, subject: account(deletedPerson) }],
+  account_suspended: [{ person: ada, subject: account(gustav) }],
+  account_unsuspended: [{ person: ada, subject: account(gustav) }],
+  account_role_changed: [
+    { person: ada, subject: account(bea), details: { role: { old: "member", new: "admin" } } },
+  ],
   team_deleted: [
     {
       person: ada,

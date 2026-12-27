@@ -5,7 +5,7 @@ use time::OffsetDateTime;
 
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
-use crate::features::audit::event::{AccountWay, AuditSource};
+use crate::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 
 /// Whether the instance has been set up: until the first user exists, page paths lead to
 /// `/setup` (SV-01.8, SV-03.1).
@@ -52,7 +52,8 @@ pub struct SignInAttempt<'a> {
 pub trait SessionRepository: Send + Sync {
     /// Stores a new session, with the event of the sign-in that starts it in the same transaction
     /// (SV-12.4). A session that starts with a new account has none, since making the account has
-    /// its own.
+    /// its own. It is the person's last sign-in from then on (SV-10.1). A suspended account gets no
+    /// session: 403 `account_suspended` (SV-10.3), judged in the same transaction.
     async fn create_session(
         &self,
         new_session: NewSession,
@@ -64,6 +65,7 @@ pub trait SessionRepository: Send + Sync {
         &self,
         user_id: &str,
         sign_in: SignInAttempt<'_>,
+        failure: SignInFailure,
     ) -> Result<(), AppError>;
 
     /// The session with this token hash and its user, expired or not.

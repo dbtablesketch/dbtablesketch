@@ -8,6 +8,7 @@ mod groups;
 mod invitations;
 mod password_resets;
 mod teams;
+mod users;
 
 use std::net::IpAddr;
 use std::str::FromStr;
@@ -22,6 +23,7 @@ use time::OffsetDateTime;
 
 use self::audit_events::{insert_audit_event, insert_diagram_event};
 use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
+use super::user_list_sql;
 use super::{
     DatabaseError, PostgresUrl, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
     VersionListRow, diagram_access, grant_sql, highest_level, is_unique_violation, migration_error,
@@ -34,7 +36,9 @@ use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
-use crate::features::audit::event::{AccountWay, AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::event::{
+    AccountWay, AuditDetails, AuditEvent, AuditSource, SignInFailure,
+};
 use crate::features::audit::kind::AuditKind;
 use crate::features::auth::repository::{
     NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
@@ -543,6 +547,20 @@ impl SessionRepository for PostgresDatabase {
         let created_at = stored_time(new_session.created_at)?;
         let expires_at = stored_time(new_session.expires_at)?;
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let recorded = sqlx::query(user_list_sql::RECORD_SIGN_IN)
+            .bind(&created_at)
+            .bind(&new_session.user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if recorded.rows_affected() == 0 {
+            let person_count = sqlx::query_scalar::<_, i64>(user_list_sql::COUNT_PERSON)
+                .bind(&new_session.user_id)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+            return Err(user_list_sql::sign_in_refusal(person_count));
+        }
         sqlx::query(
             "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) \
              VALUES ($1, $2, $3, $4, $5)",
@@ -567,9 +585,10 @@ impl SessionRepository for PostgresDatabase {
         &self,
         user_id: &str,
         sign_in: SignInAttempt<'_>,
+        failure: SignInFailure,
     ) -> Result<(), AppError> {
         let mut connection = self.pool.acquire().await.map_err(AppError::internal)?;
-        let details = AuditDetails::way(sign_in.way);
+        let details = AuditDetails::failed_sign_in(sign_in.way, failure);
         let event = AuditEvent::of_instance(AuditKind::SignInFailed, user_id, details);
         insert_audit_event(&mut connection, sign_in.audit_source, event).await
     }

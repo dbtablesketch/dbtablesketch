@@ -118,6 +118,18 @@ test.each<[string, Partial<AuditEvent>, string]>([
     { person: null },
     "Somebody tried to sign in to the account of Ben with a wrong password",
   ],
+  [
+    "sign_in_failed",
+    { person: null, details: { way: "password", failure: "account_suspended" } },
+    "Somebody tried to sign in to the suspended account of Ben with the right password",
+  ],
+  ["account_suspended", {}, "Mara suspended the account of Ben"],
+  ["account_unsuspended", {}, "Mara ended the suspension of the account of Ben"],
+  [
+    "account_role_changed",
+    { details: { role: { old: "member", new: "admin" } } },
+    "Mara changed Ben's role on this server from member to admin",
+  ],
 ])("SV-12.7 %s with %j reads as a sentence", (kind, event, sentence) => {
   expect(describeAuditEvent(eventOf(kind, event))).toBe(sentence);
 });

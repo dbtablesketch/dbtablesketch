@@ -121,7 +121,11 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
       ? sentences.signedInWithPassword(subjectOf(event))
       : sentences.signedIn(subjectOf(event)),
   ),
-  sign_in_failed: ofInstance((event) => sentences.signInFailed(subjectOf(event))),
+  sign_in_failed: ofInstance((event) =>
+    event.details.failure === "account_suspended"
+      ? sentences.suspendedSignInRefused(subjectOf(event))
+      : sentences.signInFailed(subjectOf(event)),
+  ),
   signed_out_everywhere: ofInstance((event) => sentences.signedOutEverywhere(subjectOf(event))),
   password_changed: ofInstance((event) => sentences.passwordChanged(subjectOf(event))),
   password_reset: ofInstance((event) =>
@@ -135,6 +139,24 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
     return (describeWay ?? sentences.accountCreated)(subjectOf(event));
   }),
   account_deleted: ofInstance(() => sentences.accountDeleted),
+  account_suspended: ofInstance((event) =>
+    isAboutActor(event, event.subject.id)
+      ? sentences.ownAccountSuspended(actorOf(event))
+      : sentences.accountSuspended(actorOf(event), subjectOf(event)),
+  ),
+  account_unsuspended: ofInstance((event) =>
+    sentences.accountUnsuspended(actorOf(event), subjectOf(event)),
+  ),
+  account_role_changed: ofInstance((event) =>
+    isAboutActor(event, event.subject.id)
+      ? sentences.ownInstanceRoleChanged(actorOf(event), oldRoleOf(event), newRoleOf(event))
+      : sentences.instanceRoleChanged(
+          actorOf(event),
+          subjectOf(event),
+          oldRoleOf(event),
+          newRoleOf(event),
+        ),
+  ),
   team_deleted: ofInstance((event) => sentences.teamDeleted(actorOf(event))),
   setting_changed: ofInstance((event) => {
     const { value } = event.details;

@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 Accounts, suspending and admins
+- [x] Part 1 Accounts, suspending and admins
 - [ ] Part 2 Inviting and deleting
 - [ ] Part 3 The Users page
 - [ ] Part 4 Inviting and deleting on the page
@@ -79,12 +79,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-27, adviser): an invitation to the instance is for somebody without an account. Creating the account uses it up in the same transaction. For somebody signed in the page says that they have an account, and accepting answers TM-01.6's 404 and leaves the invitation. Reason: it gives nothing but an account.
 - D3 (2026-12-27, adviser): an admin cannot suspend or demote themself while they are the last admin who is not suspended (409 `last_admin`); with another one they can, and the page asks first. Reason: SV-10.4 names no other limit.
 - D4 (2026-12-27, adviser): a suspended account keeps its invitations in the table, and they answer 404 until it is unsuspended. Reason: `Invitation::is_open` does so already, and suspending changes nothing else.
+- D5 (2026-12-27, part 1): the list is searched, sorted and cut in Rust (`features/users/user_page.rs`), not by SQL: by the name in lower case, character by character, then by the id. The cursor is the id, `_` and that name, so an account that is gone or renamed still leaves its place. Reason: SQLite's `lower` knows only ASCII and PostgreSQL sorts by its collation; all 10,000 accounts are read in 50 ms.
+- D6 (2026-12-27, part 1): signing in to a suspended account with the right password writes `sign_in_failed` with `failure: account_suspended`, by nobody known, after the answer, as a wrong password does (D8 of the audit log). Reason: SV-12.2 wants every failed sign-in to an existing account, and an admin should see that somebody has the password. The limiter counts it as a right password.
+- D7 (2026-12-27, part 1): whoever asks is judged again in the transaction, before what they ask: 401 when their account is gone or suspended by then, 403 when they are no admin any more, then 404, then 409 `last_admin`. So of two admins who demote each other at once the second gets 403, who suspend each other 401, and who each give up their own role 409. A change to what is there already answers 204 and writes nothing.
+- D8 (2026-12-27, part 1): `DELETE /api/account` judges the last admin in its transaction, so after the confirmation and the password, no longer before them.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
+- Done: part 1. `GET /api/instance/users` (`cursor`, `search`; answers `users` and `next_cursor`), `PUT` and `DELETE /api/instance/users/{user_id}/suspension` and `PUT /api/instance/users/{user_id}/role` with `{"role": "admin" | "member"}`, the last three answering 204. Deleting one's own account works for an admin while another one is not suspended. `last_sign_in_at` is written with every new session. New audit kinds `account_suspended`, `account_unsuspended` and `account_role_changed`, with their sentences in the web app and the preview (its test compares the kinds with the server's).
+- Checked locally: `bun run check`, `cargo clippy --all-targets`, `cargo fmt --check`. A debug build on SQLite with 10,000 accounts answered the list and a search in 50 ms each, and each request was tried by hand there. Not tried on PostgreSQL.
+- Not run yet, CI on part 1's commit is still open: all Rust tests, above all the new `user_list.rs`, `user_suspension.rs` and `instance_admins.rs`, the unit tests of `admin_count.rs` and `user_page.rs`, the changed `invitations.rs`, `account_deletion_api.rs` and `audit_events_of_settings.rs`, and `describe-audit-event.test.ts`. Part 2 reads those check runs first.
+- Left: parts 2 to 4.
+- For part 2: a write that can take an admin away or give one starts with `lock_and_read_standings` (`postgres/users.rs`, an advisory lock, always the first lock of the transaction) or `read_standings` (`sqlite/users.rs`), then `judge_account_change` or `ensure_an_admin_stays` (`features/users/admin_count.rs`). `delete_account_with_teams` calls `ensure_an_admin_stays` already; deleting somebody else's account also has to judge who asks, for which `AccountChange` can get a `Delete`. Test steps are in `tests/common/user_requests.rs`; a new line of `INSTANCE_ROUTE_RULES` needs its request in `tests/common/instance_requests.rs` and its events in `audit_events_of_settings.rs`.
+- For part 3: `/settings/account` still hides Delete account from every admin (AC-02.5's old rule) and shows its own text; the server refuses only the last admin now. The changelog has no line yet, since nobody sees any of this before the page.
+- Decisions: D1 to D8.
+- Files: `features/users/` (two more than planned: `instance_role.rs` and `user_page.rs`), `infrastructure/db/user_list_sql.rs` and both `users.rs`.
 - Open questions: none.

@@ -2,10 +2,12 @@
 
 use super::PostgresDatabase;
 use super::audit_events::insert_audit_event;
+use super::users::lock_and_read_standings;
 use crate::error::AppError;
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
 use crate::features::teams::account_deletion::judge_account_deletion;
+use crate::features::users::admin_count::ensure_an_admin_stays;
 use crate::infrastructure::db::account_deletion_sql::{
     self, GuestGrantRow, TeamOfPersonRow, team_of_person,
 };
@@ -58,15 +60,18 @@ impl PostgresDatabase {
     }
 
     /// One try, `None` when the person came into a team or onto its diagram after the lock; nothing
-    /// changed then. The locks are taken as every other request takes them: the teams, the diagrams,
-    /// the rows that give a level, and the person last, since a request that holds one of the others
-    /// can still have to store a row that names the person.
+    /// changed then. The last instance admin is refused with 409 `last_admin` (AC-02.5). The locks
+    /// are taken as every other request takes them: the one for changes of admins, the teams, the
+    /// diagrams, the rows that give a level, and the person last, since a request that holds one of
+    /// the others can still have to store a row that names the person.
     async fn try_to_delete_account(
         &self,
         user_id: &str,
         audit_source: AuditSource<'_>,
     ) -> Result<Option<bool>, AppError> {
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let accounts = lock_and_read_standings(&mut transaction, [user_id, user_id]).await?;
+        ensure_an_admin_stays(user_id, &accounts)?;
         let locked_team_ids = sqlx::query_scalar::<_, String>(LOCK_TEAMS_OF_PERSON)
             .bind(user_id)
             .fetch_all(&mut *transaction)

@@ -38,6 +38,7 @@ use crate::features::snapshots::routes::{
 };
 use crate::features::teams::routes::team_routes;
 use crate::features::update_check::routes::update_check_routes;
+use crate::features::users::routes::instance_user_routes;
 use crate::features::versions::routes::version_routes;
 use crate::state::AppState;
 
@@ -140,6 +141,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(invitation_routes())
         .merge(snapshot_routes(state.max_diagram_bytes))
         .merge(instance_routes())
+        .merge(instance_user_routes())
         .merge(audit_routes())
         .merge(email_routes())
         .merge(playground_routes())
