@@ -104,6 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: parts 1 to 5. The server side of this task is complete; what is left is screens. Part 5 is
   leaving a diagram, the tests of what a guest can see, and a group's number of diagrams. `clippy`
   (tests too), `cargo fmt --check` and `bun run check` pass.
+- Checked by the adviser on The adviser read part 5 in full (2026-12-27): leaving and removing share one path in one transaction on both databases, and the guest tests cover both route tables. No fault but the missing list entries named in Handoff.
 - Left: parts 6 to 8.
 - **CI is still open** on part 5's commit, and none of its tests has run. Part 6 reads the check runs
   first. On `4b17ebcb`, part 4's commit, nothing had failed when part 5 was pushed: the server

@@ -15,6 +15,11 @@ An admin of a diagram gives, changes and takes access in one list, and sees what
 
 - `features/sharing/manage-access-dialog.svelte` and its state `diagram-access.svelte.ts` serve the app and the preview (`preview-access.ts`); a choice is shown at once and put back when it is refused.
 - `lib/server-api/teams-client.ts` has `TeamsClient`; grants have no requests yet.
+- The check runs of `88b3a125` are complete: 60 of 62 passed, with every test of parts 1 to 5 on SQLite, PostgreSQL and Windows. Only `acceptance` failed (and `passed`, which follows it): `tests/diagram_invitations.rs` and `tests/guests.rs` are in neither `databaseTestFiles` nor `otherTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`. Both use a real database, so add them to `databaseTestFiles` in a commit of its own, before the part's work (`test:[#170] ...`). The step after it, `scripts/acceptance.ts`, has therefore not run yet for parts 4 and 5.
+- In `features/access/grants/service.rs` a blank line is missing before `leave`; add it in the same commit.
+- `email-sending` is at its last part and will probably merge first. It puts its texts into `i18n/email-messages.ts`; keep yours in `people-messages.ts`, and touch `en.ts`, `performance-budgets.json` and `CHANGELOG.md` as little as possible. It raises `totalGzipBytes` to 920,000 for itself, so write the bytes this task adds into Handoff: the later merge adds both.
+- After a guest is removed, read the access list again, since their pending invitation goes with them (D12).
+- Begin with the check runs of `88b3a125`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
