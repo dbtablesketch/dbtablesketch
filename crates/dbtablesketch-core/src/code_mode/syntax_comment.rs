@@ -40,7 +40,7 @@ pub(super) const SYNTAX_COMMENT: &str = "\
 ";
 
 /// The code of a diagram that keeps no text of its own, as an editor shows it.
-pub(super) fn shown_text(diagram: &Diagram) -> String {
+pub(crate) fn shown_text(diagram: &Diagram) -> String {
     let written = write_dbml_as(&diagram.schema, diagram.settings.code_relationships);
     // The blank line keeps the comment apart from the first block, whose comments go with it.
     [SYNTAX_COMMENT, &written].join("\n")

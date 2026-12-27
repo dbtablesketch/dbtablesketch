@@ -5,15 +5,16 @@ use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 
 use axum::extract::ws::Utf8Bytes;
-use dbtablesketch_core::live::ReplacedValue;
+use dbtablesketch_core::live::{CreatedObject, OwnWaiting, ReplacedValue, TypedChange};
 use dbtablesketch_core::model::Id;
+use dbtablesketch_core::protocol::TextChange;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use uuid::Uuid;
 
 use super::repository::StoredBatch;
-use super::sent_batch::RefusedBatch;
+use super::sent_batch::{RefusedBatch, SentChange, SentCode};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 
@@ -41,21 +42,68 @@ pub struct JoinMessage {
 }
 
 /// `batch`, with either operations or typed code.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug)]
 pub struct BatchMessage {
-    #[serde(rename = "type")]
-    _message_type: IgnoredAny,
     /// The id the editor gave it, a UUID v7.
     pub batch_id: String,
     /// The last revision the editor had received.
     pub base_revision: i64,
-    /// The ids it made in the editor's core, in order.
-    pub created_ids: Vec<Id>,
-    /// The list of operations, as the editor wrote it.
-    pub operations: Option<Box<RawValue>>,
-    /// Edits of the DBML text, which the server cannot take yet.
-    pub code_changes: Option<IgnoredAny>,
+    /// What it changes.
+    pub change: SentChange,
+}
+
+/// The fields of a `batch` of operations.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OperationsMessage {
+    #[serde(rename = "type")]
+    _message_type: IgnoredAny,
+    batch_id: String,
+    base_revision: i64,
+    created_ids: Vec<Id>,
+    operations: Box<RawValue>,
+}
+
+/// The fields of a `batch` of typed code.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CodeMessage {
+    #[serde(rename = "type")]
+    _message_type: IgnoredAny,
+    batch_id: String,
+    base_revision: i64,
+    code_changes: Vec<TextChange>,
+    own_waiting: Vec<OwnWaiting>,
+    created_objects: Vec<CreatedObject>,
+    reverts: Option<Box<RawValue>>,
+}
+
+impl From<OperationsMessage> for BatchMessage {
+    fn from(message: OperationsMessage) -> Self {
+        Self {
+            batch_id: message.batch_id,
+            base_revision: message.base_revision,
+            change: SentChange::Operations {
+                operations: message.operations,
+                created_ids: message.created_ids,
+            },
+        }
+    }
+}
+
+impl From<CodeMessage> for BatchMessage {
+    fn from(message: CodeMessage) -> Self {
+        Self {
+            batch_id: message.batch_id,
+            base_revision: message.base_revision,
+            change: SentChange::Code(SentCode {
+                code_changes: message.code_changes,
+                own_waiting: message.own_waiting,
+                created_objects: message.created_objects,
+                reverts: message.reverts,
+            }),
+        }
+    }
 }
 
 /// `presence`. Only its names are read until it is passed on.
@@ -94,16 +142,20 @@ impl EditorMessage {
         struct TypedMessage<'text> {
             #[serde(borrow, rename = "type")]
             message_type: Cow<'text, str>,
+            code_changes: Option<IgnoredAny>,
         }
 
         let message: TypedMessage<'_> = serde_json::from_str(text)?;
         match message.message_type.as_ref() {
             "join" => Ok(Self::Join(serde_json::from_str(text)?)),
             "batch" => {
-                let batch: BatchMessage = serde_json::from_str(text)?;
-                let has_one_kind_of_change =
-                    batch.operations.is_some() != batch.code_changes.is_some();
-                if !has_one_kind_of_change || !is_uuid_v7(&batch.batch_id) {
+                // Each has only its own fields, so a batch with both is neither.
+                let batch: BatchMessage = if message.code_changes.is_some() {
+                    serde_json::from_str::<CodeMessage>(text)?.into()
+                } else {
+                    serde_json::from_str::<OperationsMessage>(text)?.into()
+                };
+                if !is_uuid_v7(&batch.batch_id) {
                     return Err(UnreadableMessage);
                 }
                 Ok(Self::Batch(batch))
@@ -136,7 +188,12 @@ pub enum ServerMessage<'message> {
         people: [(); 0],
     },
     /// The editor has to load the diagram again and then join.
-    ReloadNeeded,
+    ReloadNeeded {
+        /// The server's version, when the app in the browser has another one: then the page has to be
+        /// loaded again, not only the diagram.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        app_version: Option<&'message str>,
+    },
     /// A change, for its sender the confirmation.
     Batch(ConfirmedBatch<'message>),
     /// A change that was not taken.
@@ -149,6 +206,9 @@ pub enum ServerMessage<'message> {
 }
 
 impl ServerMessage<'_> {
+    /// The diagram alone has to be loaded again.
+    pub(super) const RELOAD_NEEDED: Self = Self::ReloadNeeded { app_version: None };
+
     /// The message as it is written to the editor.
     pub(super) fn text(&self) -> Result<Utf8Bytes, AppError> {
         serde_json::to_string(self)
@@ -191,7 +251,14 @@ pub struct ConfirmedBatch<'batch> {
     batch_id: &'batch str,
     connection_id: Option<&'batch str>,
     user_id: Option<&'batch str>,
-    operations: &'batch RawValue,
+    /// Either these or the change that typed code made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    operations: Option<&'batch RawValue>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    schema_change: Option<&'batch TypedChange>,
+    /// Null when the diagram has no text.
+    code_changes: Option<&'batch [TextChange]>,
+    is_code_written_again: bool,
     created_ids: &'batch [Id],
     updated_at: &'batch str,
     replaced: &'batch [ReplacedValue],
@@ -205,7 +272,10 @@ impl<'batch> From<&'batch StoredBatch> for ConfirmedBatch<'batch> {
             batch_id: &batch.batch_id,
             connection_id: content.connection_id.as_deref(),
             user_id: batch.user_id.as_deref(),
-            operations: &content.operations,
+            operations: content.operations.as_deref(),
+            schema_change: content.schema_change.as_ref(),
+            code_changes: content.code_changes.as_deref(),
+            is_code_written_again: content.is_code_written_again,
             created_ids: &content.created_ids,
             updated_at: &content.updated_at,
             replaced: &content.replaced,
@@ -244,7 +314,12 @@ mod tests {
         let Ok(EditorMessage::Batch(batch)) = EditorMessage::read(&text) else {
             panic!("the batch is read");
         };
-        let read = batch.operations.expect("the batch has operations");
+        let SentChange::Operations {
+            operations: read, ..
+        } = batch.change
+        else {
+            panic!("the batch has operations");
+        };
         assert_eq!(read.get(), operations);
 
         let message = ServerMessage::Batch(ConfirmedBatch {
@@ -252,7 +327,10 @@ mod tests {
             batch_id: BATCH_ID,
             connection_id: None,
             user_id: None,
-            operations: &read,
+            operations: Some(&read),
+            schema_change: None,
+            code_changes: None,
+            is_code_written_again: false,
             created_ids: &[],
             updated_at: "2026-12-13T09:30:00.000Z",
             replaced: &[],
@@ -271,12 +349,19 @@ mod tests {
             let read = EditorMessage::read(&readable.to_string());
             assert!(read.is_ok(), "{readable}");
         }
-        let code = with_field(batch(), "operations", Value::Null).replacen(
-            '{',
-            "{\"code_changes\":[],",
-            1,
+        let code = json!({ "type": "batch", "batch_id": BATCH_ID, "base_revision": 4,
+            "code_changes": [{ "from": 0, "to": 2, "insert": "é" }],
+            "own_waiting": [{ "batch_id": BATCH_ID, "code_changes": null }],
+            "created_objects": [{ "id": "new", "kind": "table", "name": "tags" }] });
+        let undo = with_field(
+            code.clone(),
+            "reverts",
+            json!({ "mode": "fields", "changes": [] }),
         );
-        assert!(EditorMessage::read(&code).is_ok(), "{code}");
+        for readable in [code.to_string(), undo] {
+            let read = EditorMessage::read(&readable);
+            assert!(read.is_ok(), "{readable}");
+        }
 
         for unreadable in [
             String::new(),
@@ -290,6 +375,15 @@ mod tests {
             // Neither operations nor code, and both.
             with_field(batch(), "operations", Value::Null),
             with_field(batch(), "code_changes", json!([])),
+            with_field(code.clone(), "operations", json!([])),
+            with_field(code.clone(), "created_ids", json!([])),
+            with_field(
+                code.clone(),
+                "code_changes",
+                json!([{ "from": -1, "to": 0, "insert": "" }]),
+            ),
+            with_field(code.clone(), "own_waiting", Value::Null),
+            with_field(code, "created_objects", Value::Null),
             with_field(batch(), "created_ids", json!([1])),
             with_field(batch(), "user_id", json!("somebody-else")),
             with_field(batch(), "batch_id", json!("first")),

@@ -724,11 +724,18 @@ database holds the last written document plus the batches after it:
   database adapter (`documents.rs`) runs the batches after the stored
   document on it, and a test finds any other statement that reads the column.
   A batch that is missing there is an error, never a document without it
-- `batch` is `{ operations, created_ids, updated_at, connection_id, replaced }`,
-  the operations as the sender wrote them; the last two are there to answer the
-  same batch again as the first time. `written_fields` is `{ fields, came, went,
-  is_whole_document }` without what is empty; a reader passes over fields it
-  does not know
+- `batch` is `{ operations, schema_change, code_changes, is_code_written_again,
+  first_text, created_ids, updated_at, connection_id, replaced }`, with either the
+  operations as the sender wrote them or the `schema_change` that typed code made.
+  `code_changes` are the edits of `dbml_text`, left out when the diagram has none, so
+  whoever runs a batch again reads no code. `first_text`, only with the first code of
+  a diagram without a text, is the one those edits are placed in. `connection_id`,
+  `replaced` and `is_code_written_again` are there to answer the same batch again as
+  the first time. What is empty is left out, and a batch from before typed code still
+  reads. `written_fields` is `{ fields, came, went,
+  names, is_whole_document }` without what is empty; a reader passes over fields
+  it does not know. `names` are the names that came, went or changed, to tell who
+  is the reason when typed code no longer fits (RT-06.4)
 - A batch is deleted once it is 24 hours old and in the stored document, when
   that diagram's document is written
 - `PUT` while nobody is connected to the server that takes it raises both

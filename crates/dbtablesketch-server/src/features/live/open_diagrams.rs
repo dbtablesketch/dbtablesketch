@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::watch;
 
+use super::code_readings::CodeReadingPlaces;
 use super::live_diagram::LiveDiagram;
 use super::open_connections::OpenConnections;
 
@@ -15,6 +16,8 @@ pub struct OpenDiagrams {
     diagrams: Mutex<HashMap<String, Arc<LiveDiagram>>>,
     /// Changes with each round of the upkeep, for the connections.
     rounds: watch::Sender<()>,
+    /// The places for reading their DBML texts.
+    pub(super) code_readings: Arc<CodeReadingPlaces>,
     /// The live connections, to these diagrams or not joined yet.
     pub(super) connections: Arc<OpenConnections>,
 }

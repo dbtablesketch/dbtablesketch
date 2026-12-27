@@ -819,6 +819,7 @@ fn first_batch() -> NewBatch {
                 operations: &operations,
                 created_ids: &[],
                 updated_at: "2026-12-27T10:00:00.000Z",
+                code_changes: None,
             },
             &mut || "made".to_owned(),
         )
@@ -828,7 +829,13 @@ fn first_batch() -> NewBatch {
         revision: 2,
         batch_id: "first".to_owned(),
         content: BatchContent {
-            operations: RawValue::from_string(operations.to_string()).expect("the list is JSON"),
+            operations: Some(
+                RawValue::from_string(operations.to_string()).expect("the list is JSON"),
+            ),
+            schema_change: None,
+            code_changes: None,
+            is_code_written_again: false,
+            first_text: None,
             created_ids: run.created_ids,
             updated_at: run.updated_at,
             connection_id: None,

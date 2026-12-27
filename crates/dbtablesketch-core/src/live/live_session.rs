@@ -5,78 +5,132 @@
 //!
 //! Every batch runs through [`run_batch`], as on the server, and an undo runs as the
 //! `changes.revert` that is sent: another way to the same end could differ from what the others get.
+//! The DBML text beside it is in `live_code_session.rs`, typed code and its undo in `own_code.rs`.
 
 use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::live_document::run_batch;
+use super::live_code_session::{
+    LayerTexts, TextBefore, TextLayer, Unsent, difference_without, move_layer, put_text,
+    remove_text, show_text, take_text, text_or_shown,
+};
+use super::live_document::{changes_do_not_fit, run_batch};
+use super::own_code::{TypedCode, send_code_again, turn_own_code};
 use super::same_moment::{EarlierBatch, find_reason};
+use super::typed_code::TypedChange;
 use super::written_fields::WrittenFields;
-use crate::code_mode::{ChangeSource, StepDirection};
+use crate::code_mode::{
+    ChangeSource, CodeSession, REWRITTEN_MESSAGE, StepDirection, StepText, TextEdit,
+    tell_rewritten, touched_ids,
+};
 use crate::core::CoreEnvironment;
 use crate::editing::{
     AppliedStep, BatchResult, Change, DocumentObject, HistoryEntry, ObjectChange, OwnPart, OwnTurn,
-    RevertMode, pass_over, require_operations, turn_back, undo_all, write_changes,
+    RevertMode, pass_over, require_operations, revert_changes, turn_back, undo_all, write_changes,
 };
 use crate::file_format::write_compact_json;
 use crate::model::{Diagram, Id};
 use crate::operations::ChangeTracker;
-use crate::protocol::{CoreFailure, ErrorCode};
+use crate::protocol::{CoreFailure, ErrorCode, TextChange};
 use crate::session::CoreState;
 
 /// The open document as a live one.
 #[derive(Debug)]
 pub struct LiveSession {
     /// The revision of the last batch from the server.
-    revision: u64,
+    pub(super) revision: u64,
     /// The time of that batch.
     updated_at: String,
     /// Whether the person's level lets them change the diagram.
     can_edit: bool,
     /// Whether own batches go out as they are made. If not, they wait for the next `live.start`.
-    is_connected: bool,
+    pub(super) is_connected: bool,
     /// Own batches that the server has not confirmed, oldest first. The document has them all.
-    waiting: Vec<WaitingBatch>,
+    pub(super) waiting: Vec<WaitingBatch>,
+    /// Whether the server's diagram keeps a DBML text.
+    pub(super) keeps_text: bool,
+    /// Whether that text says something else than the diagram, so it takes no code before it is
+    /// written again.
+    pub(super) is_text_behind: bool,
+    /// What `live.waiting` told last.
+    told: LiveWaiting,
     /// What others did since the first waiting batch was made, in the server's order.
     earlier: Vec<EarlierBatch>,
 }
 
+impl LiveSession {
+    /// Whether the person's level lets them change the diagram.
+    pub(super) fn can_edit(&self) -> bool {
+        self.can_edit
+    }
+
+    /// Whether nothing waits here: no batch and no typed code.
+    pub(crate) fn has_everything_sent(&self, code: &CodeSession) -> bool {
+        self.waiting.is_empty() && code.unsent_code().is_empty()
+    }
+}
+
+/// The `live.waiting` event.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+struct LiveWaiting {
+    /// The own batches that the server has not confirmed.
+    count: usize,
+    /// Whether typed code stays here: it has errors, or the server refused it.
+    has_unsent_code: bool,
+}
+
 /// An own batch, which was sent or will be.
 #[derive(Debug)]
-struct WaitingBatch {
-    batch_id: Id,
+pub(super) struct WaitingBatch {
+    pub(super) batch_id: Id,
     /// The last revision received when it was made.
-    base_revision: u64,
-    operations: Vec<Value>,
-    /// The ids for its new objects. A run that needs more adds them.
-    created_ids: Vec<Id>,
+    pub(super) base_revision: u64,
+    pub(super) content: BatchContent,
     /// The time it was made here, until the server gives its own.
     updated_at: String,
     label: String,
     step: OwnStep,
-    run: LastRun,
+    /// What its undo step has of the DBML text, while the step is out of the history.
+    step_texts: Vec<StepText>,
+    pub(super) run: LastRun,
+    pub(super) text: TextLayer,
+}
+
+/// What a batch sends.
+#[derive(Debug)]
+pub(super) enum BatchContent {
+    Operations {
+        operations: Vec<Value>,
+        /// The ids for its new objects. A run that needs more adds them.
+        created_ids: Vec<Id>,
+    },
+    Code(Box<TypedCode>),
 }
 
 /// What a batch did to the undo history.
 #[derive(Debug)]
-enum OwnStep {
+pub(super) enum OwnStep {
+    /// Nothing: it is no step.
+    Nothing,
     Applied {
         part: OwnPart,
         merge_key: Option<String>,
         mode: RevertMode,
+        /// Whether it is an edit of the DBML text.
+        is_code: bool,
     },
     Turned(OwnTurn),
 }
 
 /// What the last run of a batch did to the document as it is now.
-#[derive(Debug, PartialEq)]
-struct LastRun {
-    changes: Vec<Change>,
-    touched: Vec<Id>,
-    is_schema_changed: bool,
-    created_ids: Vec<Id>,
+#[derive(Debug, Default, PartialEq)]
+pub(super) struct LastRun {
+    pub(super) changes: Vec<Change>,
+    pub(super) touched: Vec<Id>,
+    pub(super) is_schema_changed: bool,
+    pub(super) created_ids: Vec<Id>,
 }
 
 impl From<BatchResult> for LastRun {
@@ -91,6 +145,12 @@ impl From<BatchResult> for LastRun {
 }
 
 impl LastRun {
+    /// Whether it changed nothing but places, of which no text says anything.
+    pub(super) fn is_only_layout(&self) -> bool {
+        let mut changes = self.changes.iter();
+        changes.all(|change| matches!(change, Change::Place(_)))
+    }
+
     fn add_to(&self, change: &mut ChangeTracker) {
         change.touch(self.touched.iter().map(String::as_str));
         if self.is_schema_changed {
@@ -113,6 +173,9 @@ pub struct NotApplied {
     /// The details of the failure, with `user_id` when somebody else's change is the reason.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub details: Option<Map<String, Value>>,
+    /// Whether it was typed code, which stays in the text and is sent once more is typed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_code_kept: bool,
 }
 
 /// The server's `batch` message, without what only the editor's own code reads.
@@ -122,6 +185,11 @@ pub(super) struct ReceivedBatch {
     batch_id: Id,
     user_id: Option<Id>,
     operations: Option<Value>,
+    schema_change: Option<TypedChange>,
+    code_changes: Option<Vec<TextChange>>,
+    /// Whether the whole text was written again, without its comments (CM-03.7).
+    #[serde(default)]
+    is_code_written_again: bool,
     #[serde(default)]
     created_ids: Vec<Id>,
     updated_at: String,
@@ -138,25 +206,52 @@ pub(super) struct RefusedBatch {
 
 impl WaitingBatch {
     /// The batch as it goes to the server.
-    fn message(&self) -> Value {
-        json!({ "message": {
-            "type": "batch",
-            "batch_id": self.batch_id,
-            "base_revision": self.base_revision,
-            "created_ids": self.created_ids,
-            "operations": self.operations,
-        } })
+    pub(super) fn message(&self) -> Value {
+        let mut message = match &self.content {
+            BatchContent::Operations {
+                operations,
+                created_ids,
+            } => json!({ "created_ids": created_ids, "operations": operations }),
+            BatchContent::Code(code) => code.fields(),
+        };
+        message["type"] = json!("batch");
+        message["batch_id"] = json!(self.batch_id);
+        message["base_revision"] = json!(self.base_revision);
+        json!({ "message": message })
+    }
+
+    /// Whether a batch from the server did what this one did here, in the same document.
+    fn is_confirmed_by(&self, received: &ReceivedBatch) -> bool {
+        match &self.content {
+            BatchContent::Operations { .. } => {
+                received.operations.is_some() && self.run.created_ids == received.created_ids
+            }
+            BatchContent::Code(code) => {
+                code.change.is_some() && code.change == received.schema_change
+            }
+        }
+    }
+
+    /// Whether it puts a document without a text in the place of the one there is.
+    fn removes_text(&self) -> bool {
+        self.text.edit_of_new_text.is_none()
+            && matches!(&self.content, BatchContent::Operations { operations, .. }
+                if replaces_document(operations))
     }
 
     /// Puts what the batch did when it ran again in the undo history.
     fn record_again(&mut self, state: &mut CoreState) {
         match &mut self.step {
+            OwnStep::Nothing => {}
             OwnStep::Applied {
                 part,
                 merge_key,
                 mode,
+                is_code,
             } => {
-                let entry = new_entry(&self.label, merge_key.clone(), *mode, &self.run);
+                let mut entry = new_entry(&self.label, merge_key.clone(), *mode, &self.run);
+                entry.is_code_step = *is_code;
+                entry.texts = std::mem::take(&mut self.step_texts);
                 *part = state.history.record_again(entry, part.number);
             }
             OwnStep::Turned(turn) => {
@@ -171,14 +266,24 @@ impl WaitingBatch {
 
     /// Takes the step out of the history after its batch was taken back and will not run again. An
     /// undo that was not applied is passed over, as one that finds nothing to take back.
-    fn forget_step(&self, state: &mut CoreState) {
+    fn forget_step(&mut self, state: &mut CoreState) {
         if let OwnStep::Turned(turn) = &self.step {
             state.history.take_numbered(turn.number, turn.direction);
+        }
+        for text in self.step_texts.drain(..) {
+            forget_code_step(state, &text);
         }
     }
 }
 
-fn new_entry(
+/// The step is in no history any more, and its characters are as any others.
+pub(super) fn forget_code_step(state: &mut CoreState, text: &StepText) {
+    if let Some(step) = &text.step {
+        state.code.forget_code_step(step, &mut state.history);
+    }
+}
+
+pub(super) fn new_entry(
     label: &str,
     merge_key: Option<String>,
     mode: RevertMode,
@@ -198,7 +303,7 @@ fn new_entry(
     }
 }
 
-fn no_live_document() -> CoreFailure {
+pub(super) fn no_live_document() -> CoreFailure {
     CoreFailure::new(
         ErrorCode::InvalidRequest,
         "The open diagram is not live: send live.start first",
@@ -231,6 +336,9 @@ pub(super) fn start(
         open.diagram.dbml_text.is_some(),
     );
     if let Some(live) = &mut state.live {
+        if can_edit && !live.can_edit {
+            state.code.read_again();
+        }
         if !live.is_connected && live.revision != revision {
             return Err(CoreFailure::with_details(
                 ErrorCode::Conflict,
@@ -241,23 +349,30 @@ pub(super) fn start(
         live.can_edit = can_edit;
         if !live.is_connected {
             live.is_connected = true;
+            // From here on the server tells how the text follows.
+            state.code.drop_pending_changes();
             let messages: Vec<Value> = live.waiting.iter().map(WaitingBatch::message).collect();
             for message in &messages {
                 state.emit("live.send", message);
             }
+            note_who_follows(state);
         }
         return Ok(());
     }
     if has_text {
         // The reader changes a text that does not say what the diagram has, which nobody else gets.
-        state.code = state.code.next_session();
+        state.code = state.code.next_live_session();
     }
+    state.code.is_live = true;
     state.live = Some(LiveSession {
         revision,
         updated_at,
         can_edit,
         is_connected: true,
         waiting: Vec::new(),
+        keeps_text: has_text,
+        is_text_behind: false,
+        told: LiveWaiting::default(),
         earlier: Vec::new(),
     });
     state.mark_saved();
@@ -266,9 +381,101 @@ pub(super) fn start(
 
 /// Sends nothing any more. The document and what waits stay.
 pub(super) fn stop(state: &mut CoreState) {
-    if let Some(live) = &mut state.live {
-        live.is_connected = false;
+    let Some(live) = &mut state.live else {
+        return;
+    };
+    let was_connected = std::mem::replace(&mut live.is_connected, false);
+    let mut waiting = live.waiting.iter();
+    if was_connected && waiting.any(|batch| !batch.text.is_settled) {
+        state.code.compare_with_document();
     }
+    note_who_follows(state);
+}
+
+/// Lets nothing be read while the server is to tell how the text follows a change.
+fn note_who_follows(state: &mut CoreState) {
+    let is_waiting = state.live.as_ref().is_some_and(|live| {
+        live.is_connected && live.waiting.iter().any(|batch| !batch.text.is_settled)
+    });
+    state.code.is_waiting_for_server = is_waiting;
+}
+
+/// Runs operations of this person's and lets the text follow: the server's edits do that, or the
+/// reader while there is no connection. Gives what the batch does to the text until then.
+fn run_own_with_text(
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+    operations: &[Value],
+) -> Result<(BatchResult, TextLayer), CoreFailure> {
+    let is_connected = state.live.as_ref().is_some_and(|live| live.is_connected);
+    if !is_connected {
+        state.prepare_text_for_change();
+    }
+    let mut before = take_text(state);
+    let kept_text = state.live.as_ref().is_some_and(|live| {
+        let last = live.waiting.last();
+        last.map_or(live.keeps_text, |batch| batch.text.keeps_text)
+    });
+    put_text(state, kept_text.then(|| before.top().to_owned()));
+    let result = run_own(state, environment, operations, &[]);
+    let result = match result {
+        Ok(result) => result,
+        Err(failure) => {
+            put_text(state, before.shown);
+            return Err(failure);
+        }
+    };
+    let document = &state.require_document()?.diagram;
+    let keeps_text = document.dbml_text.is_some();
+    let layer = if replaces_document(operations) {
+        // It takes the place of everything, typed code too.
+        let text = document.dbml_text.clone();
+        let text_before = before.levels.last().cloned().flatten();
+        let removed_text = text_before.filter(|_| kept_text && !keeps_text);
+        let edit = TextEdit::between(before.top(), text.as_deref().unwrap_or_default());
+        if !before.unsent.is_empty() {
+            state.code.set_unsent_code(TextEdit::default());
+            before.unsent = TextEdit::default();
+            if let Some(top) = before.levels.last_mut() {
+                top.clone_from(&before.shown);
+            }
+        }
+        show_text(state, before, None, Unsent::Moves);
+        state.code.forget_code_steps();
+        TextLayer {
+            edit: if keeps_text {
+                edit
+            } else {
+                TextEdit::default()
+            },
+            keeps_text,
+            is_settled: !keeps_text,
+            edit_of_new_text: keeps_text.then(TextEdit::default),
+            removed_text,
+        }
+    } else {
+        let changes = result.undo_steps.iter();
+        let is_only_layout = changes
+            .clone()
+            .all(|change| matches!(change, Change::Place(_)));
+        show_text(
+            state,
+            before,
+            keeps_text.then(TextEdit::default),
+            Unsent::Moves,
+        );
+        TextLayer {
+            keeps_text,
+            is_settled: !keeps_text || is_only_layout,
+            ..TextLayer::default()
+        }
+    };
+    Ok((result, layer))
+}
+
+pub(super) fn replaces_document(operations: &[Value]) -> bool {
+    let mut operations = operations.iter();
+    operations.any(|operation| operation["op"] == "document.replace")
 }
 
 /// Runs operations of this person's on the document as it is.
@@ -300,7 +507,7 @@ pub(crate) fn apply_own_step(
     is_import: bool,
 ) -> Result<AppliedStep, CoreFailure> {
     require_edit_access(state)?;
-    let result = run_own(state, environment, operations, &[])?;
+    let (result, text) = run_own_with_text(state, environment, operations)?;
     let dialect_change = result.change.dialect_change().cloned();
     let run = LastRun::from(result);
     let created_ids = run.created_ids.clone();
@@ -314,12 +521,17 @@ pub(crate) fn apply_own_step(
         part: state.history.record_own(entry),
         merge_key,
         mode,
+        is_code: false,
     };
     let own = OwnBatch {
         label: label.to_string(),
-        operations: operations.to_vec(),
+        content: BatchContent::Operations {
+            operations: operations.to_vec(),
+            created_ids: run.created_ids.clone(),
+        },
         step,
         run,
+        text,
     };
     let issues_changed = wait_for_server(state, environment, own)?;
     Ok(AppliedStep {
@@ -337,15 +549,19 @@ pub(crate) fn turn_own_step(
     entry: HistoryEntry,
     direction: StepDirection,
 ) -> Result<Value, CoreFailure> {
+    let entry = match turn_own_code(state, environment, entry, direction) {
+        Ok(answer) => return answer,
+        Err(entry) => *entry,
+    };
     let has_others = state.history.has_others_since(&entry);
     let is_of_whole_document = entry.changes.iter().any(Change::is_of_whole_document);
     let operation = turning_operation(&state.require_document()?.diagram, &entry, has_others);
     let turned = operation.and_then(|operation| {
         let operations = vec![operation];
-        let result = run_own(state, environment, &operations, &[])?;
-        Ok((operations, result))
+        let (result, text) = run_own_with_text(state, environment, &operations)?;
+        Ok((operations, result, text))
     });
-    let (operations, result) = match turned {
+    let (operations, result, text) = match turned {
         Ok(turned) => turned,
         Err(failure) => return Err(pass_over(state, failure, &entry, is_of_whole_document)),
     };
@@ -364,9 +580,13 @@ pub(crate) fn turn_own_step(
         .turn_own(entry, direction, run.changes.clone());
     let own = OwnBatch {
         label,
-        operations,
+        content: BatchContent::Operations {
+            operations,
+            created_ids: run.created_ids.clone(),
+        },
         step: OwnStep::Turned(turn),
         run,
+        text,
     };
     wait_for_server(state, environment, own)?;
     let mut answer = json!({ "revision": state.revision });
@@ -405,7 +625,7 @@ fn turning_operation(
 
 /// The relationships that `changes` deleted and that did not come back with them, as `undo` answers
 /// them.
-fn relationships_left_away(document: &Diagram, changes: &[Change]) -> Vec<Value> {
+pub(super) fn relationships_left_away(document: &Diagram, changes: &[Change]) -> Vec<Value> {
     let deleted = changes.iter().filter_map(|change| match change {
         Change::Object(ObjectChange {
             before: Some(DocumentObject::Relationship(relationship)),
@@ -427,16 +647,18 @@ fn relationships_left_away(document: &Diagram, changes: &[Change]) -> Vec<Value>
 }
 
 /// An own batch that ran just now.
-struct OwnBatch {
-    label: String,
-    operations: Vec<Value>,
-    step: OwnStep,
-    run: LastRun,
+pub(super) struct OwnBatch {
+    pub(super) label: String,
+    pub(super) content: BatchContent,
+    pub(super) step: OwnStep,
+    pub(super) run: LastRun,
+    /// What it does to the text, which has it already.
+    pub(super) text: TextLayer,
 }
 
 /// Puts the batch behind the waiting ones, announces its change and sends it. Gives whether the
 /// issues changed.
-fn wait_for_server(
+pub(super) fn wait_for_server(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
     own: OwnBatch,
@@ -444,58 +666,101 @@ fn wait_for_server(
     let mut change = ChangeTracker::new();
     own.run.add_to(&mut change);
     let live = state.live.as_mut().ok_or_else(no_live_document)?;
+    let is_typed = matches!(&own.content, BatchContent::Code(code) if code.reverts.is_none());
+    let is_code = matches!(&own.content, BatchContent::Code(_));
+    let is_replaced = own.text.edit_of_new_text.is_some();
     let batch = WaitingBatch {
         batch_id: environment.new_id(),
         base_revision: live.revision,
-        operations: own.operations,
-        created_ids: own.run.created_ids.clone(),
+        content: own.content,
         updated_at: environment.now_text(),
         label: own.label,
         step: own.step,
+        step_texts: Vec::new(),
         run: own.run,
+        text: own.text,
     };
-    let message = live.is_connected.then(|| batch.message());
+    let is_connected = live.is_connected;
+    let is_settled = batch.text.is_settled;
+    let message = is_connected.then(|| batch.message());
     live.waiting.push(batch);
-    let count_before = live.waiting.len() - 1;
-    announce(state, &change, count_before);
+    let (touched, is_schema_changed) = (change.touched(), change.is_schema_changed());
+    if has_text(state) {
+        if is_replaced && !is_connected {
+            state.code.compare_with_document();
+        } else if !is_connected && !is_settled {
+            // Nobody but the reader can tell how the text follows.
+            let source = ChangeSource::History(Vec::new(), StepDirection::Redo);
+            state.document_changed(touched, is_schema_changed, source);
+        } else if !is_typed && let Some(open) = &state.open {
+            let code = &mut state.code;
+            code.note_live_change(&open.diagram, touched, is_schema_changed);
+        }
+    }
+    announce(state, &change);
     if let Some(message) = message {
         state.emit("live.send", &message);
+    }
+    if is_code {
+        // The answer to typed code does not wait for them.
+        return Ok(false);
     }
     Ok(state.announce_issues())
 }
 
-/// Announces what changed: one `changed` for all of it, and how many batches wait when that is not
-/// `count_before`. The document gets the time of its last batch.
-fn announce(state: &mut CoreState, change: &ChangeTracker, count_before: usize) {
-    let (Some(live), Some(open)) = (&mut state.live, &mut state.open) else {
-        return;
+fn has_text(state: &CoreState) -> bool {
+    let open = state.open.as_ref();
+    open.is_some_and(|open| open.diagram.dbml_text.is_some())
+}
+
+/// Announces what changed: one `changed` for all of it, and what waits when that is new. The document
+/// gets the time of its last batch.
+fn announce(state: &mut CoreState, change: &ChangeTracker) {
+    let is_saved = {
+        let (Some(live), Some(open)) = (&mut state.live, &mut state.open) else {
+            return;
+        };
+        let last = live.waiting.last();
+        let updated_at = last.map_or(&live.updated_at, |batch| &batch.updated_at);
+        open.diagram.meta.updated_at.clone_from(updated_at);
+        // What the oldest waiting batch was made on top of is the reason for nothing any more.
+        let known_revision = live
+            .waiting
+            .first()
+            .map_or(u64::MAX, |batch| batch.base_revision);
+        live.earlier.retain(|batch| batch.revision > known_revision);
+        live.has_everything_sent(&state.code)
     };
-    let last = live.waiting.last();
-    let updated_at = last.map_or(&live.updated_at, |batch| &batch.updated_at);
-    open.diagram.meta.updated_at.clone_from(updated_at);
-    let has_text = open.diagram.dbml_text.is_some();
-    let count = live.waiting.len();
-    // What the oldest waiting batch was made on top of is the reason for nothing any more.
-    let known_revision = live
-        .waiting
-        .first()
-        .map_or(u64::MAX, |batch| batch.base_revision);
-    live.earlier.retain(|batch| batch.revision > known_revision);
+    note_who_follows(state);
     let touched = change.touched();
     let is_schema_changed = change.is_schema_changed();
-    if !touched.is_empty() {
-        if has_text {
-            // Another document brought it. The text is not edited here (D3 of the live-server plan).
-            state.code = state.code.next_session();
-        } else {
-            // The text an editor shows is written from the diagram, so no step has edits of it.
-            let source = ChangeSource::History(Vec::new(), StepDirection::Redo);
-            state.document_changed(touched, is_schema_changed, source);
-        }
+    if !touched.is_empty() && !has_text(state) {
+        // The text an editor shows is written from the diagram, so no step has edits of it.
+        let source = ChangeSource::History(Vec::new(), StepDirection::Redo);
+        state.document_changed(touched, is_schema_changed, source);
     }
-    state.commit_live_change(touched, is_schema_changed, count == 0);
-    if count != count_before {
-        state.emit("live.waiting", &json!({ "count": count }));
+    state.commit_live_change(touched, is_schema_changed, is_saved);
+    tell_waiting(state);
+}
+
+/// Tells how much waits, when that is something else than before. While typed code was not read, nobody
+/// knows whether it stays here.
+pub(crate) fn tell_waiting(state: &mut CoreState) {
+    let Some(live) = &mut state.live else {
+        return;
+    };
+    let code = &state.code;
+    let has_unsent_code = !code.unsent_code().is_empty()
+        && (code.is_code_held
+            || code.has_errors()
+            || (!code.is_read() && live.told.has_unsent_code));
+    let waiting = LiveWaiting {
+        count: live.waiting.len(),
+        has_unsent_code,
+    };
+    if waiting != live.told {
+        live.told = waiting;
+        state.emit("live.waiting", &waiting);
     }
 }
 
@@ -506,54 +771,157 @@ fn take_back_from(state: &mut CoreState, position: usize) -> Vec<WaitingBatch> {
     };
     let mut taken = live.waiting.split_off(position);
     for batch in taken.iter_mut().rev() {
-        undo_all(batch.run.changes.clone(), &mut open.diagram);
+        let changes = batch.run.changes.clone();
+        match &mut batch.content {
+            BatchContent::Operations { .. } => undo_all(changes, &mut open.diagram),
+            BatchContent::Code(code) => code.taken_back = turn_back(&mut open.diagram, changes),
+        }
         match &mut batch.step {
-            OwnStep::Applied { part, .. } => state.history.take_part_back(*part),
-            OwnStep::Turned(turn) => state.history.take_turn_back(turn),
+            OwnStep::Nothing => {}
+            OwnStep::Applied { part, .. } => {
+                batch.step_texts = state.history.texts_of(part.number);
+                state.history.take_part_back(*part);
+            }
+            OwnStep::Turned(turn) => {
+                batch.step_texts = state.history.texts_of(turn.number);
+                state.history.take_turn_back(turn);
+            }
         }
     }
     taken
 }
 
-/// Runs the batches again that were taken back, and gives those that cannot any more. Adds to
-/// `change` what one of them does otherwise than before.
+/// Runs a batch again that was taken back.
+fn run_taken(
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+    batch: &WaitingBatch,
+) -> Result<LastRun, CoreFailure> {
+    match &batch.content {
+        BatchContent::Operations {
+            operations,
+            created_ids,
+        } => run_own(state, environment, operations, created_ids).map(LastRun::from),
+        BatchContent::Code(code) => {
+            let document = state.require_editable_document_mut("dbml.edit")?;
+            // Only the server knows what the code says beside the changes of others. Until it tells,
+            // what still fits is there.
+            let made = revert_changes(document, &code.taken_back, RevertMode::Fields);
+            Ok(LastRun {
+                changes: made.map_or_else(|_| Vec::new(), |(_, changes)| changes),
+                touched: batch.run.touched.clone(),
+                is_schema_changed: batch.run.is_schema_changed,
+                created_ids: batch.run.created_ids.clone(),
+            })
+        }
+    }
+}
+
+/// A waiting batch on its way back onto the server's document.
+enum Taken {
+    /// It goes on waiting.
+    Waits(Box<WaitingBatch>),
+    /// It waits no longer, and only its text is still to be taken out of those behind it.
+    IsGone(TextLayer),
+}
+
+/// What [`run_again`] did.
+struct RanAgain {
+    not_applied: Vec<NotApplied>,
+    /// How the text without the unsent code changed; `None` when only comparing tells.
+    difference: Option<TextEdit>,
+}
+
+/// Puts the batches back that were taken out, and gives those that cannot run any more. Adds to
+/// `change` what one of them does otherwise than before. The document has the text in front of the
+/// first, which `difference` made of the one there was. With `is_in_document` their changes never left
+/// the document, and only the text behind them is made.
 fn run_again(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
-    taken: Vec<WaitingBatch>,
+    taken: Vec<Taken>,
+    levels: &[Option<String>],
+    mut difference: Option<TextEdit>,
+    is_in_document: bool,
     change: &mut ChangeTracker,
-) -> Vec<NotApplied> {
+) -> RanAgain {
     let mut not_applied = Vec::new();
-    for mut batch in taken {
-        match run_own(state, environment, &batch.operations, &batch.created_ids) {
-            Ok(result) => {
-                let mut run = LastRun::from(result);
-                if run.changes == batch.run.changes && run.created_ids == batch.run.created_ids {
-                    // An undo touches what its step did too, which the operation does not know.
-                    run.touched = std::mem::take(&mut batch.run.touched);
-                    run.is_schema_changed = batch.run.is_schema_changed;
-                } else {
+    for (place, taken) in taken.into_iter().enumerate() {
+        let mut batch = match taken {
+            Taken::Waits(batch) => *batch,
+            Taken::IsGone(layer) => {
+                difference = difference_without(difference, &layer);
+                continue;
+            }
+        };
+        let old = levels.get(place).and_then(Option::as_deref);
+        let old_after = levels.get(place + 1).and_then(Option::as_deref);
+        let makes_text =
+            batch.text.edit_of_new_text.is_some() || matches!(batch.content, BatchContent::Code(_));
+        let new = makes_text.then(|| match (is_in_document && !has_text(state), old) {
+            (true, Some(old)) => old.to_owned(),
+            _ => text_or_shown(state),
+        });
+        let removes_text = batch.removes_text();
+        let front = state.open.as_ref().filter(|_| removes_text);
+        let front = front.and_then(|open| open.diagram.dbml_text.clone());
+        if !is_in_document {
+            let run = match run_taken(state, environment, &batch) {
+                Ok(run) => run,
+                Err(failure) => {
                     batch.run.add_to(change);
-                    run.add_to(change);
+                    batch.forget_step(state);
+                    difference = difference_without(difference, &batch.text);
+                    let earlier = state.live.as_ref().map_or(&[][..], |live| &live.earlier);
+                    not_applied.push(explain(batch, failure, earlier));
+                    continue;
                 }
-                if run.created_ids.len() > batch.created_ids.len() {
-                    batch.created_ids.clone_from(&run.created_ids);
-                }
-                batch.run = run;
-                batch.record_again(state);
-                if let Some(live) = &mut state.live {
-                    live.waiting.push(batch);
-                }
-            }
-            Err(failure) => {
-                batch.run.add_to(change);
-                batch.forget_step(state);
-                let earlier = state.live.as_ref().map_or(&[][..], |live| &live.earlier);
-                not_applied.push(explain(batch, failure, earlier));
-            }
+            };
+            take_in_run(&mut batch, run, change);
+            batch.record_again(state);
+        }
+        if removes_text {
+            remove_text(state, &mut batch, front);
+            difference = None;
+        } else {
+            let texts = LayerTexts {
+                old,
+                old_after,
+                new,
+            };
+            difference = move_layer(state, &mut batch, texts, difference);
+        }
+        if let Some(live) = &mut state.live {
+            live.waiting.push(batch);
         }
     }
-    not_applied
+    RanAgain {
+        not_applied,
+        difference,
+    }
+}
+
+/// Notes what a batch did when it ran again.
+fn take_in_run(batch: &mut WaitingBatch, mut run: LastRun, change: &mut ChangeTracker) {
+    if run.changes == batch.run.changes && run.created_ids == batch.run.created_ids {
+        // An undo touches what its step did too, which the operation does not know.
+        run.touched = std::mem::take(&mut batch.run.touched);
+        run.is_schema_changed = batch.run.is_schema_changed;
+    } else {
+        batch.run.add_to(change);
+        run.add_to(change);
+        if let BatchContent::Code(code) = &mut batch.content {
+            // The document does not have all of what was read any more, also when the server reads
+            // the same again after a batch that takes the reason back.
+            code.change = None;
+        }
+    }
+    if let BatchContent::Operations { created_ids, .. } = &mut batch.content
+        && run.created_ids.len() > created_ids.len()
+    {
+        created_ids.clone_from(&run.created_ids);
+    }
+    batch.run = run;
 }
 
 /// Says why the batch is gone, and whose change was the reason. Another tab of the same person
@@ -572,6 +940,7 @@ fn explain(batch: WaitingBatch, failure: CoreFailure, earlier: &[EarlierBatch]) 
         code: json!(failure.code),
         message: failure.message,
         details,
+        is_code_kept: false,
     }
 }
 
@@ -584,6 +953,15 @@ pub(super) struct Received {
     not_applied: Vec<NotApplied>,
 }
 
+impl Received {
+    fn nothing(revision: u64) -> Self {
+        Self {
+            revision,
+            not_applied: Vec::new(),
+        }
+    }
+}
+
 /// Takes in a batch in the server's order. A failure means that the document cannot follow the
 /// server any more and has to be loaded again; it stays as it was.
 pub(super) fn receive_batch(
@@ -594,10 +972,7 @@ pub(super) fn receive_batch(
     let live = state.live.as_mut().ok_or_else(no_live_document)?;
     if received.revision <= live.revision {
         // The answer to a batch that was sent twice.
-        return Ok(Received {
-            revision: live.revision,
-            not_applied: Vec::new(),
-        });
+        return Ok(Received::nothing(live.revision));
     }
     if received.revision != live.revision + 1 {
         return Err(CoreFailure::with_details(
@@ -606,53 +981,149 @@ pub(super) fn receive_batch(
             Map::from_iter([("revision".to_string(), json!(live.revision))]),
         ));
     }
-    let count_before = live.waiting.len();
-    let own_position = live
-        .waiting
-        .iter()
-        .position(|batch| batch.batch_id == received.batch_id);
+    if received.operations.is_some() == received.schema_change.is_some() {
+        return Err(CoreFailure::new(
+            ErrorCode::InvalidRequest,
+            "A batch has either operations or the change that code made",
+        ));
+    }
+    state.require_editable_document("live.receive")?;
     let mut change = ChangeTracker::new();
-    let mut not_applied = Vec::new();
-    if own_position == Some(0) && live.waiting[0].run.created_ids == received.created_ids {
-        // It ran on this very document already, with these ids.
-        live.waiting.remove(0);
-    } else {
-        not_applied = run_received(state, environment, &received, own_position, &mut change)?;
+    let not_applied = run_received(state, environment, &received, &mut change)?;
+    if has_text(state)
+        && let Some(open) = &state.open
+    {
+        let (touched, is_schema_changed) = (change.touched(), change.is_schema_changed());
+        let code = &mut state.code;
+        if !touched.is_empty() {
+            code.note_live_change(&open.diagram, touched, is_schema_changed);
+        }
     }
     if let Some(live) = &mut state.live {
         live.revision = received.revision;
         live.updated_at = received.updated_at;
+        if received.operations.is_some() && received.code_changes.is_some() {
+            // The first batch of operations writes a text that was behind again.
+            if std::mem::replace(&mut live.is_text_behind, false) {
+                state.code.read_again();
+            }
+        }
     }
-    announce(state, &change, count_before);
+    announce(state, &change);
+    if received.is_code_written_again {
+        tell_rewritten(state, REWRITTEN_MESSAGE);
+    }
     Ok(Received {
         revision: received.revision,
         not_applied,
     })
 }
 
-/// Runs a batch from the server on the server's document and the waiting ones again behind it. One
-/// at `own_position` among them waits no longer and stays a step of this history.
+/// Makes the server's edits in the document's text, or in the one an editor shows for it when typed code
+/// is the first (`first_text`). Gives the edit; none when the diagram keeps no text.
+fn place_server_code(
+    state: &mut CoreState,
+    code_changes: Option<&[TextChange]>,
+    first_text: Option<String>,
+) -> Result<Option<TextEdit>, CoreFailure> {
+    let document = state.require_editable_document_mut("live.receive")?;
+    let Some(text) = document.dbml_text.as_ref().or(first_text.as_ref()) else {
+        return match code_changes {
+            None | Some([]) => Ok(None),
+            Some(_) => Err(changes_do_not_fit()),
+        };
+    };
+    let Some(code_changes) = code_changes else {
+        return Err(CoreFailure::new(
+            ErrorCode::Unsupported,
+            "The batch does not say how the DBML code changed",
+        ));
+    };
+    let edit = TextEdit::from_changes(text, code_changes).ok_or_else(changes_do_not_fit)?;
+    document.dbml_text = Some(edit.apply(text));
+    Ok(Some(edit))
+}
+
+/// Runs a batch of the server's on its document.
+fn run_servers_batch(
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+    received: &ReceivedBatch,
+) -> Result<(LastRun, WrittenFields, Option<TextEdit>), CoreFailure> {
+    let code_changes = received.code_changes.as_deref();
+    let (run, written, placed) = if let Some(operations) = &received.operations {
+        let operations = require_operations(Some(operations), "live.receive")?;
+        let run = run_own(state, environment, operations, &received.created_ids)?;
+        let run = LastRun::from(run);
+        let placed = place_server_code(state, code_changes, None);
+        // Edits of another document say nothing of the text before it.
+        let placed = placed.map(|edit| edit.filter(|_| !replaces_document(operations)));
+        let document = &state.require_document()?.diagram;
+        let written = WrittenFields::of(document, operations, &run.changes);
+        (run, written, placed)
+    } else {
+        let nothing = TypedChange::default();
+        let change = received.schema_change.as_ref().unwrap_or(&nothing);
+        let first_text = text_or_shown(state);
+        let document = state.require_editable_document_mut("live.receive")?;
+        let mut run = LastRun {
+            touched: touched_ids(&change.schema, &document.schema),
+            is_schema_changed: change.schema.is_more_than_notes(),
+            created_ids: received.created_ids.clone(),
+            ..LastRun::default()
+        };
+        if change.name.is_some() || change.description.is_some() {
+            run.touched.push(document.id.clone());
+        }
+        run.touched.extend(change.layout.ids().cloned());
+        run.changes = change.record(document);
+        let written = WrittenFields::of_typed_code(document, &run.changes);
+        let placed = place_server_code(state, code_changes, Some(first_text));
+        (run, written, placed)
+    };
+    match placed {
+        Ok(edit) => Ok((run, written, edit)),
+        Err(failure) => {
+            let document = state.require_editable_document_mut("live.receive")?;
+            undo_all(run.changes, document);
+            Err(failure)
+        }
+    }
+}
+
+/// Runs a batch from the server on the server's document and the waiting ones again behind it. An own
+/// one among them waits no longer and stays a step of this history.
 fn run_received(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
     received: &ReceivedBatch,
-    own_position: Option<usize>,
     change: &mut ChangeTracker,
 ) -> Result<Vec<NotApplied>, CoreFailure> {
-    let Some(operations) = &received.operations else {
-        return Err(CoreFailure::new(
-            ErrorCode::Unsupported,
-            "Live editing does not support a change of the code yet",
-        ));
-    };
-    let operations = require_operations(Some(operations), "live.receive")?;
-    state.require_editable_document("live.receive")?;
+    let live = state.live.as_ref().ok_or_else(no_live_document)?;
+    let mut waiting = live.waiting.iter();
+    let own_position = waiting.position(|batch| batch.batch_id == received.batch_id);
+    let first = live.waiting.first();
+    let is_in_document =
+        own_position == Some(0) && first.is_some_and(|own| own.is_confirmed_by(received));
+    let before = take_text(state);
+    if is_in_document {
+        // It ran on this very document already, with these ids.
+        return take_in_confirmed(state, environment, received, before, change);
+    }
+    let kept_text = before.levels[0].clone();
     let mut taken = take_back_from(state, 0);
-    let result = match run_own(state, environment, operations, &received.created_ids) {
-        Ok(result) => result,
+    let is_text_kept = state.live.as_ref().is_some_and(|live| live.keeps_text);
+    put_text(state, kept_text.filter(|_| is_text_kept));
+    let (run, written, difference) = match run_servers_batch(state, environment, received) {
+        Ok(ran) => ran,
         Err(failure) => {
             // On the document they ran on before, they all run.
-            run_again(state, environment, taken, change);
+            put_text(state, before.levels[0].clone().filter(|_| is_text_kept));
+            let taken = taken.into_iter().map(Box::new).map(Taken::Waits).collect();
+            let nothing = Some(TextEdit::default());
+            let levels = &before.levels;
+            run_again(state, environment, taken, levels, nothing, false, change);
+            put_text(state, before.shown);
             return Err(CoreFailure::new(
                 ErrorCode::Internal,
                 format!(
@@ -662,32 +1133,89 @@ fn run_received(
             ));
         }
     };
+    if let Some(live) = &mut state.live {
+        live.keeps_text = has_text_in(&state.open);
+    }
+    run.add_to(change);
+    let mut gone = None;
     if let Some(position) = own_position {
         let mut own = taken.remove(position);
-        let run = LastRun::from(result);
         own.run.add_to(change);
-        run.add_to(change);
         own.run = run;
         own.record_again(state);
+        gone = Some((position, own.text));
     } else {
-        let is_reason_needed = !taken.is_empty();
-        if let (true, Some(live), Some(open)) = (is_reason_needed, &mut state.live, &state.open) {
+        if let (false, Some(live)) = (taken.is_empty(), &mut state.live) {
             live.earlier.push(EarlierBatch {
                 revision: received.revision,
                 user_id: received.user_id.clone(),
-                written: WrittenFields::of(&open.diagram, operations, &result.undo_steps),
+                written,
             });
         }
-        let run = LastRun::from(result);
-        run.add_to(change);
         let user_id = received.user_id.as_ref();
         state.history.note_received(user_id, &run.touched);
     }
-    Ok(run_again(state, environment, taken, change))
+    let mut taken: Vec<Taken> = taken.into_iter().map(Box::new).map(Taken::Waits).collect();
+    if let Some((position, layer)) = gone {
+        taken.insert(position, Taken::IsGone(layer));
+    }
+    let levels = &before.levels;
+    let ran = run_again(state, environment, taken, levels, difference, false, change);
+    show_text(state, before, ran.difference, Unsent::Moves);
+    Ok(ran.not_applied)
+}
+
+fn has_text_in(open: &Option<crate::session::OpenDocument>) -> bool {
+    open.as_ref()
+        .is_some_and(|open| open.diagram.dbml_text.is_some())
+}
+
+/// Takes in the answer to the first waiting batch when the document has what it did: only the server's
+/// edits of the text can differ from those here.
+fn take_in_confirmed(
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+    received: &ReceivedBatch,
+    before: TextBefore,
+    change: &mut ChangeTracker,
+) -> Result<Vec<NotApplied>, CoreFailure> {
+    let live = state.live.as_ref().ok_or_else(no_live_document)?;
+    let layer = &live.waiting[0].text;
+    let after = before.levels[1].as_deref().filter(|_| layer.keeps_text);
+    let new_text = layer.edit_of_new_text.as_ref().zip(after);
+    let new_text = new_text.map(|(edit, after)| edit.taken_back().apply(after));
+    let is_replaced = layer.edit_of_new_text.is_some() || (live.keeps_text && !layer.keeps_text);
+    if is_replaced {
+        put_text(state, new_text);
+    }
+    let first_text = before.levels[0]
+        .clone()
+        .filter(|_| received.schema_change.is_some());
+    let placed = place_server_code(state, received.code_changes.as_deref(), first_text);
+    let placed = match placed {
+        Ok(placed) => placed.filter(|_| !is_replaced),
+        Err(failure) => {
+            put_text(state, before.shown);
+            return Err(failure);
+        }
+    };
+    let keeps_text = has_text(state);
+    let mut taken = Vec::new();
+    if let Some(live) = &mut state.live {
+        live.keeps_text = keeps_text;
+        let mut waiting = live.waiting.drain(..);
+        taken.extend(waiting.next().map(|batch| Taken::IsGone(batch.text)));
+        taken.extend(waiting.map(Box::new).map(Taken::Waits));
+    }
+    let levels = &before.levels;
+    let ran = run_again(state, environment, taken, levels, placed, true, change);
+    show_text(state, before, ran.difference, Unsent::Moves);
+    Ok(ran.not_applied)
 }
 
 /// Takes an own batch out that the server refused. One that is gone already, since it did not run
-/// here either, was told of then.
+/// here either, was told of then. Typed code stays with the person, and is sent again at once when only
+/// its place could not be told.
 pub(super) fn receive_refusal(
     state: &mut CoreState,
     environment: &mut dyn CoreEnvironment,
@@ -695,28 +1223,89 @@ pub(super) fn receive_refusal(
 ) -> Result<Received, CoreFailure> {
     let live = state.live.as_ref().ok_or_else(no_live_document)?;
     let revision = live.revision;
-    let count_before = live.waiting.len();
     let mut waiting = live.waiting.iter();
     let Some(position) = waiting.position(|batch| batch.batch_id == refused.batch_id) else {
-        return Ok(Received {
-            revision,
-            not_applied: Vec::new(),
-        });
+        return Ok(Received::nothing(revision));
     };
+    let details = refused.details.as_ref();
+    let can_be_sent_again = details.and_then(|details| details.get("can_be_sent_again"));
+    if can_be_sent_again == Some(&Value::Bool(true)) && send_code_again(state, position) {
+        return Ok(Received::nothing(revision));
+    }
     let mut change = ChangeTracker::new();
+    let before = take_text(state);
     let mut taken = take_back_from(state, position);
-    let batch = taken.remove(0);
+    let mut batch = taken.remove(0);
+    let keeps_text = state.live.as_ref().is_some_and(|live| match position {
+        0 => live.keeps_text,
+        _ => live.waiting[position - 1].text.keeps_text,
+    });
+    put_text(
+        state,
+        before.levels[position].clone().filter(|_| keeps_text),
+    );
     batch.run.add_to(&mut change);
     batch.forget_step(state);
+    let is_code_kept = matches!(&batch.content, BatchContent::Code(code) if code.reverts.is_none());
+    let is_rewriting = matches!(batch.step, OwnStep::Nothing);
+    if is_code_kept || is_rewriting {
+        state.code.is_code_held = true;
+    }
+    let mut details = refused.details;
+    if let Some(details) = &mut details {
+        // It was, as often as that could help.
+        details.remove("can_be_sent_again");
+    }
+    if matches!(&batch.content, BatchContent::Code(code) if code.reverts.is_some())
+        && let Some(user_id) = state.history.other_of(&batch.run.touched)
+    {
+        // The server does not know what this editor had seen of others when it took the code back.
+        let details = details.get_or_insert_with(Map::new);
+        let is_known = details.contains_key("user_id");
+        if !is_known {
+            details.insert("user_id".to_string(), json!(user_id));
+        }
+    }
     let mut not_applied = vec![NotApplied {
         batch_id: batch.batch_id,
         label: batch.label,
         code: refused.code,
         message: refused.message,
-        details: refused.details,
+        details,
+        is_code_kept,
     }];
-    not_applied.extend(run_again(state, environment, taken, &mut change));
-    announce(state, &change, count_before);
+    let gone = std::iter::once(Taken::IsGone(batch.text));
+    let taken = gone
+        .chain(taken.into_iter().map(Box::new).map(Taken::Waits))
+        .collect();
+    let levels = &before.levels[position..];
+    let nothing = keeps_text.then(TextEdit::default);
+    let ran = run_again(
+        state,
+        environment,
+        taken,
+        levels,
+        nothing,
+        false,
+        &mut change,
+    );
+    not_applied.extend(ran.not_applied);
+    let unsent = if is_code_kept {
+        Unsent::TakesIn
+    } else {
+        Unsent::Moves
+    };
+    show_text(state, before, ran.difference, unsent);
+    if has_text(state)
+        && let Some(open) = &state.open
+    {
+        let (touched, is_schema_changed) = (change.touched(), change.is_schema_changed());
+        let code = &mut state.code;
+        code.note_live_change(&open.diagram, touched, is_schema_changed);
+        // The errors in code that stays are to be marked.
+        code.read_again();
+    }
+    announce(state, &change);
     Ok(Received {
         revision,
         not_applied,

@@ -6,8 +6,8 @@ use std::collections::HashSet;
 use serde_json::{Value, json};
 
 use super::{
-    EarlierBatch, LiveBatch, LiveDocument, WrittenCell, WrittenField, WrittenFields, find_reason,
-    find_replaced,
+    EarlierBatch, LiveBatch, LiveDocument, NameChange, WrittenCell, WrittenField, WrittenFields,
+    WrittenName, find_reason, find_replaced,
 };
 use crate::editing::changes_tests::diagram;
 use crate::file_format::write_document;
@@ -32,6 +32,7 @@ impl Order {
             operations: &operations,
             created_ids: &[],
             updated_at: "2026-12-27T10:00:00.000Z",
+            code_changes: None,
         };
         let run = self.document.run(batch, &mut || unreachable!())?;
         Ok(run.written)
@@ -333,6 +334,13 @@ fn written_fields_are_stored_as_json_that_a_later_version_may_add_to() {
         ],
         came: HashSet::from(["posts".to_string()]),
         went: HashSet::from(["notes".to_string()]),
+        names: vec![WrittenName {
+            id: "notes".to_string(),
+            kind: "table".to_string(),
+            name: "notes".to_string(),
+            table: None,
+            change: NameChange::Deleted,
+        }],
         is_whole_document: true,
     };
     let stored = json!(written);
@@ -346,6 +354,7 @@ fn written_fields_are_stored_as_json_that_a_later_version_may_add_to() {
             ],
             "came": ["posts"],
             "went": ["notes"],
+            "names": [{ "id": "notes", "kind": "table", "name": "notes", "change": "deleted" }],
             "is_whole_document": true,
         })
     );
@@ -358,4 +367,31 @@ fn written_fields_are_stored_as_json_that_a_later_version_may_add_to() {
     let read: WrittenFields = serde_json::from_value(later).expect("the fields are read");
     assert_eq!(read.fields.len(), 1);
     assert!(read.came.contains("posts"));
+}
+
+#[test]
+fn a_batch_tells_the_names_that_came_went_and_changed() {
+    let operations = json!([
+        { "op": "table.update", "id": "users", "set": { "name": "people", "comment": "All" } },
+        { "op": "column.update", "id": "users-id", "set": { "name": "key" } },
+        { "op": "column.update", "id": "posts-id", "set": { "comment": "The key" } },
+        { "op": "table.add", "table": { "id": "tags", "name": "tags",
+            "columns": [{ "id": "tags-id", "name": "id" }] } },
+        { "op": "group.delete", "id": "texts", "members": "keep_members" },
+    ]);
+    let written = Order::new().try_run(operations).expect("the batch runs");
+    let told: Vec<(&str, &str, Option<&str>, NameChange)> = (written.names.iter())
+        .map(|one| (&*one.kind, &*one.name, one.table.as_deref(), one.change))
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("table", "users", None, NameChange::Renamed),
+            ("table", "people", None, NameChange::Renamed),
+            ("column", "id", Some("people"), NameChange::Renamed),
+            ("column", "key", Some("people"), NameChange::Renamed),
+            ("table", "tags", None, NameChange::Added),
+            ("group", "Texts", None, NameChange::Deleted),
+        ]
+    );
 }

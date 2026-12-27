@@ -11,7 +11,7 @@ use tokio::task::JoinSet;
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveStorage};
 use super::open_connections::ConnectionPlace;
 use super::open_diagrams::OpenDiagrams;
-use super::sent_batch::{RefusedBatch, SentBatch};
+use super::sent_batch::SentBatch;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::repository::AccessRepository;
@@ -36,6 +36,7 @@ impl FromRef<AppState> for LiveService {
                 diagrams: state.diagrams.clone(),
                 clock: state.clock.clone(),
                 max_diagram_bytes: state.max_diagram_bytes,
+                code_readings: state.open_diagrams.code_readings.clone(),
             },
         }
     }
@@ -120,21 +121,6 @@ impl LiveService {
         if let Some(diagram) = self.open_diagrams.find(diagram_id) {
             log_failure(diagram.take_in_saved(&self.storage, revision).await);
         }
-    }
-
-    /// The answer to a batch of typed code, which the server cannot take yet: it changes nothing.
-    pub async fn refuse_code_changes(
-        &self,
-        user_id: &str,
-        diagram_id: &str,
-        batch_id: &str,
-    ) -> Result<RefusedBatch, AppError> {
-        let level = self.require_view(user_id, diagram_id).await?;
-        Ok(if level < AccessLevel::Edit {
-            RefusedBatch::level_too_low(batch_id)
-        } else {
-            RefusedBatch::code_not_supported(batch_id)
-        })
     }
 
     /// Changes with each round of [`LiveService::tend_open_diagrams`], for the connections.

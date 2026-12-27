@@ -19,7 +19,7 @@ use dbtablesketch_server::features::accounts::repository::NewUser;
 use dbtablesketch_server::features::diagrams::repository::NewDiagram;
 use dbtablesketch_server::features::diagrams::service::list_fields_of;
 use dbtablesketch_server::features::live::live_diagram::BatchAnswer;
-use dbtablesketch_server::features::live::sent_batch::SentBatch;
+use dbtablesketch_server::features::live::sent_batch::{SentBatch, SentChange};
 use dbtablesketch_server::features::live::service::LiveService;
 use dbtablesketch_server::infrastructure::db::open_app_database;
 use dbtablesketch_server::state::AppState;
@@ -126,8 +126,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 batch_id: format!("{step} {number}"),
                 connection_id: Some("connection".to_owned()),
                 base_revision: revision,
-                created_ids: Vec::new(),
-                operations: to_raw_value(&operations(number))?,
+                change: SentChange::Operations {
+                    operations: to_raw_value(&operations(number))?,
+                    created_ids: Vec::new(),
+                },
             };
             let start = Instant::now();
             let answer = service.accept(USER_ID, &diagram.id, sent).await?;

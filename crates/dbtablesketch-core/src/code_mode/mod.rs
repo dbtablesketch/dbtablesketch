@@ -18,6 +18,7 @@ mod code_reading;
 mod code_requests;
 mod code_session;
 mod document_change;
+mod known_document;
 mod new_object_places;
 mod schema_change;
 mod syntax_comment;
@@ -47,9 +48,22 @@ pub use code_reading::{
 };
 pub use code_requests::CODE_REQUESTS;
 pub(crate) use code_requests::finish_code_reading;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+pub(crate) use code_requests::says_the_same;
+#[cfg(feature = "live")]
+pub(crate) use code_requests::{REWRITTEN_MESSAGE, tell_rewritten};
 pub(crate) use code_session::StepDirection;
 pub use code_session::{CodeSession, StepText, TextStep};
+#[cfg(feature = "live")]
+pub(crate) use document_change::touched_ids;
 pub use document_change::{DocumentChange, LayoutChange};
+pub(crate) use known_document::KnownDocument;
+#[cfg(feature = "live")]
+pub(crate) use new_object_places::place_new_objects;
 pub use schema_change::SchemaChange;
+#[cfg(feature = "live")]
+pub(crate) use syntax_comment::shown_text;
 pub use text_edit::TextEdit;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+pub(crate) use text_edit::byte_offset;
 pub(crate) use text_sync::ChangeSource;

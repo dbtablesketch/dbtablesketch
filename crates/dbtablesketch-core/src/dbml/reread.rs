@@ -9,6 +9,8 @@
 use std::ops::Range;
 
 use super::diagnostics::{Diagnostic, Severity, diagnose_alone};
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+use super::edits::BlockNames;
 use super::edits::bytes;
 use super::mapping::{known_enum_id, map_table_alone, table_links};
 use super::matching::keep_known_table;
@@ -19,21 +21,39 @@ use super::syntax_view::{TableSyntax, blocks_at_the_top};
 use crate::model::{Dialect, Id, SchemaSection, Table};
 
 /// A block at the top of a text.
-#[derive(Clone, Debug)]
-struct Block {
-    is_table: bool,
-    range: Range<usize>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Block {
+    pub(super) kind: SyntaxKind,
+    pub(super) range: Range<usize>,
+    /// An edit that is read alone leaves them as they are.
+    #[cfg(all(feature = "live", feature = "dbml-import"))]
+    pub(super) names: BlockNames,
+}
+
+impl Block {
+    pub(super) fn new(node: NodeView) -> Self {
+        Self {
+            kind: node.kind(),
+            range: bytes(node.text_range()),
+            #[cfg(all(feature = "live", feature = "dbml-import"))]
+            names: BlockNames::of(node),
+        }
+    }
+
+    pub(super) fn is_table(&self) -> bool {
+        self.kind == SyntaxKind::Table
+    }
 }
 
 /// A text that was read, with what an edit of it needs.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KnownText {
-    text: String,
-    dialect: Dialect,
+    pub(super) text: String,
+    pub(super) dialect: Dialect,
     /// In text order.
-    blocks: Vec<Block>,
+    pub(super) blocks: Vec<Block>,
     /// What there is to tell about it; no errors.
-    diagnostics: Vec<Diagnostic>,
+    pub(super) diagnostics: Vec<Diagnostic>,
 }
 
 /// What an edit changed.
@@ -74,7 +94,7 @@ fn same_length(first: &[u8], second: &[u8], is_at_end: bool) -> usize {
     length
 }
 
-fn units_in(text: &str) -> u32 {
+pub(super) fn units_in(text: &str) -> u32 {
     if text.is_ascii() {
         return u32::try_from(text.len()).unwrap_or(u32::MAX);
     }
@@ -100,21 +120,14 @@ impl KnownText {
         if has_errors || has_problems {
             return None;
         }
-        let blocks: Vec<(SyntaxKind, Range<usize>)> = NodeView::new(&parsed.tree)
-            .children()
-            .map(|block| (block.kind(), bytes(block.text_range())))
-            .collect();
-        if blocks.iter().any(|(kind, _)| *kind == SyntaxKind::Records) {
+        let blocks = || NodeView::new(&parsed.tree).children();
+        if blocks().any(|block| block.kind() == SyntaxKind::Records) {
             return None;
         }
-        let blocks = blocks.into_iter().map(|(kind, range)| Block {
-            is_table: kind == SyntaxKind::Table,
-            range,
-        });
         Some(Self {
             text: text.to_owned(),
             dialect,
-            blocks: blocks.collect(),
+            blocks: blocks().map(Block::new).collect(),
             diagnostics: diagnostics.to_vec(),
         })
     }
@@ -157,17 +170,27 @@ impl KnownText {
         let mut changed_table = None;
         if !lines.blocks.is_empty() {
             let blocks_before = self.blocks.get(..lines.blocks.start)?;
-            let place = blocks_before.iter().filter(|block| block.is_table).count();
+            let place = blocks_before
+                .iter()
+                .filter(|block| block.is_table())
+                .count();
             let known = schema.tables.get(place)?;
             let table = reread_table(old_lines, &parsed, dialect, known, schema, new_id)?;
             changed_table = (table != *known).then_some((place, table));
         }
+        let new_end = new_ranges
+            .last()
+            .map_or(lines.after.start, |range| range.end);
+        let next_start = self.next_block_start(text, &lines, new_end)?;
         let diagnostics = self.diagnostics_after(&lines, old_lines, new_lines, found);
 
         let (old_end, new_end) = (lines.before.end, lines.after.end);
         for block in &mut self.blocks[lines.blocks.end..] {
             block.range =
                 block.range.start - old_end + new_end..block.range.end - old_end + new_end;
+        }
+        if let Some(next) = self.blocks.get_mut(lines.blocks.end) {
+            next.range.start = next_start;
         }
         for (block, range) in self.blocks[lines.blocks.clone()].iter_mut().zip(new_ranges) {
             block.range = range;
@@ -189,7 +212,11 @@ impl KnownText {
         let mut old_to = old.len() - same_at_end;
         let new_to = new.len() - same_at_end;
         // A block the edit only touches can be longer or shorter after it.
-        let first = self.blocks.partition_point(|block| block.range.end < from);
+        // A `\r` behind it is its own unless a `\n` follows.
+        let is_behind_carriage_return = from > 0 && old[from - 1] == b'\r';
+        let touched_from = from - usize::from(is_behind_carriage_return);
+        let is_in_front = |block: &Block| block.range.end < touched_from;
+        let first = self.blocks.partition_point(is_in_front);
         let after = |old_to: usize| {
             let starts_before = |block: &Block| block.range.start <= old_to;
             self.blocks.partition_point(starts_before).max(first)
@@ -214,7 +241,7 @@ impl KnownText {
         let blocks = first..after;
         let is_one_table = match self.blocks.get(blocks.clone())? {
             [] => true,
-            [block] => block.is_table,
+            [block] => block.is_table(),
             _ => false,
         };
         if !is_one_table {
@@ -242,6 +269,26 @@ impl KnownText {
             after: start..new.len() - (old.len() - end),
             blocks,
         })
+    }
+
+    /// Where the block behind the edited lines starts in `text`, or the end of it: the comments right
+    /// above a block are its own, so one that was typed there, or came there when a blank line went,
+    /// is from now on. `read_to` is the end of the last block in the edited lines.
+    fn next_block_start(&self, text: &str, lines: &EditedLines, read_to: usize) -> Option<usize> {
+        let Some(next) = self.blocks.get(lines.blocks.end) else {
+            return Some(text.len());
+        };
+        let moved = |place: usize| place - lines.before.end + lines.after.end;
+        let above = &text[read_to..lines.after.end];
+        if !above.contains("//") && !above.contains("/*") {
+            return Some(moved(next.range.start));
+        }
+        let from = lines.after.start;
+        let parsed = parse(&text[from..moved(next.range.end)]);
+        let last = NodeView::new(&parsed.tree).children().last()?;
+        let range = bytes(last.text_range());
+        let is_next = last.kind() == next.kind && from + range.end == moved(next.range.end);
+        is_next.then_some(from + range.start)
     }
 
     /// What to tell about the text after the edit, in text order: `found` in the edited lines, and

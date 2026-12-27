@@ -20,39 +20,39 @@ const RUN_COUNT: u64 = 250;
 const STEPS_OF_EACH: usize = 10;
 
 /// An editor with the messages that are on their way.
-struct Connection {
-    editor: Editor,
-    is_connected: bool,
-    to_server: VecDeque<String>,
-    to_editor: VecDeque<String>,
+pub(super) struct Connection {
+    pub(super) editor: Editor,
+    pub(super) is_connected: bool,
+    pub(super) to_server: VecDeque<String>,
+    pub(super) to_editor: VecDeque<String>,
     /// Names what is new, in no other editor's numbers.
-    number: usize,
-    steps_left: usize,
+    pub(super) number: usize,
+    pub(super) steps_left: usize,
 }
 
 /// What happened in the runs, to know that they try what they should.
 #[derive(Default)]
-struct Counts {
-    operations: BTreeMap<String, usize>,
-    others: BTreeMap<&'static str, usize>,
+pub(super) struct Counts {
+    pub(super) operations: BTreeMap<String, usize>,
+    pub(super) others: BTreeMap<&'static str, usize>,
 }
 
 impl Counts {
-    fn add(&mut self, name: &'static str) {
+    pub(super) fn add(&mut self, name: &'static str) {
         *self.others.entry(name).or_default() += 1;
     }
 }
 
-struct Simulation<'counts> {
-    dice: Dice,
+pub(super) struct Simulation<'counts> {
+    pub(super) dice: Dice,
     operations: Operations,
-    server: Server,
-    connections: Vec<Connection>,
-    counts: &'counts mut Counts,
+    pub(super) server: Server,
+    pub(super) connections: Vec<Connection>,
+    pub(super) counts: &'counts mut Counts,
 }
 
 impl<'counts> Simulation<'counts> {
-    fn new(seed: u64, diagram: Diagram, counts: &'counts mut Counts) -> Self {
+    pub(super) fn new(seed: u64, diagram: Diagram, counts: &'counts mut Counts) -> Self {
         let server = Server::new(diagram);
         // Two tabs of one person now and then.
         let user_ids = if seed.is_multiple_of(4) {
@@ -106,7 +106,7 @@ impl<'counts> Simulation<'counts> {
     }
 
     /// Lets one person do something their own core takes: a step, an undo or a redo.
-    fn make_step(&mut self, position: usize) {
+    pub(super) fn make_step(&mut self, position: usize) {
         let connection = &mut self.connections[position];
         if connection.steps_left == 0 {
             return;
@@ -168,11 +168,13 @@ impl<'counts> Simulation<'counts> {
         self.take_sent(position);
     }
 
-    /// Puts what the editor sent on its way, now and then twice.
-    fn take_sent(&mut self, position: usize) {
+    /// Puts what the editor sent on its way, now and then twice. Code goes twice only after a lost
+    /// connection, since each refusal of it is the answer to one try.
+    pub(super) fn take_sent(&mut self, position: usize) {
         let connection = &mut self.connections[position];
         for text in std::mem::take(&mut connection.editor.sent) {
-            if self.dice.is_one_in(20) {
+            let is_doubled = self.dice.is_one_in(20);
+            if is_doubled && !is_typed_code(&text) {
                 connection.to_server.push_back(text.clone());
             }
             connection.to_server.push_back(text);
@@ -180,7 +182,7 @@ impl<'counts> Simulation<'counts> {
     }
 
     /// Lets the server take the next message of one editor.
-    fn serve(&mut self, position: usize, may_refuse: bool) {
+    pub(super) fn serve(&mut self, position: usize, may_refuse: bool) {
         let connection = &mut self.connections[position];
         let Some(text) = connection.to_server.pop_front() else {
             return;
@@ -203,7 +205,7 @@ impl<'counts> Simulation<'counts> {
         }
     }
 
-    fn deliver(&mut self, position: usize) {
+    pub(super) fn deliver(&mut self, position: usize) {
         let connection = &mut self.connections[position];
         if let Some(text) = connection.to_editor.pop_front() {
             for _ in connection.editor.receive(&text) {
@@ -213,7 +215,7 @@ impl<'counts> Simulation<'counts> {
     }
 
     /// Loses everything on its way in both directions. The person goes on.
-    fn disconnect(&mut self, position: usize) {
+    pub(super) fn disconnect(&mut self, position: usize) {
         self.counts.add("disconnected");
         let connection = &mut self.connections[position];
         connection.is_connected = false;
@@ -224,7 +226,7 @@ impl<'counts> Simulation<'counts> {
     }
 
     /// Sends the editor what it missed, and what it made meanwhile to the server.
-    fn connect(&mut self, position: usize) {
+    pub(super) fn connect(&mut self, position: usize) {
         let connection = &mut self.connections[position];
         connection.is_connected = true;
         let missing = self.server.batches_after(connection.editor.revision);
@@ -234,7 +236,7 @@ impl<'counts> Simulation<'counts> {
     }
 
     /// Fails with the first difference between a copy and the server's document.
-    fn compare_copies(&mut self, seed: u64) -> Result<(), String> {
+    pub(super) fn compare_copies(&mut self, seed: u64) -> Result<(), String> {
         let batch_count = self.server.batch_count();
         let expected = self.server.document.to_json();
         for (position, connection) in self.connections.iter_mut().enumerate() {
@@ -263,8 +265,14 @@ impl<'counts> Simulation<'counts> {
     }
 }
 
-/// A diagram with every kind of object, sample data, checks and enums among them.
-fn whole_diagram() -> Diagram {
+/// Whether the message is a batch of typed code.
+pub(super) fn is_typed_code(text: &str) -> bool {
+    let message: Value = serde_json::from_str(text).expect("a message");
+    message["code_changes"].is_array()
+}
+
+/// The diagram of a text with every kind of object, and comments everywhere.
+pub(super) fn diagram_of_whole_text() -> Diagram {
     let mut core = Core::new("9.9.9");
     let mut environment = EditorEnvironment::new(1);
     let bytes = Bytes(whole_text().into_bytes()).into_json();
@@ -278,6 +286,13 @@ fn whole_diagram() -> Diagram {
     assert!(is_open, "{:?}", messages.last());
     let open = core.state_for_tests().open.take();
     let mut diagram = open.expect("a diagram").diagram;
+    diagram.dbml_text = Some(whole_text());
+    diagram
+}
+
+/// A diagram with every kind of object, sample data, checks and enums among them, and no text.
+fn whole_diagram() -> Diagram {
+    let mut diagram = diagram_of_whole_text();
     diagram.dbml_text = None;
     let tables = &mut diagram.schema.tables;
     let table = tables.iter_mut().find(|table| table.records.is_some());

@@ -55,6 +55,16 @@ impl<'tree> NodeView<'tree> {
         }
     }
 
+    /// The same node in another text, in which the text it was read from starts at `offset`.
+    #[cfg(all(feature = "live", feature = "dbml-import"))]
+    pub(super) fn moved_to(self, offset: usize) -> Self {
+        let offset = TextSize::from(u32::try_from(offset).unwrap_or(u32::MAX));
+        Self {
+            start: offset + self.start,
+            ..self
+        }
+    }
+
     /// The node's kind.
     pub fn kind(self) -> SyntaxKind {
         SyntaxKind::from_raw(self.green.kind().0)

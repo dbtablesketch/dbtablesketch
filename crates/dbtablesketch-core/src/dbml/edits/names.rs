@@ -79,6 +79,10 @@ impl<'schema> Names<'schema> {
         self.schema.tables.get(*self.table_places.get(table_id)?)
     }
 
+    pub(super) fn named_enum(&self, enum_id: &str) -> Option<&'schema Enum> {
+        self.enums.get(enum_id).copied()
+    }
+
     /// The table that the parts of a name mean.
     pub(super) fn named_table(&self, parts: &[WrittenName]) -> Option<&'schema Table> {
         self.table_of(parts.iter().map(|part| part.text.clone()).collect())
@@ -118,15 +122,19 @@ impl<'schema> Names<'schema> {
         self.enum_id_of(&texts, table) == Some(enum_id)
     }
 
-    /// Whether each name that a text can use for another place means the same in both schemas.
-    pub(super) fn are_as_in(&self, before: &Names) -> bool {
-        let has_same_enums = self.enums.len() == before.enums.len()
+    /// Whether each name of an enum means the same in both schemas.
+    pub(super) fn has_enums_of(&self, before: &Names) -> bool {
+        self.enums.len() == before.enums.len()
             && self.enum_ids.len() == before.enum_ids.len()
             && self
                 .enum_ids
                 .iter()
-                .all(|(name, id)| before.enum_ids.get(name) == Some(id));
-        has_same_enums
+                .all(|(name, id)| before.enum_ids.get(name) == Some(id))
+    }
+
+    /// Whether each name that a text can use for another place means the same in both schemas.
+    pub(super) fn are_as_in(&self, before: &Names) -> bool {
+        self.has_enums_of(before)
             && self.schema.tables.len() == before.schema.tables.len()
             && self.schema.tables.iter().all(|table| {
                 before.table(&table.id).is_some_and(|known| {
