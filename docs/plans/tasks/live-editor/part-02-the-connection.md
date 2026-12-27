@@ -19,6 +19,9 @@ Messages go between the core and the server in order, and a lost connection is o
 - 1009 and a refusal with `diagram_too_large` must not lead to sending the same batch again.
 - `join` sends the app's version. `reload_needed` with an `app_version` means that the server has another one: the page has to be loaded again, and joining again would get the same answer for ever. Without the field only the diagram has to be loaded again (D27 of `live-code`).
 - Names: `features/live/messages.rs` of the server writes `people` as an empty list and names nobody (D3).
+- The 56 bytes more in the static first load are accepted by the adviser: they are the worker's start as a function of its own, and the budget has 13,749 bytes left. Do not work on them.
+- `discussions-server` (#1202) runs beside this task and adds rows to `features/access/route_rules.rs` and requests to `tests/common/`: keep changes there small.
+- Begin with the check runs of `8ffd9cba`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

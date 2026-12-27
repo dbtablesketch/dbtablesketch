@@ -125,6 +125,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `user_name` in `batch` (D3) goes into `LiveConfirmedBatch` in `live.ts` and into both batches of `live-messages.json`; the tests on both sides then ask for it.
   - `people` of `joined` is `unknown[]` until `presence`.
   - A test starts the live core with `startLiveCoreWorkers` of `cores-under-test.ts`; `startCoreWorker` in Vitest is the static core.
+- Checked by the adviser on its code is read and nothing was found; its tests have not run yet
 - Left: parts 2 to 10.
 - Decisions: D7 to D9.
 - Files: `apps/web/src/lib/core/`, `apps/web/vite.config.ts`, `apps/web/tests/server/live-core-loading.spec.ts`, `packages/core-protocol/`, `crates/dbtablesketch-core/src/live/live_requests.rs`, `src/core.rs`, `src/protocol/capabilities.rs`, `crates/dbtablesketch-server/src/features/live/messages.rs`, `crates/dbtablesketch-wasm/`, `scripts/build-wasm.ts`, `scripts/bundle-size.ts`, `performance-budgets.json`, `.github/workflows/`, `04-decisions.md` (D11), `09-core-interface.md`.
