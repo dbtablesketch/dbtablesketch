@@ -17,6 +17,10 @@ An admin finds out in a minute who changed what.
 - The preview's pages are `/design-preview/teams/<state>` and `/design-preview/email/<state>`; they give the state classes their requests as functions, so preview and app run the same code.
 - The server tests are in `apps/web/tests/server/`, one small file for each feature, with steps in `team-steps.ts` and `account-steps.ts`.
 - All JavaScript is 942,851 of 950,000 bytes gzip (D20 of `people-and-guests`), so this page needs a higher budget.
+- The WebAssembly modules are in this worktree now (`apps/web/src/lib/core/wasm-modules/`, not in git), so `bun run check` runs whole; run it.
+- This is the last part. The gap that migration 0015 leaves on `develop` until `live-server` brings 0014 is meant to be there: both are applied whichever comes first.
+- Give the two pages one sentence for each of `AuditKind::ALL`; a test compares the page's list with the server's, so a later kind cannot be forgotten.
+- Begin with the check runs of `7fb983c8`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
