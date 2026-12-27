@@ -18,6 +18,10 @@ On a server a change is safe a moment after it is made, and two people see the s
 - `dirty` of the core is true while a batch waits and stays false for somebody else's.
 - `POST .../versions` without a `revision` tags what is there (D38 of `live-server`); `save-before-tagging` has today's order.
 - Many tests of `apps/web/tests/server/` count or hold back the `PUT`: `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagram-settings`. Those that are about saving without a connection keep it with the socket refused, the others change to the new words.
+- To mend first, in a commit of its own: `#loadAgain` of `live-session.svelte.ts` looks at `hasWaitingChanges` and then opens the loaded diagram. An edit that is on its way to the core at that moment has not come back as `live.waiting` yet, so it is dropped in silence. Let an answer of the core come in between (the answer to `live.stop`, for example, comes behind the events of every edit before it), look again, and then ask for the opening without waiting for anything else, so that an edit made later belongs to the new document. The first `start()` needs nothing. Test it with an edit whose `live.waiting` comes late.
+- RT-04.8 is settled in part 7's file (the new page sends what waits from the draft): nothing to do for it here.
+- `core/live-session.test.ts` and the tests of part 1 run for the first time in the run of part 2's commit: read those before your first push cancels it.
+- Begin with the check runs of `671408ed`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

@@ -121,6 +121,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - The core is stopped until `joined`, so changes made while it connects wait and are sent then. In `unavailable` it stays stopped.
 - For part 5: a change that the core drops can come with a batch of somebody else's, not only with a refusal; `onReceived` has both.
 - For part 7: with `app_updated` nothing that waits can be sent any more; the server refuses `join` from an older app. RT-04.8 says that such a tab can still send it, so part 7 has to settle that.
+- Checked by the adviser on its code is read; one thing was found, named in the facts for part 3; the tests of parts 1 and 2 have not run yet
 - Left: parts 3 to 10.
 - Decisions: D10 to D14.
 - Files: `apps/web/src/lib/features/live/`, `apps/web/src/lib/core/live-session.test.ts`, `packages/core-protocol/src/live.ts` and its examples, `crates/dbtablesketch-server/src/features/live/` (`live_diagram.rs`, `messages.rs`, `repository.rs`), `src/infrastructure/db/batch_sql.rs` and both `batches.rs`, `09-core-interface.md`.
