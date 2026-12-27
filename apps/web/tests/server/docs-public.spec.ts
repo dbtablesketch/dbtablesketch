@@ -8,7 +8,12 @@ import {
   chooseDocsInEmbedDialog,
   docsHeading,
 } from "../e2e/docs-public-pages";
-import { checkSnippetIsCopied, openEmbedDialog } from "../e2e/embed-pages";
+import {
+  checkSnippetIsCopied,
+  htmlField,
+  openEmbedDialog,
+  privateEmbedDialog,
+} from "../e2e/embed-pages";
 import { allowClipboard, shareButton } from "../e2e/manage-access-pages";
 import { expectNotShared } from "../e2e/shared-view-pages";
 import { admin, openSignUpThroughApi, setUpThroughApi, signUpMemberInPage } from "./account-steps";
@@ -191,10 +196,10 @@ test("DC-06.4 a private diagram has no docs embed", async ({ page, browser, serv
   await expectNotShared(visitor);
   await openOnlineShop(page);
   await shareButton(page).click();
-  await expect(page.getByRole("menuitem", { name: "Embed" })).toHaveAttribute(
-    "aria-disabled",
-    "true",
-  );
+  await page.getByRole("menuitem", { name: "Embed" }).click();
+  await expect(privateEmbedDialog(page)).toBeVisible();
+  await expect(privateEmbedDialog(page).getByRole("radio")).toHaveCount(0);
+  await expect(htmlField(privateEmbedDialog(page))).not.toHaveValue(/docs/);
 });
 
 test("DC-01.4 a save of 2,000 tables redraws the open docs in short steps", async ({

@@ -1,4 +1,4 @@
-// The HTML that puts a public diagram into another page (SH-03.1).
+// The HTML that puts a diagram into another page (SH-03.1, SH-05.1).
 
 /** Safe between double quotes in HTML. */
 function escapeAttribute(text: string): string {

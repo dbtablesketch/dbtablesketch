@@ -6,6 +6,7 @@ mod audit_events;
 mod batches;
 mod diagram_moves;
 mod documents;
+mod embed_tokens;
 mod folders;
 mod grants;
 mod groups;

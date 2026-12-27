@@ -1,6 +1,6 @@
 // Shared steps of the setup and sign-in page tests. Passwords and tokens are built at run time,
 // never written as one literal (decision D8 of the server-accounts plan).
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Frame, Page } from "@playwright/test";
 
 import { expect } from "./server-fixture";
 
@@ -79,8 +79,8 @@ export async function openInstanceSettings(page: Page): Promise<void> {
   await expect(page.getByRole("switch", { name: "Public sign-up" })).toBeVisible();
 }
 
-/** Where the tab keeps the token, by name; the token itself is in no message. */
-export async function placesKeeping(page: Page, token: string): Promise<string[]> {
+/** Where the tab, or a frame in it, keeps the token, by name; the token itself is in no message. */
+export async function placesKeeping(page: Page | Frame, token: string): Promise<string[]> {
   return page.evaluate((text) => {
     const keptTexts = {
       "local storage": JSON.stringify({ ...localStorage }),

@@ -38,6 +38,8 @@ export async function allowClipboard(page: Page): Promise<void> {
 export const clipboardText = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 const clearClipboard = (page: Page) => page.evaluate(() => navigator.clipboard.writeText("-"));
 
+const publicFirst = "Make the diagram public to copy its link or Markdown.";
+
 /** SH-02.1: what needs a public diagram is disabled, with the reason, until it is public. */
 export async function checkShareMenuOfAPrivateDiagram(page: Page): Promise<void> {
   await shareButton(page).click();
@@ -48,12 +50,16 @@ export async function checkShareMenuOfAPrivateDiagram(page: Page): Promise<void>
     "Copy as Markdown",
     "Embed",
   ]);
-  for (const name of ["Copy link", "Copy as Markdown", "Embed"]) {
+  for (const name of ["Copy link", "Copy as Markdown"]) {
     const entry = menu.getByRole("menuitem", { name });
     await expect(entry).toHaveAttribute("aria-disabled", "true");
-    await expect(entry).toHaveAccessibleDescription("Make the diagram public to share it.");
+    await expect(entry).toHaveAccessibleDescription(publicFirst);
   }
-  await expect(menu.getByText("Make the diagram public to share it.")).toBeVisible();
+  await expect(menu.getByText(publicFirst)).toBeVisible();
+  // The embed of a private diagram is for the people who have access to it (SH-05.1).
+  const embedEntry = menu.getByRole("menuitem", { name: "Embed" });
+  await expect(embedEntry).not.toHaveAttribute("aria-disabled", "true");
+  await expect(embedEntry).toHaveAccessibleDescription("");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 }

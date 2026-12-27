@@ -401,6 +401,13 @@ server's database; ids are UUIDv7:
 | `invitations` | `id`, `token_hash`, `email`, `invited_by`, `expires_at` and either `team_id` with a role, `diagram_id` with a level, or neither (SV-10.2); from TM-09 on also `email_status` (`queued`, `sent`, `not_sent`) | the team, the diagram, the inviter |
 | `embed_tokens` | `token_hash`, `diagram_id`, `session_id`, `expires_at` (SH-05) | the diagram, the session |
 
+`embed_tokens` has only the SHA-256 of a token, which reads its one diagram
+for 8 hours (SH-05.6). `session_id` is the `token_hash` of the session it was
+made in, so whatever deletes the session deletes the token; an expired
+session can keep its row, so a reader compares both expiries. Making a token
+deletes the expired ones and keeps the newest 20 of a session for one
+diagram; moving the diagram deletes all of its tokens.
+
 `diagrams` gains `team_id`, `folder_id` (null when the folder is deleted)
 and `creator_user_id` (null when that account is deleted). `owner_user_id`
 becomes null for a team's diagram, and a check holds exactly one of

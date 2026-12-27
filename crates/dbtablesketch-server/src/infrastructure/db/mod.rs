@@ -79,6 +79,7 @@ mod batch_sql;
 mod diagram_list_sql;
 mod diagram_move_sql;
 mod document_sql;
+mod embed_token_sql;
 mod folder_sql;
 mod grant_sql;
 mod group_sql;
@@ -112,6 +113,7 @@ use crate::features::accounts::repository::UserRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
+use crate::features::embeds::repository::EmbedTokenRepository;
 use crate::features::folders::repository::FolderRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
@@ -165,6 +167,8 @@ pub struct AppDatabase {
     pub versions: Arc<dyn VersionRepository>,
     /// Where the diagrams' visibility and share ids are stored.
     pub sharing: Arc<dyn SharingRepository>,
+    /// Where the tokens of private embeds are stored.
+    pub embed_tokens: Arc<dyn EmbedTokenRepository>,
     /// Where the playground's snapshots are stored.
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored.
@@ -211,6 +215,7 @@ impl From<SqliteDatabase> for AppDatabase {
             batches: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
+            embed_tokens: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             audit: ports,
@@ -239,6 +244,7 @@ impl From<PostgresDatabase> for AppDatabase {
             batches: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
+            embed_tokens: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             audit: ports,

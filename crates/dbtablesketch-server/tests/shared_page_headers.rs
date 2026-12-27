@@ -8,6 +8,7 @@ use axum::http::header::{CONTENT_SECURITY_POLICY, LOCATION, SET_COOKIE, X_FRAME_
 use axum::http::{Method, StatusCode};
 
 use common::INDEX_MARKER;
+use common::diagram_requests::MISSING_DIAGRAM_ID;
 use common::sharing_server::{Answer, LIBRARY_ID, SharingServer, UNKNOWN_SHARE_ID, fake_png};
 
 const ROBOTS_HEADER: &str = "x-robots-tag";
@@ -22,6 +23,7 @@ fn assert_only_this_server_frames(answer: &Answer, path: &str) {
 }
 
 // AC: SH-03.3
+// AC: SH-05.3
 #[tokio::test]
 async fn any_site_can_frame_the_embed_and_no_other_page() {
     let server = SharingServer::start("headers-framing").await;
@@ -42,6 +44,7 @@ async fn any_site_can_frame_the_embed_and_no_other_page() {
         "/no-such-page".to_owned(),
         "/embedded".to_owned(),
         "/embed".to_owned(),
+        "/connect-embed".to_owned(),
         "/favicon.svg".to_owned(),
         "/_app/immutable/missing.js".to_owned(),
     ] {
@@ -143,6 +146,58 @@ async fn the_shared_pages_open_signed_out_alike_for_every_share_id() {
             assert!(not_shared == shared, "{prefix}/{id} tells nothing apart");
         }
     }
+}
+
+// AC: SH-05.2
+#[tokio::test]
+async fn the_page_of_a_private_embed_is_the_same_for_every_diagram_id() {
+    let server = SharingServer::start("headers-private-embed").await;
+    let library_path = format!("/embed/d/{LIBRARY_ID}");
+    let private = server.send(Method::GET, &library_path, None, None).await;
+    assert_eq!(private.status, StatusCode::OK);
+    assert_eq!(
+        private.header(CONTENT_SECURITY_POLICY),
+        Some("frame-ancestors *")
+    );
+    assert!(private.header(X_FRAME_OPTIONS).is_none());
+    assert_eq!(private.header(ROBOTS_HEADER), Some("noindex"));
+    let page = String::from_utf8_lossy(&private.body);
+    assert!(page.contains(INDEX_MARKER));
+
+    let owner_token = server.owner_token.as_str();
+    let to_the_owner = server
+        .send(Method::GET, &library_path, None, Some(owner_token))
+        .await;
+    assert!(to_the_owner == private, "the page never looks at a session");
+    for id in [MISSING_DIAGRAM_ID, "abc", "%FF"] {
+        let path = format!("/embed/d/{id}");
+        let unknown = server.send(Method::GET, &path, None, None).await;
+        assert!(unknown == private, "{path} tells nothing apart");
+    }
+    server.make_public().await;
+    let public = server.send(Method::GET, &library_path, None, None).await;
+    assert!(public == private, "a public diagram's page is the same");
+}
+
+// AC: SH-05.3
+#[tokio::test]
+async fn the_connecting_window_leads_to_sign_in_and_back() {
+    let server = SharingServer::start("headers-connect-embed").await;
+    let signed_out = server
+        .send(Method::GET, "/connect-embed?diagram=abc", None, None)
+        .await;
+    assert!(signed_out.status.is_redirection());
+    assert_eq!(
+        signed_out.header(LOCATION),
+        Some("/login?next=%2Fconnect-embed%3Fdiagram%3Dabc")
+    );
+    assert_only_this_server_frames(&signed_out, "/connect-embed");
+    let owner_token = server.owner_token.as_str();
+    let signed_in = server
+        .send(Method::GET, "/connect-embed", None, Some(owner_token))
+        .await;
+    assert_eq!(signed_in.status, StatusCode::OK);
+    assert_only_this_server_frames(&signed_in, "/connect-embed");
 }
 
 // AC: DC-06.1

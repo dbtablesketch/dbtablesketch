@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};
 use tokio::sync::Notify;
 
+use common::embed_requests::{issue_embed_token, read_embedded};
 use common::sharing_server::{
     LIBRARY_DOCUMENT, LIBRARY_ID, OWNER_EMAIL, SharingServer, diagram_path,
 };
@@ -272,6 +273,13 @@ async fn require_every_reader_up_to_date(test_name: &str, written_after: Option<
     batch_server
         .require_document(&shared_path, false, &expected)
         .await;
+
+    let token = issue_embed_token(server, LIBRARY_ID, &server.owner_token).await;
+    let embedded = read_embedded(server, LIBRARY_ID, Some(&token)).await;
+    assert!(
+        embedded.body == shared.body,
+        "a private embed reads the same as a share id"
+    );
 
     let version_id = server.tag_version("After the batches", "", revision).await;
     for (path, is_owner) in [
