@@ -92,6 +92,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. `audit_events` (0015, both databases), `features/audit/` (`kind.rs`, `event.rs`), `audit_sql.rs`, and `insert_audit_event` in `sqlite/audit_events.rs` and `postgres/audit_events.rs`. Every write of rows B5 and B6, joining, leaving and account deletion write their event in their transaction.
 - Not run yet: every Rust test, the new `tests/audit_events_of_teams.rs` (seven tests) among them; CI on part 1's commit was still open at the end, and so was CI on the commit it started from (`178a024d`, no failure so far). Locally `cargo fmt --check` and `clippy --all-targets` on the server crate pass. `bun run check` passes format and lint, and its type check stops in `apps/web` at four imports of `wasm-modules/`, which are not built in this worktree.
+- Checked by the adviser on part 1's files and commit (2026-12-27); its tests have not run anywhere yet. Its diff is being read while part 2 runs; what is found comes to that tab.
 - Left: parts 2 to 5. Part 2 first reads the check runs of the head commit and fixes what failed.
 - For part 2:
   - `ROUTE_RULES` already names the kinds of row A4 (`DiagramAccessGiven` and so on) and of `DELETE /access/me` (`DiagramGuestLeft`), but nothing writes them yet. A guest who joins has no kind yet, since `POST /invitations/accept` is in no table.

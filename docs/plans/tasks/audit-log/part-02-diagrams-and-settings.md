@@ -18,6 +18,9 @@ Who opened a diagram to whom, and who changed the instance, can be read afterwar
 - The instance's writes have no table: `PUT /instance/settings`, `PUT /instance/email`, `POST /instance/email/test`, `POST /instance/update-check` (`features/instance/`, `email/`, `update_check/routes.rs`). `InstanceSettingsRepository::save` stores all given values in one transaction, for the email settings too.
 - `INSTANCE_SETTINGS` (`features/instance/settings.rs`) is the registry of the settings; the email settings are in `features/email/settings.rs`, the password encrypted.
 - `ClientAddress` (`features/auth/client_address.rs`) is an extractor by SV-04.12's rule.
+- `bun run check` failed in part 1 only because the WebAssembly modules are not built in this worktree. This part changes nothing in `apps/web/`, so format, lint, `cargo clippy` and `cargo fmt --check` are enough here; CI builds the modules.
+- `live-server` part 3 runs `cargo` in its own worktree at the same time: look with `pgrep -x cargo` first.
+- Begin with the check runs of `dd988e08`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
