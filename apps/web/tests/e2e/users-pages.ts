@@ -34,6 +34,8 @@ export async function askByKeyboard(page: Page, name: string, action: string): P
   await expect(menuItem).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
+  // Fades out for a moment, in which another account's menu would be a second one.
+  await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
 /** The dialog of deleting an account, opened from its menu with the keyboard alone (SV-10.5). */
