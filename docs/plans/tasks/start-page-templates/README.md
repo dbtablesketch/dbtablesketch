@@ -49,6 +49,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The design preview's pages stay at their addresses (`/d/online-shop` and `/design-preview/...`), and nothing in them changes: the parity tests compare the canvas with them. Only the links to them leave the start page, in every build.
 - The start page's first load stays within `firstLoadGzipBytes` (190,000; 170,943 measured on 2026-12-27): a template's document is not in it.
 - The core gets nothing new; `docs/wiki/` stays as it is (`AGENTS.md`).
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
