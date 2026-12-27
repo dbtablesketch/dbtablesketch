@@ -112,6 +112,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   (`/design-preview/invitation/diagram-signed-out` and `/diagram-signed-in`), and Leave under Shared with
   me (`/design-preview/places/shared`). Format, lint and type checks pass, and the static build is
   within its budgets.
+- Checked by the adviser on The adviser read part 7 in full (2026-12-27): the link shows once and only Done closes it, a refused invitation keeps what was typed, Leave shows only where a person is a guest, and a guest page names no team. One fault found that is older than this part, the history entry of /invite, see Handoff.
 - Left: part 8.
 - **CI is still open** on part 7's commit; part 8 reads its check runs first. On part 6's commit
   (`58f92f8a`) every job had passed but `server e2e`, which was still running after 23 minutes (13 is
