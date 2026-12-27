@@ -30,13 +30,15 @@ pub(super) const SELECT_BATCHES_AFTER: &str = "SELECT diagrams.revision, \
      WHERE diagrams.id = $1 ORDER BY diagram_batches.revision";
 
 /// Stores the document `$1` of the revision `$2` of the diagram `$3` unless the stored one is as new.
-pub(super) const WRITE_DOCUMENT: &str = "UPDATE diagrams SET document = $1, \
-     document_revision = $2 WHERE id = $3 AND document_revision < $2 AND revision >= $2";
+pub(super) const WRITE_DOCUMENT: &str = "UPDATE diagram_documents SET document = $1, \
+     revision = $2 WHERE diagram_id = $3 AND revision < $2 \
+     AND $2 <= (SELECT diagrams.revision FROM diagrams WHERE diagrams.id = $3)";
 
 /// Deletes the batches of the diagram `$1` that are in its stored document and older than `$2`.
 pub(super) const DELETE_OLD_BATCHES: &str = "DELETE FROM diagram_batches \
      WHERE diagram_id = $1 AND created_at < $2 \
-     AND revision <= (SELECT document_revision FROM diagrams WHERE id = $1)";
+     AND revision <= (SELECT diagram_documents.revision FROM diagram_documents \
+     WHERE diagram_documents.diagram_id = $1)";
 
 /// A batch as [`SELECT_KNOWN_BATCH`] reads it: `revision`, `batch_id`, `user_id`, `batch` and
 /// `written_fields`.

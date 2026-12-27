@@ -12,6 +12,7 @@ use std::io::{BufRead, IsTerminal};
 use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::FromRef;
 use dbtablesketch_server::assets::INDEX_FILE;
@@ -22,6 +23,8 @@ use dbtablesketch_server::config::{
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
+use dbtablesketch_server::features::live::service::LiveService;
+use dbtablesketch_server::features::live::upkeep::start_live_upkeep;
 use dbtablesketch_server::features::update_check::build::{INSTALL_METHOD_VARIABLE, InstallMethod};
 use dbtablesketch_server::features::update_check::daily_check::start_daily_checks;
 use dbtablesketch_server::healthcheck::{HEALTHCHECK_TIMEOUT, check_health, healthcheck_address};
@@ -41,6 +44,10 @@ const HEALTHCHECK_SUBCOMMAND: &str = "healthcheck";
 /// The startup warning while no user exists and no setup token is set (SV-03.6).
 const NO_SETUP_TOKEN_WARNING: &str =
     "No setup token is set: anyone who can reach this server can set it up.";
+
+/// How long writing the open diagrams may take when the server stops (SV-01.9 asks for an exit within
+/// 10 seconds, of which the requests in flight take up to 8). What is not written is no loss.
+const DOCUMENT_WRITE_PERIOD: Duration = Duration::from_secs(1);
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -153,6 +160,8 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         tracing::warn!("this server was built without the app: page paths answer 503");
     }
     let daily_checks = start_daily_checks(&state);
+    let live_upkeep = start_live_upkeep(&state);
+    let live_service = LiveService::from_ref(&state);
     let password_reset_requests = Arc::clone(&state.password_reset_requests);
     let mail_queue = Arc::clone(&state.mail_queue);
     let served = serve(listener, build_router(state), shutdown_signal()).await;
@@ -164,6 +173,11 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     let lost_mail_count = mail_queue.stop();
     if lost_mail_count > 0 {
         tracing::warn!(lost_mail_count, "stopped with mails that were not sent");
+    }
+    live_upkeep.abort();
+    let written = tokio::time::timeout(DOCUMENT_WRITE_PERIOD, live_service.write_documents()).await;
+    if written.is_err() {
+        tracing::warn!("stopped before every open diagram was written, which loses no change");
     }
     let outcome = served.map_err(|error| format!("the server stopped: {error}"))?;
     match outcome {

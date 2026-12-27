@@ -24,19 +24,29 @@ pub fn run_stored_batches(
     let revision = u64::try_from(document_revision).map_err(AppError::internal)?;
     let mut live_document = LiveDocument::new(read.diagram, revision);
     for content in batches {
-        let operations: Value = serde_json::from_str(content.operations.get())
-            .map_err(|_| AppError::internal("a stored batch is not readable"))?;
-        let batch = LiveBatch {
-            operations: &operations,
-            created_ids: &content.created_ids,
-            updated_at: &content.updated_at,
-        };
-        let run = live_document
-            .run(batch, &mut Id::new)
-            .map_err(|_| AppError::internal("a stored batch does not run on its document"))?;
-        if run.created_ids != content.created_ids {
-            return Err(AppError::internal("a stored batch lacks an id it made"));
-        }
+        run_stored_batch(&mut live_document, content)?;
     }
     Ok(live_document)
+}
+
+/// Runs the batch that comes right after the document. After a failure, which means what it does in
+/// [`run_stored_batches`], the document must not be used any more.
+pub fn run_stored_batch(
+    live_document: &mut LiveDocument,
+    content: &BatchContent,
+) -> Result<(), AppError> {
+    let operations: Value = serde_json::from_str(content.operations.get())
+        .map_err(|_| AppError::internal("a stored batch is not readable"))?;
+    let batch = LiveBatch {
+        operations: &operations,
+        created_ids: &content.created_ids,
+        updated_at: &content.updated_at,
+    };
+    let run = live_document
+        .run(batch, &mut Id::new)
+        .map_err(|_| AppError::internal("a stored batch does not run on its document"))?;
+    if run.created_ids != content.created_ids {
+        return Err(AppError::internal("a stored batch lacks an id it made"));
+    }
+    Ok(())
 }

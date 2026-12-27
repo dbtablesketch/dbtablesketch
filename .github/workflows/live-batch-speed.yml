@@ -1,0 +1,32 @@
+# Measures one batch through the service on both databases (RT-01.9). Taken out again once read.
+name: Live batch speed
+on:
+  push:
+    branches: [feat/live-server]
+    paths: [.github/workflows/live-batch-speed.yml]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: speed-${{ github.run_id }}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready --username=postgres" --health-interval 5s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --locked --release -p dbtablesketch-server --example live_batch_speed
+      - name: SQLite
+        run: target/release/examples/live_batch_speed
+        env:
+          DBTABLESKETCH_DATA_DIR: ${{ runner.temp }}/sqlite
+      - name: PostgreSQL 15
+        run: target/release/examples/live_batch_speed
+        env:
+          DBTABLESKETCH_DATA_DIR: ${{ runner.temp }}/postgres
+          DBTABLESKETCH_DATABASE_URL: postgres://postgres:speed-${{ github.run_id }}@localhost:5432/postgres

@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::written_fields::{WrittenField, WrittenFields};
@@ -21,8 +21,9 @@ pub struct EarlierBatch {
     pub written: WrittenFields,
 }
 
-/// A value of somebody else's that a batch took the place of, as `batch.replaced` lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// A value of somebody else's that a batch took the place of, as `batch.replaced` lists it. The
+/// server stores the list with the batch, to answer the same batch again as the first time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplacedValue {
     /// Who had set it.
     pub user_id: Option<Id>,

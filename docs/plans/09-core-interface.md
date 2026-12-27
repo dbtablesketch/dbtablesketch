@@ -1181,7 +1181,16 @@ Messages on the socket are JSON texts with a `type`.
 - **A diagram with DBML text** takes only a `document.replace` alone in its batch
   until the server keeps the text (`live-code`); any other batch is `unsupported`
 - **The same batch twice** (`batch_id` is known) is answered with the `batch`
-  message of the first time and changes nothing
+  message of the first time and changes nothing, also when the sender may only
+  view by now
+- **A batch whose `base_revision` cannot be compared** (the batches after it are
+  gone, or the diagram never had it) is answered with `reload_needed` and changes
+  nothing. Everybody gets `reload_needed` when the diagram changed in a way that no
+  batch tells; no batch follows it until the editor joins again
+- **Two servers**: a batch that another server came before runs again on the
+  newer document, five times at most, then it is `refused` with `conflict` and can
+  be made again. When storing fails the sender gets no answer and the connection
+  closes, since the batch may be stored: it is sent again after coming back
 - **Code**: the server moves `code_changes` behind the changes after
   `base_revision`, reads the text and derives the schema change. A text that
   then has errors is `refused` with `code_conflict`. A `batch` of operations

@@ -704,17 +704,22 @@ database holds the last written document plus the batches after it:
 
 | Table | Holds | Goes with |
 | --- | --- | --- |
+| `diagram_documents` | `diagram_id`, `document` and `revision`, the one the document has | the diagram |
 | `diagram_batches` | `diagram_id` and `revision` (unique together), `batch_id` (unique in a diagram), `user_id` (null when the account is deleted), `batch` (JSON: the operations or code changes with what running them made), `written_fields` (which fields of which ids, to find changes made at the same moment), `created_at` | the diagram |
 
-- `diagrams` has `document_revision`, the revision its stored document has;
-  `revision` counts every batch. A document is written again within 10
+- The document is in a table of its own, since every batch updates the row in
+  `diagrams`: SQLite writes a row whose length changed anew with all its pages
+  (measured 2026-12-27 with a document of 5.9 MB: 5.8 MB of log and 12 ms for
+  each batch, against 4 KB and 0.04 ms)
+- `diagrams.revision` counts every batch. A document is written again within 10
   seconds of a change and when the last person leaves. Reading a diagram
   always gives the document with every batch in it: one function in each
   database adapter (`documents.rs`) runs the batches after the stored
   document on it, and a test finds any other statement that reads the column.
   A batch that is missing there is an error, never a document without it
-- `batch` is `{ operations, created_ids, updated_at }`, the operations as the
-  sender wrote them. `written_fields` is `{ fields, came, went,
+- `batch` is `{ operations, created_ids, updated_at, connection_id, replaced }`,
+  the operations as the sender wrote them; the last two are there to answer the
+  same batch again as the first time. `written_fields` is `{ fields, came, went,
   is_whole_document }` without what is empty; a reader passes over fields it
   does not know
 - A batch is deleted once it is 24 hours old and in the stored document, when

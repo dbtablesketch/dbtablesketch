@@ -79,6 +79,8 @@ impl OpenLibrary {
                 operations: RawValue::from_string(operations.to_owned()).expect("the list is JSON"),
                 created_ids: run.created_ids,
                 updated_at: run.updated_at,
+                connection_id: None,
+                replaced: Vec::new(),
             },
             written: run.written,
             list_fields: list_fields_of(self.live_document.diagram()).expect("the list fields"),
@@ -449,7 +451,8 @@ async fn a_document_is_written_only_over_an_older_one() {
         .server
         .database
         .text_rows(
-            "SELECT CAST(revision AS TEXT), CAST(document_revision AS TEXT) FROM diagrams",
+            "SELECT CAST(diagrams.revision AS TEXT), CAST(diagram_documents.revision AS TEXT) \
+             FROM diagrams JOIN diagram_documents ON diagram_documents.diagram_id = diagrams.id",
             &[],
         )
         .await;

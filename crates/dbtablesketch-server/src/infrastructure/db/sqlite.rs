@@ -554,16 +554,14 @@ impl DiagramRepository for SqliteDatabase {
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
             "INSERT INTO diagrams (id, owner_user_id, team_id, creator_user_id, revision, \
-             document_revision, document, name, description, dialect, table_count, created_at, \
-             updated_at) \
-             VALUES ($1, $2, $3, $4, 1, 1, $5, $6, $7, $8, $9, $10, $10) \
+             name, description, dialect, table_count, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $9) \
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
         .bind(owner_user_id)
         .bind(team_id)
         .bind(creator_user_id)
-        .bind(&new_diagram.document)
         .bind(&list_fields.name)
         .bind(&list_fields.description)
         .bind(&list_fields.dialect)
@@ -575,6 +573,12 @@ impl DiagramRepository for SqliteDatabase {
         if inserted.rows_affected() == 0 {
             return Ok(CreateOutcome::AlreadyExists);
         }
+        sqlx::query(document_sql::INSERT_DOCUMENT)
+            .bind(&new_diagram.id)
+            .bind(&new_diagram.document)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         if let Some(team_id) = team_id {
             for (statement, second_value) in [
                 (grant_sql::INSERT_DEFAULT_GRANTS, team_id),
@@ -612,12 +616,10 @@ impl DiagramRepository for SqliteDatabase {
         // One conditional statement: of two saves from the same base revision only the first
         // finds it (decision D5).
         let saved = sqlx::query_as::<_, (i64, String, Option<String>)>(
-            "UPDATE diagrams SET document = ?, name = ?, description = ?, dialect = ?, \
-             table_count = ?, revision = revision + 1, \
-             document_revision = revision + 1, updated_at = ? \
+            "UPDATE diagrams SET name = ?, description = ?, dialect = ?, table_count = ?, \
+             revision = revision + 1, updated_at = ? \
              WHERE id = ? AND revision = ? RETURNING revision, visibility, share_id",
         )
-        .bind(&change.document)
         .bind(&list_fields.name)
         .bind(&list_fields.description)
         .bind(&list_fields.dialect)
@@ -638,6 +640,13 @@ impl DiagramRepository for SqliteDatabase {
                     .map_err(AppError::internal)?;
             return Ok(SaveOutcome::RevisionConflict { stored_revision });
         };
+        sqlx::query(document_sql::REPLACE_DOCUMENT)
+            .bind(&change.document)
+            .bind(revision)
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(SaveOutcome::Saved {
             revision,

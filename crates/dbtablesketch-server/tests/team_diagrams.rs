@@ -278,11 +278,11 @@ async fn dm_06_2_a_team_with_2000_diagrams_lists_only_those_with_a_level() {
     team_server.set_role(MEMBER_USER_ID, "member").await;
     team_server
         .change(
-            "INSERT INTO diagrams (id, team_id, revision, document, name, description, dialect, \
+            "INSERT INTO diagrams (id, team_id, revision, name, description, dialect, \
              table_count, created_at, updated_at) \
              WITH RECURSIVE numbers (number) AS (SELECT 1 UNION ALL \
              SELECT number + 1 FROM numbers WHERE number < 2000) \
-             SELECT 'bulk-' || CAST(number AS TEXT), ?, 1, '{}', 'Bulk', '', 'postgresql', 0, \
+             SELECT 'bulk-' || CAST(number AS TEXT), ?, 1, 'Bulk', '', 'postgresql', 0, \
              '2026-12-13T09:30:00Z', '2026-12-13T09:30:00Z' FROM numbers",
             &[&team_server.team_id],
         )
@@ -385,13 +385,14 @@ async fn tm_02_5_a_member_has_admin_on_the_diagram_they_make_and_no_level_on_a_c
 }
 
 /// Every table a team or one of its diagrams has rows in.
-const TABLES_OF_A_TEAM: [&str; 14] = [
+const TABLES_OF_A_TEAM: [&str; 15] = [
     "teams",
     "team_members",
     "user_groups",
     "user_group_members",
     "folders",
     "diagrams",
+    "diagram_documents",
     "diagram_user_grants",
     "diagram_group_grants",
     "invitations",

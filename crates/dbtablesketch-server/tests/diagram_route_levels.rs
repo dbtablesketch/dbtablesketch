@@ -219,10 +219,17 @@ impl RouteServer {
         let database = &self.server.database;
         database
             .execute(
-                "INSERT INTO diagrams (id, team_id, revision, document_revision, document, name, \
-                 description, dialect, table_count, created_at, updated_at) \
-                 SELECT ?, team_id, revision, document_revision, document, name, description, dialect, table_count, \
+                "INSERT INTO diagrams (id, team_id, revision, name, description, dialect, \
+                 table_count, created_at, updated_at) \
+                 SELECT ?, team_id, revision, name, description, dialect, table_count, \
                  created_at, updated_at FROM diagrams",
+                &[OTHER_DIAGRAM_ID],
+            )
+            .await;
+        database
+            .execute(
+                "INSERT INTO diagram_documents (diagram_id, revision, document) \
+                 SELECT ?, revision, document FROM diagram_documents",
                 &[OTHER_DIAGRAM_ID],
             )
             .await;

@@ -1,9 +1,17 @@
 -- Live editing (RT-04, RT-07, decision D26, "Real-time editing" in docs/plans/06-data-model.md): the
--- confirmed changes of a diagram in their order. `revision` in `diagrams` counts every one of them,
--- and `document_revision` is the one the stored document has. The batches after it are not in the
--- document yet, so whoever reads a document runs them on it.
-ALTER TABLE diagrams ADD COLUMN document_revision INTEGER NOT NULL DEFAULT 1;
-UPDATE diagrams SET document_revision = revision;
+-- confirmed changes of a diagram in their order. `revision` in `diagrams` counts every one of them.
+--
+-- The document moves out of `diagrams`, since every change updates that row: SQLite writes a row
+-- whose length changed anew with all of its document. `revision` here is the one the document has.
+-- The batches after it are not in the document yet, so whoever reads a document runs them on it.
+CREATE TABLE diagram_documents (
+    diagram_id TEXT PRIMARY KEY NOT NULL REFERENCES diagrams(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    document TEXT NOT NULL
+);
+INSERT INTO diagram_documents (diagram_id, revision, document)
+SELECT id, revision, document FROM diagrams;
+ALTER TABLE diagrams DROP COLUMN document;
 
 -- `batch` is the operations with what running them made, and `written_fields` which fields they
 -- wrote, both as JSON. Deleting an account keeps its batches without a person.

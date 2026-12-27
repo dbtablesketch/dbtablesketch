@@ -1,7 +1,7 @@
 //! The port the confirmed batches of the diagrams are stored behind.
 
 use async_trait::async_trait;
-use dbtablesketch_core::live::WrittenFields;
+use dbtablesketch_core::live::{ReplacedValue, WrittenFields};
 use dbtablesketch_core::model::Id;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -14,7 +14,8 @@ use crate::features::diagrams::repository::DiagramListFields;
 /// How long a batch stays once it is in the stored document, for editors that come back.
 pub const BATCH_LIFETIME: Duration = Duration::hours(24);
 
-/// A batch with what running it made: enough to run it again with the same result.
+/// A batch with what running it made: enough to run it again with the same result, and to answer its
+/// sender as the first time (RT-04.7).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BatchContent {
     /// The list of operations, as the sender wrote it, so that every number stays as it is.
@@ -23,6 +24,12 @@ pub struct BatchContent {
     pub created_ids: Vec<Id>,
     /// The time of the change, which is the document's `meta.updated_at` after it.
     pub updated_at: String,
+    /// The connection it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_id: Option<String>,
+    /// The values of others that it took the place of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaced: Vec<ReplacedValue>,
 }
 
 /// A batch that ran on the newest document and is to be stored.
@@ -109,6 +116,14 @@ pub trait BatchRepository: Send + Sync {
         document: &str,
         now: OffsetDateTime,
     ) -> Result<bool, AppError>;
+
+    /// The batch with this id in the diagram, unless it is deleted by now. The service asked for the
+    /// level before.
+    async fn find_batch(
+        &self,
+        diagram_id: &str,
+        batch_id: &str,
+    ) -> Result<Option<StoredBatch>, AppError>;
 
     /// The batches after `revision`. The service asked for the level before.
     async fn batches_after(

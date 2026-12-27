@@ -6,7 +6,9 @@ use time::OffsetDateTime;
 use super::SqliteDatabase;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
-use crate::features::live::repository::{AppendOutcome, BatchRepository, BatchesAfter, NewBatch};
+use crate::features::live::repository::{
+    AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch,
+};
 use crate::infrastructure::db::batch_sql::{
     self, BatchAfterRow, BatchRow, batch_time, old_batch_time, stored_batch,
 };
@@ -94,6 +96,21 @@ impl BatchRepository for SqliteDatabase {
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(written.rows_affected() > 0)
+    }
+
+    async fn find_batch(
+        &self,
+        diagram_id: &str,
+        batch_id: &str,
+    ) -> Result<Option<StoredBatch>, AppError> {
+        sqlx::query_as::<_, BatchRow>(batch_sql::SELECT_KNOWN_BATCH)
+            .bind(diagram_id)
+            .bind(batch_id)
+            .fetch_optional(&self.readers)
+            .await
+            .map_err(AppError::internal)?
+            .map(stored_batch)
+            .transpose()
     }
 
     async fn batches_after(

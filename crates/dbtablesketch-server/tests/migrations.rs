@@ -203,11 +203,17 @@ async fn sv_07_3_a_database_from_before_versions_gets_their_table_and_keeps_its_
         .await;
     database
         .execute(
-            "INSERT INTO diagrams (id, owner_user_id, revision, document_revision, document, name, \
-             description, dialect, table_count, created_at, updated_at) \
-             VALUES ('diagram', 'user', 7, 7, '{\"name\" : \"Caf\u{e9}\"}', 'Caf\u{e9}', '', \
-             'postgresql', 0, ?, ?)",
+            "INSERT INTO diagrams (id, owner_user_id, revision, name, description, dialect, \
+             table_count, created_at, updated_at) \
+             VALUES ('diagram', 'user', 7, 'Caf\u{e9}', '', 'postgresql', 0, ?, ?)",
             &[stored_at, stored_at],
+        )
+        .await;
+    database
+        .execute(
+            "INSERT INTO diagram_documents (diagram_id, revision, document) \
+             VALUES ('diagram', 7, '{\"name\" : \"Caf\u{e9}\"}')",
+            &[],
         )
         .await;
 

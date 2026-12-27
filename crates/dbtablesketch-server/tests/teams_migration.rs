@@ -51,7 +51,7 @@ const KEPT_ROWS_SQL: [(&str, &str); 7] = [
     ),
     (
         "diagrams",
-        "SELECT id, owner_user_id, CAST(revision AS TEXT), document, name, description, dialect, \
+        "SELECT id, owner_user_id, CAST(revision AS TEXT), name, description, dialect, \
          CAST(table_count AS TEXT), created_at, updated_at, COALESCE(share_id, 'none'), visibility \
          FROM diagrams ORDER BY id",
     ),
@@ -228,8 +228,19 @@ async fn tm_03_8_the_upgrade_to_teams_keeps_every_row() {
         assert!(!rows.is_empty(), "{table} has rows before the upgrade");
         rows_before.push(rows);
     }
+    let documents_before = old_database
+        .text_rows("SELECT id, document FROM diagrams ORDER BY id", &[])
+        .await;
 
     let database = old_database.upgrade().await;
+
+    let documents = database
+        .text_rows(
+            "SELECT diagram_id, document FROM diagram_documents ORDER BY diagram_id",
+            &[],
+        )
+        .await;
+    assert_eq!(documents, documents_before);
 
     for ((table, sql), before) in KEPT_ROWS_SQL.into_iter().zip(rows_before) {
         let after = database.text_rows(sql, &[]).await;

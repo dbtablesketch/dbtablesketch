@@ -51,8 +51,9 @@ use dbtablesketch_server::features::invitations::invitation::Invitation;
 use dbtablesketch_server::features::invitations::repository::{
     AcceptedInvitation, InvitationRepository, NewInvitation,
 };
+use dbtablesketch_server::features::live::open_diagrams::OpenDiagrams;
 use dbtablesketch_server::features::live::repository::{
-    AppendOutcome, BatchRepository, BatchesAfter, NewBatch,
+    AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch,
 };
 use dbtablesketch_server::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
@@ -448,6 +449,14 @@ impl BatchRepository for NoBatchRepository {
         _now: OffsetDateTime,
     ) -> Result<bool, AppError> {
         Ok(false)
+    }
+
+    async fn find_batch(
+        &self,
+        _diagram_id: &str,
+        _batch_id: &str,
+    ) -> Result<Option<StoredBatch>, AppError> {
+        Ok(None)
     }
 
     async fn batches_after(
@@ -1036,6 +1045,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_reset_requests: Arc::new(PasswordResetRequests::default()),
         diagrams: Arc::new(NoDiagramRepository),
         batches: Arc::new(NoBatchRepository),
+        open_diagrams: Arc::new(OpenDiagrams::default()),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),
         snapshots: Arc::new(NoSnapshotRepository),

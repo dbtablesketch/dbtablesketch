@@ -1,5 +1,5 @@
-//! The statements that read `diagrams.document`, the same on both databases, and the one way to a
-//! document that has every batch in it. The stored document can be older than its diagram (RT-07.3),
+//! The statements of `diagram_documents`, the same on both databases, and the one way to a document
+//! that has every batch in it. The stored document can be older than its diagram (RT-07.3),
 //! so no other file reads the column: each adapter does it in its `documents.rs`.
 
 use super::{diagram_access, read_time};
@@ -13,27 +13,43 @@ use crate::features::live::stored_document::run_stored_batches;
 pub(super) const READ_TRIES: usize = 5;
 
 /// The columns of [`DiagramRow`] of the diagram `$1`.
-pub(super) const SELECT_DIAGRAM: &str = "SELECT id, revision, document_revision, document, \
-     updated_at, visibility, share_id FROM diagrams WHERE id = $1";
+pub(super) const SELECT_DIAGRAM: &str = "SELECT diagrams.id, diagrams.revision, \
+     diagram_documents.revision, diagram_documents.document, diagrams.updated_at, \
+     diagrams.visibility, diagrams.share_id FROM diagrams \
+     JOIN diagram_documents ON diagram_documents.diagram_id = diagrams.id WHERE diagrams.id = $1";
 
 /// The columns of [`DiagramRow`] of the public diagram that the share id `$1` opens.
-pub(super) const SELECT_SHARED_DIAGRAM: &str = "SELECT id, revision, document_revision, document, \
-     updated_at, visibility, share_id FROM diagrams WHERE share_id = $1 AND visibility = 'public'";
+pub(super) const SELECT_SHARED_DIAGRAM: &str = "SELECT diagrams.id, diagrams.revision, \
+     diagram_documents.revision, diagram_documents.document, diagrams.updated_at, \
+     diagrams.visibility, diagrams.share_id FROM diagrams \
+     JOIN diagram_documents ON diagram_documents.diagram_id = diagrams.id \
+     WHERE diagrams.share_id = $1 AND diagrams.visibility = 'public'";
+
+/// Stores the document `$2` of the new diagram `$1`.
+pub(super) const INSERT_DOCUMENT: &str =
+    "INSERT INTO diagram_documents (diagram_id, revision, document) VALUES ($1, 1, $2)";
+
+/// Stores the document `$1` of the revision `$2` of the diagram `$3`, which was saved as a whole.
+pub(super) const REPLACE_DOCUMENT: &str =
+    "UPDATE diagram_documents SET document = $1, revision = $2 WHERE diagram_id = $3";
 
 /// Tags the revision `$7` of the diagram `$6` as the version `$1` by `$2` with the name `$3`, the
 /// note `$4` and the time `$5`. Its document is `$8`, or the stored one when `$8` is null, but only
 /// while no batch is missing in that.
 pub(super) const TAG_DOCUMENT: &str = "INSERT INTO diagram_versions \
      (id, diagram_id, author_user_id, name, note, revision, document, created_at) \
-     SELECT $1, id, $2, $3, $4, revision, COALESCE($8, document), $5 FROM diagrams \
-     WHERE id = $6 AND revision = $7 AND ($8 IS NOT NULL OR document_revision = revision)";
+     SELECT $1, diagrams.id, $2, $3, $4, diagrams.revision, \
+     COALESCE($8, diagram_documents.document), $5 FROM diagrams \
+     JOIN diagram_documents ON diagram_documents.diagram_id = diagrams.id \
+     WHERE diagrams.id = $6 AND diagrams.revision = $7 \
+     AND ($8 IS NOT NULL OR diagram_documents.revision = diagrams.revision)";
 
 /// The `revision` and `batch` of the batches of the diagram `$1` after the revision `$2`, up to `$3`.
 pub(super) const SELECT_BATCHES_OF_DOCUMENT: &str = "SELECT revision, batch FROM diagram_batches \
      WHERE diagram_id = $1 AND revision > $2 AND revision <= $3 ORDER BY revision";
 
-/// A diagram as [`SELECT_DIAGRAM`] reads it: `id`, `revision`, `document_revision`, `document`,
-/// `updated_at`, `visibility` and `share_id`.
+/// A diagram as [`SELECT_DIAGRAM`] reads it: `id`, `revision`, the revision of its document,
+/// `document`, `updated_at`, `visibility` and `share_id`.
 pub(super) type DiagramRow = (String, i64, i64, String, String, String, Option<String>);
 
 /// A batch as [`SELECT_BATCHES_OF_DOCUMENT`] reads it: `revision` and `batch`.
@@ -41,11 +57,12 @@ pub(super) type DocumentBatchRow = (i64, String);
 
 /// The diagram of a row whose document has every batch in it.
 pub(super) fn stored_diagram(
-    (id, revision, _, document, updated_at, visibility, share_id): DiagramRow,
+    (id, revision, document_revision, document, updated_at, visibility, share_id): DiagramRow,
 ) -> Result<StoredDiagram, AppError> {
     Ok(StoredDiagram {
         id,
         revision,
+        document_revision,
         document,
         updated_at: read_time(&updated_at)?,
         access: diagram_access(&visibility, share_id)?,
@@ -79,7 +96,13 @@ pub(super) async fn diagram_with_batches(
         .await
         .map_err(AppError::internal)??;
     let row = (
-        id, revision, revision, document, updated_at, visibility, share_id,
+        id,
+        revision,
+        document_revision,
+        document,
+        updated_at,
+        visibility,
+        share_id,
     );
     stored_diagram(row).map(Some)
 }
@@ -140,7 +163,7 @@ mod tests {
         literals
     }
 
-    /// Whether a statement answers or copies the column `document` of `diagrams`.
+    /// Whether a statement answers or copies the column `document` of `diagram_documents`.
     fn reads_diagram_document(sql: &str) -> bool {
         let is_name_character =
             |character: char| character.is_ascii_alphanumeric() || "_.*".contains(character);
@@ -148,9 +171,9 @@ mod tests {
             .split(|character| !is_name_character(character))
             .filter(|word| !word.is_empty())
             .collect();
-        let is_about_diagrams = words
-            .windows(2)
-            .any(|pair| ["FROM", "JOIN", "UPDATE"].contains(&pair[0]) && pair[1] == "diagrams");
+        let is_about_documents = words.windows(2).any(|pair| {
+            ["FROM", "JOIN", "UPDATE"].contains(&pair[0]) && pair[1] == "diagram_documents"
+        });
         let is_document = |word: &str| {
             word == "document"
                 || word.ends_with(".*")
@@ -165,7 +188,7 @@ mod tests {
         let reads_every_column = words
             .windows(2)
             .any(|pair| ["SELECT", "RETURNING"].contains(&pair[0]) && pair[1] == "*");
-        is_about_diagrams
+        is_about_documents
             && (reads_every_column || words[first_read..].iter().any(|word| is_document(word)))
     }
 
@@ -201,7 +224,7 @@ mod tests {
                 }
                 assert!(
                     is_this_file,
-                    "{} reads diagrams.document, which can lack batches: use read_diagram\n{literal}",
+                    "{} reads diagram_documents.document, which can lack batches: use read_diagram\n{literal}",
                     file.display()
                 );
                 own_statements += 1;
@@ -213,26 +236,27 @@ mod tests {
     #[test]
     fn a_statement_that_reads_the_document_is_told_from_the_others() {
         for sql in [
-            "SELECT revision, document FROM diagrams WHERE id = $1",
-            "SELECT * FROM diagrams",
-            "SELECT diagrams.* FROM diagrams",
-            "SELECT d.document FROM diagrams AS d",
-            "SELECT teams.name, diagrams.document FROM teams JOIN diagrams ON TRUE",
-            "UPDATE diagrams SET name = $1 RETURNING document",
-            "INSERT INTO copies (text) SELECT document FROM diagrams",
+            "SELECT revision, document FROM diagram_documents WHERE diagram_id = $1",
+            "SELECT * FROM diagram_documents",
+            "SELECT diagram_documents.* FROM diagram_documents",
+            "SELECT d.document FROM diagram_documents AS d",
+            "SELECT diagrams.name, d.document FROM diagrams JOIN diagram_documents AS d ON TRUE",
+            "UPDATE diagram_documents SET revision = $1 RETURNING document",
+            "INSERT INTO copies (text) SELECT document FROM diagram_documents",
         ] {
             assert!(reads_diagram_document(sql), "{sql}");
         }
         for sql in [
-            "SELECT document_revision FROM diagrams",
-            "SELECT COUNT(*) FROM diagrams",
-            "UPDATE diagrams SET document = $1 WHERE id = $2 RETURNING revision",
-            "SELECT diagram_versions.document FROM diagram_versions JOIN diagrams ON TRUE",
-            "INSERT INTO diagrams (id, document) VALUES ($1, $2)",
+            "SELECT revision FROM diagram_documents",
+            "SELECT COUNT(*) FROM diagram_documents",
+            "UPDATE diagram_documents SET document = $1 WHERE diagram_id = $2 RETURNING revision",
+            "SELECT diagram_versions.document FROM diagram_versions \
+             JOIN diagram_documents ON TRUE",
+            "INSERT INTO diagram_documents (diagram_id, document) VALUES ($1, $2)",
         ] {
             assert!(!reads_diagram_document(sql), "{sql}");
         }
-        let source = "// \"a comment\"\nlet quote = '\"'; let sql = \"SELECT document \\\n   FROM diagrams\";";
+        let source = "// \"a comment\"\nlet quote = '\"'; let sql = \"SELECT document \\\n   FROM diagram_documents\";";
         let literals = string_literals(source);
         assert_eq!(literals.len(), 1);
         assert!(reads_diagram_document(&literals[0]));

@@ -55,6 +55,9 @@ pub struct StoredDiagram {
     pub id: String,
     /// 1 when created, one more at each save and each confirmed batch.
     pub revision: i64,
+    /// The revision of the document in the database, older than `revision` while the batches after
+    /// it are not written into it.
+    pub document_revision: i64,
     /// The document as text, exactly as it was saved, or with the batches after it in it.
     pub document: String,
     /// When the diagram was last saved.

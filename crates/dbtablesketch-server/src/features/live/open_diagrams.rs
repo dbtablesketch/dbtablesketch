@@ -1,0 +1,45 @@
+//! The diagrams that somebody uses now, each in memory once however many ask for it.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+use super::live_diagram::LiveDiagram;
+
+/// The open diagrams of this server by their ids. The lock of the list is held only to look up, never
+/// while a diagram is read or changed.
+#[derive(Default)]
+pub struct OpenDiagrams {
+    diagrams: Mutex<HashMap<String, Arc<LiveDiagram>>>,
+}
+
+impl OpenDiagrams {
+    /// The diagram with this id, which reads its document when it is first needed. Only for people
+    /// with a level on it, so that no made-up id takes a place here.
+    pub(super) fn diagram(&self, diagram_id: &str) -> Arc<LiveDiagram> {
+        self.diagrams()
+            .entry(diagram_id.to_owned())
+            .or_insert_with(|| Arc::new(LiveDiagram::new(diagram_id)))
+            .clone()
+    }
+
+    /// Every open diagram.
+    pub(super) fn all(&self) -> Vec<Arc<LiveDiagram>> {
+        self.diagrams().values().cloned().collect()
+    }
+
+    /// Forgets the diagrams that nobody uses and whose document is written. Whoever works with one
+    /// holds it, and gets hold of it only under the lock of the list, so none is forgotten in use.
+    pub(super) fn close_unused(&self) {
+        self.diagrams()
+            .retain(|_, diagram| Arc::strong_count(diagram) > 1 || diagram.is_needed());
+    }
+
+    /// How many diagrams are open.
+    pub fn count(&self) -> usize {
+        self.diagrams().len()
+    }
+
+    fn diagrams(&self) -> MutexGuard<'_, HashMap<String, Arc<LiveDiagram>>> {
+        self.diagrams.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}

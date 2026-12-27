@@ -100,6 +100,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D14 (2026-12-27, part 2): undoing a Restore sends the document before it as `document.replace`, only while nobody else changed anything since. Reason: `changes.revert` cannot carry a whole document. A change that the server takes just before that undo is replaced, as by any Restore, and `replaced` names it.
 - D15 (2026-12-27, part 3): each database adapter reads a document in one place (`read_diagram`), below the ports, so `find` and `find_shared` answer with every batch in the document. Reason: no caller can forget it, and nothing above the ports changed.
 - D16 (2026-12-27, part 3): when a batch after the stored document is missing or does not run, reading the diagram fails with `internal`. Reason: a document without a confirmed change would be shown and saved as if it were the newest.
+- D17 (2026-12-27, part 4): the document moves out of `diagrams` into `diagram_documents` (`diagram_id`, `revision`, `document`), in migration 0014; `diagrams.document_revision` is gone. Reason: with 5.9 MB SQLite wrote 5.8 MB of log and took 12 ms for each batch whose `updated_at` had another length, against 4 KB and 0.04 ms (measured with SQLite 3.54.1 on the laptop).
+- D18 (2026-12-27, part 4): while a batch runs and is stored, the document is taken out of the open diagram and put back only once the database has the batch. After a conflict, a failure or a panic the next one reads it from the database. Reason: nobody can work on a change that is not stored, whatever goes wrong; opening again is rare.
+- D19 (2026-12-27, part 4): one task looks after all open diagrams once a second (`upkeep.rs`), and what is due is decided on the clock. A diagram that the last person left is written and closed by the next round. Reason: tests call the round on the fake clock, and a dropped connection has nothing to do.
+- D20 (2026-12-27, part 4): the level is asked first, then the known `batch_id`, then edit. A stored batch keeps `connection_id` and `replaced`. Reason: without a level nobody learns anything, and what was confirmed is answered as the first time, also after the level went down.
+- D21 (2026-12-27, part 4): after five tries a batch is `refused` with `conflict`; one whose `base_revision` cannot be compared is answered with `reload_needed`; when storing fails there is no answer but an error. Reason: a refused batch is gone in the editor, and one that failed may be stored.
 
 ## Handoff
 
@@ -134,7 +139,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI: on `19532ac5`, where part 3 began, nothing had failed when its push cancelled the run. `develop` at `b4119d27` is merged in. On `45688760` all 1,367 Rust tests passed on Ubuntu, CodeQL too, and nothing had failed; only `acceptance` was still queued. On `f6b26f9b` nothing had failed when the first push cancelled its Windows and end-to-end jobs.
 - For `live-editor`: turn on `live` in the WebAssembly build, add the three requests to `REQUEST_TYPES` and the TypeScript protocol (D12). `Core::apply_batch_of` is then used by tests only.
 - Checked by the adviser on part 3's files and commits (2026-12-27); its tests have not run anywhere yet. Its diff is being read while part 4 runs; what is found comes to that tab.
+- Part 4 is under way: its code and tests are pushed, the measurement on 2,000 tables runs in the workflow `live-batch-speed.yml`, which goes again.
 - Left: parts 4 to 7.
-- Decisions: D1 to D16.
+- Decisions: D1 to D21.
 - Files: `crates/dbtablesketch-server/src/features/live/`, `src/infrastructure/db/batch_sql.rs`, `document_sql.rs`, `batches.rs` and `documents.rs` of both adapters, `migrations/*/0014_diagram_batches.sql`, `tests/diagram_batches.rs`; `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
 - Open questions: none.
