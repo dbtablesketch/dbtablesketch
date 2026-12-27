@@ -77,7 +77,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 The editor's half (2026-12-27; the tests of `live_code_session_tests.rs` have not run yet, CI on the last commit is open)
 - [x] Part 4 The simulation with code (2026-12-28; on `9b3794a7` 999 of the 1,000 runs passed; the fix for the last, seed 951, has not run yet, CI on the last commit is open)
 - [x] Part 4b Following only what changed (2026-12-28; all 1,000 runs passed on `45b5f0ca` with both ways compared; CI on the last commit, which changes this file alone, is open)
-- [ ] Part 5 Code on the server (under way 2026-12-28: built, on `e16c716c` five tests of the new protocol were wrong and are mended; the times of RT-06.8 come with the next CI run)
+- [ ] Part 5 Code on the server (under way 2026-12-28: built, on `e16c716c` five tests of the new protocol were wrong and are mended; on `136ce031` all server tests passed on PostgreSQL; the speed test now types a table's name everywhere, whose times come with the next CI run)
 
 ## Decisions
 

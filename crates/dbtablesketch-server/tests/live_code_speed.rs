@@ -160,23 +160,36 @@ fn change_table(table_id: &str, number: usize) -> SentChange {
     }
 }
 
-/// Types another length of a column's type in one of the tables.
-fn type_in_table(text: &mut String, number: usize) -> SentChange {
+/// Types another name of one of the tables, in its block, its relationships and its group at once, so
+/// that the server reads much more than one block.
+fn rename_in_text(text: &mut String, number: usize) -> SentChange {
     let table = number * TABLE_COUNT / TYPED_COUNT;
-    let block = text
-        .find(&format!("Table table_{table} ["))
-        .expect("a block");
-    let place = text[block..].find("varchar(255)").expect("a type") + block;
+    let (old, new) = (format!("table_{table}"), format!("typed_{table}"));
+    let is_part = |byte: &u8| byte.is_ascii_alphanumeric() || *byte == b'_';
+    let bytes = text.as_bytes();
     // The text is ASCII, so its places are the same in every unit.
-    let from = u32::try_from(place).expect("a short text");
-    let (old, new) = ("varchar(255)", "varchar(99)");
-    text.replace_range(place..place + old.len(), new);
+    let place = |place: usize| u32::try_from(place).expect("a short text");
+    let code_changes: Vec<TextChange> = text
+        .match_indices(&old)
+        .filter(|(from, _)| {
+            let is_word_start = !is_part(&bytes[from - 1]);
+            is_word_start && !bytes.get(from + old.len()).is_some_and(is_part)
+        })
+        .map(|(from, _)| TextChange {
+            from: place(from),
+            to: place(from + old.len()),
+            insert: new.clone(),
+        })
+        .collect();
+    assert!(
+        code_changes.len() >= 5,
+        "the block, its links and its group"
+    );
+    for change in code_changes.iter().rev() {
+        text.replace_range(change.from as usize..change.to as usize, &new);
+    }
     SentChange::Code(SentCode {
-        code_changes: vec![TextChange {
-            from,
-            to: from + 12,
-            insert: new.to_owned(),
-        }],
+        code_changes,
         ..SentCode::default()
     })
 }
@@ -199,7 +212,7 @@ async fn rt_06_8_typed_code_on_a_large_text_slows_no_other_diagram_down() {
 
     // The first batch reads the whole text.
     let first = typed
-        .send(&service, owner, type_in_table(&mut text, 0))
+        .send(&service, owner, rename_in_text(&mut text, 0))
         .await;
     println!("the first typed change opens the text: {first:.3} ms");
     for diagram in [&mut drawn, &mut followed] {
@@ -211,7 +224,7 @@ async fn rt_06_8_typed_code_on_a_large_text_slows_no_other_diagram_down() {
     let typing = async {
         let mut times = Vec::new();
         for number in 1..TYPED_COUNT {
-            let change = type_in_table(&mut text, number);
+            let change = rename_in_text(&mut text, number);
             times.push(typed.send(&service, owner, change).await);
         }
         is_typing.store(false, Ordering::Relaxed);
@@ -229,7 +242,7 @@ async fn rt_06_8_typed_code_on_a_large_text_slows_no_other_diagram_down() {
         tokio::join!(typing, draw(&mut drawn), draw(&mut followed),);
 
     let typed_median = median(
-        &format!("typed in a text of {TABLE_COUNT} tables"),
+        &format!("a table renamed in the text of {TABLE_COUNT}"),
         typed_times,
     );
     let drawn_median = median("meanwhile, a diagram without a text", drawn_times);
