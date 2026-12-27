@@ -423,11 +423,13 @@ async fn sv_11_6_no_request_and_no_stop_waits_for_a_mail_server_that_never_answe
             owner,
         )
         .await;
-    assert_eq!(invited.status, StatusCode::CREATED);
     assert!(started_at.elapsed() < Duration::from_secs(1));
+    assert_eq!(invited.status, StatusCode::CREATED);
+    assert_eq!(invited.json()["email_status"], "queued");
 
     let started_at = Instant::now();
-    assert_eq!(server.mail_queue.stop(), 10);
+    // The invitation's mail waits with the 10.
+    assert_eq!(server.mail_queue.stop(), 11);
     wait_until("every mail is dropped", || {
         server.mail_queue.mail_count() == 0
     })

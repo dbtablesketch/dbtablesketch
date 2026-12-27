@@ -1,6 +1,7 @@
 // The signed-in user of the settings pages (/settings/...), read once by the settings layout and
 // provided to its pages through Svelte context: the layout shows Instance in the navigation only
-// to the admin, and /settings/instance sends anyone else to /settings/account (SV-05.1).
+// to the admin, and /settings/instance sends anyone else to /settings/account (SV-05.1). Whether
+// the server sends mails is read with it, since Notifications shows only then (AC-06).
 import { getContext, setContext } from "svelte";
 
 import type { AuthClient, AuthUser } from "#lib/server-api/auth-client.ts";
@@ -15,6 +16,8 @@ export class SettingsSession {
   status = $state<SettingsSessionStatus>("loading");
   /** The signed-in user once `status` is `ready`. */
   user = $state<AuthUser | null>(null);
+  /** Whether the server sends mails; false until `status` is `ready`. */
+  isEmailOn = $state(false);
   readonly isAdmin = $derived(this.user?.role === adminRole);
 
   readonly #authClient: AuthClient;
@@ -23,11 +26,14 @@ export class SettingsSession {
     this.#authClient = authClient;
   }
 
-  /** Asks the server who is signed in (`GET /api/auth/session`). */
+  /** Asks the server who is signed in (`GET /api/auth/session`) and whether it sends mails. */
   async load(): Promise<void> {
     this.status = "loading";
     try {
-      this.user = await this.#authClient.currentUser();
+      [this.user, this.isEmailOn] = await Promise.all([
+        this.#authClient.currentUser(),
+        this.#authClient.readIsEmailOn(),
+      ]);
       this.status = this.user === null ? "signed-out" : "ready";
     } catch {
       this.user = null;

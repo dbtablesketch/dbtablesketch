@@ -7,6 +7,7 @@
 
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { invitationMailMessages } from "#lib/i18n/invitation-mail-messages.ts";
   import type { InvitedRole } from "#lib/server-api/teams-client.ts";
 
   import type { TeamSettingsState } from "./team-settings-state.svelte.ts";
@@ -64,7 +65,7 @@
   <Dialog.Footer>
     <Button variant="outline" onclick={() => teamState.closeDialog()}>{labels.cancel}</Button>
     <Button type="submit" disabled={teamState.isBusy} aria-busy={teamState.isBusy}
-      >{labels.makeLink}</Button
+      >{teamState.isEmailOn ? invitationMailMessages.sendInvitation : labels.makeLink}</Button
     >
   </Dialog.Footer>
 </form>

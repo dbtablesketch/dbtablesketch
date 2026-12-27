@@ -7,6 +7,7 @@ import {
 } from "#lib/features/users/users-state.svelte.ts";
 import type { InstanceInvitationsPorts } from "#lib/features/users/instance-invitations-state.svelte.ts";
 import type { UserDeletionPorts } from "#lib/features/users/user-deletion-state.svelte.ts";
+import type { PendingEmailStatus } from "#lib/server-api/invitation-email.ts";
 import type { PendingInvitation } from "#lib/server-api/teams-client.ts";
 import type { DeletionOutlook, ListedUser, OwnerlessTeam } from "#lib/server-api/users-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
@@ -25,6 +26,10 @@ export type PreviewUsersView =
   | "refused"
   | "invite"
   | "invitation-link"
+  | "email"
+  | "email-invite"
+  | "email-queued"
+  | "email-not-sent"
   | "delete"
   | "delete-owners"
   | "delete-refused"
@@ -211,19 +216,35 @@ export type PreviewUsersPorts = {
 };
 
 function previewInvitationsPorts(viewName: PreviewUsersView): InstanceInvitationsPorts {
-  const invitationOf = (email: string, inviterName: string, days: number): PendingInvitation => ({
+  const isEmailOn = viewName.startsWith("email");
+  // As when one address got too many mails.
+  const madeStatus = isEmailOn && viewName !== "email-not-sent" ? "queued" : "not_sent";
+  const link = "https://diagrams.example.com/invite#a-sample-link";
+  const invitationOf = (
+    email: string,
+    inviterName: string,
+    days: number,
+    emailStatus: PendingEmailStatus = null,
+  ): PendingInvitation => ({
     id: email.toLowerCase(),
     email,
     role: "member",
     inviterName,
     expiresAt: daysAgo(-days),
+    emailStatus,
   });
   let invitations =
     viewName === "few"
       ? []
       : [
           invitationOf("dora@example.com", "Ada Admin", 6),
-          invitationOf("emil.with.a.long.address@accounts.example.com", "Cleo Example", 2),
+          invitationOf("emil.with.a.long.address@accounts.example.com", "Cleo Example", 2, "sent"),
+          ...(isEmailOn
+            ? [
+                invitationOf("gina@example.com", "Ada Admin", 7, "queued"),
+                invitationOf("hal@example.com", "Ada Admin", 7, "not_sent"),
+              ]
+            : []),
         ];
   return {
     listInvitations: async () => {
@@ -242,12 +263,23 @@ function previewInvitationsPorts(viewName: PreviewUsersView): InstanceInvitation
           fields: { email: { code: "invalid", message: "Enter an email address." } },
         });
       }
-      const made = invitationOf(email, "Ada Admin", 7);
+      const made = invitationOf(email, "Ada Admin", 7, madeStatus);
       invitations = [...invitations.filter(({ id }) => id !== made.id), made].sort((one, other) =>
         one.id.localeCompare(other.id),
       );
       const { role, expiresAt } = made;
-      return { email, role, expiresAt, link: "https://diagrams.example.com/invite#a-sample-link" };
+      return { email, role, expiresAt, link, emailStatus: madeStatus };
+    },
+    readIsEmailOn: async () => isEmailOn,
+    sendInvitationAgain: async (invitationId) => {
+      const invitation = invitations.find(({ id }) => id === invitationId);
+      if (invitation === undefined) {
+        throw refusal("invitation_not_found", "This invitation does not work.", 404);
+      }
+      const made = invitationOf(invitation.email, "Ada Admin", 7, madeStatus);
+      invitations = invitations.map((entry) => (entry === invitation ? made : entry));
+      const { email, role, expiresAt } = made;
+      return { email, role, expiresAt, link, emailStatus: madeStatus };
     },
     revokeInvitation: async (invitationId) => {
       invitations = invitations.filter(({ id }) => id !== invitationId);

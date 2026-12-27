@@ -1,7 +1,7 @@
 //! The rules of invitations to a team (TM-01.2 to TM-01.6), to a diagram (TM-06.1, TM-06.2) and to
 //! the instance (SV-10.2): owners and admins of the team, whoever has admin on the diagram, or the
 //! instance admin make, list and revoke them, and whoever has the link reads it, makes an account with
-//! it and accepts it.
+//! it and accepts it. With email on, the link is also sent to the invited address (TM-09).
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -10,10 +10,14 @@ use axum::extract::FromRef;
 use time::OffsetDateTime;
 
 use super::invitation::{
-    INVITATION_LIFETIME, INVITED_INSTANCE_ROLE, INVITING_LEVEL, INVITING_ROLE, Invitation,
-    InvitedRight, invited_level, invited_role, pending_invitations,
+    INVITATION_LIFETIME, INVITING_LEVEL, INVITING_ROLE, Invitation, InvitationEmailStatus,
+    invited_level, invited_role, pending_invitations,
 };
-use super::repository::{AcceptedInvitation, InvitationRepository, NewInvitation};
+use super::invitation_mail::{InvitationMail, InvitationMailOutcome};
+use super::mail_limits::InvitationMailLimits;
+use super::repository::{
+    AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
+};
 use super::token::InvitationToken;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
@@ -22,46 +26,21 @@ use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::auth::sign_up_service::{SignUpInput, SignUpService, SignUpWay};
+use crate::features::email::mail_queue::{MailOutcome, MailOutcomeReceiver, MailQueueService};
+use crate::features::email::service::EmailSettingsService;
 use crate::features::instance::service::{InstanceSettingsService, require_admin};
+use crate::features::notifications::invitation_accepted::InvitationAccepted;
+use crate::features::notifications::service::NotificationService;
 use crate::features::teams::repository::TeamRepository;
 use crate::features::teams::role::RoleCheck;
 use crate::state::AppState;
 
-/// An invitation just made, with the token only its link ever holds.
+/// An invitation as it was just stored, with the token only its link ever holds.
 pub struct MadeInvitation {
-    /// The invitation's id.
-    pub id: String,
-    /// The invited email address, trimmed.
-    pub email: String,
-    /// The role or the level it gives.
-    pub right: InvitedRight,
-    /// When it stops working.
-    pub expires_at: OffsetDateTime,
+    /// The invitation.
+    pub invitation: Invitation,
     /// The link's secret.
     pub token: InvitationToken,
-}
-
-impl MadeInvitation {
-    /// An invitation made at `now` with a new token, not stored yet.
-    fn new(email: &str, right: InvitedRight, now: OffsetDateTime) -> Result<Self, AppError> {
-        Ok(Self {
-            id: uuid_v7_at(now),
-            email: email.trim().to_owned(),
-            right,
-            expires_at: now + INVITATION_LIFETIME,
-            token: InvitationToken::generate()?,
-        })
-    }
-
-    /// What is stored of it: the token's hash, never the token.
-    fn to_store(&self) -> NewInvitation {
-        NewInvitation {
-            id: self.id.clone(),
-            token_hash: self.token.hash(),
-            email: self.email.clone(),
-            expires_at: self.expires_at,
-        }
-    }
 }
 
 /// An invitation that works, as whoever has its link sees it.
@@ -91,6 +70,11 @@ pub struct InvitationService {
     clock: Arc<dyn Clock>,
     instance_settings_service: InstanceSettingsService,
     sign_up_service: SignUpService,
+    email_settings: EmailSettingsService,
+    mail_queue: MailQueueService,
+    mail_limits: Arc<InvitationMailLimits>,
+    notification_service: NotificationService,
+    public_url: Option<String>,
 }
 
 impl FromRef<AppState> for InvitationService {
@@ -101,6 +85,11 @@ impl FromRef<AppState> for InvitationService {
             clock: state.clock.clone(),
             instance_settings_service: InstanceSettingsService::from_ref(state),
             sign_up_service: SignUpService::from_ref(state),
+            email_settings: EmailSettingsService::from_ref(state),
+            mail_queue: MailQueueService::from_ref(state),
+            mail_limits: state.invitation_mail_limits.clone(),
+            notification_service: NotificationService::from_ref(state),
+            public_url: state.public_url.clone(),
         }
     }
 }
@@ -114,21 +103,23 @@ impl InvitationService {
         team_id: &str,
         email: &str,
         role_text: &str,
+        send_email: bool,
     ) -> Result<MadeInvitation, AppError> {
         ensure_email(email)?;
         let role = invited_role(role_text)?;
         let now = self.clock.now();
-        let made = MadeInvitation::new(email, InvitedRight::Role(role), now)?;
-        self.invitations
+        let (token, link) = self.new_link(send_email, now).await?;
+        let invitation = self
+            .invitations
             .invite_to_team(
                 RoleCheck::new(&user.id, INVITING_ROLE),
                 team_id,
                 role,
-                made.to_store(),
+                new_invitation(email, link, now),
                 AuditSource::by_user(&user.id, now),
             )
             .await?;
-        Ok(made)
+        Ok(self.with_mail(user, invitation, token, now).await)
     }
 
     /// Invites an email address to the diagram as a guest (TM-06.1). As for a team, the answer never
@@ -139,21 +130,23 @@ impl InvitationService {
         diagram_id: &str,
         email: &str,
         level_text: &str,
+        send_email: bool,
     ) -> Result<MadeInvitation, AppError> {
         ensure_email(email)?;
         let level = invited_level(level_text)?;
         let now = self.clock.now();
-        let made = MadeInvitation::new(email, InvitedRight::Level(level), now)?;
-        self.invitations
+        let (token, link) = self.new_link(send_email, now).await?;
+        let invitation = self
+            .invitations
             .invite_to_diagram(
                 LevelCheck::new(&user.id, INVITING_LEVEL),
                 diagram_id,
                 level,
-                made.to_store(),
+                new_invitation(email, link, now),
                 AuditSource::by_user(&user.id, now),
             )
             .await?;
-        Ok(made)
+        Ok(self.with_mail(user, invitation, token, now).await)
     }
 
     /// The team's invitations that work now, by email. A diagram's are in the list of who has
@@ -209,18 +202,19 @@ impl InvitationService {
         &self,
         admin: &User,
         email: &str,
+        send_email: bool,
         client_address: IpAddr,
     ) -> Result<MadeInvitation, AppError> {
         require_admin(admin)?;
         ensure_email(email)?;
         let now = self.clock.now();
-        let right = InvitedRight::InstanceRole(INVITED_INSTANCE_ROLE);
-        let made = MadeInvitation::new(email, right, now)?;
+        let (token, link) = self.new_link(send_email, now).await?;
         let audit_source = AuditSource::by_user(&admin.id, now).from_address(client_address);
-        self.invitations
-            .invite_to_instance(&admin.id, made.to_store(), audit_source)
+        let invitation = self
+            .invitations
+            .invite_to_instance(&admin.id, new_invitation(email, link, now), audit_source)
             .await?;
-        Ok(made)
+        Ok(self.with_mail(admin, invitation, token, now).await)
     }
 
     /// The invitations to the instance that work now, by email.
@@ -245,6 +239,148 @@ impl InvitationService {
             .await
     }
 
+    /// Sends an invitation to the team again, with a new link, since only the old one's hash is
+    /// stored (TM-09.4). The old link works no more, and the invitation is from whoever sends it now.
+    pub async fn send_again_to_team(
+        &self,
+        user: &User,
+        team_id: &str,
+        invitation_id: &str,
+    ) -> Result<MadeInvitation, AppError> {
+        let now = self.clock.now();
+        let (token, link) = self.new_link(true, now).await?;
+        let invitation = self
+            .invitations
+            .renew_link_of_team(
+                RoleCheck::new(&user.id, INVITING_ROLE),
+                team_id,
+                invitation_id,
+                link,
+                AuditSource::by_user(&user.id, now),
+            )
+            .await?;
+        Ok(self.with_mail(user, invitation, token, now).await)
+    }
+
+    /// The same for an invitation to the diagram.
+    pub async fn send_again_to_diagram(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        invitation_id: &str,
+    ) -> Result<MadeInvitation, AppError> {
+        let now = self.clock.now();
+        let (token, link) = self.new_link(true, now).await?;
+        let invitation = self
+            .invitations
+            .renew_link_of_diagram(
+                LevelCheck::new(&user.id, INVITING_LEVEL),
+                diagram_id,
+                invitation_id,
+                link,
+                AuditSource::by_user(&user.id, now),
+            )
+            .await?;
+        Ok(self.with_mail(user, invitation, token, now).await)
+    }
+
+    /// The same for an invitation to the instance.
+    pub async fn send_again_to_instance(
+        &self,
+        admin: &User,
+        invitation_id: &str,
+        client_address: IpAddr,
+    ) -> Result<MadeInvitation, AppError> {
+        require_admin(admin)?;
+        let now = self.clock.now();
+        let (token, link) = self.new_link(true, now).await?;
+        let audit_source = AuditSource::by_user(&admin.id, now).from_address(client_address);
+        let invitation = self
+            .invitations
+            .renew_link_of_instance(&admin.id, invitation_id, link, audit_source)
+            .await?;
+        Ok(self.with_mail(admin, invitation, token, now).await)
+    }
+
+    /// Stores that the mails that waited when the server stopped were not sent: they waited in memory
+    /// only (decision D25). For the start of the server, before it takes requests.
+    pub async fn give_up_waiting_emails(&self) -> Result<(), AppError> {
+        self.invitations.give_up_waiting_emails().await
+    }
+
+    /// A new link and its token. Its mail counts as waiting when one is wanted and email works.
+    async fn new_link(
+        &self,
+        send_email: bool,
+        now: OffsetDateTime,
+    ) -> Result<(InvitationToken, NewInvitationLink), AppError> {
+        let is_mail_made = send_email && self.email_settings.working_settings().await?.is_some();
+        let token = InvitationToken::generate()?;
+        let link = NewInvitationLink {
+            token_hash: token.hash(),
+            expires_at: now + INVITATION_LIFETIME,
+            email_status: if is_mail_made {
+                InvitationEmailStatus::Queued
+            } else {
+                InvitationEmailStatus::NotSent
+            },
+        };
+        Ok((token, link))
+    }
+
+    /// The stored invitation for the answer, after its mail went into the queue when it has one. No
+    /// failure from here on undoes the invitation.
+    async fn with_mail(
+        &self,
+        inviter: &User,
+        mut invitation: Invitation,
+        token: InvitationToken,
+        now: OffsetDateTime,
+    ) -> MadeInvitation {
+        if invitation.email_status == Some(InvitationEmailStatus::Queued)
+            && !self
+                .enqueue_mail(&inviter.id, &invitation, &token, now)
+                .await
+        {
+            invitation.email_status = Some(InvitationEmailStatus::NotSent);
+        }
+        MadeInvitation { invitation, token }
+    }
+
+    /// Puts the invitation's mail into the queue. False when a limit (TM-09.5) or a full queue keeps
+    /// it from being sent, which is stored then.
+    async fn enqueue_mail(
+        &self,
+        inviter_user_id: &str,
+        invitation: &Invitation,
+        token: &InvitationToken,
+        now: OffsetDateTime,
+    ) -> bool {
+        let mail_outcome = InvitationMailOutcome {
+            invitations: self.invitations.clone(),
+            token_hash: token.hash(),
+        };
+        // Email never works without a public URL.
+        let sending_url = self.public_url.as_deref().filter(|_| {
+            self.mail_limits
+                .count(inviter_user_id, &invitation.email, now)
+        });
+        let Some(public_url) = sending_url else {
+            mail_outcome.receive(MailOutcome::NotSent).await;
+            return false;
+        };
+        let mail = InvitationMail::new(
+            invitation,
+            token,
+            public_url,
+            self.invitations.clone(),
+            self.clock.clone(),
+        );
+        self.mail_queue
+            .enqueue_and_tell(Box::new(mail), Arc::new(mail_outcome))
+            .await
+    }
+
     /// What the link's page shows, signed in or not.
     pub async fn read(&self, token: &InvitationToken) -> Result<OpenedInvitation, AppError> {
         let invitation = self.find_open(token).await?;
@@ -256,15 +392,25 @@ impl InvitationService {
         })
     }
 
-    /// Lets the user into the invitation's team or onto its diagram, which uses the invitation up.
+    /// Lets the user into the invitation's team or onto its diagram, which uses the invitation up, and
+    /// tells whoever made it (AC-06.3).
     pub async fn accept(
         &self,
         user: &User,
         token: &InvitationToken,
     ) -> Result<AcceptedInvitation, AppError> {
-        self.invitations
+        let used = self
+            .invitations
             .accept(&token.hash(), &user.id, self.clock.now())
-            .await
+            .await?;
+        self.notification_service
+            .notify(InvitationAccepted {
+                inviter_user_id: used.inviter_user_id,
+                invited_user_id: user.id.clone(),
+                place: (&used.accepted).into(),
+            })
+            .await;
+        Ok(used.accepted)
     }
 
     /// Stores a new member with the invited email. An invitation to a team or a diagram stays, since
@@ -321,6 +467,15 @@ impl InvitationService {
             .await?
             .filter(|invitation| invitation.is_open(now))
             .ok_or(AppError::InvitationNotFound)
+    }
+}
+
+/// A new invitation to store for this email address.
+fn new_invitation(email: &str, link: NewInvitationLink, now: OffsetDateTime) -> NewInvitation {
+    NewInvitation {
+        id: uuid_v7_at(now),
+        email: email.trim().to_owned(),
+        link,
     }
 }
 

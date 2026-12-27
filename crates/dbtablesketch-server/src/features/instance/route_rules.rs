@@ -136,6 +136,12 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
         &[AuditKind::AccountInvitationCreated],
     ),
     rule(
+        Method::POST,
+        "/invitations/{invitation_id}/send-again",
+        InstanceRightsRow::Administer,
+        &[AuditKind::AccountInvitationCreated],
+    ),
+    rule(
         Method::DELETE,
         "/invitations/{invitation_id}",
         InstanceRightsRow::Administer,

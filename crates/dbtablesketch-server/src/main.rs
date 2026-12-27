@@ -24,6 +24,7 @@ use dbtablesketch_server::features::accounts::reset_password::PasswordResetServi
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
+use dbtablesketch_server::features::invitations::service::InvitationService;
 use dbtablesketch_server::features::live::service::LiveService;
 use dbtablesketch_server::features::live::upkeep::start_live_upkeep;
 use dbtablesketch_server::features::update_check::build::{INSTALL_METHOD_VARIABLE, InstallMethod};
@@ -162,6 +163,13 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     }
     if state.assets.file(INDEX_FILE).is_none() {
         tracing::warn!("this server was built without the app: page paths answer 503");
+    }
+    // The mails that waited when the last server stopped are gone (TM-09.4).
+    if let Err(error) = InvitationService::from_ref(&state)
+        .give_up_waiting_emails()
+        .await
+    {
+        tracing::warn!(%error, "invitations whose mail was lost may still show it as waiting");
     }
     let daily_checks = start_daily_checks(&state);
     let live_upkeep = start_live_upkeep(&state);

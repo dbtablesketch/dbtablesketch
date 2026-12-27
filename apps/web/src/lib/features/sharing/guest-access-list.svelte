@@ -1,12 +1,17 @@
 <script lang="ts">
   // The guests in Manage access (TM-06.1, TM-06.5): the people outside the team who have access, the
-  // invitations nobody has accepted yet with Revoke, and Invite a guest.
+  // invitations nobody has accepted yet with Revoke and, with email on, Send again (TM-09.4), and Invite a guest.
   import { tick } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
   import { describeReleaseDate } from "#lib/features/settings/update-check-text.ts";
+  import InvitationActions, {
+    invitationActionsId,
+  } from "#lib/features/teams/invitation-actions.svelte";
+  import InvitationMailStatus from "#lib/features/teams/invitation-mail-status.svelte";
+  import SendAgainDialog from "#lib/features/teams/send-again-dialog.svelte";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { GuestInvitation } from "#lib/server-api/access-client.ts";
   import type { AccessLevel } from "#lib/storage/server-storage.ts";
@@ -32,6 +37,9 @@
   let isInviteOpen = $state(false);
   /** What the last Revoke did, for a screen reader. */
   let notice = $state("");
+  /** Stays while its dialog fades out. */
+  let sentAgainInvitation = $state.raw<GuestInvitation | null>(null);
+  let isSendAgainOpen = $state(false);
 
   async function revoke(invitation: GuestInvitation) {
     notice = "";
@@ -85,7 +93,10 @@
           data-guest-invitation={invitation.email}
         >
           <div class="min-w-0 flex-1 basis-40">
-            <p class="font-medium wrap-anywhere">{invitation.email}</p>
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="min-w-0 font-medium wrap-anywhere">{invitation.email}</span>
+              <InvitationMailStatus status={invitation.emailStatus} isEmailOn={people.isEmailOn} />
+            </p>
             <p class="text-xs wrap-anywhere text-foreground/80">
               {labels.invitationDetails(
                 peopleMessages.manageAccess.levels[invitation.level],
@@ -94,12 +105,15 @@
               )}
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={labels.revokeInvitation(invitation.email)}
-            onclick={() => void revoke(invitation)}>{labels.revoke}</Button
-          >
+          <InvitationActions
+            {invitation}
+            isEmailOn={people.isEmailOn}
+            onSendAgain={() => {
+              sentAgainInvitation = invitation;
+              isSendAgainOpen = true;
+            }}
+            onRevoke={() => void revoke(invitation)}
+          />
         </li>
       {/each}
     </ul>
@@ -107,3 +121,17 @@
 </section>
 
 <InviteGuestDialog {people} bind:isOpen={isInviteOpen} returnFocus={() => inviteButton?.focus()} />
+{#if sentAgainInvitation !== null}
+  {@const invitation = sentAgainInvitation}
+  <SendAgainDialog
+    email={invitation.email}
+    bind:isOpen={isSendAgainOpen}
+    isEmailOn={people.isEmailOn}
+    sendAgain={() => people.sendAgain(invitation)}
+    onClosed={() => {
+      // The invitation may be gone meanwhile.
+      (document.getElementById(invitationActionsId(invitation.id)) ?? heading)?.focus();
+      void people.readMailStatusAgain();
+    }}
+  />
+{/if}

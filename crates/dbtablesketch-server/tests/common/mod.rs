@@ -12,7 +12,10 @@ pub mod embed_requests;
 pub mod fake_smtp_server;
 pub mod instance_requests;
 pub mod invitation_steps;
+pub mod keeping_sender;
 pub mod live_client;
+pub mod mailing_server;
+pub mod notification_steps;
 mod running_server;
 pub mod sharing_server;
 pub mod signed_in_routes;
@@ -64,6 +67,10 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
+use dbtablesketch_server::features::email_confirmation::mail_limit::ConfirmationMailLimit;
+use dbtablesketch_server::features::email_confirmation::repository::{
+    EmailConfirmationRepository, NewEmailConfirmation,
+};
 use dbtablesketch_server::features::embeds::repository::{
     EmbedTokenRepository, EmbeddedDiagramOutcome, NewEmbedToken,
 };
@@ -73,13 +80,17 @@ use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::{
     InstanceSettingsRepository, SettingChangesReader,
 };
-use dbtablesketch_server::features::invitations::invitation::Invitation;
+use dbtablesketch_server::features::invitations::invitation::{Invitation, InvitationEmailStatus};
+use dbtablesketch_server::features::invitations::mail_limits::InvitationMailLimits;
 use dbtablesketch_server::features::invitations::repository::{
-    AcceptedInvitation, InvitationRepository, NewInvitation,
+    InvitationRepository, NewInvitation, NewInvitationLink, UsedInvitation,
 };
 use dbtablesketch_server::features::live::open_diagrams::OpenDiagrams;
 use dbtablesketch_server::features::live::repository::{
     AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch,
+};
+use dbtablesketch_server::features::notifications::repository::{
+    NotificationRecipient, NotificationRepository,
 };
 use dbtablesketch_server::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
@@ -739,7 +750,7 @@ impl GrantRepository for NoGrantRepository {
         _grantee: Grantee<'_>,
         _level: AccessLevel,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Option<AccessLevel>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -890,7 +901,7 @@ impl InvitationRepository for NoInvitationRepository {
         _role: TeamRole,
         _new_invitation: NewInvitation,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Invitation, AppError> {
         Err(team_not_found())
     }
 
@@ -901,7 +912,7 @@ impl InvitationRepository for NoInvitationRepository {
         _level: AccessLevel,
         _new_invitation: NewInvitation,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Invitation, AppError> {
         Err(diagram_not_found())
     }
 
@@ -934,8 +945,8 @@ impl InvitationRepository for NoInvitationRepository {
         _admin_user_id: &str,
         _new_invitation: NewInvitation,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
-        Ok(())
+    ) -> Result<Invitation, AppError> {
+        Err(AppError::InvitationNotFound)
     }
 
     async fn list_instance_invitations(&self) -> Result<Vec<Invitation>, AppError> {
@@ -951,6 +962,50 @@ impl InvitationRepository for NoInvitationRepository {
         Ok(())
     }
 
+    async fn renew_link_of_team(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _invitation_id: &str,
+        _new_link: NewInvitationLink,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn renew_link_of_diagram(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _invitation_id: &str,
+        _new_link: NewInvitationLink,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn renew_link_of_instance(
+        &self,
+        _admin_user_id: &str,
+        _invitation_id: &str,
+        _new_link: NewInvitationLink,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        Err(AppError::InvitationNotFound)
+    }
+
+    async fn store_email_status(
+        &self,
+        _token_hash: &str,
+        _email_status: InvitationEmailStatus,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn give_up_waiting_emails(&self) -> Result<(), AppError> {
+        Ok(())
+    }
+
     async fn find_invitation(&self, _token_hash: &str) -> Result<Option<Invitation>, AppError> {
         Ok(None)
     }
@@ -960,7 +1015,7 @@ impl InvitationRepository for NoInvitationRepository {
         _token_hash: &str,
         _user_id: &str,
         _now: OffsetDateTime,
-    ) -> Result<AcceptedInvitation, AppError> {
+    ) -> Result<UsedInvitation, AppError> {
         Err(AppError::InvitationNotFound)
     }
 }
@@ -996,8 +1051,70 @@ impl PasswordResetRepository for NoPasswordResetRepository {
         _password_hash: &str,
         _now: OffsetDateTime,
         _client_address: IpAddr,
+    ) -> Result<Option<String>, AppError> {
+        Ok(None)
+    }
+}
+
+/// A store of confirmations that keeps nothing, for the router tests over fakes: no address is
+/// confirmed and no link works.
+pub struct NoEmailConfirmationRepository;
+
+#[async_trait]
+impl EmailConfirmationRepository for NoEmailConfirmationRepository {
+    async fn is_email_confirmed(&self, _user_id: &str) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn store_confirmation(
+        &self,
+        _new_confirmation: NewEmailConfirmation,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn use_confirmation(
+        &self,
+        _user_id: &str,
+        _token_hash: &str,
+        _now: OffsetDateTime,
     ) -> Result<bool, AppError> {
         Ok(false)
+    }
+}
+
+/// A store of choices about notifications that keeps nothing, for the router tests over fakes: nobody
+/// can be told anything.
+pub struct NoNotificationRepository;
+
+#[async_trait]
+impl NotificationRepository for NoNotificationRepository {
+    async fn read_choices(&self, _user_id: &str) -> Result<Vec<(String, bool)>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn store_choices(
+        &self,
+        _user_id: &str,
+        _choices: &[(&'static str, bool)],
+    ) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn find_recipient(
+        &self,
+        _user_id: &str,
+        _kind_name: &str,
+    ) -> Result<Option<NotificationRecipient>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_user_name(&self, _user_id: &str) -> Result<Option<String>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_diagram_name(&self, _diagram_id: &str) -> Result<Option<String>, AppError> {
+        Ok(None)
     }
 }
 
@@ -1346,8 +1463,12 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         teams: Arc::new(NoTeamRepository),
         user_groups: Arc::new(NoUserGroupRepository),
         invitations: Arc::new(NoInvitationRepository),
+        invitation_mail_limits: Arc::new(InvitationMailLimits::default()),
         password_resets: Arc::new(NoPasswordResetRepository),
         password_reset_requests: Arc::new(PasswordResetRequests::default()),
+        email_confirmations: Arc::new(NoEmailConfirmationRepository),
+        confirmation_mail_limit: Arc::new(ConfirmationMailLimit::default()),
+        notifications: Arc::new(NoNotificationRepository),
         diagrams: Arc::new(NoDiagramRepository),
         folders: Arc::new(NoFolderRepository),
         batches: Arc::new(NoBatchRepository),

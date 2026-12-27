@@ -5,7 +5,11 @@
 //!
 //! Every kind is in this file and in [`example_of_every_kind`], which the tests go through.
 
+use time::{OffsetDateTime, UtcOffset};
+
 use super::mail_sender::Mail;
+use crate::features::access::level::AccessLevel;
+use crate::features::teams::role::TeamRole;
 
 /// A kind of mail, with what one mail of it needs.
 pub trait MailKind: Send + Sync {
@@ -17,6 +21,22 @@ pub trait MailKind: Send + Sync {
 
     /// What the mail says, from top to bottom.
     fn paragraphs(&self) -> Vec<Paragraph>;
+
+    /// The links that turn this kind off, for a kind its reader can turn off: they end the mail and
+    /// stand in its headers.
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        None
+    }
+}
+
+/// How the reader of a mail turns its kind off (AC-06.6).
+#[derive(Clone)]
+pub struct UnsubscribeLinks {
+    /// The page that asks first.
+    pub page_link: String,
+    /// The address a mail service sends its one-click request to, which has to be HTTPS (RFC 8058);
+    /// `None` on a server without it.
+    pub one_click_address: Option<String>,
 }
 
 /// A part of a mail's text.
@@ -35,7 +55,14 @@ pub enum Paragraph {
 impl Mail {
     /// The mail of this kind to one person.
     pub fn new(recipient_address: String, kind: &dyn MailKind) -> Self {
-        let paragraphs = kind.paragraphs();
+        let mut paragraphs = kind.paragraphs();
+        let unsubscribe_links = kind.unsubscribe_links();
+        if let Some(links) = unsubscribe_links {
+            paragraphs.push(Paragraph::Link {
+                introduction: "To stop getting emails like this one, open this link:".to_owned(),
+                address: links.page_link.clone(),
+            });
+        }
         let texts: Vec<_> = paragraphs.iter().map(Paragraph::to_text).collect();
         let htmls: Vec<_> = paragraphs.iter().map(Paragraph::to_html).collect();
         Self {
@@ -44,6 +71,9 @@ impl Mail {
             subject: one_line(&kind.subject()),
             text: texts.join("\n"),
             html: htmls.concat(),
+            one_click_unsubscribe_address: unsubscribe_links
+                .and_then(|links| links.one_click_address.clone())
+                .filter(|address| is_header_address(address)),
         }
     }
 }
@@ -72,6 +102,13 @@ impl Paragraph {
             }
         }
     }
+}
+
+/// Whether the address can stand between the angle brackets of a header as it is.
+fn is_header_address(address: &str) -> bool {
+    address
+        .bytes()
+        .all(|byte| byte.is_ascii_graphic() && !b"<>,".contains(&byte))
 }
 
 /// The text on one line: each run of white space and control characters becomes one space.
@@ -146,13 +183,436 @@ impl MailKind for PasswordResetMail {
     }
 }
 
+/// The link to confirm an account's address (AC-06.1). Like the reset it names nobody: the address can
+/// be a stranger's.
+pub struct EmailConfirmationMail {
+    /// The link with its token.
+    pub confirmation_link: String,
+}
+
+impl MailKind for EmailConfirmationMail {
+    fn name(&self) -> &'static str {
+        "email_confirmation"
+    }
+
+    fn subject(&self) -> String {
+        "Confirm your email address for DBTableSketch".to_owned()
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        vec![
+            Paragraph::Text("A DBTableSketch account uses this email address.".to_owned()),
+            Paragraph::Link {
+                introduction: "To confirm that it is yours, sign in and open this link:".to_owned(),
+                address: self.confirmation_link.clone(),
+            },
+            Paragraph::Text("The link works once and for 24 hours.".to_owned()),
+            Paragraph::Text(
+                "If this is not your account, ignore this email. The address stays unconfirmed."
+                    .to_owned(),
+            ),
+        ]
+    }
+}
+
+/// A change of an account's security that its person always hears of (AC-06.7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountChange {
+    /// The person changed the password in the settings.
+    PasswordChanged,
+    /// A new password was set with the link of a mail.
+    PasswordReset,
+    /// The account got another address. The notice goes to the earlier one.
+    EmailChanged,
+}
+
+/// The notice of such a change. It holds no token, and does not name the new address: whoever reads
+/// the earlier one may not be its owner.
+pub struct SecurityNoticeMail {
+    /// What happened.
+    pub change: AccountChange,
+    /// The server's public URL, which names it.
+    pub instance_address: String,
+}
+
+impl MailKind for SecurityNoticeMail {
+    fn name(&self) -> &'static str {
+        "security_notice"
+    }
+
+    fn subject(&self) -> String {
+        match self.change {
+            AccountChange::PasswordChanged => "Your DBTableSketch password was changed",
+            AccountChange::PasswordReset => "Your DBTableSketch password was reset",
+            AccountChange::EmailChanged => "Your DBTableSketch email address was changed",
+        }
+        .to_owned()
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let what_happened = match self.change {
+            AccountChange::PasswordChanged => {
+                "The password of your DBTableSketch account was changed in its settings."
+            }
+            AccountChange::PasswordReset => {
+                "The password of your DBTableSketch account was reset with a link sent to this \
+                 email address. The account was signed out everywhere."
+            }
+            AccountChange::EmailChanged => {
+                "Your DBTableSketch account now uses another email address. This one no longer \
+                 signs in to it."
+            }
+        };
+        vec![
+            Paragraph::Text(what_happened.to_owned()),
+            Paragraph::Link {
+                introduction: "The account is on this server:".to_owned(),
+                address: self.instance_address.clone(),
+            },
+            Paragraph::Text(
+                "If this was you, there is nothing to do. If not, tell the admin of the server."
+                    .to_owned(),
+            ),
+        ]
+    }
+}
+
+/// An invitation to a team (TM-09.3).
+pub struct TeamInvitationMail {
+    /// The name of the person who invited.
+    pub inviter_name: String,
+    /// The team's name.
+    pub team_name: String,
+    /// The role the invitation gives.
+    pub role: TeamRole,
+    /// When the link stops working.
+    pub expires_at: OffsetDateTime,
+    /// The link with its token.
+    pub link: String,
+}
+
+impl MailKind for TeamInvitationMail {
+    fn name(&self) -> &'static str {
+        "team_invitation"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} invited you to {}", self.inviter_name, self.team_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let role = readable_role(self.role);
+        let invitation = format!(
+            "{} invited you to the team {} on DBTableSketch, as {role}.",
+            self.inviter_name, self.team_name
+        );
+        invitation_paragraphs(invitation, &self.link, self.expires_at)
+    }
+}
+
+/// An invitation to a diagram (TM-09.3). A guest never reads the name of the diagram's team
+/// (TM-06.3), so it has no place here.
+pub struct DiagramInvitationMail {
+    /// The name of the person who invited.
+    pub inviter_name: String,
+    /// The diagram's name.
+    pub diagram_name: String,
+    /// The level the invitation gives.
+    pub level: AccessLevel,
+    /// When the link stops working.
+    pub expires_at: OffsetDateTime,
+    /// The link with its token.
+    pub link: String,
+}
+
+impl MailKind for DiagramInvitationMail {
+    fn name(&self) -> &'static str {
+        "diagram_invitation"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} invited you to {}", self.inviter_name, self.diagram_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let right = match self.level {
+            AccessLevel::View => "view",
+            AccessLevel::Comment => "view and comment on",
+            AccessLevel::Edit => "edit",
+            AccessLevel::Admin => "edit and manage access to",
+        };
+        let invitation = format!(
+            "{} invited you to {right} the diagram {} on DBTableSketch.",
+            self.inviter_name, self.diagram_name
+        );
+        invitation_paragraphs(invitation, &self.link, self.expires_at)
+    }
+}
+
+/// An invitation to make an account on the instance (SV-10.2, TM-09.3).
+pub struct InstanceInvitationMail {
+    /// The name of the person who invited.
+    pub inviter_name: String,
+    /// When the link stops working.
+    pub expires_at: OffsetDateTime,
+    /// The link with its token.
+    pub link: String,
+}
+
+impl MailKind for InstanceInvitationMail {
+    fn name(&self) -> &'static str {
+        "instance_invitation"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} invited you to DBTableSketch", self.inviter_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let invitation = format!(
+            "{} invited you to DBTableSketch, as a member of the server.",
+            self.inviter_name
+        );
+        invitation_paragraphs(invitation, &self.link, self.expires_at)
+    }
+}
+
+/// What the mail of every invitation says. It is the same whether or not the address has an account.
+fn invitation_paragraphs(
+    invitation: String,
+    link: &str,
+    expires_at: OffsetDateTime,
+) -> Vec<Paragraph> {
+    vec![
+        Paragraph::Text(invitation),
+        Paragraph::Link {
+            introduction: "To accept the invitation, open this link:".to_owned(),
+            address: link.to_owned(),
+        },
+        Paragraph::Text(format!(
+            "The link works once, for this email address, until {}.",
+            readable_time(expires_at)
+        )),
+        Paragraph::Text("If you did not expect this invitation, ignore this email.".to_owned()),
+    ]
+}
+
+/// A person got access to a diagram (AC-06.3). A guest can read it, so it does not name the diagram's
+/// team (TM-06.3).
+pub struct DiagramSharedMail {
+    /// The name of the person who gave it.
+    pub actor_name: String,
+    /// The diagram's name.
+    pub diagram_name: String,
+    /// The level the reader has.
+    pub level: AccessLevel,
+    /// Where the diagram opens.
+    pub diagram_link: String,
+    /// How the reader turns this kind off.
+    pub unsubscribe_links: UnsubscribeLinks,
+}
+
+impl MailKind for DiagramSharedMail {
+    fn name(&self) -> &'static str {
+        "diagram_shared"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} shared {} with you", self.actor_name, self.diagram_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        vec![
+            Paragraph::Text(format!(
+                "{} gave you access to the diagram {} on DBTableSketch. You can {}.",
+                self.actor_name,
+                self.diagram_name,
+                readable_level(self.level)
+            )),
+            Paragraph::Link {
+                introduction: "To open the diagram:".to_owned(),
+                address: self.diagram_link.clone(),
+            },
+        ]
+    }
+
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        Some(&self.unsubscribe_links)
+    }
+}
+
+/// What somebody joined with an invitation, and what they are there.
+pub enum JoinedPlace {
+    /// A team.
+    Team {
+        /// The team's name.
+        team_name: String,
+        /// Their role.
+        role: TeamRole,
+    },
+    /// A diagram.
+    Diagram {
+        /// The diagram's name.
+        diagram_name: String,
+        /// Their level.
+        level: AccessLevel,
+    },
+}
+
+/// Somebody accepted the reader's invitation (AC-06.3).
+pub struct InvitationAcceptedMail {
+    /// The name of the person who accepted.
+    pub actor_name: String,
+    /// What the invitation was to.
+    pub joined_place: JoinedPlace,
+    /// Where the team or the diagram opens.
+    pub place_link: String,
+    /// How the reader turns this kind off.
+    pub unsubscribe_links: UnsubscribeLinks,
+}
+
+impl MailKind for InvitationAcceptedMail {
+    fn name(&self) -> &'static str {
+        "invitation_accepted"
+    }
+
+    fn subject(&self) -> String {
+        let place_name = match &self.joined_place {
+            JoinedPlace::Team { team_name, .. } => team_name,
+            JoinedPlace::Diagram { diagram_name, .. } => diagram_name,
+        };
+        format!(
+            "{} accepted your invitation to {place_name}",
+            self.actor_name
+        )
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let (what_happened, introduction) = match &self.joined_place {
+            JoinedPlace::Team { team_name, role } => (
+                format!(
+                    "{} accepted your invitation to the team {team_name} on DBTableSketch and is \
+                     {} there now.",
+                    self.actor_name,
+                    readable_role(*role)
+                ),
+                "To open the team:",
+            ),
+            JoinedPlace::Diagram {
+                diagram_name,
+                level,
+            } => (
+                format!(
+                    "{} accepted your invitation to the diagram {diagram_name} on DBTableSketch \
+                     and can {} now.",
+                    self.actor_name,
+                    readable_level(*level)
+                ),
+                "To open the diagram:",
+            ),
+        };
+        vec![
+            Paragraph::Text(what_happened),
+            Paragraph::Link {
+                introduction: introduction.to_owned(),
+                address: self.place_link.clone(),
+            },
+        ]
+    }
+
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        Some(&self.unsubscribe_links)
+    }
+}
+
+/// A role in a team as a mail says it.
+fn readable_role(role: TeamRole) -> &'static str {
+    match role {
+        TeamRole::Member => "a member",
+        TeamRole::Admin => "an admin",
+        TeamRole::Owner => "an owner",
+    }
+}
+
+/// What somebody with this level can do with a diagram that was just named.
+fn readable_level(level: AccessLevel) -> &'static str {
+    match level {
+        AccessLevel::View => "view it",
+        AccessLevel::Comment => "view and comment on it",
+        AccessLevel::Edit => "edit it",
+        AccessLevel::Admin => "edit it and manage access to it",
+    }
+}
+
+/// A time as a mail says it, such as `20 December 2026, 09:30 UTC`: a mail does not know where its
+/// reader is.
+fn readable_time(time: OffsetDateTime) -> String {
+    let time = time.to_offset(UtcOffset::UTC);
+    format!(
+        "{} {} {}, {:02}:{:02} UTC",
+        time.day(),
+        time.month(),
+        time.year(),
+        time.hour(),
+        time.minute()
+    )
+}
+
 /// One mail of every kind, for the tests: `chosen_text` stands wherever a person chose the text, and
 /// at the end of each address. A new kind gets its line here.
 pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
+    let unsubscribe_links = UnsubscribeLinks {
+        page_link: format!("https://diagrams.example.com/unsubscribe#{chosen_text}"),
+        one_click_address: Some(format!(
+            "https://diagrams.example.com/api/unsubscribe/{chosen_text}"
+        )),
+    };
     vec![
         Box::new(TestMail),
         Box::new(PasswordResetMail {
             reset_link: format!("https://diagrams.example.com/reset-password#{chosen_text}"),
+        }),
+        Box::new(EmailConfirmationMail {
+            confirmation_link: format!("https://diagrams.example.com/confirm-email#{chosen_text}"),
+        }),
+        Box::new(SecurityNoticeMail {
+            change: AccountChange::PasswordChanged,
+            instance_address: format!("https://diagrams.example.com/{chosen_text}"),
+        }),
+        Box::new(TeamInvitationMail {
+            inviter_name: chosen_text.to_owned(),
+            team_name: chosen_text.to_owned(),
+            role: TeamRole::Member,
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+            link: format!("https://diagrams.example.com/invite#{chosen_text}"),
+        }),
+        Box::new(DiagramInvitationMail {
+            inviter_name: chosen_text.to_owned(),
+            diagram_name: chosen_text.to_owned(),
+            level: AccessLevel::Comment,
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+            link: format!("https://diagrams.example.com/invite#{chosen_text}"),
+        }),
+        Box::new(InstanceInvitationMail {
+            inviter_name: chosen_text.to_owned(),
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+            link: format!("https://diagrams.example.com/invite#{chosen_text}"),
+        }),
+        Box::new(DiagramSharedMail {
+            actor_name: chosen_text.to_owned(),
+            diagram_name: chosen_text.to_owned(),
+            level: AccessLevel::Edit,
+            diagram_link: format!("https://diagrams.example.com/d/{chosen_text}"),
+            unsubscribe_links: unsubscribe_links.clone(),
+        }),
+        Box::new(InvitationAcceptedMail {
+            actor_name: chosen_text.to_owned(),
+            joined_place: JoinedPlace::Team {
+                team_name: chosen_text.to_owned(),
+                role: TeamRole::Member,
+            },
+            place_link: format!("https://diagrams.example.com/settings/teams/{chosen_text}"),
+            unsubscribe_links,
         }),
     ]
 }
@@ -175,6 +635,17 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), kind_count, "two kinds share a name");
+    }
+
+    // AC: TM-09.3
+    #[test]
+    fn tm_09_3_a_time_is_said_in_utc() {
+        let time = OffsetDateTime::UNIX_EPOCH + time::Duration::minutes(65);
+        let offset = UtcOffset::from_hms(-5, 0, 0).expect("the offset exists");
+        assert_eq!(
+            readable_time(time.to_offset(offset)),
+            "1 January 1970, 01:05 UTC"
+        );
     }
 
     // AC: SV-11.7

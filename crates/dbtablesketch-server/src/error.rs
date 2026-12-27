@@ -381,7 +381,7 @@ pub enum AppError {
     /// Email is turned on without a public URL: 422, code `public_url_required` (SV-11.1).
     #[error("public URL required")]
     PublicUrlRequired,
-    /// A request for a reset link while the server sends no email: 409, code `email_not_configured`
+    /// A request for a mail, such as a reset link, while the server sends no email: 409, code `email_not_configured`
     /// (AC-05.1).
     #[error("email not configured")]
     EmailNotConfigured,
@@ -396,6 +396,25 @@ pub enum AppError {
     /// became of it (AC-05.4).
     #[error("reset link not found")]
     ResetLinkNotFound,
+    /// A request for a confirmation of an address that is confirmed: 409, code
+    /// `email_already_confirmed` (AC-06.1).
+    #[error("email already confirmed")]
+    EmailAlreadyConfirmed,
+    /// Too many confirmation mails for one account: 429, code `too_many_email_confirmations`, with
+    /// `Retry-After` (AC-06.1).
+    #[error("too many email confirmations")]
+    TooManyEmailConfirmations {
+        /// Whole seconds until this account may ask again, at least 1.
+        retry_after_seconds: u64,
+    },
+    /// No confirmation that works for this account has this token: 404, code
+    /// `confirmation_not_found`, the same whatever became of it and whoever it is for (AC-06.1).
+    #[error("confirmation not found")]
+    ConfirmationNotFound,
+    /// The token of a link to turn a kind of notification off that this server did not sign, or whose
+    /// account is gone: 404, code `unsubscribe_link_not_found` (AC-06.6).
+    #[error("unsubscribe link not found")]
+    UnsubscribeLinkNotFound,
     /// A test mail while email is turned off: 409, code `email_off` (SV-11.4).
     #[error("email off")]
     EmailOff,
@@ -478,6 +497,10 @@ impl AppError {
             Self::EmailNotConfigured => "email_not_configured",
             Self::TooManyPasswordResets { .. } => "too_many_password_resets",
             Self::ResetLinkNotFound => "reset_link_not_found",
+            Self::EmailAlreadyConfirmed => "email_already_confirmed",
+            Self::TooManyEmailConfirmations { .. } => "too_many_email_confirmations",
+            Self::ConfirmationNotFound => "confirmation_not_found",
+            Self::UnsubscribeLinkNotFound => "unsubscribe_link_not_found",
             Self::EmailOff => "email_off",
             Self::EmailFailed { .. } => "email_failed",
             Self::Internal(_) => "internal",
@@ -487,9 +510,11 @@ impl AppError {
     /// The HTTP status the API answers with.
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::NotFound { .. } | Self::InvitationNotFound | Self::ResetLinkNotFound => {
-                StatusCode::NOT_FOUND
-            }
+            Self::NotFound { .. }
+            | Self::InvitationNotFound
+            | Self::ResetLinkNotFound
+            | Self::ConfirmationNotFound
+            | Self::UnsubscribeLinkNotFound => StatusCode::NOT_FOUND,
             Self::InvalidJson => StatusCode::BAD_REQUEST,
             Self::InvalidFields(_)
             | Self::WrongPassword
@@ -530,6 +555,7 @@ impl AppError {
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
             | Self::EmailNotConfigured
+            | Self::EmailAlreadyConfirmed
             | Self::EmailOff
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
@@ -539,7 +565,8 @@ impl AppError {
             Self::TooManyConnections
             | Self::TooManySignIns { .. }
             | Self::TooManySnapshots { .. }
-            | Self::TooManyPasswordResets { .. } => StatusCode::TOO_MANY_REQUESTS,
+            | Self::TooManyPasswordResets { .. }
+            | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::SnapshotExpired => StatusCode::GONE,
             Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -651,11 +678,18 @@ impl AppError {
             Self::PublicUrlRequired => {
                 "Set DBTABLESKETCH_PUBLIC_URL first: the links in mails start with it."
             }
-            Self::EmailNotConfigured => {
-                "This instance does not send email. Ask its admin to reset your password."
-            }
+            Self::EmailNotConfigured => "This instance does not send email.",
             Self::TooManyPasswordResets { .. } => "Too many password resets. Try again later.",
-            Self::ResetLinkNotFound => "This link does not work any more. Ask for a new one.",
+            Self::ResetLinkNotFound | Self::ConfirmationNotFound => {
+                "This link does not work any more. Ask for a new one."
+            }
+            Self::UnsubscribeLinkNotFound => {
+                "This link does not work. Sign in and choose your emails in the settings."
+            }
+            Self::EmailAlreadyConfirmed => "This email address is confirmed already.",
+            Self::TooManyEmailConfirmations { .. } => {
+                "Too many confirmation emails. Try again later."
+            }
             Self::EmailOff => "Turn email on first.",
             Self::EmailFailed { message, .. } => message,
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
@@ -710,6 +744,9 @@ impl IntoResponse for AppError {
             retry_after_seconds,
         }
         | Self::TooManyPasswordResets {
+            retry_after_seconds,
+        }
+        | Self::TooManyEmailConfirmations {
             retry_after_seconds,
         } = self
         {

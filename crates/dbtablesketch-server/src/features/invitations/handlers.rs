@@ -35,7 +35,13 @@ pub async fn invite_to_team(
 ) -> Result<(StatusCode, Json<MadeInvitationBody>), AppError> {
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     let made = invitation_service
-        .invite_to_team(&current_user.user, &team_id, &request.email, &request.role)
+        .invite_to_team(
+            &current_user.user,
+            &team_id,
+            &request.email,
+            &request.role,
+            request.send_email,
+        )
         .await?;
     Ok((
         StatusCode::CREATED,
@@ -60,6 +66,7 @@ pub async fn invite_to_diagram(
             &diagram_id,
             &request.email,
             &request.level,
+            request.send_email,
         )
         .await?;
     Ok((
@@ -103,7 +110,12 @@ pub async fn invite_to_instance(
     require_admin(&current_user.user)?;
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     let made = invitation_service
-        .invite_to_instance(&current_user.user, &request.email, client_address)
+        .invite_to_instance(
+            &current_user.user,
+            &request.email,
+            request.send_email,
+            client_address,
+        )
         .await?;
     Ok((
         StatusCode::CREATED,
@@ -160,6 +172,50 @@ pub async fn revoke_diagram_invitation(
         .revoke_from_diagram(&current_user.user, &diagram_id, &invitation_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /api/teams/{team_id}/invitations/{invitation_id}/send-again` (TM-09.4): 200 with the
+/// invitation and its new link, also when no mail can be sent; 403 `forbidden`, 404
+/// `invitation_not_found`.
+pub async fn send_team_invitation_again(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    AppUrl(app_url): AppUrl,
+    Path((team_id, invitation_id)): Path<(String, String)>,
+) -> Result<Json<MadeInvitationBody>, AppError> {
+    let renewed = invitation_service
+        .send_again_to_team(&current_user.user, &team_id, &invitation_id)
+        .await?;
+    Ok(Json(MadeInvitationBody::new(renewed, &app_url)?))
+}
+
+/// `POST /api/diagrams/{diagram_id}/invitations/{invitation_id}/send-again` (TM-09.4), as for a
+/// team; 404 `not_found` or `invitation_not_found`, 403 `forbidden`.
+pub async fn send_diagram_invitation_again(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    AppUrl(app_url): AppUrl,
+    Path((diagram_id, invitation_id)): Path<(String, String)>,
+) -> Result<Json<MadeInvitationBody>, AppError> {
+    let renewed = invitation_service
+        .send_again_to_diagram(&current_user.user, &diagram_id, &invitation_id)
+        .await?;
+    Ok(Json(MadeInvitationBody::new(renewed, &app_url)?))
+}
+
+/// `POST /api/instance/invitations/{invitation_id}/send-again` (TM-09.4), as for a team; 403
+/// `forbidden`, 404 `invitation_not_found`.
+pub async fn send_instance_invitation_again(
+    State(invitation_service): State<InvitationService>,
+    ClientAddress(client_address): ClientAddress,
+    current_user: CurrentUser,
+    AppUrl(app_url): AppUrl,
+    Path(invitation_id): Path<String>,
+) -> Result<Json<MadeInvitationBody>, AppError> {
+    let renewed = invitation_service
+        .send_again_to_instance(&current_user.user, &invitation_id, client_address)
+        .await?;
+    Ok(Json(MadeInvitationBody::new(renewed, &app_url)?))
 }
 
 /// `POST /api/invitations/read` (TM-01.3), which needs no session: 200 with what the invitation is

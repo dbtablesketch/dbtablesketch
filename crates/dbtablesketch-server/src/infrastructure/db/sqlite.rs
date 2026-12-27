@@ -5,11 +5,13 @@ mod audit_events;
 mod batches;
 mod diagram_moves;
 mod documents;
+mod email_confirmations;
 mod embed_tokens;
 mod folders;
 mod grants;
 mod groups;
 mod invitations;
+mod notifications;
 mod password_resets;
 mod teams;
 mod users;
@@ -28,6 +30,7 @@ use self::audit_events::{insert_audit_event, insert_diagram_event};
 use self::invitations::find_by_token_hash;
 use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
 use super::document_sql::{self, missing_batches};
+use super::email_confirmation_sql;
 use super::user_list_sql;
 use super::{
     DatabaseError, SharedVersionListRow, SharedVersionRow, StoredVersionRow, VersionListRow,
@@ -483,6 +486,13 @@ impl UserRepository for SqliteDatabase {
             Err(error) => return Err(AppError::internal(error)),
         };
         if is_new_email {
+            for delete_links in email_confirmation_sql::DELETE_LINKS_TO_EARLIER_ADDRESS {
+                sqlx::query(delete_links)
+                    .bind(user_id)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            }
             let event =
                 AuditEvent::of_instance(AuditKind::EmailChanged, user_id, AuditDetails::none());
             insert_audit_event(&mut transaction, audit_source, event).await?;

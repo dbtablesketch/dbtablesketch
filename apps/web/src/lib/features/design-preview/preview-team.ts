@@ -10,6 +10,7 @@ import type {
   TeamMember,
   TeamRole,
 } from "#lib/server-api/teams-client.ts";
+import type { PendingEmailStatus } from "#lib/server-api/invitation-email.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 export const previewTeamName = "Online shop";
@@ -38,20 +39,36 @@ const invitationLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000;
 /** The requests of a team's page on the sample team, as the server would answer them. */
 export function previewTeamRequests(
   viewerRole: TeamRole,
+  isEmailOn: boolean,
 ): Omit<TeamSettingsPorts, "onLeft" | "onDeleted" | "onSignedOut"> {
   const viewerId = previewUserIds[viewerRole];
   const team = { id: "preview-team", name: previewTeamName };
   let members = previewMembers;
   const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds).toISOString();
-  let invitations: PendingInvitation[] = [
-    {
-      id: "invitation-1",
-      email: "dan@example.com",
-      role: "member",
-      inviterName: "Ada Admin",
-      expiresAt,
-    },
-  ];
+  const invitationOf = (
+    email: string,
+    emailStatus: PendingEmailStatus,
+    role: InvitedRole = "member",
+    inviterName = "Ada Admin",
+  ): PendingInvitation => ({
+    id: `invitation-${email}`,
+    email,
+    role,
+    inviterName,
+    expiresAt,
+    emailStatus,
+  });
+  let invitations = isEmailOn
+    ? [
+        // Made before there was a status.
+        invitationOf("dan@example.com", null),
+        invitationOf("emil.with.a.long.address@accounts.example.com", "sent"),
+        invitationOf("fred@example.com", "queued"),
+        invitationOf("gina@example.com", "not_sent"),
+      ]
+    : [invitationOf("dan@example.com", null)];
+  const emailStatus = isEmailOn ? "queued" : "not_sent";
+  const link = "https://example.com/invite#sample-link";
   const viewer = () => members.find(({ userId }) => userId === viewerId);
   const readTeam = async (): Promise<Team> => ({ ...team, role: viewer()?.role ?? viewerRole });
   return {
@@ -76,9 +93,21 @@ export function previewTeamRequests(
       const inviterName = viewer()?.name ?? "";
       invitations = [
         ...invitations.filter((invitation) => invitation.email !== email),
-        { id: `invitation-${email}`, email, role, inviterName, expiresAt },
+        invitationOf(email, emailStatus, role, inviterName),
       ];
-      return { email, role, expiresAt, link: "https://example.com/invite#sample-link" };
+      return { email, role, expiresAt, link, emailStatus };
+    },
+    readIsEmailOn: async () => isEmailOn,
+    sendInvitationAgain: async (invitationId) => {
+      const sentInvitation = invitations.find(({ id }) => id === invitationId);
+      if (sentInvitation === undefined) {
+        throw new Error("the sample team has no such invitation");
+      }
+      invitations = invitations.map((invitation) =>
+        invitation === sentInvitation ? { ...invitation, emailStatus } : invitation,
+      );
+      const { email, role } = sentInvitation;
+      return { email, role, expiresAt, link, emailStatus };
     },
     revokeInvitation: async (invitationId) => {
       invitations = invitations.filter(({ id }) => id !== invitationId);

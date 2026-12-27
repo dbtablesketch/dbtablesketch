@@ -13,8 +13,8 @@ import {
   signedInUser,
   signInPage,
 } from "./account-steps";
-import { type FakeMailServer, plainTextOf, startFakeMailServer } from "./fake-mail-server";
-import { expect, test as serverTest } from "./server-fixture";
+import { linkOfMail, mailTest as test, recordRequests, turnEmailOn } from "./mail-steps";
+import { expect } from "./server-fixture";
 
 const newPassword = "copper kettle ".repeat(2);
 
@@ -22,53 +22,9 @@ const linkSentText = "If this address has an account here, a mail with a link is
 const emailOffText = "This instance does not send email. Ask its admin to reset your password.";
 const passwordChangedText = "Your password is changed. Sign in with it.";
 
-/** Each test's own mail server, which its server sends to once `turnEmailOn` ran. */
-const test = serverTest.extend<{ mailServer: FakeMailServer }>({
-  // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this pattern
-  mailServer: async ({}, use) => {
-    const mailServer = await startFakeMailServer();
-    await use(mailServer);
-    await mailServer.close();
-  },
-});
-
-/** Turns email on as the admin, whose cookie `request` holds. */
-async function turnEmailOn(request: APIRequestContext, mailServer: FakeMailServer): Promise<void> {
-  const answer = await request.put("/api/instance/email", {
-    data: {
-      enabled: true,
-      host: "127.0.0.1",
-      port: mailServer.port,
-      security: "none",
-      sender_address: "diagrams@example.com",
-    },
-  });
-  expect(answer.status()).toBe(200);
-}
-
-/** The link of the newest mail, once `mailCount` mails have come. */
-async function linkOfMail(mailServer: FakeMailServer, mailCount = 1): Promise<string> {
-  await expect.poll(() => mailServer.mails.length).toBe(mailCount);
-  const link = plainTextOf(mailServer.mails.at(-1) ?? "").match(/https?:\/\/\S+/)?.[0];
-  if (link === undefined) {
-    throw new Error("the mail has no link");
-  }
-  return link;
-}
-
 async function askForLink(request: APIRequestContext, email: string): Promise<void> {
   const answer = await request.post("/api/auth/password-reset", { data: { email } });
   expect(answer.status()).toBe(202);
-}
-
-/** Every address, `Referer` and `Origin` the page's requests held from now on. */
-function recordRequests(page: Page): string[] {
-  const addresses: string[] = [];
-  page.on("request", (request) => {
-    const { referer = "", origin = "" } = request.headers();
-    addresses.push(request.url(), referer, origin);
-  });
-  return addresses;
 }
 
 const passwordField = (page: Page) => page.getByLabel("New password");

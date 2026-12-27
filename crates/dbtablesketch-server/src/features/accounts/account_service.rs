@@ -9,6 +9,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 
 use super::repository::{PasswordSetter, ProfileUpdate, User, UserRepository};
+use super::security_notices::SecurityNoticeService;
 use super::{check_deletion_confirmation, email_field_error, name_field_error};
 use crate::error::{AppError, FieldError};
 use crate::features::audit::event::AuditSource;
@@ -16,6 +17,8 @@ use crate::features::auth::clock::Clock;
 use crate::features::auth::password::{PasswordHasher, password_field_error};
 use crate::features::auth::session_service::seconds_until;
 use crate::features::auth::sign_in_limit::SignInLimiter;
+use crate::features::email::mail_text::AccountChange;
+use crate::features::email_confirmation::repository::EmailConfirmationRepository;
 use crate::state::AppState;
 
 /// What the account page sends to change the name or email. A field left out keeps its stored
@@ -60,6 +63,8 @@ pub struct AccountService {
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
     sign_in_limiter: Arc<SignInLimiter>,
+    email_confirmations: Arc<dyn EmailConfirmationRepository>,
+    security_notices: SecurityNoticeService,
 }
 
 impl FromRef<AppState> for AccountService {
@@ -69,18 +74,26 @@ impl FromRef<AppState> for AccountService {
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
             sign_in_limiter: state.sign_in_limiter.clone(),
+            email_confirmations: state.email_confirmations.clone(),
+            security_notices: SecurityNoticeService::from_ref(state),
         }
     }
 }
 
 impl AccountService {
+    /// Whether the person's address is confirmed (AC-06.1), which only they read.
+    pub async fn is_email_confirmed(&self, user: &User) -> Result<bool, AppError> {
+        self.email_confirmations.is_email_confirmed(&user.id).await
+    }
+
     /// Stores a new name or email (AC-01.5). In order: every given field that breaks its rule at
     /// once (`invalid_fields`); for an email other than the stored one, compared without case,
     /// the sign-in limit's locks on the stored and the new email (`too_many_sign_ins`) and the
     /// current password (`wrong_password`, counted as a failed sign-in, AC-01.7); then
     /// `email_taken` when another account has the email, which counts as a failed sign-in for
     /// that email as sign-up's clash does, so the page cannot test many emails. Nothing is stored
-    /// on any of them. The name alone needs no password.
+    /// on any of them. The name alone needs no password. The earlier address gets a notice of a new
+    /// one (AC-06.7).
     pub async fn update_profile(
         &self,
         user: &User,
@@ -119,7 +132,14 @@ impl AccountService {
             .update_profile(&user.id, &name, &email, audit_source)
             .await?
         {
-            ProfileUpdate::Updated(updated_user) => Ok(updated_user),
+            ProfileUpdate::Updated(updated_user) => {
+                if is_new_email {
+                    self.security_notices
+                        .notify(user.email.clone(), AccountChange::EmailChanged)
+                        .await;
+                }
+                Ok(updated_user)
+            }
             ProfileUpdate::EmailTaken => {
                 self.sign_in_limiter
                     .record_failure(client_address, &email, self.clock.now());
@@ -132,7 +152,8 @@ impl AccountService {
     /// Stores a new password (AC-01.6): the current password checked as for a new email
     /// (`too_many_sign_ins`, then `wrong_password`, counted), then the new one by SV-04.10's rule
     /// under `new_password` (`invalid_fields`). Every other session of the user is deleted; the
-    /// session with `kept_session_token_hash`, the one that made the change, keeps working.
+    /// session with `kept_session_token_hash`, the one that made the change, keeps working. The
+    /// account gets a notice (AC-06.7).
     pub async fn change_password(
         &self,
         user: &User,
@@ -172,6 +193,9 @@ impl AccountService {
         if !was_stored {
             return Err(AppError::Unauthenticated);
         }
+        self.security_notices
+            .notify(user.email.clone(), AccountChange::PasswordChanged)
+            .await;
         Ok(())
     }
 

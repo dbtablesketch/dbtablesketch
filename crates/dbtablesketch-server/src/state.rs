@@ -20,13 +20,17 @@ use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use crate::features::email::mail_queue::MailQueue;
 use crate::features::email::mail_sender::MailSender;
 use crate::features::email::settings::GivenEmailSettings;
+use crate::features::email_confirmation::mail_limit::ConfirmationMailLimit;
+use crate::features::email_confirmation::repository::EmailConfirmationRepository;
 use crate::features::embeds::repository::EmbedTokenRepository;
 use crate::features::folders::repository::FolderRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
+use crate::features::invitations::mail_limits::InvitationMailLimits;
 use crate::features::invitations::repository::InvitationRepository;
 use crate::features::live::open_diagrams::OpenDiagrams;
 use crate::features::live::repository::BatchRepository;
+use crate::features::notifications::repository::NotificationRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::password_reset::requests::PasswordResetRequests;
 use crate::features::sharing::repository::SharingRepository;
@@ -76,10 +80,18 @@ pub struct AppState {
     pub user_groups: Arc<dyn UserGroupRepository>,
     /// Where invitations are stored (TM-01.2).
     pub invitations: Arc<dyn InvitationRepository>,
+    /// The mails each person's invitations sent, shared by every request (TM-09.5).
+    pub invitation_mail_limits: Arc<InvitationMailLimits>,
     /// Where the links to set a new password are stored (AC-05).
     pub password_resets: Arc<dyn PasswordResetRepository>,
     /// The requests for such a link that count or wait, shared by every request (AC-05.6).
     pub password_reset_requests: Arc<PasswordResetRequests>,
+    /// Where the links to confirm an address are stored, and whether it is (AC-06.1).
+    pub email_confirmations: Arc<dyn EmailConfirmationRepository>,
+    /// The confirmation mails of each account, shared by every request (AC-06.1).
+    pub confirmation_mail_limit: Arc<ConfirmationMailLimit>,
+    /// Where people's choices about notifications are stored (AC-06.5).
+    pub notifications: Arc<dyn NotificationRepository>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where folders are stored (DM-02).
@@ -167,8 +179,12 @@ impl AppState {
             teams: database.teams,
             user_groups: database.user_groups,
             invitations: database.invitations,
+            invitation_mail_limits: Arc::new(InvitationMailLimits::default()),
             password_resets: database.password_resets,
             password_reset_requests: Arc::new(PasswordResetRequests::default()),
+            email_confirmations: database.email_confirmations,
+            confirmation_mail_limit: Arc::new(ConfirmationMailLimit::default()),
+            notifications: database.notifications,
             diagrams: database.diagrams,
             folders: database.folders,
             batches: database.batches,

@@ -19,6 +19,9 @@ pub struct Mail {
     pub text: String,
     /// The HTML part, with the same content.
     pub html: String,
+    /// The HTTPS address a mail service asks to stop this kind of mail (RFC 8058), for a mail its
+    /// reader can turn off.
+    pub one_click_unsubscribe_address: Option<String>,
 }
 
 /// A step of sending a mail, in the order they happen.

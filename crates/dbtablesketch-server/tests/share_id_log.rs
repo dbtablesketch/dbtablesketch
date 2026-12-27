@@ -1,5 +1,6 @@
 //! Share ids, snapshot ids and the tokens of private embeds stay out of the log (decisions D21, D22
-//! and D24): whoever has one can read the diagram. No line names the client address of a request that made or opened a snapshot. The one test
+//! and D24): whoever has one can read the diagram. So do the tokens that turn somebody's mails off
+//! (AC-06.6). No line names the client address of a request that made or opened a snapshot. The one test
 //! has a binary to itself, since a test beside it that logs without a subscriber can turn the
 //! request line off for the whole process.
 
@@ -17,6 +18,8 @@ use axum::response::Response;
 use dbtablesketch_server::build_router;
 use dbtablesketch_server::config::{LogFormat, LogLevel};
 use dbtablesketch_server::features::auth::session_service::session_token_hash;
+use dbtablesketch_server::features::notifications::diagram_shared::DIAGRAM_SHARED;
+use dbtablesketch_server::features::notifications::unsubscribe_token::Unsubscription;
 use dbtablesketch_server::logging::log_subscriber;
 use dbtablesketch_server::state::AppState;
 use http_body_util::BodyExt;
@@ -104,8 +107,9 @@ async fn id_of(response: Response, key: &str) -> String {
 // AC: SH-01.2
 // AC: PG-07.3
 // AC: SH-05.4
+// AC: AC-06.6
 #[tokio::test]
-async fn no_log_line_holds_a_share_id_a_snapshot_id_or_an_embed_token() {
+async fn no_log_line_holds_a_share_id_a_snapshot_id_or_a_token() {
     let database = test_database("share-id-log").await;
     database
         .execute(
@@ -199,9 +203,25 @@ async fn no_log_line_holds_a_share_id_a_snapshot_id_or_an_embed_token() {
         assert_eq!(answer.status, status);
     }
 
+    let unsubscribe_token = Unsubscription {
+        user_id: "fixture-user".to_owned(),
+        kind: &DIAGRAM_SHARED,
+    }
+    .token(&state.instance_key);
+    let one_click_path = format!("/api/unsubscribe/{unsubscribe_token}");
+    let unsubscribed = send(&state, Method::POST, &one_click_path, "").await;
+    assert_eq!(unsubscribed.status(), StatusCode::OK);
+    let page = send(&state, Method::GET, &one_click_path, "").await;
+    assert_eq!(page.status(), StatusCode::SEE_OTHER);
+
     let log_text = captured_logs.text();
     let embed_token_hash = session_token_hash(&embed_token);
-    for secret in [&embed_token, &embed_token_hash, &session_hash] {
+    for secret in [
+        &embed_token,
+        &embed_token_hash,
+        &session_hash,
+        &unsubscribe_token,
+    ] {
         assert!(!log_text.contains(secret), "a log line has a token");
     }
     for id in [&first_share_id, &new_share_id, &snapshot_id] {
@@ -222,6 +242,7 @@ async fn no_log_line_holds_a_share_id_a_snapshot_id_or_an_embed_token() {
         "path=/api/snapshots/*** ",
         "path=/snapshot/*** ",
         "path=/api/diagrams/diagram/embed-tokens ",
+        "path=/api/unsubscribe/*** ",
         "path=/api/embedded-diagrams/diagram ",
     ] {
         assert!(log_text.contains(logged_path), "`{logged_path}` is logged");

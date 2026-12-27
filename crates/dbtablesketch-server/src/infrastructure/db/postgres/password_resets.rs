@@ -54,7 +54,7 @@ impl PasswordResetRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         match row {
-            Some((_, expires_at)) => Ok(now < read_time(&expires_at)?),
+            Some((_, _, expires_at)) => Ok(now < read_time(&expires_at)?),
             None => Ok(false),
         }
     }
@@ -65,15 +65,15 @@ impl PasswordResetRepository for PostgresDatabase {
         password_hash: &str,
         now: OffsetDateTime,
         client_address: IpAddr,
-    ) -> Result<bool, AppError> {
+    ) -> Result<Option<String>, AppError> {
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
         let found = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET)
             .bind(token_hash)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        let Some((found_user_id, _)) = found else {
-            return Ok(false);
+        let Some((found_user_id, _, _)) = found else {
+            return Ok(None);
         };
         // The sessions before the person, as deleting an account locks them, so that the two never
         // wait for each other in a circle.
@@ -88,11 +88,11 @@ impl PasswordResetRepository for PostgresDatabase {
             .fetch_optional(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        let Some((user_id, expires_at)) = row else {
-            return Ok(false);
+        let Some((user_id, email, expires_at)) = row else {
+            return Ok(None);
         };
         if now >= read_time(&expires_at)? {
-            return Ok(false);
+            return Ok(None);
         }
         let deleted = sqlx::query(password_reset_sql::DELETE_USED_RESET)
             .bind(token_hash)
@@ -100,7 +100,7 @@ impl PasswordResetRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         if deleted.rows_affected() == 0 {
-            return Ok(false);
+            return Ok(None);
         }
         sqlx::query(password_reset_sql::SET_PASSWORD_AND_CONFIRM_EMAIL)
             .bind(password_hash)
@@ -121,6 +121,6 @@ impl PasswordResetRepository for PostgresDatabase {
         let event = AuditEvent::of_instance(AuditKind::PasswordReset, &user_id, details);
         insert_audit_event(&mut transaction, source, event).await?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(true)
+        Ok(Some(email))
     }
 }

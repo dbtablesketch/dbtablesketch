@@ -1,6 +1,38 @@
-//! The bodies the account endpoints take. They answer with the auth endpoints' `UserBody`.
+//! The bodies the account endpoints take and answer.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+
+use super::repository::User;
+use crate::features::auth::dto::UserResponse;
+
+/// The answer of `GET` and `PATCH /api/account`: the signed-in user with what only they read.
+#[derive(Debug, Serialize)]
+pub struct AccountBody {
+    /// The user.
+    pub user: AccountResponse,
+}
+
+/// The signed-in user's own account.
+#[derive(Debug, Serialize)]
+pub struct AccountResponse {
+    /// The fields every answer about a signed-in user has.
+    #[serde(flatten)]
+    pub user: UserResponse,
+    /// Whether the person showed that they read the mail of this address (AC-06.1).
+    pub email_confirmed: bool,
+}
+
+impl AccountBody {
+    /// The answer for this user.
+    pub fn new(user: User, email_confirmed: bool) -> Self {
+        Self {
+            user: AccountResponse {
+                user: user.into(),
+                email_confirmed,
+            },
+        }
+    }
+}
 
 /// `PATCH /api/account`'s body (AC-01.5): a field left out keeps its stored value. Not `Debug`, so
 /// the password never reaches a log line.

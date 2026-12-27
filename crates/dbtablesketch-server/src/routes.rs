@@ -23,6 +23,8 @@ use crate::features::auth::guards::{
 };
 use crate::features::diagrams::routes::diagram_routes;
 use crate::features::email::routes::email_routes;
+use crate::features::email_confirmation::routes::email_confirmation_routes;
+use crate::features::email_confirmation::service::CONFIRMATION_PAGE_PATH;
 use crate::features::embeds::routes::embed_routes;
 use crate::features::folders::routes::folder_routes;
 use crate::features::health::health_routes;
@@ -30,6 +32,8 @@ use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
 use crate::features::invitations::routes::invitation_routes;
 use crate::features::live::routes::live_routes;
+use crate::features::notifications::mail_at_its_turn::UNSUBSCRIBE_PAGE_PATH;
+use crate::features::notifications::routes::notification_routes;
 use crate::features::password_reset::routes::password_reset_routes;
 use crate::features::password_reset::service::RESET_PAGE_PATH;
 use crate::features::playground::routes::playground_routes;
@@ -136,6 +140,8 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(auth_routes())
         .merge(account_routes())
         .merge(password_reset_routes())
+        .merge(email_confirmation_routes())
+        .merge(notification_routes())
         .merge(diagram_routes(state.max_diagram_bytes))
         .merge(folder_routes())
         .merge(live_routes())
@@ -204,7 +210,8 @@ async fn serve_app_path(State(state): State<AppState>, request: Request) -> Resp
 /// Where a page path sends the visitor instead of the app's page, if anywhere. The one place that
 /// decides it, in order: while no user exists every page but `/setup` goes to `/setup`
 /// (SV-03.1); after that `/setup` goes to `/` when signed in and to `/login` when not (SV-03.4);
-/// `/login`, `/sign-up`, `/invite` (TM-01.3), `/forgot-password` and `/reset-password` (AC-05.1) and the tools pages (IM-12.1) are open, and so are the shared view and the
+/// `/login`, `/sign-up`, `/invite` (TM-01.3), `/forgot-password` and `/reset-password` (AC-05.1),
+/// `/confirm-email` (AC-06.1), `/unsubscribe` (AC-06.6) and the tools pages (IM-12.1) are open, and so are the shared view and the
 /// embed for every share id and the snapshot page for every snapshot id (PG-07.5), since the page
 /// itself says when one opens nothing (SH-03.7); the
 /// playground is open unless its setting closes it (PG-01.1), when it sends a signed-in visitor to
@@ -225,6 +232,8 @@ async fn page_redirect(
         || path == INVITATION_PAGE_PATH
         || path == FORGOT_PASSWORD_PAGE_PATH
         || path == RESET_PAGE_PATH
+        || path == CONFIRMATION_PAGE_PATH
+        || path == UNSUBSCRIBE_PAGE_PATH
         || is_page_at_or_below(TOOLS_PAGE_PATH, &path)
         || path.starts_with(SHARED_VIEW_PATH_PREFIX)
         || path.starts_with(EMBED_PATH_PREFIX)

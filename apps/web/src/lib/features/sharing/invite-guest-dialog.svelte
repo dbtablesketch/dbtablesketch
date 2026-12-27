@@ -8,8 +8,10 @@
 
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import { describeInvitationLink } from "#lib/features/teams/invitation-link-text.ts";
   import InvitationLink from "#lib/features/teams/invitation-link.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { invitationMailMessages } from "#lib/i18n/invitation-mail-messages.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { GuestLevel, MadeGuestInvitation } from "#lib/server-api/access-client.ts";
 
@@ -49,6 +51,9 @@
   /** Empties the form once the dialog is gone. */
   function finishClosing(event: Event) {
     event.preventDefault();
+    if (hasLink) {
+      void people.readMailStatusAgain();
+    }
     email = "";
     level = "view";
     emailError = null;
@@ -90,8 +95,10 @@
       <Dialog.Title>{hasLink ? linkLabels.linkTitle : labels.inviteTitle}</Dialog.Title>
       <Dialog.Description class="text-sm wrap-anywhere text-muted-foreground" aria-live="polite">
         {madeInvitation === null
-          ? linkLabels.inviteDescription
-          : linkLabels.linkDescription(madeInvitation.email)}
+          ? people.isEmailOn
+            ? invitationMailMessages.inviteDescription
+            : linkLabels.inviteDescription
+          : describeInvitationLink(madeInvitation, people.isEmailOn)}
       </Dialog.Description>
     </Dialog.Header>
     {#if madeInvitation !== null}
@@ -132,7 +139,11 @@
           <Button variant="outline" disabled={isBusy} onclick={() => changeOpen(false)}
             >{linkLabels.cancel}</Button
           >
-          <Button type="submit" disabled={isBusy} aria-busy={isBusy}>{linkLabels.makeLink}</Button>
+          <Button type="submit" disabled={isBusy} aria-busy={isBusy}
+            >{people.isEmailOn
+              ? invitationMailMessages.sendInvitation
+              : linkLabels.makeLink}</Button
+          >
         </Dialog.Footer>
       </form>
     {/if}

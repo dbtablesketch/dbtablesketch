@@ -10,13 +10,14 @@ use tracing::{Level, Subscriber};
 use tracing_subscriber::fmt::MakeWriter;
 
 use crate::config::{LogFormat, LogLevel};
+use crate::features::notifications::mail_at_its_turn::ONE_CLICK_PATH_PREFIX;
 use crate::features::sharing::routes::SHARE_ID_PATH_PREFIXES;
 use crate::features::snapshots::routes::SNAPSHOT_ID_PATH_PREFIXES;
 
 /// The target of the line logged for each request.
 pub const REQUEST_LOG_TARGET: &str = "dbtablesketch::request";
 
-/// What stands for a share id or a snapshot id in the log.
+/// What stands for a share id, a snapshot id or an unsubscribe token in the log.
 const HIDDEN_ID: &str = "***";
 
 impl From<LogLevel> for Level {
@@ -59,7 +60,7 @@ where
 }
 
 /// Middleware that logs one line once each request is answered: method, path without its query
-/// string (which can hold secrets) and with its share or snapshot id hidden,
+/// string (which can hold secrets) and with its share id, snapshot id or unsubscribe token hidden,
 /// status and duration in milliseconds.
 pub async fn log_request(request: Request, next: Next) -> Response {
     let method = request.method().clone();
@@ -78,12 +79,14 @@ pub async fn log_request(request: Request, next: Next) -> Response {
     response
 }
 
-/// The path with the share id or snapshot id in it, if any, replaced by `***`: whoever has the id can
-/// read the diagram, so it stays out of the log. What follows the id is kept.
+/// The path with the share id, snapshot id or unsubscribe token in it, if any, replaced by `***`:
+/// whoever has the id can read the diagram, and whoever has the token can turn somebody's mails off, so
+/// it stays out of the log. What follows it is kept.
 fn path_without_secret_id(path: &str) -> String {
     let after_prefix = SHARE_ID_PATH_PREFIXES
         .iter()
         .chain(&SNAPSHOT_ID_PATH_PREFIXES)
+        .chain([&ONE_CLICK_PATH_PREFIX])
         .find_map(|prefix| Some((prefix, path.strip_prefix(prefix)?)));
     let Some((prefix, after_prefix)) = after_prefix else {
         return path.to_owned();

@@ -192,6 +192,12 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         &[AuditKind::DiagramInvitationCreated],
     ),
     rule(
+        Method::POST,
+        "/invitations/{invitation_id}/send-again",
+        RightsRow::Administer,
+        &[AuditKind::DiagramInvitationCreated],
+    ),
+    rule(
         Method::DELETE,
         "/invitations/{invitation_id}",
         RightsRow::Administer,

@@ -9,6 +9,7 @@
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { AuthClient } from "#lib/server-api/auth-client.ts";
   import { TeamsClient } from "#lib/server-api/teams-client.ts";
 
   import { TeamSettingsState } from "./team-settings-state.svelte.ts";
@@ -20,6 +21,7 @@
   const openedTeamId = teamId;
   const labels = messages.teamSettings;
   const teamsClient = new TeamsClient(messages.accountPages);
+  const authClient = new AuthClient(messages.accountPages);
   const session = useSettingsSession();
 
   function openTeamList(words: string) {
@@ -38,6 +40,9 @@
       removeMember: (userId) => teamsClient.removeMember(openedTeamId, userId),
       leaveTeam: () => teamsClient.leaveTeam(openedTeamId),
       invite: (email, role) => teamsClient.invite(openedTeamId, email, role),
+      readIsEmailOn: () => authClient.readIsEmailOn(),
+      sendInvitationAgain: (invitationId) =>
+        teamsClient.sendInvitationAgain(openedTeamId, invitationId),
       revokeInvitation: (invitationId) => teamsClient.revokeInvitation(openedTeamId, invitationId),
       countDiagrams: () => teamsClient.countTeamDiagrams(openedTeamId),
       deleteTeam: (confirmation) => teamsClient.deleteTeam(openedTeamId, confirmation),

@@ -75,7 +75,14 @@ const invitationLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000;
 
 function invitationOf(email: string, level: GuestLevel): GuestInvitation {
   const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds).toISOString();
-  return { id: `invitation-${email}`, email, level, inviterName: owner.name, expiresAt };
+  return {
+    id: `invitation-${email}`,
+    email,
+    level,
+    inviterName: owner.name,
+    expiresAt,
+    emailStatus: null,
+  };
 }
 
 const personalAccess: AccessList = {
@@ -123,7 +130,16 @@ export function createPreviewPeopleAccessPorts(isInTeam: boolean): PeopleAccessP
     return { kind: "person", ...(listedPerson ?? personOf(member.name, "view", false)) };
   }
 
+  const invitationLink = () => {
+    const invitationPath = resolve("/design-preview/invitation/[[state]]", {
+      state: "diagram-signed-out",
+    });
+    return new URL(invitationPath, window.location.href).href;
+  };
+
   return {
+    // This server sends no mails, so nothing here speaks of email.
+    readIsEmailOn: async () => false,
     readOwnUserId: async () => owner.userId,
     readAccessList: async () => ({
       ...accessList,
@@ -156,10 +172,11 @@ export function createPreviewPeopleAccessPorts(isInTeam: boolean): PeopleAccessP
         ...accessList,
         invitations: [...otherInvitations, invitationOf(email, level)],
       };
-      const invitationPath = resolve("/design-preview/invitation/[[state]]", {
-        state: "diagram-signed-out",
-      });
-      return { email, link: new URL(invitationPath, window.location.href).href };
+      return { email, link: invitationLink(), emailStatus: "not_sent" };
+    },
+    sendInvitationAgain: async (invitationId) => {
+      const { email = "" } = accessList.invitations.find(({ id }) => id === invitationId) ?? {};
+      return { email, link: invitationLink(), emailStatus: "not_sent" };
     },
     revokeInvitation: async (invitationId) => {
       accessList = {
