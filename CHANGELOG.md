@@ -152,6 +152,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- In code mode, a change on the canvas made while the code had an error, such as two tables of one name in two schemas that were called the same, no longer mixes up those tables with the next change.
 - The main button of a dialog, such as Next in File > Import, stays easy to read in light mode while the pointer rests on it: it no longer gets that much lighter.
 - On a small screen, choosing an option low in the export dialog no longer scrolls the dialog's title away and leaves an empty strip under its buttons.
 - Changing the type of a SQL Server identity column to one that cannot count, such as `decimal(18,2)`, turns the identity off, and turning it off by hand forgets its seed and increment.

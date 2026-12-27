@@ -569,6 +569,12 @@ impl LiveDocument {
         Ok(TextEdit::default())
     }
 
+    /// How many batches the text followed without being read as a whole, since it was opened.
+    #[cfg(all(test, feature = "dbml-import"))]
+    pub(super) fn short_way_count(&self) -> usize {
+        self.code.as_ref().map_or(0, LiveCode::short_way_count)
+    }
+
     /// Whether the last batch wrote the whole text again.
     fn take_written_again(&mut self) -> bool {
         #[cfg(feature = "dbml-import")]

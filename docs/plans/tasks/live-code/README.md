@@ -109,7 +109,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 4b is under way: the short way is written (`dbml/edits/follow_blocks.rs`), its tests and its times come from CI. `.github/workflows/live-code-timing.yml` is there for the measurement only and goes again.
+- Part 4b is under way: the short way is written and lints clean (`dbml/edits/follow_blocks.rs`), its tests and its times come from CI. `.github/workflows/live-code-timing.yml` is there for the measurement only and goes again.
 
 - Done: parts 1 to 4.
   - `live/code_simulation_tests.rs` (new): four tests of 250 runs, seeds 0 to 999, three people who type, draw beside open code or draw with it closed. It drives the `Simulation` of `simulation_tests.rs`, whose parts are `pub(super)` now. After each batch the server's text is read beside its diagram; at the end all copies, every screen and a copy without a reader are equal. A diagram without a text keeps none in the runs where nobody types (a fifth of them).

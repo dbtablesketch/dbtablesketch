@@ -393,7 +393,11 @@ fn check_rows(
             sheet.project.name = Some(sheet.diagram.name.clone());
             sheet.project.note = Some(sheet.diagram.description.clone());
         }
+        let short_way_count = sheet.short_way_count;
         let followed = sheet.follow(&before.schema);
+        if sheet.short_way_count > short_way_count {
+            *run_counts.entry(format!("{name}, short way")).or_default() += 1;
+        }
         sheet.project = Default::default();
         let context = || {
             format!(
@@ -444,6 +448,24 @@ fn check_every_operation(code_relationships: CodeRelationships, variant: fn(&str
     for name in OPERATION_TYPES {
         let count = run_counts.get(name).copied().unwrap_or_default();
         assert!(count >= 3, "{name} ran {count} times: {run_counts:?}");
+    }
+    #[cfg(all(feature = "live", feature = "dbml-import"))]
+    for name in [
+        "table.add",
+        "table.update",
+        "column.add",
+        "column.update",
+        "column.delete",
+        "relationship.add",
+        "relationship.delete",
+        "group.update",
+        "note.update",
+    ] {
+        let count = run_counts.get(&format!("{name}, short way"));
+        assert!(
+            count.is_some(),
+            "{name} never went the short way: {run_counts:?}"
+        );
     }
 }
 

@@ -2,6 +2,9 @@
 //! three people who type, draw with the code open or draw with it closed, a server that reads the
 //! code, and a copy that reads nothing. After each batch the server's text says what its diagram has.
 //!
+//! Every change of a diagram that a text follows without being read as a whole is made by reading the
+//! whole text too, and both have to give the same (`CodeReader::compare_with_whole_text`).
+//!
 //! The seeds are fixed. All runs go to their end; the report names every seed that failed and prints
 //! what happened in the shortest of them. `LIVE_RUN_SEED=<seed>` runs one alone.
 
@@ -347,6 +350,7 @@ impl<'run> CodeSimulation<'run> {
             return;
         }
         let batch_count = self.network.server.batch_count();
+        let short_way_count = self.network.server.document.short_way_count();
         self.network.serve(position, may_refuse);
         if self.network.server.batch_count() > batch_count {
             let batch = self.network.server.batches().last().expect("a batch");
@@ -358,6 +362,9 @@ impl<'run> CodeSimulation<'run> {
             } else {
                 "drawing taken"
             });
+            if self.network.server.document.short_way_count() > short_way_count {
+                counts.add("followed the short way");
+            }
             self.check_text();
             return;
         }
@@ -597,6 +604,7 @@ fn check_runs(first_seed: u64) {
         "redone",
         "code taken",
         "code refused",
+        "followed the short way",
         "place refused",
         "sent again",
         "answered again",

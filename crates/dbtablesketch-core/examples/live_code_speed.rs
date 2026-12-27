@@ -123,10 +123,46 @@ impl Followed {
     }
 }
 
-/// Makes the operation of the run with this number.
+/// Makes the operation of the run at this place among the tables.
 type MakeOperation = fn(&SchemaSection, usize) -> Value;
 
-const OPERATIONS: [(&str, MakeOperation); 4] = [
+/// How many relationships name the table `hub`.
+const HUB_RELATIONSHIP_COUNT: usize = 50;
+
+/// Those that read the whole text, which takes longer.
+const WHOLE_TEXT_OPERATIONS: [(&str, MakeOperation); 2] = [
+    ("rename an enum, whole text", |schema, place| {
+        let id = &schema.enums[0].id;
+        json!({ "op": "enum.update", "id": id, "set": { "name": format!("status_{place}") } })
+    }),
+    ("add a schema, whole text", |_, place| {
+        json!({ "op": "schema.add", "schema": { "id": format!("schema-{place}"),
+            "name": format!("schema_{place}") } })
+    }),
+];
+
+const OPERATIONS: [(&str, MakeOperation); 8] = [
+    ("rename a table 50 links name", |schema, place| {
+        let hub = schema.tables.iter().find(|table| table.name == "hub");
+        let id = &hub.expect("the table").id;
+        json!({ "op": "table.update", "id": id, "set": { "name": format!("hub_{place}") } })
+    }),
+    (
+        "delete a column",
+        |schema, place| json!({ "op": "column.delete", "id": schema.tables[place].columns[8].id }),
+    ),
+    ("add a relationship", |schema, place| {
+        let end = |place: usize, column: usize| {
+            let table = &schema.tables[place];
+            json!({ "table_id": table.id, "column_ids": [table.columns[column].id] })
+        };
+        json!({ "op": "relationship.add", "relationship": { "id": format!("link-{place}"),
+            "kind": "many_to_one", "from": end(place, 6), "to": end(place + 1, 0) } })
+    }),
+    ("change a note", |schema, place| {
+        let id = &schema.notes[place * schema.notes.len() / schema.tables.len()].id;
+        json!({ "op": "note.update", "id": id, "set": { "content": format!("Changed {place}") } })
+    }),
     ("move a table", |schema, place| {
         let id = &schema.tables[place].id;
         json!({ "op": "layout.move", "moves": [{ "id": id, "x": place, "y": 7 }] })
@@ -193,9 +229,11 @@ fn measure_batches(text: &str, schema: &SchemaSection) {
         MEMORY.peak_usage() - before
     );
     document.measure();
-    for (step, make_operation) in OPERATIONS {
+    let short = OPERATIONS.map(|(step, make_operation)| (step, make_operation, RUN_COUNT));
+    let whole = WHOLE_TEXT_OPERATIONS.map(|(step, make_operation)| (step, make_operation, 20));
+    for (step, make_operation, run_count) in short.into_iter().chain(whole) {
         let (mut times, mut other_times) = (Vec::new(), Vec::new());
-        for number in 0..RUN_COUNT {
+        for number in 0..run_count {
             let operations = json!([make_operation(schema, place(number))]);
             let batch = LiveBatch {
                 operations: &operations,
@@ -294,6 +332,16 @@ fn measure_typed_renames(text: &str, schema: &SchemaSection) {
     );
 }
 
+/// The text with one more table, which many relationships name.
+fn with_hub(text: &str) -> String {
+    let mut text = format!("{text}\nTable hub {{\n  id bigint [pk]\n}}\n\n");
+    for table in 0..HUB_RELATIONSHIP_COUNT {
+        let table = table * TABLE_COUNT / HUB_RELATIONSHIP_COUNT;
+        text.push_str(&format!("Ref: table_{table}.name > hub.id\n"));
+    }
+    text
+}
+
 /// The place of the table of a run.
 fn place(number: usize) -> usize {
     number * TABLE_COUNT / RUN_COUNT
@@ -347,6 +395,9 @@ fn main() {
     });
     print_times("type in a note, the whole text", times.collect());
     drop(followed);
-    measure_batches(&text, &schema);
+    let text_with_hub = with_hub(&text);
+    let schema_with_hub =
+        ReadText::new(text_with_hub.clone(), DIALECT, &nothing, &mut || ids.next()).schema;
+    measure_batches(&text_with_hub, &schema_with_hub);
     measure_typed_renames(&text, &schema);
 }

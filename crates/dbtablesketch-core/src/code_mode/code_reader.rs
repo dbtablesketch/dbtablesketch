@@ -20,6 +20,7 @@ use crate::model::{Dialect, Id, SchemaSection};
 use crate::protocol::{CoreFailure, DbmlDiagnostic, DbmlSeverity, ErrorCode};
 
 /// The last good reading, with the ids the document has.
+#[cfg_attr(test, derive(Clone))]
 struct LastReading {
     reading_id: u64,
     schema: SchemaSection,
@@ -89,6 +90,9 @@ pub struct CodeReader {
     last: Option<LastReading>,
     /// What the last text was read with, until `tidy` frees it.
     leftovers: Option<(ReadTree, SchemaSection)>,
+    /// How many changes of the diagram became edits without the whole text being read.
+    #[cfg(all(test, feature = "live"))]
+    pub(crate) short_way_count: usize,
 }
 
 /// Written by hand: a derived one would put the formatting of the whole model into `dbml.wasm`.
@@ -307,6 +311,121 @@ impl CodeReader {
 
     /// Makes `text`, which says the schema of `previous`, follow each change after it.
     fn write(
+        &mut self,
+        text: &str,
+        writing: CodeWriting,
+        dialect: Dialect,
+        previous: LastReading,
+        reading_id: u64,
+        new_id: &mut dyn FnMut() -> Id,
+    ) -> CodeReadingAnswer {
+        #[cfg(feature = "live")]
+        let previous = {
+            #[cfg(test)]
+            let before = previous.clone();
+            match self.write_blocks_alone(text, &writing, dialect, previous, reading_id) {
+                Ok(written) => {
+                    #[cfg(test)]
+                    self.compare_with_whole_text(&written, text, writing, dialect, before);
+                    return CodeReadingAnswer::Written(Box::new(written));
+                }
+                Err(previous) => *previous,
+            }
+        };
+        self.write_whole_text(text, writing, dialect, previous, reading_id, new_id)
+    }
+
+    /// `write` for one change that takes no reading of the whole text; gives `previous` back as it
+    /// was when it does.
+    #[cfg(feature = "live")]
+    fn write_blocks_alone(
+        &mut self,
+        text: &str,
+        writing: &CodeWriting,
+        dialect: Dialect,
+        mut previous: LastReading,
+        reading_id: u64,
+    ) -> Result<WrittenCode, Box<LastReading>> {
+        let ([change], Some(known_text)) = (&*writing.changes, &mut previous.known_text) else {
+            return Err(Box::new(previous));
+        };
+        let changes_project =
+            known_text.has_project() && (change.name.is_some() || change.description.is_some());
+        let is_short = !writing.is_first_look
+            && change.code_relationships.is_none()
+            && known_text.is_read_as(dialect)
+            && !changes_project;
+        let edits = if is_short {
+            let schema = &mut previous.schema;
+            known_text.follow(text, schema, &change.schema, writing.code_relationships)
+        } else {
+            None
+        };
+        let Some(edits) = edits else {
+            return Err(Box::new(previous));
+        };
+        let diagnostics = known_text.diagnostics().iter().cloned();
+        let written = WrittenCode {
+            // As the whole reading puts its edits together.
+            edits: vec![TextEdit::default().then(&TextEdit::from_replacements(text, &edits))],
+            diagnostics: diagnostics.map(diagnostic_for_editors).collect(),
+            rewritten_objects: 0,
+            is_written_again: false,
+        };
+        previous.reading_id = reading_id;
+        if let Some(name) = &change.name {
+            previous.name.clone_from(name);
+        }
+        if let Some(description) = &change.description {
+            previous.description.clone_from(description);
+        }
+        self.last = Some(previous);
+        #[cfg(test)]
+        {
+            self.short_way_count += 1;
+        }
+        Ok(written)
+    }
+
+    /// Fails when reading the whole text gives anything else than `written` and what is kept now.
+    #[cfg(all(test, feature = "live"))]
+    fn compare_with_whole_text(
+        &self,
+        written: &WrittenCode,
+        text: &str,
+        writing: CodeWriting,
+        dialect: Dialect,
+        before: LastReading,
+    ) {
+        let context = format!("{:?}\n{text}", writing.changes);
+        let mut other = Self::new();
+        let answer = other.write_whole_text(text, writing, dialect, before, 0, &mut || {
+            "made by the whole reading".to_owned()
+        });
+        assert_eq!(
+            answer,
+            CodeReadingAnswer::Written(Box::new(written.clone())),
+            "{context}"
+        );
+        let (Some(short), Some(whole)) = (&self.last, &other.last) else {
+            panic!("nothing is kept: {context}");
+        };
+        assert!(
+            short.schema == whole.schema,
+            "the short way keeps\n{:?}\nand the whole reading\n{:?}\n{context}",
+            short.schema,
+            whole.schema
+        );
+        assert_eq!(short.known_text, whole.known_text, "{context}");
+        assert_eq!(
+            (&short.name, &short.description, short.has_project_note),
+            (&whole.name, &whole.description, whole.has_project_note),
+            "{context}"
+        );
+    }
+
+    /// `write` with the whole text read before and after the changes.
+    fn write_whole_text(
         &mut self,
         text: &str,
         writing: CodeWriting,

@@ -1,28 +1,22 @@
 //! Every place that names a table, a column or an enum follows its new name.
 
-use super::super::syntax_tree::SyntaxNode;
 use super::super::syntax_view::{
-    ColumnSyntax, EndpointSyntax, NamedSyntax, RecordsSyntax, RelationshipSyntax, SyntaxView,
-    SyntaxWithSettings, TableGroupSyntax, TableSyntax, WrittenName, blocks_at_the_top,
+    ColumnSyntax, EndpointSyntax, NamedSyntax, SyntaxView, SyntaxWithSettings, WrittenName,
 };
 use super::Editing;
 use super::names::{follow_column, follow_enum, follow_table};
+use super::written_blocks::WrittenBlocks;
 use crate::model::{Column, ColumnType, Table};
 
 impl Editing<'_> {
-    pub(super) fn follow_names(
-        &mut self,
-        root: &SyntaxNode,
-        tables: &[TableSyntax],
-        relationships: &[RelationshipSyntax],
-    ) {
-        let before_tables = self.before.schema.tables.iter();
-        for (syntax, before) in tables.iter().zip(before_tables) {
+    pub(super) fn follow_names(&mut self, blocks: &WrittenBlocks) {
+        let are_enums_same = self.after.has_enums_of(&self.before);
+        for &(syntax, before) in &blocks.tables {
             let Some(after) = self.after.table(&before.id) else {
                 continue;
             };
             for (column_syntax, column) in syntax.columns().zip(&before.columns) {
-                self.follow_in_column(&column_syntax, column, before, after);
+                self.follow_in_column(&column_syntax, column, (before, after), are_enums_same);
             }
             for part in syntax.indexes().flat_map(|index| index.parts()) {
                 if let Some([name]) = part.name().map(|name| name.written_parts()).as_deref() {
@@ -33,18 +27,17 @@ impl Editing<'_> {
                 self.follow_columns(&records.column_names().unwrap_or_default(), before);
             }
         }
-        for line in relationships.iter().flat_map(|block| block.lines()) {
+        for line in blocks.relationships.iter().flat_map(|block| block.lines()) {
             for side in [line.left_side(), line.right_side()].into_iter().flatten() {
                 self.follow_endpoint(&side);
             }
         }
-        for member in blocks_at_the_top::<TableGroupSyntax>(root).flat_map(|group| group.members())
-        {
+        for member in blocks.groups.iter().flat_map(|(group, _)| group.members()) {
             if let Some(name) = member.name() {
                 self.follow_table_name(&name.written_parts());
             }
         }
-        for records in blocks_at_the_top::<RecordsSyntax>(root) {
+        for records in &blocks.records {
             let Some(name) = records.name().map(|name| name.written_parts()) else {
                 continue;
             };
@@ -79,8 +72,8 @@ impl Editing<'_> {
         &mut self,
         syntax: &ColumnSyntax,
         column: &Column,
-        before: &Table,
-        after: &Table,
+        (before, after): (&Table, &Table),
+        are_enums_same: bool,
     ) {
         let new_column = after.columns.iter().find(|found| found.id == column.id);
         let settings = syntax.settings();
@@ -90,17 +83,25 @@ impl Editing<'_> {
             && let Some(type_syntax) = syntax.column_type()
             && let Some(name) = type_syntax.name()
         {
-            follow_enum(
-                &mut self.changes,
-                &name.written_parts(),
-                enum_id,
-                (&self.before, before),
-                (&self.after, after),
-                (
-                    type_syntax.range(),
-                    self.writer.column_type(after, new_column),
-                ),
-            );
+            let written_name = name.written_parts();
+            // A quoted type that holds more than the name (`"mood[]"`) is written anew, but not when
+            // only something else got another name.
+            let is_same_name = are_enums_same
+                && before.schema_id == after.schema_id
+                && !self.before.is_enum(&written_name, before, enum_id);
+            if !is_same_name {
+                follow_enum(
+                    &mut self.changes,
+                    &written_name,
+                    enum_id,
+                    (&self.before, before),
+                    (&self.after, after),
+                    (
+                        type_syntax.range(),
+                        self.writer.column_type(after, new_column),
+                    ),
+                );
+            }
             // `default: Status.active` names the enum too.
             let defaults = settings
                 .iter()

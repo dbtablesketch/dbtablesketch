@@ -12,7 +12,7 @@ use super::super::syntax_kind::SyntaxKind;
 use super::super::syntax_tree::NodeView;
 use super::super::syntax_view::{
     EndpointSyntax, NamedSyntax, RelationshipLineSyntax, RelationshipSyntax, SettingSyntax,
-    SyntaxView, SyntaxWithSettings, TableSyntax,
+    SyntaxView, SyntaxWithSettings,
 };
 use super::super::write_dbml::{
     fits_in_column, present, referential_action_text, relationship_operator,
@@ -20,6 +20,7 @@ use super::super::write_dbml::{
 use super::Editing;
 use super::columns::{SettingEdits, written_note};
 use super::text_changes::bytes;
+use super::written_blocks::WrittenBlocks;
 use crate::model::{CodeRelationships, Id, Relationship, RelationshipEnd, RelationshipKind};
 
 /// The relationships that leave the place they are written at, or have none.
@@ -146,11 +147,7 @@ impl<'run> Editing<'run> {
 
     /// Takes out the relationships that are gone and edits the changed ones. Gives those that
     /// have to move and the new ones.
-    pub(super) fn edit_relationships(
-        &mut self,
-        tables: &[TableSyntax],
-        blocks: &[RelationshipSyntax],
-    ) -> MovedRelationships {
+    pub(super) fn edit_relationships(&mut self, blocks: &WrittenBlocks) -> MovedRelationships {
         let known = self.before.schema.relationships.iter();
         let known: HashSet<&Id> = known.map(|one| &one.id).collect();
         let new_ones = self.after.schema.relationships.iter().map(|one| &one.id);
@@ -163,10 +160,9 @@ impl<'run> Editing<'run> {
         if fates.is_empty() && self.to_write_anew.is_empty() {
             return moved;
         }
-        let before = self.before.schema;
         let by_columns = self.relationships_by_columns();
         let fate_of = |id: &Id| fates.get(id).copied().unwrap_or(Fate::Stays);
-        for (syntax, table) in tables.iter().zip(&before.tables) {
+        for &(syntax, table) in &blocks.tables {
             let is_whole = self.to_write_anew.contains(&table.id);
             for (column_syntax, column) in syntax.columns().zip(&table.columns) {
                 let left = RelationshipEnd {
@@ -201,7 +197,7 @@ impl<'run> Editing<'run> {
                 }
             }
         }
-        for block in blocks {
+        for block in &blocks.relationships {
             let lines: Vec<RelationshipLineSyntax> = block.lines().collect();
             let found: Vec<FoundLine> = lines
                 .iter()
@@ -260,23 +256,22 @@ impl<'run> Editing<'run> {
     /// gives them. One with a comment of its own stays, since the comment would go with it.
     pub(super) fn take_out_relationships(
         &mut self,
-        tables: &[TableSyntax],
-        blocks: &[RelationshipSyntax],
+        blocks: &WrittenBlocks,
         code_relationships: CodeRelationships,
     ) -> MovedRelationships {
         let mut by_columns = self.relationships_by_columns();
         // Of a link written twice only the first shows, so both stay as they are written.
-        for [from, to] in self.columns_linked_twice(tables, blocks) {
+        for [from, to] in self.columns_linked_twice(blocks) {
             by_columns.remove(&linked_ends(from, to));
         }
         let mut moved = MovedRelationships::default();
         if code_relationships == CodeRelationships::InColumn {
-            for block in blocks {
+            for block in &blocks.relationships {
                 self.take_out_lines(block, &by_columns, &mut moved.to_write);
             }
             return moved;
         }
-        for (syntax, table) in tables.iter().zip(&self.before.schema.tables) {
+        for &(syntax, table) in &blocks.tables {
             for (column_syntax, column) in syntax.columns().zip(&table.columns) {
                 let left = RelationshipEnd {
                     table_id: table.id.clone(),
@@ -301,14 +296,10 @@ impl<'run> Editing<'run> {
     }
 
     /// The sides of each relationship that the text says more than once.
-    fn columns_linked_twice(
-        &self,
-        tables: &[TableSyntax],
-        blocks: &[RelationshipSyntax],
-    ) -> Vec<[&'run RelationshipEnd; 2]> {
+    fn columns_linked_twice(&self, blocks: &WrittenBlocks) -> Vec<[&'run RelationshipEnd; 2]> {
         let by_columns = self.relationships_by_columns();
         let mut said: Vec<&Relationship> = Vec::new();
-        for (syntax, table) in tables.iter().zip(&self.before.schema.tables) {
+        for &(syntax, table) in &blocks.tables {
             for (column_syntax, column) in syntax.columns().zip(&table.columns) {
                 let left = RelationshipEnd {
                     table_id: table.id.clone(),
@@ -322,7 +313,8 @@ impl<'run> Editing<'run> {
                 }));
             }
         }
-        let lines = blocks.iter().flat_map(RelationshipSyntax::lines);
+        let lines = blocks.relationships.iter();
+        let lines = lines.flat_map(RelationshipSyntax::lines);
         said.extend(lines.filter_map(|line| Some(self.said_by_line(&line, &by_columns)?.0)));
         let mut known = HashSet::new();
         said.retain(|one| !known.insert(&one.id));

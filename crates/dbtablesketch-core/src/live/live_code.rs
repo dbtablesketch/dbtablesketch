@@ -69,6 +69,13 @@ impl Clone for LiveCode {
 }
 
 impl LiveCode {
+    /// How many batches of operations the text followed without being read as a whole, since it was
+    /// opened.
+    #[cfg(test)]
+    pub(super) fn short_way_count(&self) -> usize {
+        self.reader.short_way_count
+    }
+
     /// Forgets what was read: the document or its text changed in another way than by
     /// [`LiveCode::follow`], or not after all.
     pub(super) fn forget(&mut self) {

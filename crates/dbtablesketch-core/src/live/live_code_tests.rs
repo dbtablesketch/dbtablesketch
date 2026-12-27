@@ -515,6 +515,26 @@ fn a_change_the_text_says_nothing_of_makes_no_edits() {
 
 // AC: RT-06.6
 #[test]
+fn a_batch_that_changes_one_object_does_not_read_the_whole_text() {
+    let mut copies = Copies::new(diagram_with_text(SHOP));
+    let batches: [fn(&Copies) -> Value; 3] = [
+        |copies| copies.update_column("customers", "id", &json!({ "name": "key" })),
+        |copies| copies.rename("orders", "sales_orders"),
+        |_| {
+            json!([{ "op": "table.add", "table": { "id": "added", "name": "added",
+                "columns": [{ "id": "added-id", "name": "id" }] } }])
+        },
+    ];
+    for (count, make_operations) in batches.iter().enumerate() {
+        let operations = make_operations(&copies);
+        copies.require(&operations);
+        assert_eq!(copies.server.short_way_count(), count + 1, "{operations}");
+        copies.assert_text_is_the_diagram("the short way");
+    }
+}
+
+// AC: RT-06.6
+#[test]
 fn the_text_says_the_diagram_after_every_operation() {
     let mut ran: BTreeMap<String, usize> = BTreeMap::new();
     for seed in 0..20 {

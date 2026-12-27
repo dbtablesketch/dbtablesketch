@@ -6,11 +6,9 @@ use std::ops::Range;
 
 use super::super::dbml_text::{dbml_name, dbml_string};
 use super::super::mapping::ProjectDetails;
-use super::super::syntax_kind::SyntaxKind;
-use super::super::syntax_tree::{NodeView, SyntaxNode};
 use super::super::syntax_view::{
     EnumSyntax, EnumValueSyntax, NamedSyntax, NoteSyntax, ProjectSyntax, StickyNoteSyntax,
-    SyntaxView, SyntaxWithSettings, TableGroupSyntax, blocks_at_the_top,
+    SyntaxView, SyntaxWithSettings, TableGroupSyntax,
 };
 use super::super::write_dbml::{enum_value_line, note_lines, note_name, present};
 use super::Editing;
@@ -18,6 +16,7 @@ use super::columns::{SettingEdits, written_note};
 use super::relationships::MovedRelationships;
 use super::tables::{BodyPlace, ObjectLine, arrange_lines};
 use super::text_changes::bytes;
+use super::written_blocks::{BlockPlaces, ObjectPlaces, WrittenBlocks};
 use crate::model::{Enum, EnumValue, Group, Id, Note};
 
 /// Whether a text says the same of both groups. The tables in them are not looked at.
@@ -34,18 +33,15 @@ pub(super) fn is_same_note(read: &Note, note: &Note) -> bool {
 }
 
 impl Editing<'_> {
-    pub(super) fn edit_other_objects(&mut self, root: &SyntaxNode) {
-        let enums = blocks_at_the_top::<EnumSyntax>(root);
-        for (syntax, before) in enums.zip(&self.before.schema.enums) {
-            self.edit_enum(&syntax, before);
+    pub(super) fn edit_other_objects(&mut self, blocks: &WrittenBlocks) {
+        for (syntax, before) in &blocks.enums {
+            self.edit_enum(syntax, before);
         }
-        let groups = blocks_at_the_top::<TableGroupSyntax>(root);
-        for (syntax, before) in groups.zip(&self.before.schema.groups) {
-            self.edit_group(&syntax, before);
+        for (syntax, before) in &blocks.groups {
+            self.edit_group(syntax, before);
         }
-        let notes = blocks_at_the_top::<StickyNoteSyntax>(root);
-        for (syntax, before) in notes.zip(&self.before.schema.notes) {
-            self.edit_note(&syntax, before);
+        for (syntax, before) in &blocks.notes {
+            self.edit_note(syntax, before);
         }
     }
 
@@ -158,10 +154,7 @@ impl Editing<'_> {
 
     /// Changes the name and the note of the first `Project`. A name it does not have stays out; a
     /// new description gets a note.
-    pub(super) fn edit_project(&mut self, root: &SyntaxNode, project: &ProjectDetails) {
-        let Some(syntax) = blocks_at_the_top::<ProjectSyntax>(root).next() else {
-            return;
-        };
+    pub(super) fn edit_project(&mut self, syntax: &ProjectSyntax, project: &ProjectDetails) {
         if let Some(new_name) = project.name.as_ref().filter(|name| !name.trim().is_empty())
             && let Some(written) = syntax.name().and_then(|name| name.written_parts().pop())
             && written.text != *new_name
@@ -326,56 +319,40 @@ impl Editing<'_> {
 
     /// Writes the blocks of new objects: behind the last one of their kind, or at the end of the
     /// text in the writer's order when there is none (CM-04.3).
-    pub(super) fn add_blocks(&mut self, root: &SyntaxNode, moved: &MovedRelationships) {
-        let (before, after) = (self.before.schema, self.after.schema);
+    pub(super) fn add_blocks(&mut self, places: &BlockPlaces, moved: &MovedRelationships) {
+        let after = self.after.schema;
         let writer = &self.writer;
-        let nodes = |kind: SyntaxKind| -> Vec<Range<usize>> {
-            let blocks = NodeView::new(root).children();
-            blocks
-                .filter(|block| block.kind() == kind)
-                .map(|block| bytes(block.text_range()))
-                .collect()
-        };
         let new_relationships: Vec<String> = after
             .relationships
             .iter()
             .filter(|one| moved.to_write.contains(&one.id) && !writer.is_in_column(one))
             .filter_map(|one| writer.relationship_line(one))
             .collect();
-        let enums = NewBlocks {
-            nodes: nodes(SyntaxKind::Enum),
-            known: before.enums.iter().map(|one| &one.id).collect(),
-            objects: after.enums.iter().map(|one| (&one.id, one)).collect(),
+        let enum_lines = |id: &Id| {
+            let found = self.after.named_enum(id);
+            found.map_or_else(Vec::new, |one| writer.enum_lines(one))
         };
-        let tables = NewBlocks {
-            nodes: nodes(SyntaxKind::Table),
-            known: before.tables.iter().map(|one| &one.id).collect(),
-            objects: after.tables.iter().map(|one| (&one.id, one)).collect(),
+        let table_lines = |id: &Id| {
+            let found = self.after.table(id);
+            found.map_or_else(Vec::new, |one| writer.table_lines(one))
         };
-        let groups = NewBlocks {
-            nodes: nodes(SyntaxKind::TableGroup),
-            known: before.groups.iter().map(|one| &one.id).collect(),
-            objects: after.groups.iter().map(|one| (&one.id, one)).collect(),
+        let group_lines = |id: &Id| {
+            let found = after.groups.iter().find(|one| one.id == *id);
+            found.map_or_else(Vec::new, |one| writer.group_lines(one))
         };
-        let notes = NewBlocks {
-            nodes: nodes(SyntaxKind::StickyNote),
-            known: before.notes.iter().map(|one| &one.id).collect(),
-            objects: after
-                .notes
-                .iter()
-                .enumerate()
-                .map(|(position, one)| (&one.id, (position, one)))
-                .collect(),
+        let lines_of_note = |id: &Id| {
+            let mut notes = after.notes.iter().enumerate();
+            let found = notes.find(|(_, one)| one.id == *id);
+            found.map_or_else(Vec::new, |(position, one)| note_lines(position, one))
         };
-        let mut placed = enums.placed(&|one| writer.enum_lines(one));
-        placed.extend(tables.placed(&|one| writer.table_lines(one)));
-        let relationship_nodes = nodes(SyntaxKind::Relationship);
-        let last_relationship = relationship_nodes
-            .iter()
-            .rfind(|node| !self.changes.is_deleted(node.end))
+        let mut placed = place_new_blocks(&places.enums, &enum_lines);
+        placed.extend(place_new_blocks(&places.tables, &table_lines));
+        let mut last_relationship = places.relationships.iter().rev();
+        let last_relationship = last_relationship
+            .find(|node| !self.changes.is_deleted(node.end))
             .map(|node| node.end);
-        let mut following = groups.placed(&|one| writer.group_lines(one));
-        following.extend(notes.placed(&|(position, one)| note_lines(*position, one)));
+        let mut following = place_new_blocks(&places.groups, &group_lines);
+        following.extend(place_new_blocks(&places.notes, &lines_of_note));
 
         let mut at_the_end: Vec<String> = Vec::new();
         self.place_blocks(placed, &mut at_the_end);
@@ -417,49 +394,31 @@ enum BlockPlace {
 /// The lines of a new block with its place.
 type PlacedLines = (BlockPlace, Vec<String>);
 
-/// The objects of one kind and the blocks the text has of it.
-struct NewBlocks<'schema, Object> {
-    nodes: Vec<Range<usize>>,
-    /// The ids of `nodes`.
-    known: Vec<&'schema Id>,
-    /// All objects as they are now, in order.
-    objects: Vec<(&'schema Id, Object)>,
-}
-
-impl<Object> NewBlocks<'_, Object> {
-    /// The lines of each new object with its place: beside the objects it stands between, else
-    /// behind the last block of its kind.
-    fn placed(&self, lines_of: &dyn Fn(&Object) -> Vec<String>) -> Vec<PlacedLines> {
-        let places: HashMap<&Id, usize> = self
-            .known
-            .iter()
-            .enumerate()
-            .map(|(place, id)| (*id, place))
-            .collect();
-        let staying: Vec<Option<&Range<usize>>> = self
-            .objects
-            .iter()
-            .map(|(id, _)| self.nodes.get(*places.get(id)?))
-            .collect();
-        let last_end = staying.iter().flatten().map(|node| node.end).max();
-        let last_staying = staying.iter().rposition(Option::is_some);
-        let first_staying = staying.iter().flatten().next();
-        let mut placed = Vec::new();
-        let mut end_before = None;
-        for (number, (_, object)) in self.objects.iter().enumerate() {
-            if let Some(node) = staying[number] {
-                end_before = Some(node.end);
-                continue;
-            }
-            let has_follower = last_staying.is_some_and(|last| number < last);
-            let place = match (end_before, first_staying, last_end) {
-                (Some(end), _, _) if has_follower => BlockPlace::After(end),
-                (None, Some(first), _) => BlockPlace::Before(first.start),
-                (_, _, Some(end)) => BlockPlace::After(end),
-                _ => BlockPlace::End,
-            };
-            placed.push((place, lines_of(object)));
+/// The lines of each new object with its place: beside the objects it stands between, else behind
+/// the last block of its kind.
+fn place_new_blocks(
+    objects: &ObjectPlaces,
+    lines_of: &dyn Fn(&Id) -> Vec<String>,
+) -> Vec<PlacedLines> {
+    let staying = || objects.iter().filter_map(|(_, node)| node.as_ref());
+    let last_end = staying().map(|node| node.end).max();
+    let first_staying = staying().next();
+    let last_staying = objects.iter().rposition(|(_, node)| node.is_some());
+    let mut placed = Vec::new();
+    let mut end_before = None;
+    for (number, (id, node)) in objects.iter().enumerate() {
+        if let Some(node) = node {
+            end_before = Some(node.end);
+            continue;
         }
-        placed
+        let has_follower = last_staying.is_some_and(|last| number < last);
+        let place = match (end_before, first_staying, last_end) {
+            (Some(end), _, _) if has_follower => BlockPlace::After(end),
+            (None, Some(first), _) => BlockPlace::Before(first.start),
+            (_, _, Some(end)) => BlockPlace::After(end),
+            _ => BlockPlace::End,
+        };
+        placed.push((place, lines_of(id)));
     }
+    placed
 }

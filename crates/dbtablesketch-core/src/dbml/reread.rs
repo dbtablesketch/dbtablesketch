@@ -9,6 +9,8 @@
 use std::ops::Range;
 
 use super::diagnostics::{Diagnostic, Severity, diagnose_alone};
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+use super::edits::BlockNames;
 use super::edits::bytes;
 use super::mapping::{known_enum_id, map_table_alone, table_links};
 use super::matching::keep_known_table;
@@ -19,21 +21,39 @@ use super::syntax_view::{TableSyntax, blocks_at_the_top};
 use crate::model::{Dialect, Id, SchemaSection, Table};
 
 /// A block at the top of a text.
-#[derive(Clone, Debug)]
-struct Block {
-    is_table: bool,
-    range: Range<usize>,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Block {
+    pub(super) kind: SyntaxKind,
+    pub(super) range: Range<usize>,
+    /// An edit that is read alone leaves them as they are.
+    #[cfg(all(feature = "live", feature = "dbml-import"))]
+    pub(super) names: BlockNames,
+}
+
+impl Block {
+    pub(super) fn new(node: NodeView) -> Self {
+        Self {
+            kind: node.kind(),
+            range: bytes(node.text_range()),
+            #[cfg(all(feature = "live", feature = "dbml-import"))]
+            names: BlockNames::of(node),
+        }
+    }
+
+    pub(super) fn is_table(&self) -> bool {
+        self.kind == SyntaxKind::Table
+    }
 }
 
 /// A text that was read, with what an edit of it needs.
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KnownText {
-    text: String,
-    dialect: Dialect,
+    pub(super) text: String,
+    pub(super) dialect: Dialect,
     /// In text order.
-    blocks: Vec<Block>,
+    pub(super) blocks: Vec<Block>,
     /// What there is to tell about it; no errors.
-    diagnostics: Vec<Diagnostic>,
+    pub(super) diagnostics: Vec<Diagnostic>,
 }
 
 /// What an edit changed.
@@ -74,7 +94,7 @@ fn same_length(first: &[u8], second: &[u8], is_at_end: bool) -> usize {
     length
 }
 
-fn units_in(text: &str) -> u32 {
+pub(super) fn units_in(text: &str) -> u32 {
     if text.is_ascii() {
         return u32::try_from(text.len()).unwrap_or(u32::MAX);
     }
@@ -100,21 +120,14 @@ impl KnownText {
         if has_errors || has_problems {
             return None;
         }
-        let blocks: Vec<(SyntaxKind, Range<usize>)> = NodeView::new(&parsed.tree)
-            .children()
-            .map(|block| (block.kind(), bytes(block.text_range())))
-            .collect();
-        if blocks.iter().any(|(kind, _)| *kind == SyntaxKind::Records) {
+        let blocks = || NodeView::new(&parsed.tree).children();
+        if blocks().any(|block| block.kind() == SyntaxKind::Records) {
             return None;
         }
-        let blocks = blocks.into_iter().map(|(kind, range)| Block {
-            is_table: kind == SyntaxKind::Table,
-            range,
-        });
         Some(Self {
             text: text.to_owned(),
             dialect,
-            blocks: blocks.collect(),
+            blocks: blocks().map(Block::new).collect(),
             diagnostics: diagnostics.to_vec(),
         })
     }
@@ -157,7 +170,10 @@ impl KnownText {
         let mut changed_table = None;
         if !lines.blocks.is_empty() {
             let blocks_before = self.blocks.get(..lines.blocks.start)?;
-            let place = blocks_before.iter().filter(|block| block.is_table).count();
+            let place = blocks_before
+                .iter()
+                .filter(|block| block.is_table())
+                .count();
             let known = schema.tables.get(place)?;
             let table = reread_table(old_lines, &parsed, dialect, known, schema, new_id)?;
             changed_table = (table != *known).then_some((place, table));
@@ -214,7 +230,7 @@ impl KnownText {
         let blocks = first..after;
         let is_one_table = match self.blocks.get(blocks.clone())? {
             [] => true,
-            [block] => block.is_table,
+            [block] => block.is_table(),
             _ => false,
         };
         if !is_one_table {

@@ -5,10 +5,16 @@ use serde_json::{Value, json};
 
 use super::super::mapping::ProjectDetails;
 use super::super::mapping_tests::valid_fixtures;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+use super::super::reread::KnownText;
 use super::super::round_trip_tests::SchemaMaker;
 use super::super::write_dbml;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+use super::text_changes::TextReplacement;
 use super::text_changes::replaced;
 use super::{FollowedText, ReadText, differing_ids, follow_schema};
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+use crate::code_mode::SchemaChange;
 use crate::editing::run_operations;
 use crate::model::{CodeRelationships, Diagram, Dialect, SchemaSection};
 
@@ -74,6 +80,8 @@ pub(super) struct Sheet {
     pub(super) text: String,
     id_count: usize,
     rewritten_objects: usize,
+    /// How many changes the text followed without being read as a whole.
+    pub(super) short_way_count: usize,
     /// What the next change is of the diagram's name and description.
     pub(super) project: ProjectDetails,
 }
@@ -97,6 +105,7 @@ impl Sheet {
             text: text.to_owned(),
             id_count,
             rewritten_objects: 0,
+            short_way_count: 0,
             project: ProjectDetails::default(),
         }
     }
@@ -148,6 +157,8 @@ impl Sheet {
             format!("id-{id_count}")
         };
         let read = ReadText::new(self.text.clone(), dialect, before, &mut make_id);
+        #[cfg(all(feature = "live", feature = "dbml-import"))]
+        let short_way = follow_short_way(&read, &self.diagram, &self.project);
         let followed = follow_schema(
             read,
             &self.diagram.schema,
@@ -162,6 +173,22 @@ impl Sheet {
             text = replaced(&text, 0..text.len(), edits);
         }
         assert_eq!(text, followed.read.text);
+        #[cfg(all(feature = "live", feature = "dbml-import"))]
+        if let Some((known_text, schema, edits)) = short_way {
+            self.short_way_count += 1;
+            let edits: Vec<_> = Some(edits)
+                .filter(|edits| !edits.is_empty())
+                .into_iter()
+                .collect();
+            assert_eq!(edits, followed.edits, "{}", self.text);
+            assert_eq!(schema, followed.read.schema, "{}", self.text);
+            assert_eq!(
+                Some(known_text),
+                followed.read.known_text(dialect),
+                "{}",
+                self.text
+            );
+        }
         self.rewritten_objects += followed.rewritten_objects;
         self.text = text;
         followed
@@ -187,6 +214,24 @@ impl Sheet {
         let same = self.schema().clone();
         assert!(self.follow(&same).edits.is_empty(), "{operation}");
     }
+}
+
+/// The text after the change by the short way, with its schema and its edits, when it takes that.
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+fn follow_short_way(
+    read: &ReadText,
+    diagram: &Diagram,
+    project: &ProjectDetails,
+) -> Option<(KnownText, SchemaSection, Vec<TextReplacement>)> {
+    let mut known_text = read.known_text(diagram.dialect)?;
+    if known_text.has_project() && *project != ProjectDetails::default() {
+        return None;
+    }
+    let change = SchemaChange::between(&read.schema, &diagram.schema);
+    let mut schema = read.schema.clone();
+    let code_relationships = diagram.settings.code_relationships;
+    let edits = known_text.follow(&read.text, &mut schema, &change, code_relationships)?;
+    Some((known_text, schema, edits))
 }
 
 /// Runs one command on the shop and expects these replacements.

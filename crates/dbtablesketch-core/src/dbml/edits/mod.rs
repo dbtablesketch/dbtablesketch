@@ -10,6 +10,10 @@
 mod columns;
 #[cfg(test)]
 pub(crate) mod every_operation_tests;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+mod follow_blocks;
+#[cfg(all(test, feature = "live", feature = "dbml-import"))]
+mod follow_blocks_tests;
 mod names;
 #[cfg(test)]
 mod object_tests;
@@ -24,6 +28,7 @@ mod tables;
 #[cfg(test)]
 mod tests;
 mod text_changes;
+mod written_blocks;
 
 use std::collections::{HashMap, HashSet};
 
@@ -34,8 +39,7 @@ use super::parser::{ParsedText, parse};
 use super::reread::KnownText;
 use super::syntax_tree::NodeView;
 use super::syntax_view::{
-    EnumSyntax, RelationshipSyntax, StickyNoteSyntax, TableGroupSyntax, TableSyntax,
-    blocks_at_the_top,
+    EnumSyntax, StickyNoteSyntax, TableGroupSyntax, TableSyntax, blocks_at_the_top,
 };
 use super::write_dbml::{DbmlWriter, settle_key_columns, write_dbml_as};
 use crate::model::{CodeRelationships, Dialect, Id, SchemaSection, Table};
@@ -43,9 +47,12 @@ use text_changes::TextChanges;
 
 use relationships::MovedRelationships;
 
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+pub(super) use follow_blocks::BlockNames;
 pub(super) use names::Names;
 pub use text_changes::TextReplacement;
 pub(super) use text_changes::{bytes, line_end_of, replaced};
+use written_blocks::{BlockPlaces, WrittenBlocks};
 
 /// A text with what it says.
 #[derive(Debug)]
@@ -367,15 +374,17 @@ struct Editing<'run> {
 
 impl<'run> Editing<'run> {
     fn new(
-        read: &'run ReadText,
+        text: &'run str,
+        indentation_unit: String,
+        before: &'run SchemaSection,
         schema: &'run SchemaSection,
         to_write_anew: &'run HashSet<Id>,
     ) -> Self {
         Self {
-            changes: TextChanges::new(&read.text, indentation_unit(read)),
-            before: Names::new(&read.schema),
+            changes: TextChanges::new(text, indentation_unit),
+            before: Names::new(before),
             after: Names::new(schema),
-            before_writer: DbmlWriter::new(&read.schema),
+            before_writer: DbmlWriter::new(before),
             writer: DbmlWriter::new(schema),
             to_write_anew,
         }
@@ -390,30 +399,66 @@ impl<'run> Editing<'run> {
             }));
         }
     }
+
+    /// The edits of `blocks` that make each object say what it has to, and the new blocks.
+    fn edit_blocks(
+        mut self,
+        blocks: &WrittenBlocks,
+        places: &BlockPlaces,
+        project: &ProjectDetails,
+        code_relationships: CodeRelationships,
+    ) -> Vec<TextReplacement> {
+        if !self.after.are_as_in(&self.before) {
+            self.follow_names(blocks);
+        }
+        // A relationship can stand on a column, so both have to know which ones go.
+        let moved = self.edit_relationships(blocks);
+        self.write_moved(&moved, code_relationships);
+        self.edit_tables(blocks, &moved);
+        self.edit_other_objects(blocks);
+        if let Some(syntax) = &blocks.project {
+            self.edit_project(syntax, project);
+        }
+        self.add_blocks(places, &moved);
+        self.changes.finish()
+    }
 }
 
-/// What one level of indentation is in the text: that of the first line in a block.
-fn indentation_unit(read: &ReadText) -> String {
-    let changes = TextChanges::new(&read.text, String::new());
-    let root = NodeView::new(&read.parsed.tree);
-    for block in root.children() {
-        let lines = block
-            .children()
-            .filter(|child| child.kind() == super::syntax_kind::SyntaxKind::Body)
-            .flat_map(NodeView::children);
-        for line in lines {
-            let start = bytes(line.text_range()).start;
-            let indentation = changes.indentation_at(start);
-            if changes.is_first_on_line(start) && !indentation.is_empty() {
-                let of_block = changes.indentation_at(bytes(block.text_range()).start);
-                let unit = indentation.strip_prefix(of_block).unwrap_or(indentation);
-                if !unit.is_empty() {
-                    return unit.to_owned();
-                }
+/// What one level of indentation is in a text with these blocks: that of the first line in one.
+fn indentation_unit<'tree>(text: &str, blocks: impl Iterator<Item = NodeView<'tree>>) -> String {
+    let changes = TextChanges::new(text, String::new());
+    let mut units = blocks.filter_map(|block| indentation_in(&changes, block));
+    units.next().unwrap_or_else(|| "  ".to_owned())
+}
+
+/// The indentation of the first line in a block that has some.
+fn indentation_in(changes: &TextChanges, block: NodeView) -> Option<String> {
+    let lines = block
+        .children()
+        .filter(|child| child.kind() == super::syntax_kind::SyntaxKind::Body)
+        .flat_map(NodeView::children);
+    for line in lines {
+        let start = bytes(line.text_range()).start;
+        let indentation = changes.indentation_at(start);
+        if changes.is_first_on_line(start) && !indentation.is_empty() {
+            let of_block = changes.indentation_at(bytes(block.text_range()).start);
+            let unit = indentation.strip_prefix(of_block).unwrap_or(indentation);
+            if !unit.is_empty() {
+                return Some(unit.to_owned());
             }
         }
     }
-    "  ".to_owned()
+    None
+}
+
+/// What the edits of a whole text need.
+fn edit_text<'run>(
+    read: &'run ReadText,
+    schema: &'run SchemaSection,
+    to_write_anew: &'run HashSet<Id>,
+) -> Editing<'run> {
+    let unit = indentation_unit(&read.text, NodeView::new(&read.parsed.tree).children());
+    Editing::new(&read.text, unit, &read.schema, schema, to_write_anew)
 }
 
 /// The edits that move the relationships and change nothing they say.
@@ -422,14 +467,12 @@ fn edit_relationships_alone(
     code_relationships: CodeRelationships,
 ) -> Vec<TextReplacement> {
     let nothing = HashSet::new();
-    let mut editing = Editing::new(read, &read.schema, &nothing);
-    let root = &read.parsed.tree;
-    let tables: Vec<TableSyntax> = blocks_at_the_top(root).collect();
-    let blocks: Vec<RelationshipSyntax> = blocks_at_the_top(root).collect();
-    let moved = editing.take_out_relationships(&tables, &blocks, code_relationships);
+    let mut editing = edit_text(read, &read.schema, &nothing);
+    let blocks = WrittenBlocks::of_text(&read.parsed.tree, &read.schema);
+    let moved = editing.take_out_relationships(&blocks, code_relationships);
     editing.write_moved(&moved, code_relationships);
-    editing.edit_tables(root, &tables, &moved);
-    editing.add_blocks(root, &moved);
+    editing.edit_tables(&blocks, &moved);
+    editing.add_blocks(&BlockPlaces::of_text(&blocks, &read.schema), &moved);
     editing.changes.finish()
 }
 
@@ -442,19 +485,8 @@ fn edit_objects(
     code_relationships: CodeRelationships,
     to_write_anew: &HashSet<Id>,
 ) -> Vec<TextReplacement> {
-    let mut editing = Editing::new(read, schema, to_write_anew);
-    let root = &read.parsed.tree;
-    let tables: Vec<TableSyntax> = blocks_at_the_top(root).collect();
-    let relationships: Vec<RelationshipSyntax> = blocks_at_the_top(root).collect();
-    if !editing.after.are_as_in(&editing.before) {
-        editing.follow_names(root, &tables, &relationships);
-    }
-    // A relationship can stand on a column, so both have to know which ones go.
-    let moved = editing.edit_relationships(&tables, &relationships);
-    editing.write_moved(&moved, code_relationships);
-    editing.edit_tables(root, &tables, &moved);
-    editing.edit_other_objects(root);
-    editing.edit_project(root, project);
-    editing.add_blocks(root, &moved);
-    editing.changes.finish()
+    let blocks = WrittenBlocks::of_text(&read.parsed.tree, &read.schema);
+    let places = BlockPlaces::of_text(&blocks, schema);
+    let editing = edit_text(read, schema, to_write_anew);
+    editing.edit_blocks(&blocks, &places, project, code_relationships)
 }
