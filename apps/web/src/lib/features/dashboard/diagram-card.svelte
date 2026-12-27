@@ -32,9 +32,11 @@
     onDelete: (diagram: DashboardDiagram) => void;
     onEdit?: (diagram: DashboardDiagram) => void;
     onMakeCopy?: (diagram: DashboardDiagram) => void;
+    /** Given only where the person is a guest (TM-06.4). */
+    onLeave?: (diagram: DashboardDiagram) => void;
   };
 
-  let { diagram, now, onDelete, onEdit, onMakeCopy }: Props = $props();
+  let { diagram, now, onDelete, onEdit, onMakeCopy, onLeave }: Props = $props();
 
   const place = useDiagramPlace();
 
@@ -184,6 +186,7 @@
       {onDelete}
       {onEdit}
       {onMakeCopy}
+      {onLeave}
       bind:open={isMenuOpen}
       bind:anchor={menuAnchor}
       bind:focusAfterClose={focusAfterMenu}

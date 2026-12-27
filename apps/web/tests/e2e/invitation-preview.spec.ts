@@ -1,5 +1,6 @@
-// The invitation page's states in the design preview (TM-01.3 to TM-01.5). The server build runs the
-// same page against the real server in tests/server/team-invitation.spec.ts.
+// The invitation page's states in the design preview (TM-01.3 to TM-01.5, TM-06.2). The server build runs the
+// same page against the real server in tests/server/team-invitation.spec.ts and
+// tests/server/guests.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
@@ -14,6 +15,8 @@ const states = [
   { name: "other-account", text: "you are signed in as ada@example.com" },
   { name: "not-found", text: "This invitation does not work." },
   { name: "sign-up-closed", text: "Creating an account is closed on this server" },
+  { name: "diagram-signed-out", text: "Ada Admin invited you to the diagram Online shop." },
+  { name: "diagram-signed-in", text: "Can comment" },
 ];
 
 async function expectNoSidewaysScrolling(page: Page): Promise<void> {
@@ -21,7 +24,7 @@ async function expectNoSidewaysScrolling(page: Page): Promise<void> {
 }
 
 for (const { name, text } of states) {
-  test(`TM-01.3 the preview's ${name} invitation fits a phone, and axe finds nothing on it`, async ({
+  test(`TM-01.3 TM-06.2 the preview's ${name} invitation fits a phone, and axe finds nothing on it`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 700 });
@@ -47,6 +50,17 @@ test("TM-01.3 TM-01.5 the preview's Create account leads to Join with the keyboa
   await expect(page.getByText("You are signed in as bea@example.com.")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Join", exact: true })).toBeFocused();
+});
+
+test("TM-06.2 the preview's invitation to a diagram has Open the diagram and names no team", async ({
+  page,
+}) => {
+  await page.goto(`${previewAddress}/diagram-signed-in`);
+  await expect(page.getByRole("heading", { name: "Open Online shop" })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(/team/i);
+  await expect(page.getByRole("button", { name: "Join", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open the diagram" }).click();
+  await expect(page).toHaveURL(/\/d\/online-shop\?show=can-comment$/);
 });
 
 test("TM-01.4 the preview's Sign out leads to Sign in and Create account", async ({ page }) => {

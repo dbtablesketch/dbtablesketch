@@ -1297,7 +1297,7 @@ export const messages = {
       "Anyone who can reach this server can create an account. While it is off, the sign-in page has no link to sign-up.",
     invitationsCreateAccountsLabel: "Accounts by invitation",
     invitationsCreateAccountsHint:
-      "Somebody invited to a team can create an account with the invited email, also while public sign-up is off.",
+      "Somebody invited to a team or a diagram can create an account with the invited email, also while public sign-up is off.",
     playgroundOpenLabel: "Playground without an account",
     playgroundOpenHint:
       "Anyone who can reach this server can draw at /draw without signing in. Their diagrams stay in their own browser, but for the copies they share with a snapshot link, which this server keeps.",

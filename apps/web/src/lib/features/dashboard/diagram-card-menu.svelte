@@ -5,7 +5,8 @@
 
 <script lang="ts">
   // A card's menu (DM-11.3): Open, Open in a new tab, Edit, Make a copy and Delete, in that order,
-  // without Edit and Delete where the person's level does not allow them (TM-03.6).
+  // without Edit and Delete where the person's level does not allow them (TM-03.6), and Leave where
+  // the person is a guest (TM-06.4).
   // The card opens the same menu at the pointer on a right-click by setting `anchor` and `open`;
   // with no anchor it opens below its own button. Edit and Make a copy stay disabled until the
   // card is given their handlers.
@@ -18,6 +19,7 @@
 
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { DashboardDiagram } from "#lib/storage/server-storage.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
@@ -26,6 +28,8 @@
     onDelete: (diagram: DashboardDiagram) => void;
     onEdit?: (diagram: DashboardDiagram) => void;
     onMakeCopy?: (diagram: DashboardDiagram) => void;
+    /** Given only where the person is a guest. */
+    onLeave?: (diagram: DashboardDiagram) => void;
     open?: boolean;
     /** Where the menu opens; null opens it at its button. */
     anchor?: MenuAnchor | null;
@@ -38,6 +42,7 @@
     onDelete,
     onEdit,
     onMakeCopy,
+    onLeave,
     open = $bindable(false),
     anchor = $bindable(null),
     focusAfterClose = $bindable(null),
@@ -108,6 +113,12 @@
       <DropdownMenu.Separator />
       <DropdownMenu.Item variant="destructive" onSelect={() => onDelete(diagram)}>
         {messages.dashboard.delete}
+      </DropdownMenu.Item>
+    {/if}
+    {#if onLeave !== undefined}
+      <DropdownMenu.Separator />
+      <DropdownMenu.Item variant="destructive" onSelect={() => onLeave(diagram)}>
+        {peopleMessages.leaveDiagram.menuItem}
       </DropdownMenu.Item>
     {/if}
   </DropdownMenu.Content>

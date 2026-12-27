@@ -1,6 +1,7 @@
 <script lang="ts">
   // The dashboard's places in the design preview (DM-06.1, DM-06.3): the app's own switcher and the
-  // dialogs that ask where to save, on sample teams. Nothing is asked of a server or kept.
+  // dialogs that ask where to save, on sample teams, and the cards of Shared with me with Leave
+  // (TM-06.4). Nothing is asked of a server or kept.
   import CopyIcon from "@lucide/svelte/icons/copy";
   import PlusIcon from "@lucide/svelte/icons/plus";
 
@@ -15,13 +16,15 @@
   import {
     personalPlace,
     placeOfTeam,
+    sharedPlace,
     type AccountPlace,
     type AccountPlaceChoices,
   } from "#lib/storage/account-place.ts";
 
+  import PreviewSharedCards from "./preview-shared-cards.svelte";
   import { previewTeams } from "./preview-team.ts";
 
-  let { viewName }: { viewName: "personal" | "team" | "no-teams" } = $props();
+  let { viewName }: { viewName: "personal" | "team" | "no-teams" | "shared" } = $props();
 
   // The page is made anew for each state (its route's key).
   // svelte-ignore state_referenced_locally
@@ -29,7 +32,11 @@
   const hasTeams = openedView !== "no-teams";
 
   let place = $state.raw<AccountPlace>(
-    openedView === "team" ? placeOfTeam(previewTeams[0]?.id ?? null) : personalPlace,
+    openedView === "team"
+      ? placeOfTeam(previewTeams[0]?.id ?? null)
+      : openedView === "shared"
+        ? sharedPlace
+        : personalPlace,
   );
   let isNewDiagramOpen = $state(false);
   let isMakeCopyOpen = $state(false);
@@ -75,6 +82,9 @@
       onNewTeam={() => (isNewTeamOpen = true)}
     />
   </div>
+  {#if place.kind === "shared"}
+    <PreviewSharedCards />
+  {/if}
 </main>
 
 <LaunchpadDialog

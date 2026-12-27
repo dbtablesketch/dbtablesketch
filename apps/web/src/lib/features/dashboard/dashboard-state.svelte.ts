@@ -25,7 +25,10 @@ export type DashboardView = "all" | "favorites";
 export type DashboardStatus = "loading" | "ready" | "failed";
 
 /** The server calls the dashboard makes; ServerStorage in the app, a fake in tests. */
-export type DashboardClient = Pick<ServerStorage, "listDashboard" | "setFavorite" | "remove">;
+export type DashboardClient = Pick<
+  ServerStorage,
+  "listDashboard" | "setFavorite" | "remove" | "leave"
+>;
 
 type RememberingStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -262,6 +265,19 @@ export class DashboardState {
   async remove(diagramId: string): Promise<void> {
     await this.#client.remove(diagramId);
     this.diagrams = this.diagrams.filter((diagram) => diagram.id !== diagramId);
+  }
+
+  /**
+   * Ends a guest's own access on the server (TM-06.4), then takes the diagram off the list. Throws a
+   * StorageError.
+   */
+  async leave(diagramId: string): Promise<void> {
+    await this.#client.leave(diagramId);
+    this.diagrams = this.diagrams.filter((diagram) => diagram.id !== diagramId);
+    if (this.place.kind === "shared" && this.diagrams.length === 0) {
+      this.hasShared = false;
+      this.#hasAskedForShared = false;
+    }
   }
 
   /** Puts a changed diagram in place of the one with its id (Edit, a new thumbnail). */

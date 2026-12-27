@@ -6,7 +6,8 @@
   // first and takes the card off only once the server has deleted the diagram (DM-01.5). Its Edit
   // saves the name and description and puts the changed card in place without a reload (DM-08.1).
   // Its Make a copy makes "Copy of <name>" on the server and shows its card, or adds the diagram
-  // into another of the user's diagrams; the page stays (DM-11.4, DM-11.6). With many diagrams the
+  // into another of the user's diagrams; the page stays (DM-11.4, DM-11.6). Under Shared with me a
+  // card has Leave, which asks first too (TM-06.4). With many diagrams the
   // grid draws only the card rows in view and one more on each side (DM-01.8,
   // dashboard-grid-window.ts); the window scrolls, so the grid follows the window's scroll.
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -23,6 +24,7 @@
   import type { SavedDiagramChoice } from "#lib/features/diagrams/saved-diagrams-dialog.svelte";
   import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { CoreSession } from "#lib/state/core-session.svelte.ts";
   import {
     isSamePlace,
@@ -71,6 +73,12 @@
   let EditDiagramDialog = $state<typeof import("./edit-diagram-dialog.svelte").default | null>(
     null,
   );
+
+  // Leave's question loads the first time Leave is chosen, as Edit's dialog does.
+  let LeaveDiagramDialog = $state<typeof import("./leave-diagram-dialog.svelte").default | null>(
+    null,
+  );
+  let diagramToLeave = $state<DashboardDiagram | null>(null);
 
   // Make a copy's dialog and copy functions load the first time Make a copy is chosen, as Edit's do.
   let MakeCopyDialog = $state<
@@ -331,6 +339,21 @@
     }
   }
 
+  async function startLeave(diagram: DashboardDiagram) {
+    LeaveDiagramDialog ??= (await import("./leave-diagram-dialog.svelte")).default;
+    diagramToLeave = diagram;
+  }
+
+  async function leaveDiagram(diagram: DashboardDiagram) {
+    try {
+      await dashboard.leave(diagram.id);
+      toast.success(peopleMessages.leaveDiagram.left(diagram.name));
+    } catch (error) {
+      toast.error(peopleMessages.leaveDiagram.failed, { description: describeCardProblem(error) });
+    }
+    diagramToLeave = null;
+  }
+
   onMount(() => {
     // Keeps "Edited 5 minutes ago" current while the page stays open.
     const clock = setInterval(() => (now = new Date()), 30_000);
@@ -357,6 +380,9 @@
       </Button>
     </div>
   </div>
+{:else if dashboard.diagrams.length === 0 && dashboard.place.kind === "shared"}
+  <!-- After Leave on the last one: a list read anew would show Personal (DM-06.1). -->
+  <p class="text-sm text-muted-foreground">{peopleMessages.nothingShared}</p>
 {:else if dashboard.diagrams.length === 0}
   <DashboardFirstUse {onNewDiagram} {onImport} />
 {:else}
@@ -395,6 +421,9 @@
                 onDelete={(chosen) => (diagramToDelete = chosen)}
                 onEdit={(chosen) => void startEdit(chosen)}
                 onMakeCopy={(chosen) => void startMakeCopy(chosen)}
+                onLeave={dashboard.place.kind === "shared"
+                  ? (chosen) => void startLeave(chosen)
+                  : undefined}
               />
             </li>
           {/each}
@@ -418,6 +447,14 @@
     diagram={diagramToEdit}
     onClose={() => (diagramToEdit = null)}
     onSave={saveDiagramDetails}
+  />
+{/if}
+
+{#if LeaveDiagramDialog}
+  <LeaveDiagramDialog
+    diagram={diagramToLeave}
+    onClose={() => (diagramToLeave = null)}
+    onLeave={leaveDiagram}
   />
 {/if}
 

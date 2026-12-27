@@ -23,6 +23,7 @@ function clientAnswering(answer: () => Response) {
 }
 
 const openedAnswer = {
+  kind: "team",
   team_name: "Online shop",
   inviter_name: "Ada Admin",
   role: "admin",
@@ -33,6 +34,7 @@ const openedAnswer = {
 test("TM-01.3 reading an invitation sends the token in the body only", async () => {
   const { client, sent } = clientAnswering(() => Response.json(openedAnswer));
   expect(await client.readInvitation(token)).toEqual({
+    kind: "team",
     teamName: "Online shop",
     inviterName: "Ada Admin",
     role: "admin",
@@ -50,7 +52,7 @@ test("TM-01.5 an answer that does not say accounts can be made reads as closed",
 });
 
 test("TM-01.3 an answer without an invitation is not understood", async () => {
-  for (const answer of [{}, { ...openedAnswer, role: "owner" }]) {
+  for (const answer of [{}, { ...openedAnswer, role: "owner" }, { ...openedAnswer, kind: "x" }]) {
     const { client } = clientAnswering(() => Response.json(answer));
     await expect(client.readInvitation(token)).rejects.toThrow("Not understood.");
   }
@@ -65,12 +67,34 @@ test("TM-01.5 making the account sends no email, and joining sends the token in 
     { path: "/api/invitations/sign-up", method: "POST", body: details },
   ]);
 
-  const team = { id: "shop-team", name: "Online shop", role: "member" };
+  const team = { kind: "team", id: "shop-team", name: "Online shop", role: "member" };
   const accept = clientAnswering(() => Response.json(team));
   expect(await accept.client.acceptInvitation(token)).toEqual(team);
   expect(accept.sent).toEqual([
     { path: "/api/invitations/accept", method: "POST", body: { token } },
   ]);
+});
+
+test("TM-06.2 an invitation to a diagram names the diagram and the level", async () => {
+  const answer = {
+    kind: "diagram",
+    diagram_name: "Online shop",
+    level: "comment",
+    inviter_name: "Ada Admin",
+    email: "gus@example.com",
+    can_create_account: true,
+  };
+  const { client } = clientAnswering(() => Response.json(answer));
+  expect(await client.readInvitation(token)).toEqual({
+    kind: "diagram",
+    diagramName: "Online shop",
+    level: "comment",
+    inviterName: "Ada Admin",
+    email: "gus@example.com",
+    canCreateAccount: true,
+  });
+  const withEdit = clientAnswering(() => Response.json({ ...answer, level: "edit" }));
+  await expect(withEdit.client.readInvitation(token)).rejects.toThrow("Not understood.");
 });
 
 test("TM-02.6 members and invitations are read below the team, in the app's own names", async () => {

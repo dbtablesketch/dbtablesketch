@@ -1,4 +1,4 @@
-// The access endpoints' client on a fake `fetch` (TM-04.1, TM-04.3).
+// The access endpoints' client on a fake `fetch` (TM-04.1, TM-04.3, TM-06.1, TM-06.5).
 import { expect, test } from "vitest";
 
 import { AccessClient } from "./access-client.ts";
@@ -44,7 +44,15 @@ test("TM-04.3 the list says what each person really has and where it comes from"
         },
       ],
       groups: [{ group_id: "everyone", name: "Everyone", is_everyone: true, level: "edit" }],
-      invitations: [],
+      invitations: [
+        {
+          id: "invitation",
+          email: "gus@example.com",
+          level: "view",
+          inviter_name: "Ada",
+          expires_at: "2027-01-03T10:00:00Z",
+        },
+      ],
     }),
   );
   const shownPerson = { name: "Bea", email: "bea@example.com", isGuest: false };
@@ -69,6 +77,15 @@ test("TM-04.3 the list says what each person really has and where it comes from"
       },
     ],
     groups: [{ groupId: "everyone", name: "Everyone", isEveryone: true, level: "edit" }],
+    invitations: [
+      {
+        id: "invitation",
+        email: "gus@example.com",
+        level: "view",
+        inviterName: "Ada",
+        expiresAt: "2027-01-03T10:00:00Z",
+      },
+    ],
   });
   expect(sent).toEqual([
     { path: "/api/diagrams/a%20diagram/access", method: "GET", body: undefined },
@@ -76,7 +93,12 @@ test("TM-04.3 the list says what each person really has and where it comes from"
 });
 
 test("TM-04.3 an answer without a list is not understood", async () => {
-  for (const answer of [null, {}, { managers: [], people: [] }]) {
+  for (const answer of [
+    null,
+    {},
+    { managers: [], people: [] },
+    { managers: [], people: [], groups: [] },
+  ]) {
     const { client } = clientAnswering(() => Response.json(answer));
     await expect(client.readAccessList("shop")).rejects.toThrow("Not understood.");
   }
@@ -93,5 +115,32 @@ test("TM-04.4 a level is given to a person and to a group, and taken away", asyn
     { path: "/api/diagrams/shop/access/groups/backend", method: "PUT", body: { level: "edit" } },
     { path: "/api/diagrams/shop/access/users/bea", method: "DELETE", body: undefined },
     { path: "/api/diagrams/shop/access/groups/backend", method: "DELETE", body: undefined },
+  ]);
+});
+
+test("TM-06.1 TM-06.5 a guest is invited to the diagram, and the invitation is revoked", async () => {
+  const link = "https://example.com/invite#token";
+  const made = clientAnswering(() =>
+    Response.json(
+      { id: "one", email: "gus@example.com", level: "comment", expires_at: "later", link },
+      { status: 201 },
+    ),
+  );
+  expect(await made.client.invite("a diagram", "gus@example.com", "comment")).toEqual({
+    email: "gus@example.com",
+    link,
+  });
+  expect(made.sent).toEqual([
+    {
+      path: "/api/diagrams/a%20diagram/invitations",
+      method: "POST",
+      body: { email: "gus@example.com", level: "comment" },
+    },
+  ]);
+
+  const revoked = clientAnswering(() => new Response(null, { status: 204 }));
+  await revoked.client.revokeInvitation("shop", "one/two");
+  expect(revoked.sent).toEqual([
+    { path: "/api/diagrams/shop/invitations/one%2Ftwo", method: "DELETE", body: undefined },
   ]);
 });

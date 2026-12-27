@@ -1,10 +1,17 @@
 // The people and groups in Manage access (TM-04.3 to TM-04.5): each change is shown at once, sent on
 // its own and put back when the server refuses, so several can be on their way together. The server
 // is asked for the list again after each one, since a change to one entry can change what others
-// really have. The requests come in as functions, so the app and the design preview share it.
-import { SvelteMap } from "svelte/reactivity";
+// really have. Guests are invited and their invitations revoked here too (TM-06.1, TM-06.5). The
+// requests come in as functions, so the app and the design preview share it.
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
-import type { AccessList, Grantee } from "#lib/server-api/access-client.ts";
+import type {
+  AccessList,
+  Grantee,
+  GuestInvitation,
+  GuestLevel,
+  MadeGuestInvitation,
+} from "#lib/server-api/access-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { TeamMember, UserGroup } from "#lib/server-api/teams-client.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
@@ -27,7 +34,14 @@ export type PeopleAccessPorts = {
   listGroups(teamId: string): Promise<UserGroup[]>;
   setLevel(grantee: Grantee, level: AccessLevel): Promise<void>;
   removeAccess(grantee: Grantee): Promise<void>;
+  invite(email: string, level: GuestLevel): Promise<MadeGuestInvitation>;
+  revokeInvitation(invitationId: string): Promise<void>;
 };
+
+/** What came of inviting a guest: the link, which is there once, or why there is none. */
+export type InviteResult =
+  | { kind: "made"; invitation: MadeGuestInvitation }
+  | { kind: "refused"; emailError: string | null; problem: string | null };
 
 export type PeopleAccessOptions = {
   loadPorts: () => Promise<PeopleAccessPorts>;
@@ -47,6 +61,8 @@ export class PeopleAccess {
   #ports: PeopleAccessPorts | null = null;
   #stored = $state.raw<AccessList | null>(null);
   readonly #pendingChanges = new SvelteMap<string, PendingChange>();
+  /** The invitations whose Revoke is on its way. */
+  readonly #revokedIds = new SvelteSet<string>();
   #teamMembers = $state.raw<TeamMember[]>([]);
   #teamGroups = $state.raw<UserGroup[]>([]);
   #readCount = 0;
@@ -72,6 +88,18 @@ export class PeopleAccess {
     ...(this.accessList?.groups ?? []).map((group) => ({ kind: "group" as const, ...group })),
     ...(this.accessList?.people ?? []).map((person) => ({ kind: "person" as const, ...person })),
   ]);
+
+  /** Everybody in the team, and its groups. */
+  readonly teamEntries = $derived(
+    this.entries.filter((entry) => entry.kind === "group" || !entry.isGuest),
+  );
+  /** The people with access who are not in the diagram's team (TM-06). */
+  readonly guests = $derived(
+    this.entries.filter((entry) => entry.kind === "person" && entry.isGuest),
+  );
+  readonly invitations = $derived(
+    (this.accessList?.invitations ?? []).filter(({ id }) => !this.#revokedIds.has(id)),
+  );
 
   /** Whether the list says that nobody but the owner of a personal diagram has access. */
   readonly isOnlyForOwner = $derived(
@@ -214,6 +242,53 @@ export class PeopleAccess {
       problem = this.#messageOf(error);
     }
     this.#pendingChanges.delete(entryKey);
+    await this.#readAgain(ports);
+    return problem;
+  }
+
+  /** Invites a guest (TM-06.1); null when managing access is over. */
+  async invite(email: string, level: GuestLevel): Promise<InviteResult | null> {
+    const ports = this.#ports;
+    if (ports === null) {
+      return null;
+    }
+    try {
+      const invitation = await ports.invite(email, level);
+      // The link does not wait for the list.
+      void this.#readAgain(ports);
+      return { kind: "made", invitation };
+    } catch (error) {
+      if (this.#endWhenRefused(error)) {
+        return null;
+      }
+      const emailError =
+        error instanceof AuthRequestError ? (error.fields.email?.message ?? null) : null;
+      return {
+        kind: "refused",
+        emailError,
+        problem: emailError === null ? this.#messageOf(error) : null,
+      };
+    }
+  }
+
+  /** Takes a pending invitation back (TM-06.5) and answers why that failed. */
+  async revoke({ id }: GuestInvitation): Promise<string | null> {
+    const ports = this.#ports;
+    if (ports === null || this.#revokedIds.has(id)) {
+      return null;
+    }
+    this.#revokedIds.add(id);
+    let problem: string | null = null;
+    try {
+      await ports.revokeInvitation(id);
+      if (this.#stored !== null) {
+        const invitations = this.#stored.invitations.filter((invitation) => invitation.id !== id);
+        this.#stored = { ...this.#stored, invitations };
+      }
+    } catch (error) {
+      problem = this.#endWhenRefused(error) ? null : this.#messageOf(error);
+    }
+    this.#revokedIds.delete(id);
     await this.#readAgain(ports);
     return problem;
   }

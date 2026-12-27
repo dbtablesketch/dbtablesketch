@@ -1,8 +1,14 @@
-// The people and groups in Manage access (TM-04.3 to TM-04.5, TM-07.3, TM-07.4): shown at once, sent
+// The people and groups in Manage access (TM-04.3 to TM-04.5, TM-07.3, TM-07.4) and its guests (TM-06.1, TM-06.5): shown at once, sent
 // one by one for each entry, and put back when refused.
 import { expect, test, vi } from "vitest";
 
-import type { AccessList, Grantee, PersonAccess } from "#lib/server-api/access-client.ts";
+import type {
+  AccessList,
+  Grantee,
+  GuestInvitation,
+  MadeGuestInvitation,
+  PersonAccess,
+} from "#lib/server-api/access-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
@@ -23,6 +29,15 @@ const teamList: AccessList = {
   managers: [{ ...personNamed("Ada", "admin"), source: { kind: "team_role", role: "owner" } }],
   people: [personNamed("Bea", "admin"), personNamed("Cleo", "edit")],
   groups: [{ ...everyone, level: "comment" }],
+  invitations: [],
+};
+
+const danInvitation: GuestInvitation = {
+  id: "for-dan",
+  email: "dan@example.com",
+  level: "view",
+  inviterName: "Ada",
+  expiresAt: "2027-01-03T10:00:00Z",
 };
 
 type SentChange = {
@@ -42,6 +57,11 @@ async function setUp(accessList: AccessList = teamList) {
     });
   const readAccessList = vi.fn(async () => stored.list);
   const onManagingEnded = vi.fn();
+  const invite = vi.fn(async (email: string): Promise<MadeGuestInvitation> => ({
+    email,
+    link: "/invite#token",
+  }));
+  const revokeInvitation = vi.fn(async (): Promise<void> => {});
   const people = new PeopleAccess({
     loadPorts: async () => ({
       readOwnUserId: async () => "bea",
@@ -59,12 +79,14 @@ async function setUp(accessList: AccessList = teamList) {
       ],
       setLevel: send,
       removeAccess: (grantee) => send(grantee, null),
+      invite,
+      revokeInvitation,
     }),
     unexpectedAnswer: "Not understood.",
     onManagingEnded,
   });
   await people.load();
-  return { people, stored, sent, readAccessList, onManagingEnded };
+  return { people, stored, sent, readAccessList, onManagingEnded, invite, revokeInvitation };
 }
 
 const refusal = (code: string, status: number) =>
@@ -202,4 +224,67 @@ test("TM-04.3 a list that cannot be read says why, and can be read again", async
   expect(people.problem).toBe("Refused: internal.");
   await people.load();
   expect(people.status).toBe("ready");
+});
+
+test("TM-06.1 inviting answers the link and reads the list again, where guests are apart", async () => {
+  const guest = personNamed("Gus", "view", true);
+  const { people, stored, invite } = await setUp({
+    ...teamList,
+    people: [...teamList.people, guest],
+  });
+  expect(people.guests.map(({ name }) => name)).toEqual(["Gus"]);
+  expect(people.teamEntries.map(({ name }) => name)).toEqual(["Everyone", "Bea", "Cleo"]);
+
+  stored.list = { ...stored.list, invitations: [danInvitation] };
+  expect(await people.invite("dan@example.com", "view")).toEqual({
+    kind: "made",
+    invitation: { email: "dan@example.com", link: "/invite#token" },
+  });
+  expect(invite).toHaveBeenCalledWith("dan@example.com", "view");
+  await vi.waitFor(() => expect(people.invitations).toEqual([danInvitation]));
+});
+
+test("TM-06.1 a refused invitation says why, at the email when it is about that", async () => {
+  const { people, invite, onManagingEnded } = await setUp();
+  const message = "Enter a valid email address.";
+  invite.mockRejectedValueOnce(
+    new AuthRequestError({
+      code: "invalid_fields",
+      status: 422,
+      message: "Some fields are wrong.",
+      fields: { email: { code: "invalid", message } },
+    }),
+  );
+  expect(await people.invite("dan", "view")).toEqual({
+    kind: "refused",
+    emailError: message,
+    problem: null,
+  });
+  invite.mockRejectedValueOnce(refusal("internal", 500));
+  expect(await people.invite("dan@example.com", "view")).toEqual({
+    kind: "refused",
+    emailError: null,
+    problem: "Refused: internal.",
+  });
+  expect(onManagingEnded).not.toHaveBeenCalled();
+  invite.mockRejectedValueOnce(refusal("forbidden", 403));
+  expect(await people.invite("dan@example.com", "view")).toBeNull();
+  expect(onManagingEnded).toHaveBeenCalledOnce();
+});
+
+test("TM-06.5 a revoked invitation goes at once and comes back when that is refused", async () => {
+  const { people, stored, revokeInvitation } = await setUp({
+    ...teamList,
+    invitations: [danInvitation],
+  });
+  revokeInvitation.mockRejectedValueOnce(refusal("internal", 500));
+  const refused = people.revoke(danInvitation);
+  expect(people.invitations).toEqual([]);
+  expect(await refused).toBe("Refused: internal.");
+  expect(people.invitations).toEqual([danInvitation]);
+
+  stored.list = teamList;
+  expect(await people.revoke(danInvitation)).toBeNull();
+  expect(revokeInvitation).toHaveBeenLastCalledWith("for-dan");
+  expect(people.invitations).toEqual([]);
 });

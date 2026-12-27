@@ -294,6 +294,16 @@ export class ServerStorage implements StorageAdapter {
 
   async remove(diagramId: string): Promise<void> {
     await this.#requests.send<unknown>("DELETE", diagramPath(diagramId));
+    this.#forget(diagramId);
+  }
+
+  /** Ends the signed-in guest's own access (TM-06.4): 403 `forbidden` for anybody else. */
+  async leave(diagramId: string): Promise<void> {
+    await this.#requests.send<unknown>("DELETE", `${diagramPath(diagramId)}/access/me`);
+    this.#forget(diagramId);
+  }
+
+  #forget(diagramId: string): void {
     this.#revisions.delete(diagramId);
     this.#access.delete(diagramId);
     this.#levels.delete(diagramId);

@@ -13,20 +13,17 @@ import {
   signInPage,
 } from "./account-steps";
 import { expect, test } from "./server-fixture";
-import { invitationDetail, inviteThroughApi, teamEmails, teamName } from "./team-invitation-steps";
+import {
+  invitationDetail,
+  inviteThroughApi,
+  recordAddresses,
+  teamEmails,
+  teamName,
+} from "./team-invitation-steps";
 
 const joinButton = (page: Page) => page.getByRole("button", { name: "Join", exact: true });
 const keptToken = (page: Page) =>
   page.evaluate(() => sessionStorage.getItem("dbtablesketch.invitation-token"));
-
-/** Every address and `Referer` the page's requests held from now on. */
-function recordRequests(page: Page): string[] {
-  const addresses: string[] = [];
-  page.on("request", (request) => {
-    addresses.push(request.url(), request.headers().referer ?? "");
-  });
-  return addresses;
-}
 
 /** Makes the member's account while sign-up is open, then closes it again. */
 async function makeMemberAccount(page: Page, request: Page["request"]): Promise<void> {
@@ -47,7 +44,7 @@ test("TM-01.3 TM-01.5 a signed-out person creates the invited account and joins,
 }) => {
   await setUpThroughApi(request);
   const { teamId, link, token } = await inviteThroughApi(request);
-  const addresses = recordRequests(page);
+  const addresses = recordAddresses(page);
 
   await page.goto(link);
   await expect(page.getByRole("heading", { name: `Join ${teamName}` })).toBeVisible();
@@ -89,7 +86,7 @@ test("TM-01.3 signing in leads back to the invitation, whose token is in no addr
   await makeMemberAccount(page, request);
   await signOutPage(page);
   const { teamId, link, token } = await inviteThroughApi(request);
-  const addresses = recordRequests(page);
+  const addresses = recordAddresses(page);
 
   await page.goto(link);
   await page.getByRole("link", { name: "Sign in", exact: true }).click();

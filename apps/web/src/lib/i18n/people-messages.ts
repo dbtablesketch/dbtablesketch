@@ -75,6 +75,43 @@ export const peopleMessages = {
     /** The person's admin level ended while the dialog was open (TM-07.4). */
     ended: "You can no longer manage access to this diagram.",
   },
+  /** Guests in Manage access (TM-06.1, TM-06.5). */
+  guests: {
+    heading: "Guests",
+    /** The server's words when a guest is given more (`guest_level`). */
+    hint: "Guests can view or comment. To edit together, use a team.",
+    invite: "Invite a guest",
+    inviteTitle: "Invite a guest",
+    level: "What they can do",
+    invitationDetails: (levelName: string, inviterName: string, date: string) =>
+      `Invited: ${inSentence(levelName)}, by ${inviterName}, until ${date}`,
+    revoke: "Revoke",
+    revokeInvitation: (email: string) => `Revoke the invitation of ${email}`,
+    revoked: (email: string) => `The invitation of ${email} no longer works.`,
+    notRevoked: "The invitation was not revoked",
+  },
+  /** /invite for one diagram (TM-06.2); what both kinds say is in `en.ts`, invitationPage. */
+  diagramInvitation: {
+    title: (diagramName: string) => `Open ${diagramName}`,
+    invitedBy: (inviterName: string, diagramName: string) =>
+      `${inviterName} invited you to the diagram ${diagramName}.`,
+    diagram: "Diagram",
+    level: "Access",
+    open: "Open the diagram",
+    opening: "Opening...",
+  },
+  /** Leave in a card's menu under Shared with me (TM-06.4). */
+  leaveDiagram: {
+    menuItem: "Leave",
+    title: (diagramName: string) => `Leave ${diagramName}?`,
+    text: "You can no longer open this diagram, and it leaves Shared with me. To come back you need a new invitation.",
+    cancel: "Cancel",
+    leave: "Leave",
+    left: (diagramName: string) => `You left ${diagramName}.`,
+    failed: "You did not leave the diagram",
+  },
+  /** Shared with me after its last diagram went. */
+  nothingShared: "Nothing is shared with you.",
 };
 
 /** A level's name in the middle of a sentence. */

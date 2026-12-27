@@ -39,6 +39,15 @@ export async function teamEmails(request: APIRequestContext, teamId: string): Pr
   return members.map(({ email }) => email).sort();
 }
 
+/** Every address and `Referer` the page's requests held from now on. */
+export function recordAddresses(page: Page): string[] {
+  const addresses: string[] = [];
+  page.on("request", (request) => {
+    addresses.push(request.url(), request.headers().referer ?? "");
+  });
+  return addresses;
+}
+
 /** What the page tells about the invitation, by its label. */
 export function invitationDetail(page: Page, label: string): Locator {
   return page.locator("dl > div").filter({ hasText: label }).locator("dd");

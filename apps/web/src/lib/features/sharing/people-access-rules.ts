@@ -1,7 +1,12 @@
 // What the levels in Manage access mean together (TM-04.3, TM-04.5). The server works out the level
 // a person really has; this says it of an entry whose change is on its way, and of people who have
 // no entry of their own.
-import type { AccessList, GroupAccess, PersonAccess } from "#lib/server-api/access-client.ts";
+import type {
+  AccessList,
+  GroupAccess,
+  GuestLevel,
+  PersonAccess,
+} from "#lib/server-api/access-client.ts";
 import type { UserGroup } from "#lib/server-api/teams-client.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
@@ -9,7 +14,7 @@ import type { AccessLevel } from "#lib/storage/server-storage.ts";
 export const levelsFromLowToHigh: AccessLevel[] = ["view", "comment", "edit", "admin"];
 
 /** What a guest can be given (TM-06.1). */
-const guestLevels: AccessLevel[] = ["view", "comment"];
+export const guestLevels: GuestLevel[] = ["view", "comment"];
 
 export function isHigher(level: AccessLevel, than: AccessLevel): boolean {
   return levelsFromLowToHigh.indexOf(level) > levelsFromLowToHigh.indexOf(than);

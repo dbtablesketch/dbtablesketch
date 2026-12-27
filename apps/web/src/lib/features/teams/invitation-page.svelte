@@ -1,7 +1,8 @@
 <script lang="ts">
   // The invitation page (TM-01.3 to TM-01.5): what the invitation is about, then what the person can
   // do with it. Signed out: Sign in or Create account; signed in with the invited email: Join; with
-  // another one: Sign out. The app at /invite and the design preview both show it.
+  // another one: Sign out. An invitation to one diagram has Open the diagram in place of Join (TM-06.2),
+  // and names no team. The app at /invite and the design preview both show it.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
 
@@ -11,6 +12,7 @@
   import AccountPageFrame from "#lib/features/accounts/account-page-frame.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
 
   import type { InvitationState } from "./invitation-state.svelte.ts";
 
@@ -26,6 +28,7 @@
 
   const labels = messages.invitationPage;
   const accountLabels = messages.accountPages;
+  const diagramLabels = peopleMessages.diagramInvitation;
 
   const view = $derived(invitationState.view);
   const invitation = $derived("invitation" in view ? view.invitation : null);
@@ -45,13 +48,40 @@
   /** What the page is about now, which takes focus when the pressed button is gone. */
   let currentStep = $state<HTMLElement | null>(null);
 
+  /** The page's words for what the invitation is to. */
+  const texts = $derived.by(() => {
+    if (invitation === null) {
+      return null;
+    }
+    const { inviterName } = invitation;
+    if (invitation.kind === "diagram") {
+      const { diagramName, level } = invitation;
+      return {
+        title: diagramLabels.title(diagramName),
+        description: diagramLabels.invitedBy(inviterName, diagramName),
+        target: { label: diagramLabels.diagram, value: diagramName },
+        right: { label: diagramLabels.level, value: peopleMessages.manageAccess.levels[level] },
+        accept: diagramLabels.open,
+        accepting: diagramLabels.opening,
+      };
+    }
+    const { teamName, role } = invitation;
+    return {
+      title: labels.joinTeam(teamName),
+      description: labels.invitedBy(inviterName, teamName),
+      target: { label: labels.team, value: teamName },
+      right: { label: labels.role, value: labels.roleNames[role] },
+      accept: labels.join,
+      accepting: labels.joining,
+    };
+  });
   const details = $derived(
-    invitation === null
+    invitation === null || texts === null
       ? []
       : [
-          { label: labels.team, value: invitation.teamName },
+          texts.target,
           { label: labels.inviter, value: invitation.inviterName },
-          { label: labels.role, value: labels.roleNames[invitation.role] },
+          texts.right,
           { label: labels.email, value: invitation.email },
         ],
   );
@@ -105,12 +135,7 @@
   >
 {/snippet}
 
-<AccountPageFrame
-  title={invitation === null ? labels.title : labels.joinTeam(invitation.teamName)}
-  description={invitation === null
-    ? ""
-    : labels.invitedBy(invitation.inviterName, invitation.teamName)}
->
+<AccountPageFrame title={texts?.title ?? labels.title} description={texts?.description ?? ""}>
   <div class="grid grid-cols-[minmax(0,1fr)] gap-4" data-invitation-view={view.kind}>
     {#if invitation !== null}
       <dl class="grid gap-2 rounded-md border p-3 text-sm">
@@ -207,12 +232,12 @@
           class="w-full"
           disabled={isBusy}
           aria-busy={isBusy}
-          onclick={() => void runAndFollow(() => invitationState.join())}
+          onclick={() => void runAndFollow(() => invitationState.accept())}
         >
           {#if isBusy}
-            <LoaderCircleIcon aria-hidden="true" class="animate-spin" />{labels.joining}
+            <LoaderCircleIcon aria-hidden="true" class="animate-spin" />{texts?.accepting}
           {:else}
-            {labels.join}
+            {texts?.accept}
           {/if}
         </Button>
         {@render notNowButton()}

@@ -1,5 +1,5 @@
-// The server's endpoints for who has access to a diagram (TM-04): the list, and the levels given to
-// people and user groups. Every failure is an `AuthRequestError` (server-api-request.ts).
+// The server's endpoints for who has access to a diagram (TM-04): the list, the levels given to people
+// and user groups, and the invitations of guests (TM-06). Every failure is an `AuthRequestError` (server-api-request.ts).
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -39,6 +39,22 @@ export type GroupAccess = {
   level: AccessLevel;
 };
 
+/** What a guest can be given (TM-06.1). */
+export type GuestLevel = Extract<AccessLevel, "view" | "comment">;
+
+/** An invitation to the diagram nobody has accepted yet (TM-06.1). */
+export type GuestInvitation = {
+  id: string;
+  email: string;
+  level: GuestLevel;
+  inviterName: string;
+  /** RFC 3339 text. */
+  expiresAt: string;
+};
+
+/** An invitation just made. No other answer ever holds its link. */
+export type MadeGuestInvitation = { email: string; link: string };
+
 /** Who has access to a diagram (TM-04.3). */
 export type AccessList = {
   /** Whose members and groups can be given access; null for a personal diagram. */
@@ -47,6 +63,8 @@ export type AccessList = {
   managers: PersonAccess[];
   people: PersonAccess[];
   groups: GroupAccess[];
+  /** The ones that still work, by email. */
+  invitations: GuestInvitation[];
 };
 
 /** Who a level is given to. */
@@ -68,8 +86,13 @@ export class AccessClient {
       "GET",
       accessPath(diagramId),
     );
-    const { team_id: teamId = null, managers, people, groups } = answer ?? {};
-    if (!Array.isArray(managers) || !Array.isArray(people) || !Array.isArray(groups)) {
+    const { team_id: teamId = null, managers, people, groups, invitations } = answer ?? {};
+    if (
+      !Array.isArray(managers) ||
+      !Array.isArray(people) ||
+      !Array.isArray(groups) ||
+      !Array.isArray(invitations)
+    ) {
       throw new AuthRequestError({
         code: unexpectedAnswerCode,
         message: this.#messages.unexpectedAnswer,
@@ -86,6 +109,13 @@ export class AccessClient {
         isEveryone: is_everyone,
         level,
       })),
+      invitations: invitations.map(({ id, email, level, inviter_name, expires_at }) => ({
+        id,
+        email,
+        level,
+        inviterName: inviter_name,
+        expiresAt: expires_at,
+      })),
     };
   }
 
@@ -97,6 +127,24 @@ export class AccessClient {
   /** `DELETE` of a person's or a group's level (TM-04.1): also when there is none. */
   async removeAccess(diagramId: string, grantee: Grantee): Promise<void> {
     await this.#requester.sendWithoutAnswer("DELETE", granteePath(diagramId, grantee));
+  }
+
+  /**
+   * `POST /api/diagrams/{diagram_id}/invitations` (TM-06.1): takes the place of one for this email.
+   */
+  async invite(diagramId: string, email: string, level: GuestLevel): Promise<MadeGuestInvitation> {
+    const made = await this.#requester.send<MadeGuestInvitation>(
+      "POST",
+      invitationsPath(diagramId),
+      { email, level },
+    );
+    return { email: made.email, link: made.link };
+  }
+
+  /** `DELETE` of an invitation (TM-06.5): also when there is none. */
+  async revokeInvitation(diagramId: string, invitationId: string): Promise<void> {
+    const path = `${invitationsPath(diagramId)}/${encodeURIComponent(invitationId)}`;
+    await this.#requester.sendWithoutAnswer("DELETE", path);
   }
 }
 
@@ -123,11 +171,20 @@ type GroupAccessBody = {
   level: AccessLevel;
 };
 
+type GuestInvitationBody = {
+  id: string;
+  email: string;
+  level: GuestLevel;
+  inviter_name: string;
+  expires_at: string;
+};
+
 type AccessListBody = {
   team_id: string | null;
   managers: PersonAccessBody[];
   people: PersonAccessBody[];
   groups: GroupAccessBody[];
+  invitations: GuestInvitationBody[];
 };
 
 function personAccessOf(person: PersonAccessBody): PersonAccess {
@@ -148,6 +205,10 @@ function personAccessOf(person: PersonAccessBody): PersonAccess {
 
 function accessPath(diagramId: string): string {
   return `/api/diagrams/${encodeURIComponent(diagramId)}/access`;
+}
+
+function invitationsPath(diagramId: string): string {
+  return `/api/diagrams/${encodeURIComponent(diagramId)}/invitations`;
 }
 
 function granteePath(diagramId: string, grantee: Grantee): string {

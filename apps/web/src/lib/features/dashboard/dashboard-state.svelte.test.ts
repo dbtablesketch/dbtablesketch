@@ -1,6 +1,7 @@
 // The dashboard's state on a fake server client and an in-memory sort storage (DM-01.2, DM-10.3).
 import { describe, expect, test } from "vitest";
 
+import { sharedPlace } from "#lib/storage/account-place.ts";
 import type { DashboardDiagram } from "#lib/storage/server-storage.ts";
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 
@@ -72,6 +73,7 @@ function fakeClient(options: { failFavorite?: StorageError } = {}) {
       }
     },
     async remove() {},
+    async leave() {},
   };
   return { client, favoriteCalls, listRequestCount: () => listRequests };
 }
@@ -214,6 +216,31 @@ describe("DashboardState", () => {
       "Journal",
       "archive Notes",
     ]);
+  });
+
+  test("TM-06.4 leaving takes the diagram off the list, and the last one Shared with me", async () => {
+    const state = new DashboardState(fakeClient().client, memoryStorage());
+    await state.openPlace(sharedPlace);
+    await state.leave("orders");
+    expect(shownIds(state)).toEqual(["blog", "notes"]);
+    expect(state.hasShared).toBe(true);
+    await state.leave("blog");
+    await state.leave("notes");
+    expect(state.place).toEqual(sharedPlace);
+    expect(state.hasShared).toBe(false);
+  });
+
+  test("TM-06.4 a refused leave keeps the diagram and throws why", async () => {
+    const client: DashboardClient = {
+      ...fakeClient().client,
+      async leave() {
+        throw new StorageError("offline", "No connection.");
+      },
+    };
+    const state = new DashboardState(client, memoryStorage());
+    await state.openPlace(sharedPlace);
+    await expect(state.leave("orders")).rejects.toThrow("No connection.");
+    expect(shownIds(state)).toContain("orders");
   });
 
   test("a list that cannot be read sets the failed status and the problem", async () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The invitation page on a server (TM-01.3). It takes the token out of the address before it asks
+  // The invitation page on a server (TM-01.3, TM-06.2). It takes the token out of the address before it asks
   // the server anything, so no request, history entry or copied address holds it.
   import { afterNavigate, goto, replaceState } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -30,11 +30,17 @@
       accept: (token) => teamsClient.acceptInvitation(token),
       signOut: () => accountClient.signOut(),
       forgetToken: () => tokenKeeper.forget(),
-      onJoined: (team) => {
-        toast.success(messages.invitationPage.joined(team.name));
+      onAccepted: (accepted) => {
+        if (accepted.kind === "diagram") {
+          void goto(resolve("/d/[id]", { id: accepted.id }), { replaceState: true });
+          return;
+        }
+        toast.success(messages.invitationPage.joined(accepted.name));
         // The dashboard's place is this team (DM-06.1).
         // eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved start page with its query
-        void goto(`${resolve("/")}?team=${encodeURIComponent(team.id)}`, { replaceState: true });
+        void goto(`${resolve("/")}?team=${encodeURIComponent(accepted.id)}`, {
+          replaceState: true,
+        });
       },
       onDeclined: (isSignedIn) => {
         void goto(isSignedIn ? resolve("/") : resolve("/login"), { replaceState: true });

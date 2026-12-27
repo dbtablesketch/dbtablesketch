@@ -8,6 +8,9 @@ import {
   unexpectedAnswerCode,
   type AuthClientMessages,
 } from "#lib/server-api/server-api-request.ts";
+import type { AccessLevel } from "#lib/storage/server-storage.ts";
+
+import type { GuestLevel } from "./access-client.ts";
 
 export type TeamRole = "member" | "admin" | "owner";
 
@@ -36,16 +39,23 @@ export type PendingInvitation = {
 /** An invitation just made. No other answer ever holds its link (TM-01.2). */
 export type MadeInvitation = { email: string; role: InvitedRole; expiresAt: string; link: string };
 
-/** What an invitation is about, as whoever has its link sees it (TM-01.3). */
-export type OpenedInvitation = {
-  teamName: string;
+/** What an invitation is to: a team, or one diagram as a guest (TM-06.1). */
+export type InvitationTarget =
+  | { kind: "team"; teamName: string; role: InvitedRole }
+  | { kind: "diagram"; diagramName: string; level: GuestLevel };
+
+/** What an invitation is about, as whoever has its link sees it (TM-01.3, TM-06.2). */
+export type OpenedInvitation = InvitationTarget & {
   inviterName: string;
-  role: InvitedRole;
   /** The invited email. */
   email: string;
   /** Whether the invited person may make an account on this server (TM-01.5). */
   canCreateAccount: boolean;
 };
+
+/** Where the person is after accepting; a diagram's level can be above the invitation's. */
+export type AcceptedInvitation =
+  ({ kind: "team" } & Team) | { kind: "diagram"; id: string; name: string; level: AccessLevel };
 
 /** The form's values when the invited person makes an account; its email is the invited one. */
 export type InvitedSignUpDetails = { token: string; name: string; password: string };
@@ -162,19 +172,14 @@ export class TeamsClient {
       "/api/invitations/read",
       { token },
     );
-    const { team_name: teamName, inviter_name: inviterName, role, email } = answer;
-    if (
-      typeof teamName !== "string" ||
-      typeof inviterName !== "string" ||
-      typeof email !== "string" ||
-      (role !== "member" && role !== "admin")
-    ) {
+    const { inviter_name: inviterName, email } = answer;
+    const target = invitationTargetOf(answer);
+    if (target === null || typeof inviterName !== "string" || typeof email !== "string") {
       throw this.#unexpectedAnswer();
     }
     return {
-      teamName,
+      ...target,
       inviterName,
-      role,
       email,
       canCreateAccount: answer.can_create_account === true,
     };
@@ -193,9 +198,9 @@ export class TeamsClient {
     return answer.user;
   }
 
-  /** `POST /api/invitations/accept`: the signed-in person is in the team that is answered. */
-  async acceptInvitation(token: string): Promise<Team> {
-    return this.#requester.send<Team>("POST", "/api/invitations/accept", { token });
+  /** `POST /api/invitations/accept`: the signed-in person can open what is answered. */
+  async acceptInvitation(token: string): Promise<AcceptedInvitation> {
+    return this.#requester.send<AcceptedInvitation>("POST", "/api/invitations/accept", { token });
   }
 
   /** An answer that has to be a list. */
@@ -214,6 +219,22 @@ export class TeamsClient {
       status: 200,
     });
   }
+}
+
+/** What the answer says the invitation is to; null when it says nothing this app knows. */
+function invitationTargetOf(answer: Record<string, unknown>): InvitationTarget | null {
+  const { kind, team_name: teamName, role, diagram_name: diagramName, level } = answer;
+  if (kind === "team" && typeof teamName === "string" && (role === "member" || role === "admin")) {
+    return { kind, teamName, role };
+  }
+  if (
+    kind === "diagram" &&
+    typeof diagramName === "string" &&
+    (level === "view" || level === "comment")
+  ) {
+    return { kind, diagramName, level };
+  }
+  return null;
 }
 
 type TeamMemberBody = { user_id: string; name: string; email: string; role: TeamRole };

@@ -1,7 +1,8 @@
 <script lang="ts">
   // People and groups in Manage access (TM-04.3 to TM-04.5): who manages the diagram as one line
   // that cannot be changed, then each group and person with the level given here, what a person
-  // really has when a group gives more, and Remove. A team's diagram has the search on top.
+  // really has when a group gives more, and Remove. A team's diagram has the search on top. Guests
+  // have a list of their own below (TM-06).
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
 
@@ -13,15 +14,10 @@
   import { shareMessages } from "#lib/i18n/share-messages.ts";
   import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
-  import AccessLevelChoice from "./access-level-choice.svelte";
+  import AccessEntryRow from "./access-entry-row.svelte";
+  import GuestAccessList from "./guest-access-list.svelte";
   import OwnAccessDialog from "./own-access-dialog.svelte";
-  import {
-    entryKeyOf,
-    givenLevelOf,
-    isHigher,
-    levelsFor,
-    type AccessEntry,
-  } from "./people-access-rules.ts";
+  import { entryKeyOf, type AccessEntry } from "./people-access-rules.ts";
   import type { PeopleAccess } from "./people-access.svelte.ts";
   import PeopleSearch from "./people-search.svelte";
 
@@ -30,6 +26,7 @@
   const labels = peopleMessages.manageAccess;
   const listId = $props.id();
   let heading = $state<HTMLElement | null>(null);
+  let guestsHeading = $state<HTMLElement | null>(null);
   /** What the last change did, for a screen reader. */
   let notice = $state("");
   /** A change that takes something from the person who makes it, which is asked first (TM-07.3). */
@@ -37,7 +34,6 @@
   let isOwnAccessAsked = $state(false);
 
   const removeButtonId = (entry: AccessEntry) => `${listId}-remove-${entryKeyOf(entry)}`;
-  const noteId = (entry: AccessEntry) => `${listId}-note-${entryKeyOf(entry)}`;
 
   function choose(entry: AccessEntry, level: AccessLevel | null) {
     if (people.isLoweringOneself(entry, level)) {
@@ -54,7 +50,7 @@
     if (level === null) {
       // Remove is gone with the entry.
       await tick();
-      heading?.focus();
+      (entry.kind === "person" && entry.isGuest ? guestsHeading : heading)?.focus();
     }
     const problem = await changing;
     if (problem !== null) {
@@ -65,16 +61,6 @@
           ? labels.removed(entry.name)
           : labels.changed(entry.name, labels.levels[level]);
     }
-  }
-
-  function noteOf(entry: AccessEntry): string {
-    if (entry.kind === "group") {
-      return entry.isEveryone ? labels.everyone : labels.group;
-    }
-    const levelName = labels.levels[entry.level];
-    return entry.source.kind === "group" && isHigher(entry.level, givenLevelOf(entry))
-      ? labels.stillFromGroup(levelName, entry.source.name)
-      : labels.givenDirectly(levelName);
   }
 
   function returnFocus() {
@@ -123,51 +109,21 @@
           {teamId === null ? labels.owner : labels.teamManagers}
         </p>
       </li>
-      {#each people.entries as entry (entryKeyOf(entry))}
-        <li
-          class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2"
-          data-access-entry={entry.name}
-        >
-          <div class="min-w-0 flex-1 basis-40">
-            <p class="font-medium wrap-anywhere">
-              {entry.name}
-              {#if entry.kind === "person" && entry.userId === people.ownUserId}
-                <span class="font-normal text-foreground/80">{labels.you}</span>
-              {/if}
-              {#if entry.kind === "person" && entry.isGuest}
-                <span class="rounded-full border bg-muted px-1.5 py-0.5 text-xs">
-                  {labels.guest}
-                </span>
-              {/if}
-            </p>
-            {#if entry.kind === "person"}
-              <p class="text-xs wrap-anywhere text-foreground/80">{entry.email}</p>
-            {/if}
-            <p id={noteId(entry)} class="text-xs wrap-anywhere text-foreground/80">
-              {noteOf(entry)}
-            </p>
-          </div>
-          <div class="flex items-center gap-2">
-            <AccessLevelChoice
-              name={entry.name}
-              level={givenLevelOf(entry)}
-              levels={levelsFor(entry)}
-              describedBy={noteId(entry)}
-              onChoose={(level) => choose(entry, level)}
-            />
-            <Button
-              id={removeButtonId(entry)}
-              variant="outline"
-              size="sm"
-              aria-label={labels.removeAccessOf(entry.name)}
-              onclick={() => choose(entry, null)}>{labels.remove}</Button
-            >
-          </div>
-        </li>
+      {#each people.teamEntries as entry (entryKeyOf(entry))}
+        <AccessEntryRow
+          {entry}
+          isOneself={entry.kind === "person" && entry.userId === people.ownUserId}
+          removeButtonId={removeButtonId(entry)}
+          onChoose={choose}
+        />
       {/each}
     </ul>
   {/if}
 </section>
+
+{#if people.status !== "failed" && people.accessList !== null}
+  <GuestAccessList {people} {removeButtonId} onChoose={choose} bind:heading={guestsHeading} />
+{/if}
 
 <OwnAccessDialog
   isOpen={isOwnAccessAsked}

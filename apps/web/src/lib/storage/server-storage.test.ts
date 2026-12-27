@@ -700,3 +700,17 @@ describe("the places of an account", () => {
     expect(storage.revisionOf(blogId)).toBeNull();
   });
 });
+
+test("TM-06.4 leaving a diagram is one request, and a refusal says that it was one", async () => {
+  const { requests, storage } = fakeFetch([
+    new Response(null, { status: 204 }),
+    errorResponse(403, "forbidden", "Only a guest can leave a diagram."),
+  ]);
+  await storage.leave(blogId);
+  expect(requests).toHaveLength(1);
+  expect(requests[0]).toMatchObject({
+    method: "DELETE",
+    path: `/api/diagrams/${blogId}/access/me`,
+  });
+  expect((await rejection(storage.leave(blogId))).serverCode).toBe("forbidden");
+});

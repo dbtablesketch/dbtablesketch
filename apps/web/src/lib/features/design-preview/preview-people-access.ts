@@ -1,6 +1,8 @@
-// The design preview's pretend server for people and groups in Manage access (TM-04): a personal
+// The design preview's pretend server for people, groups and guests in Manage access (TM-04, TM-06): a personal
 // diagram of Ada's, or one in a team of its own. It works out what each person really has, as the
 // server does, and keeps nothing after a reload.
+import { resolve } from "$app/paths";
+
 import {
   highestGroupOf,
   isHigher,
@@ -8,7 +10,14 @@ import {
   type AccessEntry,
 } from "#lib/features/sharing/people-access-rules.ts";
 import type { PeopleAccessPorts } from "#lib/features/sharing/people-access.svelte.ts";
-import type { AccessList, Grantee, PersonAccess } from "#lib/server-api/access-client.ts";
+import type {
+  AccessList,
+  Grantee,
+  GuestInvitation,
+  GuestLevel,
+  PersonAccess,
+} from "#lib/server-api/access-client.ts";
+import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 import type { TeamMember, UserGroup } from "#lib/server-api/teams-client.ts";
 
 const owner: TeamMember = {
@@ -62,11 +71,19 @@ function personOf(name: string, grantedLevel: "view" | "comment", isGuest: boole
   };
 }
 
+const invitationLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000;
+
+function invitationOf(email: string, level: GuestLevel): GuestInvitation {
+  const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds).toISOString();
+  return { id: `invitation-${email}`, email, level, inviterName: owner.name, expiresAt };
+}
+
 const personalAccess: AccessList = {
   teamId: null,
   managers: [managerOf(owner, true)],
   people: [],
   groups: [],
+  invitations: [],
 };
 
 const teamAccess: AccessList = {
@@ -76,6 +93,7 @@ const teamAccess: AccessList = {
     .map((member) => managerOf(member, false)),
   people: [personOf("Bea Member", "view", false), personOf("Gus Guest", "comment", true)],
   groups: [{ groupId: "everyone", name: "Everyone", isEveryone: true, level: "edit" }],
+  invitations: [invitationOf("dan@example.com", "view")],
 };
 
 /** What the person really has: their own level, or a group's that is higher. */
@@ -118,6 +136,36 @@ export function createPreviewPeopleAccessPorts(isInTeam: boolean): PeopleAccessP
     },
     removeAccess: async (grantee) => {
       accessList = withEntry(accessList, entryOf(grantee), null);
+    },
+    invite: async (typedEmail, level) => {
+      const email = typedEmail.trim();
+      const isEmail = /^[^\s@]+@[^\s@]+$/.test(email);
+      if (!isEmail) {
+        const message = "Enter an email address like name@example.com.";
+        throw new AuthRequestError({
+          code: "invalid_fields",
+          message,
+          status: 422,
+          fields: { email: { code: "email_invalid", message } },
+        });
+      }
+      const otherInvitations = accessList.invitations.filter(
+        (invitation) => invitation.email !== email,
+      );
+      accessList = {
+        ...accessList,
+        invitations: [...otherInvitations, invitationOf(email, level)],
+      };
+      const invitationPath = resolve("/design-preview/invitation/[[state]]", {
+        state: "diagram-signed-out",
+      });
+      return { email, link: new URL(invitationPath, window.location.href).href };
+    },
+    revokeInvitation: async (invitationId) => {
+      accessList = {
+        ...accessList,
+        invitations: accessList.invitations.filter(({ id }) => id !== invitationId),
+      };
     },
   };
 }

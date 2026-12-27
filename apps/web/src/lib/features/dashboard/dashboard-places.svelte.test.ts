@@ -52,6 +52,7 @@ function dashboardWith(answers: Record<string, Answer>) {
     },
     async setFavorite() {},
     async remove() {},
+    async leave() {},
   };
   const dashboard = new DashboardState(client, {
     getItem: (key) => remembered.get(key) ?? null,
