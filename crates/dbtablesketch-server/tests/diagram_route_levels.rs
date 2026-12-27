@@ -75,7 +75,7 @@ async fn check_every_route_with(level: AccessLevel) {
         }
         let allowing_server =
             RouteServer::start_public(&format!("{}-allowed", level.as_str())).await;
-        allowing_server.grant(level).await;
+        allowing_server.grant_for(rule, level).await;
         let answer = allowing_server.member_sends(rule, LIBRARY_ID).await;
         assert_eq!(
             answer.status,
@@ -152,7 +152,7 @@ async fn tm_07_2_admin_on_one_diagram_changes_nothing_on_another_the_member_can_
     route_server.add_diagram_the_member_administers().await;
     route_server.grant(AccessLevel::View).await;
     for rule in ROUTE_RULES {
-        if [RightsRow::Change, RightsRow::Administer].contains(&rule.row) {
+        if rule.row.needed_level() >= AccessLevel::Edit {
             assert_refused_without_a_change(&route_server, rule, Some(AccessLevel::View)).await;
         }
     }

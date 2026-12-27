@@ -93,7 +93,17 @@ test.each<[string, Partial<AuditEvent>, string]>([
       subject: { ...orders, name: null, isDeleted: true },
       details: { group: { id: "backend", name: "Backend" }, level: { old: "view", new: "admin" } },
     },
-    "Mara changed the access of Backend to Deleted diagram from Can view to Can manage access",
+    "Mara changed the access of Backend to a diagram no longer in the team from Can view to Can manage access",
+  ],
+  [
+    "diagram_moved",
+    { subject: orders, details: { direction: "into" } },
+    "Mara moved Orders into the team",
+  ],
+  [
+    "diagram_moved",
+    { subject: { ...orders, name: null, isDeleted: true }, details: { direction: "out_of" } },
+    "Mara moved a diagram out of the team",
   ],
   [
     "setting_changed",

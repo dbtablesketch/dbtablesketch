@@ -22,6 +22,8 @@ export type AuditDetails = {
   role?: AuditChange;
   level?: AuditChange;
   visibility?: AuditChange;
+  /** Which way a diagram was moved: `into` the team or `out_of` it. */
+  direction?: string;
   value?: AuditChange;
   group?: { id: string; name: string };
   way?: string;

@@ -6,8 +6,9 @@
 /// an owner or admin of its team, a direct grant (a guest's too), a grant to a user group the
 /// person is in, and one to a group Everyone, whose members are read from `team_members`. Being the
 /// instance admin, a public link and a team membership by itself give none. `$row_lock` ends each
-/// source's own query. A new source also goes into the list of diagrams (`reached_levels_sql`) and
-/// the list of who has access (`features/access/grants/access_list.rs`).
+/// source's own query. A new source also goes into the list of diagrams (`reached_levels_sql`),
+/// the list of who has access (`features/access/grants/access_list.rs`) and the count of who loses
+/// theirs by a move (`diagram_move_sql.rs`).
 macro_rules! diagram_levels_sql {
     ($row_lock:literal) => {
         concat!(
@@ -76,6 +77,7 @@ mod account_deletion_sql;
 mod audit_sql;
 mod batch_sql;
 mod diagram_list_sql;
+mod diagram_move_sql;
 mod document_sql;
 mod folder_sql;
 mod grant_sql;

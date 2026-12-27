@@ -16,6 +16,7 @@ pub mod live;
 pub mod password_reset;
 pub mod playground;
 pub(crate) mod rate_limit;
+pub(crate) mod request_fields;
 pub mod sharing;
 pub mod snapshots;
 pub mod teams;

@@ -1,9 +1,10 @@
 //! The folder endpoints' wire shapes.
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use super::folder::Folder;
 use super::repository::ListedFolder;
+use crate::features::request_fields::required_option;
 
 /// The body that makes or renames a folder (DM-02.1). A missing name counts as empty.
 #[derive(Debug, Deserialize)]
@@ -20,12 +21,6 @@ pub struct DiagramFolderRequest {
     /// that forgot it takes no diagram out of its folder.
     #[serde(deserialize_with = "required_option")]
     pub folder_id: Option<String>,
-}
-
-/// Reads a field that may be `null` but has to be there: serde asks for one with a function of its
-/// own.
-fn required_option<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
-    Option::deserialize(deserializer)
 }
 
 /// A folder, as the endpoints that make and rename one answer it.

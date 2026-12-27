@@ -6,9 +6,11 @@ use serde_json::value::RawValue;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+use super::place::MoveOutlook;
 use super::repository::{DiagramListEntry, DiagramPlace};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
+use crate::features::request_fields::required_option;
 use crate::features::sharing::dto::DiagramAccessBody;
 
 /// `POST /api/diagrams`'s 201 answer (SV-06.1).
@@ -138,6 +140,40 @@ pub struct SaveQuery {
 pub struct ThumbnailQuery {
     /// The diagram's revision the editor rendered the thumbnail from.
     pub revision: i64,
+}
+
+/// The body of `PUT /api/diagrams/{diagram_id}/place` (DM-06.4).
+#[derive(Debug, Deserialize)]
+pub struct DiagramPlaceRequest {
+    /// The team the diagram goes to, `null` for the user's own diagrams. A missing field is refused,
+    /// so a request that forgot it takes no diagram out of its team.
+    #[serde(deserialize_with = "required_option")]
+    pub team_id: Option<String>,
+}
+
+/// `GET /api/diagrams/{diagram_id}/place`'s query: where the diagram would go.
+#[derive(Debug, Deserialize)]
+pub struct MoveOutlookQuery {
+    /// The team; left out for the user's own diagrams.
+    pub team_id: Option<String>,
+}
+
+/// `GET /api/diagrams/{diagram_id}/place`'s 200 answer (DM-06.5). It names nobody.
+#[derive(Debug, Serialize)]
+pub struct MoveOutlookBody {
+    /// How many people beside the user could not open the diagram any more.
+    pub losing_access_count: i64,
+    /// Whether the diagram has a public link, which stays.
+    pub is_public: bool,
+}
+
+impl From<MoveOutlook> for MoveOutlookBody {
+    fn from(outlook: MoveOutlook) -> Self {
+        Self {
+            losing_access_count: outlook.losing_access_count,
+            is_public: outlook.is_public,
+        }
+    }
 }
 
 /// A time as the API writes it, RFC 3339 text.

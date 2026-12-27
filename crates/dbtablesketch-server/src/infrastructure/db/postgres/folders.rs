@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use sqlx::{Postgres, Transaction};
 
+use super::place_locks::PlaceLock;
 use super::{PostgresDatabase, check_level_for_write};
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
@@ -28,12 +29,7 @@ impl PostgresDatabase {
         let mut transaction = match place {
             FolderPlace::Personal => {
                 let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-                sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, $2))")
-                    .bind(user_id)
-                    .bind(PERSONAL_FOLDERS_LOCK_SEED)
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(AppError::internal)?;
+                lock_personal_folders(&mut transaction, user_id).await?;
                 transaction
             }
             FolderPlace::Team(team_id) => {
@@ -54,9 +50,19 @@ impl PostgresDatabase {
 /// Keeps the locks of people's folders apart from other advisory locks. It has no meaning of its own.
 const PERSONAL_FOLDERS_LOCK_SEED: i64 = 104_020_001;
 
-/// Locks the folders of whoever owns the diagram `$1`, nothing for a team's diagram.
-const LOCK_FOLDERS_OF_DIAGRAM_OWNER: &str = "SELECT pg_advisory_xact_lock(hashtextextended(owner_user_id, $2)) FROM diagrams \
-     WHERE id = $1 AND owner_user_id IS NOT NULL";
+/// Locks the folders of a person's own diagrams until the transaction ends.
+pub(super) async fn lock_personal_folders(
+    transaction: &mut Transaction<'static, Postgres>,
+    user_id: &str,
+) -> Result<(), AppError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, $2))")
+        .bind(user_id)
+        .bind(PERSONAL_FOLDERS_LOCK_SEED)
+        .execute(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
+}
 
 /// Locks the diagrams of the folder `$1`.
 const LOCK_FOLDER_DIAGRAMS: &str =
@@ -149,13 +155,9 @@ impl FolderRepository for PostgresDatabase {
         folder_id: Option<&str>,
     ) -> Result<(), AppError> {
         // The place before the diagram, as deleting a folder locks them.
-        let mut transaction = self.begin_with_team_of(diagram_id).await?;
-        sqlx::query(LOCK_FOLDERS_OF_DIAGRAM_OWNER)
-            .bind(diagram_id)
-            .bind(PERSONAL_FOLDERS_LOCK_SEED)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
+        let mut transaction = self
+            .begin_in_place_of(PlaceLock::TeamAndFolders, diagram_id)
+            .await?;
         check_level_for_write(&mut transaction, level_check, diagram_id).await?;
         if let Some(folder_id) = folder_id {
             sqlx::query_scalar::<_, String>(folder_sql::SELECT_FOLDER_BESIDE_DIAGRAM_LOCKING)

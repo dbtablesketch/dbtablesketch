@@ -53,6 +53,7 @@ use dbtablesketch_server::features::auth::repository::{
 };
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
+use dbtablesketch_server::features::diagrams::place::{MoveCheck, MoveOutlook};
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
@@ -1100,6 +1101,23 @@ impl DiagramRepository for NoDiagramRepository {
         _diagram_id: &str,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn move_to_place(
+        &self,
+        _move_check: MoveCheck<'_>,
+        _diagram_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn read_move_outlook(
+        &self,
+        _move_check: MoveCheck<'_>,
+        _diagram_id: &str,
+    ) -> Result<MoveOutlook, AppError> {
         Err(diagram_not_found())
     }
 

@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use axum::Json;
 use axum::body::Bytes;
-use axum::extract::rejection::{BytesRejection, QueryRejection};
+use axum::extract::rejection::{BytesRejection, JsonRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
@@ -12,8 +12,9 @@ use axum::response::{IntoResponse, Response};
 use serde_json::value::RawValue;
 
 use super::dto::{
-    CreateQuery, CreatedDiagramBody, DiagramBody, DiagramListItemBody, ListQuery, SaveQuery,
-    SavedDiagramBody, ThumbnailQuery, wire_time,
+    CreateQuery, CreatedDiagramBody, DiagramBody, DiagramListItemBody, DiagramPlaceRequest,
+    ListQuery, MoveOutlookBody, MoveOutlookQuery, SaveQuery, SavedDiagramBody, ThumbnailQuery,
+    wire_time,
 };
 use super::repository::DiagramPlace;
 use super::service::{DiagramService, OpenedDiagram, THUMBNAIL_CONTENT_TYPE};
@@ -158,6 +159,37 @@ pub async fn delete_diagram(
         .delete(&current_user.user, &diagram_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `PUT /api/diagrams/{diagram_id}/place` (DM-06.4): 204, also when the diagram is in that place
+/// already; 400 `invalid_json`, 404 `not_found` for the diagram, 403 `forbidden`, 404 `not_found` for
+/// a team the user is not in.
+pub async fn move_diagram(
+    State(diagram_service): State<DiagramService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+    request: Result<Json<DiagramPlaceRequest>, JsonRejection>,
+) -> Result<StatusCode, AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    diagram_service
+        .move_to_place(&current_user.user, &diagram_id, request.team_id.as_deref())
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /api/diagrams/{diagram_id}/place?team_id=<id>` (DM-06.5), without the query for the user's own
+/// diagrams: 200 with what moving the diagram there would do, and the refusals of [`move_diagram`].
+pub async fn read_move_outlook(
+    State(diagram_service): State<DiagramService>,
+    current_user: CurrentUser,
+    Path(diagram_id): Path<String>,
+    query: Result<Query<MoveOutlookQuery>, QueryRejection>,
+) -> Result<Json<MoveOutlookBody>, AppError> {
+    let Query(query) = query.map_err(|_| AppError::InvalidFields(vec![PLACE_INVALID]))?;
+    let outlook = diagram_service
+        .move_outlook(&current_user.user, &diagram_id, query.team_id.as_deref())
+        .await?;
+    Ok(Json(outlook.into()))
 }
 
 /// `PUT /api/diagrams/{diagram_id}/favorite` (DM-10.1): 204, also when it is a favorite already;

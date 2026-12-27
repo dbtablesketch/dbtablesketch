@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Folders on the server (2026-12-27; its tests have not run yet, CI on the push is open)
-- [ ] Part 2 Moving on the server
+- [x] Part 2 Moving on the server (2026-12-27; its tests have not run yet, CI on the push is open)
 - [ ] Part 3 Folders on the dashboard
 - [ ] Part 4 Moving on the page
 
@@ -81,16 +81,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-27, adviser): a folder of a team shows its name to every member, also when they can open nothing in it. Reason: row B1 of the rights matrix.
 - D5 (2026-12-27, adviser): a move writes one event into the log of each team it concerns, the one left and the one entered. Reason: an owner has to see what came and what went; a move between two personal places does not exist.
 - D6 (2026-12-27, part 1): `PUT /api/diagrams/{diagram_id}/folder` without the field `folder_id` answers 400 `invalid_json`. Reason: read as null, a request that forgot it would take the diagram out of its folder.
+- D7 (2026-12-27, part 2): a move keeps the favorites. Reason: a favorite is each person's own mark and shows nothing without a level; taking a grant away keeps it too, so both ways of losing access do the same.
+- D8 (2026-12-27, part 2): the event `diagram_moved` tells only its direction, `into` or `out_of`, never the other place. Reason: who reads one team's log may not know that the other team exists.
+- D9 (2026-12-27, part 2): the audit log calls a diagram it finds no name for "a diagram no longer in the team" instead of "Deleted diagram". Reason: after a move the older events of the team it left would say that it was deleted.
+- D10 (2026-12-27, part 2): `/place` has the row `RightsRow::MoveOut` for a personal and a team's diagram. Reason: both need the level admin, and what they need beside it depends on where the diagram is, which `features/diagrams/place.rs` judges.
 
 ## Handoff
 
-- Done: part 1. `GET` and `POST /api/folders`, `PATCH` and `DELETE /api/folders/{folder_id}`, the same four below `/api/teams/{team_id}/folders`, and `PUT /api/diagrams/{diagram_id}/folder` (body `{"folder_id": "<id>"}` or null, 204). A list answers `id`, `name`, `diagram_count` and `has_other_diagrams`; making (201) and renaming (200) answer `id` and `name`. `GET /api/diagrams` has `folder_id` (null for none), left out with `?shared=true`. New codes: 409 `folder_name_taken`, 422 `folder_not_found`.
-- Not run yet: every Rust test, on both databases, above all `tests/folders.rs` (11 tests: DM-02.1 to .3, .5 and the server half of .6), `team_route_roles`, `diagram_route_levels`, `guards`, `guests`, `audit_events_of_teams`, `audit_events_of_diagrams`, `audit_secrets` and `diagram_list`. `cargo clippy --all-targets` of the server and `cargo fmt --check` pass. `bun run check` passes format and lint; its typecheck stops on the four WASM modules that are not built in this worktree (`apps/web/src/lib/core/wasm-modules/`), which this part does not touch.
-- CI: the checks of the plan's commit `43944e4b` had no failure but many were still queued; those of this part's commit are open. Part 2 reads them first.
-- For part 2, locks in PostgreSQL: a write on folders locks the place first, the team's row or, for a person's own, the advisory lock `hashtextextended(<user id>, PERSONAL_FOLDERS_LOCK_SEED)` (`postgres/folders.rs`); then the diagrams, then the folder. A move has to take the places before the diagram in the same way, and set `folder_id` to null. The place of a diagram can change between `begin_with_team_of` and the diagram's lock once moves exist: `set_diagram_folder` reads the folder against the locked diagram, so it stays right.
-- For parts 3 and 4: row B2 is `TeamRightsRow::AddContent`. The web reads no folder yet, and the changelog has no line, since nobody sees folders before part 3.
-- Checked by the adviser on Part 1 is checked from its commit and Handoff; its tests had not run when part 2 began.
-- Left: parts 2 to 4.
-- Decisions: D1 to D6.
-- Files: `crates/dbtablesketch-server/src/features/folders/`, `src/infrastructure/db/folder_sql.rs` and `folders.rs` in both adapters, `reached_levels_sql` in `src/infrastructure/db/mod.rs` (the levels of a list, shared by the diagrams and the folders), `tests/folders.rs`.
+- Done: parts 1 and 2. Part 2: `PUT /api/diagrams/{diagram_id}/place` (body `{"team_id": "<id>"}` or null for one's own, 204, also when it is there already; without the field 400 `invalid_json`) and `GET /api/diagrams/{diagram_id}/place?team_id=<id>` (without the query for one's own), which answers `losing_access_count` and `is_public`. Both refuse alike: 404 `not_found` for the diagram, 403 `forbidden`, 404 `not_found` for the team.
+- From part 1: `GET` and `POST /api/folders`, `PATCH` and `DELETE /api/folders/{folder_id}`, the same four below `/api/teams/{team_id}/folders`, and `PUT /api/diagrams/{diagram_id}/folder` (body `{"folder_id": "<id>"}` or null, 204). A list answers `id`, `name`, `diagram_count` and `has_other_diagrams`; making (201) and renaming (200) answer `id` and `name`. `GET /api/diagrams` has `folder_id` (null for none), left out with `?shared=true`. Codes: 409 `folder_name_taken`, 422 `folder_not_found`.
+- CI of part 1 (`ded48867`): its Rust tests passed on both databases, and nothing had failed; `e2e (app 6/6)` and `server e2e` were still running when part 2 was pushed.
+- Not run yet: every test of part 2, on both databases: `tests/diagram_moves.rs` (14 tests), the unit tests of `place.rs`, `kind.rs`, `event.rs` and `route_rules.rs`, `diagram_route_levels`, `audit_events_of_diagrams`, `audit_secrets`, `guards`, `guests`, and those whose locks changed (`folders`, `diagram_grants`, `diagram_invitations`, `sharing`, `version_api`); in the web app `describe-audit-event.test.ts`. `cargo clippy --all-targets` of the server, `cargo fmt --check`, format and lint pass; the typecheck stops only on the four WASM modules that are not built in this worktree. CI on the commit of part 2 is open: part 3 reads it first.
+- Locks in PostgreSQL: `begin_in_place_of` (`postgres/place_locks.rs`) holds the place, then the diagram, and starts again when the diagram was moved in between. Every write that gives somebody something on a diagram goes through it, `set_grant` too. A move holds both teams alone, in the order of their ids. It does not take the lock of a person's own folders, since it never waits for a folder.
+- For parts 3 and 4: row B2 is `TeamRightsRow::AddContent`. The web reads no folder and moves nothing yet, and the changelog has no line, since nobody sees either before part 3. For "Move to" show the teams the person is in; a team's diagram can be moved by an owner or admin of the team only, which `access: "admin"` alone does not say, so ask the role in the team too. Someone connected live who lost access is closed by the check every 30 seconds.
+- Left: parts 3 and 4.
+- Decisions: D1 to D10.
+- Files: of part 2 `src/features/diagrams/place.rs`, `src/features/request_fields.rs`, `src/infrastructure/db/diagram_move_sql.rs`, `diagram_moves.rs` in both adapters, `postgres/place_locks.rs`, `tests/diagram_moves.rs` (all in `crates/dbtablesketch-server/`), the audit sentences in `apps/web/src/lib/`.
 - Open questions: none.

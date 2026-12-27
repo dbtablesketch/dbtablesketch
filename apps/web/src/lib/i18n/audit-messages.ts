@@ -35,7 +35,8 @@ export const auditMessages = {
   allShown: (count: number) => (count === 1 ? "1 event, no more." : `${count} events, no more.`),
 
   deletedAccount: "Deleted account",
-  deletedDiagram: "Deleted diagram",
+  /** For one that was deleted or moved to another place, which the log does not tell apart. */
+  goneDiagram: "a diagram no longer in the team",
   deletedTeam: "Deleted team",
   deletedGroup: "Deleted group",
   unnamedAccount: "An account without a name",
@@ -73,6 +74,7 @@ export const auditMessages = {
     diagram_visibility_changed: "Diagram made public or private",
     diagram_share_link_replaced: "Public link replaced",
     diagram_version_deleted: "Diagram version deleted",
+    diagram_moved: "Diagram moved",
     diagram_deleted: "Diagram deleted",
     setting_changed: "Setting changed",
     account_created: "Account created",
@@ -152,6 +154,10 @@ export const auditMessages = {
       `${actor} gave ${diagram} a new public link in place of the old one`,
     versionDeleted: (actor: string, diagram: string, author: string) =>
       `${actor} deleted a version of ${diagram} that was tagged by ${author}`,
+    diagramMovedIn: (actor: string, diagram: string) => `${actor} moved ${diagram} into the team`,
+    diagramMovedOut: (actor: string, diagram: string) =>
+      `${actor} moved ${diagram} out of the team`,
+    someDiagram: "a diagram",
     diagramDeleted: (actor: string) => `${actor} deleted a diagram`,
     settingChanged: (actor: string, setting: string) => `${actor} changed the setting ${setting}`,
     settingValueChanged: (actor: string, setting: string, oldValue: string, newValue: string) =>

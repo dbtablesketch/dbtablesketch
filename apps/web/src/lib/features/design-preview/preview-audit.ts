@@ -163,6 +163,10 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   diagram_share_link_replaced: [{ person: ada, subject: shopDiagram }],
   diagram_version_deleted: [{ person: ada, subject: shopDiagram, concernedPerson: bea }],
+  diagram_moved: [
+    { person: ada, subject: shopDiagram, details: { direction: "into" } },
+    { person: ada, subject: deletedDiagram, details: { direction: "out_of" } },
+  ],
   diagram_deleted: [{ person: ada, subject: deletedDiagram }],
   team_log_exported: [{ person: ada, subject: team, details: { format: "csv" } }],
 

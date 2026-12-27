@@ -3,6 +3,7 @@
 
 pub mod dto;
 pub mod handlers;
+pub mod place;
 pub mod repository;
 pub mod routes;
 pub mod service;
