@@ -422,12 +422,7 @@ fn turn_step(
         Ok(turned) => turned,
         // The step is passed over: the next request takes the one behind it.
         Err(failure) => {
-            return Err(pass_over(
-                state,
-                failure,
-                &entry.touched,
-                is_of_whole_document,
-            ));
+            return Err(pass_over(state, failure, &entry, is_of_whole_document));
         }
     };
     entry.changes = changes;
@@ -457,11 +452,12 @@ fn turn_step(
 
 /// Announces that a step left the history without a change, and adds who changed its objects since
 /// to the failure (`details.user_id`), when somebody is known. Any batch keeps a step that put
-/// another document in the place of this one, so there it is whoever came last.
+/// another document in the place of this one, so there it is whoever came last. A step that goes back
+/// only whole says so (`details.whole`), since the editor explains it in other words (RT-05.5).
 fn pass_over(
     state: &mut CoreState,
     mut failure: CoreFailure,
-    touched: &[Id],
+    entry: &HistoryEntry,
     is_of_whole_document: bool,
 ) -> CoreFailure {
     let history_status = state.history.status();
@@ -474,10 +470,18 @@ fn pass_over(
     let user_id = if is_of_whole_document {
         state.history.last_other()
     } else {
-        state.history.other_of(kept_id.iter().chain(touched))
+        state.history.other_of(kept_id.iter().chain(&entry.touched))
     };
     if let Some(user_id) = user_id {
         details.insert("user_id".to_string(), json!(user_id));
+    }
+    if entry.mode == RevertMode::Whole {
+        let whole = if is_of_whole_document {
+            "diagram"
+        } else {
+            "step"
+        };
+        details.insert("whole".to_string(), json!(whole));
     }
     failure
 }

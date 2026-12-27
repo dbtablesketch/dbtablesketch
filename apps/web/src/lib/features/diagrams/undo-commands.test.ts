@@ -1,0 +1,77 @@
+// Undo and redo of the editor with a core that keeps a step in place, as it does once somebody else
+// changed what the step did. Nobody else is in the editor yet, so the session is played here.
+import { beforeEach, expect, test, vi } from "vitest";
+
+vi.mock("$app/paths", () => ({ resolve: (route: string) => route }));
+vi.mock("#lib/features/canvas-ui/undo-message.ts", () => ({
+  showUndoMessage: vi.fn(),
+  showRefusedStepMessage: vi.fn(),
+}));
+
+import { CoreRequestError } from "#lib/core";
+import { showRefusedStepMessage, showUndoMessage } from "#lib/features/canvas-ui/undo-message.ts";
+
+import { createDiagramCommands } from "./create-diagram-commands.ts";
+
+type CommandOptions = Parameters<typeof createDiagramCommands>[0];
+
+function historyWith(turn: () => Promise<unknown>) {
+  const session = {
+    whenEditsSettle: async () => {},
+    history: { canUndo: true, canRedo: true, undoLabel: "Add table", redoLabel: "Add table" },
+    undo: turn,
+    redo: turn,
+  };
+  const options = {
+    controller: null,
+    session,
+    isReadOnly: () => false,
+    nameOfUser: (userId: string) => (userId === "user-omar" ? "Omar" : null),
+  };
+  return createDiagramCommands(options as unknown as CommandOptions).history!;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+test("RT-05.3 a refused undo says why and does not say that it was done", async () => {
+  const details = { id: "tags", kind: "table", user_id: "user-omar" };
+  const history = historyWith(() =>
+    Promise.reject(new CoreRequestError("conflict", "Changed since", "undo", details)),
+  );
+  await history.undo();
+  expect(showRefusedStepMessage).toHaveBeenCalledExactlyOnceWith(
+    "Omar has changed this table since. Delete it if you do not want it.",
+  );
+  expect(showUndoMessage).not.toHaveBeenCalled();
+});
+
+test("RT-05.2 a refused redo says so too", async () => {
+  const history = historyWith(() =>
+    Promise.reject(new CoreRequestError("conflict", "Changed since", "redo", { id: "tags" })),
+  );
+  await history.redo();
+  expect(showRefusedStepMessage).toHaveBeenCalledExactlyOnceWith(
+    "Nothing to redo: someone has changed this since.",
+  );
+});
+
+test("RT-05.4 an undo tells how many relationships did not come back", async () => {
+  const history = historyWith(() => Promise.resolve([{ id: "author", name: null }]));
+  await history.undo();
+  expect(showUndoMessage).toHaveBeenCalledExactlyOnceWith(
+    "undo",
+    "Add table",
+    expect.any(Function),
+    "1 relationship did not come back: a table or a column is gone.",
+  );
+});
+
+test("another failure of an undo is not hidden", async () => {
+  const history = historyWith(() =>
+    Promise.reject(new CoreRequestError("internal", "The core stopped", "undo")),
+  );
+  await expect(history.undo()).rejects.toThrow("The core stopped");
+  expect(showRefusedStepMessage).not.toHaveBeenCalled();
+});

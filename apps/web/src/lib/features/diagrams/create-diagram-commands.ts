@@ -4,7 +4,7 @@
 // linked file was not written, the message offers Save as instead (PG-08.5).
 import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-import { showUndoMessage } from "#lib/features/canvas-ui/undo-message.ts";
+import { showRefusedStepMessage, showUndoMessage } from "#lib/features/canvas-ui/undo-message.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
@@ -27,6 +27,7 @@ import type { MakeCopyChoice } from "./make-copy-dialog.svelte";
 import { copyIntoDiagram, makeDiagramCopy } from "./make-diagram-copy.ts";
 import { openFileInEditor, type OpenFilePlace } from "./open-file-command.ts";
 import type { OpenedFileHandOff } from "./opened-files.ts";
+import { describeNotRestored, describeRefusedStep } from "./refused-step.ts";
 import { describeStorageProblem, linkedFilePath } from "./save-places.ts";
 
 type CommandOptions = {
@@ -69,6 +70,8 @@ type CommandOptions = {
    * this diagram's unsaved changes, which the other diagram already holds (SV-06.10).
    */
   openDiagram: (diagramId: string, openOptions?: { isLeavingChanges?: boolean }) => Promise<void>;
+  /** The name of a person who edits the diagram too, for the notice of a refused undo (RT-05.2). */
+  nameOfUser?: (userId: string) => string | null;
   /** The current time as ISO 8601. */
   now: () => string;
   /**
@@ -355,22 +358,29 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
 
   // Undo and redo go to the core for a real document; edits are refused while another tab edits.
   // Each says what it changed with the opposite action as its button (SE-04.4).
-  const undo = async () => {
-    await session?.whenEditsSettle();
-    const label = session?.history.undoLabel;
-    await session?.undo();
-    if (label) {
-      showUndoMessage("undo", label, () => void redo());
+  // A step that somebody else's change keeps in place says so, and the next request takes the one
+  // behind it (RT-05.2).
+  const turnStep = async (kind: "undo" | "redo", runOpposite: () => Promise<void>) => {
+    if (!session) {
+      return;
+    }
+    await session.whenEditsSettle();
+    const label = kind === "undo" ? session.history.undoLabel : session.history.redoLabel;
+    try {
+      const notRestored = await (kind === "undo" ? session.undo() : session.redo());
+      if (label) {
+        showUndoMessage(kind, label, () => void runOpposite(), describeNotRestored(notRestored));
+      }
+    } catch (error) {
+      const refusal = describeRefusedStep(kind, error, { nameOfUser: options.nameOfUser });
+      if (refusal === null) {
+        throw error;
+      }
+      showRefusedStepMessage(refusal);
     }
   };
-  const redo = async () => {
-    await session?.whenEditsSettle();
-    const label = session?.history.redoLabel;
-    await session?.redo();
-    if (label) {
-      showUndoMessage("redo", label, () => void undo());
-    }
-  };
+  const undo = (): Promise<void> => turnStep("undo", redo);
+  const redo = (): Promise<void> => turnStep("redo", undo);
   const history: DocumentHistory | null = session
     ? {
         undo,

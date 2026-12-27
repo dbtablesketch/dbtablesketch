@@ -60,6 +60,12 @@
     "editsPerAttempt": 8,
     "attempts": 2
   },
+  "undoDelete": {
+    "tableCount": 2000,
+    "milliseconds": 1000,
+    "undosPerAttempt": 8,
+    "attempts": 2
+  },
   "export": {
     "millisecondsByTableCount": {
       "100": 100,

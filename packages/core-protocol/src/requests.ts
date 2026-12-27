@@ -67,6 +67,7 @@ import type { SqlFormatSemicolon } from "./generated/SqlFormatSemicolon";
 import type { SqlFormatStyle } from "./generated/SqlFormatStyle";
 import type { StatsResult } from "./generated/StatsResult";
 import type { TextChange } from "./generated/TextChange";
+import type { NotRestoredRelationship } from "./generated/NotRestoredRelationship";
 import type { UndoResult } from "./generated/UndoResult";
 import type { ViewportSetPayload } from "./generated/ViewportSetPayload";
 import type { ViewportSetResult } from "./generated/ViewportSetResult";
@@ -79,6 +80,7 @@ export type {
   EnumDetail,
   ExportFormat,
   InputFormat,
+  NotRestoredRelationship,
   ObjectDetail,
   SchemaDetail,
   SqlFormatCase,

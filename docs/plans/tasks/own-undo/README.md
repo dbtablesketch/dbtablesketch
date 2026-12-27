@@ -71,7 +71,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Fields of one's own (2026-12-27; CI on its commit is still open)
 - [x] Part 3 What came and went (2026-12-27; CI on its commit is still open)
 - [x] Part 4 Whole steps and redo (2026-12-27; CI on its commit is still open)
-- [ ] Part 5 Speed, size and texts
+- [ ] Part 5 Speed, size and texts (notices written; the speed against `76ffc83c` is measured in CI,
+  with a step in the rust job that goes out again before the pull request is ready)
 
 ## Decisions
 
@@ -110,6 +111,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D13 (2026-12-27, part 3): an object of which one id (its own, or one of its columns, indexes or
   checks) is in the document again stays away whole. Reason: the adviser's rule that no id is there
   twice; a table without some of its columns would be neither the old one nor the new one.
+
+- D18 (2026-12-27, part 5): a refused undo or redo of a step that goes back only whole has
+  `details.whole`, `diagram` for a restore and `step` for an import or a dialect change. Reason: the
+  id alone does not tell a restore from a dialect change, nor an imported table that stays from an
+  added one, and their notices differ (RT-05.3, RT-05.5).
+- D19 (2026-12-27, part 5): the notice of a refused restore takes the name of the version tagged
+  before it from its caller, and nobody gives one yet. Reason: only `live-editor` can meet this
+  refusal, and with it the tag before a restore is always made (RT-07.6).
 
 ## Handoff
 

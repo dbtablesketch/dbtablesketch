@@ -65,7 +65,7 @@ fn a_restore_stays_after_any_batch_of_somebody_else() {
     assert_eq!(failure["code"], "conflict");
     assert_eq!(
         failure["details"],
-        json!({ "id": "diagram", "user_id": "sara" })
+        json!({ "id": "diagram", "user_id": "sara", "whole": "diagram" })
     );
 }
 
@@ -121,7 +121,7 @@ fn a_dialect_change_stays_whole_once_somebody_changed_a_type_it_set() {
     assert_eq!(failure["code"], "conflict");
     assert_eq!(
         failure["details"],
-        json!({ "id": "users-mood", "user_id": "omar" })
+        json!({ "id": "users-mood", "user_id": "omar", "whole": "step" })
     );
     assert_eq!(shared.diagram().dialect, Dialect::Mysql);
 }
@@ -160,6 +160,7 @@ fn an_import_stays_whole_once_somebody_changed_one_of_its_tables() {
     let failure = shared.undo_nothing();
     assert_eq!(failure["code"], "conflict");
     assert_eq!(failure["details"]["user_id"], "omar");
+    assert_eq!(failure["details"]["whole"], "step");
     assert_eq!(shared.diagram().schema.tables.len(), 4);
 }
 

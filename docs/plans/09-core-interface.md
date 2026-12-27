@@ -1135,7 +1135,9 @@ Messages on the socket are JSON texts with a `type`.
   of the document it made, so any batch of another person since refuses it. When nothing is left to take back the batch
   fails with `conflict` too, and the step is passed over. `conflict` names the
   object in `details.id`, with `details.kind` when it is an added object that
-  stays, and `undo` adds `details.user_id`, who changed it.
+  stays. `undo` and `redo` add `details.user_id`, who changed it, and for a
+  step that goes back only whole `details.whole`: `diagram` for a restore,
+  else `step`.
   The TypeScript core answers `unsupported`
 - **`created_ids`** are taken in order. When running a batch needs others (a
   dialect change that met a new column), the server's list in `batch` counts,
