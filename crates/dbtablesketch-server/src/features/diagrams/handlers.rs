@@ -78,7 +78,7 @@ pub async fn list_diagrams(
     let entries = diagram_service.list(&current_user.user, place).await?;
     let items = entries
         .into_iter()
-        .map(DiagramListItemBody::from_entry)
+        .map(|entry| DiagramListItemBody::from_entry(entry, place))
         .collect::<Result<Vec<_>, AppError>>()?;
     Ok(Json(items))
 }

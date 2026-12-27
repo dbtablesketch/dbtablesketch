@@ -4,6 +4,7 @@ mod account_deletion;
 mod audit_events;
 mod batches;
 mod documents;
+mod folders;
 mod grants;
 mod groups;
 mod invitations;

@@ -6,7 +6,7 @@ use serde_json::value::RawValue;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use super::repository::DiagramListEntry;
+use super::repository::{DiagramListEntry, DiagramPlace};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::sharing::dto::DiagramAccessBody;
@@ -81,11 +81,15 @@ pub struct DiagramListItemBody {
     /// What the user asking may do with the diagram, as `access` (TM-03.3).
     #[serde(rename = "access")]
     pub level: AccessLevel,
+    /// The folder the diagram is in, `null` for none (DM-02.3). Left out of the shared diagrams: a
+    /// guest does not learn of a team's folders.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<Option<String>>,
 }
 
 impl DiagramListItemBody {
-    /// The list item of a stored diagram.
-    pub fn from_entry(entry: DiagramListEntry) -> Result<Self, AppError> {
+    /// The list item of a stored diagram in the list of `place`.
+    pub fn from_entry(entry: DiagramListEntry, place: DiagramPlace<'_>) -> Result<Self, AppError> {
         Ok(Self {
             id: entry.id,
             name: entry.list_fields.name,
@@ -99,6 +103,7 @@ impl DiagramListItemBody {
             is_favorite: entry.is_favorite,
             access: entry.access.into(),
             level: entry.level,
+            folder_id: (place != DiagramPlace::Shared).then_some(entry.folder_id),
         })
     }
 }

@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 Folders on the server
+- [x] Part 1 Folders on the server (2026-12-27; its tests have not run yet, CI on the push is open)
 - [ ] Part 2 Moving on the server
 - [ ] Part 3 Folders on the dashboard
 - [ ] Part 4 Moving on the page
@@ -80,12 +80,16 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-27, adviser): names of folders are compared in Rust, trimmed and in lower case, while the place is locked. Reason: SQLite's `lower` knows only ASCII, and both databases have to agree.
 - D4 (2026-12-27, adviser): a folder of a team shows its name to every member, also when they can open nothing in it. Reason: row B1 of the rights matrix.
 - D5 (2026-12-27, adviser): a move writes one event into the log of each team it concerns, the one left and the one entered. Reason: an owner has to see what came and what went; a move between two personal places does not exist.
+- D6 (2026-12-27, part 1): `PUT /api/diagrams/{diagram_id}/folder` without the field `folder_id` answers 400 `invalid_json`. Reason: read as null, a request that forgot it would take the diagram out of its folder.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1. `GET` and `POST /api/folders`, `PATCH` and `DELETE /api/folders/{folder_id}`, the same four below `/api/teams/{team_id}/folders`, and `PUT /api/diagrams/{diagram_id}/folder` (body `{"folder_id": "<id>"}` or null, 204). A list answers `id`, `name`, `diagram_count` and `has_other_diagrams`; making (201) and renaming (200) answer `id` and `name`. `GET /api/diagrams` has `folder_id` (null for none), left out with `?shared=true`. New codes: 409 `folder_name_taken`, 422 `folder_not_found`.
+- Not run yet: every Rust test, on both databases, above all `tests/folders.rs` (11 tests: DM-02.1 to .3, .5 and the server half of .6), `team_route_roles`, `diagram_route_levels`, `guards`, `guests`, `audit_events_of_teams`, `audit_events_of_diagrams`, `audit_secrets` and `diagram_list`. `cargo clippy --all-targets` of the server and `cargo fmt --check` pass. `bun run check` passes format and lint; its typecheck stops on the four WASM modules that are not built in this worktree (`apps/web/src/lib/core/wasm-modules/`), which this part does not touch.
+- CI: the checks of the plan's commit `43944e4b` had no failure but many were still queued; those of this part's commit are open. Part 2 reads them first.
+- For part 2, locks in PostgreSQL: a write on folders locks the place first, the team's row or, for a person's own, the advisory lock `hashtextextended(<user id>, PERSONAL_FOLDERS_LOCK_SEED)` (`postgres/folders.rs`); then the diagrams, then the folder. A move has to take the places before the diagram in the same way, and set `folder_id` to null. The place of a diagram can change between `begin_with_team_of` and the diagram's lock once moves exist: `set_diagram_folder` reads the folder against the locked diagram, so it stays right.
+- For parts 3 and 4: row B2 is `TeamRightsRow::AddContent`. The web reads no folder yet, and the changelog has no line, since nobody sees folders before part 3.
+- Left: parts 2 to 4.
+- Decisions: D1 to D6.
+- Files: `crates/dbtablesketch-server/src/features/folders/`, `src/infrastructure/db/folder_sql.rs` and `folders.rs` in both adapters, `reached_levels_sql` in `src/infrastructure/db/mod.rs` (the levels of a list, shared by the diagrams and the folders), `tests/folders.rs`.
 - Open questions: none.

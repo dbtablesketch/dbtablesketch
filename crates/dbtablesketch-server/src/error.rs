@@ -287,6 +287,13 @@ pub enum AppError {
     /// Another user group of the team has this name: 409, code `group_name_taken` (TM-05.2).
     #[error("group name taken")]
     GroupNameTaken,
+    /// Another folder of the place has this name: 409, code `folder_name_taken` (DM-02.1).
+    #[error("folder name taken")]
+    FolderNameTaken,
+    /// A diagram put into a folder that is not in its place: 422, code `folder_not_found`, the same
+    /// whether or not the folder exists (DM-02.3).
+    #[error("folder not found")]
+    FolderNotFound,
     /// The group Everyone keeps its name and its members and stays: 409, code `built_in_group`
     /// (TM-05.1).
     #[error("built-in group")]
@@ -448,6 +455,8 @@ impl AppError {
             Self::NotInTeam => "not_in_team",
             Self::GuestLevel => "guest_level",
             Self::GroupNameTaken => "group_name_taken",
+            Self::FolderNameTaken => "folder_name_taken",
+            Self::FolderNotFound => "folder_not_found",
             Self::BuiltInGroup => "built_in_group",
             Self::InvitationNotFound => "invitation_not_found",
             Self::InvitationEmailMismatch => "invitation_email_mismatch",
@@ -492,6 +501,7 @@ impl AppError {
             | Self::InvalidRole { .. }
             | Self::InvalidLevel
             | Self::NotInTeam
+            | Self::FolderNotFound
             | Self::GuestLevel
             | Self::EmailPasswordRequired
             | Self::InsecureSignIn
@@ -513,6 +523,7 @@ impl AppError {
             | Self::LastOwner
             | Self::LastOwnerOfTeams { .. }
             | Self::GroupNameTaken
+            | Self::FolderNameTaken
             | Self::BuiltInGroup
             | Self::DiagramExists
             | Self::DiagramPrivate
@@ -610,6 +621,8 @@ impl AppError {
             Self::NotInTeam => "Only the team's own members and groups can be chosen.",
             Self::GuestLevel => "Guests can view or comment. To edit together, use a team.",
             Self::GroupNameTaken => "The team has a group with this name already.",
+            Self::FolderNameTaken => "There is a folder with this name already.",
+            Self::FolderNotFound => "The diagram's place has no such folder.",
             Self::BuiltInGroup => {
                 "Everyone always holds the whole team: only its default level can be changed."
             }

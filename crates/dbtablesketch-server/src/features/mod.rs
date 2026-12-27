@@ -8,6 +8,7 @@ pub mod auth;
 pub mod diagrams;
 pub mod email;
 pub(crate) mod entity_tag;
+pub mod folders;
 pub mod health;
 pub mod instance;
 pub mod invitations;

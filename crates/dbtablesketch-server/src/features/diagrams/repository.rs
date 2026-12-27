@@ -88,6 +88,8 @@ pub struct DiagramListEntry {
     pub access: DiagramAccess,
     /// What the user asking may do with the diagram (TM-03.3).
     pub level: AccessLevel,
+    /// The folder the diagram is in, `None` for none (DM-02).
+    pub folder_id: Option<String>,
 }
 
 /// Which diagrams a list shows (DM-06.2). Each is one the person has a level on.

@@ -84,6 +84,11 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
         ("DELETE", "" | "/versions/{version_id}") | ("PUT" | "DELETE", "/favorite") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }
+        ("PUT", "/folder") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "folder_id": "drafts" }).to_string(),
+            StatusCode::NO_CONTENT,
+        ),
         ("PUT", "/thumbnail") => {
             ExampleRequest::with_body("image/webp", "another image", StatusCode::NO_CONTENT)
                 .with_query("?revision=1")
@@ -173,7 +178,7 @@ impl RouteServer {
     }
 
     /// Puts the library into a team of its owner, with a colleague and a user group that both can
-    /// view it and a pending invitation to it. The member who sends the requests is not in the team.
+    /// view it, a folder and a pending invitation to it. The member who sends the requests is not in the team.
     async fn move_into_a_team(&self) {
         let database = &self.server.database;
         for sql in [
@@ -188,6 +193,7 @@ impl RouteServer {
              VALUES ('team', 'colleague', 'member')",
             "INSERT INTO user_groups (id, team_id, name, is_everyone) \
              VALUES ('readers', 'team', 'Readers', FALSE)",
+            "INSERT INTO folders (id, team_id, name) VALUES ('drafts', 'team', 'Drafts')",
             "INSERT INTO diagram_user_grants (diagram_id, user_id, level) \
              SELECT id, 'colleague', 'view' FROM diagrams",
             "INSERT INTO diagram_group_grants (diagram_id, group_id, level) \

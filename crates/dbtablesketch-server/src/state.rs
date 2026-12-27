@@ -20,6 +20,7 @@ use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use crate::features::email::mail_queue::MailQueue;
 use crate::features::email::mail_sender::MailSender;
 use crate::features::email::settings::GivenEmailSettings;
+use crate::features::folders::repository::FolderRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
@@ -80,6 +81,8 @@ pub struct AppState {
     pub password_reset_requests: Arc<PasswordResetRequests>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
+    /// Where folders are stored (DM-02).
+    pub folders: Arc<dyn FolderRepository>,
     /// Where the confirmed batches of live editing are stored (RT-04).
     pub batches: Arc<dyn BatchRepository>,
     /// The diagrams that people edit now, shared by every request (RT-04).
@@ -164,6 +167,7 @@ impl AppState {
             password_resets: database.password_resets,
             password_reset_requests: Arc::new(PasswordResetRequests::default()),
             diagrams: database.diagrams,
+            folders: database.folders,
             batches: database.batches,
             open_diagrams: Arc::new(OpenDiagrams::default()),
             versions: database.versions,

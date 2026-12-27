@@ -20,7 +20,7 @@ pub enum RightsRow {
     Open,
     /// A2: take part in its discussions.
     Discuss,
-    /// A3: change it, tag versions and delete one's own.
+    /// A3: change it, put it in a folder, tag versions and delete one's own.
     Change,
     /// A4: decide who has access and who can open it, delete another person's version, and delete the diagram.
     Administer,
@@ -80,6 +80,7 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         RightsRow::Change,
         WRITES_NO_EVENT,
     ),
+    rule(Method::PUT, "/folder", RightsRow::Change, WRITES_NO_EVENT),
     rule(Method::GET, "/live", RightsRow::Open, WRITES_NO_EVENT),
     rule(Method::GET, "/versions", RightsRow::Open, WRITES_NO_EVENT),
     rule(
