@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 280 features, 890 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 280 features, 895 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3; later phases get theirs before they start.
 
@@ -288,7 +288,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [EX-04](03-import-export.md#ex-04-laravel-blueprint) | Laravel Blueprint | Phase 2 | 6 | Accepted 2026-12-26 |
 | [EX-05](03-import-export.md#ex-05-adonisjs-migrations) | AdonisJS migrations | Phase 2 | 6 | Accepted 2026-12-26 |
 | [EX-09](03-import-export.md#ex-09-data-dictionary-pdf) | Data dictionary PDF | Phase 2 | 3 | Accepted 2026-12-26 |
-| [EX-15](03-import-export.md#ex-15-diagram-pdf) | Diagram PDF | Phase 3 | 5 | Not started |
+| [EX-15](03-import-export.md#ex-15-diagram-pdf) | Diagram PDF | Phase 3 | 5 | In progress |
 | [EX-10](03-import-export.md#ex-10-markdown-for-ai) | Markdown for AI | Phase 2 | 5 | Accepted 2026-12-24 |
 | [EX-11](03-import-export.md#ex-11-export-dialog-formats) | Export dialog formats | Phase 2 | 4 | Accepted 2026-12-26 |
 | [EX-12](03-import-export.md#ex-12-schema-issue-detection) | Schema issue detection | Phase 1 | 5 | Accepted 2026-12-24 |

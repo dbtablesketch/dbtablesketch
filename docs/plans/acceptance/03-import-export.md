@@ -224,11 +224,11 @@ Phase 2, static and server mode: the browser renders the PDF ([04-decisions.md](
 
 Phase 3, static and server mode: the browser writes the PDF. Plan: [02-feature-inventory.md](../02-feature-inventory.md#15-export). Asked for by the owner on 2026-12-27: the diagram as a PDF that looks like the canvas. EX-09 is the data dictionary, another file.
 
-- [ ] EX-15.1 PDF, under the export dialog's Image formats, downloads `<diagram>.pdf` as `application/pdf` with the diagram on one page: tables, relationship lines with their ends and labels, groups and notes where the canvas has them, every table at full detail whatever the zoom, and nothing outside the scope (EX-01.2).
-- [ ] EX-15.2 The page of the PDF, drawn by a reader that is not ours, looks like the PNG of the same diagram and style but for its fonts, in the light and the dark theme, with the grid and the shadows of Online docs and without them in Print (a pixel comparison with a limit).
-- [ ] EX-15.3 Shapes are vector shapes, and texts are text in embedded fonts: a test reads every table and column name of the scope out of the file, and the file holds no picture of the diagram.
-- [ ] EX-15.4 Page size is Fit to diagram (the default), A4 or A3; on A4 and A3 the whole diagram is made to fit inside a margin, upright or on its side, whichever makes it larger, and a small diagram is not enlarged past 100% (0.75 points for a pixel of the canvas). A diagram larger than the 200 inches a PDF page may have is made smaller to fit, not refused.
-- [ ] EX-15.5 The PDF is written in the browser in both modes: no request goes to another host, the writer and its fonts load only when a PDF is asked for, and no main-thread task takes longer than the PDF budget of `performance-budgets.json` allows while one of 500 tables is written.
+- [x] EX-15.1 PDF, under the export dialog's Image formats, downloads `<diagram>.pdf` as `application/pdf` with the diagram on one page: tables, relationship lines with their ends and labels, groups and notes where the canvas has them, every table at full detail whatever the zoom, and nothing outside the scope (EX-01.2). (#1129)
+- [x] EX-15.2 The page of the PDF, drawn by a reader that is not ours, looks like the PNG of the same diagram and style but for its fonts, in the light and the dark theme, with the grid and the shadows of Online docs and without them in Print (a pixel comparison with a limit). (#1129)
+- [x] EX-15.3 Shapes are vector shapes, and texts are text in embedded fonts: a test reads every table and column name of the scope out of the file, and the file holds no picture of the diagram. (#1129)
+- [x] EX-15.4 Page size is Fit to diagram (the default), A4 or A3; on A4 and A3 the whole diagram is made to fit inside a margin, upright or on its side, whichever makes it larger, and a small diagram is not enlarged past 100% (0.75 points for a pixel of the canvas). A diagram larger than the 200 inches a PDF page may have is made smaller to fit, not refused. (#1129)
+- [x] EX-15.5 The PDF is written in the browser in both modes: no request goes to another host, the writer and its fonts load only when a PDF is asked for, and no main-thread task takes longer than the PDF budget of `performance-budgets.json` allows while one of 500 tables is written. (#1129)
 
 ## EX-10 Markdown for AI
 
