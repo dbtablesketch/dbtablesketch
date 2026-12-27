@@ -1,8 +1,9 @@
 // Steps of the embed and its dialog (SH-03), shared by the design preview and the server build. The
 // embed is looked at on its own or inside another page, so the steps take the frame it is in.
-import { expect, type Frame, type Page } from "@playwright/test";
+import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 
 import { shareButton, toastText } from "./manage-access-pages";
+import { expectFrameMessage, signInTitle } from "./private-embed-pages";
 
 type View = { x: number; y: number; zoom: number };
 
@@ -12,8 +13,11 @@ export const barButton = (frame: Frame, name: string) =>
 export const openInApp = (frame: Frame) =>
   embedBar(frame).getByRole("link", { name: "Open in DBTableSketch" });
 export const embedDialog = (page: Page) => page.getByRole("dialog", { name: "Embed the diagram" });
-export const snippetField = (page: Page) =>
-  embedDialog(page).getByRole("textbox", { name: "HTML for the page" });
+/** The same dialog while the diagram is private (SH-05.1). */
+export const privateEmbedDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Private embed, for people with access" });
+export const htmlField = (dialog: Locator) =>
+  dialog.getByRole("textbox", { name: "HTML for the page" });
 
 export async function expectEmbed(frame: Frame, diagramName: string): Promise<void> {
   await expect(frame.getByTestId("shared-diagram-name")).toHaveText(diagramName);
@@ -156,25 +160,48 @@ export async function checkEmbedFollowsTheSystemTheme(page: Page, frame: Frame):
   }
 }
 
-/** Share > Embed; returns the frame of the dialog's preview once it shows the diagram. */
-export async function openEmbedDialog(page: Page, diagramName: string): Promise<Frame> {
+/** Share > Embed; returns the frame of the dialog's preview. */
+async function openPreviewFrame(page: Page, dialog: Locator): Promise<Frame> {
   await shareButton(page).click();
   await page.getByRole("menuitem", { name: "Embed" }).click();
-  await expect(embedDialog(page)).toBeVisible();
-  const preview = embedDialog(page).locator('iframe[title="Preview of the embed"]');
+  await expect(dialog).toBeVisible();
+  const preview = dialog.locator('iframe[title="Preview of the embed"]');
   const frame = await (await preview.elementHandle())?.contentFrame();
   if (!frame) {
     throw new Error("The Embed dialog has no preview");
   }
+  return frame;
+}
+
+/** Share > Embed; returns the frame of the dialog's preview once it shows the diagram. */
+export async function openEmbedDialog(page: Page, diagramName: string): Promise<Frame> {
+  const frame = await openPreviewFrame(page, embedDialog(page));
   await expectEmbed(frame, diagramName);
   return frame;
 }
 
+/** Share > Embed of a private diagram (SH-05.1), whose preview asks to sign in and has no Docs. */
+export async function openPrivateEmbedDialog(page: Page): Promise<Frame> {
+  const dialog = privateEmbedDialog(page);
+  const frame = await openPreviewFrame(page, dialog);
+  await expectFrameMessage(frame, signInTitle);
+  await expect(dialog).toHaveAccessibleDescription(
+    "Each viewer signs in within the page, and only people who can open this diagram see it there.",
+  );
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  return frame;
+}
+
 /** SH-03.1: Copy says so, and a browser that refuses gets the HTML selected. */
-export async function checkSnippetIsCopied(page: Page, snippet: string): Promise<void> {
-  await expect(snippetField(page)).toHaveValue(snippet);
-  await expect(snippetField(page)).toHaveAttribute("readonly", "");
-  const copyButton = embedDialog(page).getByRole("button", { name: "Copy", exact: true });
+export async function checkSnippetIsCopied(
+  page: Page,
+  snippet: string,
+  dialog = embedDialog(page),
+): Promise<void> {
+  const field = htmlField(dialog);
+  await expect(field).toHaveValue(snippet);
+  await expect(field).toHaveAttribute("readonly", "");
+  const copyButton = dialog.getByRole("button", { name: "Copy", exact: true });
   await copyButton.click();
   await expect(toastText(page, "HTML copied")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(snippet);
@@ -185,9 +212,9 @@ export async function checkSnippetIsCopied(page: Page, snippet: string): Promise
   );
   await copyButton.click();
   await expect(toastText(page, "The HTML was not copied")).toBeVisible();
-  await expect(snippetField(page)).toBeFocused();
-  const selected = await snippetField(page).evaluate((field: HTMLTextAreaElement) =>
-    field.value.slice(field.selectionStart, field.selectionEnd),
+  await expect(field).toBeFocused();
+  const selected = await field.evaluate((textarea: HTMLTextAreaElement) =>
+    textarea.value.slice(textarea.selectionStart, textarea.selectionEnd),
   );
   expect(selected).toBe(snippet);
 }

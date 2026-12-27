@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Tokens on the server (2026-12-28; its tests have not run yet, CI on the commit was open)
 - [x] Part 2 The frame and the window (2026-12-28; its tests have not run yet, CI on the commit was open)
-- [ ] Part 3 Share a private embed
+- [x] Part 3 Share a private embed (2026-12-28; `gh pr ready` runs once every check on its commit has passed)
 
 ## Decisions
 
@@ -84,20 +84,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-28, part 1): a token is 64 lowercase hex characters, made and hashed by the functions of the session and invitation tokens. Reason: it needs no second way of writing random bytes as text; `ShareId` is 16 bytes and stays as it is.
 - D7 (2026-12-28, part 2): the frame closes the window once it has the token, and the window closes itself a second after its message. Reason: a window that closed first could leave the message without the sender the frame checks.
 - D8 (2026-12-28, part 2): the frame reads the diagram without cookies and with `cache: "no-store"`. Reason: the token alone says who asks, and the browser keeps no copy of a private diagram.
+- D9 (2026-12-28, part 3): the dialog's preview of a private diagram is the embed itself, which asks to sign in there too, also for the person who is signed in. Reason: it is what a viewer meets first, one click shows the diagram, and a preview that skipped it would need a second way to read the diagram.
+- D10 (2026-12-28, part 3): in the Share menu the reason stands right below Copy link and Copy as Markdown, above Embed, and names what they copy. Reason: below Embed it would seem to speak of Embed too.
 
 ## Handoff
 
-- Done: part 2, the frame and the window, on top of part 1's server.
-  - `/embed/d/<id>`: Sign in, "Go on in the window that opened." with Show the window, the message for a blocked window, "You do not have access to this diagram.", and the diagram with the public embed's own view and bar (Open in DBTableSketch leads to `/d/<id>`). The rules are in `private-embed.svelte.ts`.
-  - `/connect-embed?diagram_id=<id>`: asks for a token at once, posts it to its own origin and closes. It stays without access, after a failure (Try again) and when opened by itself, where it makes no token. The rules are in `connect-embed.svelte.ts`, the message in `embed-token-message.ts`.
-  - The preview: `/design-preview/private-embed/<state>` with `signed-out`, `connecting`, `window-blocked`, `no-access`, `shown`, `window-connecting`, `window-connected`, `window-no-access`, `window-not-connected`, `window-opened-alone`. No window opens there. Its theme is the system's, as an embed's (`app.html`).
-  - The public embed's page and requests did not change. `sharing-client.ts` only moved its reading of an answer into `readDiagramAnswer`, which `embed-client.ts` uses too.
-- Checked here: `bun run check` passes whole, with the WASM modules built in this worktree (ignored by git; `WASM_BINDGEN` pointed at `~/prefetch/dbtablesketch/wasm-bindgen/`), then `cargo clean`. The ten preview states were looked at in both themes, the messages 320 wide and the diagram 640 wide. The real window and the server's answers were not tried here.
-- Tests that have not run yet: `embed-client.test.ts`, `embed-token-message.test.ts`, `private-embed.svelte.test.ts`, `connect-embed.svelte.test.ts`, `tests/e2e/private-embed-preview.spec.ts` and `tests/server/private-embed.spec.ts`.
-- CI on part 1's commit (`298ff364`): 43 checks passed and none had failed when part 2 was pushed, which cancels the rest. Still running then: `rust (ubuntu-latest)`, `rust (windows-latest)`, `server tests (PostgreSQL 15)`, `server e2e`, the nine e2e shards and `docker image`, so part 1's new Rust tests have no result yet. CI on part 2's commit is open.
-- Checked by the adviser on Part 2 is checked from its Status, Handoff and commit; neither its tests nor the Rust tests of part 1 had run when part 3 began.
-- Left: part 3. No changelog line yet: nobody finds the embed before Share offers it, so part 3 writes it.
-- For part 3: first read the check runs of part 2's commit and fix what failed there, in a commit of its own. The Embed dialog's preview can frame `/design-preview/private-embed`. Check in the server build what the dialog's own preview of `/embed/d/<id>` shows: it asks to sign in there too, also for the person who is signed in.
-- Decisions: D1 to D8.
-- Files: in `apps/web/`, `src/routes/embed/d/[diagramId]/`, `src/routes/connect-embed/`, `src/routes/design-preview/private-embed/[[state]]/`, `src/lib/features/sharing/` (`private-embed*`, `connect-embed*`, `embed-token-message*`, `load-private-embed.ts`, `shared-message-page.svelte`), `src/lib/features/design-preview/preview-private-embed.svelte`, `src/lib/server-api/embed-client.ts` and `sharing-client.ts`, `src/lib/i18n/embed-messages.ts`, `src/app.html`, `tests/e2e/private-embed-pages.ts`, `tests/server/account-steps.ts` (`placesKeeping` also takes a frame).
+- Done: part 3, Share > Embed of a private diagram, on top of parts 1 and 2. The plan's three parts are built.
+  - The menu: Embed works while the diagram is private, for everybody who can open it. Copy link and Copy as Markdown stay disabled with "Make the diagram public to copy its link or Markdown.", or for somebody who does not manage access "A private diagram has no link to copy. Somebody who manages its access can make it public."
+  - The dialog of a private diagram: "Private embed, for people with access", one sentence, the preview and the HTML with `/embed/d/<diagram id>`; no Docs. A public one is as it was. Docs chosen while the diagram was public does not carry over to a private one.
+  - SH-02.1 and DC-06.4 are reworded to what the menu does now; their ticks are left to the adviser. The changelog has its line.
+- For the owner, on the canvas preview (`/d/online-shop?show=sharing`): the diagram starts private there, so Share > Embed now opens the private dialog, whose preview shows "Sign in to see this diagram." (the signed-out state of `/design-preview/private-embed`; no window opens). After Public in Manage access it is the dialog of before.
+- Checked here: `bun run check` passes whole. The menu and the dialog were looked at in both themes, the dialog also 360 wide. No Rust changed.
+- CI on part 2's commit (`6684c4f9`): all 62 checks passed, the first full run for the tests of parts 1 and 2, so nothing was mended.
+- Size: all JavaScript was at 986,881 of 990,000 bytes with part 2; the budgets stay as they are.
+- Tests that had not run when this was written: `tests/server/sharing-private-embed.spec.ts` and `tests/e2e/sharing-private-embed.spec.ts` (both new), and the changed steps in `embed-pages.ts`, `manage-access-pages.ts` and `docs-public.spec.ts`. Read the check runs of the head commit.
+- Left: nothing in the plan; for the adviser, check the head commit, merge, tick SH-05.1 to SH-05.6 and fold.
+- Decisions: D1 to D10.
+- Files: in `apps/web/`, `src/lib/features/sharing/` (`share-menu.svelte`, `embed-dialog.svelte`, `share-link.ts`), `src/lib/i18n/share-messages.ts` and `people-messages.ts`, `src/lib/features/design-preview/preview-editor.svelte`, `src/lib/features/shell/diagram-editor.svelte`, `tests/server/embedding-site.ts` (`startSiteWithHtml`).
 - Open questions: none.

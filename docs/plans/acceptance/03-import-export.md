@@ -316,7 +316,7 @@ Phase 2, server mode; static mode has no visibility and no embeds (DC-06.4). Pla
 - [x] DC-06.1 A public diagram's docs (SH-01) open signed out at `/s/<share id>/docs` and its table pages (`/s/<share id>/docs/<table path>`), read-only; Back to diagram goes to the shared view (SH-01.5), and Copy link (DC-04.1) there copies the `/s/<share id>/docs/` form of the link. (#1023)
 - [x] DC-06.2 `/d/<id>/docs` answers as the editor does, public or private (D21 in `04-decisions.md`): signed out, the docs link goes to sign in and back to the same docs page afterwards; a signed-in user without access gets the 404 page, and the API the docs view reads answers 404, as for another user's private diagram (SV-06). (#1023)
 - [x] DC-06.3 For a public diagram, Share > Embed (SH-03) offers Docs beside Canvas, giving an iframe snippet for `/embed/<share id>/docs`: the docs view without the app's top bar, sent with SH-03's embed headers, so a test loads it in an iframe on another origin and opens a table page and the search inside it. (#1023)
-- [x] DC-06.4 A private diagram's docs embed says "This diagram is not shared." and its API answers 404, and Share > Embed is disabled with SH-02.1's "Make the diagram public to share it."; in static mode the docs view has no Share and no Embed. (#1023)
+- [x] DC-06.4 A private diagram's docs embed says "This diagram is not shared." and its API answers 404, and Share > Embed, which gives the private embed of the canvas (SH-05.1), offers no Docs; in static mode the docs view has no Share and no Embed. (#1023)
 
 Later: per-diagram roles (view, comment, edit, admin) and user groups deciding who reads private docs (Phase 3, TM-03 and TM-04); docs that update live while another person edits (Phase 3, RT-04).
 

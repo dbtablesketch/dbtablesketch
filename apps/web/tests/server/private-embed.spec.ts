@@ -8,6 +8,7 @@ import {
   expectFrameMessage,
   frameButton,
   noAccessTitle,
+  openConnectWindow,
   signInTitle,
 } from "../e2e/private-embed-pages";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
@@ -55,12 +56,6 @@ async function openFrame(page: Page, site: EmbeddingSite): Promise<Frame> {
   const frame = await frameNamed(page, "private");
   await expectFrameMessage(frame, signInTitle);
   return frame;
-}
-
-async function openConnectWindow(page: Page, frame: Frame): Promise<Page> {
-  const opening = page.waitForEvent("popup");
-  await frameButton(frame, "Sign in").click();
-  return opening;
 }
 
 async function signInInWindow(connectWindow: Page, server: RunningServer): Promise<void> {

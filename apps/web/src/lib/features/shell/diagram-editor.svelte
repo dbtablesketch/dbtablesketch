@@ -2120,6 +2120,7 @@
           {#if access && loadShareControls}
             {#await loadShareControls() then { ShareMenu }}<ShareMenu
                 {access}
+                {diagramId}
                 {diagramName}
               />{/await}
           {/if}

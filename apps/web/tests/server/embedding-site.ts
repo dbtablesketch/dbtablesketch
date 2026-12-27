@@ -20,10 +20,15 @@ export async function startEmbeddingSite(
     ([name, address]) =>
       `<iframe name="${name}" src="${address}" title="${name}" width="100%" height="600" style="border: 0" ${permission}></iframe>`,
   );
+  return startSiteWithHtml(frames.join(""));
+}
+
+/** Serves one page with the HTML in its body, as somebody pastes what Share > Embed copied. */
+export async function startSiteWithHtml(bodyHtml: string): Promise<EmbeddingSite> {
   const site = createServer((_request, response) => {
     response.setHeader("Content-Type", "text/html; charset=utf-8");
     response.end(
-      `<!doctype html><html lang="en"><title>Another site</title><body>${frames.join("")}</body></html>`,
+      `<!doctype html><html lang="en"><title>Another site</title><body>${bodyHtml}</body></html>`,
     );
   });
   await new Promise<void>((resolve) => site.listen(0, "localhost", resolve));
