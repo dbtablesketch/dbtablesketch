@@ -119,7 +119,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI: the run of `345aea9a` was cancelled by part 8's first push with no failure so far, so the first
   results of part 7's browser tests are those of `72c0c856`. There every job passed but `server e2e`
   (363 of 364 tests): TM-06.4 pressed Download while the export dialog stood at PostgreSQL, its default for
-  every diagram, and the diagram is MySQL. The test chooses MySQL now.
+  every diagram, and the diagram is MySQL. The test chooses MySQL now. On `62cc4239` that test passed and
+  every other job too, but TM-04.7 ran out of its 30 seconds: a keyboard run and six axe scans of about 4
+  seconds each on a slow runner. axe on Manage access is now a test for each theme, the guests' too.
 - Part 8: `develop` with `email-sending` is merged in; `/invite` no longer keeps the token in the history
   entry (`placesKeeping` in `tests/server/account-steps.ts` checks it for both kinds); and
   `/settings/teams/<team id>/groups` is there with its preview (`/design-preview/teams/groups` and

@@ -59,11 +59,13 @@ test("TM-04.7 the preview's people and groups work by keyboard", async ({ page }
   await checkPeopleByKeyboard(page, "Ana Example");
 });
 
-test("TM-04.7 axe finds nothing on the preview's people and groups, which fit a phone", async ({
-  page,
-}) => {
-  await openPreviewDialog(page);
-  await checkPeopleWithAxe(page, "a", { name: "Bea Member", level: "view" });
-  await expectPeopleFitAPhone(page);
-  await expect(accessDialog(page)).toBeVisible();
-});
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`TM-04.7 axe finds nothing on the preview's people and groups, which fit a phone, ${colorScheme}`, async ({
+    page,
+  }) => {
+    await openPreviewDialog(page);
+    await checkPeopleWithAxe(page, colorScheme, "a", { name: "Bea Member", level: "view" });
+    await expectPeopleFitAPhone(page);
+    await expect(accessDialog(page)).toBeVisible();
+  });
+}

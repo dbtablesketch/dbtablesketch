@@ -93,27 +93,29 @@ export async function checkPeopleByKeyboard(page: Page, name: string): Promise<v
   ).toBeFocused();
 }
 
-/** TM-04.7: axe on the list, the search's matches and a level menu, in both themes. */
+/**
+ * TM-04.7: axe on the list, the search's matches and a level menu, in one theme: both take too long for
+ * one test.
+ */
 export async function checkPeopleWithAxe(
   page: Page,
+  colorScheme: "light" | "dark",
   searchedText: string,
   entry: { name: string; level: LevelName },
 ): Promise<void> {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expect(accessEntry(page, entry.name)).toBeVisible();
-    await expectNoAxeViolations(page, `people and groups (${colorScheme})`);
-    await peopleSearch(page).fill(searchedText);
-    await expect(searchMatches(page).first()).toBeVisible();
-    await expectNoAxeViolations(page, `the matches (${colorScheme})`);
-    await peopleSearch(page).fill("");
-    await levelChoice(page, entry.name, entry.level).click();
-    await expect(page.getByRole("menuitemradio").first()).toBeVisible();
-    await expectNoAxeViolations(page, `the level menu (${colorScheme})`, true);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitemradio")).toHaveCount(0);
-    await expect(accessDialog(page)).toBeVisible();
-  }
+  await page.emulateMedia({ colorScheme });
+  await expect(accessEntry(page, entry.name)).toBeVisible();
+  await expectNoAxeViolations(page, `people and groups (${colorScheme})`);
+  await peopleSearch(page).fill(searchedText);
+  await expect(searchMatches(page).first()).toBeVisible();
+  await expectNoAxeViolations(page, `the matches (${colorScheme})`);
+  await peopleSearch(page).fill("");
+  await levelChoice(page, entry.name, entry.level).click();
+  await expect(page.getByRole("menuitemradio").first()).toBeVisible();
+  await expectNoAxeViolations(page, `the level menu (${colorScheme})`, true);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitemradio")).toHaveCount(0);
+  await expect(accessDialog(page)).toBeVisible();
 }
 
 /** The dialog and its entries fit a phone. */

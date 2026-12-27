@@ -233,16 +233,18 @@ test("TM-06.5 a revoked invitation opens nothing, and a refused Revoke puts it b
   }).toPass();
 });
 
-test("TM-06.1 axe finds nothing on the guests in Manage access, which fit a phone", async ({
-  page,
-}) => {
-  await storeOnlineShop(page);
-  await openOnlineShop(page);
-  await openManageAccess(page);
-  await inviteGuest(page, "somebody.with.a.long.address@example.com", "Can view");
-  await checkGuestsWithAxe(page);
-  await expectPeopleFitAPhone(page);
-});
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`TM-06.1 axe finds nothing on the guests in Manage access, which fit a phone, ${colorScheme}`, async ({
+    page,
+  }) => {
+    await storeOnlineShop(page);
+    await openOnlineShop(page);
+    await openManageAccess(page);
+    await inviteGuest(page, "somebody.with.a.long.address@example.com", "Can view");
+    await checkGuestsWithAxe(page, colorScheme);
+    await expectPeopleFitAPhone(page);
+  });
+}
 
 test("TM-06.4 a guest's diagrams are under Shared with me, to star, export and copy", async ({
   request,

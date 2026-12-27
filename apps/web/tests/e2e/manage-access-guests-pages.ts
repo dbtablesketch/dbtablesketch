@@ -56,15 +56,13 @@ export async function checkRefusedEmail(page: Page): Promise<void> {
   await expect(inviteGuestButton(page)).toBeFocused();
 }
 
-/** axe on the list of guests and on the form, in both themes. */
-export async function checkGuestsWithAxe(page: Page): Promise<void> {
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expectNoAxeViolations(page, `the guests (${colorScheme})`);
-    await inviteGuestButton(page).click();
-    await expect(inviteDialog(page)).toBeVisible();
-    await expectNoAxeViolations(page, `the form to invite (${colorScheme})`);
-    await page.keyboard.press("Escape");
-    await expect(inviteDialog(page)).toHaveCount(0);
-  }
+/** axe on the list of guests and on the form, in one theme: both take too long for one test. */
+export async function checkGuestsWithAxe(page: Page, colorScheme: "light" | "dark"): Promise<void> {
+  await page.emulateMedia({ colorScheme });
+  await expectNoAxeViolations(page, `the guests (${colorScheme})`);
+  await inviteGuestButton(page).click();
+  await expect(inviteDialog(page)).toBeVisible();
+  await expectNoAxeViolations(page, `the form to invite (${colorScheme})`);
+  await page.keyboard.press("Escape");
+  await expect(inviteDialog(page)).toHaveCount(0);
 }

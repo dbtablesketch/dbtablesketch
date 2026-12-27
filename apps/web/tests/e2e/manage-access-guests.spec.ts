@@ -53,11 +53,15 @@ test("TM-06.1 TM-06.5 the preview invites a guest, revokes the invitation and re
   await expect(guestsHeading(page)).toBeFocused();
 });
 
-test("TM-06.1 axe finds nothing on the preview's guests, which fit a phone", async ({ page }) => {
-  await openPreviewDialog(page);
-  await checkGuestsWithAxe(page);
-  await expectPeopleFitAPhone(page);
-});
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`TM-06.1 axe finds nothing on the preview's guests, which fit a phone, ${colorScheme}`, async ({
+    page,
+  }) => {
+    await openPreviewDialog(page);
+    await checkGuestsWithAxe(page, colorScheme);
+    await expectPeopleFitAPhone(page);
+  });
+}
 
 test("TM-06.4 the preview's Shared with me has Leave, which asks first", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 700 });

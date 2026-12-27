@@ -144,7 +144,7 @@ test("TM-04.4 a request that fails puts the entry back and says why", async ({
   expect((await storedLevels(request))[cleo.name]).toBe("comment");
 });
 
-test("TM-04.7 people and groups work by keyboard, axe finds nothing, and they fit a phone", async ({
+test("TM-04.7 people and groups work by keyboard, and they fit a phone", async ({
   page,
   request,
   browser,
@@ -152,9 +152,23 @@ test("TM-04.7 people and groups work by keyboard, axe finds nothing, and they fi
 }) => {
   await openAsDiagramAdmin(page, request, browser, server.origin);
   await checkPeopleByKeyboard(page, cleo.name);
-  await checkPeopleWithAxe(page, "e", { name: member.name, level: "manage access" });
   await expectPeopleFitAPhone(page);
 });
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`TM-04.7 axe finds nothing on people and groups, ${colorScheme}`, async ({
+    page,
+    request,
+    browser,
+    server,
+  }) => {
+    await openAsDiagramAdmin(page, request, browser, server.origin);
+    await checkPeopleWithAxe(page, colorScheme, "e", {
+      name: member.name,
+      level: "manage access",
+    });
+  });
+}
 
 test("TM-07.3 removing one's own access is asked first, and then the editor is over", async ({
   page,
