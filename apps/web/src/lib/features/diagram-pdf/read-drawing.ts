@@ -85,8 +85,25 @@ export type Drawing = {
   root: DrawingElement;
 };
 
-/** A closing tag, an opening tag with its attributes, or characters. */
-const markupPattern = /<\/([A-Za-z]+)>|<([A-Za-z]+)((?: [A-Za-z0-9-]+="[^"]*")*)(\/?)>|([^<]+)/y;
+/** What is between a tag's angle brackets: a closed name, or a name, its attributes and the end. */
+const tagPattern = /^(?:\/([A-Za-z]+)|([A-Za-z]+)((?: [A-Za-z0-9-]+="[^"]*")*)(\/?))$/;
+
+/** One tag without its brackets, or the characters up to the next one. */
+type Markup = { tag: string; end: number } | { characters: string; end: number };
+
+/** The markup at a position. The renderer escapes angle brackets, so the next `>` ends a tag. */
+function markupAt(svg: string, position: number): Markup {
+  if (svg[position] !== "<") {
+    const nextTag = svg.indexOf("<", position);
+    const end = nextTag === -1 ? svg.length : nextTag;
+    return { characters: svg.slice(position, end), end };
+  }
+  const tagEnd = svg.indexOf(">", position);
+  if (tagEnd === -1) {
+    throw new Error(`The drawing cannot be read at character ${position}`);
+  }
+  return { tag: svg.slice(position + 1, tagEnd), end: tagEnd + 1 };
+}
 
 function unescapeXml(text: string): string {
   return text
@@ -129,20 +146,33 @@ export function readDrawing(svg: string): Drawing {
   let root: DrawingElement | undefined;
   let position = 0;
   while (position < svg.length) {
-    markupPattern.lastIndex = position;
-    const match = markupPattern.exec(svg);
+    const markup = markupAt(svg, position);
+    const parent = open.at(-1);
+    if ("characters" in markup) {
+      const { characters } = markup;
+      if (
+        parent === undefined ||
+        !elementsWithText.has(parent.name) ||
+        parent.children.length > 0
+      ) {
+        throw new Error(`The drawing has characters outside a text: ${characters}`);
+      }
+      parent.text += unescapeXml(characters);
+      position = markup.end;
+      continue;
+    }
+    const match = tagPattern.exec(markup.tag);
     if (match === null) {
       throw new Error(`The drawing cannot be read at character ${position}`);
     }
-    position = markupPattern.lastIndex;
-    const [, closedName, openedName, attributeMarkup = "", selfClosing, characters] = match;
-    const parent = open.at(-1);
+    position = markup.end;
+    const [, closedName, openedName = "", attributeMarkup = "", selfClosing] = match;
     if (closedName !== undefined) {
       if (parent?.name !== closedName) {
         throw new Error(`${closedName} is closed but not open in the drawing`);
       }
       open.pop();
-    } else if (openedName !== undefined) {
+    } else {
       const element: DrawingElement = {
         name: openedName,
         attributes: readAttributes(openedName, attributeMarkup),
@@ -159,15 +189,6 @@ export function readDrawing(svg: string): Drawing {
       if (selfClosing !== "/") {
         open.push(element);
       }
-    } else if (characters !== undefined) {
-      if (
-        parent === undefined ||
-        !elementsWithText.has(parent.name) ||
-        parent.children.length > 0
-      ) {
-        throw new Error(`The drawing has characters outside a text: ${characters}`);
-      }
-      parent.text += unescapeXml(characters);
     }
   }
   if (root?.name !== "svg" || open.length > 0) {
