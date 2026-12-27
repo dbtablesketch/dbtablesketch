@@ -76,6 +76,11 @@ impl LiveCode {
         self.reader.short_way_count
     }
 
+    /// Whether [`LiveCode::open`] has nothing to read any more.
+    pub(super) fn is_read(&self) -> bool {
+        self.state != TextState::Unread
+    }
+
     /// Forgets what was read: the document or its text changed in another way than by
     /// [`LiveCode::follow`], or not after all.
     pub(super) fn forget(&mut self) {

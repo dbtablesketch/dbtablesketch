@@ -58,6 +58,9 @@ pub struct RunBatch {
     /// Whether the whole text was written again from the diagram, so its comments are gone (CM-03.7).
     /// Only the document that let the text follow knows; everybody else is told.
     pub is_code_written_again: bool,
+    /// For the first code of a document without a text, the text that `code_changes` are placed in.
+    /// Kept with the batch ([`CodeBatch::first_text`]).
+    pub first_text: Option<String>,
 }
 
 /// Why a batch changed nothing.
@@ -160,6 +163,19 @@ impl LiveDocument {
     pub fn follow_code(&mut self, make_id: &mut dyn FnMut() -> Id) -> Result<(), CoreFailure> {
         let code = self.code.get_or_insert_default();
         code.open(&self.diagram, make_id)
+    }
+
+    /// [`LiveDocument::follow_code`], but the text is read only once a batch needs it.
+    #[cfg(feature = "dbml-import")]
+    pub fn follow_code_when_needed(&mut self) {
+        self.code.get_or_insert_default();
+    }
+
+    /// Whether the text was read since it changed in another way than by following, so that the next
+    /// batch of operations need not read it as a whole first.
+    #[cfg(feature = "dbml-import")]
+    pub fn is_code_read(&self) -> bool {
+        self.code.as_ref().is_some_and(LiveCode::is_read)
     }
 
     /// The diagram as it is now.
@@ -296,6 +312,8 @@ impl LiveDocument {
         let reading = self.read_typed_checked(&mut code, batch, &moved, make_id);
         self.code = Some(code);
         let (text, mut schema_change, created_ids) = reading?;
+        let is_first_code = self.diagram.dbml_text.is_none();
+        let first_text = is_first_code.then(|| shown_text(&self.diagram));
         let changes = if schema_change.layout.is_empty() {
             schema_change.record_with_places(&mut self.diagram)
         } else {
@@ -307,6 +325,7 @@ impl LiveDocument {
             code_changes: &moved.changes,
             created_ids: &created_ids,
             updated_at: batch.updated_at,
+            first_text: first_text.as_deref(),
         };
         let run = self.finish_code(changes, text, batch, growth)?;
         if let Some(code) = &mut self.code {
@@ -331,7 +350,7 @@ impl LiveDocument {
             Some(reverts) => self.reverted(reverts, make_id)?,
             None => None,
         };
-        let (text, edit) = self.edit_of_code(&moved.changes)?;
+        let (text, edit) = self.edit_of_code(&moved.changes, None)?;
         let text = edit.apply(&text);
         if !moved.stands_alone(&text) {
             let joined = CodeConflict::of_joined_text(moved, batch.earlier);
@@ -392,20 +411,22 @@ impl LiveDocument {
     /// After a failure the document is byte for byte what it was.
     pub fn run_code(&mut self, batch: CodeBatch<'_>) -> Result<RunBatch, CoreFailure> {
         self.size = None;
-        let (text, edit) = self.edit_of_code(batch.code_changes)?;
+        let (text, edit) = self.edit_of_code(batch.code_changes, batch.first_text)?;
         let text = edit.apply(&text);
         let changes = batch.schema_change.record(&mut self.diagram);
         self.forget_code();
         self.finish_code(changes, text, batch, &mut Growth::unlimited())
     }
 
-    /// The text that typed code is placed in, and the edit its changes make.
-    fn edit_of_code(
-        &self,
+    /// The text that typed code is placed in, and the edit its changes make. `first_text` is that of
+    /// a document without one, which is written here when nobody kept it.
+    fn edit_of_code<'text>(
+        &'text self,
         changes: &[TextChange],
-    ) -> Result<(Cow<'_, str>, TextEdit), CoreFailure> {
-        let text = match &self.diagram.dbml_text {
-            Some(text) => Cow::Borrowed(text.as_str()),
+        first_text: Option<&'text str>,
+    ) -> Result<(Cow<'text, str>, TextEdit), CoreFailure> {
+        let text = match self.diagram.dbml_text.as_deref().or(first_text) {
+            Some(text) => Cow::Borrowed(text),
             None => Cow::Owned(shown_text(&self.diagram)),
         };
         let edit = TextEdit::from_changes(&text, changes).ok_or_else(changes_do_not_fit)?;
@@ -442,6 +463,7 @@ impl LiveDocument {
             code_changes: Some(batch.code_changes.to_vec()),
             schema_change: Some(batch.schema_change.clone()),
             is_code_written_again: false,
+            first_text: batch.first_text.map(str::to_owned),
         })
     }
 
@@ -481,6 +503,7 @@ impl LiveDocument {
             code_changes,
             schema_change: None,
             is_code_written_again: self.take_written_again(),
+            first_text: None,
         })
     }
 
@@ -565,7 +588,7 @@ impl LiveDocument {
             };
         }
         // Without a reader only another document gets here, with its text as it is.
-        let _ = (result, make_id);
+        let _ = (result, make_id, is_replace_alone);
         Ok(TextEdit::default())
     }
 

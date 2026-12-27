@@ -86,7 +86,13 @@ impl OpenLibrary {
             revision,
             batch_id: format!("batch-{revision}"),
             content: BatchContent {
-                operations: RawValue::from_string(operations.to_owned()).expect("the list is JSON"),
+                operations: Some(
+                    RawValue::from_string(operations.to_owned()).expect("the list is JSON"),
+                ),
+                schema_change: None,
+                code_changes: None,
+                is_code_written_again: false,
+                first_text: None,
                 created_ids: run.created_ids,
                 updated_at: run.updated_at,
                 connection_id: None,
@@ -362,7 +368,8 @@ async fn rt_04_7_a_batch_sent_again_is_answered_with_the_stored_one_and_changes_
     assert_eq!(stored.revision, 2);
     assert_eq!(stored.batch_id, first.batch_id);
     assert_eq!(stored.user_id, Some(batch_server.owner_user_id.clone()));
-    assert_eq!(stored.content.operations.get(), operations);
+    let stored_operations = stored.content.operations.expect("the operations");
+    assert_eq!(stored_operations.get(), operations);
     assert_eq!(stored.content.created_ids, first.content.created_ids);
     assert_eq!(stored.content.updated_at, first.content.updated_at);
     assert_eq!(stored.written, first.written);

@@ -128,6 +128,7 @@ impl Shared {
             code_changes: &code_changes,
             created_ids: &run.created_ids,
             updated_at: &run.updated_at,
+            first_text: run.first_text.as_deref(),
         };
         let repeated = self.copy.run_code(batch).expect("the copy takes it");
         assert_eq!(run, repeated);
@@ -586,6 +587,32 @@ fn two_people_who_type_the_first_code_both_keep_it() {
     assert_eq!(shared.text(), apply(&text, &both));
     assert!(shared.text().starts_with("// Table teachers"));
     shared.assert_text_is_the_diagram("both");
+}
+
+#[test]
+fn the_first_code_runs_again_in_the_text_it_was_typed_in() {
+    let mut shared = Shared::new(diagram());
+    let text = shared.text();
+    let typed = Typed::new(vec![behind(&text, USERS_LINE, " // é")]);
+    let run = shared.type_code("ana", 0, &typed);
+    assert_eq!(run.first_text.as_deref(), Some(&*text));
+    let typed = Typed::new(vec![behind(&shared.text(), USERS_LINE, "!")]);
+    assert_eq!(shared.type_code("ana", 1, &typed).first_text, None);
+
+    // A later version of the writer may write that text in another way.
+    let first_text = "// Written by another version";
+    let changes = [behind(first_text, "// Written", " long ago")];
+    let batch = CodeBatch {
+        schema_change: run.schema_change.as_ref().expect("a change"),
+        code_changes: &changes,
+        created_ids: &run.created_ids,
+        updated_at: LATER,
+        first_text: Some(first_text),
+    };
+    let mut copy = LiveDocument::new(diagram(), 0);
+    copy.run_code(batch).expect("the copy takes it");
+    let expected = "// Written long ago by another version";
+    assert_eq!(copy.diagram().dbml_text.as_deref(), Some(expected));
 }
 
 #[test]

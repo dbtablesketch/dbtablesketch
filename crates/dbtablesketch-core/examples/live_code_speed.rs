@@ -319,6 +319,7 @@ fn measure_typed_renames(text: &str, schema: &SchemaSection) {
             code_changes: &changes,
             created_ids: &run.created_ids,
             updated_at: &run.updated_at,
+            first_text: None,
         };
         let start = Instant::now();
         other.run_code(batch).expect("the copy takes it");

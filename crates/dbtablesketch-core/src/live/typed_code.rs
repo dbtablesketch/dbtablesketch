@@ -74,6 +74,10 @@ pub struct CodeBatch<'batch> {
     pub created_ids: &'batch [Id],
     /// The new `meta.updated_at`.
     pub updated_at: &'batch str,
+    /// For the first code of a document without a text, the one that `code_changes` are placed in, as
+    /// [`super::RunBatch::first_text`] had it. Without it the document writes that text itself, which
+    /// another version of the writer can do in another way.
+    pub first_text: Option<&'batch str>,
 }
 
 /// What typed code changed in the document beside its text, the `schema_change` of a `batch`.

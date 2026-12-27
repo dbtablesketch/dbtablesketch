@@ -21,7 +21,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::oneshot;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveEvent};
-use super::messages::{BatchMessage, EditorMessage, ServerMessage, UnreadableMessage};
+use super::messages::{BatchMessage, EditorMessage, JoinMessage, ServerMessage, UnreadableMessage};
 use super::open_connections::ConnectionPlace;
 use super::outgoing_queue::{
     OutgoingMessage, OutgoingQueue, QueueFailure, WaitingMessages, outgoing_queue,
@@ -148,6 +148,8 @@ pub(super) struct LiveConnection {
     current_user: CurrentUser,
     diagram_id: String,
     connection_id: String,
+    /// The version of this server, which the app in the browser has to have too.
+    app_version: String,
     /// The level the editor was told last, or had when it connected.
     level: AccessLevel,
     /// Held until the connection has ended.
@@ -170,6 +172,7 @@ impl LiveConnection {
             current_user,
             diagram_id,
             connection_id: uuid_v7_at(state.clock.now()),
+            app_version: state.running_build.version_text(),
             level,
             place,
         }
@@ -313,7 +316,7 @@ impl Conversation {
             Message::Text(text) => {
                 let length = text.len();
                 match read_message(text).await? {
-                    EditorMessage::Join(join) => self.join(join.revision).await,
+                    EditorMessage::Join(join) => self.join(join).await,
                     EditorMessage::Batch(batch) => self.take_batch(batch).await,
                     EditorMessage::Presence(_) if length > MOST_PRESENCE_BYTES => {
                         Err(ConnectionEnd::Closed(CloseReason::MessageTooLarge))
@@ -332,8 +335,15 @@ impl Conversation {
     }
 
     /// Joins, or joins again: what the editor misses, then everything after it.
-    async fn join(&mut self, revision: i64) -> Result<(), ConnectionEnd> {
+    async fn join(&mut self, message: JoinMessage) -> Result<(), ConnectionEnd> {
         self.events = None;
+        let app_version = &self.connection.app_version;
+        if message.app_version != *app_version {
+            // Every copy of a diagram has to write the same first text for the same code.
+            return self.send(&ServerMessage::ReloadNeeded {
+                app_version: Some(app_version),
+            });
+        }
         if self.outgoing.has_missing_batches() {
             // Nobody joins again before they have read what they got for the last time.
             return Err(QueueFailure::TooSlow.into());
@@ -342,11 +352,11 @@ impl Conversation {
         let user_id = &connection.current_user.user.id;
         let answer = connection
             .live
-            .join(user_id, &connection.diagram_id, revision)
+            .join(user_id, &connection.diagram_id, message.revision)
             .await?;
         let seat = match answer {
             JoinAnswer::Joined(seat) => seat,
-            JoinAnswer::ReloadNeeded => return self.send(&ServerMessage::ReloadNeeded),
+            JoinAnswer::ReloadNeeded => return self.send(&ServerMessage::RELOAD_NEEDED),
         };
         self.connection.level = seat.access;
         self.send(&ServerMessage::Joined {
@@ -366,29 +376,18 @@ impl Conversation {
         if self.events.is_none() {
             // It was on its way when the editor was told to load the diagram again. Taken now, its
             // sender would never hear of it.
-            return self.send(&ServerMessage::ReloadNeeded);
+            return self.send(&ServerMessage::RELOAD_NEEDED);
         }
         let connection = &self.connection;
         let user_id = &connection.current_user.user.id;
         let diagram_id = &connection.diagram_id;
-        let answer = match message.operations {
-            Some(operations) => {
-                let sent = SentBatch {
-                    batch_id: message.batch_id,
-                    connection_id: Some(connection.connection_id.clone()),
-                    base_revision: message.base_revision,
-                    created_ids: message.created_ids,
-                    operations,
-                };
-                connection.live.accept(user_id, diagram_id, sent).await?
-            }
-            None => BatchAnswer::Refused(
-                connection
-                    .live
-                    .refuse_code_changes(user_id, diagram_id, &message.batch_id)
-                    .await?,
-            ),
+        let sent = SentBatch {
+            batch_id: message.batch_id,
+            connection_id: Some(connection.connection_id.clone()),
+            base_revision: message.base_revision,
+            change: message.change,
         };
+        let answer = connection.live.accept(user_id, diagram_id, sent).await?;
         // What came before the answer goes first: the change that is the reason for a refusal, and
         // the batches before one that was stored already.
         self.pass_on_waiting_events()?;
@@ -425,7 +424,7 @@ impl Conversation {
             Some(LiveEvent::Batch(told)) => self.queue(OutgoingMessage::Text(told.text()?)),
             Some(LiveEvent::ReloadNeeded) | None => {
                 self.events = None;
-                self.send(&ServerMessage::ReloadNeeded)
+                self.send(&ServerMessage::RELOAD_NEEDED)
             }
         }
     }

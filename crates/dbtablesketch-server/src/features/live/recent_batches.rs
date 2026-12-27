@@ -4,6 +4,8 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use dbtablesketch_core::protocol::TextChange;
+
 use super::repository::StoredBatch;
 
 /// The most batches a diagram keeps.
@@ -18,20 +20,27 @@ const WRITTEN_ENTRY_BYTES: usize = 100;
 /// Batches whose revisions follow each other, up to the open document's.
 #[derive(Default)]
 pub(super) struct RecentBatches {
-    batches: VecDeque<Arc<StoredBatch>>,
+    batches: VecDeque<RecentBatch>,
+    bytes: usize,
+}
+
+struct RecentBatch {
+    batch: Arc<StoredBatch>,
+    /// About what it takes, counted once.
     bytes: usize,
 }
 
 impl RecentBatches {
     /// Adds the batch right after the newest one, and forgets the oldest ones over the limits.
     pub(super) fn add(&mut self, batch: Arc<StoredBatch>) {
-        self.bytes += approximate_bytes(&batch);
-        self.batches.push_back(batch);
+        let bytes = approximate_bytes(&batch);
+        self.bytes += bytes;
+        self.batches.push_back(RecentBatch { batch, bytes });
         while self.batches.len() > 1
             && (self.batches.len() > MOST_BATCHES || self.bytes > MOST_BYTES)
         {
             if let Some(oldest) = self.batches.pop_front() {
-                self.bytes -= approximate_bytes(&oldest);
+                self.bytes -= oldest.bytes;
             }
         }
     }
@@ -46,15 +55,17 @@ impl RecentBatches {
         self.batches
             .iter()
             .rev()
+            .map(|recent| &recent.batch)
             .find(|batch| batch.batch_id == batch_id)
     }
 
     /// Every batch after `revision`, in order; `None` when an older one of them is forgotten.
     pub(super) fn after(&self, revision: i64) -> Option<Vec<Arc<StoredBatch>>> {
         let oldest = self.batches.front()?;
-        (oldest.revision <= revision + 1).then(|| {
+        (oldest.batch.revision <= revision + 1).then(|| {
             self.batches
                 .iter()
+                .map(|recent| &recent.batch)
                 .filter(|batch| batch.revision > revision)
                 .cloned()
                 .collect()
@@ -62,14 +73,30 @@ impl RecentBatches {
     }
 }
 
+/// About what edits of a text take.
+pub(super) fn code_bytes(code_changes: &[TextChange]) -> usize {
+    let bytes = |change: &TextChange| size_of::<TextChange>() + change.insert.len();
+    code_changes.iter().map(bytes).sum()
+}
+
 fn approximate_bytes(batch: &StoredBatch) -> usize {
-    let written = &batch.written;
+    let (written, content) = (&batch.written, &batch.content);
     let entry_count = written.fields.len()
         + written.came.len()
         + written.went.len()
-        + batch.content.created_ids.len()
-        + batch.content.replaced.len();
-    batch.content.operations.get().len() + entry_count * WRITTEN_ENTRY_BYTES
+        + content.created_ids.len()
+        + content.replaced.len();
+    let operations = content
+        .operations
+        .as_ref()
+        .map_or(0, |list| list.get().len());
+    // It is written as JSON for every editor anyway, and one that cannot be is told to nobody.
+    let schema_change = content.schema_change.as_ref().map_or(0, |change| {
+        serde_json::to_vec(change).map_or(0, |json| json.len())
+    });
+    let code = code_bytes(content.code_changes.as_deref().unwrap_or_default())
+        + content.first_text.as_ref().map_or(0, String::len);
+    operations + schema_change + code + entry_count * WRITTEN_ENTRY_BYTES
 }
 
 #[cfg(test)]
@@ -86,7 +113,11 @@ mod tests {
             batch_id: format!("batch-{revision}"),
             user_id: None,
             content: BatchContent {
-                operations: RawValue::from_string(operations.to_owned()).expect("JSON"),
+                operations: Some(RawValue::from_string(operations.to_owned()).expect("JSON")),
+                schema_change: None,
+                code_changes: None,
+                is_code_written_again: false,
+                first_text: None,
                 created_ids: Vec::new(),
                 updated_at: String::new(),
                 connection_id: None,
@@ -135,5 +166,15 @@ mod tests {
         assert_eq!(recent.batches.len(), 1);
         assert_eq!(recent.bytes, 2);
         assert!(recent.find(&format!("batch-{}", count + 3)).is_some());
+
+        // Typed code counts as operations do.
+        let mut code = (*batch(count + 4, "[]")).clone();
+        code.content.code_changes = Some(vec![TextChange {
+            from: 0,
+            to: 0,
+            insert: "a".repeat(MOST_BYTES),
+        }]);
+        recent.add(Arc::new(code));
+        assert_eq!(recent.batches.len(), 1);
     }
 }

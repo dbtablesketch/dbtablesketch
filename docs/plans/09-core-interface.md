@@ -1155,14 +1155,14 @@ connection with 1008.
 
 | From the editor | Fields |
 | --- | --- |
-| `join` | `revision` (what `GET` answered or the last one received), `app_version` |
+| `join` | `revision` (what `GET` answered or the last one received), `app_version` (the version of the app in the browser, which has to be the server's, below) |
 | `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`), `created_objects` (`[{ id, kind, name }]`) and, for an undo or a redo of typed code, `reverts` (`{ mode, changes }`), below |
 | `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `view` (the visible rectangle) |
 
 | From the server | Fields |
 | --- | --- |
 | `joined` | `revision`, `access`, `connection_id`, `people`; the missing batches follow |
-| `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown |
+| `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level |
@@ -1238,8 +1238,11 @@ connection with 1008.
 - **`is_code_written_again`** is true when the server wrote the whole text again, so
   its comments are gone (CM-03.7); the editor tells the person with `dbml.rewritten`
 - **A `document.replace`** beside other operations is `unsupported` when either
-  document has a text. Until part 5 of `live-code` the server takes only a
-  `document.replace` alone for a diagram with a text
+  document has a text
+- **An app of another version** cannot join: `reload_needed` then has the server's
+  `app_version`, and the editor loads its page again, not only the diagram. Every copy
+  of a diagram writes the first text itself (The first code, below), and a tab from
+  before an upgrade would write another one
 - **A whole document saved over REST** (`PUT` with `base_revision`, by an editor
   without a connection) takes its place in the same order: while somebody is
   connected it reaches everybody as one `batch` with a `document.replace`, whose
@@ -1295,9 +1298,10 @@ connection with 1008.
 - **The first code** of a diagram without a text is placed in the one that an editor
   shows for it: the comment with the syntax and the writer's text. So are the
   `code_changes` of its `batch`, and every copy writes that text itself, so all have
-  to run the same version of the writer. Two people can do this at the same moment;
-  after a change of the diagram by somebody else, but for its layout, the code has to
-  be sent again (`can_be_sent_again`)
+  to run the same version of the writer, which `join` sees to. The server stores the
+  text with the batch, so that a later version can run it. Two people can do this at
+  the same moment; after a change of the diagram by somebody else, but for its layout,
+  the code has to be sent again (`can_be_sent_again`)
 - **Code for a text that is behind the diagram** is `refused` with `conflict`, since it
   would take back what the diagram has and the text does not. The next batch of
   operations writes the text again
@@ -1314,7 +1318,11 @@ connection with 1008.
   editor connects again
 - The server sends a ping every 20 seconds and drops a connection that has not
   answered two
-- **Limits**: a batch whose `operations` are longer than
+- **Reading code** happens beside the threads that answer requests, at most as many
+  whole texts at once as the machine has processors less one, and at least one. A
+  change on the canvas whose text was read already does not wait for them
+- **Limits**: a batch whose `operations`, or whose `code_changes`, `own_waiting`,
+  `created_objects` and `reverts` together, are longer than
   `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, or after which the document would be, is
   `refused` with `diagram_too_large`; one that makes the document no longer runs
   in any case. A `presence` over 16 KiB closes with 1009, and so does any message

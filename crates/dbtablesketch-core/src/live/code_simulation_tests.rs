@@ -513,6 +513,7 @@ impl<'run> CodeSimulation<'run> {
                     code_changes: code_changes.as_deref().expect("changes of the code"),
                     created_ids: &created_ids,
                     updated_at,
+                    first_text: None,
                 })
             } else {
                 let batch = LiveBatch {

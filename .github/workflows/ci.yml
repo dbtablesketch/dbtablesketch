@@ -133,6 +133,14 @@ jobs:
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         name: Undo speed of the native core (RT-05.7)
         run: cargo run --release -p dbtablesketch-core --example undo_speed --locked
+      # Judged, unlike the one above: the test fails over its limits. Only an optimized build says
+      # something of the time; without link-time optimization it is built in a few minutes.
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Typed code on 2,000 tables slows no other diagram down, on SQLite (RT-06.8)
+        run: cargo test --release -p dbtablesketch-server --test live_code_speed --locked -- --nocapture
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       # The conformance suite against the native Rust core, through its harness binary (CR-03.3).
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         name: Conformance suite against the native Rust core (CR-03.3)
@@ -578,6 +586,15 @@ jobs:
         env:
           DBTABLESKETCH_TEST_DATABASE_URL: postgres://postgres:server-tests-${{ github.run_id }}@localhost:5432/postgres
           DBTABLESKETCH_TEST_DATABASE_RECORD: ${{ runner.temp }}/test-databases.txt
+      # The same as in the Linux rust job: the test fails over its limits. Only an optimized build says
+      # something of the time; without link-time optimization it is built in a few minutes.
+      - if: needs.changes.outputs.rust == 'true'
+        name: Typed code on 2,000 tables slows no other diagram down, on PostgreSQL 15 (RT-06.8)
+        run: cargo test --release -p dbtablesketch-server --test live_code_speed --locked -- --nocapture
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          DBTABLESKETCH_TEST_DATABASE_URL: postgres://postgres:server-tests-${{ github.run_id }}@localhost:5432/postgres
       # The report and the record for the acceptance job; the report's file name marks it as the
       # rust suite.
       - if: always() && needs.changes.outputs.rust == 'true'
