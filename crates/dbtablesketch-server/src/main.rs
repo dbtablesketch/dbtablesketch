@@ -24,6 +24,8 @@ use dbtablesketch_server::features::accounts::reset_password::PasswordResetServi
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
+use dbtablesketch_server::features::live::service::LiveService;
+use dbtablesketch_server::features::live::upkeep::start_live_upkeep;
 use dbtablesketch_server::features::update_check::build::{INSTALL_METHOD_VARIABLE, InstallMethod};
 use dbtablesketch_server::features::update_check::daily_check::start_daily_checks;
 use dbtablesketch_server::healthcheck::{HEALTHCHECK_TIMEOUT, check_health, healthcheck_address};
@@ -43,6 +45,10 @@ const HEALTHCHECK_SUBCOMMAND: &str = "healthcheck";
 /// The startup warning while no user exists and no setup token is set (SV-03.6).
 const NO_SETUP_TOKEN_WARNING: &str =
     "No setup token is set: anyone who can reach this server can set it up.";
+
+/// How long writing the open diagrams may take when the server stops (SV-01.9 asks for an exit within
+/// 10 seconds, of which the requests in flight take up to 8). What is not written is no loss.
+const DOCUMENT_WRITE_PERIOD: Duration = Duration::from_secs(1);
 
 /// How long a stopping server waits for the events of failed sign-ins that are not stored yet.
 const FAILED_SIGN_IN_EVENTS_PATIENCE: Duration = Duration::from_secs(1);
@@ -158,24 +164,47 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         tracing::warn!("this server was built without the app: page paths answer 503");
     }
     let daily_checks = start_daily_checks(&state);
+    let live_upkeep = start_live_upkeep(&state);
+    let live_service = LiveService::from_ref(&state);
     let daily_clean_ups = start_daily_clean_ups(&state);
     let password_reset_requests = Arc::clone(&state.password_reset_requests);
     let failed_sign_in_events = Arc::clone(&state.failed_sign_in_events);
     let mail_queue = Arc::clone(&state.mail_queue);
-    let served = serve(listener, build_router(state), shutdown_signal()).await;
+    let stopping_service = live_service.clone();
+    let shutdown = async move {
+        shutdown_signal().await;
+        stopping_service.stop_connections();
+    };
+    let serving = async {
+        let served = serve(listener, build_router(state), shutdown).await;
+        // Also when it ended without a signal, or the connections would be waited for forever.
+        live_service.stop_connections();
+        served
+    };
+    // Live connections are no requests in flight: they get the same time beside those.
+    let (served, ()) = tokio::join!(
+        serving,
+        live_service.connections_ended(SHUTDOWN_GRACE_PERIOD)
+    );
     // Both daily tasks stop with the server, before the database closes (SV-01.9, SV-08.4).
     daily_checks.abort();
     daily_clean_ups.abort();
     // Before the mail queue, which they put mails into, and before the database closes.
     password_reset_requests.stop().await;
-    // Each is one short write, so those left are stored rather than lost.
-    failed_sign_in_events
-        .stop(FAILED_SIGN_IN_EVENTS_PATIENCE)
-        .await;
     // Mails wait only in memory, so those left are lost: nothing waits for a mail server here.
     let lost_mail_count = mail_queue.stop();
     if lost_mail_count > 0 {
         tracing::warn!(lost_mail_count, "stopped with mails that were not sent");
+    }
+    live_upkeep.abort();
+    // Beside each other, or a stop could take longer than SV-01.9 allows. An event is one short write,
+    // so those left are stored rather than lost.
+    let (written, ()) = tokio::join!(
+        tokio::time::timeout(DOCUMENT_WRITE_PERIOD, live_service.write_documents()),
+        failed_sign_in_events.stop(FAILED_SIGN_IN_EVENTS_PATIENCE)
+    );
+    if written.is_err() {
+        tracing::warn!("stopped before every open diagram was written, which loses no change");
     }
     let outcome = served.map_err(|error| format!("the server stopped: {error}"))?;
     match outcome {

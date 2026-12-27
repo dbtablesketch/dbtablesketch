@@ -13,6 +13,8 @@ use crate::clipboard::ClipboardPayload;
 use crate::code_mode::{ChangeSource, StepDirection};
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::dialect_conversion::DialectChangeReport;
+#[cfg(feature = "live")]
+use crate::live::{apply_own_step, require_edit_access, turn_own_step};
 use crate::model::{Diagram, Id};
 use crate::operations::{
     ChangeTracker, OPERATION_TYPES, OPERATIONS, Operation, OperationContext, find_operation_in,
@@ -48,7 +50,30 @@ pub fn run_operations(
     make_id: &mut dyn FnMut() -> Id,
     replay_ids: &[Id],
 ) -> Result<BatchResult, CoreFailure> {
-    run_operations_with(OPERATIONS, document, operations, make_id, replay_ids, None)
+    run_operations_with(
+        OPERATIONS, document, operations, make_id, replay_ids, None, None,
+    )
+}
+
+/// `run_operations` for a batch of a live document, in which a list position past the end is the
+/// end (`OperationContext::is_live`). `after_operation` can end the batch after each operation.
+#[cfg(feature = "live")]
+pub(crate) fn run_live_operations(
+    document: &mut Diagram,
+    operations: &[Value],
+    make_id: &mut dyn FnMut() -> Id,
+    replay_ids: &[Id],
+    after_operation: AfterOperation<'_>,
+) -> Result<BatchResult, CoreFailure> {
+    run_operations_with(
+        OPERATIONS,
+        document,
+        operations,
+        make_id,
+        replay_ids,
+        None,
+        Some(after_operation),
+    )
 }
 
 /// `run_operations` whose `objects.paste` uses `prepared_paste` (see
@@ -66,11 +91,18 @@ pub fn run_operations_with_paste(
         make_id,
         &[],
         Some(prepared_paste),
+        None,
     )
 }
 
+/// Sees the document and the changes of each operation once it ran. An error ends the batch, which is
+/// rolled back as after an operation that fails.
+pub(crate) type AfterOperation<'check> =
+    &'check mut dyn FnMut(&Diagram, &[Change]) -> Result<(), CoreFailure>;
+
 /// `run_operations` with the operation types of `registry`, so a test can reach an operation
-/// of the protocol that has no registered type (every one has one in `OPERATIONS`).
+/// of the protocol that has no registered type (every one has one in `OPERATIONS`). A batch with
+/// `after_operation` is one of a live document.
 pub(super) fn run_operations_with(
     registry: &[&dyn Operation],
     document: &mut Diagram,
@@ -78,6 +110,8 @@ pub(super) fn run_operations_with(
     make_id: &mut dyn FnMut() -> Id,
     replay_ids: &[Id],
     prepared_paste: Option<&ClipboardPayload>,
+    #[cfg_attr(not(feature = "live"), expect(unused_mut, unused_variables))]
+    mut after_operation: Option<AfterOperation<'_>>,
 ) -> Result<BatchResult, CoreFailure> {
     let mut recorder = ChangeRecorder::new();
     let mut change = ChangeTracker::new();
@@ -91,15 +125,27 @@ pub(super) fn run_operations_with(
         id
     };
     let mut outcome = Ok(());
+    #[cfg(feature = "live")]
+    let is_live = after_operation.is_some();
     for (position, operation) in operations.iter().enumerate() {
+        #[cfg(feature = "live")]
+        let change_count = recorder.change_count();
         let mut context = OperationContext {
             document: &mut *document,
             recorder: &mut recorder,
             change: &mut change,
             new_id: &mut new_id,
             prepared_paste,
+            #[cfg(feature = "live")]
+            is_live,
         };
-        if let Err(failure) = run_operation(registry, operation, &mut context) {
+        let ran = run_operation(registry, operation, &mut context);
+        #[cfg(feature = "live")]
+        let ran = ran.and_then(|()| match &mut after_operation {
+            Some(check) => check(document, recorder.changes_after(change_count)),
+            None => Ok(()),
+        });
+        if let Err(failure) = ran {
             outcome = Err(with_operation_position(failure, position));
             break;
         }
@@ -144,7 +190,7 @@ pub(super) fn with_operation_position(mut failure: CoreFailure, position: usize)
 }
 
 /// Checks the `ops` of `request_type`: a list of at least one operation, each with a known name.
-pub(super) fn require_operations<'payload>(
+pub(crate) fn require_operations<'payload>(
     value: Option<&'payload Value>,
     request_type: &str,
 ) -> Result<&'payload Vec<Value>, CoreFailure> {
@@ -283,6 +329,11 @@ fn apply_batch_as_one_step(
         prepared_paste,
         dbml_text,
     } = batch;
+    #[cfg(feature = "live")]
+    if state.live.is_some() {
+        let is_import = prepared_paste.is_some();
+        return apply_own_step(state, environment, label, merge_key, operations, is_import);
+    }
     refuse_unwritable_choice(state, operations)?;
     state.prepare_text_for_change();
     let document = state.require_editable_document_mut("apply")?;
@@ -294,6 +345,7 @@ fn apply_batch_as_one_step(
             &mut || environment.new_id(),
             &[],
             prepared_paste,
+            None,
         )
     });
     let batch = batch?;
@@ -316,6 +368,8 @@ fn apply_batch_as_one_step(
         is_code_step: false,
         texts: Vec::new(),
         other_batch_count: 0,
+        #[cfg(feature = "live")]
+        number: 0,
     });
     let source = match dbml_text {
         Some(text) => ChangeSource::ImportedText(text),
@@ -396,12 +450,18 @@ fn turn_step(
         StepDirection::Redo => "redo",
     };
     state.require_editable_document(request_type)?;
+    #[cfg(feature = "live")]
+    require_edit_access(state)?;
     let Some(mut entry) = state.history.take_next(direction) else {
         return Err(CoreFailure::new(
             ErrorCode::InvalidRequest,
             format!("Nothing to {request_type}"),
         ));
     };
+    #[cfg(feature = "live")]
+    if state.live.is_some() {
+        return turn_own_step(state, environment, entry, direction);
+    }
     state.prepare_text_for_change();
     let has_others = state.history.has_others_since(&entry);
     let changes = std::mem::take(&mut entry.changes);
@@ -454,7 +514,7 @@ fn turn_step(
 /// to the failure (`details.user_id`), when somebody is known. Any batch keeps a step that put
 /// another document in the place of this one, so there it is whoever came last. A step that goes back
 /// only whole says so (`details.whole`), since the editor explains it in other words (RT-05.5).
-fn pass_over(
+pub(crate) fn pass_over(
     state: &mut CoreState,
     mut failure: CoreFailure,
     entry: &HistoryEntry,

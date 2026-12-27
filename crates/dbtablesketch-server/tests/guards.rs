@@ -41,9 +41,10 @@ const SEC_FETCH_SITE: &str = "sec-fetch-site";
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-const SIGNED_IN_API_ROUTES: [(&str, &str); 39] = [
+const SIGNED_IN_API_ROUTES: [(&str, &str); 40] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
+    ("GET", "/api/diagrams/some-diagram/live"),
     ("POST", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions/some-version"),

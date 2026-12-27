@@ -2,15 +2,17 @@
 //! library in a team, with something for every route to find.
 
 use axum::body::Body;
-use axum::http::header::{CONTENT_TYPE, COOKIE};
-use axum::http::{Method, Request, StatusCode};
+use axum::http::header::CONTENT_TYPE;
+use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::access::route_rules::{
     DIAGRAM_PATH, ROUTE_RULES, RightsRow, RouteRule,
 };
 use serde_json::json;
 
-use super::sharing_server::{Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png};
+use super::sharing_server::{
+    Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
+};
 use super::team_server::MEMBER_USER_ID;
 
 /// A diagram id nobody has.
@@ -70,6 +72,8 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
         ("GET", "" | "/thumbnail" | "/versions" | "/versions/{version_id}" | "/access") => {
             ExampleRequest::without_body(StatusCode::OK)
         }
+        // Past the level, and no WebSocket: `live_connection.rs` opens real ones (RT-04.1).
+        ("GET", "/live") => ExampleRequest::without_body(StatusCode::UPGRADE_REQUIRED),
         // A document with another id than the path's is refused before the level is asked.
         ("PUT", "") => ExampleRequest::with_body(
             "application/json",
@@ -215,10 +219,17 @@ impl RouteServer {
         let database = &self.server.database;
         database
             .execute(
-                "INSERT INTO diagrams (id, team_id, revision, document, name, description, dialect, \
+                "INSERT INTO diagrams (id, team_id, revision, name, description, dialect, \
                  table_count, created_at, updated_at) \
-                 SELECT ?, team_id, revision, document, name, description, dialect, table_count, \
+                 SELECT ?, team_id, revision, name, description, dialect, table_count, \
                  created_at, updated_at FROM diagrams",
+                &[OTHER_DIAGRAM_ID],
+            )
+            .await;
+        database
+            .execute(
+                "INSERT INTO diagram_documents (diagram_id, revision, document) \
+                 SELECT ?, revision, document FROM diagram_documents",
                 &[OTHER_DIAGRAM_ID],
             )
             .await;
@@ -268,10 +279,7 @@ impl RouteServer {
             .replace("{group_id}", "readers")
             .replace("{invitation_id}", "pending");
         assert!(!path.contains('{'), "fill in every id of {path}");
-        let mut request = Request::builder()
-            .method(rule.method.clone())
-            .uri(path)
-            .header(COOKIE, format!("dbtablesketch_session={session_token}"));
+        let mut request = own_page_request(&path, session_token).method(rule.method.clone());
         if let Some(content_type) = example.content_type {
             request = request.header(CONTENT_TYPE, content_type);
         }

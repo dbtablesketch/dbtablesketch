@@ -76,4 +76,21 @@ pub struct OperationContext<'run> {
     /// batch's `objects.paste` uses in place of reading its `json` text. None for every other
     /// batch, a redo included: the recorded operation's text gives the same paste.
     pub prepared_paste: Option<&'run ClipboardPayload>,
+    /// Whether the batch is one of a live document: a list position past the end is the end there,
+    /// since somebody may have deleted objects meanwhile (D26).
+    #[cfg(feature = "live")]
+    pub is_live: bool,
+}
+
+impl OperationContext<'_> {
+    /// The list position to use for `position`, which an operation gives: in a live batch one past
+    /// `largest` is `largest`, and everywhere else it stays, for the operation to refuse.
+    pub(super) fn settled_position(&self, position: f64, largest: usize) -> f64 {
+        #[cfg(feature = "live")]
+        if self.is_live {
+            return position.min(largest as f64);
+        }
+        let _ = largest;
+        position
+    }
 }

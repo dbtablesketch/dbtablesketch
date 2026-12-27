@@ -495,12 +495,6 @@ async fn a_body_that_is_not_a_tag_or_is_too_large_is_refused_and_stores_nothing(
             "invalid_json",
         ),
         (
-            "no revision",
-            json!({ "name": "Release" }).to_string(),
-            StatusCode::BAD_REQUEST,
-            "invalid_json",
-        ),
-        (
             "a revision that is text",
             json!({ "name": "Release", "revision": "1" }).to_string(),
             StatusCode::BAD_REQUEST,

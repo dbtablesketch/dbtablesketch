@@ -1085,13 +1085,49 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 
 | Core request / event | Payload |
 | --- | --- |
-| `live.start` | `{ revision, access }`: the open document is the server's at that revision. From here `apply`, `undo`, `redo`, `import.apply` and code changes also make `live.send` |
-| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it |
+| `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code changes also make `live.send` |
+| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | event `live.send` | `{ message }`: a batch for the server |
-| event `live.waiting` | `{ count }`: batches the server has not confirmed; the save status shows it |
+| event `live.waiting` | `{ count }`, when it changed: batches the server has not confirmed; the save status shows it |
 
-Messages on the socket are JSON texts with a `type`.
+- **`not_applied`** lists the own batches that are gone with the message, as
+  `{ batch_id, label, code, message, details }`: the refused one, and each that
+  no longer runs behind the batch that came in. `label` is that of its undo
+  step, which is gone too. `details.user_id` is who changed what it needed,
+  which can be the person's own id when it was another tab. The `refused` that
+  the server then sends for the same batch changes nothing and answers an empty
+  list. When the server took such a batch after all, it comes back as a
+  `batch` like those of others
+- **`changed`** has no ids when only a confirmation came in, and leaves out the
+  waiting batches that did the same as before
+- **`dirty`** is true while a batch waits, and a batch of somebody else does not
+  set it. `meta.updated_at` is the time of the last batch in the document;
+  `meta.app_version` stays as it is on a live document
+- **Coming back**: after `live.stop` the changes go on waiting without
+  `live.send`. The next `live.start` needs the revision of the last batch
+  received (`conflict` when it is another one) and sends every waiting batch
+  again under its first `batch_id`. While connected, `live.start` only takes
+  the new `access`; with `view` and `comment` a change is `unsupported`
+- **When a batch cannot be followed** (`conflict` for a missing one, `internal`
+  for one that does not run here) `live.receive` fails, the document stays as it
+  was, and the editor has to load it again
+- **Undoing a Restore** sends the document before it as a `document.replace`,
+  only while nobody else changed anything since
+- **Numbers**: a core with live editing reads every number exactly as it was
+  written (`serde_json`'s `float_roundtrip`), or copies would differ in the last
+  digit of a place on the canvas
+
+**The handshake** answers in this order: 401 without a session, 403
+`cross_origin` when `Origin` is missing or not the instance's, 404 `not_found`
+without a level as for an unknown id, 426 `upgrade_required` to a request that is
+no WebSocket, 429 `too_many_connections` to a person who has 50 connections to the
+diagram or 200 in all on this server, else 101.
+
+Messages on the socket are JSON texts with a `type`. One that is not exactly as
+below (a field missing, unknown or of another kind, a `batch_id` that is no UUIDv7
+in lower case, both or neither of `operations` and `code_changes`) closes the
+connection with 1008.
 
 | From the editor | Fields |
 | --- | --- |
@@ -1103,7 +1139,7 @@ Messages on the socket are JSON texts with a `type`.
 | --- | --- |
 | `joined` | `revision`, `access`, `connection_id`, `people`; the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown |
-| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment); the sender gets it too, as the confirmation |
+| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level |
 | `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
@@ -1143,8 +1179,39 @@ Messages on the socket are JSON texts with a `type`.
   dialect change that met a new column), the server's list in `batch` counts,
   and the sender runs its batch again with it. New objects of typed code take
   the sender's id for the object of that name
+- **`created_ids` come from a browser**: a batch that gives a new object an id the
+  document has is `refused` with `conflict`
+- **`replaced`** compares the fields a batch wrote with those of the batches after
+  its `base_revision`, and names the last person who had set each. `field` is a
+  field's name as in a change of `changes.revert`, `settings.` and the name for one
+  of the settings, `cell` with `row` and `column_id`, or null for an object they had
+  added that went with this batch. Layout is not in it, nor what the core changed by
+  itself (a check that follows a renamed column)
+- **A diagram with DBML text** takes only a `document.replace` alone in its batch
+  until the server keeps the text (`live-code`); any other batch is `unsupported`
+- **A whole document saved over REST** (`PUT` with `base_revision`, by an editor
+  without a connection) takes its place in the same order: while somebody is
+  connected it reaches everybody as one `batch` with a `document.replace`, whose
+  `connection_id` is null and whose `user_id` is who saved. A `base_revision` that
+  is not the current one answers 409 `revision_conflict`, changes nothing and is
+  told to nobody. Those connected to another server than the one that took it get
+  `reload_needed` when nobody was connected to that one
+- **Tagging a version** (`POST /api/diagrams/{diagram_id}/versions`) without a
+  `revision`, or with null, tags the diagram as it is then and names the revision
+  in the answer; it never answers `revision_conflict`
 - **The same batch twice** (`batch_id` is known) is answered with the `batch`
-  message of the first time and changes nothing
+  message of the first time and changes nothing, also when the sender may only
+  view by now
+- **A batch whose `base_revision` cannot be compared** (the batches after it are
+  gone, or the diagram never had it) is answered with `reload_needed` and changes
+  nothing, and so is every batch of an editor that has not joined, or not since it
+  was told to load the diagram again. Everybody gets `reload_needed` when the
+  diagram changed in a way that no batch tells; no batch follows it until the
+  editor joins again
+- **Two servers**: a batch that another server came before runs again on the
+  newer document, five times at most, then it is `refused` with `conflict` and can
+  be made again. When storing fails the sender gets no answer and the connection
+  closes, since the batch may be stored: it is sent again after coming back
 - **Code**: the server moves `code_changes` behind the changes after
   `base_revision`, reads the text and derives the schema change. A text that
   then has errors is `refused` with `code_conflict`. A `batch` of operations
@@ -1152,11 +1219,29 @@ Messages on the socket are JSON texts with a `type`.
   open never loads `dbml.wasm` for it
 - **Refused** codes: those of the core, `forbidden` (the level), `code_conflict`
   and `diagram_too_large`
-- **Close codes**: 1001 the server stops, 1009 too large, 4401 no session,
-  4404 no diagram or no access to it, 4408 too slow to receive. After 1001,
-  4408 and a lost network the editor connects again
+- **The order of what an editor is told**: `joined`, the missing batches, then
+  everything else as it happens. An answer to its own batch comes after all that
+  happened before it, so the change that is the reason for a `refused` is there
+- **Session and level** are asked again every 30 seconds, and the level with each
+  `join` and `batch`. An open connection does not renew the session
+- **Close codes**: 1001 the server stops, 1008 a message that cannot be read, 1009
+  too large, 1011 the server failed, 4401 no session, 4404 no diagram or no access
+  to it, 4408 too slow to receive. After 1001, 1011, 4408 and a lost network the
+  editor connects again
 - The server sends a ping every 20 seconds and drops a connection that has not
   answered two
+- **Limits**: a batch whose `operations` are longer than
+  `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, or after which the document would be, is
+  `refused` with `diagram_too_large`; one that makes the document no longer runs
+  in any case. A `presence` over 16 KiB closes with 1009, and so does any message
+  more than 1 MiB over the limit of a batch. The server stops reading at the start
+  of such a message, so a browser still sending it may see a lost connection
+  instead of the code: the editor must not send the same message again and again
+- **Too slow** (4408) is an editor for which more than 1,000 messages or 16 MiB
+  wait. One message alone may be longer, and the batches missed before `join` do
+  not count. Joining again while those still wait closes with 4408 too
+- **When the server stops** each connection gets the answer to the batch it is at,
+  then 1001. Batches behind that one are not taken and get no answer
 - `operations` are the operations of `apply`, except that a list position past
   the end is the end
 - The TypeScript core answers `unsupported`, and the static build has neither

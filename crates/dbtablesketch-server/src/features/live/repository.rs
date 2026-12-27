@@ -1,0 +1,142 @@
+//! The port the confirmed batches of the diagrams are stored behind.
+
+use async_trait::async_trait;
+use dbtablesketch_core::live::{ReplacedValue, WrittenFields};
+use dbtablesketch_core::model::Id;
+use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
+use time::{Duration, OffsetDateTime};
+
+use crate::error::AppError;
+use crate::features::access::level::LevelCheck;
+use crate::features::diagrams::repository::DiagramListFields;
+use crate::features::sharing::repository::DiagramAccess;
+
+/// How long a batch stays once it is in the stored document, for editors that come back.
+pub const BATCH_LIFETIME: Duration = Duration::hours(24);
+
+/// A batch with what running it made: enough to run it again with the same result, and to answer its
+/// sender as the first time (RT-04.7).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct BatchContent {
+    /// The list of operations, as the sender wrote it, so that every number stays as it is.
+    pub operations: Box<RawValue>,
+    /// The ids the batch used, in order.
+    pub created_ids: Vec<Id>,
+    /// The time of the change, which is the document's `meta.updated_at` after it.
+    pub updated_at: String,
+    /// The connection it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connection_id: Option<String>,
+    /// The values of others that it took the place of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaced: Vec<ReplacedValue>,
+}
+
+/// A batch that ran on the newest document and is to be stored.
+#[derive(Clone, Debug)]
+pub struct NewBatch {
+    /// The diagram it changes.
+    pub diagram_id: String,
+    /// The revision the diagram has after it, one more than before.
+    pub revision: i64,
+    /// The id its sender gave it, unique in the diagram.
+    pub batch_id: String,
+    /// The operations and what running them made.
+    pub content: BatchContent,
+    /// Which fields it wrote.
+    pub written: WrittenFields,
+    /// The fields the list shows, read from the document after it.
+    pub list_fields: DiagramListFields,
+    /// When it was confirmed, the diagram's `updated_at` from then on.
+    pub created_at: OffsetDateTime,
+}
+
+/// A confirmed batch.
+#[derive(Clone, Debug)]
+pub struct StoredBatch {
+    /// The revision the diagram had after it.
+    pub revision: i64,
+    /// The id its sender gave it.
+    pub batch_id: String,
+    /// Who made it; `None` once their account is deleted.
+    pub user_id: Option<String>,
+    /// The operations and what running them made.
+    pub content: BatchContent,
+    /// Which fields it wrote.
+    pub written: WrittenFields,
+}
+
+/// What storing a batch did.
+#[derive(Clone, Debug)]
+pub enum AppendOutcome {
+    /// The batch is stored, and the diagram has its revision.
+    Stored {
+        /// Whether the diagram is public, and its share id then (SH-01).
+        access: DiagramAccess,
+    },
+    /// The diagram's revision is not the one before the batch, so another change came first; nothing
+    /// changed.
+    RevisionConflict {
+        /// The revision stored now.
+        stored_revision: i64,
+    },
+    /// The diagram has a batch with this id already, this one; nothing changed (RT-04.7).
+    AlreadyStored(Box<StoredBatch>),
+}
+
+/// The batches after a revision.
+#[derive(Clone, Debug)]
+pub enum BatchesAfter {
+    /// Every batch up to the diagram's revision now, in order; none when it is that revision.
+    Batches(Vec<StoredBatch>),
+    /// Not every change after the revision is there as a batch: some are deleted, a whole document
+    /// was saved since, or the diagram never had the revision or is gone.
+    Gone,
+}
+
+/// Where confirmed batches are stored, and the documents they are written into. Every reader of a
+/// diagram gets the document with every batch in it, whether it was written back or not
+/// ([`crate::features::diagrams::repository::DiagramRepository::find`]).
+#[async_trait]
+pub trait BatchRepository: Send + Sync {
+    /// Stores a batch of the person who asks and moves the diagram on to its revision, in one
+    /// transaction: a refusal is the error of [`LevelCheck::judge`]. Of two batches for one revision
+    /// one is stored.
+    async fn append_batch(
+        &self,
+        level_check: LevelCheck<'_>,
+        new_batch: NewBatch,
+    ) -> Result<AppendOutcome, AppError>;
+
+    /// Stores the document as it is at `document_revision`, unless the stored one is as new, and
+    /// deletes the diagram's batches that are in the stored document and older than
+    /// [`BATCH_LIFETIME`]. `false` when the stored document stayed. The server does this by itself,
+    /// so it asks for nobody's level.
+    async fn write_document(
+        &self,
+        diagram_id: &str,
+        document_revision: i64,
+        document: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError>;
+
+    /// Deletes up to `most` batches of any diagrams that are in the stored document and older than
+    /// [`BATCH_LIFETIME`], and tells how many. The server does this by itself.
+    async fn delete_old_batches(&self, now: OffsetDateTime, most: i64) -> Result<u64, AppError>;
+
+    /// The batch with this id in the diagram, unless it is deleted by now. The service asked for the
+    /// level before.
+    async fn find_batch(
+        &self,
+        diagram_id: &str,
+        batch_id: &str,
+    ) -> Result<Option<StoredBatch>, AppError>;
+
+    /// The batches after `revision`. The service asked for the level before.
+    async fn batches_after(
+        &self,
+        diagram_id: &str,
+        revision: i64,
+    ) -> Result<BatchesAfter, AppError>;
+}

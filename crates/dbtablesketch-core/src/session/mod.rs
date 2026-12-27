@@ -18,6 +18,8 @@ use crate::editing::History;
 use crate::geometry::{IndexEntry, ViewOptions, index_entry_for};
 use crate::import::ParsedImport;
 use crate::jobs::RunningJob;
+#[cfg(feature = "live")]
+use crate::live::LiveSession;
 use crate::model::{Diagram, Id};
 use crate::protocol::{CoreFailure, ErrorCode, event_message};
 use crate::rendering::{
@@ -79,6 +81,9 @@ pub struct CoreState {
     pub imports: BTreeMap<Id, ParsedImport>,
     /// The DBML text's side of the session (code mode).
     pub code: CodeSession,
+    /// What the document has that the server did not confirm yet, while it is a live one.
+    #[cfg(feature = "live")]
+    pub(crate) live: Option<LiveSession>,
     /// Whether the document changed since `issues` was found (`announce_due_issues`).
     are_issues_due: bool,
     last_dirty: DirtyStatus,
@@ -102,6 +107,8 @@ impl CoreState {
             started_job: None,
             imports: BTreeMap::new(),
             code: CodeSession::default(),
+            #[cfg(feature = "live")]
+            live: None,
             are_issues_due: false,
             last_dirty: DirtyStatus {
                 dirty: false,
@@ -159,6 +166,10 @@ impl CoreState {
         self.open = open;
         self.session_number += 1;
         self.imports.clear();
+        #[cfg(feature = "live")]
+        {
+            self.live = None;
+        }
         self.code = self.code.next_session();
         self.are_issues_due = false;
         self.revision = 0;
@@ -225,6 +236,39 @@ impl CoreState {
         self.are_issues_due = true;
     }
 
+    /// Announces what batches changed on a live document, whose `meta` they have set. The change is
+    /// saved once nothing waits for the server. Its issues are due.
+    #[cfg(feature = "live")]
+    pub(crate) fn commit_live_change(
+        &mut self,
+        touched: &[Id],
+        schema_changed: bool,
+        is_saved: bool,
+    ) {
+        self.revision += 1;
+        if is_saved {
+            self.saved_revision = self.revision;
+        }
+        if touched.is_empty() {
+            let nothing = ChangedEvent {
+                revision: self.revision,
+                ids: &[],
+                upserted: Vec::new(),
+                index: Vec::new(),
+                removed: Vec::new(),
+                schema_changed: false,
+                counts: None,
+            };
+            self.emit("changed", &nothing);
+        } else {
+            self.announce_change(touched, schema_changed);
+            self.are_issues_due = true;
+        }
+        let history_status = self.history.status();
+        self.emit("history", &history_status);
+        self.announce_dirty(false);
+    }
+
     /// Whether [`CoreState::announce_due_issues`] has something to do.
     pub(crate) fn are_issues_due(&self) -> bool {
         self.are_issues_due
@@ -251,7 +295,7 @@ impl CoreState {
 
     /// Validates the open document and announces `issues` when they differ from the last ones;
     /// returns whether they did.
-    fn announce_issues(&mut self) -> bool {
+    pub(crate) fn announce_issues(&mut self) -> bool {
         self.are_issues_due = false;
         let Some(open) = self.open.as_ref() else {
             return false;

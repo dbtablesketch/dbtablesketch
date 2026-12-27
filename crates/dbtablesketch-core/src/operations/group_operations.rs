@@ -274,6 +274,7 @@ impl Operation for GroupMove {
             .get("index")
             .filter(|target| is_whole_number(target))
             .and_then(Value::as_f64)
+            .map(|target| context.settled_position(target, largest))
             .filter(|target| *target <= largest as f64)
             .ok_or_else(|| {
                 CoreFailure::new(

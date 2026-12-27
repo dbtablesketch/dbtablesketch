@@ -54,9 +54,12 @@ pub struct DiagramChange {
 pub struct StoredDiagram {
     /// The document's `id`.
     pub id: String,
-    /// 1 when created, one more at each save.
+    /// 1 when created, one more at each save and each confirmed batch.
     pub revision: i64,
-    /// The document as text, exactly as it was saved.
+    /// The revision of the document in the database, older than `revision` while the batches after
+    /// it are not written into it.
+    pub document_revision: i64,
+    /// The document as text, exactly as it was saved, or with the batches after it in it.
     pub document: String,
     /// When the diagram was last saved.
     pub updated_at: OffsetDateTime,
@@ -158,7 +161,7 @@ pub trait DiagramRepository: Send + Sync {
     /// in the team is refused as [`crate::features::teams::role::RoleCheck::judge`] does.
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError>;
 
-    /// The diagram with this id and its document.
+    /// The diagram with this id and its document, which has every confirmed batch in it (RT-07.3).
     async fn find(&self, diagram_id: &str) -> Result<Option<StoredDiagram>, AppError>;
 
     /// Stores the change when the stored revision is still `base_revision`, in one statement, so

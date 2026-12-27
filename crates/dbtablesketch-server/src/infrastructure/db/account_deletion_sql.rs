@@ -39,7 +39,7 @@ pub(super) const SELECT_EMAIL: &str = "SELECT email FROM users WHERE id = $1";
 
 /// Everything of the person `$1` outside their teams, in the order in which a write on a diagram
 /// locks its rows. Their diagrams go; one they made in a team stays, without a creator. The
-/// diagrams' versions, favorites, thumbnails, share images, grants and invitations go by
+/// diagrams' versions, batches, favorites, thumbnails, share images, grants and invitations go by
 /// `ON DELETE CASCADE`.
 pub(super) const DELETE_OWN_ROWS: [&str; 4] = [
     "DELETE FROM diagrams WHERE owner_user_id = $1",
@@ -49,7 +49,8 @@ pub(super) const DELETE_OWN_ROWS: [&str; 4] = [
 ];
 
 /// Deletes the person `$1`. The rest goes by `ON DELETE CASCADE`: their favorites on other diagrams
-/// and the invitations they made.
+/// and the invitations they made. Their versions and batches on other diagrams stay without a person,
+/// by `ON DELETE SET NULL`.
 pub(super) const DELETE_USER: &str = "DELETE FROM users WHERE id = $1";
 
 /// A diagram's id, its team's id and the guest's level.

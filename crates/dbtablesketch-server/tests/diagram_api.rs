@@ -214,7 +214,10 @@ impl TestServer {
     /// The document text stored for this id, straight from the table.
     async fn stored_document(&self, diagram_id: &str) -> String {
         self.database
-            .text("SELECT document FROM diagrams WHERE id = ?", &[diagram_id])
+            .text(
+                "SELECT document FROM diagram_documents WHERE diagram_id = ?",
+                &[diagram_id],
+            )
             .await
     }
 

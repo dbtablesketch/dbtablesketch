@@ -108,7 +108,7 @@ fn new_version(number: i64, revision: i64, created_at: OffsetDateTime) -> NewVer
     NewVersion {
         id: version_id(number),
         diagram_id: DIAGRAM_ID.to_owned(),
-        revision,
+        revision: Some(revision),
         name: format!("Version {number}"),
         note: String::new(),
         created_at,
@@ -117,11 +117,12 @@ fn new_version(number: i64, revision: i64, created_at: OffsetDateTime) -> NewVer
 
 /// Tags `new_version` for the owner, which must store it.
 async fn tag_version(database: &TestDatabase, new_version: NewVersion) {
+    let revision = new_version.revision.expect("a revision to tag");
     let outcome = versions(database)
         .tag(OWNER_EDITS, new_version)
         .await
         .expect("the tag runs");
-    assert_eq!(outcome, TagOutcome::Tagged);
+    assert_eq!(outcome, TagOutcome::Tagged { revision });
 }
 
 /// Saves the owner's diagram from `base_revision` with the document of the next revision.

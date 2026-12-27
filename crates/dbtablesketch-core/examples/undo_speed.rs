@@ -7,87 +7,17 @@
 
 use std::time::Instant;
 
-use dbtablesketch_core::defaults::{NewDiagram, new_diagram};
 use dbtablesketch_core::editing::{RevertMode, revert_changes, run_operations, turn_back};
 use dbtablesketch_core::file_format::write_document;
-use dbtablesketch_core::model::{Diagram, Dialect, SchemaSection, TableLayout};
+use dbtablesketch_core::model::Diagram;
 use dbtablesketch_core::protocol::Bytes;
 use dbtablesketch_core::{Core, CoreEnvironment};
-use serde_json::{Map, Value, json};
+use large_diagram::{TABLE_COUNT, large_diagram};
+use serde_json::{Value, json};
 
-const TABLE_COUNT: usize = 2_000;
-const COLUMN_COUNT: usize = 10;
+mod large_diagram;
+
 const RUN_COUNT: usize = 20;
-
-/// 2,000 tables of 10 columns, each with a relationship to the next, all with a place.
-fn large_diagram() -> Diagram {
-    let bigint = json!({ "name": "bigint", "params": [], "array_dims": 0 });
-    let columns = |table: usize| -> Vec<Value> {
-        (0..COLUMN_COUNT)
-            .map(|column| {
-                json!({
-                    "id": format!("column-{table}-{column}"), "name": format!("column_{column}"),
-                    "type": bigint, "nullable": false, "primary_key": column == 0,
-                    "unique": false, "auto_increment": false, "identity": null,
-                    "unsigned": false, "default": null, "checks": [], "comment": "",
-                })
-            })
-            .collect()
-    };
-    let tables: Vec<Value> = (0..TABLE_COUNT)
-        .map(|table| {
-            json!({
-                "id": format!("table-{table}"), "schema_id": null,
-                "name": format!("table_{table}"), "alias": null, "comment": "", "color": null,
-                "group_id": null, "columns": columns(table), "indexes": [], "checks": [],
-                "records": null,
-            })
-        })
-        .collect();
-    let relationships: Vec<Value> = (0..TABLE_COUNT - 1)
-        .map(|table| {
-            let next = table + 1;
-            json!({
-                "id": format!("relationship-{table}"), "name": null, "kind": "many_to_one",
-                "from": {
-                    "table_id": format!("table-{table}"),
-                    "column_ids": [format!("column-{table}-1")],
-                },
-                "to": {
-                    "table_id": format!("table-{next}"),
-                    "column_ids": [format!("column-{next}-0")],
-                },
-                "from_optional": false, "to_optional": false, "on_delete": null,
-                "on_update": null, "color": null, "comment": "",
-            })
-        })
-        .collect();
-    let mut diagram = new_diagram(NewDiagram {
-        id: "diagram".to_string(),
-        name: "Large".to_string(),
-        dialect: Dialect::Postgresql,
-        settings: &Map::new(),
-        now: "2026-12-27T00:00:00.000Z".to_string(),
-        app_version: "0.0.0".to_string(),
-    })
-    .expect("a new diagram");
-    diagram.schema = serde_json::from_value::<SchemaSection>(json!({
-        "schemas": [], "enums": [], "tables": tables, "relationships": relationships,
-        "groups": [], "notes": [],
-    }))
-    .expect("a schema");
-    for (position, table) in diagram.schema.tables.iter().enumerate() {
-        let place = TableLayout {
-            x: (position % 50) as f64 * 300.0,
-            y: (position / 50) as f64 * 400.0,
-            width: 240.0,
-            collapsed: false,
-            locked: false,
-        };
-        diagram.layout.tables.insert(table.id.clone(), place);
-    }
-    diagram
-}
 
 /// Prints the median and the fastest time of a step, since other work on the computer only makes a
 /// run slower.

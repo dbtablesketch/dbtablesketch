@@ -164,7 +164,7 @@ impl SharedDiagram {
 
 /// The document reads back through the file format, has no id twice and names nothing it does not
 /// have.
-pub(super) fn require_sound(document: &Diagram) {
+pub(crate) fn require_sound(document: &Diagram) {
     let read = read_document(write_document(document).as_bytes()).expect("the document reads");
     assert_eq!(read.diagram, *document);
     let schema = &document.schema;

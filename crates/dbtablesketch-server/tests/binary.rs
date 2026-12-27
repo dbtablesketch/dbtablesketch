@@ -22,6 +22,13 @@ use dbtablesketch_server::infrastructure::db::{POSTGRES_MIGRATOR, SQLITE_MIGRATO
 use dbtablesketch_server::routes::APP_NOT_BUILT_MESSAGE;
 use serde_json::Value;
 use serde_json::json;
+#[cfg(unix)]
+use tokio_tungstenite::tungstenite::Message;
+
+#[cfg(unix)]
+use common::live_client::{LiveClient, batch_id, batch_message, join_message};
+#[cfg(unix)]
+use common::sharing_server::{LIBRARY_DOCUMENT, LIBRARY_ID};
 
 /// The startup warning while no user exists and no setup token is set (SV-03.6).
 const NO_SETUP_TOKEN_WARNING: &str =
@@ -514,5 +521,224 @@ fn sv_11_3_the_binary_makes_its_key_once_and_refuses_a_broken_one() {
     assert!(
         !error_text.contains(&broken_key[1..]),
         "the message holds the key"
+    );
+}
+
+/// Sends a request with a JSON body as the signed-in person and reads the answer.
+#[cfg(unix)]
+fn http_send_signed_in(
+    address: SocketAddr,
+    method: &str,
+    path: &str,
+    session_token: &str,
+    body: &str,
+) -> HttpAnswer {
+    let mut stream = TcpStream::connect(address).expect("the server accepts the connection");
+    stream
+        .set_read_timeout(Some(Duration::from_secs(20)))
+        .expect("a read timeout");
+    write!(
+        stream,
+        "{method} {path} HTTP/1.1\r\nHost: {address}\r\nContent-Type: application/json\r\n\
+         Cookie: dbtablesketch_session={session_token}\r\nContent-Length: {}\r\n\
+         Connection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .expect("the request is sent");
+    read_answer(stream)
+}
+
+/// Sets the server up and gives its first person, who has the library diagram, by session token.
+#[cfg(unix)]
+fn set_up_with_library(address: SocketAddr) -> String {
+    let setup = http_post_json(
+        address,
+        "/api/setup",
+        &json!({ "name": "Ada Lovelace", "email": "ada@example.com", "password": valid_password() }),
+    );
+    assert_eq!(setup.status, 201, "setup body: {}", setup.body);
+    let session_token = setup
+        .header("set-cookie")
+        .and_then(|cookie| cookie.strip_prefix("dbtablesketch_session="))
+        .and_then(|rest| rest.split(';').next())
+        .expect("the answer sets the session cookie")
+        .to_owned();
+    let created = http_send_signed_in(
+        address,
+        "POST",
+        "/api/diagrams",
+        &session_token,
+        LIBRARY_DOCUMENT,
+    );
+    assert_eq!(created.status, 201, "body: {}", created.body);
+    session_token
+}
+
+/// The library's revision and the ids of its tables, as the server answers them.
+#[cfg(unix)]
+fn library_tables(address: SocketAddr, session_token: &str) -> (i64, Vec<String>) {
+    let path = format!("/api/diagrams/{LIBRARY_ID}");
+    let answer = http_send_signed_in(address, "GET", &path, session_token, "");
+    assert_eq!(answer.status, 200, "body: {}", answer.body);
+    let body: Value = serde_json::from_str(&answer.body).expect("a diagram answers JSON");
+    let tables = body["document"]["schema"]["tables"]
+        .as_array()
+        .expect("the document has tables")
+        .iter()
+        .map(|table| table["id"].as_str().expect("a table has an id").to_owned())
+        .collect();
+    let revision = body["revision"].as_i64().expect("a diagram has a revision");
+    (revision, tables)
+}
+
+/// Batch `number` of a run: it adds a table of its own.
+#[cfg(unix)]
+fn table_batch(number: i64, base_revision: i64) -> Value {
+    let table = json!({ "id": format!("table-{number}"), "name": format!("table_{number}") });
+    batch_message(
+        number,
+        base_revision,
+        json!([{ "op": "table.add", "table": table, "position": { "x": number, "y": 0 } }]),
+    )
+}
+
+#[cfg(unix)]
+async fn join_library(address: SocketAddr, session_token: &str, revision: i64) -> LiveClient {
+    let mut client = LiveClient::open(address, LIBRARY_ID, session_token)
+        .await
+        .expect("the connection opens");
+    client.send(join_message(revision)).await;
+    let joined = client.receive().await;
+    assert_eq!(joined["type"], "joined", "{joined}");
+    client
+}
+
+/// The batches confirmed until the connection ends, by their ids, and the code it ends with.
+#[cfg(unix)]
+async fn read_confirmed(client: &mut LiveClient) -> (Vec<Value>, Option<u16>) {
+    let mut confirmed = Vec::new();
+    let mut close_code = None;
+    while let Some(frame) = client.next_frame().await {
+        match frame {
+            Message::Text(text) => {
+                let message: Value = serde_json::from_str(&text).expect("a message is JSON");
+                assert_eq!(message["type"], "batch", "{message}");
+                confirmed.push(message["batch_id"].clone());
+            }
+            Message::Close(frame) => close_code = frame.map(|frame| frame.code.into()),
+            _ => {}
+        }
+    }
+    (confirmed, close_code)
+}
+
+/// How many batches a run has. The server ends in the middle of it.
+#[cfg(unix)]
+const RUN_LENGTH: i64 = 300;
+
+// The server's half of RT-04.8.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_server_killed_during_a_run_of_batches_has_every_confirmed_one_once() {
+    let database = test_database("binary-killed-while-editing").await;
+    database.database.close().await;
+    let start = || {
+        RunningServer::start(|port| {
+            let mut command = server_command();
+            command
+                .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+                .envs(database.binary_environment());
+            command
+        })
+    };
+    let mut server = start();
+    let session_token = set_up_with_library(server.address);
+    let (_, first_tables) = library_tables(server.address, &session_token);
+
+    let mut client = join_library(server.address, &session_token, 1).await;
+    for number in 1..=RUN_LENGTH {
+        client.send(table_batch(number, 1)).await;
+    }
+    let mut confirmed: Vec<Value> = client
+        .receive_batches(20)
+        .await
+        .into_iter()
+        .map(|batch| batch["batch_id"].clone())
+        .collect();
+    server.send_signal("KILL");
+    server
+        .wait_for_exit(Duration::from_secs(10))
+        .expect("nothing survives this signal");
+    confirmed.extend(read_confirmed(&mut client).await.0);
+    let confirmed_count = i64::try_from(confirmed.len()).expect("a small number");
+    let expected: Vec<Value> = (1..=confirmed_count).map(|n| json!(batch_id(n))).collect();
+    assert_eq!(confirmed, expected, "confirmed in the order they were sent");
+
+    let server = start();
+    let (revision, tables) = library_tables(server.address, &session_token);
+    let stored_count = revision - 1;
+    assert!(
+        stored_count >= confirmed_count,
+        "a confirmed change is lost"
+    );
+    let tables_after = |count: i64| -> Vec<String> {
+        let added = (1..=count).map(|number| format!("table-{number}"));
+        first_tables.iter().cloned().chain(added).collect()
+    };
+    assert_eq!(tables, tables_after(stored_count));
+
+    // The editor comes back and sends all that was not confirmed: what was stored is not run again.
+    let mut client = join_library(server.address, &session_token, revision).await;
+    for number in confirmed_count + 1..=RUN_LENGTH {
+        client.send(table_batch(number, 1)).await;
+        assert_eq!(client.receive().await["batch_id"], batch_id(number));
+    }
+    let (revision, tables) = library_tables(server.address, &session_token);
+    assert_eq!(revision, RUN_LENGTH + 1);
+    assert_eq!(tables, tables_after(RUN_LENGTH));
+}
+
+// The server's half of RT-04.8.
+#[cfg(unix)]
+#[tokio::test]
+async fn on_sigterm_every_connection_closes_with_1001_and_the_binary_exits_in_time() {
+    let database = test_database("binary-stopped-while-editing").await;
+    database.database.close().await;
+    let start = || {
+        RunningServer::start(|port| {
+            let mut command = server_command();
+            command
+                .args(["--host", "127.0.0.1", "--port", &port.to_string()])
+                .envs(database.binary_environment());
+            command
+        })
+    };
+    let mut server = start();
+    let session_token = set_up_with_library(server.address);
+    let mut client = join_library(server.address, &session_token, 1).await;
+    // An editor that neither reads nor answers the close holds up the exit no longer than allowed.
+    let mute = join_library(server.address, &session_token, 1).await;
+    for number in 1..=RUN_LENGTH {
+        client.send(table_batch(number, 1)).await;
+    }
+    let first_batches = client.receive_batches(5).await;
+    let signal_sent = Instant::now();
+    server.send_signal("TERM");
+    let (confirmed, close_code) = read_confirmed(&mut client).await;
+    assert_eq!(close_code, Some(1001));
+    let remaining = Duration::from_secs(10).saturating_sub(signal_sent.elapsed());
+    let status = server
+        .wait_for_exit(remaining)
+        .expect("the binary exits within 10 seconds of the signal");
+    assert_eq!(status.code(), Some(0));
+    drop(mute);
+
+    let server = start();
+    let (revision, _) = library_tables(server.address, &session_token);
+    let confirmed_count = first_batches.len() + confirmed.len();
+    assert_eq!(
+        usize::try_from(revision - 1).expect("a small number"),
+        confirmed_count,
+        "each batch it took was answered"
     );
 }

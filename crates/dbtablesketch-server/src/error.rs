@@ -23,7 +23,8 @@
 //!   instance admin changing the instance settings (SV-05.2), or a level on the diagram that is too
 //!   low (TM-03.1), or a role in the team (TM-02.1).
 //! - `cross_origin` (403): an unsafe API request (`POST`, `PUT`, `PATCH`, `DELETE`) came from
-//!   another site (SV-04.13).
+//!   another site (SV-04.13), or a live connection was not asked for by a page of this instance
+//!   (RT-04.1).
 //! - `sign_up_closed` (403): sign-up while the instance admin has it off (SV-05.6).
 //! - `setup_token_invalid` (403): setup without the server's setup token (SV-03.6).
 //! - `email_taken` (409): an account with this email exists, compared without case (AC-01.3,
@@ -70,6 +71,10 @@
 //! - `body_too_large` (413): the body is larger than the endpoint takes.
 //! - `diagram_too_large` (413): a diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`
 //!   (SV-05.8).
+//! - `upgrade_required` (426): a live connection asked for by a request that is no WebSocket
+//!   handshake (RT-04.1).
+//! - `too_many_connections` (429): one more live connection of somebody who has as many as one may
+//!   have (RT-04.10).
 //! - `unsupported_media_type` (415): a thumbnail upload whose body is not a WebP image
 //!   (SV-06.13), or a share image upload whose body is not a PNG image (SH-04.2).
 //! - `thumbnail_outdated` (409): a thumbnail upload for an older revision than the stored
@@ -107,8 +112,8 @@
 use std::borrow::Cow;
 
 use axum::Json;
-use axum::http::StatusCode;
-use axum::http::header::RETRY_AFTER;
+use axum::http::header::{CONNECTION, RETRY_AFTER, UPGRADE};
+use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
 
@@ -301,6 +306,16 @@ pub enum AppError {
     /// `diagram_too_large` (SV-05.8).
     #[error("diagram too large")]
     DiagramTooLarge,
+    /// A live connection asked for by a request that is no WebSocket handshake: 426, code
+    /// `upgrade_required`.
+    #[error("upgrade required")]
+    UpgradeRequired,
+
+    /// One more live connection of somebody who has as many as one may have: 429, code
+    /// `too_many_connections`.
+    #[error("too many connections")]
+    TooManyConnections,
+
     /// An image upload whose content type is not the one the endpoint takes: 415, code
     /// `unsupported_media_type`.
     #[error("unsupported media type")]
@@ -438,6 +453,8 @@ impl AppError {
             Self::InvitationEmailMismatch => "invitation_email_mismatch",
             Self::BodyTooLarge => "body_too_large",
             Self::DiagramTooLarge => "diagram_too_large",
+            Self::UpgradeRequired => "upgrade_required",
+            Self::TooManyConnections => "too_many_connections",
             Self::UnsupportedMediaType { .. } => "unsupported_media_type",
             Self::ThumbnailOutdated { .. } => "thumbnail_outdated",
             Self::ShareImageOutdated { .. } => "share_image_outdated",
@@ -506,8 +523,10 @@ impl AppError {
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
             Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::UpgradeRequired => StatusCode::UPGRADE_REQUIRED,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            Self::TooManySignIns { .. }
+            Self::TooManyConnections
+            | Self::TooManySignIns { .. }
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::SnapshotExpired => StatusCode::GONE,
@@ -599,7 +618,11 @@ impl AppError {
             }
             Self::InvitationEmailMismatch => "This invitation is for another email address.",
             Self::BodyTooLarge => "The request body is too large.",
+            Self::TooManyConnections => {
+                "This diagram is open in too many places. Close some of them."
+            }
             Self::DiagramTooLarge => "This diagram is larger than this server takes.",
+            Self::UpgradeRequired => "This address answers only a WebSocket.",
             Self::UnsupportedMediaType { message } => message,
             Self::ThumbnailOutdated { .. } => "A thumbnail of a newer revision is already stored.",
             Self::ShareImageOutdated { .. } => {
@@ -662,6 +685,11 @@ impl IntoResponse for AppError {
             error.insert("reply".to_owned(), json!(reply));
         }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
+        if matches!(self, Self::UpgradeRequired) {
+            let headers = response.headers_mut();
+            headers.insert(CONNECTION, HeaderValue::from_static("upgrade"));
+            headers.insert(UPGRADE, HeaderValue::from_static("websocket"));
+        }
         if let Self::TooManySignIns {
             retry_after_seconds,
         }
