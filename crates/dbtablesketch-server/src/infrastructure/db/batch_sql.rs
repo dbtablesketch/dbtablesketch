@@ -11,10 +11,11 @@ pub(super) const SELECT_KNOWN_BATCH: &str = "SELECT revision, batch_id, user_id,
      written_fields FROM diagram_batches WHERE diagram_id = $1 AND batch_id = $2";
 
 /// Moves the diagram `$7` on to the revision `$1` with the name `$2`, the description `$3`, the
-/// dialect `$4`, the table count `$5` and the time `$6`, while it has the revision before.
+/// dialect `$4`, the table count `$5` and the time `$6`, while it has the revision before. Answers its
+/// `visibility` and `share_id`.
 pub(super) const MOVE_REVISION_ON: &str = "UPDATE diagrams SET revision = $1, name = $2, \
      description = $3, dialect = $4, table_count = $5, updated_at = $6 \
-     WHERE id = $7 AND revision = $1 - 1";
+     WHERE id = $7 AND revision = $1 - 1 RETURNING visibility, share_id";
 
 pub(super) const INSERT_BATCH: &str = "INSERT INTO diagram_batches \
      (diagram_id, revision, batch_id, user_id, batch, written_fields, created_at) \

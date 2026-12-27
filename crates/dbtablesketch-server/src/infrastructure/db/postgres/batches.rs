@@ -12,7 +12,7 @@ use crate::features::live::repository::{
 use crate::infrastructure::db::batch_sql::{
     self, BatchAfterRow, BatchRow, batch_time, old_batch_time, stored_batch,
 };
-use crate::infrastructure::db::stored_time;
+use crate::infrastructure::db::{diagram_access, stored_time};
 
 #[async_trait]
 impl BatchRepository for PostgresDatabase {
@@ -38,7 +38,7 @@ impl BatchRepository for PostgresDatabase {
             let known_batch = stored_batch(known_batch)?;
             return Ok(AppendOutcome::AlreadyStored(Box::new(known_batch)));
         }
-        let moved_on = sqlx::query(batch_sql::MOVE_REVISION_ON)
+        let moved_on = sqlx::query_as::<_, (String, Option<String>)>(batch_sql::MOVE_REVISION_ON)
             .bind(new_batch.revision)
             .bind(&list_fields.name)
             .bind(&list_fields.description)
@@ -46,10 +46,10 @@ impl BatchRepository for PostgresDatabase {
             .bind(list_fields.table_count)
             .bind(stored_time(new_batch.created_at)?)
             .bind(diagram_id)
-            .execute(&mut *transaction)
+            .fetch_optional(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        if moved_on.rows_affected() == 0 {
+        let Some((visibility, share_id)) = moved_on else {
             let stored_revision =
                 sqlx::query_scalar::<_, i64>("SELECT revision FROM diagrams WHERE id = $1")
                     .bind(diagram_id)
@@ -57,7 +57,7 @@ impl BatchRepository for PostgresDatabase {
                     .await
                     .map_err(AppError::internal)?;
             return Ok(AppendOutcome::RevisionConflict { stored_revision });
-        }
+        };
         sqlx::query(batch_sql::INSERT_BATCH)
             .bind(diagram_id)
             .bind(new_batch.revision)
@@ -70,7 +70,9 @@ impl BatchRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(AppendOutcome::Stored)
+        Ok(AppendOutcome::Stored {
+            access: diagram_access(&visibility, share_id)?,
+        })
     }
 
     async fn write_document(

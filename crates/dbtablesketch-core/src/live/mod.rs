@@ -27,3 +27,5 @@ mod same_moment_tests;
 mod simulated_network;
 #[cfg(all(test, feature = "dbml-import"))]
 mod simulation_tests;
+#[cfg(test)]
+mod whole_changes_tests;

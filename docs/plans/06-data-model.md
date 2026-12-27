@@ -724,8 +724,14 @@ database holds the last written document plus the batches after it:
   does not know
 - A batch is deleted once it is 24 hours old and in the stored document, when
   that diagram's document is written
-- `PUT` raises both revisions and stores no batch, so the batches before it do
-  not lead to the revision after it: an editor from before has to load again
+- `PUT` while nobody is connected to the server that takes it raises both
+  revisions and stores the document as it was sent, without a batch, so the
+  batches before it do not lead to the revision after it: an editor from before
+  has to load again. While somebody is connected it is stored as a batch with one
+  `document.replace` and no `connection_id`, and the document is written with the
+  others
+- A version tagged without a `revision` is a copy of the document with every
+  batch in it at the moment it is read, also when a batch comes right after
 - Presence (who is here, cursors, selections) is in no table
 
 ## Settled questions (2026-11-29)

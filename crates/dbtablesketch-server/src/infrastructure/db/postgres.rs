@@ -989,7 +989,13 @@ impl VersionRepository for PostgresDatabase {
         level_check: LevelCheck<'_>,
         new_version: NewVersion,
     ) -> Result<TagOutcome, AppError> {
-        if let Some(outcome) = self.tag_document(level_check, &new_version, None).await? {
+        let Some(revision) = new_version.revision else {
+            return self.tag_newest_document(level_check, &new_version).await;
+        };
+        let tagged = self
+            .tag_document(level_check, &new_version, revision, None)
+            .await?;
+        if let Some(outcome) = tagged {
             return Ok(outcome);
         }
         // Batches are run between two transactions, so that no other write waits for them.
@@ -997,12 +1003,12 @@ impl VersionRepository for PostgresDatabase {
             .read_diagram(document_sql::SELECT_DIAGRAM, &new_version.diagram_id)
             .await?
             .ok_or_else(diagram_not_found)?;
-        if diagram.revision != new_version.revision {
+        if diagram.revision != revision {
             return Ok(TagOutcome::RevisionConflict {
                 stored_revision: diagram.revision,
             });
         }
-        self.tag_document(level_check, &new_version, Some(&diagram.document))
+        self.tag_document(level_check, &new_version, revision, Some(&diagram.document))
             .await?
             .ok_or_else(missing_batches)
     }

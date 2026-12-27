@@ -15,6 +15,7 @@ use super::sent_batch::{RefusedBatch, SentBatch};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::repository::AccessRepository;
+use crate::features::diagrams::service::SavedDiagram;
 use crate::state::AppState;
 
 /// Joins diagrams and takes batches for signed-in people, with the ports it needs.
@@ -77,6 +78,48 @@ impl LiveService {
         })
         .await
         .map_err(AppError::internal)?
+    }
+
+    /// Whether somebody on this server receives the diagram's batches, so that a document saved as a
+    /// whole has to go through [`LiveService::save_document`].
+    pub async fn has_receivers(&self, diagram_id: &str) -> bool {
+        match self.open_diagrams.find(diagram_id) {
+            Some(diagram) => diagram.has_receivers().await,
+            None => false,
+        }
+    }
+
+    /// Saves a whole document from `base_revision` as one change that everybody is told (RT-07.4).
+    /// Needs edit; an older revision answers `revision_conflict` and changes nothing.
+    ///
+    /// The work goes on when the caller stops waiting.
+    pub async fn save_document(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+        base_revision: i64,
+        document: String,
+    ) -> Result<SavedDiagram, AppError> {
+        let level = self.access.find_level(user_id, diagram_id).await?;
+        LevelCheck::new(user_id, AccessLevel::Edit).judge(level)?;
+        let diagram = self.open_diagrams.diagram(diagram_id);
+        let storage = self.storage.clone();
+        let user_id = user_id.to_owned();
+        tokio::spawn(async move {
+            diagram
+                .save_document(&storage, &user_id, base_revision, document)
+                .await
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
+    /// Tells an open diagram that a whole document was saved as `revision` without it. The document is
+    /// stored whatever comes of this, so a failure is only logged: the next look finds it.
+    pub async fn take_in_saved(&self, diagram_id: &str, revision: i64) {
+        if let Some(diagram) = self.open_diagrams.find(diagram_id) {
+            log_failure(diagram.take_in_saved(&self.storage, revision).await);
+        }
     }
 
     /// The answer to a batch of typed code, which the server cannot take yet: it changes nothing.

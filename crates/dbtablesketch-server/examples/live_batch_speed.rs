@@ -1,6 +1,6 @@
 //! What a batch on a diagram of 2,000 tables costs the server from its text to its confirmation
-//! (RT-01.9): running it, storing it and telling it, then opening the diagram and writing its
-//! document. The settings choose the database, as for the server; use an empty one:
+//! (RT-01.9): running it, storing it and telling it, then saving a whole document while
+//! somebody is connected (RT-07.4), opening the diagram and writing its document. The settings choose the database, as for the server; use an empty one:
 //!
 //! ```text
 //! DBTABLESKETCH_DATA_DIR=<an empty folder> \
@@ -31,6 +31,8 @@ use time::OffsetDateTime;
 mod large_diagram;
 
 const RUN_COUNT: usize = 100;
+/// How often a whole document is saved, which takes longer than a batch.
+const SAVE_COUNT: usize = 20;
 const USER_ID: &str = "user";
 
 /// The operations of the batch with this number.
@@ -81,7 +83,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let service = LiveService::from_ref(&state);
     let mut revision = 1;
     let start = Instant::now();
-    service.join(USER_ID, &diagram.id, revision).await?;
+    let _seat = service.join(USER_ID, &diagram.id, revision).await?;
     println!(
         "opening                      {:>8.3} ms",
         milliseconds_since(start)
@@ -107,7 +109,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         for number in 0..RUN_COUNT {
             let sent = SentBatch {
                 batch_id: format!("{step} {number}"),
-                connection_id: "connection".to_owned(),
+                connection_id: Some("connection".to_owned()),
                 base_revision: revision,
                 created_ids: Vec::new(),
                 operations: to_raw_value(&operations(number))?,
@@ -122,6 +124,18 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
         print_times(step, times);
     }
+    let document = write_compact_json(&diagram);
+    let mut times = Vec::with_capacity(SAVE_COUNT);
+    for _ in 0..SAVE_COUNT {
+        let document = document.clone();
+        let start = Instant::now();
+        let saved = service
+            .save_document(USER_ID, &diagram.id, revision, document)
+            .await?;
+        times.push(milliseconds_since(start));
+        revision = saved.revision;
+    }
+    print_times("saving a whole document", times);
     let start = Instant::now();
     service.write_documents().await;
     println!(

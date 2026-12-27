@@ -44,6 +44,12 @@ pub(super) const TAG_DOCUMENT: &str = "INSERT INTO diagram_versions \
      WHERE diagrams.id = $6 AND diagrams.revision = $7 \
      AND ($8 IS NOT NULL OR diagram_documents.revision = diagrams.revision)";
 
+/// Tags the document `$8` of the revision `$7` of the diagram `$6` as in [`TAG_DOCUMENT`], also when
+/// the diagram has changed since it was read.
+pub(super) const TAG_READ_DOCUMENT: &str = "INSERT INTO diagram_versions \
+     (id, diagram_id, author_user_id, name, note, revision, document, created_at) \
+     VALUES ($1, $6, $2, $3, $4, $7, $8, $5)";
+
 /// The `revision` and `batch` of the batches of the diagram `$1` after the revision `$2`, up to `$3`.
 pub(super) const SELECT_BATCHES_OF_DOCUMENT: &str = "SELECT revision, batch FROM diagram_batches \
      WHERE diagram_id = $1 AND revision > $2 AND revision <= $3 ORDER BY revision";

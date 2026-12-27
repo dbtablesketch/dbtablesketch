@@ -119,6 +119,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D33 (2026-12-27, part 6): when the server stops, 1001 goes out after all that waits, unlike every other code (D23). The connections have the grace period of the requests in flight, beside those. Reason: the batch a connection is at gets its answer.
 - D34 (2026-12-27, part 6): old batches of all diagrams are deleted at the start and once a day, 1,000 at a time, by the upkeep's task. Reason: writing a document deletes only those of its own diagram.
 - D35 (2026-12-27, part 7): a connection that the server closes has 30 seconds instead of 5 to take the close code. Reason: for a slow editor the code waits behind the megabytes that the network holds already; on CI's Ubuntu runner 4408 never arrived.
+- D36 (2026-12-27, part 7): `PUT` becomes a batch while somebody on this server receives; otherwise it is stored as before, byte for byte, and an open diagram that nobody receives is forgotten. People on another server get `reload_needed` with their next look. Reason: D6, and asking the other servers would cost every save.
+- D37 (2026-12-27, part 7): a document saved as a batch is not held to `DBTABLESKETCH_MAX_DIAGRAM_BYTES` again. Reason: the route limited it, and the same `PUT` must not depend on who is connected.
+- D38 (2026-12-27, part 7): without a `revision` a version is tagged from the document as it is read, and a batch that comes right after is no conflict. Reason: with several people editing a large diagram, trying again could fail each time (RT-07.5).
 
 ## Handoff
 
@@ -179,7 +182,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI: on `19532ac5`, where part 3 began, nothing had failed when its push cancelled the run. `develop` at `b4119d27` is merged in. On `45688760` all 1,367 Rust tests passed on Ubuntu, CodeQL too, and nothing had failed; only `acceptance` was still queued. On `f6b26f9b` nothing had failed when the first push cancelled its Windows and end-to-end jobs.
 - For `live-editor`: turn on `live` in the WebAssembly build, add the three requests to `REQUEST_TYPES` and the TypeScript protocol (D12). `Core::apply_batch_of` is then used by tests only.
 - Checked by the adviser on part 6's files and commits (2026-12-27); no test that opens a live connection has passed yet, since the test client was wrong until `bde384b3`. Its diff is being read while part 7 runs; what is found comes to that tab.
+- Part 7 so far: `PUT` in the order (`LiveService::save_document`, `has_receivers`, `take_in_saved`), tagging without a `revision`, `tests/live_saving.rs` and `live/whole_changes_tests.rs`. None of these tests has run yet. `live-batch-speed.yml` and `examples/save_speed.rs` are there to be read once and taken out.
 - Left: part 7, in progress. Its first commit lets a slow editor get its close code (D35): on `b05b388d` that was the one failure of 1,471 Rust tests on Ubuntu; all 625 server tests passed on PostgreSQL 15, and macOS and Windows passed.
-- Decisions: D1 to D35.
+- Decisions: D1 to D38.
 - Files: `crates/dbtablesketch-server/src/features/live/`, `src/main.rs`, `tests/live_connection.rs`, `tests/live_limits.rs`, `tests/binary.rs`, `tests/common/live_client.rs`, `tests/live_order.rs`, `examples/live_batch_speed.rs`, `src/infrastructure/db/batch_sql.rs`, `document_sql.rs`, `batches.rs` and `documents.rs` of both adapters, `migrations/*/0014_diagram_batches.sql`, `tests/diagram_batches.rs`; `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `src/editing/growth.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
 - Open questions: none.

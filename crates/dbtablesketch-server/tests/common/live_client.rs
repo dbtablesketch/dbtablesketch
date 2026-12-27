@@ -5,7 +5,7 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::extract::FromRef;
-use axum::http::{Request, StatusCode};
+use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::live::service::LiveService;
 use dbtablesketch_server::state::AppState;
 use dbtablesketch_server::{build_router, serve};
@@ -17,7 +17,9 @@ use tokio_tungstenite::tungstenite::{Error as SocketError, Message};
 use tokio_tungstenite::{WebSocketStream, client_async};
 
 use super::fixed_now;
-use super::sharing_server::{LIBRARY_ID, OWNER_EMAIL, SharingServer, own_page_request};
+use super::sharing_server::{
+    Answer, LIBRARY_ID, OWNER_EMAIL, SharingServer, own_page_request, send_to,
+};
 use super::team_server::MEMBER_USER_ID;
 
 /// How long a test waits for a message before it fails. No test waits for this to pass.
@@ -29,6 +31,7 @@ pub struct LiveServer {
     pub owner_user_id: String,
     address: SocketAddr,
     pub service: LiveService,
+    state: AppState,
 }
 
 impl LiveServer {
@@ -53,13 +56,30 @@ impl LiveServer {
         let service = LiveService::from_ref(&state);
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free port");
         let address = listener.local_addr().expect("the listener has an address");
-        tokio::spawn(serve(listener, build_router(state), std::future::pending()));
+        tokio::spawn(serve(
+            listener,
+            build_router(state.clone()),
+            std::future::pending(),
+        ));
         Self {
             server,
             owner_user_id,
             address,
             service,
+            state,
         }
+    }
+
+    /// Sends a request to this server, whose open diagrams it meets. One sent through `server` goes to
+    /// another server on the same database.
+    pub async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&str>,
+        session_token: &str,
+    ) -> Answer {
+        send_to(self.state.clone(), method, path, body, Some(session_token)).await
     }
 
     /// Gives the member this level, and none with `None`.

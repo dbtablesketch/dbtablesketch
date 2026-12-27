@@ -21,6 +21,7 @@ use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
+use crate::features::live::service::LiveService;
 use crate::features::sharing::repository::DiagramAccess;
 use crate::features::teams::service::TeamService;
 use crate::state::AppState;
@@ -90,6 +91,7 @@ pub struct DiagramService {
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
     teams: TeamService,
+    live: LiveService,
     clock: Arc<dyn Clock>,
 }
 
@@ -99,6 +101,7 @@ impl FromRef<AppState> for DiagramService {
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
             teams: TeamService::from_ref(state),
+            live: LiveService::from_ref(state),
             clock: state.clock.clone(),
         }
     }
@@ -160,7 +163,8 @@ impl DiagramService {
 
     /// Saves a new version from `base_revision` (SV-06.3), which needs edit; an older base revision
     /// answers `revision_conflict` with the stored one and changes nothing (SV-06.4, decision D5).
-    /// A document whose `id` is not `diagram_id` is not this diagram's document (decision D7).
+    /// A document whose `id` is not `diagram_id` is not this diagram's document (decision D7). While
+    /// people edit the diagram live it reaches them as one change (RT-07.4).
     pub async fn save(
         &self,
         user: &User,
@@ -171,6 +175,12 @@ impl DiagramService {
         let checked_document = read_diagram_document(&document)?;
         if checked_document.id != diagram_id {
             return Err(AppError::InvalidDocument);
+        }
+        if self.live.has_receivers(diagram_id).await {
+            return self
+                .live
+                .save_document(&user.id, diagram_id, base_revision, checked_document.text)
+                .await;
         }
         let outcome = self
             .diagrams
@@ -190,11 +200,14 @@ impl DiagramService {
                 revision,
                 updated_at,
                 access,
-            } => Ok(SavedDiagram {
-                revision,
-                updated_at,
-                access,
-            }),
+            } => {
+                self.live.take_in_saved(diagram_id, revision).await;
+                Ok(SavedDiagram {
+                    revision,
+                    updated_at,
+                    access,
+                })
+            }
             SaveOutcome::RevisionConflict { stored_revision } => {
                 Err(AppError::RevisionConflict { stored_revision })
             }

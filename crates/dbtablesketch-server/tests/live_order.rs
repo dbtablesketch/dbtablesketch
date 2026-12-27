@@ -178,7 +178,7 @@ fn at(seconds: i64) -> OffsetDateTime {
 fn sent_batch(batch_id: &str, base_revision: i64, operations: Value) -> SentBatch {
     SentBatch {
         batch_id: batch_id.to_owned(),
-        connection_id: format!("connection of {batch_id}"),
+        connection_id: Some(format!("connection of {batch_id}")),
         base_revision,
         created_ids: Vec::new(),
         operations: RawValue::from_string(operations.to_string()).expect("the list is JSON"),

@@ -12,23 +12,23 @@ use crate::model::{Column, Diagram};
 use crate::session::OpenDocument;
 
 /// Omar and Sara in one diagram.
-struct Room {
+pub(super) struct Room {
     server: Server,
-    omar: Editor,
-    sara: Editor,
+    pub(super) omar: Editor,
+    pub(super) sara: Editor,
 }
 
 /// What came of the batches that were on their way.
 #[derive(Default)]
-struct Outcome {
+pub(super) struct Outcome {
     /// The server's messages, in order.
-    messages: Vec<Value>,
-    omars_gone: Vec<Value>,
-    saras_gone: Vec<Value>,
+    pub(super) messages: Vec<Value>,
+    pub(super) omars_gone: Vec<Value>,
+    pub(super) saras_gone: Vec<Value>,
 }
 
 impl Room {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let server = Server::new(diagram());
         Self {
             omar: Editor::new("omar", 1, &server),
@@ -39,7 +39,7 @@ impl Room {
 
     /// Lets the server take all of Omar's batches, then all of Sara's, and hands the answers out
     /// only then. So what both sent was made at the same moment, and Sara's came last.
-    fn settle(&mut self) -> Outcome {
+    pub(super) fn settle(&mut self) -> Outcome {
         let mut outcome = Outcome::default();
         let mut answers = Vec::new();
         for text in std::mem::take(&mut self.omar.sent) {
@@ -71,7 +71,7 @@ impl Room {
         assert!(self.omar.is_saved() && self.sara.is_saved());
     }
 
-    fn diagram(&self) -> &Diagram {
+    pub(super) fn diagram(&self) -> &Diagram {
         self.server.document.diagram()
     }
 
@@ -520,6 +520,7 @@ fn an_import_reaches_everybody_as_the_operations_that_ran() {
          CREATE TABLE carts (id bigint PRIMARY KEY, user_id bigint REFERENCES users (id), \
          price numeric(10, 2) DEFAULT 1.5 CHECK (price > 0)); \
          CREATE INDEX by_user ON carts (user_id);",
+        "keep_both",
     );
     let outcome = room.settle();
     assert!(outcome.saras_gone.is_empty(), "{:?}", outcome.saras_gone);

@@ -29,6 +29,11 @@ impl OpenDiagrams {
             .clone()
     }
 
+    /// The diagram with this id when it is open.
+    pub(super) fn find(&self, diagram_id: &str) -> Option<Arc<LiveDiagram>> {
+        self.diagrams().get(diagram_id).cloned()
+    }
+
     /// Every open diagram.
     pub(super) fn all(&self) -> Vec<Arc<LiveDiagram>> {
         self.diagrams().values().cloned().collect()

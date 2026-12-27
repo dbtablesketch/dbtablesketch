@@ -9,7 +9,7 @@ use dbtablesketch_core::model::Id;
 use dbtablesketch_core::protocol::{CoreFailure, ErrorCode};
 use dbtablesketch_core::timestamps::iso_timestamp;
 use serde::Serialize;
-use serde_json::value::RawValue;
+use serde_json::value::{RawValue, to_raw_value};
 use serde_json::{Map, Value, json};
 use time::OffsetDateTime;
 
@@ -34,14 +34,33 @@ const CODE_NOT_SUPPORTED_MESSAGE: &str = "This server does not take changes of t
 pub struct SentBatch {
     /// The id its sender gave it, unique in the diagram.
     pub batch_id: String,
-    /// The connection it came from.
-    pub connection_id: String,
+    /// The connection it came from; `None` for a document saved without one.
+    pub connection_id: Option<String>,
     /// The last revision the sender had received.
     pub base_revision: i64,
     /// The ids it made in the sender's core, in order.
     pub created_ids: Vec<Id>,
     /// The list of operations.
     pub operations: Box<RawValue>,
+}
+
+impl SentBatch {
+    /// The batch that puts this document in the place of the diagram's at `base_revision`, for one
+    /// that was saved as a whole (RT-07.4).
+    pub(super) fn of_saved_document(
+        base_revision: i64,
+        document: &str,
+        now: OffsetDateTime,
+    ) -> Result<Self, AppError> {
+        let operations = json!([{ "op": "document.replace", "json": document }]);
+        Ok(Self {
+            batch_id: uuid_v7_at(now),
+            connection_id: None,
+            base_revision,
+            created_ids: Vec::new(),
+            operations: to_raw_value(&operations).map_err(AppError::internal)?,
+        })
+    }
 }
 
 /// Why a batch was refused, written as the protocol has it.
@@ -182,7 +201,7 @@ pub(super) fn run_sent_batch(
             operations: sent.operations.clone(),
             created_ids: run.created_ids,
             updated_at: run.updated_at,
-            connection_id: Some(sent.connection_id.clone()),
+            connection_id: sent.connection_id.clone(),
             replaced,
         },
         written: run.written,

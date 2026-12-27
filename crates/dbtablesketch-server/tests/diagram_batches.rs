@@ -173,7 +173,10 @@ impl BatchServer {
             .append_as(&self.owner_user_id, new_batch)
             .await
             .expect("the batch is judged");
-        assert!(matches!(outcome, AppendOutcome::Stored), "{outcome:?}");
+        assert!(
+            matches!(outcome, AppendOutcome::Stored { .. }),
+            "{outcome:?}"
+        );
     }
 
     /// Writes the library's document back as it is now.
@@ -400,7 +403,7 @@ async fn of_two_batches_for_one_revision_at_once_one_is_stored() {
     let outcomes = [outcomes.0, outcomes.1].map(|outcome| outcome.expect("the batch is judged"));
     let stored_count = outcomes
         .iter()
-        .filter(|outcome| matches!(outcome, AppendOutcome::Stored))
+        .filter(|outcome| matches!(outcome, AppendOutcome::Stored { .. }))
         .count();
     assert_eq!(stored_count, 1, "{outcomes:?}");
     assert_eq!(batch_server.stored_batch_count().await, 1);
@@ -432,7 +435,7 @@ async fn a_batch_needs_edit_and_a_refused_one_changes_nothing() {
         .execute("UPDATE diagram_user_grants SET level = 'edit'", &[])
         .await;
     let outcome = batch_server.append_as(MEMBER_USER_ID, new_batch).await;
-    assert!(matches!(outcome, Ok(AppendOutcome::Stored)));
+    assert!(matches!(outcome, Ok(AppendOutcome::Stored { .. })));
 }
 
 #[tokio::test]
@@ -669,7 +672,7 @@ async fn an_accounts_batches_stay_without_a_person_and_a_diagrams_batches_go_wit
     let mut library = OpenLibrary::new();
     let members_batch = library.run_numbered(1, fixed_now());
     let outcome = batch_server.append_as(MEMBER_USER_ID, members_batch).await;
-    assert!(matches!(outcome, Ok(AppendOutcome::Stored)));
+    assert!(matches!(outcome, Ok(AppendOutcome::Stored { .. })));
     batch_server
         .append(library.run_numbered(2, fixed_now()))
         .await;

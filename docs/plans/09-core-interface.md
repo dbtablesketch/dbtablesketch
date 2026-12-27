@@ -1189,6 +1189,16 @@ connection with 1008.
   itself (a check that follows a renamed column)
 - **A diagram with DBML text** takes only a `document.replace` alone in its batch
   until the server keeps the text (`live-code`); any other batch is `unsupported`
+- **A whole document saved over REST** (`PUT` with `base_revision`, by an editor
+  without a connection) takes its place in the same order: while somebody is
+  connected it reaches everybody as one `batch` with a `document.replace`, whose
+  `connection_id` is null and whose `user_id` is who saved. A `base_revision` that
+  is not the current one answers 409 `revision_conflict`, changes nothing and is
+  told to nobody. Those connected to another server than the one that took it get
+  `reload_needed` when nobody was connected to that one
+- **Tagging a version** (`POST /api/diagrams/{diagram_id}/versions`) without a
+  `revision`, or with null, tags the diagram as it is then and names the revision
+  in the answer; it never answers `revision_conflict`
 - **The same batch twice** (`batch_id` is known) is answered with the `batch`
   message of the first time and changes nothing, also when the sender may only
   view by now

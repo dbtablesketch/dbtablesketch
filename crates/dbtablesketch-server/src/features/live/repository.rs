@@ -10,6 +10,7 @@ use time::{Duration, OffsetDateTime};
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::repository::DiagramListFields;
+use crate::features::sharing::repository::DiagramAccess;
 
 /// How long a batch stays once it is in the stored document, for editors that come back.
 pub const BATCH_LIFETIME: Duration = Duration::hours(24);
@@ -70,7 +71,10 @@ pub struct StoredBatch {
 #[derive(Clone, Debug)]
 pub enum AppendOutcome {
     /// The batch is stored, and the diagram has its revision.
-    Stored,
+    Stored {
+        /// Whether the diagram is public, and its share id then (SH-01).
+        access: DiagramAccess,
+    },
     /// The diagram's revision is not the one before the batch, so another change came first; nothing
     /// changed.
     RevisionConflict {

@@ -14,8 +14,8 @@ pub struct NewVersion {
     pub id: String,
     /// The diagram the version is a copy of.
     pub diagram_id: String,
-    /// The revision to copy, the one just saved.
-    pub revision: i64,
+    /// The revision to copy, the one just saved; `None` for the newest.
+    pub revision: Option<i64>,
     /// The version's name; two versions may have the same one.
     pub name: String,
     /// The version's note, empty when it has none.
@@ -28,7 +28,10 @@ pub struct NewVersion {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TagOutcome {
     /// The version is stored with the document of its revision.
-    Tagged,
+    Tagged {
+        /// The revision it is a copy of.
+        revision: i64,
+    },
     /// The stored revision is not the one to copy; no version is stored.
     RevisionConflict {
         /// The revision stored now.
@@ -77,7 +80,8 @@ pub struct VersionAuthor {
 pub trait VersionRepository: Send + Sync {
     /// Stores a copy of the diagram's document, with the person who asks as its author, when the
     /// stored revision is the one to copy. The copy is of exactly that revision, with every
-    /// confirmed batch in it (RT-07.3).
+    /// confirmed batch in it (RT-07.3). Without a revision to copy it is of the one the diagram has
+    /// when it is read, and a change that comes meanwhile is no conflict (RT-07.5).
     async fn tag(
         &self,
         level_check: LevelCheck<'_>,

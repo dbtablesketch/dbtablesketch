@@ -83,23 +83,29 @@ pub(super) struct Editor {
 impl Editor {
     /// An editor whose app has the version `9.9.<seed>`, with the document of `server`.
     pub(super) fn new(user_id: &str, seed: u64, server: &Server) -> Self {
+        let mut editor = Self::alone(user_id, seed, server.document.diagram().clone());
+        editor.revision = server.document.revision();
+        editor.start();
+        editor
+    }
+
+    /// An editor with this document and no connection.
+    pub(super) fn alone(user_id: &str, seed: u64, diagram: Diagram) -> Self {
         let mut core = Core::new(format!("9.9.{seed}"));
         let state = core.state_for_tests();
         state.replace_document(Some(OpenDocument {
-            diagram: server.document.diagram().clone(),
+            diagram,
             is_read_only: false,
         }));
         state.take_events();
-        let mut editor = Self {
+        Self {
             core,
             environment: EditorEnvironment::new(seed),
             user_id: user_id.to_string(),
-            revision: server.document.revision(),
+            revision: 0,
             sent: VecDeque::new(),
             events: Vec::new(),
-        };
-        editor.start();
-        editor
+        }
     }
 
     /// Sends a request and gives its result or its error.
@@ -148,9 +154,9 @@ impl Editor {
         answer["not_applied"].as_array().expect("a list").clone()
     }
 
-    /// Imports the SQL as one step.
+    /// Imports the SQL as one step and gives the ids it made, in order.
     #[cfg(feature = "import")]
-    pub(super) fn import(&mut self, sql: &str) {
+    pub(super) fn import(&mut self, sql: &str, on_conflict: &str) -> Vec<String> {
         let bytes = crate::protocol::Bytes(sql.as_bytes().to_vec()).into_json();
         let payload = json!({ "bytes": bytes, "format": "sql" });
         let request = json!({ "v": 1, "id": 1, "type": "import.parse", "payload": payload });
@@ -160,8 +166,9 @@ impl Editor {
         }
         let parsed = messages.iter().find(|message| message["ok"] == true);
         let import_id = parsed.expect("a parsed import")["result"]["import_id"].clone();
-        let payload = json!({ "import_id": import_id, "on_conflict": "keep_both" });
-        self.send("import.apply", payload).expect("an import");
+        let payload = json!({ "import_id": import_id, "on_conflict": on_conflict });
+        let applied = self.send("import.apply", payload).expect("an import");
+        serde_json::from_value(applied["created_ids"].clone()).expect("ids")
     }
 
     pub(super) fn event(&self, name: &str) -> Option<&Value> {

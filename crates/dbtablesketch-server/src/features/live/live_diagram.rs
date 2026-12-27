@@ -25,7 +25,8 @@ use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramRepository;
-use crate::features::diagrams::service::diagram_not_found;
+use crate::features::diagrams::service::{SavedDiagram, diagram_not_found};
+use crate::features::sharing::repository::DiagramAccess;
 
 /// How often a batch runs when batches of another server come before it each time.
 pub const APPEND_TRIES: usize = 5;
@@ -91,6 +92,22 @@ pub struct LiveSeat {
     pub missing_batches: Vec<Arc<StoredBatch>>,
     /// What happens after them, in order.
     pub events: UnboundedReceiver<LiveEvent>,
+}
+
+/// What running a batch behind the newest one and storing it came to.
+enum StoreAnswer {
+    /// It is stored, and everybody was told.
+    Stored {
+        batch: Arc<StoredBatch>,
+        access: DiagramAccess,
+        stored_at: OffsetDateTime,
+    },
+    /// It was stored before, as this one.
+    AlreadyStored(Box<StoredBatch>),
+    /// It cannot run.
+    Refused(RefusedBatch),
+    /// Another server stored a change first.
+    RevisionConflict,
 }
 
 /// The document while it is in memory.
@@ -237,8 +254,8 @@ impl LiveDiagram {
         Ok(BatchAnswer::Refused(refused))
     }
 
-    /// Runs the batch behind the newest one and stores it; `None` when another server stored one
-    /// first.
+    /// Runs the batch behind the newest one, compared with those after its base revision, and stores
+    /// it; `None` when another server stored one first.
     async fn try_batch(
         &self,
         state: &mut DiagramState,
@@ -252,6 +269,37 @@ impl LiveDiagram {
         let Some(earlier) = earlier else {
             return Ok(Some(BatchAnswer::ReloadNeeded));
         };
+        match self
+            .store_batch(state, storage, user_id, sent, earlier)
+            .await
+        {
+            Ok(StoreAnswer::Stored { batch, .. }) => Ok(Some(BatchAnswer::Confirmed(batch))),
+            Ok(StoreAnswer::AlreadyStored(known_batch)) => {
+                self.tell_up_to(state, storage, known_batch.revision)
+                    .await?;
+                Ok(Some(BatchAnswer::AlreadyConfirmed(Arc::new(*known_batch))))
+            }
+            Ok(StoreAnswer::Refused(refused)) => Ok(Some(BatchAnswer::Refused(refused))),
+            Ok(StoreAnswer::RevisionConflict) => Ok(None),
+            // The level ended after the service asked for it.
+            Err(AppError::Forbidden { .. }) => {
+                let refused = RefusedBatch::level_too_low(&sent.batch_id);
+                Ok(Some(BatchAnswer::Refused(refused)))
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Runs the batch on the open document, stores it and tells everybody. `earlier` are the batches
+    /// after its base revision.
+    async fn store_batch(
+        &self,
+        state: &mut DiagramState,
+        storage: &LiveStorage,
+        user_id: &str,
+        sent: &Arc<SentBatch>,
+        earlier: Vec<Arc<StoredBatch>>,
+    ) -> Result<StoreAnswer, AppError> {
         let now = storage.clock.now();
         // From here until the batch is stored nobody knows what the database has.
         let looked_at = state.looked_at.take();
@@ -280,33 +328,106 @@ impl LiveDiagram {
             Err(refused) => {
                 state.open = Some(open);
                 state.looked_at = looked_at;
-                return Ok(Some(BatchAnswer::Refused(refused)));
+                return Ok(StoreAnswer::Refused(refused));
             }
         };
         let batch = Arc::new(as_stored(&new_batch, user_id));
         let level_check = LevelCheck::new(user_id, AccessLevel::Edit);
-        let appended = storage.batches.append_batch(level_check, new_batch).await;
-        match appended {
-            Ok(AppendOutcome::Stored) => {
+        let appended = storage.batches.append_batch(level_check, new_batch).await?;
+        Ok(match appended {
+            AppendOutcome::Stored { access } => {
                 open.unwritten_since.get_or_insert(now);
                 state.open = Some(open);
                 state.looked_at = Some(now);
                 state.tell_batch(&batch);
-                Ok(Some(BatchAnswer::Confirmed(batch)))
+                StoreAnswer::Stored {
+                    batch,
+                    access,
+                    stored_at: now,
+                }
             }
-            Ok(AppendOutcome::RevisionConflict { .. }) => Ok(None),
-            Ok(AppendOutcome::AlreadyStored(known_batch)) => {
-                self.tell_up_to(state, storage, known_batch.revision)
-                    .await?;
-                Ok(Some(BatchAnswer::AlreadyConfirmed(Arc::new(*known_batch))))
-            }
-            // The level ended after the service asked for it.
-            Err(AppError::Forbidden { .. }) => {
-                let refused = RefusedBatch::level_too_low(&sent.batch_id);
-                Ok(Some(BatchAnswer::Refused(refused)))
-            }
-            Err(error) => Err(error),
+            AppendOutcome::RevisionConflict { .. } => StoreAnswer::RevisionConflict,
+            AppendOutcome::AlreadyStored(known_batch) => StoreAnswer::AlreadyStored(known_batch),
+        })
+    }
+
+    /// Whether somebody on this server receives the diagram's batches.
+    pub(super) async fn has_receivers(&self) -> bool {
+        self.state.lock().await.has_receivers()
+    }
+
+    /// Puts a document that was saved as a whole in the place of the diagram's, as one batch that
+    /// everybody is told, when the diagram is still at `base_revision` (RT-07.4). Else it changes
+    /// nothing and answers with the stored revision. Must run to its end, as
+    /// [`LiveDiagram::accept`].
+    pub(super) async fn save_document(
+        &self,
+        storage: &LiveStorage,
+        user_id: &str,
+        base_revision: i64,
+        document: String,
+    ) -> Result<SavedDiagram, AppError> {
+        let mut state = self.state.lock().await;
+        self.open(&mut state, storage).await?;
+        if state.told_revision != Some(base_revision) {
+            // Another server may have taken the changes that the sender has.
+            self.look_for_changes(&mut state, storage).await?;
         }
+        if state.told_revision != Some(base_revision) {
+            return Err(revision_conflict(&state));
+        }
+        let now = storage.clock.now();
+        let sent = run_blocking(move || {
+            SentBatch::of_saved_document(base_revision, &document, now).map(Arc::new)
+        })
+        .await?;
+        // The route has limited the document. As a batch it can be a little longer, and must not be
+        // refused for that.
+        let storage = &LiveStorage {
+            max_diagram_bytes: usize::MAX,
+            ..storage.clone()
+        };
+        let answer = self
+            .store_batch(&mut state, storage, user_id, &sent, Vec::new())
+            .await?;
+        match answer {
+            StoreAnswer::Stored {
+                batch,
+                access,
+                stored_at,
+            } => Ok(SavedDiagram {
+                revision: batch.revision,
+                updated_at: stored_at,
+                access,
+            }),
+            StoreAnswer::RevisionConflict => {
+                self.look_for_changes(&mut state, storage).await?;
+                Err(revision_conflict(&state))
+            }
+            StoreAnswer::Refused(_) => Err(AppError::InvalidDocument),
+            StoreAnswer::AlreadyStored(_) => {
+                Err(AppError::internal("a new batch has the id of another one"))
+            }
+        }
+    }
+
+    /// Takes in a document that was saved as `revision` beside the order, when nobody received. Who
+    /// joined in the meantime is told to load the diagram again.
+    pub(super) async fn take_in_saved(
+        &self,
+        storage: &LiveStorage,
+        revision: i64,
+    ) -> Result<(), AppError> {
+        let mut state = self.state.lock().await;
+        if state.told_revision.is_none_or(|told| told >= revision) {
+            return Ok(());
+        }
+        if state.has_receivers() {
+            return self.look_for_changes(&mut state, storage).await;
+        }
+        // Its document is older than the stored one, and nobody needs it.
+        *state = DiagramState::default();
+        Ok(())
     }
 
     /// Does what is due: looks for changes of other servers while somebody receives, and writes the
@@ -522,6 +643,14 @@ fn as_stored(new_batch: &NewBatch, user_id: &str) -> StoredBatch {
 
 fn revision_of(live_document: &LiveDocument) -> Result<i64, AppError> {
     i64::try_from(live_document.revision()).map_err(AppError::internal)
+}
+
+/// The refusal of a document that was not saved from the diagram's revision (SV-06.4).
+fn revision_conflict(state: &DiagramState) -> AppError {
+    match state.told_revision {
+        Some(stored_revision) => AppError::RevisionConflict { stored_revision },
+        None => document_not_open(),
+    }
 }
 
 fn document_not_open() -> AppError {

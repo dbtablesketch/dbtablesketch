@@ -17,8 +17,10 @@ pub struct TagVersionRequest {
     /// The version's note; left out or `null` when it has none.
     #[serde(default)]
     pub note: Option<String>,
-    /// The revision just saved, which the version is a copy of.
-    pub revision: i64,
+    /// The revision just saved, which the version is a copy of. Left out or `null` for the diagram as
+    /// it is now, while others change it (RT-07.5).
+    #[serde(default)]
+    pub revision: Option<i64>,
 }
 
 /// A version without its document: tagging's 201 answer (VH-01.3) and one entry of the list
