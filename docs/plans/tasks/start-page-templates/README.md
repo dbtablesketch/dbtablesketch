@@ -94,6 +94,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   Blog's SQL on a database (TP-01.5, part 2). `bun run check` and
   `bun scripts/acceptance.ts` pass. CI on part 1's commit is still open: part
   2 reads its check runs first.
+- Checked by the adviser on the criteria, the plan documents, the list, making a diagram from a template and the drawing of Blog were read; no fault found
 - Left: parts 2 to 4.
 - For part 2:
   - `~/prefetch/dbtablesketch/start-page-templates/` has the script the

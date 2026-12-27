@@ -15,6 +15,11 @@ All five templates are good examples of a schema, and tests keep them right.
 - The design preview's sample is also an online shop, with other content: `packages/core-protocol/fixtures/online-shop/` holds it for each dialect. It may be the start for the template, which is then a file of its own.
 - The exports' tests run SQL on databases in CI: `apps/web/src/lib/core/ts-core/export/` and `scripts/ci/` show how a new case joins.
 - Issues are read with the core's `validate`; `docs/plans/acceptance/03-import-export.md` (EX-12) lists the warnings.
+- Look at each template's drawing (`out/<name>.svg` as a picture) before the commit: no line through a table, groups apart, the main tables in the middle, about as wide as a screen rather than one long row.
+- Sample data belongs in Online shop at least; it has to fit its own keys and checks, since the SQL runs with it.
+- Every template's own object ids stay the same in each diagram made from it; only the diagram's id is new, as with a copied file.
+- No tests on the laptop, the SQL on a database included: CI runs both.
+- Begin with the check runs of the branch's newest commit (the handover after `8aeb000d`; its push cancels the run of the one before).
 
 ## Code
 
