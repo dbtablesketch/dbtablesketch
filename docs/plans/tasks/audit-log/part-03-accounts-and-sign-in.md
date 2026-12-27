@@ -18,6 +18,10 @@ A stolen or guessed account leaves a trace the admin can read.
 - `AccountService::change_password` stores the hash and ends the other sessions in two calls; `reset_password.rs` (the operator's command, run by `main.rs`) does the same. The reset by mail is one transaction, `PasswordResetRepository::use_reset`.
 - `update_profile` changes name and email; `delete_account` is `delete_account_with_teams` in both adapters.
 - The limiter of failed sign-ins refuses before the password is checked, so the number of events that can be made is bounded by it.
+- The answer to part 2's question: yes. A guest who deletes their account writes `diagram_guest_left` in the log of each team with a diagram they had a grant on, in the transaction of the deletion (D6 covers whoever came and went). Record it in Decisions.
+- No Rust test of this task has run to an end on SQLite yet. Let the run of part 2's commit finish its `rust` job before your first push, and fix what it finds first; write in the meantime.
+- `live-server` part 4 runs `cargo` in its own worktree at the same time: look with `pgrep -x cargo` first.
+- Begin with the check runs of `e6e17b23`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

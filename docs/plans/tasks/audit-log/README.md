@@ -96,6 +96,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: part 2. Every write of row A4 on a team's diagram, a guest who joins or leaves, and every changed setting write their event in their transaction. `INSTANCE_ROUTE_RULES` (`features/instance/route_rules.rs`) holds every route below `/instance`, `/instance/public` with the row `Anyone`.
 - Not run yet: every new test of this part (`audit_events_of_diagrams.rs`, `audit_events_of_settings.rs`, `audit_secrets.rs`, and the unit tests in `src/`). Locally `cargo fmt --check`, `clippy --all-targets` on the server crate, and Prettier and ESLint pass; `bun run typecheck` was not run, since the WebAssembly modules are not built here. CI on this part's commit is still open.
 - CI on part 1's commit (`dd988e08`), read just before the push that cancels the rest: nothing had failed, the server tests on PostgreSQL had passed, and the Rust jobs on Linux and Windows and the end-to-end jobs were still running. So part 1's tests on SQLite are first seen in this part's run.
+- Checked by the adviser on part 2's files and commit (2026-12-27); its tests, and part 1's on SQLite, have not run to an end anywhere yet. Its diff is being read while part 3 runs.
 - Left: parts 3 to 5. Part 3 first reads the check runs of the head commit and fixes what failed.
 - For part 3:
   - `user-management` and part 4 add their routes below `/instance` as lines of `INSTANCE_ROUTE_RULES`, through `InstanceRouter`; a route without a line stops the server.
