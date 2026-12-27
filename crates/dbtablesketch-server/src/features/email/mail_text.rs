@@ -21,6 +21,22 @@ pub trait MailKind: Send + Sync {
 
     /// What the mail says, from top to bottom.
     fn paragraphs(&self) -> Vec<Paragraph>;
+
+    /// The links that turn this kind off, for a kind its reader can turn off: they end the mail and
+    /// stand in its headers.
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        None
+    }
+}
+
+/// How the reader of a mail turns its kind off (AC-06.6).
+#[derive(Clone)]
+pub struct UnsubscribeLinks {
+    /// The page that asks first.
+    pub page_link: String,
+    /// The address a mail service sends its one-click request to, which has to be HTTPS (RFC 8058);
+    /// `None` on a server without it.
+    pub one_click_address: Option<String>,
 }
 
 /// A part of a mail's text.
@@ -39,7 +55,14 @@ pub enum Paragraph {
 impl Mail {
     /// The mail of this kind to one person.
     pub fn new(recipient_address: String, kind: &dyn MailKind) -> Self {
-        let paragraphs = kind.paragraphs();
+        let mut paragraphs = kind.paragraphs();
+        let unsubscribe_links = kind.unsubscribe_links();
+        if let Some(links) = unsubscribe_links {
+            paragraphs.push(Paragraph::Link {
+                introduction: "To stop getting emails like this one, open this link:".to_owned(),
+                address: links.page_link.clone(),
+            });
+        }
         let texts: Vec<_> = paragraphs.iter().map(Paragraph::to_text).collect();
         let htmls: Vec<_> = paragraphs.iter().map(Paragraph::to_html).collect();
         Self {
@@ -48,6 +71,9 @@ impl Mail {
             subject: one_line(&kind.subject()),
             text: texts.join("\n"),
             html: htmls.concat(),
+            one_click_unsubscribe_address: unsubscribe_links
+                .and_then(|links| links.one_click_address.clone())
+                .filter(|address| is_header_address(address)),
         }
     }
 }
@@ -76,6 +102,13 @@ impl Paragraph {
             }
         }
     }
+}
+
+/// Whether the address can stand between the angle brackets of a header as it is.
+fn is_header_address(address: &str) -> bool {
+    address
+        .bytes()
+        .all(|byte| byte.is_ascii_graphic() && !b"<>,".contains(&byte))
 }
 
 /// The text on one line: each run of white space and control characters becomes one space.
@@ -268,11 +301,7 @@ impl MailKind for TeamInvitationMail {
     }
 
     fn paragraphs(&self) -> Vec<Paragraph> {
-        let role = match self.role {
-            TeamRole::Member => "a member",
-            TeamRole::Admin => "an admin",
-            TeamRole::Owner => "an owner",
-        };
+        let role = readable_role(self.role);
         let invitation = format!(
             "{} invited you to the team {} on DBTableSketch, as {role}.",
             self.inviter_name, self.team_name
@@ -368,6 +397,153 @@ fn invitation_paragraphs(
     ]
 }
 
+/// A person got access to a diagram (AC-06.3). A guest can read it, so it does not name the diagram's
+/// team (TM-06.3).
+pub struct DiagramSharedMail {
+    /// The name of the person who gave it.
+    pub actor_name: String,
+    /// The diagram's name.
+    pub diagram_name: String,
+    /// The level the reader has.
+    pub level: AccessLevel,
+    /// Where the diagram opens.
+    pub diagram_link: String,
+    /// How the reader turns this kind off.
+    pub unsubscribe_links: UnsubscribeLinks,
+}
+
+impl MailKind for DiagramSharedMail {
+    fn name(&self) -> &'static str {
+        "diagram_shared"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} shared {} with you", self.actor_name, self.diagram_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        vec![
+            Paragraph::Text(format!(
+                "{} gave you access to the diagram {} on DBTableSketch. You can {}.",
+                self.actor_name,
+                self.diagram_name,
+                readable_level(self.level)
+            )),
+            Paragraph::Link {
+                introduction: "To open the diagram:".to_owned(),
+                address: self.diagram_link.clone(),
+            },
+        ]
+    }
+
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        Some(&self.unsubscribe_links)
+    }
+}
+
+/// What somebody joined with an invitation, and what they are there.
+pub enum JoinedPlace {
+    /// A team.
+    Team {
+        /// The team's name.
+        team_name: String,
+        /// Their role.
+        role: TeamRole,
+    },
+    /// A diagram.
+    Diagram {
+        /// The diagram's name.
+        diagram_name: String,
+        /// Their level.
+        level: AccessLevel,
+    },
+}
+
+/// Somebody accepted the reader's invitation (AC-06.3).
+pub struct InvitationAcceptedMail {
+    /// The name of the person who accepted.
+    pub actor_name: String,
+    /// What the invitation was to.
+    pub joined_place: JoinedPlace,
+    /// Where the team or the diagram opens.
+    pub place_link: String,
+    /// How the reader turns this kind off.
+    pub unsubscribe_links: UnsubscribeLinks,
+}
+
+impl MailKind for InvitationAcceptedMail {
+    fn name(&self) -> &'static str {
+        "invitation_accepted"
+    }
+
+    fn subject(&self) -> String {
+        let place_name = match &self.joined_place {
+            JoinedPlace::Team { team_name, .. } => team_name,
+            JoinedPlace::Diagram { diagram_name, .. } => diagram_name,
+        };
+        format!(
+            "{} accepted your invitation to {place_name}",
+            self.actor_name
+        )
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let (what_happened, introduction) = match &self.joined_place {
+            JoinedPlace::Team { team_name, role } => (
+                format!(
+                    "{} accepted your invitation to the team {team_name} on DBTableSketch and is \
+                     {} there now.",
+                    self.actor_name,
+                    readable_role(*role)
+                ),
+                "To open the team:",
+            ),
+            JoinedPlace::Diagram {
+                diagram_name,
+                level,
+            } => (
+                format!(
+                    "{} accepted your invitation to the diagram {diagram_name} on DBTableSketch \
+                     and can {} now.",
+                    self.actor_name,
+                    readable_level(*level)
+                ),
+                "To open the diagram:",
+            ),
+        };
+        vec![
+            Paragraph::Text(what_happened),
+            Paragraph::Link {
+                introduction: introduction.to_owned(),
+                address: self.place_link.clone(),
+            },
+        ]
+    }
+
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        Some(&self.unsubscribe_links)
+    }
+}
+
+/// A role in a team as a mail says it.
+fn readable_role(role: TeamRole) -> &'static str {
+    match role {
+        TeamRole::Member => "a member",
+        TeamRole::Admin => "an admin",
+        TeamRole::Owner => "an owner",
+    }
+}
+
+/// What somebody with this level can do with a diagram that was just named.
+fn readable_level(level: AccessLevel) -> &'static str {
+    match level {
+        AccessLevel::View => "view it",
+        AccessLevel::Comment => "view and comment on it",
+        AccessLevel::Edit => "edit it",
+        AccessLevel::Admin => "edit it and manage access to it",
+    }
+}
+
 /// A time as a mail says it, such as `20 December 2026, 09:30 UTC`: a mail does not know where its
 /// reader is.
 fn readable_time(time: OffsetDateTime) -> String {
@@ -385,6 +561,12 @@ fn readable_time(time: OffsetDateTime) -> String {
 /// One mail of every kind, for the tests: `chosen_text` stands wherever a person chose the text, and
 /// at the end of each address. A new kind gets its line here.
 pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
+    let unsubscribe_links = UnsubscribeLinks {
+        page_link: format!("https://diagrams.example.com/unsubscribe#{chosen_text}"),
+        one_click_address: Some(format!(
+            "https://diagrams.example.com/api/unsubscribe/{chosen_text}"
+        )),
+    };
     vec![
         Box::new(TestMail),
         Box::new(PasswordResetMail {
@@ -415,6 +597,22 @@ pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
             inviter_name: chosen_text.to_owned(),
             expires_at: OffsetDateTime::UNIX_EPOCH,
             link: format!("https://diagrams.example.com/invite#{chosen_text}"),
+        }),
+        Box::new(DiagramSharedMail {
+            actor_name: chosen_text.to_owned(),
+            diagram_name: chosen_text.to_owned(),
+            level: AccessLevel::Edit,
+            diagram_link: format!("https://diagrams.example.com/d/{chosen_text}"),
+            unsubscribe_links: unsubscribe_links.clone(),
+        }),
+        Box::new(InvitationAcceptedMail {
+            actor_name: chosen_text.to_owned(),
+            joined_place: JoinedPlace::Team {
+                team_name: chosen_text.to_owned(),
+                role: TeamRole::Member,
+            },
+            place_link: format!("https://diagrams.example.com/settings/teams/{chosen_text}"),
+            unsubscribe_links,
         }),
     ]
 }

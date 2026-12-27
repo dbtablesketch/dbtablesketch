@@ -12,8 +12,10 @@ pub mod embed_requests;
 pub mod fake_smtp_server;
 pub mod instance_requests;
 pub mod invitation_steps;
+pub mod keeping_sender;
 pub mod live_client;
 pub mod mailing_server;
+pub mod notification_steps;
 mod running_server;
 pub mod sharing_server;
 pub mod signed_in_routes;
@@ -81,11 +83,14 @@ use dbtablesketch_server::features::instance::repository::{
 use dbtablesketch_server::features::invitations::invitation::{Invitation, InvitationEmailStatus};
 use dbtablesketch_server::features::invitations::mail_limits::InvitationMailLimits;
 use dbtablesketch_server::features::invitations::repository::{
-    AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
+    InvitationRepository, NewInvitation, NewInvitationLink, UsedInvitation,
 };
 use dbtablesketch_server::features::live::open_diagrams::OpenDiagrams;
 use dbtablesketch_server::features::live::repository::{
     AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch,
+};
+use dbtablesketch_server::features::notifications::repository::{
+    NotificationRecipient, NotificationRepository,
 };
 use dbtablesketch_server::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
@@ -745,7 +750,7 @@ impl GrantRepository for NoGrantRepository {
         _grantee: Grantee<'_>,
         _level: AccessLevel,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Option<AccessLevel>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1010,7 +1015,7 @@ impl InvitationRepository for NoInvitationRepository {
         _token_hash: &str,
         _user_id: &str,
         _now: OffsetDateTime,
-    ) -> Result<AcceptedInvitation, AppError> {
+    ) -> Result<UsedInvitation, AppError> {
         Err(AppError::InvitationNotFound)
     }
 }
@@ -1075,6 +1080,41 @@ impl EmailConfirmationRepository for NoEmailConfirmationRepository {
         _now: OffsetDateTime,
     ) -> Result<bool, AppError> {
         Ok(false)
+    }
+}
+
+/// A store of choices about notifications that keeps nothing, for the router tests over fakes: nobody
+/// can be told anything.
+pub struct NoNotificationRepository;
+
+#[async_trait]
+impl NotificationRepository for NoNotificationRepository {
+    async fn read_choices(&self, _user_id: &str) -> Result<Vec<(String, bool)>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn store_choices(
+        &self,
+        _user_id: &str,
+        _choices: &[(&'static str, bool)],
+    ) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn find_recipient(
+        &self,
+        _user_id: &str,
+        _kind_name: &str,
+    ) -> Result<Option<NotificationRecipient>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_user_name(&self, _user_id: &str) -> Result<Option<String>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_diagram_name(&self, _diagram_id: &str) -> Result<Option<String>, AppError> {
+        Ok(None)
     }
 }
 
@@ -1428,6 +1468,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_reset_requests: Arc::new(PasswordResetRequests::default()),
         email_confirmations: Arc::new(NoEmailConfirmationRepository),
         confirmation_mail_limit: Arc::new(ConfirmationMailLimit::default()),
+        notifications: Arc::new(NoNotificationRepository),
         diagrams: Arc::new(NoDiagramRepository),
         folders: Arc::new(NoFolderRepository),
         batches: Arc::new(NoBatchRepository),

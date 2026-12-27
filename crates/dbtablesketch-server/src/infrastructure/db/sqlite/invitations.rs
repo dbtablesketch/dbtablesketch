@@ -18,6 +18,7 @@ use crate::features::invitations::invitation::{
 };
 use crate::features::invitations::repository::{
     AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
+    UsedInvitation,
 };
 use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::features::users::admin_count::judge_asking_admin;
@@ -457,7 +458,7 @@ impl InvitationRepository for SqliteDatabase {
         token_hash: &str,
         user_id: &str,
         now: OffsetDateTime,
-    ) -> Result<AcceptedInvitation, AppError> {
+    ) -> Result<UsedInvitation, AppError> {
         let mut transaction = self.begin_team_write().await?;
         let invitation = find_by_token_hash(&mut transaction, token_hash)
             .await?
@@ -549,6 +550,9 @@ impl InvitationRepository for SqliteDatabase {
             InvitationTarget::Instance { .. } => return Err(AppError::InvitationNotFound),
         };
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(accepted)
+        Ok(UsedInvitation {
+            accepted,
+            inviter_user_id: invitation.inviter_user_id,
+        })
     }
 }

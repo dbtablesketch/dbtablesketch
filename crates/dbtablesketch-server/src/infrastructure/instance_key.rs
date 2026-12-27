@@ -1,6 +1,7 @@
 //! The instance key (D25): the 32 bytes that encrypt the secrets an admin enters on a page, so a
-//! copy of the database alone gives none away. It comes from `DBTABLESKETCH_SECRET_KEY`, else from
-//! the file `secret.key` in the data folder, which the first start makes. No message holds the key.
+//! copy of the database alone gives none away, and that sign the links to turn mails off. It comes from
+//! `DBTABLESKETCH_SECRET_KEY`, else from the file `secret.key` in the data folder, which the first
+//! start makes. No message holds the key.
 
 use std::fmt;
 use std::fs::{File, OpenOptions};
@@ -10,6 +11,7 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use ring::aead::{Aad, CHACHA20_POLY1305, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
+use ring::hmac;
 
 /// The key's file in the data folder.
 pub const INSTANCE_KEY_FILE: &str = "secret.key";
@@ -183,6 +185,28 @@ impl InstanceKey {
             .open_in_place(nonce, Aad::from(purpose.as_bytes()), ciphertext)
             .ok()?;
         String::from_utf8(text.to_vec()).ok()
+    }
+
+    /// The signature of the text as hexadecimal, HMAC-SHA256 with a key made from the instance key for
+    /// this `purpose` alone.
+    pub fn sign(&self, text: &str, purpose: &str) -> String {
+        hex_from_bytes(hmac::sign(&self.signing_key(purpose), text.as_bytes()).as_ref())
+    }
+
+    /// Whether [`Self::sign`] answers exactly this signature for the text and the purpose.
+    pub fn has_signed(&self, text: &str, signature: &str, purpose: &str) -> bool {
+        // Hexadecimal in capitals is the same bytes and still another text.
+        bytes_from_hex(signature)
+            .filter(|bytes| hex_from_bytes(bytes) == signature)
+            .is_some_and(|bytes| {
+                hmac::verify(&self.signing_key(purpose), text.as_bytes(), &bytes).is_ok()
+            })
+    }
+
+    fn signing_key(&self, purpose: &str) -> hmac::Key {
+        let instance_key = hmac::Key::new(hmac::HMAC_SHA256, &self.0);
+        let purpose_key = hmac::sign(&instance_key, purpose.as_bytes());
+        hmac::Key::new(hmac::HMAC_SHA256, purpose_key.as_ref())
     }
 
     fn cipher(&self) -> Result<LessSafeKey, ring::error::Unspecified> {

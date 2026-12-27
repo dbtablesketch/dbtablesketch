@@ -6,7 +6,10 @@ use async_trait::async_trait;
 
 use super::invitation::{Invitation, InvitationEmailStatus, InvitationTarget};
 use super::repository::InvitationRepository;
-use crate::features::email::mail_queue::{MailOutcome, MailOutcomeReceiver};
+use super::token::InvitationToken;
+use crate::error::AppError;
+use crate::features::auth::clock::Clock;
+use crate::features::email::mail_queue::{MailMaker, MailOutcome, MailOutcomeReceiver};
 use crate::features::email::mail_sender::Mail;
 use crate::features::email::mail_text::{
     DiagramInvitationMail, InstanceInvitationMail, TeamInvitationMail,
@@ -14,7 +17,7 @@ use crate::features::email::mail_text::{
 
 /// The mail to the invited address with this link. A diagram's does not name the diagram's team
 /// (TM-06.3).
-pub(super) fn invitation_mail(invitation: &Invitation, link: String) -> Mail {
+fn invitation_mail(invitation: &Invitation, link: String) -> Mail {
     let address = invitation.email.clone();
     let inviter_name = invitation.inviter_name.clone();
     let expires_at = invitation.expires_at;
@@ -53,6 +56,51 @@ pub(super) fn invitation_mail(invitation: &Invitation, link: String) -> Mail {
                 link,
             },
         ),
+    }
+}
+
+/// An invitation's mail in the queue. It is made at its turn, and before each later try, so that a link
+/// that works no more is not sent: the invitation was sent again, used or revoked meanwhile, or its
+/// maker may not invite any more.
+pub(super) struct InvitationMail {
+    kind_name: &'static str,
+    link: String,
+    token_hash: String,
+    invitations: Arc<dyn InvitationRepository>,
+    clock: Arc<dyn Clock>,
+}
+
+impl InvitationMail {
+    /// The mail with the link of this token below the server's public URL.
+    pub(super) fn new(
+        invitation: &Invitation,
+        token: &InvitationToken,
+        public_url: &str,
+        invitations: Arc<dyn InvitationRepository>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        let link = token.link(public_url);
+        Self {
+            kind_name: invitation_mail(invitation, link.clone()).kind_name,
+            link,
+            token_hash: token.hash(),
+            invitations,
+            clock,
+        }
+    }
+}
+
+#[async_trait]
+impl MailMaker for InvitationMail {
+    fn kind_name(&self) -> &'static str {
+        self.kind_name
+    }
+
+    async fn make(&self) -> Result<Option<Mail>, AppError> {
+        let invitation = self.invitations.find_invitation(&self.token_hash).await?;
+        Ok(invitation
+            .filter(|invitation| invitation.is_open(self.clock.now()))
+            .map(|invitation| invitation_mail(&invitation, self.link.clone())))
     }
 }
 

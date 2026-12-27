@@ -4,23 +4,18 @@
 
 mod common;
 
-use std::collections::VecDeque;
 use std::io::{self, Write};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration as StdDuration, Instant};
 
-use async_trait::async_trait;
 use axum::extract::FromRef;
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::{LogFormat, LogLevel};
 use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::email::mail_queue::{MAIL_QUEUE_CAPACITY, MailQueue};
-use dbtablesketch_server::features::email::mail_sender::{
-    Mail, MailSender, SendFailure, SendProblem, SendStep,
-};
+use dbtablesketch_server::features::email::mail_sender::Mail;
 use dbtablesketch_server::features::email::mail_text::TestMail;
-use dbtablesketch_server::features::email::settings::EmailSettings;
 use dbtablesketch_server::features::invitations::mail_limits::{
     ADDRESS_LIMIT_WINDOW, INVITER_LIMIT_WINDOW, MAILS_PER_INVITED_ADDRESS, MAILS_PER_INVITER,
 };
@@ -31,7 +26,10 @@ use time::Duration;
 use tokio::sync::Semaphore;
 
 use common::email_server::{EmailServer, working_email_settings};
-use common::invitation_steps::{NEW_EMAIL, READ_PATH, assert_error, field_names, token_body};
+use common::invitation_steps::{
+    ACCEPT_PATH, NEW_EMAIL, READ_PATH, assert_error, field_names, token_body,
+};
+use common::keeping_sender::{HeldTimer, KeepingSender, refused_for_good, refused_for_now, settle};
 use common::sharing_server::{Answer, LIBRARY_ID, MEMBER_EMAIL, OWNER_NAME, diagram_path};
 
 /// How long a test waits for the background before it fails.
@@ -49,93 +47,6 @@ enum Place {
 }
 
 const PLACES: [Place; 3] = [Place::Team, Place::Diagram, Place::Instance];
-
-/// A mail as the sender got it.
-#[derive(Clone)]
-struct KeptMail {
-    recipient: String,
-    subject: String,
-    text: String,
-}
-
-impl KeptMail {
-    fn link(&self) -> &str {
-        self.text
-            .lines()
-            .find(|line| line.contains("://"))
-            .expect("the mail has a link")
-    }
-}
-
-/// A sender that keeps every mail, after the failures it is told.
-struct KeepingSender {
-    failures: Mutex<VecDeque<SendFailure>>,
-    mails: Mutex<Vec<KeptMail>>,
-    /// How many mails came to the gate.
-    arrived_count: AtomicUsize,
-    /// A mail waits here first, in the order they come.
-    gate: Semaphore,
-}
-
-impl KeepingSender {
-    fn new(failures: Vec<SendFailure>, open_places: usize) -> Arc<Self> {
-        Arc::new(Self {
-            failures: Mutex::new(failures.into()),
-            mails: Mutex::default(),
-            arrived_count: AtomicUsize::new(0),
-            gate: Semaphore::new(open_places),
-        })
-    }
-
-    fn open() -> Arc<Self> {
-        Self::new(Vec::new(), Semaphore::MAX_PERMITS)
-    }
-
-    /// Lets no mail through before the test adds places to its gate.
-    fn closed() -> Arc<Self> {
-        Self::new(Vec::new(), 0)
-    }
-
-    fn mails(&self) -> Vec<KeptMail> {
-        self.mails
-            .lock()
-            .expect("the mails are not poisoned")
-            .clone()
-    }
-}
-
-#[async_trait]
-impl MailSender for KeepingSender {
-    async fn send(&self, _settings: &EmailSettings, mail: &Mail) -> Result<(), SendFailure> {
-        self.arrived_count.fetch_add(1, Ordering::SeqCst);
-        self.gate
-            .acquire()
-            .await
-            .expect("the gate is never closed")
-            .forget();
-        let failure = self
-            .failures
-            .lock()
-            .expect("the failures are not poisoned")
-            .pop_front();
-        if let Some(failure) = failure {
-            return Err(failure);
-        }
-        self.mails
-            .lock()
-            .expect("the mails are not poisoned")
-            .push(KeptMail {
-                recipient: mail.recipient_address.clone(),
-                subject: mail.subject.clone(),
-                text: mail.text.clone(),
-            });
-        Ok(())
-    }
-}
-
-fn refused_for_good() -> SendFailure {
-    SendFailure::new(SendStep::Send, SendProblem::RefusedForGood)
-}
 
 /// Every log line of the test's own thread, which also runs its tasks.
 #[derive(Clone, Default)]
@@ -270,11 +181,7 @@ impl InvitingServer {
 
     /// Waits until every mail is sent or dropped, and that is stored.
     async fn settle(&self) {
-        let started_at = Instant::now();
-        while self.server.mail_queue.mail_count() > 0 {
-            assert!(started_at.elapsed() < PATIENCE, "a mail still waits");
-            tokio::time::sleep(StdDuration::from_millis(5)).await;
-        }
+        settle(&self.server.mail_queue).await;
     }
 
     /// What the link's page answers to somebody signed out.
@@ -549,6 +456,68 @@ async fn tm_09_4_the_mail_of_an_older_link_says_nothing_about_a_newer_one() {
 
 // AC: TM-09.4
 #[tokio::test]
+async fn tm_09_4_a_waiting_mail_whose_link_works_no_more_is_dropped() {
+    for place in PLACES {
+        for ending in ["sent again", "revoked", "accepted", "without rights"] {
+            if place == Place::Instance && ending != "revoked" && ending != "sent again" {
+                continue;
+            }
+            let case = format!("{place:?}, {ending}");
+            let sender = KeepingSender::new(vec![refused_for_now()], Semaphore::MAX_PERMITS);
+            let mut inviting = InvitingServer::start("ended", sender.clone()).await;
+            let timer = HeldTimer::new();
+            inviting.server.mail_queue = Arc::new(MailQueue::with_timer(timer.clone()));
+            let made = inviting.invite(place, MEMBER_EMAIL).await;
+            timer.until_waits(1).await;
+
+            let path = format!(
+                "{}/{}",
+                inviting.invitations_path(place),
+                text_of(&made, "id")
+            );
+            let (_, token) = text_of(&made, "link")
+                .split_once('#')
+                .expect("the token is after the #");
+            let ended_status = match ending {
+                "sent again" => {
+                    let again = inviting.send_again(place, text_of(&made, "id")).await;
+                    again.status
+                }
+                "revoked" => {
+                    let revoked = inviting.owner_sends(Method::DELETE, &path, None).await;
+                    revoked.status
+                }
+                "accepted" => {
+                    let member_token = Some(inviting.server.people.member_token.as_str());
+                    let body = token_body(token);
+                    let accepted = inviting
+                        .server
+                        .send(Method::POST, ACCEPT_PATH, Some(&body), member_token)
+                        .await;
+                    accepted.status
+                }
+                _ => {
+                    let database = &inviting.server.people.database;
+                    let sql = "UPDATE team_members SET role = 'member'";
+                    database.execute(sql, &[]).await;
+                    StatusCode::OK
+                }
+            };
+            assert!(ended_status.is_success(), "{case}");
+            timer.end_wait();
+            inviting.settle().await;
+            let mails = sender.mails();
+            assert_eq!(mails.len(), usize::from(ending == "sent again"), "{case}");
+            assert!(
+                mails.iter().all(|mail| !mail.text.contains(token)),
+                "{case}: the old link was sent"
+            );
+        }
+    }
+}
+
+// AC: TM-09.4
+#[tokio::test]
 async fn tm_09_4_a_mail_that_waited_when_the_server_stopped_was_not_sent() {
     let sender = KeepingSender::closed();
     let mut inviting = InvitingServer::start("restart", sender.clone()).await;
@@ -636,10 +605,13 @@ async fn tm_09_5_one_person_sends_3_mails_a_day_to_one_address() {
     let sender = KeepingSender::open();
     let inviting = InvitingServer::start("day", sender.clone()).await;
     let first = inviting.invite(Place::Team, NEW_EMAIL).await;
+    // Each mail goes out before its link is replaced, which would drop it.
+    inviting.settle().await;
     let invitation_id = text_of(&first, "id");
     // Sending again counts too, and so does the address in other letters.
     let second = inviting.send_again(Place::Team, invitation_id).await;
     assert_eq!(second.json()["email_status"], "queued");
+    inviting.settle().await;
     let third = inviting.invite(Place::Diagram, "NEW@Example.com").await;
     assert_eq!(third["email_status"], "queued");
 

@@ -411,6 +411,10 @@ pub enum AppError {
     /// `confirmation_not_found`, the same whatever became of it and whoever it is for (AC-06.1).
     #[error("confirmation not found")]
     ConfirmationNotFound,
+    /// The token of a link to turn a kind of notification off that this server did not sign, or whose
+    /// account is gone: 404, code `unsubscribe_link_not_found` (AC-06.6).
+    #[error("unsubscribe link not found")]
+    UnsubscribeLinkNotFound,
     /// A test mail while email is turned off: 409, code `email_off` (SV-11.4).
     #[error("email off")]
     EmailOff,
@@ -496,6 +500,7 @@ impl AppError {
             Self::EmailAlreadyConfirmed => "email_already_confirmed",
             Self::TooManyEmailConfirmations { .. } => "too_many_email_confirmations",
             Self::ConfirmationNotFound => "confirmation_not_found",
+            Self::UnsubscribeLinkNotFound => "unsubscribe_link_not_found",
             Self::EmailOff => "email_off",
             Self::EmailFailed { .. } => "email_failed",
             Self::Internal(_) => "internal",
@@ -508,7 +513,8 @@ impl AppError {
             Self::NotFound { .. }
             | Self::InvitationNotFound
             | Self::ResetLinkNotFound
-            | Self::ConfirmationNotFound => StatusCode::NOT_FOUND,
+            | Self::ConfirmationNotFound
+            | Self::UnsubscribeLinkNotFound => StatusCode::NOT_FOUND,
             Self::InvalidJson => StatusCode::BAD_REQUEST,
             Self::InvalidFields(_)
             | Self::WrongPassword
@@ -676,6 +682,9 @@ impl AppError {
             Self::TooManyPasswordResets { .. } => "Too many password resets. Try again later.",
             Self::ResetLinkNotFound | Self::ConfirmationNotFound => {
                 "This link does not work any more. Ask for a new one."
+            }
+            Self::UnsubscribeLinkNotFound => {
+                "This link does not work. Sign in and choose your emails in the settings."
             }
             Self::EmailAlreadyConfirmed => "This email address is confirmed already.",
             Self::TooManyEmailConfirmations { .. } => {

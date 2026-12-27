@@ -16,6 +16,7 @@ use tokio::task::JoinSet;
 
 use super::mail_sender::{Mail, MailSender};
 use super::service::EmailSettingsService;
+use crate::error::AppError;
 use crate::features::auth::clock::Timer;
 use crate::infrastructure::system_clock::TokioTimer;
 use crate::state::AppState;
@@ -39,7 +40,8 @@ const SENDING_AT_ONCE: usize = 4;
 pub enum MailOutcome {
     /// The mail server took it.
     Sent,
-    /// It was dropped: refused, after its last try, since the queue was full, or with email off.
+    /// It was dropped: refused, after its last try, since the queue was full, with email off, or since
+    /// it was not to be sent any more.
     NotSent,
 }
 
@@ -48,6 +50,35 @@ pub enum MailOutcome {
 pub trait MailOutcomeReceiver: Send + Sync {
     /// Takes the outcome. The mail keeps its place in the queue meanwhile.
     async fn receive(&self, outcome: MailOutcome);
+}
+
+/// Makes a mail when its turn to be sent comes, and again before each later try, so that it says what is
+/// true by then and one that is not to be sent any more is dropped. It holds no queue, which would keep
+/// itself alive.
+#[async_trait]
+pub trait MailMaker: Send + Sync {
+    /// The name of the mail's kind, the only thing of it that a log line may say.
+    fn kind_name(&self) -> &'static str;
+
+    /// The mail, `None` when it is not to be sent any more.
+    async fn make(&self) -> Result<Option<Mail>, AppError>;
+}
+
+/// A mail in the queue.
+enum WaitingMail {
+    /// One that is ready.
+    Made(Mail),
+    /// One that is made at its turn.
+    AtItsTurn(Box<dyn MailMaker>),
+}
+
+impl WaitingMail {
+    fn kind_name(&self) -> &'static str {
+        match self {
+            Self::Made(mail) => mail.kind_name,
+            Self::AtItsTurn(mail_maker) => mail_maker.kind_name(),
+        }
+    }
 }
 
 /// The waiting mails. Dropping it drops them.
@@ -118,27 +149,39 @@ impl MailQueueService {
     /// Takes the mail and returns at once; it is sent in the background. A full queue drops it with
     /// a warning. Call it inside the server's runtime.
     pub fn enqueue(&self, mail: Mail) {
-        self.take(mail, None);
+        self.take(WaitingMail::Made(mail), None);
+    }
+
+    /// The same for a mail that is made when its turn comes.
+    pub fn enqueue_at_its_turn(&self, mail_maker: Box<dyn MailMaker>) {
+        self.take(WaitingMail::AtItsTurn(mail_maker), None);
     }
 
     /// The same, and tells the receiver what became of the mail. False when the queue dropped it,
     /// which the receiver knows by then.
     pub async fn enqueue_and_tell(
         &self,
-        mail: Mail,
+        mail_maker: Box<dyn MailMaker>,
         outcome_receiver: Arc<dyn MailOutcomeReceiver>,
     ) -> bool {
-        let is_taken = self.take(mail, Some(Arc::clone(&outcome_receiver)));
+        let is_taken = self.take(
+            WaitingMail::AtItsTurn(mail_maker),
+            Some(Arc::clone(&outcome_receiver)),
+        );
         if !is_taken {
             outcome_receiver.receive(MailOutcome::NotSent).await;
         }
         is_taken
     }
 
-    fn take(&self, mail: Mail, outcome_receiver: Option<Arc<dyn MailOutcomeReceiver>>) -> bool {
+    fn take(
+        &self,
+        mail: WaitingMail,
+        outcome_receiver: Option<Arc<dyn MailOutcomeReceiver>>,
+    ) -> bool {
         let Ok(place) = Arc::clone(&self.mail_queue.free_places).try_acquire_owned() else {
             tracing::warn!(
-                kind = mail.kind_name,
+                kind = mail.kind_name(),
                 "too many mails are waiting, so a new one was dropped"
             );
             return false;
@@ -162,7 +205,7 @@ impl MailQueueService {
 
 /// One mail on its way. It does not hold the queue, so that dropping the queue ends it.
 struct Delivery {
-    mail: Mail,
+    mail: WaitingMail,
     outcome_receiver: Option<Arc<dyn MailOutcomeReceiver>>,
     email_settings: EmailSettingsService,
     mail_sender: Arc<dyn MailSender>,
@@ -191,20 +234,20 @@ impl Delivery {
             return outcome;
         }
         tracing::warn!(
-            kind = self.mail.kind_name,
+            kind = self.mail.kind_name(),
             "a mail was dropped after its last try"
         );
         MailOutcome::NotSent
     }
 
     /// Sends the mail with the settings of this moment. `None` when it needs another try: otherwise
-    /// it was sent, trying again does not help, or email is off by now.
+    /// it was sent, trying again does not help, it is not to be sent any more, or email is off by now.
     async fn try_to_send(&self) -> Option<MailOutcome> {
         // The slots are never closed; without one there is nothing to do either.
         let Ok(_slot) = self.sending_slots.acquire().await else {
             return Some(MailOutcome::NotSent);
         };
-        let kind = self.mail.kind_name;
+        let kind = self.mail.kind_name();
         let settings = match self.email_settings.working_settings().await {
             Ok(Some(settings)) => settings,
             Ok(None) => {
@@ -216,7 +259,28 @@ impl Delivery {
                 return None;
             }
         };
-        let Err(failure) = self.mail_sender.send(&settings, &self.mail).await else {
+        let mail_made_now;
+        let mail = match &self.mail {
+            WaitingMail::Made(mail) => mail,
+            WaitingMail::AtItsTurn(mail_maker) => match mail_maker.make().await {
+                Ok(Some(mail)) => {
+                    mail_made_now = mail;
+                    &mail_made_now
+                }
+                Ok(None) => {
+                    tracing::info!(
+                        kind,
+                        "a mail was dropped, since it is not to be sent any more"
+                    );
+                    return Some(MailOutcome::NotSent);
+                }
+                Err(error) => {
+                    tracing::warn!(kind, %error, "a mail was not sent: it could not be made");
+                    return None;
+                }
+            },
+        };
+        let Err(failure) = self.mail_sender.send(&settings, mail).await else {
             return Some(MailOutcome::Sent);
         };
         let is_permanent = failure.is_permanent();

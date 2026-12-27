@@ -75,9 +75,9 @@ pub trait GrantRepository: Send + Sync {
     /// Everything the list of who has access is made of; `None` for a diagram that does not exist.
     async fn read_access(&self, diagram_id: &str) -> Result<Option<StoredAccess>, AppError>;
 
-    /// Gives this level in place of the one the grantee had, refused as
-    /// [`GranteeStanding::check_level`] does. The team is locked before its members are
-    /// read, so somebody who is removed at the same moment keeps no grant (TM-01.7).
+    /// Gives this level in place of the one the grantee had, which it answers, `None` for a first
+    /// grant. Refused as [`GranteeStanding::check_level`] does. The team is locked before its members
+    /// are read, so somebody who is removed at the same moment keeps no grant (TM-01.7).
     async fn set_grant(
         &self,
         level_check: LevelCheck<'_>,
@@ -85,7 +85,7 @@ pub trait GrantRepository: Send + Sync {
         grantee: Grantee<'_>,
         level: AccessLevel,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError>;
+    ) -> Result<Option<AccessLevel>, AppError>;
 
     /// Takes the grant away; without one it changes nothing. With a guest's grant go the unused
     /// invitations to the diagram for their email, so a link they kept is no way back in. A member

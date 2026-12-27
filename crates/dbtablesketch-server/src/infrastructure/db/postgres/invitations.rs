@@ -19,6 +19,7 @@ use crate::features::invitations::invitation::{
 };
 use crate::features::invitations::repository::{
     AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
+    UsedInvitation,
 };
 use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::features::users::admin_count::judge_asking_admin;
@@ -467,7 +468,7 @@ impl InvitationRepository for PostgresDatabase {
         token_hash: &str,
         user_id: &str,
         now: OffsetDateTime,
-    ) -> Result<AcceptedInvitation, AppError> {
+    ) -> Result<UsedInvitation, AppError> {
         // The team or the diagram first, as every write that gives somebody something there, then the
         // invitation again: until then it could be used, revoked or lose its maker's rights.
         let found_invitation = self
@@ -571,6 +572,9 @@ impl InvitationRepository for PostgresDatabase {
             InvitationTarget::Instance { .. } => return Err(AppError::InvitationNotFound),
         };
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(accepted)
+        Ok(UsedInvitation {
+            accepted,
+            inviter_user_id: invitation.inviter_user_id,
+        })
     }
 }

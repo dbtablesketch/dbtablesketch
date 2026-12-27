@@ -30,6 +30,7 @@ use crate::features::invitations::mail_limits::InvitationMailLimits;
 use crate::features::invitations::repository::InvitationRepository;
 use crate::features::live::open_diagrams::OpenDiagrams;
 use crate::features::live::repository::BatchRepository;
+use crate::features::notifications::repository::NotificationRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::password_reset::requests::PasswordResetRequests;
 use crate::features::sharing::repository::SharingRepository;
@@ -89,6 +90,8 @@ pub struct AppState {
     pub email_confirmations: Arc<dyn EmailConfirmationRepository>,
     /// The confirmation mails of each account, shared by every request (AC-06.1).
     pub confirmation_mail_limit: Arc<ConfirmationMailLimit>,
+    /// Where people's choices about notifications are stored (AC-06.5).
+    pub notifications: Arc<dyn NotificationRepository>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where folders are stored (DM-02).
@@ -181,6 +184,7 @@ impl AppState {
             password_reset_requests: Arc::new(PasswordResetRequests::default()),
             email_confirmations: database.email_confirmations,
             confirmation_mail_limit: Arc::new(ConfirmationMailLimit::default()),
+            notifications: database.notifications,
             diagrams: database.diagrams,
             folders: database.folders,
             batches: database.batches,

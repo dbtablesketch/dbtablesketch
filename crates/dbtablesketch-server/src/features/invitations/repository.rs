@@ -41,6 +41,15 @@ pub enum AcceptedInvitation {
     Diagram(AcceptedDiagram),
 }
 
+/// An invitation that was just used up.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UsedInvitation {
+    /// Where the invited person is now.
+    pub accepted: AcceptedInvitation,
+    /// The person who made the invitation.
+    pub inviter_user_id: String,
+}
+
 /// The diagram an accepted invitation opens.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AcceptedDiagram {
@@ -185,5 +194,5 @@ pub trait InvitationRepository: Send + Sync {
         token_hash: &str,
         user_id: &str,
         now: OffsetDateTime,
-    ) -> Result<AcceptedInvitation, AppError>;
+    ) -> Result<UsedInvitation, AppError>;
 }

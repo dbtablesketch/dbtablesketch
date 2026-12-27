@@ -13,7 +13,7 @@ use super::invitation::{
     INVITATION_LIFETIME, INVITING_LEVEL, INVITING_ROLE, Invitation, InvitationEmailStatus,
     invited_level, invited_role, pending_invitations,
 };
-use super::invitation_mail::{InvitationMailOutcome, invitation_mail};
+use super::invitation_mail::{InvitationMail, InvitationMailOutcome};
 use super::mail_limits::InvitationMailLimits;
 use super::repository::{
     AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
@@ -29,6 +29,8 @@ use crate::features::auth::sign_up_service::{SignUpInput, SignUpService, SignUpW
 use crate::features::email::mail_queue::{MailOutcome, MailOutcomeReceiver, MailQueueService};
 use crate::features::email::service::EmailSettingsService;
 use crate::features::instance::service::{InstanceSettingsService, require_admin};
+use crate::features::notifications::invitation_accepted::InvitationAccepted;
+use crate::features::notifications::service::NotificationService;
 use crate::features::teams::repository::TeamRepository;
 use crate::features::teams::role::RoleCheck;
 use crate::state::AppState;
@@ -71,6 +73,7 @@ pub struct InvitationService {
     email_settings: EmailSettingsService,
     mail_queue: MailQueueService,
     mail_limits: Arc<InvitationMailLimits>,
+    notification_service: NotificationService,
     public_url: Option<String>,
 }
 
@@ -85,6 +88,7 @@ impl FromRef<AppState> for InvitationService {
             email_settings: EmailSettingsService::from_ref(state),
             mail_queue: MailQueueService::from_ref(state),
             mail_limits: state.invitation_mail_limits.clone(),
+            notification_service: NotificationService::from_ref(state),
             public_url: state.public_url.clone(),
         }
     }
@@ -365,9 +369,15 @@ impl InvitationService {
             mail_outcome.receive(MailOutcome::NotSent).await;
             return false;
         };
-        let mail = invitation_mail(invitation, token.link(public_url));
+        let mail = InvitationMail::new(
+            invitation,
+            token,
+            public_url,
+            self.invitations.clone(),
+            self.clock.clone(),
+        );
         self.mail_queue
-            .enqueue_and_tell(mail, Arc::new(mail_outcome))
+            .enqueue_and_tell(Box::new(mail), Arc::new(mail_outcome))
             .await
     }
 
@@ -382,15 +392,25 @@ impl InvitationService {
         })
     }
 
-    /// Lets the user into the invitation's team or onto its diagram, which uses the invitation up.
+    /// Lets the user into the invitation's team or onto its diagram, which uses the invitation up, and
+    /// tells whoever made it (AC-06.3).
     pub async fn accept(
         &self,
         user: &User,
         token: &InvitationToken,
     ) -> Result<AcceptedInvitation, AppError> {
-        self.invitations
+        let used = self
+            .invitations
             .accept(&token.hash(), &user.id, self.clock.now())
-            .await
+            .await?;
+        self.notification_service
+            .notify(InvitationAccepted {
+                inviter_user_id: used.inviter_user_id,
+                invited_user_id: user.id.clone(),
+                place: (&used.accepted).into(),
+            })
+            .await;
+        Ok(used.accepted)
     }
 
     /// Stores a new member with the invited email. An invitation to a team or a diagram stays, since

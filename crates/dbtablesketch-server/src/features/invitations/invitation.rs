@@ -67,6 +67,8 @@ pub struct Invitation {
     pub email: String,
     /// When it stops working.
     pub expires_at: OffsetDateTime,
+    /// The person who made it.
+    pub inviter_user_id: String,
     /// The name of the person who made it.
     pub inviter_name: String,
     /// Whether that person's account is suspended.
@@ -201,6 +203,7 @@ mod tests {
             id: "invitation".to_owned(),
             email: "new@example.com".to_owned(),
             expires_at: EXPIRES_AT,
+            inviter_user_id: "ada".to_owned(),
             inviter_name: "Ada Lovelace".to_owned(),
             is_inviter_suspended,
             email_status: None,

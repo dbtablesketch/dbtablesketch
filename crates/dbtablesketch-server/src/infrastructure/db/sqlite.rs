@@ -11,6 +11,7 @@ mod folders;
 mod grants;
 mod groups;
 mod invitations;
+mod notifications;
 mod password_resets;
 mod teams;
 mod users;

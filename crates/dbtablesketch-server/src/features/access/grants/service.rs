@@ -13,6 +13,8 @@ use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::service::diagram_not_found;
+use crate::features::notifications::diagram_shared::DiagramShared;
+use crate::features::notifications::service::NotificationService;
 use crate::state::AppState;
 
 /// Gives and takes grants for the signed-in user, with the ports it needs.
@@ -21,6 +23,7 @@ pub struct GrantService {
     grants: Arc<dyn GrantRepository>,
     access: AccessService,
     clock: Arc<dyn Clock>,
+    notification_service: NotificationService,
 }
 
 impl FromRef<AppState> for GrantService {
@@ -29,6 +32,7 @@ impl FromRef<AppState> for GrantService {
             grants: state.grants.clone(),
             access: AccessService::from_ref(state),
             clock: state.clock.clone(),
+            notification_service: NotificationService::from_ref(state),
         }
     }
 }
@@ -52,7 +56,8 @@ impl GrantService {
     }
 
     /// Gives a person or a group this level on the diagram, in place of the one they had. The
-    /// highest source decides, so a lower grant takes nothing away that another source gives.
+    /// highest source decides, so a lower grant takes nothing away that another source gives. A person
+    /// who had no grant of their own hears of it (AC-06.3); a changed level tells nobody.
     pub async fn set_grant(
         &self,
         user: &User,
@@ -61,7 +66,8 @@ impl GrantService {
         level: AccessLevel,
     ) -> Result<(), AppError> {
         let level_check = LevelCheck::new(&user.id, AccessLevel::Admin);
-        self.grants
+        let old_level = self
+            .grants
             .set_grant(
                 level_check,
                 diagram_id,
@@ -69,7 +75,17 @@ impl GrantService {
                 level,
                 self.audit_source(user),
             )
-            .await
+            .await?;
+        if let (Grantee::User(grantee_user_id), None) = (grantee, old_level) {
+            self.notification_service
+                .notify(DiagramShared {
+                    grantee_user_id: grantee_user_id.to_owned(),
+                    granter_user_id: user.id.clone(),
+                    diagram_id: diagram_id.to_owned(),
+                })
+                .await;
+        }
+        Ok(())
     }
 
     /// Takes a person's or a group's grant on the diagram away, also when there is none. A guest

@@ -211,6 +211,7 @@ impl InvitationRow {
             id: self.id,
             email: self.email,
             expires_at: read_time(&self.expires_at)?,
+            inviter_user_id: self.invited_by,
             inviter_name: self.inviter_name,
             is_inviter_suspended: self.inviter_suspended_at.is_some(),
             email_status,
