@@ -103,6 +103,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
   new tests in `last-diagram.test.ts` and `viewport-state.svelte.test.ts`, the
   changed ones in `diagram-list`, `app-shell` and `editor-design-preview`, and
   the SQL of Online shop again. `bun run check` passes.
+- Part 4 began with the check runs of `4c91ec9e`: `js` failed, since the check that
+  a stable build has none of the design preview looked for Online shop, which is a
+  template now. It looks for the list of samples and their comments instead
+  (`scripts/design-preview-flag.ts`, run on the four real builds).
 - CI: on `ccca4b6d` (the commit part 3 started from) nothing had failed when part 3 pushed (`js` and every `sql` job passed); still running: e2e (app 1/6) and server e2e. CI on part 3's
   commit is open: part 4 reads its check runs first.
 - Pictures of the page with and without saved diagrams, on a laptop and a
