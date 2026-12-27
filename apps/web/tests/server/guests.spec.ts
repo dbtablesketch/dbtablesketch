@@ -21,7 +21,7 @@ import {
 } from "../e2e/manage-access-people-pages";
 import { expectLevelBadge } from "../e2e/read-only-editor-pages";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
-import { admin, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
+import { admin, openSignUpThroughApi, placesKeeping, setUpThroughApi } from "./account-steps";
 import { cardOf, storeDiagram } from "./dashboard-pages";
 import { onlineShopId, onlineShopText, openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import { expect, test } from "./server-fixture";
@@ -101,6 +101,7 @@ test("TM-06.1 TM-06.2 TM-06.5 a person without an account is invited, opens the 
   await guestPage.goto(link);
   await expect(guestPage.getByRole("heading", { name: "Open Online shop" })).toBeVisible();
   await expect(guestPage).toHaveURL(`${server.origin}/invite`);
+  await expect.poll(() => placesKeeping(guestPage, tokenOf(link))).toEqual(["session storage"]);
   await expect(invitationDetail(guestPage, "Diagram")).toHaveText("Online shop");
   await expect(invitationDetail(guestPage, "Invited by")).toHaveText(admin.name);
   await expect(invitationDetail(guestPage, "Access")).toHaveText("Can comment");
@@ -116,6 +117,7 @@ test("TM-06.1 TM-06.2 TM-06.5 a person without an account is invited, opens the 
   await expect(guestPage).toHaveURL(`${server.origin}/d/${onlineShopId}`);
   await expect(guestPage.getByTestId("editor-title")).toHaveText("Online shop");
   await expectLevelBadge(guestPage, "Can comment");
+  expect(await placesKeeping(guestPage, tokenOf(link))).toEqual([]);
   expect(addresses).toContain(`${server.origin}/api/invitations/accept`);
   expect(addresses.filter((address) => address.includes(tokenOf(link)))).toEqual([]);
 
@@ -212,10 +214,18 @@ test("TM-06.5 a revoked invitation opens nothing, and a refused Revoke puts it b
   await expect(guestInvitation(page, cleo.email)).toBeVisible();
   await page.unroute(isInvitation);
 
+  // The link pasted into the address of the open page.
+  const guestPage = await openVisitorPage(browser, server.origin);
+  await guestPage.goto("/invite");
+  await expect(notWorking(guestPage)).toBeVisible();
+  await guestPage.goto(link);
+  await expect(guestPage.getByRole("heading", { name: "Open Online shop" })).toBeVisible();
+  await expect(guestPage).toHaveURL(`${server.origin}/invite`);
+  await expect.poll(() => placesKeeping(guestPage, tokenOf(link))).toEqual(["session storage"]);
+
   await revokeButton(page, cleo.email).click();
   await expect(guestInvitation(page, cleo.email)).toHaveCount(0);
   await expect(guestsHeading(page)).toBeFocused();
-  const guestPage = await openVisitorPage(browser, server.origin);
   await expect(async () => {
     await guestPage.goto("about:blank");
     await guestPage.goto(link);

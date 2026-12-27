@@ -8,6 +8,7 @@ import {
   admin,
   member,
   openSignUpThroughApi,
+  placesKeeping,
   setUpThroughApi,
   signedInUser,
   signInPage,
@@ -49,6 +50,8 @@ test("TM-01.3 TM-01.5 a signed-out person creates the invited account and joins,
   await page.goto(link);
   await expect(page.getByRole("heading", { name: `Join ${teamName}` })).toBeVisible();
   await expect(page).toHaveURL(`${server.origin}/invite`);
+  // The tab keeps it until it is used or declined; the address and its history entry do not.
+  await expect.poll(() => placesKeeping(page, token)).toEqual(["session storage"]);
   await expect(invitationDetail(page, "Team")).toHaveText(teamName);
   await expect(invitationDetail(page, "Invited by")).toHaveText(admin.name);
   await expect(invitationDetail(page, "Role")).toHaveText("Member");
@@ -72,7 +75,7 @@ test("TM-01.3 TM-01.5 a signed-out person creates the invited account and joins,
   await expect(page).toHaveURL(`${server.origin}/?team=${teamId}`);
   await expect(page.getByText(`You joined ${teamName}.`)).toBeVisible();
   expect(await teamEmails(request, teamId)).toEqual([admin.email, member.email]);
-  expect(await keptToken(page)).toBeNull();
+  expect(await placesKeeping(page, token)).toEqual([]);
   expect(addresses).toContain(`${server.origin}/api/invitations/accept`);
   expect(addresses.filter((address) => address.includes(token))).toEqual([]);
 });
@@ -174,7 +177,7 @@ test("TM-01.3 a link that opens nothing says so and is forgotten, and Not now fo
   server,
 }) => {
   await setUpThroughApi(request);
-  const { link } = await inviteThroughApi(request);
+  const { link, token } = await inviteThroughApi(request);
   const notWorking = page.getByText("This invitation does not work.");
 
   await page.goto("/invite");
@@ -188,9 +191,10 @@ test("TM-01.3 a link that opens nothing says so and is forgotten, and Not now fo
   await page.goto(link);
   await expect(page.getByRole("heading", { name: `Join ${teamName}` })).toBeVisible();
   await expect(page).toHaveURL(`${server.origin}/invite`);
+  await expect.poll(() => placesKeeping(page, token)).toEqual(["session storage"]);
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(page).toHaveURL(`${server.origin}/login`);
-  expect(await keptToken(page)).toBeNull();
+  expect(await placesKeeping(page, token)).toEqual([]);
 });
 
 test("TM-01.3 the page looks as in the design preview, and axe finds nothing on it", async ({

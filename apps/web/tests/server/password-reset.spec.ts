@@ -8,6 +8,7 @@ import {
   admin,
   member,
   openSignUpThroughApi,
+  placesKeeping,
   setUpThroughApi,
   signedInUser,
   signInPage,
@@ -68,20 +69,6 @@ function recordRequests(page: Page): string[] {
     addresses.push(request.url(), referer, origin);
   });
   return addresses;
-}
-
-/** Where the tab keeps the token, by name; the token itself is in no message. */
-function placesKeeping(page: Page, token: string): Promise<string[]> {
-  return page.evaluate((text) => {
-    const keptTexts = {
-      "local storage": JSON.stringify({ ...localStorage }),
-      "session storage": JSON.stringify({ ...sessionStorage }),
-      "the history entry": JSON.stringify(history.state),
-    };
-    return Object.entries(keptTexts)
-      .filter(([, keptText]) => keptText.includes(text))
-      .map(([place]) => place);
-  }, token);
 }
 
 const passwordField = (page: Page) => page.getByLabel("New password");

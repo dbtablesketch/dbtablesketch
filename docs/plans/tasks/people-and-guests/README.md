@@ -114,9 +114,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
   within its budgets.
 - Checked by the adviser on The adviser read part 7 in full (2026-12-27): the link shows once and only Done closes it, a refused invitation keeps what was typed, Leave shows only where a person is a guest, and a guest page names no team. One fault found that is older than this part, the history entry of /invite, see Handoff.
 - Left: part 8.
-- **CI is still open** on part 7's commit; part 8 reads its check runs first. On part 6's commit
-  (`58f92f8a`) every job had passed but `server e2e`, which was still running after 23 minutes (13 is
-  usual) when part 7's push cancelled it.
+- **CI is still open** on part 7's commit (`345aea9a`): `server e2e`, `rust`, `js`, `performance` and
+  PostgreSQL 15 were still running and the nine e2e shards had not started, so none of part 7's browser
+  tests has a result yet (an earlier note said that they had passed, which was wrong).
+- Part 8 so far: `develop` with `email-sending` is merged in, and `/invite` no longer keeps the token in
+  the history entry (`placesKeeping` in `tests/server/account-steps.ts` checks it for both kinds).
 - New tests in part 7, none of which has run yet: `tests/server/guests.spec.ts` (TM-06.1 to TM-06.5),
   `tests/e2e/manage-access-guests.spec.ts` with its steps in `manage-access-guests-pages.ts`, the two
   diagram states in `invitation-preview.spec.ts`, and unit tests in `access-client.test.ts`,
