@@ -9,6 +9,7 @@ pub(crate) mod entity_tag;
 pub mod health;
 pub mod instance;
 pub mod invitations;
+pub mod live;
 pub mod password_reset;
 pub mod playground;
 pub(crate) mod rate_limit;

@@ -72,9 +72,9 @@ pub enum NewShareIdOutcome {
 /// A public diagram as anyone with its share id reads it: nothing about its owner.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SharedDiagram {
-    /// 1 when created, one more at each save.
+    /// 1 when created, one more at each save and each confirmed batch.
     pub revision: i64,
-    /// The document as text, exactly as it was saved.
+    /// The document as text, exactly as it was saved, or with the batches after it in it.
     pub document: String,
     /// When the diagram was last saved.
     pub updated_at: OffsetDateTime,
@@ -158,7 +158,8 @@ pub trait SharingRepository: Send + Sync {
         new_share_id: &ShareId,
     ) -> Result<NewShareIdOutcome, AppError>;
 
-    /// The public diagram this share id opens now.
+    /// The public diagram this share id opens now, its document with every confirmed batch in it
+    /// (RT-07.3).
     async fn find_shared(&self, share_id: &ShareId) -> Result<Option<SharedDiagram>, AppError>;
 
     /// Stores the image as the share image of the public diagram at `revision` unless a

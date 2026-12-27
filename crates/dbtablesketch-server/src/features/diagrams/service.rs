@@ -9,7 +9,7 @@ use std::sync::Arc;
 use axum::body::Bytes;
 use axum::extract::FromRef;
 use dbtablesketch_core::file_format::read_document;
-use dbtablesketch_core::model::Dialect;
+use dbtablesketch_core::model::{Diagram, Dialect};
 use time::OffsetDateTime;
 
 use super::repository::{
@@ -325,17 +325,22 @@ pub(crate) fn read_diagram_document(document: &[u8]) -> Result<CheckedDocument, 
     let text = std::str::from_utf8(document).map_err(|_| AppError::InvalidDocument)?;
     let diagram = read.diagram;
     Ok(CheckedDocument {
-        id: diagram.id,
         text: text
             .strip_prefix(BYTE_ORDER_MARK)
             .unwrap_or(text)
             .to_owned(),
-        list_fields: DiagramListFields {
-            name: diagram.name,
-            description: diagram.description,
-            dialect: dialect_wire_name(diagram.dialect)?,
-            table_count: i64::try_from(diagram.schema.tables.len()).map_err(AppError::internal)?,
-        },
+        list_fields: list_fields_of(&diagram)?,
+        id: diagram.id,
+    })
+}
+
+/// The fields the list shows, read from the diagram.
+pub fn list_fields_of(diagram: &Diagram) -> Result<DiagramListFields, AppError> {
+    Ok(DiagramListFields {
+        name: diagram.name.clone(),
+        description: diagram.description.clone(),
+        dialect: dialect_wire_name(diagram.dialect)?,
+        table_count: i64::try_from(diagram.schema.tables.len()).map_err(AppError::internal)?,
     })
 }
 

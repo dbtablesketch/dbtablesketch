@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::document_lookup::ids_in_table;
@@ -17,7 +18,7 @@ const RECORDS: &str = "records";
 const CELL: &str = "cell";
 
 /// The cell of a table's sample data that a field is about.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct WrittenCell {
     /// The row's position.
     pub row: usize,
@@ -26,7 +27,7 @@ pub struct WrittenCell {
 }
 
 /// A field of an object that got another value.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct WrittenField {
     /// The object.
     pub id: Id,
@@ -34,9 +35,11 @@ pub struct WrittenField {
     /// settings.
     pub field: String,
     /// The cell, when the field is `cell`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cell: Option<WrittenCell>,
     /// Whether the core set it because of a change of something else, such as a check that names a
     /// renamed column. Nobody is told of these.
+    #[serde(default, skip_serializing_if = "is_false")]
     pub is_derived: bool,
 }
 
@@ -71,17 +74,23 @@ impl WrittenField {
     }
 }
 
-/// What a batch wrote.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// What a batch wrote. The server stores it with the batch: its JSON leaves out what is empty, and is
+/// read whether a later version added a field or took one away.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct WrittenFields {
     /// The fields that got another value, each once, but not those of objects that came.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<WrittenField>,
     /// The objects that came, with the parts of a table.
+    #[serde(skip_serializing_if = "HashSet::is_empty")]
     pub came: HashSet<Id>,
     /// The objects that went, with the parts of a table.
+    #[serde(skip_serializing_if = "HashSet::is_empty")]
     pub went: HashSet<Id>,
     /// Whether another document took the place of the whole one. Then the rest does not say what
     /// changed.
+    #[serde(skip_serializing_if = "is_false")]
     pub is_whole_document: bool,
 }
 
@@ -171,6 +180,11 @@ impl WrittenFields {
         let is_field_of = |field: &WrittenField| field.id == id && !field.is_layout();
         self.came.contains(id) || self.went.contains(id) || self.fields.iter().any(is_field_of)
     }
+}
+
+/// Whether a flag is off, which stored JSON leaves out.
+fn is_false(flag: &bool) -> bool {
+    !flag
 }
 
 /// Adds every text in the value, the ids that an operation names among them.

@@ -1,9 +1,14 @@
 //! What a batch wrote, whose value it took the place of and who is the reason of a refusal, for the
 //! rows of D26's table of conflicts.
 
+use std::collections::HashSet;
+
 use serde_json::{Value, json};
 
-use super::{EarlierBatch, LiveBatch, LiveDocument, WrittenFields, find_reason, find_replaced};
+use super::{
+    EarlierBatch, LiveBatch, LiveDocument, WrittenCell, WrittenField, WrittenFields, find_reason,
+    find_replaced,
+};
 use crate::editing::changes_tests::diagram;
 use crate::file_format::write_document;
 use crate::protocol::CoreFailure;
@@ -304,4 +309,53 @@ fn deleting_a_group_replaces_the_membership_somebody_gave_at_the_same_moment() {
     let deleted = json!([{ "op": "group.delete", "id": "texts", "members": "keep_members" }]);
     let replaced = json!([{ "user_id": "omar", "id": "posts", "field": "group_id" }]);
     assert_eq!(order.replaced_by("ana", 0, deleted), replaced);
+}
+
+#[test]
+fn written_fields_are_stored_as_json_that_a_later_version_may_add_to() {
+    let written = WrittenFields {
+        fields: vec![
+            WrittenField {
+                id: "users".to_string(),
+                field: "name".to_string(),
+                cell: None,
+                is_derived: true,
+            },
+            WrittenField {
+                id: "users".to_string(),
+                field: "cell".to_string(),
+                cell: Some(WrittenCell {
+                    row: 2,
+                    column_id: "users-id".to_string(),
+                }),
+                is_derived: false,
+            },
+        ],
+        came: HashSet::from(["posts".to_string()]),
+        went: HashSet::from(["notes".to_string()]),
+        is_whole_document: true,
+    };
+    let stored = json!(written);
+    assert_eq!(
+        stored,
+        json!({
+            "fields": [
+                { "id": "users", "field": "name", "is_derived": true },
+                { "id": "users", "field": "cell",
+                  "cell": { "row": 2, "column_id": "users-id" } },
+            ],
+            "came": ["posts"],
+            "went": ["notes"],
+            "is_whole_document": true,
+        })
+    );
+    let read: WrittenFields = serde_json::from_value(stored).expect("the fields are read");
+    assert_eq!(read, written);
+
+    assert_eq!(json!(WrittenFields::default()), json!({}));
+    let later = json!({ "moved": ["users"], "came": ["posts"],
+        "fields": [{ "id": "users", "field": "name", "reason": "a later field" }] });
+    let read: WrittenFields = serde_json::from_value(later).expect("the fields are read");
+    assert_eq!(read.fields.len(), 1);
+    assert!(read.came.contains("posts"));
 }

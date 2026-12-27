@@ -45,7 +45,9 @@ macro_rules! diagram_levels_sql {
 }
 
 mod account_deletion_sql;
+mod batch_sql;
 mod diagram_list_sql;
+mod document_sql;
 mod grant_sql;
 mod group_sql;
 mod invitation_sql;
@@ -79,6 +81,7 @@ use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
+use crate::features::live::repository::BatchRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::sharing::repository::{
     DiagramAccess, SharedVersion, SharedVersionListEntry, SharingRepository, Visibility,
@@ -116,6 +119,8 @@ pub struct AppDatabase {
     pub password_resets: Arc<dyn PasswordResetRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
+    /// Where the confirmed batches of live editing are stored.
+    pub batches: Arc<dyn BatchRepository>,
     /// Where tagged versions of the diagrams are stored.
     pub versions: Arc<dyn VersionRepository>,
     /// Where the diagrams' visibility and share ids are stored.
@@ -159,6 +164,7 @@ impl From<SqliteDatabase> for AppDatabase {
             invitations: ports.clone(),
             password_resets: ports.clone(),
             diagrams: ports.clone(),
+            batches: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
             snapshots: ports.clone(),
@@ -183,6 +189,7 @@ impl From<PostgresDatabase> for AppDatabase {
             invitations: ports.clone(),
             password_resets: ports.clone(),
             diagrams: ports.clone(),
+            batches: ports.clone(),
             versions: ports.clone(),
             sharing: ports.clone(),
             snapshots: ports.clone(),

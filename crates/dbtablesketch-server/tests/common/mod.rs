@@ -51,6 +51,9 @@ use dbtablesketch_server::features::invitations::invitation::Invitation;
 use dbtablesketch_server::features::invitations::repository::{
     AcceptedInvitation, InvitationRepository, NewInvitation,
 };
+use dbtablesketch_server::features::live::repository::{
+    AppendOutcome, BatchRepository, BatchesAfter, NewBatch,
+};
 use dbtablesketch_server::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
 };
@@ -421,6 +424,38 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
 fn diagram_not_found() -> AppError {
     AppError::NotFound {
         message: DIAGRAM_NOT_FOUND_MESSAGE.to_owned(),
+    }
+}
+
+/// A store of batches over no diagrams, for the router tests over fakes.
+pub struct NoBatchRepository;
+
+#[async_trait]
+impl BatchRepository for NoBatchRepository {
+    async fn append_batch(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _new_batch: NewBatch,
+    ) -> Result<AppendOutcome, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn write_document(
+        &self,
+        _diagram_id: &str,
+        _document_revision: i64,
+        _document: &str,
+        _now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn batches_after(
+        &self,
+        _diagram_id: &str,
+        _revision: i64,
+    ) -> Result<BatchesAfter, AppError> {
+        Ok(BatchesAfter::Gone)
     }
 }
 
@@ -1000,6 +1035,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_resets: Arc::new(NoPasswordResetRepository),
         password_reset_requests: Arc::new(PasswordResetRequests::default()),
         diagrams: Arc::new(NoDiagramRepository),
+        batches: Arc::new(NoBatchRepository),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),
         snapshots: Arc::new(NoSnapshotRepository),

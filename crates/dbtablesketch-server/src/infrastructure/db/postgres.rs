@@ -2,6 +2,8 @@
 //! the SQLite adapter's behavior value for value (decision D3 of the server-postgres plan).
 
 mod account_deletion;
+mod batches;
+mod documents;
 mod grants;
 mod groups;
 mod invitations;
@@ -19,6 +21,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 
 use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
+use super::document_sql::{self, missing_batches};
 use super::{
     DatabaseError, PostgresUrl, SharedVersionListRow, SharedVersionRow, StoredVersionRow,
     VersionListRow, diagram_access, grant_sql, highest_level, is_unique_violation, migration_error,
@@ -36,6 +39,7 @@ use crate::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
+use crate::features::diagrams::service::diagram_not_found;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::sharing::repository::{
@@ -581,8 +585,9 @@ impl DiagramRepository for PostgresDatabase {
         // An id any user's diagram has already changes no row (decision D2).
         let inserted = sqlx::query(
             "INSERT INTO diagrams (id, owner_user_id, team_id, creator_user_id, revision, \
-             document, name, description, dialect, table_count, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, 1, $5, $6, $7, $8, $9, $10, $10) \
+             document_revision, document, name, description, dialect, table_count, created_at, \
+             updated_at) \
+             VALUES ($1, $2, $3, $4, 1, 1, $5, $6, $7, $8, $9, $10, $10) \
              ON CONFLICT (id) DO NOTHING",
         )
         .bind(&new_diagram.id)
@@ -622,24 +627,8 @@ impl DiagramRepository for PostgresDatabase {
     }
 
     async fn find(&self, diagram_id: &str) -> Result<Option<StoredDiagram>, AppError> {
-        let row = sqlx::query_as::<_, (String, i64, String, String, String, Option<String>)>(
-            "SELECT id, revision, document, updated_at, visibility, share_id FROM diagrams \
-             WHERE id = $1",
-        )
-        .bind(diagram_id)
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        let Some((id, revision, document, updated_at, visibility, share_id)) = row else {
-            return Ok(None);
-        };
-        Ok(Some(StoredDiagram {
-            id,
-            revision,
-            document,
-            updated_at: read_time(&updated_at)?,
-            access: diagram_access(&visibility, share_id)?,
-        }))
+        self.read_diagram(document_sql::SELECT_DIAGRAM, diagram_id)
+            .await
     }
 
     async fn save(
@@ -655,7 +644,8 @@ impl DiagramRepository for PostgresDatabase {
         // finds it (decision D5).
         let saved = sqlx::query_as::<_, (i64, String, Option<String>)>(
             "UPDATE diagrams SET document = $1, name = $2, description = $3, dialect = $4, \
-             table_count = $5, revision = revision + 1, updated_at = $6 \
+             table_count = $5, revision = revision + 1, \
+             document_revision = revision + 1, updated_at = $6 \
              WHERE id = $7 AND revision = $8 RETURNING revision, visibility, share_id",
         )
         .bind(&change.document)
@@ -870,21 +860,13 @@ impl SharingRepository for PostgresDatabase {
     }
 
     async fn find_shared(&self, share_id: &ShareId) -> Result<Option<SharedDiagram>, AppError> {
-        let row = sqlx::query_as::<_, (i64, String, String)>(
-            "SELECT revision, document, updated_at FROM diagrams \
-             WHERE share_id = $1 AND visibility = 'public'",
-        )
-        .bind(share_id.as_str())
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(AppError::internal)?;
-        let Some((revision, document, updated_at)) = row else {
-            return Ok(None);
-        };
-        Ok(Some(SharedDiagram {
-            revision,
-            document,
-            updated_at: read_time(&updated_at)?,
+        let diagram = self
+            .read_diagram(document_sql::SELECT_SHARED_DIAGRAM, share_id.as_str())
+            .await?;
+        Ok(diagram.map(|diagram| SharedDiagram {
+            revision: diagram.revision,
+            document: diagram.document,
+            updated_at: diagram.updated_at,
         }))
     }
 
@@ -998,39 +980,22 @@ impl VersionRepository for PostgresDatabase {
         level_check: LevelCheck<'_>,
         new_version: NewVersion,
     ) -> Result<TagOutcome, AppError> {
-        let mut transaction = self
-            .begin_checked_write(level_check, &new_version.diagram_id)
-            .await?;
-        // One statement: the document copied is the one of the revision it checks (decision D4 of
-        // the version-storage plan).
-        let tagged = sqlx::query(
-            "INSERT INTO diagram_versions \
-             (id, diagram_id, author_user_id, name, note, revision, document, created_at) \
-             SELECT $1, id, $2, $3, $4, revision, document, $5 FROM diagrams \
-             WHERE id = $6 AND revision = $7",
-        )
-        .bind(&new_version.id)
-        .bind(level_check.user_id)
-        .bind(&new_version.name)
-        .bind(&new_version.note)
-        .bind(stored_time(new_version.created_at)?)
-        .bind(&new_version.diagram_id)
-        .bind(new_version.revision)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        if tagged.rows_affected() == 0 {
-            // No row stored: the diagram's stored revision is another one.
-            let stored_revision =
-                sqlx::query_scalar::<_, i64>("SELECT revision FROM diagrams WHERE id = $1")
-                    .bind(&new_version.diagram_id)
-                    .fetch_one(&mut *transaction)
-                    .await
-                    .map_err(AppError::internal)?;
-            return Ok(TagOutcome::RevisionConflict { stored_revision });
+        if let Some(outcome) = self.tag_document(level_check, &new_version, None).await? {
+            return Ok(outcome);
         }
-        transaction.commit().await.map_err(AppError::internal)?;
-        Ok(TagOutcome::Tagged)
+        // Batches are run between two transactions, so that no other write waits for them.
+        let diagram = self
+            .read_diagram(document_sql::SELECT_DIAGRAM, &new_version.diagram_id)
+            .await?
+            .ok_or_else(diagram_not_found)?;
+        if diagram.revision != new_version.revision {
+            return Ok(TagOutcome::RevisionConflict {
+                stored_revision: diagram.revision,
+            });
+        }
+        self.tag_document(level_check, &new_version, Some(&diagram.document))
+            .await?
+            .ok_or_else(missing_batches)
     }
 
     async fn list(&self, diagram_id: &str) -> Result<Vec<VersionListEntry>, AppError> {

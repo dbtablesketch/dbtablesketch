@@ -219,9 +219,9 @@ impl RouteServer {
         let database = &self.server.database;
         database
             .execute(
-                "INSERT INTO diagrams (id, team_id, revision, document, name, description, dialect, \
-                 table_count, created_at, updated_at) \
-                 SELECT ?, team_id, revision, document, name, description, dialect, table_count, \
+                "INSERT INTO diagrams (id, team_id, revision, document_revision, document, name, \
+                 description, dialect, table_count, created_at, updated_at) \
+                 SELECT ?, team_id, revision, document_revision, document, name, description, dialect, table_count, \
                  created_at, updated_at FROM diagrams",
                 &[OTHER_DIAGRAM_ID],
             )

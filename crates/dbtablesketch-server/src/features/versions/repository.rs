@@ -76,8 +76,8 @@ pub struct VersionAuthor {
 #[async_trait]
 pub trait VersionRepository: Send + Sync {
     /// Stores a copy of the diagram's document, with the person who asks as its author, when the
-    /// stored revision is the one to copy. The copy is one statement, so it is of exactly that
-    /// revision.
+    /// stored revision is the one to copy. The copy is of exactly that revision, with every
+    /// confirmed batch in it (RT-07.3).
     async fn tag(
         &self,
         level_check: LevelCheck<'_>,

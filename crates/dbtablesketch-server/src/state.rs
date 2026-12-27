@@ -20,6 +20,7 @@ use crate::features::email::settings::GivenEmailSettings;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
+use crate::features::live::repository::BatchRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::password_reset::requests::PasswordResetRequests;
 use crate::features::sharing::repository::SharingRepository;
@@ -72,6 +73,8 @@ pub struct AppState {
     pub password_reset_requests: Arc<PasswordResetRequests>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
+    /// Where the confirmed batches of live editing are stored (RT-04).
+    pub batches: Arc<dyn BatchRepository>,
     /// Where tagged versions of the diagrams are stored (VH-01).
     pub versions: Arc<dyn VersionRepository>,
     /// Where the diagrams' visibility and share ids are stored (SH-01).
@@ -147,6 +150,7 @@ impl AppState {
             password_resets: database.password_resets,
             password_reset_requests: Arc::new(PasswordResetRequests::default()),
             diagrams: database.diagrams,
+            batches: database.batches,
             versions: database.versions,
             sharing: database.sharing,
             snapshots: database.snapshots,
