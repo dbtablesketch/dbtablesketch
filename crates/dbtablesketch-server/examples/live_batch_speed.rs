@@ -31,6 +31,8 @@ use time::OffsetDateTime;
 mod large_diagram;
 
 const RUN_COUNT: usize = 100;
+/// The most a batch that changes one object may take (RT-01.9).
+const LIMIT_MILLISECONDS: f64 = 20.0;
 /// How often a whole document is saved, which takes longer than a batch.
 const SAVE_COUNT: usize = 20;
 const USER_ID: &str = "user";
@@ -43,12 +45,21 @@ fn milliseconds_since(start: Instant) -> f64 {
 }
 
 fn print_times(step: &str, mut times: Vec<f64>) {
+    let over_limit: Vec<String> = times
+        .iter()
+        .enumerate()
+        .filter(|(_, time)| **time > LIMIT_MILLISECONDS)
+        .map(|(number, time)| format!("{number}: {time:.1}"))
+        .collect();
     times.sort_by(f64::total_cmp);
     println!(
         "{step:<28} {:>8.3} ms, slowest {:>8.3} ms",
         times[times.len() / 2],
         times[times.len() - 1]
     );
+    if !over_limit.is_empty() {
+        println!("  over the limit             {}", over_limit.join(", "));
+    }
 }
 
 #[tokio::main]

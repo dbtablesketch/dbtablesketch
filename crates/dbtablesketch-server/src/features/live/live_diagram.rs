@@ -559,8 +559,12 @@ impl LiveDiagram {
             .await?
             .ok_or_else(diagram_not_found)?;
         let revision = stored.revision;
-        let live_document =
-            run_blocking(move || run_stored_batches(&stored.document, revision, &[])).await?;
+        let live_document = run_blocking(move || {
+            let mut live_document = run_stored_batches(&stored.document, revision, &[])?;
+            live_document.measure();
+            Ok(live_document)
+        })
+        .await?;
         match state.told_revision {
             None => state.told_revision = Some(revision),
             Some(told_revision) if told_revision != revision => {

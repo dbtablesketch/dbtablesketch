@@ -94,6 +94,14 @@ impl LiveDocument {
         self.revision
     }
 
+    /// Counts how long the document is, unless that is known. Whoever opens it does this before the
+    /// first batch, which would otherwise wait for it in [`LiveDocument::run_within`].
+    pub fn measure(&mut self) {
+        let diagram = &self.diagram;
+        self.size
+            .get_or_insert_with(|| DocumentSize::measure(diagram));
+    }
+
     /// The document as it is stored and compared: compact JSON.
     pub fn to_json(&self) -> String {
         write_compact_json(&self.diagram)
@@ -119,7 +127,7 @@ impl LiveDocument {
     /// document smaller that is too long already.
     ///
     /// The size is added up from the changes. The document is written to count it only before the
-    /// first batch, and when a batch seems to be too much.
+    /// first batch when nobody did ([`LiveDocument::measure`]), and when a batch seems to be too much.
     pub fn run_within(
         &mut self,
         batch: LiveBatch<'_>,
