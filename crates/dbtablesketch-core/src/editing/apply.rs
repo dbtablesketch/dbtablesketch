@@ -13,6 +13,8 @@ use crate::clipboard::ClipboardPayload;
 use crate::code_mode::{ChangeSource, StepDirection};
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::dialect_conversion::DialectChangeReport;
+#[cfg(feature = "live")]
+use crate::live::{apply_own_step, require_edit_access, turn_own_step};
 use crate::model::{Diagram, Id};
 use crate::operations::{
     ChangeTracker, OPERATION_TYPES, OPERATIONS, Operation, OperationContext, find_operation_in,
@@ -303,6 +305,11 @@ fn apply_batch_as_one_step(
         prepared_paste,
         dbml_text,
     } = batch;
+    #[cfg(feature = "live")]
+    if state.live.is_some() {
+        let is_import = prepared_paste.is_some();
+        return apply_own_step(state, environment, label, merge_key, operations, is_import);
+    }
     refuse_unwritable_choice(state, operations)?;
     state.prepare_text_for_change();
     let document = state.require_editable_document_mut("apply")?;
@@ -337,6 +344,8 @@ fn apply_batch_as_one_step(
         is_code_step: false,
         texts: Vec::new(),
         other_batch_count: 0,
+        #[cfg(feature = "live")]
+        number: 0,
     });
     let source = match dbml_text {
         Some(text) => ChangeSource::ImportedText(text),
@@ -417,12 +426,18 @@ fn turn_step(
         StepDirection::Redo => "redo",
     };
     state.require_editable_document(request_type)?;
+    #[cfg(feature = "live")]
+    require_edit_access(state)?;
     let Some(mut entry) = state.history.take_next(direction) else {
         return Err(CoreFailure::new(
             ErrorCode::InvalidRequest,
             format!("Nothing to {request_type}"),
         ));
     };
+    #[cfg(feature = "live")]
+    if state.live.is_some() {
+        return turn_own_step(state, environment, entry, direction);
+    }
     state.prepare_text_for_change();
     let has_others = state.history.has_others_since(&entry);
     let changes = std::mem::take(&mut entry.changes);
@@ -475,7 +490,7 @@ fn turn_step(
 /// to the failure (`details.user_id`), when somebody is known. Any batch keeps a step that put
 /// another document in the place of this one, so there it is whoever came last. A step that goes back
 /// only whole says so (`details.whole`), since the editor explains it in other words (RT-05.5).
-fn pass_over(
+pub(crate) fn pass_over(
     state: &mut CoreState,
     mut failure: CoreFailure,
     entry: &HistoryEntry,

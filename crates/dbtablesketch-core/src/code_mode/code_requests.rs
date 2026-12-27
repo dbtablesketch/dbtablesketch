@@ -368,6 +368,8 @@ fn make_step(
             step: Some(text),
         }],
         other_batch_count: 0,
+        #[cfg(feature = "live")]
+        number: 0,
     });
     state.commit_code_change(&touched, is_schema_changed, environment);
 }

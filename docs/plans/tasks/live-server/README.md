@@ -93,9 +93,15 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2026-12-27, part 1): `replaced` names only the last person who set a value, and leaves out what the core changed by itself (a check that follows a renamed column, an index that lost a deleted one). A group or schema that an object lost by a delete is in it. Reason: the ones before were told when their value was replaced, and nobody set a derived value.
 - D8 (2026-12-27, part 1): D3 is kept inside `LiveDocument::run`, and a `document.replace` alone in its batch is the exception. Reason: no caller can store a text beside another schema, and `PUT` of a document with text needs it (part 7).
 - D9 (2026-12-27, part 1): `peak_alloc` 0.3.0 (MIT) is a dev dependency of the core. Reason: the memory has to be counted, and the workspace forbids the `unsafe` that an allocator of our own needs. No product carries it.
+- D10 (2026-12-27, part 2): the core's feature `live` turns on `serde_json/float_roundtrip`. Reason: without it a number read from its own text can come back with another last digit, and a place on the canvas passes through several texts on its way to a copy.
+- D11 (2026-12-27, part 2): an own batch that no longer runs here is told of at once in the answer of `live.receive` (`not_applied`), before the server's `refused` comes. Reason: the canvas changes at that moment, and the later message has nothing to add.
+- D12 (2026-12-27, part 2): `live.start`, `live.receive` and `live.stop` are answered beside the registry and `REQUEST_TYPES`, so `hello` does not name them. Reason: the list is compared with the TypeScript protocol, which stays as it is until `live-editor`.
+- D13 (2026-12-27, part 2): on a live document an import runs from the operations that are sent, not from the typed paste, and its DBML text is not kept; `dbml.edit`, and `dbml.get` of a kept text, are `unsupported`. Reason: every copy has to do the same, and D3.
+- D14 (2026-12-27, part 2): undoing a Restore sends the document before it as `document.replace`, only while nobody else changed anything since. Reason: `changes.revert` cannot carry a whole document. A change that the server takes just before that undo is replaced, as by any Restore, and `replaced` names it.
 
 ## Handoff
 
+- Part 2 is under way: the code and its tests are written, CI has not run them yet.
 - Done: part 1, in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules).
   - `LiveDocument::new(diagram, revision)`, `run(LiveBatch { operations, created_ids, updated_at }, make_id)` gives `RunBatch { revision, created_ids, updated_at, written }`; `to_json`, `diagram`, `revision`. `operations` is the JSON list. A failure leaves the document as it was.
   - An id in `created_ids` that the document has already is refused with `conflict`.

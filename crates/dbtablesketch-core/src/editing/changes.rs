@@ -679,7 +679,7 @@ impl Change {
     }
 
     /// Whether the step with this change goes back whole or not at all (RT-05.5).
-    pub(super) fn needs_whole_step(&self) -> bool {
+    pub(crate) fn needs_whole_step(&self) -> bool {
         let is_dialect = matches!(self, Self::Diagram(change) if matches!(change.before, DiagramValue::Dialect(_)));
         is_dialect || self.is_of_whole_document()
     }

@@ -1085,11 +1085,38 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 
 | Core request / event | Payload |
 | --- | --- |
-| `live.start` | `{ revision, access }`: the open document is the server's at that revision. From here `apply`, `undo`, `redo`, `import.apply` and code changes also make `live.send` |
-| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it |
+| `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code changes also make `live.send` |
+| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | event `live.send` | `{ message }`: a batch for the server |
-| event `live.waiting` | `{ count }`: batches the server has not confirmed; the save status shows it |
+| event `live.waiting` | `{ count }`, when it changed: batches the server has not confirmed; the save status shows it |
+
+- **`not_applied`** lists the own batches that are gone with the message, as
+  `{ batch_id, label, code, message, details }`: the refused one, and each that
+  no longer runs behind the batch that came in. `label` is that of its undo
+  step, which is gone too. `details.user_id` is who changed what it needed,
+  which can be the person's own id when it was another tab. The `refused` that
+  the server then sends for the same batch changes nothing and answers an empty
+  list. When the server took such a batch after all, it comes back as a
+  `batch` like those of others
+- **`changed`** has no ids when only a confirmation came in, and leaves out the
+  waiting batches that did the same as before
+- **`dirty`** is true while a batch waits, and a batch of somebody else does not
+  set it. `meta.updated_at` is the time of the last batch in the document;
+  `meta.app_version` stays as it is on a live document
+- **Coming back**: after `live.stop` the changes go on waiting without
+  `live.send`. The next `live.start` needs the revision of the last batch
+  received (`conflict` when it is another one) and sends every waiting batch
+  again under its first `batch_id`. While connected, `live.start` only takes
+  the new `access`; with `view` and `comment` a change is `unsupported`
+- **When a batch cannot be followed** (`conflict` for a missing one, `internal`
+  for one that does not run here) `live.receive` fails, the document stays as it
+  was, and the editor has to load it again
+- **Undoing a Restore** sends the document before it as a `document.replace`,
+  only while nobody else changed anything since
+- **Numbers**: a core with live editing reads every number exactly as it was
+  written (`serde_json`'s `float_roundtrip`), or copies would differ in the last
+  digit of a place on the canvas
 
 Messages on the socket are JSON texts with a `type`.
 

@@ -3,6 +3,9 @@
 //! holds changes as data. Undo takes them back and keeps what it did in their place, which is what
 //! redo takes back, and so on: both are the same turn.
 
+#[cfg(feature = "live")]
+mod live_steps;
+
 use std::collections::{HashMap, HashSet};
 
 use super::changes::Change;
@@ -10,6 +13,9 @@ use super::revert::RevertMode;
 use crate::code_mode::{StepDirection, StepText, TextStep};
 use crate::model::Id;
 use crate::session::HistoryStatus;
+
+#[cfg(feature = "live")]
+pub(crate) use live_steps::{OwnPart, OwnTurn};
 
 /// One undo step as the user sees it: a batch, or batches merged by their `merge_key`.
 #[derive(Debug)]
@@ -33,6 +39,9 @@ pub struct HistoryEntry {
     pub texts: Vec<StepText>,
     /// How many batches of others the document had when `changes` were made. The history sets it.
     pub other_batch_count: usize,
+    /// Tells the entry from the others on a live document; 0 until the history numbers it.
+    #[cfg(feature = "live")]
+    pub number: u64,
 }
 
 /// The most undo steps kept; the oldest goes first.
@@ -49,6 +58,9 @@ pub struct History {
     last_other: Option<Id>,
     /// How many of those there were.
     other_batch_count: usize,
+    /// The number given to an entry last.
+    #[cfg(feature = "live")]
+    last_number: u64,
 }
 
 impl History {
@@ -190,6 +202,8 @@ mod tests {
             is_code_step: false,
             texts: Vec::new(),
             other_batch_count: 0,
+            #[cfg(feature = "live")]
+            number: 0,
         }
     }
 

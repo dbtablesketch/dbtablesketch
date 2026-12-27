@@ -21,7 +21,7 @@ pub use apply::{
     run_operations, run_operations_with_paste,
 };
 #[cfg(feature = "live")]
-pub(crate) use apply::{require_operations, run_live_operations};
+pub(crate) use apply::{pass_over, require_operations, run_live_operations};
 pub use change_checks::ChangeChecks;
 pub use change_json::{ChangeToRevert, read_change, write_changes};
 pub use change_recorder::ChangeRecorder;
@@ -32,6 +32,8 @@ pub use changes::{
     undo_all,
 };
 pub use history::{History, HistoryEntry};
+#[cfg(feature = "live")]
+pub(crate) use history::{OwnPart, OwnTurn};
 pub use list_change::ListChange;
 pub(crate) use other_batch::apply_other_batch;
 pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn_back};
@@ -43,7 +45,7 @@ pub(crate) mod changes_tests;
 #[cfg(test)]
 mod link_patch_tests;
 #[cfg(test)]
-mod own_undo_tests;
+pub(crate) mod own_undo_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod random_steps_tests;
 #[cfg(test)]

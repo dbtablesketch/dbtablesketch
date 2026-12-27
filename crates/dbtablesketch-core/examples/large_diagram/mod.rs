@@ -8,8 +8,13 @@ use serde_json::{Map, Value, json};
 pub const TABLE_COUNT: usize = 2_000;
 const COLUMN_COUNT: usize = 10;
 
-/// 2,000 tables of 10 columns, each with a relationship to the next, all with a place.
+/// The diagram with [`TABLE_COUNT`] tables.
 pub fn large_diagram() -> Diagram {
+    diagram_with_tables(TABLE_COUNT)
+}
+
+/// Tables of 10 columns, each with a relationship to the next, all with a place.
+pub fn diagram_with_tables(table_count: usize) -> Diagram {
     let bigint = json!({ "name": "bigint", "params": [], "array_dims": 0 });
     let columns = |table: usize| -> Vec<Value> {
         (0..COLUMN_COUNT)
@@ -23,7 +28,7 @@ pub fn large_diagram() -> Diagram {
             })
             .collect()
     };
-    let tables: Vec<Value> = (0..TABLE_COUNT)
+    let tables: Vec<Value> = (0..table_count)
         .map(|table| {
             json!({
                 "id": format!("table-{table}"), "schema_id": null,
@@ -33,7 +38,7 @@ pub fn large_diagram() -> Diagram {
             })
         })
         .collect();
-    let relationships: Vec<Value> = (0..TABLE_COUNT - 1)
+    let relationships: Vec<Value> = (0..table_count - 1)
         .map(|table| {
             let next = table + 1;
             json!({

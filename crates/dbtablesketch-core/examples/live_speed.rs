@@ -1,5 +1,6 @@
 //! What an open diagram of 2,000 tables costs the server (RT-01.9): the time of one batch, of reading
-//! and of writing the document, and the memory it takes beside the size of its JSON:
+//! and of writing the document, and the memory it takes beside the size of its JSON. Then what a batch
+//! of somebody else's costs an editor with 100 batches that wait, on 500 and on 2,000 tables:
 //!
 //! ```text
 //! cargo run --release -p dbtablesketch-core --example live_speed
@@ -8,8 +9,11 @@
 use std::time::Instant;
 
 use dbtablesketch_core::file_format::read_written_document;
+use dbtablesketch_core::ids::new_uuid_v7;
 use dbtablesketch_core::live::{LiveBatch, LiveDocument, find_replaced};
-use large_diagram::{TABLE_COUNT, large_diagram};
+use dbtablesketch_core::protocol::Bytes;
+use dbtablesketch_core::{Core, CoreEnvironment};
+use large_diagram::{TABLE_COUNT, diagram_with_tables, large_diagram};
 use peak_alloc::PeakAlloc;
 use serde_json::{Value, json};
 
@@ -18,6 +22,8 @@ mod large_diagram;
 const RUN_COUNT: usize = 100;
 /// Open at once for the memory of one.
 const OPEN_COUNT: usize = 10;
+/// The batches of the editor that the server has not confirmed.
+const WAITING_COUNT: usize = 100;
 
 /// Counts every byte the program takes and gives back.
 #[global_allocator]
@@ -88,6 +94,101 @@ fn measure_memory(text: &str) {
     drop(document);
 }
 
+/// A clock and ids that count up.
+struct CountingEnvironment {
+    count: u64,
+}
+
+impl CoreEnvironment for CountingEnvironment {
+    fn now_milliseconds(&mut self) -> u64 {
+        self.count += 1;
+        1_798_300_000_000 + self.count
+    }
+
+    fn fill_random_bytes(&mut self, bytes: &mut [u8]) {
+        self.count += 1;
+        let number = self.count.to_be_bytes();
+        for (position, byte) in bytes.iter_mut().enumerate() {
+            *byte = number[position % number.len()];
+        }
+    }
+}
+
+/// An editor with a live document.
+struct Editor {
+    core: Core,
+    environment: CountingEnvironment,
+}
+
+impl Editor {
+    fn new(table_count: usize) -> Self {
+        let mut editor = Self {
+            core: Core::new("0.0.0"),
+            environment: CountingEnvironment { count: 0 },
+        };
+        let text = LiveDocument::new(diagram_with_tables(table_count), 0).to_json();
+        let bytes = Bytes(text.into_bytes()).into_json();
+        editor.send("open", json!({ "bytes": bytes, "format": "dbtablesketch" }));
+        editor.send("live.start", json!({ "revision": 0, "access": "edit" }));
+        editor
+    }
+
+    fn send(&mut self, request_type: &str, payload: Value) -> Vec<Value> {
+        let request = json!({ "v": 1, "id": 1, "type": request_type, "payload": payload });
+        let messages = self.core.handle_message(&request, &mut self.environment);
+        let answer = messages.last().expect("an answer");
+        assert_eq!(answer["ok"], true, "{answer}");
+        messages
+    }
+}
+
+/// One `live.receive` with 100 own batches that wait: first of what somebody else did, then the
+/// confirmations of the own ones.
+fn measure_receive(table_count: usize) {
+    let mut editor = Editor::new(table_count);
+    let mut own_batches = Vec::new();
+    for number in 0..WAITING_COUNT {
+        let table = number * table_count / WAITING_COUNT;
+        let operation = match number % 3 {
+            0 => json!({ "op": "layout.move",
+                "moves": [{ "id": format!("table-{table}"), "x": number, "y": 7 }] }),
+            1 => json!({ "op": "column.update", "id": format!("column-{table}-5"),
+                "set": { "name": format!("renamed_{number}") } }),
+            _ => json!({ "op": "column.add", "table_id": format!("table-{table}"),
+                "column": { "id": format!("own-{number}"), "name": "own" } }),
+        };
+        let payload = json!({ "label": "Edit", "merge_key": null, "ops": [operation] });
+        let messages = editor.send("apply", payload);
+        let sent = messages.iter().find(|one| one["event"] == "live.send");
+        own_batches.push(sent.expect("a batch")["payload"]["message"].clone());
+    }
+    let batch_message = |revision: usize, batch_id: &Value, operations: &Value| {
+        json!({ "message": {
+            "type": "batch", "revision": revision, "batch_id": batch_id, "user_id": "omar",
+            "operations": operations, "created_ids": [], "updated_at": "2026-12-27T10:00:00.000Z",
+        } })
+    };
+    let others: Vec<Value> = (0..RUN_COUNT)
+        .map(|number| {
+            let table = number * table_count / RUN_COUNT;
+            let operations = json!([{ "op": "column.update", "id": format!("column-{table}-6"),
+                "set": { "name": format!("others_{number}") } }]);
+            let batch_id = json!(new_uuid_v7(number as u64, [7; 16]));
+            batch_message(number + 1, &batch_id, &operations)
+        })
+        .collect();
+    println!("{table_count} tables, {WAITING_COUNT} batches wait");
+    measure("somebody else's batch", |number| {
+        editor.send("live.receive", others[number].clone());
+    });
+    measure("a confirmation", |number| {
+        let own = &own_batches[number];
+        let revision = RUN_COUNT + number + 1;
+        let message = batch_message(revision, &own["batch_id"], &own["operations"]);
+        editor.send("live.receive", message);
+    });
+}
+
 fn main() {
     let text = LiveDocument::new(large_diagram(), 0).to_json();
     println!("{TABLE_COUNT} tables, {} bytes of JSON", text.len());
@@ -111,4 +212,7 @@ fn main() {
         json!({ "op": "column.add", "table_id": format!("table-{}", table(number)),
             "column": { "id": format!("added-{number}"), "name": "added" } })
     });
+
+    measure_receive(500);
+    measure_receive(TABLE_COUNT);
 }

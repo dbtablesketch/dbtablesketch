@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::written_fields::WrittenFields;
 use crate::document_lookup::ids_in_table;
-use crate::editing::{require_operations, run_live_operations, undo_all};
+use crate::editing::{BatchResult, require_operations, run_live_operations, undo_all};
 use crate::file_format::write_compact_json;
 use crate::model::{Diagram, Id};
 use crate::protocol::{CoreFailure, ErrorCode};
@@ -74,21 +74,7 @@ impl LiveDocument {
         make_id: &mut dyn FnMut() -> Id,
     ) -> Result<RunBatch, CoreFailure> {
         let operations = require_operations(Some(batch.operations), "batch")?;
-        let replaces_document =
-            matches!(operations.as_slice(), [operation] if operation["op"] == "document.replace");
-        if !replaces_document {
-            self.require_no_text()?;
-        }
-        let result =
-            run_live_operations(&mut self.diagram, operations, make_id, batch.created_ids)?;
-        let mut outcome = require_ids_once(&self.diagram, &result.created_ids);
-        if outcome.is_ok() && !replaces_document {
-            outcome = self.require_no_text();
-        }
-        if let Err(failure) = outcome {
-            undo_all(result.undo_steps, &mut self.diagram);
-            return Err(failure);
-        }
+        let result = run_batch(&mut self.diagram, operations, make_id, batch.created_ids)?;
         self.diagram.meta.updated_at = batch.updated_at.to_string();
         self.revision += 1;
         Ok(RunBatch {
@@ -98,16 +84,41 @@ impl LiveDocument {
             written: WrittenFields::of(&self.diagram, operations, &result.undo_steps),
         })
     }
+}
 
-    fn require_no_text(&self) -> Result<(), CoreFailure> {
-        if self.diagram.dbml_text.is_some() {
-            return Err(CoreFailure::new(
-                ErrorCode::Unsupported,
-                "Live editing does not support a diagram with DBML code yet",
-            ));
-        }
-        Ok(())
+/// Runs a batch on a live document, on the server and in every editor alike: what one of them did
+/// otherwise would leave the copies unequal. Its time is for the caller to set.
+pub(super) fn run_batch(
+    document: &mut Diagram,
+    operations: &[Value],
+    make_id: &mut dyn FnMut() -> Id,
+    created_ids: &[Id],
+) -> Result<BatchResult, CoreFailure> {
+    let replaces_document =
+        matches!(operations, [operation] if operation["op"] == "document.replace");
+    if !replaces_document {
+        require_no_text(document)?;
     }
+    let result = run_live_operations(document, operations, make_id, created_ids)?;
+    let mut outcome = require_ids_once(document, &result.created_ids);
+    if outcome.is_ok() && !replaces_document {
+        outcome = require_no_text(document);
+    }
+    if let Err(failure) = outcome {
+        undo_all(result.undo_steps, document);
+        return Err(failure);
+    }
+    Ok(result)
+}
+
+fn require_no_text(document: &Diagram) -> Result<(), CoreFailure> {
+    if document.dbml_text.is_some() {
+        return Err(CoreFailure::new(
+            ErrorCode::Unsupported,
+            "Live editing does not support a diagram with DBML code yet",
+        ));
+    }
+    Ok(())
 }
 
 /// Fails with `conflict` when one of the ids a batch made names two objects now. The ids come from
