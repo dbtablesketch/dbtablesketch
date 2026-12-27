@@ -4,14 +4,18 @@
 //! What is kept here only saves reading the same text twice. It says nothing that the document does
 //! not, so it can be dropped at any time ([`LiveCode::forget`]) and is made again when it is needed.
 
+use std::collections::{HashMap, VecDeque};
+
+use super::created_objects::name_created_objects;
+use super::typed_code::{CreatedObject, TypedChange};
 use crate::code_mode::{
-    CodeReader, CodeReadingAnswer, CodeReadingRequest, CodeWriting, DiagramChange, KnownDocument,
-    TextEdit,
+    CodeReader, CodeReading, CodeReadingAnswer, CodeReadingRequest, CodeWriting, DiagramChange,
+    KnownDocument, TextEdit, says_the_same,
 };
 use crate::dbml::write_dbml_as;
 use crate::model::{CodeRelationships, Diagram, Id};
 use crate::operations::ChangeTracker;
-use crate::protocol::{CoreFailure, ErrorCode};
+use crate::protocol::{CoreFailure, DbmlDiagnostic, DbmlSeverity, ErrorCode};
 
 /// What is known of the text beside its diagram.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -26,6 +30,14 @@ enum TextState {
     /// It has a mistake that somebody typed, and stays until code without one comes (D4 of the
     /// live-code plan).
     HasErrors,
+}
+
+/// What typed code says.
+pub(super) enum TypedReading {
+    /// What it changes, without the places on the canvas, and the ids of what is new.
+    Changes(Box<TypedChange>, Vec<Id>),
+    /// It has these errors.
+    HasErrors(Vec<DbmlDiagnostic>),
 }
 
 /// The reader of one document's text.
@@ -143,6 +155,106 @@ impl LiveCode {
         Ok(TextEdit::default())
     }
 
+    /// Reads `text`, the text of `diagram` with typed code in it. What is new gets the id it has in
+    /// `created_objects`, and one from `make_id` when it is not there. [`LiveCode::open`] was called
+    /// before; [`LiveCode::take_in`] follows once the document changed.
+    pub(super) fn read_typed(
+        &mut self,
+        diagram: &Diagram,
+        text: &str,
+        created_objects: &[CreatedObject],
+        make_id: &mut dyn FnMut() -> Id,
+    ) -> Result<TypedReading, CoreFailure> {
+        if self.state == TextState::IsBehind {
+            // Taking the code would take back what the diagram has and the text does not.
+            return Err(CoreFailure::new(
+                ErrorCode::Conflict,
+                "The code does not say what the diagram has. It is written again with the next change of the diagram",
+            ));
+        }
+        let sent_ids = created_objects.iter().map(|object| Some(&object.id));
+        let sent_ids: Vec<Option<&Id>> = sent_ids.collect();
+        let mut is_beside_diagram = self.state != TextState::Follows;
+        let (mut reading, mut ids) =
+            self.read_with_ids(diagram, text, is_beside_diagram, &sent_ids, make_id)?;
+        let is_new = !reading.change.is_empty();
+        let names = name_created_objects(&reading.change, diagram, &ids);
+        // Most often both readers met the same new objects in the same order.
+        let is_same_order = created_objects.is_empty()
+            || (names.len() == ids.len()
+                && names.len() <= created_objects.len()
+                && names
+                    .iter()
+                    .zip(created_objects)
+                    .all(|(one, sent)| one == sent));
+        if is_new && !is_same_order {
+            is_beside_diagram = true;
+            let sent_ids = ids_by_name(&ids, &names, created_objects);
+            (reading, ids) = self.read_with_ids(diagram, text, true, &sent_ids, make_id)?;
+        }
+        let CodeReading {
+            diagnostics,
+            mut change,
+            name,
+            description,
+        } = reading;
+        let has_error = |found: &DbmlDiagnostic| found.severity == DbmlSeverity::Error;
+        if diagnostics.iter().any(has_error) {
+            if is_beside_diagram {
+                self.reader = CodeReader::new();
+            }
+            let errors = diagnostics.into_iter().filter(has_error);
+            return Ok(TypedReading::HasErrors(errors.collect()));
+        }
+        // A diagram can hold what no text says, which a reading beside it would take away.
+        if is_beside_diagram && !change.is_empty() && says_the_same(diagram, &change, false) {
+            change = Default::default();
+            ids.clear();
+            self.start_reader(diagram);
+        }
+        let change = TypedChange {
+            schema: change,
+            name: name.filter(|name| *name != diagram.name),
+            description: description.filter(|text| *text != diagram.description),
+            layout: Default::default(),
+        };
+        Ok(TypedReading::Changes(Box::new(change), ids))
+    }
+
+    /// Notes that the document has what [`LiveCode::read_typed`] read.
+    pub(super) fn take_in(&mut self, diagram: &Diagram) {
+        self.known_document.see(diagram);
+        self.state = TextState::Follows;
+        self.reader.tidy();
+    }
+
+    /// Reads `text` beside what the reader knows, or beside the diagram. The new objects get
+    /// `sent_ids` in the order they are met; gives all of their ids.
+    fn read_with_ids(
+        &mut self,
+        diagram: &Diagram,
+        text: &str,
+        is_beside_diagram: bool,
+        sent_ids: &[Option<&Id>],
+        make_id: &mut dyn FnMut() -> Id,
+    ) -> Result<(CodeReading, Vec<Id>), CoreFailure> {
+        if is_beside_diagram {
+            self.start_reader(diagram);
+        }
+        let mut ids: Vec<Id> = Vec::new();
+        let mut next_id = || {
+            let sent = sent_ids.get(ids.len()).copied().flatten();
+            let id = sent.cloned().unwrap_or_else(&mut *make_id);
+            ids.push(id.clone());
+            id
+        };
+        let request = self.next_request(diagram, None);
+        match self.reader.read(request, text, None, &mut next_id)? {
+            CodeReadingAnswer::Read(reading) => Ok((*reading, ids)),
+            _ => Err(unexpected_answer()),
+        }
+    }
+
     /// Writes the whole text again from the diagram, without its comments.
     fn write_again(&mut self, diagram: &Diagram) -> TextEdit {
         self.forget();
@@ -178,25 +290,55 @@ impl LiveCode {
         code_relationships: CodeRelationships,
         make_id: &mut dyn FnMut() -> Id,
     ) -> Result<CodeReadingAnswer, CoreFailure> {
+        let writing = CodeWriting {
+            changes,
+            is_first_look,
+            code_relationships,
+        };
+        let request = self.next_request(diagram, Some(writing));
+        self.reader.read(request, text_of(diagram), None, make_id)
+    }
+
+    /// A request behind the last one.
+    fn next_request(
+        &mut self,
+        diagram: &Diagram,
+        writing: Option<CodeWriting>,
+    ) -> CodeReadingRequest {
         let previous_reading_id = Some(self.last_reading_id);
         self.last_reading_id += 1;
-        let request = CodeReadingRequest {
+        CodeReadingRequest {
             reading_id: self.last_reading_id,
             previous_reading_id,
             known_changes: Vec::new(),
-            writing: Some(CodeWriting {
-                changes,
-                is_first_look,
-                code_relationships,
-            }),
+            writing,
             is_formatting: false,
             finding: None,
             dialect: diagram.dialect,
             name: diagram.name.clone(),
             description: diagram.description.clone(),
-        };
-        self.reader.read(request, text_of(diagram), None, make_id)
+        }
     }
+}
+
+/// For each of `ids`, which `names` tells of, the id that `created_objects` has for the object of
+/// its name. Of several with one name the first goes first.
+fn ids_by_name<'sent>(
+    ids: &[Id],
+    names: &[CreatedObject],
+    created_objects: &'sent [CreatedObject],
+) -> Vec<Option<&'sent Id>> {
+    let mut sent: HashMap<(&str, &str), VecDeque<&Id>> = HashMap::new();
+    for object in created_objects {
+        let same_name = sent.entry((&object.kind, &object.name)).or_default();
+        same_name.push_back(&object.id);
+    }
+    let names: HashMap<&Id, &CreatedObject> = names.iter().map(|one| (&one.id, one)).collect();
+    let sent_id = |id| {
+        let name = names.get(id)?;
+        sent.get_mut(&(&*name.kind, &*name.name))?.pop_front()
+    };
+    ids.iter().map(sent_id).collect()
 }
 
 fn text_of(diagram: &Diagram) -> &str {

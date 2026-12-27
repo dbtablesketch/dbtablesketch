@@ -48,10 +48,18 @@ pub use code_reading::{
 };
 pub use code_requests::CODE_REQUESTS;
 pub(crate) use code_requests::finish_code_reading;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+pub(crate) use code_requests::says_the_same;
 pub(crate) use code_session::StepDirection;
 pub use code_session::{CodeSession, StepText, TextStep};
 pub use document_change::{DocumentChange, LayoutChange};
 pub(crate) use known_document::KnownDocument;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+pub(crate) use new_object_places::place_new_objects;
 pub use schema_change::SchemaChange;
+#[cfg(feature = "live")]
+pub(crate) use syntax_comment::shown_text;
 pub use text_edit::TextEdit;
+#[cfg(all(feature = "live", feature = "dbml-import"))]
+pub(crate) use text_edit::byte_offset;
 pub(crate) use text_sync::ChangeSource;

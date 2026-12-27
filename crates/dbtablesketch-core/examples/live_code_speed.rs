@@ -14,8 +14,9 @@ use dbtablesketch_core::code_mode::{
 use dbtablesketch_core::dbml::ReadText;
 use dbtablesketch_core::defaults::{NewDiagram, new_diagram};
 use dbtablesketch_core::file_format::write_compact_json;
-use dbtablesketch_core::live::{LiveBatch, LiveDocument};
+use dbtablesketch_core::live::{CodeBatch, LiveBatch, LiveDocument, TypedBatch};
 use dbtablesketch_core::model::{Diagram, Dialect, SchemaSection, TableLayout};
+use dbtablesketch_core::protocol::TextChange;
 use large_text::{TABLE_COUNT, large_text};
 use peak_alloc::PeakAlloc;
 use serde_json::{Map, Value, json};
@@ -226,6 +227,72 @@ fn measure_batches(text: &str, schema: &SchemaSection) {
     );
 }
 
+/// The changes that put `new` in the place of each `old` that stands as a whole word in `text`,
+/// which is ASCII.
+fn rename_word(text: &str, old: &str, new: &str) -> Vec<TextChange> {
+    let is_part = |byte: &u8| byte.is_ascii_alphanumeric() || *byte == b'_';
+    let bytes = text.as_bytes();
+    text.match_indices(old)
+        .filter(|(from, _)| {
+            let before = from.checked_sub(1).and_then(|place| bytes.get(place));
+            !before.is_some_and(is_part) && !bytes.get(from + old.len()).is_some_and(is_part)
+        })
+        .map(|(from, _)| TextChange {
+            from: from as u32,
+            to: (from + old.len()) as u32,
+            insert: new.to_owned(),
+        })
+        .collect()
+}
+
+/// Tables renamed in the code, in their blocks, relationships and groups at once (RT-06.8), and the
+/// same on a copy without a reader.
+fn measure_typed_renames(text: &str, schema: &SchemaSection) {
+    let diagram = diagram_with(text, schema);
+    let mut ids = Ids(3_000_000);
+    let mut other = LiveDocument::new(diagram.clone(), 0);
+    let mut document = LiveDocument::new(diagram, 0);
+    document
+        .follow_code(&mut || ids.next())
+        .expect("the text is read");
+    document.measure();
+    let (mut times, mut other_times) = (Vec::new(), Vec::new());
+    for number in 0..RUN_COUNT {
+        let text = document.diagram().dbml_text.as_deref().expect("a text");
+        let table = place(number);
+        let changes = rename_word(text, &format!("table_{table}"), &format!("typed_{table}"));
+        assert!(changes.len() >= 5, "the block, its links and its group");
+        let batch = TypedBatch {
+            code_changes: &changes,
+            own_waiting: &[],
+            created_objects: &[],
+            earlier: &[],
+            updated_at: "2026-12-27T10:00:00.000Z",
+        };
+        let start = Instant::now();
+        let run = document
+            .run_typed(batch, &mut || ids.next(), usize::MAX)
+            .expect("the code is taken");
+        times.push(start.elapsed().as_secs_f64() * 1_000.0);
+        assert!(run.created_ids.is_empty(), "every object is known");
+        let batch = CodeBatch {
+            schema_change: run.schema_change.as_ref().expect("a change"),
+            code_changes: &changes,
+            created_ids: &run.created_ids,
+            updated_at: &run.updated_at,
+        };
+        let start = Instant::now();
+        other.run_code(batch).expect("the copy takes it");
+        other_times.push(start.elapsed().as_secs_f64() * 1_000.0);
+    }
+    print_times("server: typed table name", times);
+    print_times("copy: typed table name", other_times);
+    assert!(
+        document.to_json() == other.to_json(),
+        "the copies are equal"
+    );
+}
+
 /// The place of the table of a run.
 fn place(number: usize) -> usize {
     number * TABLE_COUNT / RUN_COUNT
@@ -280,4 +347,5 @@ fn main() {
     print_times("type in a note, the whole text", times.collect());
     drop(followed);
     measure_batches(&text, &schema);
+    measure_typed_renames(&text, &schema);
 }

@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::document_lookup::ids_in_table;
-use crate::editing::{Change, DiagramValue, DocumentObject, ObjectChange};
+use crate::editing::{Change, DiagramValue, DocumentObject, ObjectChange, OwnerPlace};
 use crate::model::{Diagram, Id, RecordValue, Records};
 
 /// The field of a place on the canvas and of a line's shape, as `changes.revert` names it.
@@ -74,6 +74,35 @@ impl WrittenField {
     }
 }
 
+/// What happened to a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NameChange {
+    /// An object with it came.
+    Added,
+    /// The object with it went.
+    Deleted,
+    /// An object had it before, or has it now.
+    Renamed,
+}
+
+/// A name that came, went or changed. Typed code names objects by it, so when that no longer fits
+/// this tells who took the name away or gave it to something else (RT-06.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WrittenName {
+    /// The object.
+    pub id: Id,
+    /// Its kind: `schema`, `enum`, `table`, `column` or `group`.
+    pub kind: String,
+    /// The name; for a new name of an object there is one of these for the old name too.
+    pub name: String,
+    /// The name of the table that a column is in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<String>,
+    /// What happened to it.
+    pub change: NameChange,
+}
+
 /// What a batch wrote. The server stores it with the batch: its JSON leaves out what is empty, and is
 /// read whether a later version added a field or took one away.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -88,6 +117,10 @@ pub struct WrittenFields {
     /// The objects that went, with the parts of a table.
     #[serde(skip_serializing_if = "HashSet::is_empty")]
     pub went: HashSet<Id>,
+    /// The names that came, went or changed, but not those of the columns of a table that came or
+    /// went.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<WrittenName>,
     /// Whether another document took the place of the whole one. Then the rest does not say what
     /// changed.
     #[serde(skip_serializing_if = "is_false")]
@@ -97,11 +130,28 @@ pub struct WrittenFields {
 impl WrittenFields {
     /// What the `operations` wrote in `document`, whose `changes` they are, oldest first.
     pub fn of(document: &Diagram, operations: &[Value], changes: &[Change]) -> Self {
+        let mut named = HashSet::from([document.id.as_str()]);
+        for operation in operations {
+            collect_texts(operation, &mut named);
+        }
+        Self::collect(document, changes, |id| named.contains(id))
+    }
+
+    /// What typed code wrote in `document`, whose `changes` they are, oldest first. A person typed
+    /// all of it.
+    pub(super) fn of_typed_code(document: &Diagram, changes: &[Change]) -> Self {
+        Self::collect(document, changes, |_| true)
+    }
+
+    fn collect(document: &Diagram, changes: &[Change], is_named: impl Fn(&str) -> bool) -> Self {
         let mut written = Self::default();
         let mut fields = Vec::new();
         for change in changes {
             match change {
-                Change::Object(change) => written.add_object(change, &mut fields),
+                Change::Object(change) => {
+                    written.add_object(change, &mut fields);
+                    written.add_names(document, change);
+                }
                 Change::Place(change) => fields.push(WrittenField::new(&change.id, LAYOUT)),
                 Change::Records(change) => add_records(
                     &change.table.id,
@@ -133,14 +183,10 @@ impl WrittenFields {
                 }
             }
         }
-        let mut named = HashSet::from([document.id.as_str()]);
-        for operation in operations {
-            collect_texts(operation, &mut named);
-        }
         for field in &mut fields {
             // Who deletes a group or a schema takes the objects out of it, which is no derived change.
             let is_membership = ["group_id", "schema_id"].contains(&field.field.as_str());
-            field.is_derived = !is_membership && !named.contains(field.id.as_str());
+            field.is_derived = !is_membership && !is_named(&field.id);
         }
         let mut seen = HashSet::new();
         fields.retain(|field| !written.came.contains(&field.id) && seen.insert(field.clone()));
@@ -165,6 +211,44 @@ impl WrittenFields {
             (Some(object), None) => self.went.extend(ids_in(object)),
             (None, None) => {}
         }
+    }
+
+    fn add_names(&mut self, document: &Diagram, change: &ObjectChange) {
+        let (before, after) = (change.before.as_ref(), change.after.as_ref());
+        let names = [before.and_then(name_of), after.and_then(name_of)];
+        let Some(object) = after.or(before).filter(|_| names[0] != names[1]) else {
+            return;
+        };
+        let name_change = match (before, after) {
+            (None, _) => NameChange::Added,
+            (_, None) => NameChange::Deleted,
+            _ => NameChange::Renamed,
+        };
+        let table = match &change.owner {
+            OwnerPlace::Table(place) => {
+                let mut tables = document.schema.tables.iter();
+                let table = tables.find(|table| table.id == place.id);
+                table.map(|table| table.name.clone())
+            }
+            _ => None,
+        };
+        let names = names.into_iter().flatten().map(|name| WrittenName {
+            id: object.id().clone(),
+            kind: object.kind().name().to_owned(),
+            name: name.to_owned(),
+            table: table.clone(),
+            change: name_change,
+        });
+        self.names.extend(names);
+    }
+
+    /// Whether the batch changed nothing but places and shapes on the canvas.
+    #[cfg(feature = "dbml-import")]
+    pub(super) fn is_only_layout(&self) -> bool {
+        !self.is_whole_document
+            && self.came.is_empty()
+            && self.went.is_empty()
+            && self.fields.iter().all(WrittenField::is_layout)
     }
 
     /// Whether the batch set nothing that anybody is told of.
@@ -204,6 +288,18 @@ fn collect_texts<'value>(value: &'value Value, texts: &mut HashSet<&'value str>)
             }
         }
         _ => {}
+    }
+}
+
+/// The name that a DBML text knows an object by, for the kinds whose names an error can be about.
+fn name_of(object: &DocumentObject) -> Option<&str> {
+    match object {
+        DocumentObject::Schema(schema) => Some(&schema.name),
+        DocumentObject::Enum(named_enum) => Some(&named_enum.name),
+        DocumentObject::Table(table) => Some(&table.name),
+        DocumentObject::Column(column) => Some(&column.name),
+        DocumentObject::Group(group) => Some(&group.name),
+        _ => None,
     }
 }
 

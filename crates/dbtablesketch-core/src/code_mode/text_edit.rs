@@ -99,7 +99,7 @@ fn byte_offsets(text: &str, units: impl Iterator<Item = u32>) -> Option<Vec<usiz
 
 /// The byte of a place in UTF-16 units; `None` past the end and inside of a character.
 #[cfg(feature = "dbml-import")]
-pub(super) fn byte_offset(text: &str, unit: u32) -> Option<usize> {
+pub(crate) fn byte_offset(text: &str, unit: u32) -> Option<usize> {
     byte_offsets(text, std::iter::once(unit))?.first().copied()
 }
 

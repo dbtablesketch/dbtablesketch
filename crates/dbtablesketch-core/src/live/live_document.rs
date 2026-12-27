@@ -1,17 +1,25 @@
 //! The document that everybody edits, as the server has it: batches run on it one after the other.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 
 use serde_json::{Map, Value, json};
 
 #[cfg(feature = "dbml-import")]
-use super::live_code::LiveCode;
+use super::live_code::{LiveCode, TypedReading};
+#[cfg(feature = "dbml-import")]
+use super::moved_code::{MovedCode, move_code};
+#[cfg(feature = "dbml-import")]
+use super::typed_code::TypedBatch;
+use super::typed_code::{CodeBatch, CodeConflict, TypedChange};
 use super::written_fields::WrittenFields;
-use crate::code_mode::TextEdit;
+use crate::code_mode::{TextEdit, shown_text};
 use crate::document_lookup::ids_in_table;
+#[cfg(feature = "dbml-import")]
+use crate::document_lookup::require_unused_ids;
 use crate::editing::{
-    AfterOperation, BatchResult, growth_of, json_bytes, require_operations, run_live_operations,
-    undo_all,
+    AfterOperation, BatchResult, Change, growth_of, json_bytes, require_operations,
+    run_live_operations, undo_all,
 };
 use crate::file_format::write_compact_json;
 use crate::model::{Diagram, Id};
@@ -32,7 +40,7 @@ pub struct LiveBatch<'batch> {
 }
 
 /// What a batch that ran did. Its ids and its time go to every other copy.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RunBatch {
     /// The document's revision after the batch.
     pub revision: u64,
@@ -45,6 +53,8 @@ pub struct RunBatch {
     /// How the DBML text followed, as [`LiveBatch::code_changes`]; empty when it says the same as
     /// before, and `None` when the document has no text.
     pub code_changes: Option<Vec<TextChange>>,
+    /// What typed code changed beside the text; `None` for a batch of operations.
+    pub schema_change: Option<TypedChange>,
 }
 
 /// Why a batch changed nothing.
@@ -54,6 +64,14 @@ pub enum BatchFailure {
     Core(CoreFailure),
     /// It would make the document longer than it may be.
     DocumentTooLarge,
+    /// Its code does not fit the text of now.
+    CodeConflict(Box<CodeConflict>),
+}
+
+impl From<CoreFailure> for BatchFailure {
+    fn from(failure: CoreFailure) -> Self {
+        Self::Core(failure)
+    }
 }
 
 /// How long the document is as [`LiveDocument::to_json`] writes it.
@@ -192,6 +210,18 @@ impl LiveDocument {
         make_id: &mut dyn FnMut() -> Id,
         most_bytes: usize,
     ) -> Result<RunBatch, BatchFailure> {
+        self.grow_within(batch.updated_at, most_bytes, |document, growth| {
+            Ok(document.run_checked(batch, make_id, growth)?)
+        })
+    }
+
+    /// Runs a batch that counts what it adds, again when the size was not known well enough.
+    fn grow_within(
+        &mut self,
+        updated_at: &str,
+        most_bytes: usize,
+        mut run: impl FnMut(&mut Self, &mut Growth) -> Result<RunBatch, BatchFailure>,
+    ) -> Result<RunBatch, BatchFailure> {
         let most_bytes = i64::try_from(most_bytes).unwrap_or(i64::MAX);
         loop {
             let diagram = &self.diagram;
@@ -199,11 +229,11 @@ impl LiveDocument {
                 .size
                 .get_or_insert_with(|| DocumentSize::measure(diagram));
             let mut growth = Growth {
-                bytes: json_bytes(batch.updated_at) - json_bytes(&diagram.meta.updated_at),
+                bytes: json_bytes(updated_at) - json_bytes(&diagram.meta.updated_at),
                 most_bytes: Some((most_bytes - size.bytes).max(0)),
                 is_too_large: false,
             };
-            match self.run_checked(batch, make_id, &mut growth) {
+            match run(self, &mut growth) {
                 Ok(run) => {
                     self.size = Some(DocumentSize {
                         bytes: size.bytes + growth.bytes,
@@ -213,9 +243,158 @@ impl LiveDocument {
                 }
                 Err(_) if growth.is_too_large && !size.is_exact => self.size = None,
                 Err(_) if growth.is_too_large => return Err(BatchFailure::DocumentTooLarge),
-                Err(failure) => return Err(BatchFailure::Core(failure)),
+                Err(failure) => return Err(failure),
             }
         }
+    }
+
+    /// Puts typed code into the text and makes it a change of the schema, or changes nothing: the
+    /// code is moved behind the batches after its `base_revision` and read. Code that does not fit
+    /// any more, or has errors, is a [`BatchFailure::CodeConflict`]. The size counts as in
+    /// [`LiveDocument::run_within`], and the text has to follow ([`LiveDocument::follow_code`]).
+    ///
+    /// The first code of a document without a text is placed in the one that an editor shows for it.
+    #[cfg(feature = "dbml-import")]
+    pub fn run_typed(
+        &mut self,
+        batch: TypedBatch<'_>,
+        make_id: &mut dyn FnMut() -> Id,
+        most_bytes: usize,
+    ) -> Result<RunBatch, BatchFailure> {
+        self.grow_within(batch.updated_at, most_bytes, |document, growth| {
+            document.run_typed_checked(batch, make_id, growth)
+        })
+    }
+
+    #[cfg(feature = "dbml-import")]
+    fn run_typed_checked(
+        &mut self,
+        batch: TypedBatch<'_>,
+        make_id: &mut dyn FnMut() -> Id,
+        growth: &mut Growth,
+    ) -> Result<RunBatch, BatchFailure> {
+        let conflict = |conflict| BatchFailure::CodeConflict(Box::new(conflict));
+        let moved =
+            move_code(batch.code_changes, batch.own_waiting, batch.earlier).map_err(|cannot| {
+                CodeConflict::of_moving(cannot, batch.earlier)
+                    .map_or_else(|| changes_do_not_fit().into(), conflict)
+            })?;
+        if !batch.created_objects.is_empty() {
+            // One that the document has would take the place of that object.
+            let ids = batch.created_objects.iter().map(|object| &*object.id);
+            require_unused_ids(&self.diagram, ids)?;
+        }
+        let mut code = self.code.take().ok_or_else(|| {
+            CoreFailure::new(
+                ErrorCode::Unsupported,
+                "Nothing here can read the DBML code",
+            )
+        })?;
+        let reading = self.read_typed_checked(&mut code, batch, &moved, make_id);
+        self.code = Some(code);
+        let (text, mut schema_change, created_ids) = reading?;
+        let changes = schema_change.record_with_places(&mut self.diagram);
+        let batch = CodeBatch {
+            schema_change: &schema_change,
+            code_changes: &moved.changes,
+            created_ids: &created_ids,
+            updated_at: batch.updated_at,
+        };
+        let run = self.finish_code(changes, text, batch, growth)?;
+        if let Some(code) = &mut self.code {
+            code.take_in(&self.diagram);
+        }
+        Ok(run)
+    }
+
+    /// Reads the text with the typed code in it: gives that text, what it changes and the ids of
+    /// what is new.
+    #[cfg(feature = "dbml-import")]
+    fn read_typed_checked(
+        &self,
+        code: &mut LiveCode,
+        batch: TypedBatch<'_>,
+        moved: &MovedCode,
+        make_id: &mut dyn FnMut() -> Id,
+    ) -> Result<(String, TypedChange, Vec<Id>), BatchFailure> {
+        let conflict = |conflict| BatchFailure::CodeConflict(Box::new(conflict));
+        code.open(&self.diagram, make_id)?;
+        let (text, edit) = self.edit_of_code(&moved.changes)?;
+        let text = edit.apply(&text);
+        if !moved.stands_alone(&text) {
+            let joined = CodeConflict::of_joined_text(moved, batch.earlier);
+            return Err(conflict(joined));
+        }
+        match code.read_typed(&self.diagram, &text, batch.created_objects, make_id) {
+            Ok(TypedReading::Changes(schema_change, created_ids)) => {
+                Ok((text, *schema_change, created_ids))
+            }
+            Ok(TypedReading::HasErrors(errors)) => {
+                let errors = CodeConflict::of_errors(&text, errors, moved, batch.earlier);
+                Err(conflict(errors))
+            }
+            Err(failure) => {
+                // What it read so far may be neither the text before nor the one after.
+                code.forget();
+                Err(failure.into())
+            }
+        }
+    }
+
+    /// Runs typed code that the server took: the change it made of it, and the edits of the text.
+    /// After a failure the document is byte for byte what it was.
+    pub fn run_code(&mut self, batch: CodeBatch<'_>) -> Result<RunBatch, CoreFailure> {
+        self.size = None;
+        let (text, edit) = self.edit_of_code(batch.code_changes)?;
+        let text = edit.apply(&text);
+        let changes = batch.schema_change.record(&mut self.diagram);
+        self.forget_code();
+        self.finish_code(changes, text, batch, &mut Growth::unlimited())
+    }
+
+    /// The text that typed code is placed in, and the edit its changes make.
+    fn edit_of_code(
+        &self,
+        changes: &[TextChange],
+    ) -> Result<(Cow<'_, str>, TextEdit), CoreFailure> {
+        let text = match &self.diagram.dbml_text {
+            Some(text) => Cow::Borrowed(text.as_str()),
+            None => Cow::Owned(shown_text(&self.diagram)),
+        };
+        let edit = TextEdit::from_changes(&text, changes).ok_or_else(changes_do_not_fit)?;
+        Ok((text, edit))
+    }
+
+    /// Checks what typed code changed and keeps its text, or takes `changes` back.
+    fn finish_code(
+        &mut self,
+        changes: Vec<Change>,
+        text: String,
+        batch: CodeBatch<'_>,
+        growth: &mut Growth,
+    ) -> Result<RunBatch, CoreFailure> {
+        let checked = require_ids_once(&self.diagram, batch.created_ids).and_then(|()| {
+            growth.add(|| {
+                let text_before = json_bytes(&self.diagram.dbml_text);
+                growth_of(&changes, &self.diagram) + json_bytes(&text) - text_before
+            })
+        });
+        if let Err(failure) = checked {
+            undo_all(changes, &mut self.diagram);
+            self.forget_code();
+            return Err(failure);
+        }
+        self.diagram.dbml_text = Some(text);
+        self.diagram.meta.updated_at = batch.updated_at.to_string();
+        self.revision += 1;
+        Ok(RunBatch {
+            revision: self.revision,
+            created_ids: batch.created_ids.to_vec(),
+            updated_at: batch.updated_at.to_string(),
+            written: WrittenFields::of_typed_code(&self.diagram, &changes),
+            code_changes: Some(batch.code_changes.to_vec()),
+            schema_change: Some(batch.schema_change.clone()),
+        })
     }
 
     fn run_checked(
@@ -252,6 +431,7 @@ impl LiveDocument {
             updated_at: batch.updated_at.to_string(),
             written: WrittenFields::of(&self.diagram, operations, &result.undo_steps),
             code_changes,
+            schema_change: None,
         })
     }
 
@@ -297,12 +477,7 @@ impl LiveDocument {
             };
         };
         let edit = if let Some(changes) = batch.code_changes {
-            TextEdit::from_changes(text, changes).ok_or_else(|| {
-                CoreFailure::new(
-                    ErrorCode::InvalidOp,
-                    "The changes of the DBML code do not fit its text",
-                )
-            })?
+            TextEdit::from_changes(text, changes).ok_or_else(changes_do_not_fit)?
         } else {
             self.follow_operations(operations, result, make_id)?
         };
@@ -358,6 +533,13 @@ impl LiveDocument {
             code.forget();
         }
     }
+}
+
+fn changes_do_not_fit() -> CoreFailure {
+    CoreFailure::new(
+        ErrorCode::InvalidOp,
+        "The changes of the DBML code do not fit its text",
+    )
 }
 
 fn replaces_document(operation: &Value) -> bool {

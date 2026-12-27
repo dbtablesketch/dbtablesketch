@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use dbtablesketch_core::live::{
-    BatchFailure, EarlierBatch, LiveBatch, LiveDocument, find_reason, find_replaced,
+    BatchFailure, CodeConflict, EarlierBatch, LiveBatch, LiveDocument, find_reason, find_replaced,
 };
 use dbtablesketch_core::model::Id;
 use dbtablesketch_core::protocol::{CoreFailure, ErrorCode};
@@ -117,6 +117,16 @@ impl RefusedBatch {
         )
     }
 
+    /// The typed code does not fit the text of now.
+    fn code_conflict(batch_id: &str, conflict: &CodeConflict) -> Self {
+        Self {
+            batch_id: batch_id.to_owned(),
+            code: RefusalCode::Server("code_conflict"),
+            message: conflict.message.to_owned(),
+            details: Some(conflict.details()),
+        }
+    }
+
     /// Another server stored a batch first, each time this one ran.
     pub(super) fn too_many_changes(batch_id: &str) -> Self {
         Self::of_failure(
@@ -183,6 +193,9 @@ pub(super) fn run_sent_batch(
         Ok(run) => run,
         Err(BatchFailure::DocumentTooLarge) => {
             return Ok(Err(RefusedBatch::diagram_too_large(&sent.batch_id)));
+        }
+        Err(BatchFailure::CodeConflict(conflict)) => {
+            return Ok(Err(RefusedBatch::code_conflict(&sent.batch_id, &conflict)));
         }
         Err(BatchFailure::Core(failure)) => {
             let reason = find_reason(&failure, user_id, base_revision, &earlier);

@@ -315,7 +315,7 @@ fn take_in_reading(
 
 /// Whether the diagram still reads as the same DBML once `change` is made, compared by name. The
 /// order of its objects counts only when `is_any_order` is false.
-fn says_the_same(diagram: &Diagram, change: &SchemaChange, is_any_order: bool) -> bool {
+pub(crate) fn says_the_same(diagram: &Diagram, change: &SchemaChange, is_any_order: bool) -> bool {
     let mut change = change.clone();
     if is_any_order {
         change = change.without_order();

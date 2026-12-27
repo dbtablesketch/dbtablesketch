@@ -124,6 +124,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Sizes on `064315ed`: `core.wasm` 470,677 bytes gzip (19 more than on `e03c0e01`), `dbml.wasm` 401,114 (149 more). The commit after it takes the cause in `dbml.wasm` out again, which the `wasm` job has to show. `live_batch_speed` was not run again. The image's budget is checked by the Docker workflow.
 - Checked by the adviser on Part 1 is checked from its code, Status and Handoff; its tests had not run when part 2 began.
 - CI on `d57cd22c`: two tests of part 1 were wrong (an enum value without its comment, an id for half a table) and the image was over its budget (D15); both mended. `dbml.wasm` is back at 400,967 bytes.
+- Part 2 is under way: its code and tests are pushed to be run by CI, and `live-code-timing.yml` measures it and is taken out again.
 - Left: parts 2, 3, 4, 4b and 5.
 - For part 2: typed code goes through the same `CodeReader`. After `open` or `follow` in the state `Follows` its last reading is the document. In the state `HasErrors` the reader is empty, so give it the diagram first (`start_reader`).
 - For part 3: when a batch wrote the whole text again (D5, CM-03.7) nothing in it says so; an editor that wants to warn that the comments are gone needs a field for it.

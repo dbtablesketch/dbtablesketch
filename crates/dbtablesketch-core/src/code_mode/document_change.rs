@@ -4,6 +4,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+#[cfg(feature = "live")]
+use serde::{Deserialize, Serialize};
+
 use super::SchemaChange;
 use crate::document_lookup::ObjectKind;
 use crate::editing::{ChangeRecorder, DiagramValue, ListOwner, Place};
@@ -15,8 +18,9 @@ use crate::model::{
 /// New places by object id; `None` takes the place away.
 type Places<Layout> = Vec<(Id, Option<Layout>)>;
 
-/// A change of places on the canvas.
+/// A change of places on the canvas. A batch of typed code carries it to every copy.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[cfg_attr(feature = "live", derive(Serialize, Deserialize))]
 pub struct LayoutChange {
     /// Tables.
     pub tables: Places<TableLayout>,
@@ -49,6 +53,12 @@ fn without_removed<Layout>(removed: &[Id], places: &BTreeMap<Id, Layout>) -> Pla
 }
 
 impl LayoutChange {
+    /// Whether every place stays as it is.
+    #[cfg(feature = "live")]
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
     /// The places a change of the schema takes away, and the lines it turns around. Called before
     /// the schema changes.
     pub fn following(change: &SchemaChange, schema: &SchemaSection, layout: &Layout) -> Self {

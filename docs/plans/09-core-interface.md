@@ -1132,7 +1132,7 @@ connection with 1008.
 | From the editor | Fields |
 | --- | --- |
 | `join` | `revision` (what `GET` answered or the last one received), `app_version` |
-| `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), `created_ids`, and either `operations` or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with this person's own waiting changes) |
+| `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`) and `created_objects` (`[{ id, kind, name }]`), below |
 | `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `view` (the visible rectangle) |
 
 | From the server | Fields |
@@ -1178,7 +1178,10 @@ connection with 1008.
 - **`created_ids`** are taken in order. When running a batch needs others (a
   dialect change that met a new column), the server's list in `batch` counts,
   and the sender runs its batch again with it. New objects of typed code take
-  the sender's id for the object of that name
+  the sender's id for the object of that name: `created_objects` has them in the
+  order the sender's reader met them, with what the text calls each (`tags`,
+  `tags.id`, for an index without a name `tags.(id, name)`). The server's
+  `created_ids` are those it used
 - **`created_ids` come from a browser**: a batch that gives a new object an id the
   document has is `refused` with `conflict`
 - **`replaced`** compares the fields a batch wrote with those of the batches after
@@ -1230,6 +1233,38 @@ connection with 1008.
   then has errors is `refused` with `code_conflict`. A `batch` of operations
   carries the text edits the server made of it, so an editor without the code
   open never loads `dbml.wasm` for it
+- **`own_waiting`** has every batch of the sender that the server had not confirmed
+  when the code was typed, oldest first, with how it changed the sender's text (null
+  when the diagram has none). When one of them was refused, nobody has the text that
+  the code was typed in, and it is refused too
+- **How code moves**: nothing that anybody typed is dropped.
+  - Of two inserts at one place both stay, the earlier batch's first
+  - Text typed in a place that another deleted stays there as whole lines. When it is
+    less than a line it would run together with other text: `code_conflict`
+  - The same text replaced by the same text counts once. Replaced by two different
+    ones, or typed in while another replaced it: `code_conflict`
+  - Whoever replaced more than another deleted of it, has written all that is there
+- **The `batch` of typed code** has the `code_changes` as made on the server's text and
+  `schema_change`: `{ schema: { set, removed, orders }, name, description, layout }`,
+  without what stays as it is. `set` has the objects that are new or not as they were,
+  tables whole, `orders` the ids of each list whose order changed, and `layout` the
+  places of what came (null for what went). A copy makes both and reads nothing
+- **`code_conflict`** has `details.diagnostics`, the errors of the text with the code
+  moved into it (empty when it could not be moved), and when a batch after
+  `base_revision` is the reason `details.user_id` and, when a name tells which,
+  `details.object`: `{ id, kind, name, change }` with `change` `added`, `deleted` or
+  `renamed`. Code that had errors before it was moved has neither. With
+  `details.can_be_sent_again` only its place could not be told: the editor moves it
+  behind the batches it has got since and sends it again
+- **The first code** of a diagram without a text is placed in the one that an editor
+  shows for it: the comment with the syntax and the writer's text. So are the
+  `code_changes` of its `batch`, and every copy writes that text itself, so all have
+  to run the same version of the writer. Two people can do this at the same moment;
+  after a change of the diagram by somebody else, but for its layout, the code has to
+  be sent again (`can_be_sent_again`)
+- **Code for a text that is behind the diagram** is `refused` with `conflict`, since it
+  would take back what the diagram has and the text does not. The next batch of
+  operations writes the text again
 - **Refused** codes: those of the core, `forbidden` (the level), `code_conflict`
   and `diagram_too_large`
 - **The order of what an editor is told**: `joined`, the missing batches, then
