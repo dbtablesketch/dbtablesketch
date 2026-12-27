@@ -24,6 +24,7 @@ use crate::features::embeds::repository::EmbedTokenRepository;
 use crate::features::folders::repository::FolderRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
+use crate::features::invitations::mail_limits::InvitationMailLimits;
 use crate::features::invitations::repository::InvitationRepository;
 use crate::features::live::open_diagrams::OpenDiagrams;
 use crate::features::live::repository::BatchRepository;
@@ -76,6 +77,8 @@ pub struct AppState {
     pub user_groups: Arc<dyn UserGroupRepository>,
     /// Where invitations are stored (TM-01.2).
     pub invitations: Arc<dyn InvitationRepository>,
+    /// The mails each person's invitations sent, shared by every request (TM-09.5).
+    pub invitation_mail_limits: Arc<InvitationMailLimits>,
     /// Where the links to set a new password are stored (AC-05).
     pub password_resets: Arc<dyn PasswordResetRepository>,
     /// The requests for such a link that count or wait, shared by every request (AC-05.6).
@@ -167,6 +170,7 @@ impl AppState {
             teams: database.teams,
             user_groups: database.user_groups,
             invitations: database.invitations,
+            invitation_mail_limits: Arc::new(InvitationMailLimits::default()),
             password_resets: database.password_resets,
             password_reset_requests: Arc::new(PasswordResetRequests::default()),
             diagrams: database.diagrams,

@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 Mailed invitations
+- [x] Part 1 Mailed invitations (2026-12-28; its tests have run in no place yet, CI on its commit is open)
 - [ ] Part 2 Invitations on the page
 - [ ] Part 3 Confirmed addresses and security notices
 - [ ] Part 4 Notifications on the server
@@ -86,12 +86,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-28, adviser): the token of an unsubscribe link is not stored: it names the account and the kind and is signed with a key derived from the instance key for this purpose alone. Reason: every notice has one and they have to work for as long as the mail lies somewhere; a table of them would only grow. A server whose instance key changed answers 404 to old links, and the settings page still works.
 - D4 (2026-12-28, adviser): the limits of TM-09.5 and AC-06.1 are counted in memory, as those of the password reset are. Reason: a restart that forgets them lets a few mails more through, and nothing else depends on them.
 - D5 (2026-12-28, adviser): a mail that is dropped, for whatever reason, never changes what the request did. Reason: the invitation, the grant and the new password are there with or without it.
+- D6 (2026-12-28, part 1): whoever sends an invitation again becomes its inviter, in the mail, in the list and for the limits; its id and what it gives stay. Reason: the mail names the person who really sent it, and the link then depends on the rights of somebody who has them now.
+- D7 (2026-12-28, part 1): sending again writes the same audit event as inviting (`invitation_created`, `diagram_invitation_created`, `account_invitation_created`), with the invitation's id. Reason: the log says "invited" already when the same email is invited twice, and three more kinds would tell its reader nothing more.
+- D8 (2026-12-28, part 1): the 3 mails a day of TM-09.5 count for one inviter and one address together, as the criterion says "one person's invitations". A request that is refused counts for neither limit.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1. With email on, the three ways to invite send a mail and answer `email_status`; `send_email: false` and the limits make it `not_sent`. `cargo clippy --all-targets`, `cargo fmt --check`, the format check and lint pass locally.
+- Not run yet: every Rust test of this part, on both databases: `tests/invitation_mails.rs` (new), the unit tests in `mail_limits.rs` and `mail_text.rs`, and the changed `email_queue`, `invitations`, `diagram_invitations`, `instance_invitations`, `audit_events_of_*`, `audit_secrets`, `guards` and `*_route_*`. CI on the part's commit is open: part 2 reads its check runs first and fixes what failed. `bun run check` ended with 4 type errors in `apps/web/src/lib/core/`, all "Cannot find module" for the generated `wasm-modules/`, which this worktree has not built.
+- Left: parts 2 to 5.
+- For part 2, the API:
+  - `POST` to `/api/teams/{id}/invitations`, `/api/diagrams/{id}/invitations` and `/api/instance/invitations` takes `send_email` (true when missing) and answers `email_status`, `queued` or `not_sent`.
+  - The three lists (a diagram's is `invitations` of `GET /access`) have `email_status`: `queued`, `sent`, `not_sent`, or null for an invitation made before this version.
+  - `POST <list>/{invitation_id}/send-again`, without a body, answers 200 with the fields of a made invitation, the new `link` included; 404 `invitation_not_found` when it is gone. It works with email off too and is then `not_sent`.
+- For part 3 and 4: `MailQueueService::enqueue_and_tell(mail, receiver)` tells a `MailOutcomeReceiver` once `Sent` or `NotSent`; `enqueue` is as before. A new kind of mail goes into `mail_text.rs` and `example_of_every_kind`; `readable_time` there says a time in UTC. The migration is 0016; the next free number is 0017.
+- Known and left so: a mail that waits for another try when its invitation is sent again or revoked is still sent, with a link that answers 404. D2's mails made at their turn (part 4) could drop it.
+- Decisions: D1 to D8.
+- Files: `features/email/mail_queue.rs`, `mail_text.rs`, `features/invitations/` (`invitation_mail.rs`, `mail_limits.rs` new), `infrastructure/db/invitation_sql.rs`, both `invitations.rs` adapters, `migrations/*/0016_invitation_emails.sql`, the three `route_rules.rs`, `state.rs`, `main.rs`.
 - Open questions: none.

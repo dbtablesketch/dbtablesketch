@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
-use super::invitation::Invitation;
+use super::invitation::{Invitation, InvitationEmailStatus};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::audit::event::AuditSource;
@@ -15,12 +15,21 @@ use crate::features::teams::role::{RoleCheck, TeamRole};
 pub struct NewInvitation {
     /// A UUID v7.
     pub id: String,
-    /// The SHA-256 of the link's token, as lowercase hex.
-    pub token_hash: String,
     /// The invited email address, trimmed.
     pub email: String,
+    /// Its link.
+    pub link: NewInvitationLink,
+}
+
+/// The link of an invitation to store, a new one's or in place of an earlier link. Not `Debug`, as
+/// [`NewInvitation`].
+pub struct NewInvitationLink {
+    /// The SHA-256 of the link's token, as lowercase hex.
+    pub token_hash: String,
     /// When it stops working.
     pub expires_at: OffsetDateTime,
+    /// What becomes of its mail.
+    pub email_status: InvitationEmailStatus,
 }
 
 /// Where the invited person is once they accepted.
@@ -48,7 +57,8 @@ pub struct AcceptedDiagram {
 #[async_trait]
 pub trait InvitationRepository: Send + Sync {
     /// Stores an invitation to a team by the person asking, in place of the team's earlier one for the same
-    /// email, compared without case. Refused as [`RoleCheck::judge`] does.
+    /// email, compared without case, and answers it as it is stored. Refused as [`RoleCheck::judge`]
+    /// does.
     async fn invite_to_team(
         &self,
         role_check: RoleCheck<'_>,
@@ -56,7 +66,7 @@ pub trait InvitationRepository: Send + Sync {
         role: TeamRole,
         new_invitation: NewInvitation,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError>;
+    ) -> Result<Invitation, AppError>;
 
     /// The same to a diagram, in place of the diagram's earlier one for the email. Refused as
     /// [`LevelCheck::judge`] does.
@@ -67,7 +77,7 @@ pub trait InvitationRepository: Send + Sync {
         level: AccessLevel,
         new_invitation: NewInvitation,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError>;
+    ) -> Result<Invitation, AppError>;
 
     /// The team's invitations, in no order, also those that do not work any more. Whoever asks was
     /// checked before. A diagram's are in `GrantRepository::read_access`.
@@ -99,7 +109,7 @@ pub trait InvitationRepository: Send + Sync {
         admin_user_id: &str,
         new_invitation: NewInvitation,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError>;
+    ) -> Result<Invitation, AppError>;
 
     /// The invitations to the instance, as [`InvitationRepository::list_team_invitations`] answers a
     /// team's.
@@ -113,6 +123,49 @@ pub trait InvitationRepository: Send + Sync {
         invitation_id: &str,
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
+
+    /// Gives one of the team's invitations a new link in place of its old one and makes the person
+    /// asking its maker, which is in the log as inviting is (TM-09.4). Refused as
+    /// [`RoleCheck::judge`] does, then with `invitation_not_found` when there is none.
+    async fn renew_link_of_team(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        invitation_id: &str,
+        new_link: NewInvitationLink,
+        audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError>;
+
+    /// The same for one of the diagram's. Refused first as [`LevelCheck::judge`] does.
+    async fn renew_link_of_diagram(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        invitation_id: &str,
+        new_link: NewInvitationLink,
+        audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError>;
+
+    /// The same for one of the instance's. Refused first as
+    /// [`InvitationRepository::invite_to_instance`] is.
+    async fn renew_link_of_instance(
+        &self,
+        admin_user_id: &str,
+        invitation_id: &str,
+        new_link: NewInvitationLink,
+        audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError>;
+
+    /// Stores what became of the mail with the link that has this token hash. A link that is gone
+    /// is no error.
+    async fn store_email_status(
+        &self,
+        token_hash: &str,
+        email_status: InvitationEmailStatus,
+    ) -> Result<(), AppError>;
+
+    /// Stores that no mail that waited was sent. For the start of the server, whose queue is empty.
+    async fn give_up_waiting_emails(&self) -> Result<(), AppError>;
 
     /// The invitation of any kind with this token hash, whether or not it still works.
     async fn find_invitation(&self, token_hash: &str) -> Result<Option<Invitation>, AppError>;

@@ -6,7 +6,9 @@ use super::read_time;
 use super::team_sql::stored_role;
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
-use crate::features::invitations::invitation::{Invitation, InvitationTarget};
+use crate::features::invitations::invitation::{
+    Invitation, InvitationEmailStatus, InvitationTarget,
+};
 use crate::features::users::instance_role::InstanceRole;
 
 /// Selects an [`InvitationRow`] for each invitation that fits `$condition`, to a team, to a
@@ -15,7 +17,7 @@ macro_rules! select_invitations_sql {
     ($condition:literal) => {
         concat!(
             "SELECT invitations.id, invitations.email, invitations.expires_at, \
-             invitations.invited_by, inviters.name AS inviter_name, \
+             invitations.email_status, invitations.invited_by, inviters.name AS inviter_name, \
              inviters.suspended_at AS inviter_suspended_at, \
              inviters.role AS inviter_instance_role, \
              teams.id AS team_id, teams.name AS team_name, invitations.role, \
@@ -68,15 +70,45 @@ pub(super) const DELETE_OF_DIAGRAM_FOR_PERSON: &str = "DELETE FROM invitations \
      WHERE diagram_id = $1 AND lower(email) = (SELECT lower(email) FROM users WHERE id = $2)";
 
 pub(super) const INSERT_TO_TEAM: &str = "INSERT INTO invitations \
-     (id, token_hash, email, invited_by, expires_at, team_id, role) \
-     VALUES ($1, $2, $3, $4, $5, $6, $7)";
+     (id, token_hash, email, invited_by, expires_at, email_status, team_id, role) \
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
 
 pub(super) const INSERT_TO_DIAGRAM: &str = "INSERT INTO invitations \
-     (id, token_hash, email, invited_by, expires_at, diagram_id, level) \
-     VALUES ($1, $2, $3, $4, $5, $6, $7)";
+     (id, token_hash, email, invited_by, expires_at, email_status, diagram_id, level) \
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
 
 pub(super) const INSERT_TO_INSTANCE: &str = "INSERT INTO invitations \
-     (id, token_hash, email, invited_by, expires_at) VALUES ($1, $2, $3, $4, $5)";
+     (id, token_hash, email, invited_by, expires_at, email_status) VALUES ($1, $2, $3, $4, $5, $6)";
+
+/// Gives an invitation the token hash `$1`, the time `$2`, the mail status `$3` and the maker `$4`, when
+/// it fits `$condition`.
+macro_rules! renew_link_sql {
+    ($condition:literal) => {
+        concat!(
+            "UPDATE invitations SET token_hash = $1, expires_at = $2, email_status = $3, \
+             invited_by = $4 WHERE ",
+            $condition
+        )
+    };
+}
+
+/// Gives the invitation `$5` of the team `$6` a new link.
+pub(super) const RENEW_LINK_OF_TEAM: &str = renew_link_sql!("id = $5 AND team_id = $6");
+
+/// Gives the invitation `$5` of the diagram `$6` a new link.
+pub(super) const RENEW_LINK_OF_DIAGRAM: &str = renew_link_sql!("id = $5 AND diagram_id = $6");
+
+/// Gives the invitation `$5` of the instance a new link.
+pub(super) const RENEW_LINK_OF_INSTANCE: &str =
+    renew_link_sql!("id = $5 AND team_id IS NULL AND diagram_id IS NULL");
+
+/// Stores the mail status `$2` for the link with the token hash `$1`.
+pub(super) const UPDATE_EMAIL_STATUS: &str =
+    "UPDATE invitations SET email_status = $2 WHERE token_hash = $1";
+
+/// Stores that no waiting mail was sent.
+pub(super) const GIVE_UP_WAITING_EMAILS: &str =
+    "UPDATE invitations SET email_status = 'not_sent' WHERE email_status = 'queued'";
 
 /// Revokes the invitation `$2` of the team `$1` and answers the role it gave, for the audit log.
 pub(super) const DELETE_OF_TEAM: &str =
@@ -117,6 +149,7 @@ pub(super) struct InvitationRow {
     id: String,
     email: String,
     expires_at: String,
+    email_status: Option<String>,
     invited_by: String,
     inviter_name: String,
     inviter_suspended_at: Option<String>,
@@ -167,12 +200,20 @@ impl InvitationRow {
                 .ok_or_else(|| AppError::internal("a stored role is one of the two"))?;
             InvitationTarget::Instance { inviter_role }
         };
+        let email_status = self
+            .email_status
+            .map(|text| {
+                InvitationEmailStatus::parse(&text)
+                    .ok_or_else(|| AppError::internal("a stored mail status is one of the three"))
+            })
+            .transpose()?;
         Ok(Invitation {
             id: self.id,
             email: self.email,
             expires_at: read_time(&self.expires_at)?,
             inviter_name: self.inviter_name,
             is_inviter_suspended: self.inviter_suspended_at.is_some(),
+            email_status,
             target,
         })
     }

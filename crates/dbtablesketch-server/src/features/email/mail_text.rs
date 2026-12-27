@@ -5,7 +5,11 @@
 //!
 //! Every kind is in this file and in [`example_of_every_kind`], which the tests go through.
 
+use time::{OffsetDateTime, UtcOffset};
+
 use super::mail_sender::Mail;
+use crate::features::access::level::AccessLevel;
+use crate::features::teams::role::TeamRole;
 
 /// A kind of mail, with what one mail of it needs.
 pub trait MailKind: Send + Sync {
@@ -146,6 +150,144 @@ impl MailKind for PasswordResetMail {
     }
 }
 
+/// An invitation to a team (TM-09.3).
+pub struct TeamInvitationMail {
+    /// The name of the person who invited.
+    pub inviter_name: String,
+    /// The team's name.
+    pub team_name: String,
+    /// The role the invitation gives.
+    pub role: TeamRole,
+    /// When the link stops working.
+    pub expires_at: OffsetDateTime,
+    /// The link with its token.
+    pub link: String,
+}
+
+impl MailKind for TeamInvitationMail {
+    fn name(&self) -> &'static str {
+        "team_invitation"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} invited you to {}", self.inviter_name, self.team_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let role = match self.role {
+            TeamRole::Member => "a member",
+            TeamRole::Admin => "an admin",
+            TeamRole::Owner => "an owner",
+        };
+        let invitation = format!(
+            "{} invited you to the team {} on DBTableSketch, as {role}.",
+            self.inviter_name, self.team_name
+        );
+        invitation_paragraphs(invitation, &self.link, self.expires_at)
+    }
+}
+
+/// An invitation to a diagram (TM-09.3). A guest never reads the name of the diagram's team
+/// (TM-06.3), so it has no place here.
+pub struct DiagramInvitationMail {
+    /// The name of the person who invited.
+    pub inviter_name: String,
+    /// The diagram's name.
+    pub diagram_name: String,
+    /// The level the invitation gives.
+    pub level: AccessLevel,
+    /// When the link stops working.
+    pub expires_at: OffsetDateTime,
+    /// The link with its token.
+    pub link: String,
+}
+
+impl MailKind for DiagramInvitationMail {
+    fn name(&self) -> &'static str {
+        "diagram_invitation"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} invited you to {}", self.inviter_name, self.diagram_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let right = match self.level {
+            AccessLevel::View => "view",
+            AccessLevel::Comment => "view and comment on",
+            AccessLevel::Edit => "edit",
+            AccessLevel::Admin => "edit and manage access to",
+        };
+        let invitation = format!(
+            "{} invited you to {right} the diagram {} on DBTableSketch.",
+            self.inviter_name, self.diagram_name
+        );
+        invitation_paragraphs(invitation, &self.link, self.expires_at)
+    }
+}
+
+/// An invitation to make an account on the instance (SV-10.2, TM-09.3).
+pub struct InstanceInvitationMail {
+    /// The name of the person who invited.
+    pub inviter_name: String,
+    /// When the link stops working.
+    pub expires_at: OffsetDateTime,
+    /// The link with its token.
+    pub link: String,
+}
+
+impl MailKind for InstanceInvitationMail {
+    fn name(&self) -> &'static str {
+        "instance_invitation"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} invited you to DBTableSketch", self.inviter_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let invitation = format!(
+            "{} invited you to DBTableSketch, as a member of the server.",
+            self.inviter_name
+        );
+        invitation_paragraphs(invitation, &self.link, self.expires_at)
+    }
+}
+
+/// What the mail of every invitation says. It is the same whether or not the address has an account.
+fn invitation_paragraphs(
+    invitation: String,
+    link: &str,
+    expires_at: OffsetDateTime,
+) -> Vec<Paragraph> {
+    vec![
+        Paragraph::Text(invitation),
+        Paragraph::Link {
+            introduction: "To accept the invitation, open this link:".to_owned(),
+            address: link.to_owned(),
+        },
+        Paragraph::Text(format!(
+            "The link works once, for this email address, until {}.",
+            readable_time(expires_at)
+        )),
+        Paragraph::Text("If you did not expect this invitation, ignore this email.".to_owned()),
+    ]
+}
+
+/// A time as a mail says it, such as `20 December 2026, 09:30 UTC`: a mail does not know where its
+/// reader is.
+fn readable_time(time: OffsetDateTime) -> String {
+    let time = time.to_offset(UtcOffset::UTC);
+    format!(
+        "{} {} {}, {:02}:{:02} UTC",
+        time.day(),
+        time.month(),
+        time.year(),
+        time.hour(),
+        time.minute()
+    )
+}
+
 /// One mail of every kind, for the tests: `chosen_text` stands wherever a person chose the text, and
 /// at the end of each address. A new kind gets its line here.
 pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
@@ -153,6 +295,25 @@ pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
         Box::new(TestMail),
         Box::new(PasswordResetMail {
             reset_link: format!("https://diagrams.example.com/reset-password#{chosen_text}"),
+        }),
+        Box::new(TeamInvitationMail {
+            inviter_name: chosen_text.to_owned(),
+            team_name: chosen_text.to_owned(),
+            role: TeamRole::Member,
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+            link: format!("https://diagrams.example.com/invite#{chosen_text}"),
+        }),
+        Box::new(DiagramInvitationMail {
+            inviter_name: chosen_text.to_owned(),
+            diagram_name: chosen_text.to_owned(),
+            level: AccessLevel::Comment,
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+            link: format!("https://diagrams.example.com/invite#{chosen_text}"),
+        }),
+        Box::new(InstanceInvitationMail {
+            inviter_name: chosen_text.to_owned(),
+            expires_at: OffsetDateTime::UNIX_EPOCH,
+            link: format!("https://diagrams.example.com/invite#{chosen_text}"),
         }),
     ]
 }
@@ -175,6 +336,17 @@ mod tests {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), kind_count, "two kinds share a name");
+    }
+
+    // AC: TM-09.3
+    #[test]
+    fn tm_09_3_a_time_is_said_in_utc() {
+        let time = OffsetDateTime::UNIX_EPOCH + time::Duration::minutes(65);
+        let offset = UtcOffset::from_hms(-5, 0, 0).expect("the offset exists");
+        assert_eq!(
+            readable_time(time.to_offset(offset)),
+            "1 January 1970, 01:05 UTC"
+        );
     }
 
     // AC: SV-11.7

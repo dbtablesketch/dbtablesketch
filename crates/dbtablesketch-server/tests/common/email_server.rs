@@ -9,6 +9,7 @@ use dbtablesketch_server::features::email::mail_queue::{MailQueue, MailQueueServ
 use dbtablesketch_server::features::email::mail_sender::{Mail, MailSender};
 use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::email::settings::{EmailSettings, GivenEmailSettings};
+use dbtablesketch_server::features::invitations::mail_limits::InvitationMailLimits;
 use dbtablesketch_server::features::password_reset::requests::PasswordResetRequests;
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
@@ -52,6 +53,7 @@ pub struct EmailServer {
     pub mail_sender: Arc<dyn MailSender>,
     pub mail_queue: Arc<MailQueue>,
     pub password_reset_requests: Arc<PasswordResetRequests>,
+    pub invitation_mail_limits: Arc<InvitationMailLimits>,
     /// Every answer's body, for the tests that look for a secret in them.
     pub bodies: Mutex<Vec<String>>,
 }
@@ -66,6 +68,7 @@ impl EmailServer {
             mail_sender: Arc::new(SmtpSender::default()),
             mail_queue: Arc::new(MailQueue::default()),
             password_reset_requests: Arc::new(PasswordResetRequests::default()),
+            invitation_mail_limits: Arc::new(InvitationMailLimits::default()),
             bodies: Mutex::new(Vec::new()),
         }
     }
@@ -79,6 +82,7 @@ impl EmailServer {
             mail_sender: Arc::clone(&self.mail_sender),
             mail_queue: Arc::clone(&self.mail_queue),
             password_reset_requests: Arc::clone(&self.password_reset_requests),
+            invitation_mail_limits: Arc::clone(&self.invitation_mail_limits),
             sign_in_limiter: Arc::clone(&self.people.sign_in_limiter),
             failed_sign_in_events: Arc::clone(&self.people.failed_sign_in_events),
             ..self.people.database.state()

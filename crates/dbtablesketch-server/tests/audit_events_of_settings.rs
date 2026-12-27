@@ -39,8 +39,9 @@ const EXPORT_PATH: &str = "/audit/export";
 
 /// What sending the example request of a line once more does.
 fn is_done_again(rule: &InstanceRouteRule) -> bool {
-    // Each export and each invitation is one of its own.
-    rule.path == EXPORT_PATH || (rule.method == Method::POST && rule.path == "/invitations")
+    // Each export and each link of an invitation is one of its own.
+    rule.path == EXPORT_PATH
+        || (rule.method == Method::POST && rule.path.starts_with("/invitations"))
 }
 
 /// The events the example request of a line writes, which answered this.
@@ -56,7 +57,7 @@ async fn expected_events(
         return vec![event_by(&admin_user_id, kind, "", "instance", details)];
     }
     let (subject_id, details) = match (rule.method.as_str(), rule.path) {
-        ("POST", "/invitations") => {
+        ("POST", "/invitations" | "/invitations/{invitation_id}/send-again") => {
             let invitation_id = answer.json()["id"].as_str().map(str::to_owned);
             (invitation_id.expect("an invitation has an id"), json!({}))
         }

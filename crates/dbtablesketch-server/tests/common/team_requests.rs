@@ -70,6 +70,7 @@ pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
             Some(json!({ "email": "new@example.com", "role": "member" }).to_string()),
             StatusCode::CREATED,
         ),
+        ("POST", "/invitations/{invitation_id}/send-again") => (None, StatusCode::OK),
         ("DELETE", "/invitations/{invitation_id}") => (None, StatusCode::NO_CONTENT),
         (method, path) => panic!("add a request for {method} {TEAM_PATH}{path} to this test"),
     }

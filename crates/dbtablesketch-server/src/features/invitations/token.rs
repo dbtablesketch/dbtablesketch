@@ -23,6 +23,12 @@ impl InvitationToken {
         &self.0
     }
 
+    /// The link below the app's address. The token stands after `#`, which a browser sends to no
+    /// server.
+    pub fn link(&self, app_url: &str) -> String {
+        format!("{}/invite#{}", app_url.trim_end_matches('/'), self.0)
+    }
+
     /// The SHA-256 of the token as lowercase hex: all that the `invitations` table stores.
     pub fn hash(&self) -> String {
         session_token_hash(&self.0)

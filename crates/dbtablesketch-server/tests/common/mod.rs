@@ -73,9 +73,10 @@ use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::{
     InstanceSettingsRepository, SettingChangesReader,
 };
-use dbtablesketch_server::features::invitations::invitation::Invitation;
+use dbtablesketch_server::features::invitations::invitation::{Invitation, InvitationEmailStatus};
+use dbtablesketch_server::features::invitations::mail_limits::InvitationMailLimits;
 use dbtablesketch_server::features::invitations::repository::{
-    AcceptedInvitation, InvitationRepository, NewInvitation,
+    AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
 };
 use dbtablesketch_server::features::live::open_diagrams::OpenDiagrams;
 use dbtablesketch_server::features::live::repository::{
@@ -890,7 +891,7 @@ impl InvitationRepository for NoInvitationRepository {
         _role: TeamRole,
         _new_invitation: NewInvitation,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Invitation, AppError> {
         Err(team_not_found())
     }
 
@@ -901,7 +902,7 @@ impl InvitationRepository for NoInvitationRepository {
         _level: AccessLevel,
         _new_invitation: NewInvitation,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Invitation, AppError> {
         Err(diagram_not_found())
     }
 
@@ -934,8 +935,8 @@ impl InvitationRepository for NoInvitationRepository {
         _admin_user_id: &str,
         _new_invitation: NewInvitation,
         _audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
-        Ok(())
+    ) -> Result<Invitation, AppError> {
+        Err(AppError::InvitationNotFound)
     }
 
     async fn list_instance_invitations(&self) -> Result<Vec<Invitation>, AppError> {
@@ -948,6 +949,50 @@ impl InvitationRepository for NoInvitationRepository {
         _invitation_id: &str,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn renew_link_of_team(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _invitation_id: &str,
+        _new_link: NewInvitationLink,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn renew_link_of_diagram(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _invitation_id: &str,
+        _new_link: NewInvitationLink,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn renew_link_of_instance(
+        &self,
+        _admin_user_id: &str,
+        _invitation_id: &str,
+        _new_link: NewInvitationLink,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        Err(AppError::InvitationNotFound)
+    }
+
+    async fn store_email_status(
+        &self,
+        _token_hash: &str,
+        _email_status: InvitationEmailStatus,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn give_up_waiting_emails(&self) -> Result<(), AppError> {
         Ok(())
     }
 
@@ -1346,6 +1391,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         teams: Arc::new(NoTeamRepository),
         user_groups: Arc::new(NoUserGroupRepository),
         invitations: Arc::new(NoInvitationRepository),
+        invitation_mail_limits: Arc::new(InvitationMailLimits::default()),
         password_resets: Arc::new(NoPasswordResetRepository),
         password_reset_requests: Arc::new(PasswordResetRequests::default()),
         diagrams: Arc::new(NoDiagramRepository),

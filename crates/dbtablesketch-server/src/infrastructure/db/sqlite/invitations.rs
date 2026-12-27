@@ -13,9 +13,11 @@ use crate::features::access::grants::repository::Grantee;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
-use crate::features::invitations::invitation::{Invitation, InvitationTarget};
+use crate::features::invitations::invitation::{
+    Invitation, InvitationEmailStatus, InvitationTarget,
+};
 use crate::features::invitations::repository::{
-    AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation,
+    AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
 };
 use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::features::users::admin_count::judge_asking_admin;
@@ -70,6 +72,16 @@ pub(super) async fn find_by_token_hash(
     Ok(read_invitations(connection, rows).await?.pop())
 }
 
+/// The invitation this transaction has just stored with this token hash.
+async fn find_stored(
+    connection: &mut SqliteConnection,
+    token_hash: &str,
+) -> Result<Invitation, AppError> {
+    find_by_token_hash(connection, token_hash)
+        .await?
+        .ok_or_else(|| AppError::internal("a stored invitation is found"))
+}
+
 /// Every invitation to the diagram, read over this connection.
 pub(super) async fn read_diagram_invitations(
     connection: &mut SqliteConnection,
@@ -92,8 +104,8 @@ impl InvitationRepository for SqliteDatabase {
         role: TeamRole,
         new_invitation: NewInvitation,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
-        let expires_at = stored_time(new_invitation.expires_at)?;
+    ) -> Result<Invitation, AppError> {
+        let expires_at = stored_time(new_invitation.link.expires_at)?;
         let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
         sqlx::query(invitation_sql::DELETE_OF_TEAM_FOR_EMAIL)
             .bind(team_id)
@@ -103,10 +115,11 @@ impl InvitationRepository for SqliteDatabase {
             .map_err(AppError::internal)?;
         sqlx::query(invitation_sql::INSERT_TO_TEAM)
             .bind(&new_invitation.id)
-            .bind(&new_invitation.token_hash)
+            .bind(&new_invitation.link.token_hash)
             .bind(&new_invitation.email)
             .bind(role_check.user_id)
             .bind(&expires_at)
+            .bind(new_invitation.link.email_status.as_str())
             .bind(team_id)
             .bind(role.as_str())
             .execute(&mut *transaction)
@@ -119,7 +132,9 @@ impl InvitationRepository for SqliteDatabase {
             AuditDetails::role(None, Some(role)),
         );
         insert_audit_event(&mut transaction, audit_source, event).await?;
-        transaction.commit().await.map_err(AppError::internal)
+        let invitation = find_stored(&mut transaction, &new_invitation.link.token_hash).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(invitation)
     }
 
     async fn invite_to_diagram(
@@ -129,8 +144,8 @@ impl InvitationRepository for SqliteDatabase {
         level: AccessLevel,
         new_invitation: NewInvitation,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
-        let expires_at = stored_time(new_invitation.expires_at)?;
+    ) -> Result<Invitation, AppError> {
+        let expires_at = stored_time(new_invitation.link.expires_at)?;
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         sqlx::query(invitation_sql::DELETE_OF_DIAGRAM_FOR_EMAIL)
             .bind(diagram_id)
@@ -140,10 +155,11 @@ impl InvitationRepository for SqliteDatabase {
             .map_err(AppError::internal)?;
         sqlx::query(invitation_sql::INSERT_TO_DIAGRAM)
             .bind(&new_invitation.id)
-            .bind(&new_invitation.token_hash)
+            .bind(&new_invitation.link.token_hash)
             .bind(&new_invitation.email)
             .bind(level_check.user_id)
             .bind(&expires_at)
+            .bind(new_invitation.link.email_status.as_str())
             .bind(diagram_id)
             .bind(level.as_str())
             .execute(&mut *transaction)
@@ -157,7 +173,9 @@ impl InvitationRepository for SqliteDatabase {
             AuditDetails::level_of_invitation(&new_invitation.id, None, Some(level)),
         )
         .await?;
-        transaction.commit().await.map_err(AppError::internal)
+        let invitation = find_stored(&mut transaction, &new_invitation.link.token_hash).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(invitation)
     }
 
     async fn list_team_invitations(&self, team_id: &str) -> Result<Vec<Invitation>, AppError> {
@@ -229,8 +247,8 @@ impl InvitationRepository for SqliteDatabase {
         admin_user_id: &str,
         new_invitation: NewInvitation,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
-        let expires_at = stored_time(new_invitation.expires_at)?;
+    ) -> Result<Invitation, AppError> {
+        let expires_at = stored_time(new_invitation.link.expires_at)?;
         let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
         let accounts = read_standings(&mut transaction, [admin_user_id, admin_user_id]).await?;
         judge_asking_admin(admin_user_id, &accounts)?;
@@ -241,10 +259,11 @@ impl InvitationRepository for SqliteDatabase {
             .map_err(AppError::internal)?;
         sqlx::query(invitation_sql::INSERT_TO_INSTANCE)
             .bind(&new_invitation.id)
-            .bind(&new_invitation.token_hash)
+            .bind(&new_invitation.link.token_hash)
             .bind(&new_invitation.email)
             .bind(admin_user_id)
             .bind(&expires_at)
+            .bind(new_invitation.link.email_status.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
@@ -254,7 +273,9 @@ impl InvitationRepository for SqliteDatabase {
             AuditDetails::none(),
         );
         insert_audit_event(&mut transaction, audit_source, event).await?;
-        transaction.commit().await.map_err(AppError::internal)
+        let invitation = find_stored(&mut transaction, &new_invitation.link.token_hash).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(invitation)
     }
 
     async fn list_instance_invitations(&self) -> Result<Vec<Invitation>, AppError> {
@@ -289,6 +310,141 @@ impl InvitationRepository for SqliteDatabase {
             insert_audit_event(&mut transaction, audit_source, event).await?;
         }
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn renew_link_of_team(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        invitation_id: &str,
+        new_link: NewInvitationLink,
+        audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        let expires_at = stored_time(new_link.expires_at)?;
+        let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
+        let renewed = sqlx::query(invitation_sql::RENEW_LINK_OF_TEAM)
+            .bind(&new_link.token_hash)
+            .bind(&expires_at)
+            .bind(new_link.email_status.as_str())
+            .bind(role_check.user_id)
+            .bind(invitation_id)
+            .bind(team_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if renewed.rows_affected() == 0 {
+            return Err(AppError::InvitationNotFound);
+        }
+        let invitation = find_stored(&mut transaction, &new_link.token_hash).await?;
+        let InvitationTarget::Team { role, .. } = invitation.target else {
+            return Err(AppError::internal("an invitation of a team is to a team"));
+        };
+        let event = AuditEvent::of_team(
+            AuditKind::InvitationCreated,
+            team_id,
+            invitation_id,
+            AuditDetails::role(None, Some(role)),
+        );
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(invitation)
+    }
+
+    async fn renew_link_of_diagram(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        invitation_id: &str,
+        new_link: NewInvitationLink,
+        audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        let expires_at = stored_time(new_link.expires_at)?;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let renewed = sqlx::query(invitation_sql::RENEW_LINK_OF_DIAGRAM)
+            .bind(&new_link.token_hash)
+            .bind(&expires_at)
+            .bind(new_link.email_status.as_str())
+            .bind(level_check.user_id)
+            .bind(invitation_id)
+            .bind(diagram_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if renewed.rows_affected() == 0 {
+            return Err(AppError::InvitationNotFound);
+        }
+        let invitation = find_stored(&mut transaction, &new_link.token_hash).await?;
+        let InvitationTarget::Diagram { level, .. } = invitation.target else {
+            return Err(AppError::internal(
+                "an invitation of a diagram is to a diagram",
+            ));
+        };
+        insert_diagram_event(
+            &mut transaction,
+            audit_source,
+            AuditKind::DiagramInvitationCreated,
+            diagram_id,
+            AuditDetails::level_of_invitation(invitation_id, None, Some(level)),
+        )
+        .await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(invitation)
+    }
+
+    async fn renew_link_of_instance(
+        &self,
+        admin_user_id: &str,
+        invitation_id: &str,
+        new_link: NewInvitationLink,
+        audit_source: AuditSource<'_>,
+    ) -> Result<Invitation, AppError> {
+        let expires_at = stored_time(new_link.expires_at)?;
+        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        let accounts = read_standings(&mut transaction, [admin_user_id, admin_user_id]).await?;
+        judge_asking_admin(admin_user_id, &accounts)?;
+        let renewed = sqlx::query(invitation_sql::RENEW_LINK_OF_INSTANCE)
+            .bind(&new_link.token_hash)
+            .bind(&expires_at)
+            .bind(new_link.email_status.as_str())
+            .bind(admin_user_id)
+            .bind(invitation_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if renewed.rows_affected() == 0 {
+            return Err(AppError::InvitationNotFound);
+        }
+        let invitation = find_stored(&mut transaction, &new_link.token_hash).await?;
+        let event = AuditEvent::of_instance(
+            AuditKind::AccountInvitationCreated,
+            invitation_id,
+            AuditDetails::none(),
+        );
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(invitation)
+    }
+
+    async fn store_email_status(
+        &self,
+        token_hash: &str,
+        email_status: InvitationEmailStatus,
+    ) -> Result<(), AppError> {
+        sqlx::query(invitation_sql::UPDATE_EMAIL_STATUS)
+            .bind(token_hash)
+            .bind(email_status.as_str())
+            .execute(&self.writer)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(())
+    }
+
+    async fn give_up_waiting_emails(&self) -> Result<(), AppError> {
+        sqlx::query(invitation_sql::GIVE_UP_WAITING_EMAILS)
+            .execute(&self.writer)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(())
     }
 
     async fn find_invitation(&self, token_hash: &str) -> Result<Option<Invitation>, AppError> {
