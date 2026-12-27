@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/private-embeds` | 2026-12-27 |
 | Branch | `feat/private-embeds` from `origin/develop` at `8b836716`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#242] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 3 marks it ready) | 2026-12-27 |
+| Pull request | #1188 (draft; part 3 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #242 (SH-05); part sub-issues #1185 to #1187 (label `part`) | 2026-12-27 |
 | Criteria | SH-05.1 to SH-05.6 (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
