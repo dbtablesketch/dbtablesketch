@@ -431,7 +431,7 @@ fn an_undo_that_leaves_an_error_is_refused_with_the_reason() {
 
 // AC: RT-06.7
 #[test]
-fn a_deleted_table_comes_back_with_everything_no_text_says() {
+fn a_deleted_table_comes_back_with_its_id_place_and_sample_data() {
     let mut room = Room::shop();
     let id = room.table("items").id.clone();
     let column_id = room.table("items").columns[0].id.clone();
@@ -443,8 +443,10 @@ fn a_deleted_table_comes_back_with_everything_no_text_says() {
     ]));
     room.settle();
     let (text, before) = (room.text(), room.server.document.diagram().clone());
-    room.sara
-        .type_over("Table items {\n    item_id int [pk]\n}\n", "");
+    // The sample data has come into the block.
+    let start = text.find("Table items {").expect("the block");
+    let end = start + text[start..].find("\n}\n").expect("its end") + 3;
+    room.sara.type_over(&text[start..end], "");
     room.settle();
     assert_eq!(room.server.document.diagram().schema.tables.len(), 2);
     room.sara.send("undo", json!({})).expect("an undo");
@@ -595,6 +597,79 @@ fn the_first_code_of_a_diagram_is_sent_again_without_a_word() {
     assert!(text.contains("Table his") && text.contains("// Hers"));
 }
 
+// AC: RT-06.3
+#[test]
+fn code_that_met_another_which_was_undone_ends_equal() {
+    // The group and the note have no place yet, so the code of either gives them one.
+    let mut room = Room::shop();
+    room.omar.type_over("", "\nTable his {\n    id int\n}\n");
+    room.omar.send("undo", json!({})).expect("an undo");
+    room.omar.finish();
+    room.sara.type_over("", "\nTable hers {\n    id int\n}\n");
+    assert_eq!(room.omar.sent.len(), 2);
+    room.settle();
+    assert!(room.text().contains("Table hers"));
+    assert!(!room.text().contains("Table his"));
+}
+
+#[test]
+fn code_whose_place_is_never_told_is_not_sent_for_ever() {
+    let mut room = Room::shop();
+    room.sara
+        .type_over(ITEMS_LINE, &format!("{ITEMS_LINE}    more int\n"));
+    // A batch came in since she sent it, so another place can help.
+    room.omar.type_over("// The shop", "// Omar's shop");
+    let his = room.omar.sent.pop_front().expect("his code");
+    let his = room.server.accept("omar", &his);
+    room.omar.receive(his.text());
+    room.sara.receive(his.text());
+    let first = room.sara.sent.pop_front().expect("her code");
+    let refusal = Server::refuse_place(&first);
+    assert!(room.sara.receive(refusal.text()).is_empty());
+    room.sara.finish();
+    let second = room.sara.sent.pop_front().expect("it is sent again");
+    let as_json = |text: &str| -> Value { serde_json::from_str(text).expect("a message") };
+    let (first, second_try) = (as_json(&first), as_json(&second));
+    assert_eq!(first["batch_id"], second_try["batch_id"]);
+    assert_ne!(first["base_revision"], second_try["base_revision"]);
+    // Nothing did since, so it stays with her as any refused code.
+    let gone = room.sara.receive(Server::refuse_place(&second).text());
+    room.sara.finish();
+    assert!(room.sara.sent.is_empty());
+    assert_eq!(gone.len(), 1, "{gone:?}");
+    assert_eq!(gone[0]["code"], "code_conflict");
+    assert_eq!(gone[0]["is_code_kept"], true);
+    assert_eq!(gone[0]["details"]["can_be_sent_again"], Value::Null);
+    assert!(room.sara.code().contains("    more int\n"));
+    assert!(!room.text().contains("    more int\n"));
+    // It goes with what she types next.
+    room.sara.type_over("    more int\n", "    more bigint\n");
+    room.settle();
+    assert!(room.text().contains("    more bigint\n"));
+}
+
+#[test]
+fn code_is_sent_again_once_a_batch_before_it_is_gone() {
+    let mut room = Room::shop();
+    room.sara
+        .type_over(ITEMS_LINE, &format!("{ITEMS_LINE}    more int\n"));
+    room.sara.type_over("// Remember", "// Remember this");
+    let first = room.sara.sent.pop_front().expect("the first");
+    let second = room.sara.sent.pop_front().expect("the second");
+    // The server refuses the first, so it does not have the text that the second was typed in.
+    let gone = room.sara.receive(Server::refuse(&first).text());
+    assert_eq!(gone.len(), 1, "{gone:?}");
+    let refusal = room.server.accept("sara", &second);
+    let refused: Value = serde_json::from_str(refusal.text()).expect("a message");
+    assert_eq!(refused["details"]["can_be_sent_again"], true);
+    assert!(room.sara.receive(refusal.text()).is_empty());
+    assert_eq!(room.sara.sent.len(), 1);
+    assert!(room.exchange().saras.is_empty());
+    assert!(room.text().contains("// Remember this"));
+    assert!(!room.text().contains("    more int\n"));
+    assert!(room.sara.code().contains("    more int\n"));
+}
+
 #[test]
 fn code_typed_and_taken_away_again_leaves_a_diagram_without_a_text() {
     let mut room = Room::new(diagram());
@@ -624,8 +699,10 @@ fn a_text_that_is_behind_is_written_again_before_code_is_sent() {
     }
     room.settle();
     assert!(room.text().contains("Table clients"));
-    room.sara
-        .type_over("  item_id int [pk]\n", "  item_id int [pk]\n  more int\n");
+    room.sara.type_over(
+        "  item_id int [pk, not null]\n",
+        "  item_id int [pk, not null]\n  more int\n",
+    );
     room.settle();
     assert_eq!(room.table("items").columns.len(), 2);
 }

@@ -37,6 +37,8 @@ pub use typed_code::{
 pub use written_fields::{NameChange, WrittenCell, WrittenField, WrittenFields, WrittenName};
 
 #[cfg(all(test, feature = "dbml-import"))]
+mod code_simulation_tests;
+#[cfg(all(test, feature = "dbml-import"))]
 mod live_code_session_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod live_code_tests;

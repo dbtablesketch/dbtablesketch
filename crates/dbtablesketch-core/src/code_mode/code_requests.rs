@@ -321,6 +321,16 @@ fn take_in_reading(
             write_text_again(state, environment);
         }
     }
+    #[cfg(feature = "live")]
+    if !is_good
+        && state.live.is_some()
+        && started.edit_count > 0
+        && state.code.first_unsent(started.edit_count).is_empty()
+    {
+        // What was typed was taken away again, and the errors are those of the server's text.
+        let nothing = DocumentChange::default();
+        send_typed_code(state, environment, nothing, &[], started.edit_count);
+    }
     tell_reading(state, started, diagnostics);
 }
 

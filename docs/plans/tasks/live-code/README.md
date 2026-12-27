@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The text follows (2026-12-27; the tests of `live_code_tests.rs` have not run yet, CI on the last commit is open)
 - [x] Part 2 Typed code (2026-12-27; RT-06.3 and RT-06.4 passed on `6bfcf6ff`; six smaller tests mended after it have not run yet, CI on the last commit is open)
 - [x] Part 3 The editor's half (2026-12-27; the tests of `live_code_session_tests.rs` have not run yet, CI on the last commit is open)
-- [ ] Part 4 The simulation with code
+- [ ] Part 4 The simulation with code (under way: written, its first runs are on CI)
 - [ ] Part 4b Following only what changed
 - [ ] Part 5 Code on the server
 
@@ -104,6 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 4 under way (2026-12-27): `live/code_simulation_tests.rs` runs for the first time on CI; its failures are fixed next, in the same part. On `f6a74ad7` three tests of part 3 failed: two expected another text, one (seed 40) was a real difference between copies, mended in `take_in_run`.
 - Done: parts 1 to 3. The editor's core sends, receives and undoes typed code; no app uses it yet, and the server does not take such a batch over the connection.
   - `live/live_code_session.rs`: the text as layers. The server's text, an edit of each waiting batch (`TextLayer`), and the unsent code (`later_edits` of `CodeSession`). `take_text` takes them apart, `move_layer` and `show_text` put them together behind a change.
   - `live/own_code.rs`: `send_typed_code`, `turn_own_code` (undo and redo), `send_code_again` (`can_be_sent_again`), `note_text_behind`.

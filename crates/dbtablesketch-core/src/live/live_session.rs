@@ -892,6 +892,11 @@ fn take_in_run(batch: &mut WaitingBatch, mut run: LastRun, change: &mut ChangeTr
     } else {
         batch.run.add_to(change);
         run.add_to(change);
+        if let BatchContent::Code(code) = &mut batch.content {
+            // The document does not have all of what was read any more, also when the server reads
+            // the same again after a batch that takes the reason back.
+            code.change = None;
+        }
     }
     if let BatchContent::Operations { created_ids, .. } = &mut batch.content
         && run.created_ids.len() > created_ids.len()
@@ -1206,8 +1211,7 @@ pub(super) fn receive_refusal(
     };
     let details = refused.details.as_ref();
     let can_be_sent_again = details.and_then(|details| details.get("can_be_sent_again"));
-    if can_be_sent_again == Some(&Value::Bool(true)) {
-        send_code_again(state, position);
+    if can_be_sent_again == Some(&Value::Bool(true)) && send_code_again(state, position) {
         return Ok(Received::nothing(revision));
     }
     let mut change = ChangeTracker::new();
@@ -1230,6 +1234,10 @@ pub(super) fn receive_refusal(
         state.code.is_code_held = true;
     }
     let mut details = refused.details;
+    if let Some(details) = &mut details {
+        // It was, as often as that could help.
+        details.remove("can_be_sent_again");
+    }
     if matches!(&batch.content, BatchContent::Code(code) if code.reverts.is_some())
         && let Some(user_id) = state.history.other_of(&batch.run.touched)
     {

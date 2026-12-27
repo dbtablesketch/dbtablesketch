@@ -2,6 +2,7 @@
 //! hands on when it wants to, so it decides what meets what.
 
 use std::collections::{HashMap, VecDeque};
+use std::ops::Range;
 
 use serde_json::{Value, json};
 
@@ -10,6 +11,8 @@ use super::{BatchFailure, CreatedObject, EarlierCode, OwnWaiting, TypedBatch};
 use super::{EarlierBatch, LiveBatch, LiveDocument, RunBatch, find_reason, find_replaced};
 use crate::Core;
 use crate::code_mode::TextEdit;
+#[cfg(feature = "dbml-import")]
+use crate::code_mode::{CodeReader, OutsideCodeReading};
 use crate::core::CoreEnvironment;
 use crate::file_format::write_compact_json;
 use crate::model::Diagram;
@@ -83,6 +86,12 @@ pub(super) struct Editor {
     pub(super) events: Vec<Value>,
     /// The code as the person has it on screen, once [`Editor::open_code`] asked for it.
     pub(super) code: Option<CodeOnScreen>,
+    /// The worker that reads the code, beside the core.
+    #[cfg(feature = "dbml-import")]
+    reader: CodeReader,
+    /// What the worker reads now.
+    #[cfg(feature = "dbml-import")]
+    reading: Option<OutsideCodeReading>,
 }
 
 /// The code in an editor, which changes by what is typed and by `dbml.edits` alone.
@@ -125,6 +134,10 @@ impl Editor {
             sent: VecDeque::new(),
             events: Vec::new(),
             code: None,
+            #[cfg(feature = "dbml-import")]
+            reader: CodeReader::new(),
+            #[cfg(feature = "dbml-import")]
+            reading: None,
         }
     }
 
@@ -161,11 +174,62 @@ impl Editor {
     /// Lets the core do what is under way, such as reading code. Gives the messages.
     pub(super) fn finish(&mut self) -> Vec<Value> {
         let mut messages = Vec::new();
-        while self.core.has_pending_work() {
+        for _ in 0..1_000 {
+            #[cfg(feature = "dbml-import")]
+            self.answer_reading();
+            if !self.core.has_pending_work() {
+                self.take_events(&messages);
+                return messages;
+            }
             messages.extend(self.core.run_pending_work(&mut self.environment));
         }
-        self.take_events(&messages);
-        messages
+        panic!("the core never has nothing to do");
+    }
+
+    /// Hands the next text that is to be read to the worker, which takes until [`Editor::finish`].
+    #[cfg(feature = "dbml-import")]
+    pub(super) fn start_reading(&mut self) {
+        let state = self.core.state_for_tests();
+        if let Some(reading) = state.next_code_reading() {
+            // The core dropped the one before it.
+            self.reading = Some(reading);
+        }
+    }
+
+    /// Lets the worker read what it has, or else what is next.
+    #[cfg(feature = "dbml-import")]
+    fn answer_reading(&mut self) {
+        self.start_reading();
+        let Some(reading) = self.reading.take() else {
+            return;
+        };
+        let environment = &mut self.environment;
+        let (reading_id, schema) = (reading.request.reading_id, reading.schema_json.as_deref());
+        let answer = self
+            .reader
+            .read(reading.request, &reading.text, schema, &mut || {
+                environment.new_id()
+            });
+        let state = self.core.state_for_tests();
+        state.code.receive_answer(reading_id, answer);
+    }
+
+    /// Whether the text of a diagram that keeps none is about to be written again.
+    pub(super) fn is_text_due(&mut self) -> bool {
+        self.core.state_for_tests().is_written_text_due()
+    }
+
+    /// Whether some of the code on screen is in no batch.
+    pub(super) fn has_unsent_code(&mut self) -> bool {
+        let state = self.core.state_for_tests();
+        !state.code.unsent_code().is_empty()
+    }
+
+    /// Changes the code back to what it is without the unsent part, as a person does who gives up.
+    pub(super) fn take_unsent_code_away(&mut self) {
+        let unsent = self.core.state_for_tests().code.unsent_code();
+        let changes = unsent.taken_back().to_changes(self.code());
+        self.send_changes(&changes);
     }
 
     /// Sends a request that is answered once the code was read, and gives every message.
@@ -190,6 +254,37 @@ impl Editor {
 
     pub(super) fn code(&self) -> &str {
         &self.code.as_ref().expect("open code").text
+    }
+
+    /// Puts other text in these places of the code, given in bytes and in text order. It is not read
+    /// yet.
+    pub(super) fn type_in_places(&mut self, edits: &[(Range<usize>, String)]) {
+        let text = self.code();
+        let units = |text: &str| u32::try_from(text.encode_utf16().count()).expect("a short text");
+        let changes = edits.iter().map(|(place, insert)| {
+            let from = units(&text[..place.start]);
+            TextChange {
+                from,
+                to: from + units(&text[place.clone()]),
+                insert: insert.clone(),
+            }
+        });
+        let changes: Vec<TextChange> = changes.collect();
+        self.send_changes(&changes);
+    }
+
+    /// Changes the code on screen and tells the core, which reads nothing yet.
+    fn send_changes(&mut self, changes: &[TextChange]) {
+        let code = self.code.as_mut().expect("open code");
+        let payload = json!({ "changes": changes, "editor_revision": code.revision });
+        code.change(changes);
+        let request = json!({ "v": 1, "id": 1, "type": "dbml.edit", "payload": payload });
+        let messages = self.core.handle_message(&request, &mut self.environment);
+        assert!(
+            !messages.iter().any(|message| message["ok"] == false),
+            "{messages:?}"
+        );
+        self.take_events(&messages);
     }
 
     /// Changes the code on screen and gives the request for it.
@@ -371,6 +466,11 @@ impl Server {
         &self.batches[(revision - self.first_revision) as usize..]
     }
 
+    /// Every batch, as everybody got it.
+    pub(super) fn batches(&self) -> &[String] {
+        &self.batches
+    }
+
     /// How many batches ran.
     pub(super) fn batch_count(&self) -> usize {
         self.batches.len()
@@ -505,6 +605,17 @@ impl Server {
         let batch: Value = serde_json::from_str(text).expect("a message");
         let message = json!({ "type": "refused", "batch_id": batch["batch_id"],
             "code": "forbidden", "message": "You can view this diagram but not change it" });
+        Answer::Sender(message.to_string())
+    }
+
+    /// Refuses the code as one whose place it cannot tell, whether it could or not.
+    #[cfg(feature = "dbml-import")]
+    pub(super) fn refuse_place(text: &str) -> Answer {
+        let batch: Value = serde_json::from_str(text).expect("a message");
+        let message = json!({ "type": "refused", "batch_id": batch["batch_id"],
+            "code": "code_conflict",
+            "message": "The code was typed in a text that the server does not have",
+            "details": { "diagnostics": [], "can_be_sent_again": true } });
         Answer::Sender(message.to_string())
     }
 }

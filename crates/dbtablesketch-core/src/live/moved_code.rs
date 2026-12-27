@@ -239,6 +239,34 @@ fn place_behind(place: usize, changes: &[PlacedChange]) -> usize {
     place + added - removed
 }
 
+/// What `changes` leave of `span`. Text that they put across one of its ends does not belong to it.
+#[cfg(feature = "dbml-import")]
+fn span_behind(span: Span, changes: &[PlacedChange]) -> Span {
+    let (mut start, mut end) = (None, None);
+    let (mut added, mut removed) = (0, 0);
+    for change in changes {
+        let place = change.from + added - removed;
+        if start.is_none() && change.to > span.0 {
+            start = Some(match change.from < span.0 {
+                true => place + change.insert_length,
+                false => span.0 + added - removed,
+            });
+        }
+        let is_behind_the_end = change.is_insert() && change.from == span.1;
+        if end.is_none() && (change.to > span.1 || is_behind_the_end) {
+            end = Some(match change.from < span.1 {
+                true => place,
+                false => span.1 + added - removed,
+            });
+        }
+        added += change.insert_length;
+        removed += change.to - change.from;
+    }
+    let start = start.unwrap_or(span.0 + added - removed);
+    let end = end.unwrap_or(span.1 + added - removed);
+    (start, end.max(start))
+}
+
 /// Typed code where it belongs in the text of now.
 #[derive(Debug, Default)]
 pub(super) struct MovedCode {
@@ -369,8 +397,7 @@ pub(super) fn move_code(
             met.push(other.batch);
         }
         for span in &mut left_alone {
-            let from = place_behind(span.0, &other.changes);
-            *span = (from, place_behind(span.1, &other.changes).max(from));
+            *span = span_behind(*span, &other.changes);
         }
         left_alone.extend(next.left_alone);
         moved = next.changes;
@@ -525,6 +552,53 @@ mod tests {
         assert_eq!(
             both(text, &deleted, &lines).as_deref(),
             Some("one\nnewer\nfour\n")
+        );
+    }
+
+    /// The text when `typed` is moved behind two batches; none when it would run into other text.
+    fn behind_two(text: &str, batches: [&[TextChange]; 2], typed: &[TextChange]) -> Option<String> {
+        let ran = [1, 2].map(|revision| EarlierBatch {
+            revision,
+            user_id: None,
+            written: WrittenFields::default(),
+        });
+        let earlier = [0, 1].map(|place| EarlierCode {
+            batch_id: ["first", "second"][place],
+            batch: &ran[place],
+            code_changes: Some(batches[place]),
+        });
+        let moved = move_code(typed, &[], &earlier).expect("it moves");
+        let text = made(&made(&made(text, batches[0]), batches[1]), &moved.changes);
+        moved.stands_alone(&text).then_some(text)
+    }
+
+    #[test]
+    fn a_later_batch_can_take_away_an_end_of_the_text_that_was_left_alone() {
+        // The code deletes the lines around the one that the first batch added.
+        let typed = [change(4, 14, "")];
+        let line = [change(8, 8, "new\n")];
+        let lines = [change(8, 8, "new\ner\n")];
+        let text = "one\ntwo\nthree\nx\n";
+        // "ne" is left, which would stand in front of "x".
+        let across_the_end = [change(10, 15, "")];
+        assert_eq!(behind_two(text, [&line, &across_the_end], &typed), None);
+        // A whole line is left.
+        let second_line = [change(12, 18, "")];
+        let long = "one\ntwo\nthree\nfour\n";
+        assert_eq!(
+            behind_two(long, [&lines, &second_line], &typed).as_deref(),
+            Some("one\nnew\nfour\n")
+        );
+        // Across its start, and around all of it.
+        let across_the_start = [change(6, 10, "")];
+        assert_eq!(
+            behind_two(long, [&line, &across_the_start], &typed).as_deref(),
+            Some("one\nw\nfour\n")
+        );
+        let around = [change(6, 15, "")];
+        assert_eq!(
+            behind_two(long, [&line, &around], &typed).as_deref(),
+            Some("one\nfour\n")
         );
     }
 

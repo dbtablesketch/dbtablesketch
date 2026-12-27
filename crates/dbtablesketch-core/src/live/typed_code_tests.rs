@@ -305,7 +305,7 @@ fn type_in_lines(
 
 // AC: RT-06.3
 #[test]
-fn two_people_typing_in_different_lines_keep_every_character() {
+fn three_people_typing_in_different_lines_keep_every_character() {
     let (mut typed_count, mut batch_count) = (0, 0);
     for seed in 0..300 {
         let mut dice = Dice::new(seed);
@@ -316,17 +316,15 @@ fn two_people_typing_in_different_lines_keep_every_character() {
             let base_revision = shared.revision();
             let lines: Vec<String> = text.split_inclusive('\n').map(str::to_owned).collect();
             // Whose line it is, also of lines in one table's block.
-            let (mut of_ana, mut of_omar) = (Vec::new(), Vec::new());
+            let mut of_each = [Vec::new(), Vec::new(), Vec::new()];
             for place in 0..lines.len() {
-                let whose = if dice.is_one_in(2) {
-                    &mut of_ana
-                } else {
-                    &mut of_omar
-                };
-                whose.push(place);
+                of_each[dice.below(3)].push(place);
             }
+            let [of_ana, of_lina, of_omar] = of_each;
             let mut ana_lines = lines.clone();
             let ana = type_in_lines(&mut dice, &mut ana_lines, &of_ana, &mut typed_count);
+            let mut lina_lines = lines.clone();
+            let lina = type_in_lines(&mut dice, &mut lina_lines, &of_lina, &mut typed_count);
             // Omar types twice before he hears of anything.
             let mut omar_lines = lines.clone();
             let first = type_in_lines(&mut dice, &mut omar_lines, &of_omar, &mut typed_count);
@@ -336,7 +334,13 @@ fn two_people_typing_in_different_lines_keep_every_character() {
             if omar_first {
                 shared.type_code("omar", base_revision, &Typed::new(first.clone()));
             }
-            shared.type_code("ana", base_revision, &Typed::new(ana));
+            let mut others = [("ana", ana), ("lina", lina)];
+            if dice.is_one_in(2) {
+                others.reverse();
+            }
+            for (user_id, changes) in others {
+                shared.type_code(user_id, base_revision, &Typed::new(changes));
+            }
             if dice.is_one_in(2) {
                 let id = shared.table("items").id.clone();
                 let moves = json!([{ "id": id, "x": round, "y": seed }]);
@@ -356,19 +360,20 @@ fn two_people_typing_in_different_lines_keep_every_character() {
                 code_changes: Some(first),
             });
             shared.type_code("omar", base_revision, &typed);
-            batch_count += 3;
+            batch_count += 4;
 
             let expected: String = (0..lines.len())
-                .map(|place| match of_ana.contains(&place) {
-                    true => &*ana_lines[place],
-                    false => &*omar_lines[place],
+                .map(|place| match place {
+                    _ if of_ana.contains(&place) => &*ana_lines[place],
+                    _ if of_lina.contains(&place) => &*lina_lines[place],
+                    _ => &*omar_lines[place],
                 })
                 .collect();
             assert_eq!(shared.text(), expected, "{context}");
             shared.assert_text_is_the_diagram(&context);
         }
     }
-    assert!(typed_count > 3_000 && batch_count == 2_700, "{typed_count}");
+    assert!(typed_count > 3_000 && batch_count == 3_600, "{typed_count}");
 }
 
 // AC: RT-06.3

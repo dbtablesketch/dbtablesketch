@@ -245,7 +245,7 @@ pub(super) fn read_beside(text: &str, diagram: &Diagram) -> ReadText {
 }
 
 /// Whether a text can say the diagram at all: two tables can have one name.
-fn can_be_said(diagram: &Diagram) -> bool {
+pub(super) fn can_be_said(diagram: &Diagram) -> bool {
     let read = read_beside(&write_dbml(&diagram.schema), diagram);
     !read.has_errors() && differing_ids(&read.schema, &diagram.schema).is_empty()
 }

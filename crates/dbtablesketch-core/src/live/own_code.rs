@@ -39,7 +39,8 @@ pub(super) struct TypedCode {
     created_objects: Vec<CreatedObject>,
     /// For an undo or a redo, what the step changed, as `changes.revert` takes it.
     pub(super) reverts: Option<Value>,
-    /// What the code was read as here; `None` for an undo or a redo, which reads nothing.
+    /// What the code was read as here, while the document has all of it; `None` for an undo or a
+    /// redo, which reads nothing.
     pub(super) change: Option<TypedChange>,
     /// What took its changes out of the document, while they are out of it.
     pub(super) taken_back: Vec<Change>,
@@ -323,8 +324,24 @@ fn pass_code_over(
 }
 
 /// Sends the code of the waiting batch at `position` once more, placed in the text of now: the server
-/// could not tell where it belongs. The person hears nothing of it.
-pub(super) fn send_code_again(state: &mut CoreState, position: usize) {
+/// could not tell where it belongs. The person hears nothing of it. False, with nothing sent, when it
+/// would be the same as the last time: no batch came in since and none before it went, so the server
+/// would refuse it for ever.
+pub(super) fn send_code_again(state: &mut CoreState, position: usize) -> bool {
+    let is_same_as_before = state.live.as_ref().is_none_or(|live| {
+        let Some(batch) = live.waiting.get(position) else {
+            return true;
+        };
+        let BatchContent::Code(code) = &batch.content else {
+            return true;
+        };
+        let waiting = live.waiting.iter().take(position);
+        let sent_behind = code.own_waiting.iter().map(|own| &own.batch_id);
+        batch.base_revision == live.revision && waiting.map(|batch| &batch.batch_id).eq(sent_behind)
+    });
+    if is_same_as_before {
+        return false;
+    }
     let before = take_text(state);
     if let Some(live) = &mut state.live {
         let own_waiting = own_waiting(&live.waiting, &before, position);
@@ -343,4 +360,5 @@ pub(super) fn send_code_again(state: &mut CoreState, position: usize) {
         }
     }
     put_text(state, before.shown);
+    true
 }
