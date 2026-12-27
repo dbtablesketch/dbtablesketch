@@ -39,13 +39,18 @@
     data-testid="email-confirmation"
     data-is-confirmed="false"
   >
-    <p class="break-words">{labels.notConfirmed(account.email)}</p>
+    <div class="break-words">
+      <p>{labels.notConfirmed(account.email)}</p>
+      <!-- There while it is empty, so a screen reader reads what appears in it. -->
+      <p role="status">
+        {#if confirmationState.isSent}
+          <span class="mt-3 block">{labels.sent(account.email)}</span>
+        {/if}
+      </p>
+    </div>
     {#if confirmationState.problem}
       <FormProblem lines={confirmationState.problem} />
     {/if}
-    <p class="break-words empty:hidden" role="status">
-      {confirmationState.isSent ? labels.sent(account.email) : ""}
-    </p>
     <div>
       <!-- Not disabled while it sends, which would take the focus from it; a second press does nothing. -->
       <Button
