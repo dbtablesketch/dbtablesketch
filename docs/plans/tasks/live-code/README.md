@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Typed code (2026-12-27; RT-06.3 and RT-06.4 passed on `6bfcf6ff`; six smaller tests mended after it have not run yet, CI on the last commit is open)
 - [x] Part 3 The editor's half (2026-12-27; the tests of `live_code_session_tests.rs` have not run yet, CI on the last commit is open)
 - [x] Part 4 The simulation with code (2026-12-28; on `9b3794a7` 999 of the 1,000 runs passed; the fix for the last, seed 951, has not run yet, CI on the last commit is open)
-- [ ] Part 4b Following only what changed
+- [x] Part 4b Following only what changed (2026-12-28; all 1,000 runs passed on `45b5f0ca` with both ways compared; CI on the last commit, which changes this file alone, is open)
 - [ ] Part 5 Code on the server
 
 ## Decisions
@@ -139,6 +139,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - These still take the whole reading, about 0.35 to 0.45 s on that diagram: a change of an enum, a schema, the dialect, or the place of relationships in the code; the diagram's name or description when the text has a `Project`; more than 400 blocks to read (a table that more than about 400 others name, renamed or with a column renamed or deleted) or 1,000 tables named in them; two tables or two groups of one name; a relationship that links the same columns as another; and any text with records at the top, a mistake, or a notice that the diagram shows something else than the text (a link written twice, a table in two groups).
 - An undo of typed code clones and compares the whole document on the server besides: not measured.
 - Local checks: `cargo clippy` for the workspace and for the core without features, with `dbml-import` and with `live,dbml-import`; `cargo fmt --check`; Prettier and ESLint. The type check of `apps/web` stops here because the WebAssembly modules are not built in this worktree; no TypeScript changed.
+- CI on `45b5f0ca`: every check passed but `rust (windows-latest)`, which was still running when this was written. All 1,692 Rust tests ran on Ubuntu, in 240 s (289 s in part 4), all four simulation tests in 40 s each, every seed compared both ways. No test is left that has not run there.
 - Left: part 5.
 - For part 5:
   - `messages.rs` has to read `own_waiting`, `created_objects` and `reverts` beside `code_changes` (and no `created_ids` there); `EarlierCode` needs the stored `code_changes` and `batch_id` of each batch after the `base_revision`. The `batch` message and the stored batch need `is_code_written_again`.
