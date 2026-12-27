@@ -109,12 +109,16 @@ impl TypedChange {
     }
 
     /// [`TypedChange::record`] of a change without its layout, which it gets here: new objects go
-    /// beside those they belong to, as if one person had typed the code alone.
+    /// beside those they belong to, as if one person had typed the code alone. Code that changes no
+    /// object, such as a comment, changes no place either.
     #[cfg(feature = "dbml-import")]
     pub(super) fn record_with_places(&mut self, document: &mut Diagram) -> Vec<Change> {
         use crate::code_mode::place_new_objects;
         use crate::geometry::ViewOptions;
 
+        if self.schema.is_empty() {
+            return self.record(document);
+        }
         self.layout = LayoutChange::following(&self.schema, &document.schema, &document.layout);
         let mut recorder = ChangeRecorder::new();
         self.record_objects(document, &mut recorder);

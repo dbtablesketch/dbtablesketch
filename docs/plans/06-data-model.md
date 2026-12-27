@@ -720,8 +720,9 @@ database holds the last written document plus the batches after it:
 - `batch` is `{ operations, created_ids, updated_at, connection_id, replaced }`,
   the operations as the sender wrote them; the last two are there to answer the
   same batch again as the first time. `written_fields` is `{ fields, came, went,
-  is_whole_document }` without what is empty; a reader passes over fields it
-  does not know
+  names, is_whole_document }` without what is empty; a reader passes over fields
+  it does not know. `names` are the names that came, went or changed, to tell who
+  is the reason when typed code no longer fits (RT-06.4)
 - A batch is deleted once it is 24 hours old and in the stored document, when
   that diagram's document is written
 - `PUT` while nobody is connected to the server that takes it raises both

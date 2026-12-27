@@ -18,6 +18,9 @@ use crate::protocol::{ErrorCode, TextChange};
 
 const LATER: &str = "2026-12-27T10:00:00.000Z";
 
+/// The first line of a table in the text of [`diagram`], which keeps none.
+const USERS_LINE: &str = "Table users [headercolor: #2563eb] {";
+
 /// A batch that ran.
 struct Ran {
     batch_id: String,
@@ -132,13 +135,13 @@ impl Shared {
 
     fn type_code(&mut self, user_id: &str, base_revision: u64, typed: &Typed) -> RunBatch {
         self.try_type(user_id, base_revision, typed, usize::MAX)
-            .unwrap_or_else(|failure| panic!("{user_id}: {failure:?}"))
+            .unwrap_or_else(|failure| panic!("the code is refused: {failure:?}"))
     }
 
     fn conflict(&mut self, user_id: &str, base_revision: u64, typed: &Typed) -> CodeConflict {
         match self.try_type(user_id, base_revision, typed, usize::MAX) {
             Err(BatchFailure::CodeConflict(conflict)) => *conflict,
-            other => panic!("{user_id}: {other:?}"),
+            other => panic!("no conflict: {other:?}"),
         }
     }
 
@@ -229,7 +232,8 @@ fn apply(text: &str, changes: &[TextChange]) -> String {
 fn reason(conflict: &CodeConflict) -> (Value, Option<ConflictObject>) {
     let object = conflict.reason.as_ref();
     let object = object.and_then(|reason| reason.object.clone());
-    (conflict.details()["user_id"].clone(), object)
+    let user_id = conflict.details().get("user_id").cloned();
+    (user_id.unwrap_or_default(), object)
 }
 
 fn object(id: &str, kind: &str, name: &str, change: NameChange) -> Option<ConflictObject> {
@@ -561,7 +565,7 @@ fn two_people_who_type_the_first_code_both_keep_it() {
     let mut shared = Shared::new(diagram());
     let text = shared.text();
     let table = Typed::new(vec![behind(&text, &text, "\nTable first {\n  id int\n}\n")]);
-    let comment = Typed::new(vec![behind(&text, "Table users {", " // é")]);
+    let comment = Typed::new(vec![behind(&text, USERS_LINE, " // é")]);
     shared.type_code("omar", 0, &table);
     let moves = json!([{ "id": "users", "x": 3, "y": 4 }]);
     shared.draw("omar", &json!([{ "op": "layout.move", "moves": moves }]));
@@ -576,7 +580,7 @@ fn two_people_who_type_the_first_code_both_keep_it() {
 fn the_first_code_after_a_change_of_the_diagram_has_to_be_sent_again() {
     let mut shared = Shared::new(diagram());
     let text = shared.text();
-    let typed = Typed::new(vec![behind(&text, "Table users {", " // é")]);
+    let typed = Typed::new(vec![behind(&text, USERS_LINE, " // é")]);
     let rename = json!([{ "op": "table.update", "id": "posts", "set": { "name": "texts" } }]);
     shared.draw("omar", &rename);
     let conflict = shared.conflict("ana", 0, &typed);
@@ -585,7 +589,7 @@ fn the_first_code_after_a_change_of_the_diagram_has_to_be_sent_again() {
     assert_eq!(shared.server.diagram().dbml_text, None);
 
     let text = shared.text();
-    let typed = Typed::new(vec![behind(&text, "Table users {", " // é")]);
+    let typed = Typed::new(vec![behind(&text, USERS_LINE, " // é")]);
     shared.type_code("ana", 1, &typed);
     shared.assert_text_is_the_diagram("sent again");
 }

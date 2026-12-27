@@ -383,7 +383,6 @@ fn a_batch_tells_the_names_that_came_went_and_changed() {
     let told: Vec<(&str, &str, Option<&str>, NameChange)> = (written.names.iter())
         .map(|one| (&*one.kind, &*one.name, one.table.as_deref(), one.change))
         .collect();
-    let group = diagram().schema.groups[0].name.clone();
     assert_eq!(
         told,
         [
@@ -392,7 +391,7 @@ fn a_batch_tells_the_names_that_came_went_and_changed() {
             ("column", "id", Some("people"), NameChange::Renamed),
             ("column", "key", Some("people"), NameChange::Renamed),
             ("table", "tags", None, NameChange::Added),
-            ("group", &*group, None, NameChange::Deleted),
+            ("group", "Texts", None, NameChange::Deleted),
         ]
     );
 }
