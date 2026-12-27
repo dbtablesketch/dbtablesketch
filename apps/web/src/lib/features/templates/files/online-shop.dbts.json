@@ -3105,6 +3105,19 @@
               }
             ],
             "comment": ""
+          },
+          {
+            "id": "019b5f02-0000-7000-8000-00000000009e",
+            "name": "deliveries_supplier_id_idx",
+            "kind": "index",
+            "method": null,
+            "parts": [
+              {
+                "column_id": "019b5f02-0000-7000-8000-00000000009a",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
           }
         ],
         "checks": [],
@@ -3131,7 +3144,7 @@
     ],
     "relationships": [
       {
-        "id": "019b5f02-0000-7000-8000-00000000009e",
+        "id": "019b5f02-0000-7000-8000-00000000009f",
         "name": null,
         "kind": "one_to_one",
         "from": {
@@ -3154,7 +3167,7 @@
         "comment": "One to one: a customer has these settings once"
       },
       {
-        "id": "019b5f02-0000-7000-8000-00000000009f",
+        "id": "019b5f02-0000-7000-8000-0000000000a0",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3177,7 +3190,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a0",
+        "id": "019b5f02-0000-7000-8000-0000000000a1",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3200,7 +3213,7 @@
         "comment": "A customer with orders cannot be deleted"
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a1",
+        "id": "019b5f02-0000-7000-8000-0000000000a2",
         "name": "orders_shipping_address_fkey",
         "kind": "many_to_one",
         "from": {
@@ -3225,7 +3238,7 @@
         "comment": "Two columns, so an order can only go to an address of its own customer"
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a2",
+        "id": "019b5f02-0000-7000-8000-0000000000a3",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3248,7 +3261,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a3",
+        "id": "019b5f02-0000-7000-8000-0000000000a4",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3271,7 +3284,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a4",
+        "id": "019b5f02-0000-7000-8000-0000000000a5",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3294,7 +3307,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a5",
+        "id": "019b5f02-0000-7000-8000-0000000000a6",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3317,7 +3330,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a6",
+        "id": "019b5f02-0000-7000-8000-0000000000a7",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3340,7 +3353,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a7",
+        "id": "019b5f02-0000-7000-8000-0000000000a8",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3363,7 +3376,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a8",
+        "id": "019b5f02-0000-7000-8000-0000000000a9",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3386,7 +3399,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000a9",
+        "id": "019b5f02-0000-7000-8000-0000000000aa",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3409,7 +3422,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000aa",
+        "id": "019b5f02-0000-7000-8000-0000000000ab",
         "name": null,
         "kind": "many_to_many",
         "from": {
@@ -3432,7 +3445,7 @@
         "comment": "Many to many: a product has several tags, and a tag is on several products"
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000ab",
+        "id": "019b5f02-0000-7000-8000-0000000000ac",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3455,7 +3468,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000ac",
+        "id": "019b5f02-0000-7000-8000-0000000000ad",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3478,7 +3491,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000ad",
+        "id": "019b5f02-0000-7000-8000-0000000000ae",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3501,7 +3514,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000ae",
+        "id": "019b5f02-0000-7000-8000-0000000000af",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3524,7 +3537,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000af",
+        "id": "019b5f02-0000-7000-8000-0000000000b0",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3547,7 +3560,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000b0",
+        "id": "019b5f02-0000-7000-8000-0000000000b1",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3570,7 +3583,7 @@
         "comment": ""
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000b1",
+        "id": "019b5f02-0000-7000-8000-0000000000b2",
         "name": null,
         "kind": "many_to_one",
         "from": {
@@ -3621,7 +3634,7 @@
     ],
     "notes": [
       {
-        "id": "019b5f02-0000-7000-8000-0000000000b2",
+        "id": "019b5f02-0000-7000-8000-0000000000b3",
         "name": "Try it",
         "content": "This is your own copy: move the tables, rename them, add columns. For a fresh one, choose the template again on the start page.",
         "color": "blue",
@@ -3629,7 +3642,7 @@
         "group_id": null
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000b3",
+        "id": "019b5f02-0000-7000-8000-0000000000b4",
         "name": "Three warnings",
         "content": "Issues lists three warnings, left in on purpose:\n- reviews.customer_id is a foreign key without an index\n- shipment_events has no primary key\n- deliveries.supplier_id has no relationship to suppliers\nEach has a fix of one click.",
         "color": "yellow",
@@ -3637,7 +3650,7 @@
         "group_id": null
       },
       {
-        "id": "019b5f02-0000-7000-8000-0000000000b4",
+        "id": "019b5f02-0000-7000-8000-0000000000b5",
         "name": null,
         "content": "Products and tags are many-to-many. In the database that needs a table between them, as order_items is between orders and variants.",
         "color": "green",
@@ -3794,7 +3807,7 @@
         "x": -20,
         "y": 640,
         "width": 1090,
-        "height": 584,
+        "height": 590,
         "collapsed": false
       },
       "019b5f02-0000-7000-8000-00000000000c": {
@@ -3806,27 +3819,27 @@
       }
     },
     "notes": {
-      "019b5f02-0000-7000-8000-0000000000b2": {
+      "019b5f02-0000-7000-8000-0000000000b3": {
         "x": 1610,
         "y": -30,
         "width": 250,
-        "height": 160
-      },
-      "019b5f02-0000-7000-8000-0000000000b3": {
-        "x": 1610,
-        "y": 170,
-        "width": 250,
-        "height": 290
+        "height": 200
       },
       "019b5f02-0000-7000-8000-0000000000b4": {
+        "x": 1610,
+        "y": 190,
+        "width": 250,
+        "height": 310
+      },
+      "019b5f02-0000-7000-8000-0000000000b5": {
         "x": 800,
         "y": 1010,
         "width": 250,
-        "height": 160
+        "height": 200
       }
     },
     "relationships": {
-      "019b5f02-0000-7000-8000-00000000009f": {
+      "019b5f02-0000-7000-8000-0000000000a0": {
         "route": {
           "from_side": "left",
           "to_side": "left",
@@ -3836,7 +3849,7 @@
           "horizontal_ys": []
         }
       },
-      "019b5f02-0000-7000-8000-0000000000a2": {
+      "019b5f02-0000-7000-8000-0000000000a3": {
         "route": {
           "from_side": "left",
           "to_side": "left",
@@ -3846,37 +3859,37 @@
           "horizontal_ys": []
         }
       },
-      "019b5f02-0000-7000-8000-0000000000a5": {
+      "019b5f02-0000-7000-8000-0000000000a6": {
         "bend": {
           "dx": 40,
           "dy": 0
         }
       },
-      "019b5f02-0000-7000-8000-0000000000a7": {
+      "019b5f02-0000-7000-8000-0000000000a8": {
         "bend": {
           "dx": -30,
           "dy": 0
         }
       },
-      "019b5f02-0000-7000-8000-0000000000aa": {
+      "019b5f02-0000-7000-8000-0000000000ab": {
         "bend": {
           "dx": 30,
           "dy": 0
         }
       },
-      "019b5f02-0000-7000-8000-0000000000ac": {
+      "019b5f02-0000-7000-8000-0000000000ad": {
         "bend": {
           "dx": -40,
           "dy": 0
         }
       },
-      "019b5f02-0000-7000-8000-0000000000af": {
+      "019b5f02-0000-7000-8000-0000000000b0": {
         "bend": {
           "dx": 40,
           "dy": 0
         }
       },
-      "019b5f02-0000-7000-8000-0000000000b1": {
+      "019b5f02-0000-7000-8000-0000000000b2": {
         "route": {
           "from_side": "left",
           "to_side": "left",

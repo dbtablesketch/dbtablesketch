@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-27.
 - [x] Part 1 Criteria and the first template (2026-12-27; CI on its commit is read by part 2)
 - [x] Part 2 The other templates (2026-12-27; CI on its commit is read by part 3)
-- [ ] Part 3 The start page
+- [x] Part 3 The start page (2026-12-27; CI on its commit is read by part 4)
 - [ ] Part 4 On a server
 
 ## Decisions
@@ -80,60 +80,60 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-27, adviser): choosing a template again is the reset; there is no Reset command. Reason: the owner named templates as the other way, and a reset would throw changes away.
 - D5 (2026-12-27, adviser): a diagram from a template is not the one that reopening the last diagram opens (PG-08.9) until something in it was changed. Reason: the owner's words are that a demo does not open automatically.
 - D6 (2026-12-27, adviser): each card's drawing is made from the template's own places and colors by a script or a test, never drawn by hand. Reason: it cannot differ from the diagram.
+- D7 (2026-12-27, part 3): `totalGzipBytes` goes from 860,000 to 890,000 (882,980 measured on the laptop). Reason: the five documents are 23 kB of it, and without their white space they would be only 3 kB smaller, still over the old budget. The first load stays within its own.
+- D8 (2026-12-27, part 3): the ids of unchanged templates' diagrams are kept in the browser (`dbtablesketch.unchanged-template-diagrams`, under the place's own name), not in the document. Reason: a document that says it is a template would keep saying so in files, links and copies.
+- D9 (2026-12-27, part 3): an unchanged template's diagram without a saved view opens whole, also below the 45% where fit to view stops (CV-17.1); Fit to view itself is as before. Reason: at 45% Online shop and Blog were cut off at both sides on a 1440 px screen.
 
 ## Handoff
 
-- Done: parts 1 and 2. All five templates are in
-  `apps/web/src/lib/features/templates/files/` and in `diagram-templates.ts`.
-  Online shop has everything TP-01.4 lists and its three warnings, which a
-  note names; the other four have no warning. No template has an error, and
-  no line goes through a table or a note.
-
-  | Template | Database | Tables | Bytes | gzip -9 |
-  |---|---|---|---|---|
-  | Online shop | PostgreSQL | 18 | 107,863 | 6,942 |
-  | Blog | PostgreSQL | 9 | 49,220 | 3,334 |
-  | Team project tracker | PostgreSQL | 10 | 66,504 | 4,365 |
-  | Booking | PostgreSQL | 9 | 52,738 | 3,811 |
-  | School | MySQL | 10 | 58,618 | 3,884 |
-
-- Not run yet: every Vitest test of part 2 (`diagram-templates.test.ts`,
-  `online-shop-template.test.ts`) and the SQL of the five templates on their
-  databases, sample data included (the `TP-01.5` cases of
-  `sql-on-databases.test.ts`, in the `sql` jobs for PostgreSQL 15 and 19 and
-  MySQL 8.4). `bun run check` and `bun scripts/acceptance.ts` pass.
-- CI: on `e9c6b457` (the commit part 2 started from) nothing had failed when
-  part 2 pushed, but `js`, the e2e shards, server e2e, the Docker image and
-  the website build were still running. CI on part 2's commit is open: part 3
-  reads its check runs first, the `js` and `sql` jobs above all.
-- Checked by the adviser on the four files, their texts, sample data, drawings and tests were read; no fault found
-- Left: parts 3 and 4.
-- For part 3:
-  - `createDiagramFromTemplate({ template, save, now })` returns the new id;
-    `save` has the arguments of `StorageAdapter.save`. Name, line, database
-    and table count of a card are in `diagram-templates.ts`, in the order the
-    cards show them. The changelog line comes with part 3, when people can
-    see the templates.
-  - For the cards' drawings (D6): `layout.tables` has x, y, width and
-    `collapsed`, `layout.groups` and `layout.notes` whole boxes; a table's
-    height is `tableHeaderHeight` plus `columnRowHeight` for each column, or
-    the header alone when it is collapsed (`placedBoxes` in
-    `diagram-templates.test.ts`). The diagrams are 1,470 to 2,060 wide and
-    706 to 1,304 high, so a drawing has to fit both shapes.
-  - Tests of the templates share `template-test-steps.ts` (`templateWithId`,
-    `readTemplate`, `issuesOfTemplate`). ESLint lets no file outside
-    `lib/core` import from `ts-core`, tests included.
-  - The notes' texts were given room by count, not looked at in the editor:
-    look at the three notes of Online shop and the one of Booking once a
-    template opens from the page.
-- To change a template: `~/prefetch/dbtablesketch/start-page-templates/` has a
-  script for each (`bun online-shop.ts` writes the file, prints Issues,
-  overlaps and crossed tables, and draws `out/<name>.svg`), and
-  `print-sql.ts <name>`.
+- Done: parts 1 to 3. The start page has Templates and Tools under the saved
+  diagrams, in static mode and on `/draw`; the dashboard has Tools, and
+  Templates once it passes `onTemplateChosen` to `StartPageFrame`. The design
+  previews' cards and note are gone in every build, their pages untouched.
+- First load of `/`: 170,943 bytes before, 174,422 after (budget 190,000).
+  All JavaScript: 882,980 (D7). Both from a build on the laptop; the `js` job
+  measures them again.
+- Looked at in the built app (Chrome, 1440 and 390 px wide): the page in light
+  and dark, and the five templates in the editor. That showed notes with their
+  last line cut off, so notes of all five templates are higher now, with a
+  line to spare; none overlaps. `deliveries.supplier_id` of Online shop has an
+  index, or its fix would have brought a fourth warning.
+- Not run yet, all in CI: `start-page-templates.spec.ts` and
+  `playground-templates.spec.ts` (new), `template-drawing.test.ts` (new), the
+  new tests in `last-diagram.test.ts` and `viewport-state.svelte.test.ts`, the
+  changed ones in `diagram-list`, `app-shell` and `editor-design-preview`, and
+  the SQL of Online shop again. `bun run check` passes.
+- CI: on `ccca4b6d` (the commit part 3 started from) nothing had failed when part 3 pushed (`js` and every `sql` job passed); still running: e2e (app 1/6) and server e2e. CI on part 3's
+  commit is open: part 4 reads its check runs first.
+- Pictures of the page with and without saved diagrams, on a laptop and a
+  phone, light and dark: artifact `pictures-app-<n>` of the e2e job that ran
+  them, kept for a day. With saved diagrams nobody has looked at it yet.
+- Left: part 4.
+- For part 4:
+  - `openTemplate` in `browser-diagram-list.svelte` is the pattern:
+    `createDiagramFromTemplate`, then `noteUnchangedTemplateDiagram(id, place)`
+    before `goto`, a failure as a toast. The section itself ignores a second
+    click while the promise is open, so a dialog that asks where may resolve it
+    at once.
+  - The editor already does D5 and D9 for any place. The dashboard has to call
+    `forgetUnchangedTemplateDiagram(id, place)` after a rename or delete on a
+    card, as the browser's list does.
+  - Steps for tests: `tests/e2e/start-page-pages.ts` (`chooseTemplate`,
+    `templateCard`, `startPageTools`). IM-12.5 needs its test on the dashboard.
+  - The changelog has its lines; they say "kept in your browser", so add the
+    server.
+- After a change of a template: `cd apps/web && bun run build:template-drawings`,
+  or `template-drawing.test.ts` fails. The templates' own scripts and `look.sh`
+  (pictures of the built app) are in
+  `~/prefetch/dbtablesketch/start-page-templates/`; `bun online-shop.ts` writes
+  the file.
 - For the adviser at the fold: TP-02 to TP-06 and WS-09 are in no phase any
   more, so `scripts/roadmap/sync.ts` leaves their issues alone; close them by
-  hand (#224 to #228, #287).
-- Decisions: D1 to D6.
-- Files: `apps/web/src/lib/features/templates/`,
-  `apps/web/src/lib/core/ts-core/export/sql-on-databases.test.ts`.
+  hand (#224 to #228, #287). TP-01.2 now names the whole view (D9); CV-17.1
+  says opening stops at 45%, so it needs the exception in its words.
+- Decisions: D1 to D9.
+- Files: `apps/web/src/lib/features/templates/`, `features/diagrams/`
+  (`start-page-frame.svelte`, `browser-diagram-list.svelte`, `last-diagram.ts`),
+  `features/tools/tool-card.svelte`, `i18n/tool-card-messages.ts`,
+  `state/viewport-state.svelte.ts`, `ci.yml` (the pictures' artifact).
 - Open questions: none.

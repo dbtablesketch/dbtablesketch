@@ -14,7 +14,10 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
+  import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { TableCap } from "#lib/state/table-cap.ts";
   import { hasFileNamed, type OpenedFile } from "#lib/storage/file-storage.ts";
   import { storageProblemOf, type DiagramSummary } from "#lib/storage/storage-adapter.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
@@ -23,7 +26,12 @@
   import DeleteDiagramDialog from "./delete-diagram-dialog.svelte";
   import { provideDiagramListState } from "./diagram-list-state.svelte.ts";
   import FirstVisitDialog from "./first-visit-dialog.svelte";
-  import { forgetLastDiagram, lastDiagramId } from "./last-diagram.ts";
+  import {
+    forgetLastDiagram,
+    forgetUnchangedTemplateDiagram,
+    lastDiagramId,
+    noteUnchangedTemplateDiagram,
+  } from "./last-diagram.ts";
   import NewDiagramDialog from "./new-diagram-dialog.svelte";
   import { openFileInEditor } from "./open-file-command.ts";
   import { useOpenedFileHandOff } from "./opened-files.ts";
@@ -191,6 +199,31 @@
     }
   }
 
+  /**
+   * A template's diagram (TP-01.2), saved in this browser whatever Where to save says, so it opens
+   * with one click (D3 of the start-page-templates plan).
+   */
+  async function openTemplate(template: DiagramTemplate) {
+    try {
+      if (place.readTableCap !== undefined) {
+        await new TableCap(place.readTableCap()).check(template.tableCount);
+      }
+      const diagramId = await createDiagramFromTemplate({
+        template,
+        save: (id, bytes, summary) => storage.diagrams.save(id, bytes, summary),
+        now: currentTimeIso,
+      });
+      noteUnchangedTemplateDiagram(diagramId, place);
+      void storage.persistence.askOnce();
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
+      await goto(place.diagramPath(diagramId));
+    } catch (error) {
+      toast.error(messages.newDiagramDialog.notCreated, {
+        description: (error as Error).message,
+      });
+    }
+  }
+
   /** Opens a chosen or dropped file; a file dropped with Shift held opens in a new tab (PG-09.10). */
   function openFile(file: OpenedFile | null, { isShiftHeld } = { isShiftHeld: false }) {
     void openFileInEditor(file, {
@@ -204,6 +237,7 @@
   async function renameDiagram(diagram: DiagramSummary, diagramName: string) {
     try {
       await diagramList.rename(diagram.id, diagramName);
+      forgetUnchangedTemplateDiagram(diagram.id, place);
       diagramToRename = null;
       toast.success(messages.diagramRenamed(diagramName.trim()));
     } catch (error) {
@@ -216,6 +250,7 @@
   async function deleteDiagram(diagram: DiagramSummary) {
     try {
       await diagramList.remove(diagram.id);
+      forgetUnchangedTemplateDiagram(diagram.id, place);
       if (lastDiagramId(place) === diagram.id) {
         forgetLastDiagram(place);
       }
@@ -235,6 +270,7 @@
   onNewDiagram={() => (isNewDiagramOpen = true)}
   onFileChosen={openFile}
   onFileDropped={openFile}
+  onTemplateChosen={openTemplate}
   isLinkProblemHeld={isFirstVisitOpen}
 >
   {#snippet barButton()}

@@ -66,6 +66,11 @@ export class ViewportState {
   height = $state(0);
   readonly #diagramId: string | null;
   readonly #startView: Viewport | null;
+  /**
+   * Whether opening shows the whole diagram however small it gets, as a template's does the first
+   * time (TP-01.2); any other diagram opens at `lowestFitZoom` at least (CV-17.1).
+   */
+  opensWhole = false;
   #driver: ViewportDriver | null = null;
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** Where a glide is heading, so a key pressed during it steps on from there. */
@@ -174,7 +179,7 @@ export class ViewportState {
    * least, centred as the preview centres it (CV-17.1). Opening a diagram fits at once (`isInstant`), so a glide never runs into the first
    * pan or zoom.
    */
-  fitTo(bounds: Rect | null, isInstant = false): void {
+  fitTo(bounds: Rect | null, isInstant = false, lowestZoom = lowestFitZoom): void {
     const move = (viewport: Viewport) => (isInstant ? this.#jump(viewport) : this.#move(viewport));
     if (!bounds || this.width === 0 || this.height === 0) {
       move({ x: this.width / 2, y: this.height / 2, zoom: 1 });
@@ -184,7 +189,7 @@ export class ViewportState {
       Math.min(
         1,
         Math.max(
-          lowestFitZoom,
+          lowestZoom,
           Math.min(
             (this.width - fitMarginAcross * 2) / Math.max(bounds.w, 1),
             (this.height - fitMarginDown * 2) / Math.max(bounds.h, 1),
@@ -197,6 +202,11 @@ export class ViewportState {
       y: this.height / 2 - (bounds.y + bounds.h / 2 + fitCentreLift) * zoom,
       zoom,
     });
+  }
+
+  /** The first view of a diagram that has no saved one. */
+  openOn(bounds: Rect | null): void {
+    this.fitTo(bounds, true, this.opensWhole ? minimumZoom : lowestFitZoom);
   }
 
   /**

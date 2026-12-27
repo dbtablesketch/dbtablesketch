@@ -2349,7 +2349,7 @@
         "x": 780,
         "y": -50,
         "width": 690,
-        "height": 770,
+        "height": 790,
         "collapsed": false
       }
     },
@@ -2358,13 +2358,13 @@
         "x": 1210,
         "y": 570,
         "width": 240,
-        "height": 130
+        "height": 150
       },
       "019b5f03-0000-7000-8000-000000000075": {
         "x": 0,
         "y": 300,
         "width": 240,
-        "height": 140
+        "height": 170
       }
     },
     "relationships": {

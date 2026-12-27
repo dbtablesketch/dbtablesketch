@@ -233,7 +233,7 @@ export async function recoverAnUnsavedChange(page: Page, diagrams: BrowserDiagra
 
   const reopenedPage = await context.newPage();
   await reopenedPage.goto(diagrams.listAddress);
-  // The list also has a sample diagram of this name.
+  // The start page also has a template of this name.
   await reopenedPage
     .getByRole("list", { name: "Your diagrams" })
     .getByRole("link", { name: "Online shop" })

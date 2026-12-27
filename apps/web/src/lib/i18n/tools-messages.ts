@@ -1,5 +1,7 @@
 // The strings of the tools pages (IM-12, TL-01). They are a file of their own because only those
 // pages need them, and the start page's first load has a budget (PF-03.1): the pages load it.
+import { toolCardMessages } from "./tool-card-messages.ts";
+
 const wordCaseNames = { as_written: "As written", upper: "UPPER CASE", lower: "lower case" };
 
 export const toolsMessages = {
@@ -11,24 +13,21 @@ export const toolsMessages = {
   allTools: "All tools",
   pages: {
     "sql-to-diagram": {
-      title: "SQL to diagram",
-      line: "Paste CREATE TABLE statements or a dump and get a diagram of the tables and their relationships.",
+      ...toolCardMessages["sql-to-diagram"],
       metaDescription:
         "Paste SQL from MySQL, MariaDB, PostgreSQL, SQL Server or SQLite and turn it into a database diagram. The text is read in your browser.",
       textLabel: "SQL",
       placeholder: "CREATE TABLE ...",
     },
     "dbml-to-diagram": {
-      title: "DBML to diagram",
-      line: "Paste a schema written in DBML and get a diagram of its tables, relationships and groups.",
+      ...toolCardMessages["dbml-to-diagram"],
       metaDescription:
         "Paste a DBML schema and turn it into a database diagram for MySQL, MariaDB, PostgreSQL, SQL Server or SQLite. The text is read in your browser.",
       textLabel: "DBML",
       placeholder: "Table users {\n  id int [pk]\n}",
     },
     "sql-formatter": {
-      title: "SQL formatter",
-      line: "Paste SQL and get it back with clean line breaks and indentation, laid out the way you choose.",
+      ...toolCardMessages["sql-formatter"],
       metaDescription:
         "Format SQL for MySQL, MariaDB, PostgreSQL, SQL Server or SQLite, with your indentation, letter case and line breaks. The SQL is formatted in your browser.",
     },

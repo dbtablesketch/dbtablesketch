@@ -16,7 +16,6 @@ test.describe("app shell", () => {
     await expect(page).toHaveTitle(/DBTableSketch/);
     await expect(page.getByRole("heading", { level: 1, name: "Your diagrams" })).toBeVisible();
     await expect(page.getByTestId("app-version")).toContainText(`Version ${appVersion}`);
-    await expect(page.getByTestId("editor-coming-soon")).toBeVisible();
   });
 
   test("the theme toggle switches between light and dark", async ({ page }) => {

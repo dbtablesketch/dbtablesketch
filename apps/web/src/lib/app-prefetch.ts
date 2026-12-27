@@ -28,6 +28,7 @@ import {
   loadSnapshotLinkMaker,
   loadSnapshotShare,
 } from "#lib/features/sharing/load-share-controls.ts";
+import { diagramTemplates } from "#lib/features/templates/diagram-templates.ts";
 import { loadSchemaFieldEditor } from "#lib/features/inspector/load-schema-field.ts";
 import { loadCheckEditor } from "#lib/features/tables-panel/load-check-editor.ts";
 import { loadCompareMode } from "#lib/features/version-history/compare/load-compare-mode.ts";
@@ -59,7 +60,9 @@ export async function prefetchAppCode(): Promise<void> {
     loadPreviewEditor?.(),
     loadPreviewVersionPages?.(),
     loadPreviewDocument?.(),
-    // What reads a diagram file that is opened (PG-09.1).
+    // The start page's templates (TP-01.6).
+    ...diagramTemplates.map((template) => template.loadDocument()),
+    // What reads a diagram file that is opened (PG-09.1), and a template.
     import("#lib/storage/diagram-summary.ts"),
     // The right panel's History tab (NV-04), its dialogs and its versions (VH-01, VH-02).
     loadHistoryPanel(),

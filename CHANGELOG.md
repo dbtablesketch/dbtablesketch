@@ -8,6 +8,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Added
 
+- The start page has Templates: Online shop, Blog, Team project tracker, Booking and School, complete diagrams with groups, notes and sample data. Choose one and it opens in the editor as a diagram of your own, kept in your browser; choose it again for a fresh copy. Online shop has every kind of object to try. Below them, Tools shows SQL to diagram, DBML to diagram and the SQL formatter.
 - On a server, people can work in teams: make one under Settings > Teams or from the new menu above your diagrams, and invite others with a link that works once, as a member or an admin. The dashboard shows one place at a time, Personal or a team, and New diagram, Make a copy and Save to account ask where to save once you are in a team. A server that was updated keeps every diagram personal.
 - The admin of a server has a switch Accounts by invitation in the instance settings: with it on, somebody with an invitation to a team can make an account although sign-up is closed.
 - File > Switch diagram goes straight to another diagram: it lists the 10 edited last, with their database and when they were saved, and All diagrams. The command palette (Ctrl/Cmd+K) finds your diagrams by name too. Unsaved changes are saved or asked about first, as when you close a diagram.
@@ -120,7 +121,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 - With Optimized view on, zoomed out below 25%, tables show as name-only header cards and lines keep their end markers and labels, the same as Table names only (with 500 or more lines around the view they are drawn without them, so panning stays smooth), and the Issues panel stays quick with thousands of issues.
 - Warning and delete colors are easier to read in both themes, and tables with an imported color outside the palette get a lighter header tint.
 - Info tooltips, such as the linked file's and a table's or column's comment icon, now open on click and with Enter or Space, not only on hover.
-- The Online shop and Blog cards on the start page are now under Design previews, each with a Preview badge: they are demos of the full editor as it is being designed and show features that are not built yet. Create your own diagram for what the editor can do today.
+- The start page no longer shows the design previews of the Online shop and the Blog; the templates of the same names open in the real editor.
 - New diagrams draw relationship ends with crow's foot markers, as the design preview does; labels (`1`, `0..*`) are still in File > Diagram settings.
 - The Table button and T add a table in the middle of the view, and each table's header has a chevron (also in its right-click menu and the Inspector's Collapsed on the canvas) that collapses it to its header.
 - Double-clicking a table on the canvas opens it in the Tables list instead of renaming it on the canvas; rename it with the pencil in the list, F2 or the Inspector. Double-clicking a column opens it there with its name ready to type over, and double-clicking empty canvas adds a table there.
