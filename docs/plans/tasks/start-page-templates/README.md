@@ -112,4 +112,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - After a change of a template: `cd apps/web && bun run build:template-drawings`, or
   `template-drawing.test.ts` fails.
 - Decisions: D1 to D9.
+- Files: `apps/web/src/lib/features/templates/template-place-dialog.svelte`,
+  `features/dashboard/` (`dashboard-start-page.svelte`, `dashboard-page.svelte`),
+  `apps/web/tests/server/dashboard-templates.spec.ts`.
 - Open questions: none.
