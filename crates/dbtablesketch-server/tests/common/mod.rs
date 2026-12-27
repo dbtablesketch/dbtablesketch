@@ -2,6 +2,7 @@
 //! hasher, clock, release source) and a state that serves them. Each test binary uses only some of these.
 #![allow(dead_code)]
 
+pub mod email_server;
 mod running_server;
 pub mod sharing_server;
 pub mod team_server;
@@ -39,6 +40,7 @@ use dbtablesketch_server::features::diagrams::repository::{
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
+use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
 use dbtablesketch_server::features::invitations::invitation::TeamInvitation;
@@ -72,6 +74,7 @@ use dbtablesketch_server::features::update_check::source::{ReleaseSource, Releas
 use dbtablesketch_server::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
+use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
 use time::OffsetDateTime;
@@ -927,6 +930,8 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         sharing: Arc::new(NoSharingRepository),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
+        instance_key: InstanceKey::of_this_process(),
+        given_email_settings: Arc::new(GivenEmailSettings::default()),
         public_url: None,
         source_url: None,
         setup_token: None,

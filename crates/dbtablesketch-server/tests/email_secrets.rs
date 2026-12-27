@@ -1,0 +1,106 @@
+//! The mail server's password stays secret (SV-11.2): it is saved, kept, refused and read over the
+//! real router and a real database, with every log line at `trace` captured from every thread. No
+//! answer, log line or stored row may hold it or the instance key. No assertion message prints them.
+
+mod common;
+
+use std::io::{self, Write};
+use std::sync::{Arc, Mutex};
+
+use axum::http::{Method, StatusCode};
+use dbtablesketch_server::config::{LogFormat, LogLevel};
+use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
+use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
+use serde_json::json;
+
+use common::email_server::{EMAIL_PATH, EmailServer, mail_password, working_email_settings};
+use common::test_password;
+
+/// Every log line written while the test runs, from any thread.
+#[derive(Clone, Default)]
+struct CapturedLogs(Arc<Mutex<Vec<u8>>>);
+
+impl Write for CapturedLogs {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let mut captured = self.0.lock().expect("the log buffer is not poisoned");
+        captured.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+// AC: SV-11.2
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
+    let captured_logs = CapturedLogs::default();
+    let log_writer = captured_logs.clone();
+    // The only test in this binary, so it owns the process-wide subscriber.
+    tracing::subscriber::set_global_default(log_subscriber(
+        LogFormat::Text,
+        LogLevel::Trace,
+        move || log_writer.clone(),
+    ))
+    .expect("the test's subscriber is the first");
+
+    let mut server = EmailServer::start("secrets").await;
+    let key_text = "0123456789abcdef".repeat(4);
+    server.instance_key = InstanceKey::from_hex(&key_text).expect("64 characters are a key");
+    let password = mail_password();
+    let refused_password = test_password("rusty anchor ", 2);
+
+    server.save_accepted(working_email_settings()).await;
+    server.read().await;
+    server.save_accepted(json!({ "sender_name": "Shop" })).await;
+    let refused = server
+        .save(json!({ "password": refused_password, "port": "wrong" }))
+        .await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let broken_json = format!(r#"{{"password":"{password}""#);
+    let admin = Some(server.people.owner_token.as_str());
+    let refused = server
+        .send(Method::PUT, EMAIL_PATH, Some(&broken_json), admin)
+        .await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    let settings = server
+        .send(Method::GET, "/api/instance/settings", None, admin)
+        .await;
+    assert_eq!(settings.status, StatusCode::OK);
+    assert!(settings.json().get("email").is_none());
+    assert!(server.sends_with_the_mail_password().await);
+
+    let captured = captured_logs
+        .0
+        .lock()
+        .expect("the log buffer is not poisoned")
+        .clone();
+    let logs = String::from_utf8_lossy(&captured).into_owned();
+    assert!(logs.contains(REQUEST_LOG_TARGET), "requests are captured");
+    assert!(
+        logs.contains("TRACE") || logs.contains("DEBUG"),
+        "the capture runs below info"
+    );
+    let rows = server.stored_rows().await;
+    assert_eq!(rows.len(), 1);
+    assert!(rows[0][1].contains("encrypted_password"));
+    let bodies = server
+        .bodies
+        .lock()
+        .expect("the bodies lock is not poisoned")
+        .join("\n");
+    for (place, text) in [
+        ("an answer", &bodies),
+        ("a log line", &logs),
+        ("the table", &rows[0][1]),
+    ] {
+        for (secret_name, secret) in [
+            ("the password", &password),
+            ("the refused password", &refused_password),
+            ("the instance key", &key_text),
+        ] {
+            assert!(!text.contains(secret), "{place} holds {secret_name}");
+        }
+    }
+}

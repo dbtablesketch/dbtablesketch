@@ -10,6 +10,8 @@ use dbtablesketch_server::config::{
     CONFIG_SETTING, LogFormat, LogLevel, SETTING_DEFINITIONS, SETTINGS_ERROR_EXIT_CODE,
     SecretSetting, Settings, SettingsError, command, load_settings,
 };
+use dbtablesketch_server::features::email::settings::{GivenEmailSettings, SmtpSecurity};
+use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 
 /// The program name and then the given flags, as `std::env::args_os` gives them.
 fn arguments(flags: &[&str]) -> Vec<OsString> {
@@ -113,6 +115,8 @@ fn sv_01_5_with_nothing_set_every_setting_takes_its_default() {
             database_url: None,
             database_connect_seconds: 30,
             max_diagram_bytes: 64 * 1024 * 1024,
+            secret_key: None,
+            email: GivenEmailSettings::default(),
             log_format: LogFormat::Text,
             log_level: LogLevel::Info,
         }
@@ -379,6 +383,16 @@ fn sv_01_7_config_example_toml_with_every_key_set_loads_the_defaults() {
             source_url: Some("https://git.example.com/dbtablesketch-fork".to_string()),
             setup_token: Some(SecretSetting::new("a-long-random-secret")),
             database_url: Some(SecretSetting::new("sqlite://data/dbtablesketch.sqlite3")),
+            secret_key: InstanceKey::from_hex(&"0123456789abcdef".repeat(4)),
+            email: GivenEmailSettings {
+                host: Some("smtp.example.com".to_string()),
+                port: Some(587),
+                security: Some(SmtpSecurity::Starttls),
+                username: Some("diagrams".to_string()),
+                password: Some(SecretSetting::new("a-mail-password")),
+                sender_address: Some("diagrams@example.com".to_string()),
+                sender_name: Some("Diagrams".to_string()),
+            },
             ..defaults
         }
     );
@@ -545,5 +559,113 @@ fn sv_05_8_a_bad_diagram_size_bound_stops_the_binary() {
             "dbtablesketch: --max-diagram-bytes: 0 is not a whole number of bytes (1 or more)"
         ),
         "stderr: {error_output}"
+    );
+}
+
+// AC: SV-11.3
+#[test]
+fn sv_11_3_the_email_settings_come_from_the_environment() {
+    let settings = load_settings(
+        arguments(&[]),
+        &environment(&[
+            ("DBTABLESKETCH_SMTP_HOST", "mail.example.com"),
+            ("DBTABLESKETCH_SMTP_PORT", "2525"),
+            ("DBTABLESKETCH_SMTP_SECURITY", "tls"),
+            ("DBTABLESKETCH_SMTP_USERNAME", ""),
+        ]),
+    )
+    .expect("the settings load");
+    assert_eq!(
+        settings.email,
+        GivenEmailSettings {
+            host: Some("mail.example.com".to_string()),
+            port: Some(2525),
+            security: Some(SmtpSecurity::Tls),
+            ..GivenEmailSettings::default()
+        }
+    );
+}
+
+// AC: SV-11.3
+#[test]
+fn sv_11_3_an_invalid_email_setting_names_its_variable() {
+    let cases = [
+        (
+            "DBTABLESKETCH_SMTP_HOST",
+            "smtp://mail",
+            "a host name without a port",
+        ),
+        ("DBTABLESKETCH_SMTP_PORT", "0", "a port (1 to 65535)"),
+        (
+            "DBTABLESKETCH_SMTP_SECURITY",
+            "ssl",
+            "a connection security (starttls, tls or none)",
+        ),
+        (
+            "DBTABLESKETCH_SMTP_SENDER_ADDRESS",
+            "diagrams",
+            "an email address",
+        ),
+    ];
+    for (variable, value, reason) in cases {
+        let message = invalid_setting_message(load_settings(
+            arguments(&[]),
+            &environment(&[(variable, value)]),
+        ));
+        assert_eq!(message, format!("{variable}: {value} is not {reason}"));
+    }
+}
+
+// AC: SV-11.3
+#[test]
+fn sv_11_3_a_bad_key_or_password_stops_the_binary_without_being_shown() {
+    let short_key = "0123456789abcdef".repeat(3);
+    let broken_password = "first line\nsecond line";
+    for (variable, value, reason) in [
+        (
+            "DBTABLESKETCH_SECRET_KEY",
+            short_key.as_str(),
+            "a key of 64 hexadecimal characters",
+        ),
+        (
+            "DBTABLESKETCH_SMTP_PASSWORD",
+            broken_password,
+            "one line of text",
+        ),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_dbtablesketch"))
+            .env(variable, value)
+            .output()
+            .expect("the binary runs");
+        assert_eq!(
+            output.status.code(),
+            Some(i32::from(SETTINGS_ERROR_EXIT_CODE)),
+            "{variable}"
+        );
+        let error_output = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(
+            error_output,
+            format!("dbtablesketch: {variable}: [hidden] is not {reason}\n")
+        );
+    }
+}
+
+// AC: SV-11.2
+#[test]
+fn sv_11_2_the_settings_hide_the_password_and_the_key() {
+    let key_text = "0123456789abcdef".repeat(4);
+    let settings = load_settings(
+        arguments(&[]),
+        &environment(&[
+            ("DBTABLESKETCH_SECRET_KEY", &key_text),
+            ("DBTABLESKETCH_SMTP_PASSWORD", "a-mail-password"),
+        ]),
+    )
+    .expect("the settings load");
+    let printed = format!("{settings:?}");
+    assert!(!printed.contains(&key_text), "the settings print the key");
+    assert!(
+        !printed.contains("a-mail-password"),
+        "the settings print the password"
     );
 }

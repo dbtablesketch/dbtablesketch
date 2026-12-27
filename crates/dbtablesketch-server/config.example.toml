@@ -50,6 +50,40 @@
 # Environment variable: DBTABLESKETCH_MAX_DIAGRAM_BYTES. Default: 67108864.
 # max_diagram_bytes = 67108864
 
+# The key that encrypts the passwords an admin enters on a page: 64 hexadecimal characters, for example from openssl rand -hex 32.
+# Keep it: with another key those passwords must be entered again.
+# Environment variable: DBTABLESKETCH_SECRET_KEY. Default: secret.key in the data folder, made at the first start.
+# secret_key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+# The mail server's host; setting it turns email on and needs a public URL.
+# The settings below win over the instance settings page, which then only shows them.
+# Environment variable: DBTABLESKETCH_SMTP_HOST. Default: not set, so email is set up on the instance settings page.
+# smtp_host = "smtp.example.com"
+
+# The mail server's port (1 to 65535).
+# Environment variable: DBTABLESKETCH_SMTP_PORT. Default: 587 for starttls, 465 for tls, 25 for none.
+# smtp_port = 587
+
+# How the connection to the mail server is protected: starttls, tls or none.
+# Environment variable: DBTABLESKETCH_SMTP_SECURITY. Default: starttls.
+# smtp_security = "starttls"
+
+# The username at the mail server; it needs starttls or tls.
+# Environment variable: DBTABLESKETCH_SMTP_USERNAME. Default: not set, so the server does not sign in to the mail server.
+# smtp_username = "diagrams"
+
+# The password at the mail server; with it, host, port and security are read from here only.
+# Environment variable: DBTABLESKETCH_SMTP_PASSWORD. Default: not set.
+# smtp_password = "a-mail-password"
+
+# The address mails come from.
+# Environment variable: DBTABLESKETCH_SMTP_SENDER_ADDRESS. Default: not set.
+# smtp_sender_address = "diagrams@example.com"
+
+# The name mails come from.
+# Environment variable: DBTABLESKETCH_SMTP_SENDER_NAME. Default: not set.
+# smtp_sender_name = "Diagrams"
+
 # How log lines are written: text or json (one JSON object per line).
 # Environment variable: DBTABLESKETCH_LOG_FORMAT. Default: text.
 # log_format = "text"

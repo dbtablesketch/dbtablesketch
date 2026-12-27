@@ -74,6 +74,14 @@
 //! - `too_many_snapshots` (429): too many snapshots from this client address within an hour; the
 //!   answer has `Retry-After` in seconds (PG-07.3).
 //! - `snapshot_expired` (410): the snapshot was there and is past its date (PG-05.3).
+//! - `set_by_environment` (409): the email settings change a field that the environment sets; the
+//!   answer adds `fields`, one entry per such field under the same code (SV-11.3).
+//! - `password_required` (422): the email settings have a username and no password for this mail
+//!   server, or name another server than the stored password's (SV-11.2). The answer adds `fields`
+//!   with `password` under the same code.
+//! - `insecure_sign_in` (422): the email settings have a username and no security; the answer adds
+//!   `fields` with `security` under the same code (SV-11.5).
+//! - `public_url_required` (422): email is turned on without `DBTABLESKETCH_PUBLIC_URL` (SV-11.1).
 //! - `internal` (500): an unexpected failure, whose cause only the log holds.
 //!
 //! Later features add theirs here.
@@ -94,6 +102,17 @@ pub const WRONG_PASSWORD_CODE: &str = "wrong_password";
 
 /// What a missing or wrong current password answers.
 const WRONG_PASSWORD_MESSAGE: &str = "Your current password is missing or wrong.";
+
+const SET_BY_ENVIRONMENT_CODE: &str = "set_by_environment";
+const SET_BY_ENVIRONMENT_MESSAGE: &str =
+    "This is set by the server's environment and can only be changed there.";
+
+const EMAIL_PASSWORD_REQUIRED_CODE: &str = "password_required";
+const EMAIL_PASSWORD_REQUIRED_MESSAGE: &str = "Enter the password for this mail server.";
+
+const INSECURE_SIGN_IN_CODE: &str = "insecure_sign_in";
+const INSECURE_SIGN_IN_MESSAGE: &str =
+    "A username needs STARTTLS or TLS: without them anybody on the way could read the password.";
 
 /// One field that breaks its rule, in an `invalid_fields` or `invalid_version` answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -292,6 +311,24 @@ pub enum AppError {
     /// (PG-05.3).
     #[error("snapshot expired")]
     SnapshotExpired,
+    /// The email settings change fields that the environment sets: 409, code `set_by_environment`,
+    /// with one entry per field (SV-11.3).
+    #[error("set by the environment")]
+    SetByEnvironment {
+        /// The fields.
+        field_names: Vec<&'static str>,
+    },
+    /// The email settings need the mail server's password: 422, code `password_required`, with the
+    /// field `password` (SV-11.2).
+    #[error("email password required")]
+    EmailPasswordRequired,
+    /// The email settings would send a username without protection: 422, code `insecure_sign_in`,
+    /// with the field `security` (SV-11.5).
+    #[error("insecure sign-in")]
+    InsecureSignIn,
+    /// Email is turned on without a public URL: 422, code `public_url_required` (SV-11.1).
+    #[error("public URL required")]
+    PublicUrlRequired,
     /// An unexpected failure: 500, code `internal`. The cause is logged and never sent.
     #[error("internal error: {0}")]
     Internal(Box<dyn std::error::Error + Send + Sync>),
@@ -346,6 +383,10 @@ impl AppError {
             Self::TableCap => "table_cap",
             Self::TooManySnapshots { .. } => "too_many_snapshots",
             Self::SnapshotExpired => "snapshot_expired",
+            Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_CODE,
+            Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
+            Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
+            Self::PublicUrlRequired => "public_url_required",
             Self::Internal(_) => "internal",
         }
     }
@@ -365,6 +406,9 @@ impl AppError {
             | Self::InvalidRole { .. }
             | Self::InvalidLevel
             | Self::NotInTeam
+            | Self::EmailPasswordRequired
+            | Self::InsecureSignIn
+            | Self::PublicUrlRequired
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. }
@@ -384,6 +428,7 @@ impl AppError {
             | Self::DiagramExists
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
+            | Self::SetByEnvironment { .. }
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
             Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
@@ -393,6 +438,40 @@ impl AppError {
             }
             Self::SnapshotExpired => StatusCode::GONE,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    /// The fields the answer lists, empty for an error that is about no field.
+    fn field_errors(&self) -> Cow<'_, [FieldError]> {
+        let same_error = |field: &'static str, code, message| FieldError {
+            field: Cow::Borrowed(field),
+            code,
+            message,
+        };
+        match self {
+            Self::InvalidFields(field_errors) | Self::InvalidVersion(field_errors) => {
+                Cow::Borrowed(field_errors)
+            }
+            Self::WrongPassword => Cow::Owned(vec![same_error(
+                "current_password",
+                WRONG_PASSWORD_CODE,
+                WRONG_PASSWORD_MESSAGE,
+            )]),
+            Self::SetByEnvironment { field_names } => field_names
+                .iter()
+                .map(|field| same_error(field, SET_BY_ENVIRONMENT_CODE, SET_BY_ENVIRONMENT_MESSAGE))
+                .collect(),
+            Self::EmailPasswordRequired => Cow::Owned(vec![same_error(
+                "password",
+                EMAIL_PASSWORD_REQUIRED_CODE,
+                EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            )]),
+            Self::InsecureSignIn => Cow::Owned(vec![same_error(
+                "security",
+                INSECURE_SIGN_IN_CODE,
+                INSECURE_SIGN_IN_MESSAGE,
+            )]),
+            _ => Cow::Borrowed(&[]),
         }
     }
 
@@ -450,6 +529,12 @@ impl AppError {
             Self::TableCap => "This diagram has more tables than this server's playground takes.",
             Self::TooManySnapshots { .. } => "Too many snapshot links. Try again later.",
             Self::SnapshotExpired => "This snapshot link has expired.",
+            Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_MESSAGE,
+            Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            Self::InsecureSignIn => INSECURE_SIGN_IN_MESSAGE,
+            Self::PublicUrlRequired => {
+                "Set DBTABLESKETCH_PUBLIC_URL first: the links in mails start with it."
+            }
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
         }
     }
@@ -463,22 +548,8 @@ impl IntoResponse for AppError {
         let mut error = Map::new();
         error.insert("code".to_owned(), json!(self.code()));
         error.insert("message".to_owned(), json!(self.public_message()));
-        let wrong_password_fields;
-        let field_errors = match &self {
-            Self::InvalidFields(field_errors) | Self::InvalidVersion(field_errors) => {
-                Some(field_errors)
-            }
-            Self::WrongPassword => {
-                wrong_password_fields = vec![FieldError {
-                    field: Cow::Borrowed("current_password"),
-                    code: WRONG_PASSWORD_CODE,
-                    message: WRONG_PASSWORD_MESSAGE,
-                }];
-                Some(&wrong_password_fields)
-            }
-            _ => None,
-        };
-        if let Some(field_errors) = field_errors {
+        let field_errors = self.field_errors();
+        if !field_errors.is_empty() {
             let fields: Map<String, Value> = field_errors
                 .iter()
                 .map(|field_error| {

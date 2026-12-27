@@ -30,6 +30,11 @@ hyper = { version = "=1.12.0", default-features = false, features = ["client", "
 hyper-rustls = { version = "=0.27.11", default-features = false, features = ["http1", "native-tokio", "ring", "tls12"] }
 hyper-util = { version = "=0.1.21", default-features = false, features = ["client-legacy", "http1", "tokio"] }
 getrandom = { version = "=0.4.4", default-features = false }
+# Email over SMTP (D25). Never `webpki-roots`, whose license the allow list does not take, and never
+# `tracing`, so that nothing of a mail or a sign-in reaches the log.
+lettre = { version = "=0.11.26", default-features = false, features = ["builder", "ring", "rustls-native-certs", "smtp-transport", "tokio1", "tokio1-rustls"] }
+# Encrypts the secrets an admin enters on a page (D25); already here for TLS.
+ring = "=0.17.14"
 rpassword = "=7.5.5"
 # The update check's TLS provider is ring (Apache-2.0 AND ISC); aws-lc-rs carries an OpenSSL license
 # the allow list does not take. CA roots come from the system (`rustls-native-certs`).

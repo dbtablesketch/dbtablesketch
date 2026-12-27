@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 Settings and the key
+- [x] Part 1 Settings and the key (2026-12-27; its tests first run in CI)
 - [ ] Part 2 Sending a mail
 - [ ] Part 3 The queue and the mail's text
 - [ ] Part 4 Reset by mail
@@ -83,12 +83,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-27, adviser): the stored password is encrypted with ChaCha20-Poly1305 from `ring`, which the server already builds for TLS, as a direct dependency at the version of `Cargo.lock`. Reason: no new code in the binary, and a license the allow list takes.
 - D3 (2026-12-27, adviser): `lettre` is built without its default features, with `builder`, `smtp-transport`, `tokio1`, `tokio1-rustls`, `ring` and `rustls-native-certs`; never `webpki-roots` (its license is not on the allow list) and never `tracing` (so that nothing of a mail or a sign-in reaches the log). Part 1 checks that this set builds and corrects it here if not.
 - D4 (2026-12-27, adviser): invitations are not mailed here (TM-09 is `email-notifications`), so SV-11.6's one second is tested with the reset mail and the queue itself.
+- D5 (2026-12-27, part 1): the cipher's associated data is the setting's name with host, port and security. Reason: a stored password then decrypts for no other server, also when the server changes through the environment or in the table (SV-11.2).
+- D6 (2026-12-27, part 1): `DBTABLESKETCH_SMTP_HOST` turns email on, and `enabled` then counts as set by the environment. With `DBTABLESKETCH_SMTP_PASSWORD`, host, port and security come only from the environment. Reason: an admin of the page could otherwise have the operator's password sent to a server of their own.
+- D7 (2026-12-27, part 1): `PUT` takes any of the fields and keeps those left out; `password: null` forgets the password, an empty one is refused, and an empty username drops it. The page must leave out the fields in `set_by_environment`, since sending one answers 409 even with the same value.
+- D8 (2026-12-27, part 1): settings that are on and cannot work do not stop the start: `GET` answers `problem` with a code, the start logs a warning and no mail is sent. A `secret.key` that cannot be made (a data folder that is read-only) only warns, and the key then lasts until the server stops; one that is there and holds no key stops the start.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
+- Done: part 1. `GET` and `PUT /api/instance/email`, the instance key, the encrypted password and `DBTABLESKETCH_SMTP_*` with `DBTABLESKETCH_SECRET_KEY` (each also a flag and a key of the settings file). D3's feature set of `lettre` 0.11.26 builds; 7 crates came in, all licenses pass.
+- Not run yet: every new test, since none runs on the laptop. CI on part 1's commit is still open; part 2 reads it first. New: `tests/email_settings.rs`, `tests/email_secrets.rs`, `sv_11_*` in `tests/settings.rs` and `tests/binary.rs`, the unit tests of `instance_key.rs` and `email/settings.rs`. CodeQL may name the zeroed arrays that `getrandom::fill` fills in `instance_key.rs` (`rust/hard-coded-cryptographic-value`).
+- Size of the release binary (macOS arm64, without the app): 9,932,832 bytes before, 10,065,328 after; gzip -9 4,896,821 and 4,954,646. The image's budget is 19,490,000 bytes; part 2 is the first to use the SMTP transport, so it measures again.
+- Left: parts 2 to 6.
+- For part 2: `EmailSettingsService::working_settings()` gives the settings to send with, the password in them, or `None` while email is off or cannot work. Its `EmailSettings.server` has host, port and `SmtpSecurity` (`Unprotected` is `none`). `insecure_sign_in` is refused on `PUT` and is a `problem` when it comes from the environment; SV-11.5 still needs the test that counts what the fake server receives. `tests/common/email_server.rs` has the test server (`EmailServer`, whose key, environment and public URL a test can change). A new test file goes into `databaseTestFiles` or `otherTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`.
+- For part 5: the answer has `enabled`, `problem`, `host`, `port`, `security`, `username`, `password_set`, `sender_address`, `sender_name` and `set_by_environment`. Problems: `host_required`, `sender_address_required`, `username_required`, `insecure_sign_in`, `password_required` (also after another key), `public_url_required`. The first three are field errors of `invalid_fields` on `PUT`, the others codes of their own.
+- The changelog has no line yet, since no mail is sent; the part that makes email usable adds it.
+- Decisions: D1 to D8.
+- Files: `src/features/email/`, `src/infrastructure/instance_key.rs`, `src/config.rs`, `src/state.rs`, `src/error.rs`, `src/main.rs`, `config.example.toml` in `crates/dbtablesketch-server/`.
 - Open questions: none.

@@ -21,6 +21,7 @@ use crate::features::auth::guards::{
     SIGN_IN_PAGE_PATH, refuse_cross_origin_requests, require_setup, sign_in_page_location,
 };
 use crate::features::diagrams::routes::diagram_routes;
+use crate::features::email::routes::email_routes;
 use crate::features::health::health_routes;
 use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
@@ -132,6 +133,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(invitation_routes())
         .merge(snapshot_routes(state.max_diagram_bytes))
         .merge(instance_routes())
+        .merge(email_routes())
         .merge(playground_routes())
         .merge(update_check_routes());
     #[cfg(debug_assertions)]

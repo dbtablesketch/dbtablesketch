@@ -4,6 +4,7 @@ pub mod access;
 pub mod accounts;
 pub mod auth;
 pub mod diagrams;
+pub mod email;
 pub(crate) mod entity_tag;
 pub mod health;
 pub mod instance;

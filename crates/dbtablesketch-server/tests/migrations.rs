@@ -11,6 +11,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::path::{Path, PathBuf};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, Settings};
+use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::infrastructure::db::{
     DATABASE_FILE_NAME, DatabaseError, POSTGRES_MIGRATOR, SQLITE_MIGRATOR, SqliteDatabase,
     open_app_database, open_sqlite_database,
@@ -35,6 +36,8 @@ fn settings_for(data_dir: PathBuf) -> Settings {
         database_url: None,
         database_connect_seconds: 30,
         max_diagram_bytes: 64 * 1024 * 1024,
+        secret_key: None,
+        email: GivenEmailSettings::default(),
         log_format: LogFormat::Text,
         log_level: LogLevel::Info,
     }
