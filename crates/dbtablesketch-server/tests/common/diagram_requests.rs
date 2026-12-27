@@ -132,6 +132,16 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             message_body(&numbered_id(0xd3), "Not yet."),
             StatusCode::CREATED,
         ),
+        ("PUT", "/discussions/{thread_id}/status") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "status": "resolved" }).to_string(),
+            StatusCode::OK,
+        ),
+        ("PUT", "/discussions/{thread_id}/anchor") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "anchor": { "kind": "table", "id": "books" } }).to_string(),
+            StatusCode::OK,
+        ),
         // The one message of the member's discussion has its id.
         ("PUT", "/discussions/{thread_id}/read") => ExampleRequest::with_body(
             "application/json",

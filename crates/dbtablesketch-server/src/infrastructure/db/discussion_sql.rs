@@ -38,6 +38,18 @@ pub(super) const INSERT_MESSAGE: &str = "INSERT INTO discussion_messages \
      (id, thread_id, number, author_user_id, text, created_at, stored_at_count) \
      VALUES ($1, $2, $3, $4, $5, $6, $7)";
 
+/// Resolves the thread `$1` at `$2` by the person `$3`, unless it is resolved already.
+pub(super) const RESOLVE_THREAD: &str = "UPDATE discussion_threads \
+     SET resolved_at = $2, resolved_by = $3 WHERE id = $1 AND resolved_at IS NULL";
+
+/// Opens the thread `$1` again, unless it is open already.
+pub(super) const REOPEN_THREAD: &str = "UPDATE discussion_threads \
+     SET resolved_at = NULL, resolved_by = NULL WHERE id = $1 AND resolved_at IS NOT NULL";
+
+/// Attaches the thread `$1` to the object `$3` of the kind `$2`. The name its old object had goes.
+pub(super) const ATTACH_THREAD: &str = "UPDATE discussion_threads \
+     SET anchor_kind = $2, anchor_id = $3, last_anchor_name = NULL WHERE id = $1";
+
 /// The [`ThreadRow`] of the thread `$1`.
 pub(super) const SELECT_THREAD: &str = "SELECT discussion_threads.id, \
      discussion_threads.anchor_kind, discussion_threads.anchor_id, \

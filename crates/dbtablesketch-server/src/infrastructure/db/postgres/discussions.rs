@@ -2,14 +2,15 @@
 
 use async_trait::async_trait;
 use sqlx::PgConnection;
+use time::OffsetDateTime;
 
 use super::PostgresDatabase;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::service::diagram_not_found;
 use crate::features::discussions::repository::{
-    AnchorNumbers, DiscussionRepository, ListedThread, NewMessage, NewThread, PagePlace, Reader,
-    ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
+    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewThread, PagePlace,
+    Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
 };
 use crate::features::discussions::service::{message_not_found, thread_not_found};
 use crate::infrastructure::db::discussion_sql::{
@@ -67,12 +68,7 @@ impl DiscussionRepository for PostgresDatabase {
             .await?;
         }
         let message = read_message(&mut transaction, &first_message.id).await?;
-        let thread_row = sqlx::query_as::<_, ThreadRow>(discussion_sql::SELECT_THREAD)
-            .bind(&new_thread.id)
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        let thread = stored_thread(thread_row, vec![message])?;
+        let thread = read_thread(&mut transaction, &new_thread.id, vec![message]).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(thread)
     }
@@ -110,6 +106,68 @@ impl DiscussionRepository for PostgresDatabase {
         let message = read_message(&mut transaction, &new_message.id).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(message)
+    }
+
+    async fn set_thread_status(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        status: ThreadStatus,
+        changed_at: OffsetDateTime,
+    ) -> Result<StoredThread, AppError> {
+        let user_id = level_check.user_id;
+        // An answer at the same moment is stored before this write or after it, so the later one
+        // decides whether the thread is open.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let change = match status {
+            ThreadStatus::Resolved => sqlx::query(discussion_sql::RESOLVE_THREAD)
+                .bind(thread_id)
+                .bind(stored_time(changed_at)?)
+                .bind(user_id),
+            ThreadStatus::Open => sqlx::query(discussion_sql::REOPEN_THREAD).bind(thread_id),
+        };
+        let changed = change
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if changed.rows_affected() > 0 {
+            raise_count(&mut transaction, diagram_id).await?;
+        }
+        let thread = read_thread(&mut transaction, thread_id, Vec::new()).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(thread)
+    }
+
+    async fn attach_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        new_anchor: NewAnchor,
+    ) -> Result<StoredThread, AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        if !new_anchor.is_in_diagram {
+            return Err(AppError::AnchorNotFound);
+        }
+        let thread_before = read_thread(&mut transaction, thread_id, Vec::new()).await?;
+        sqlx::query(discussion_sql::ATTACH_THREAD)
+            .bind(thread_id)
+            .bind(new_anchor.anchor.kind())
+            .bind(new_anchor.anchor.object_id())
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if thread_before.anchor != new_anchor.anchor {
+            raise_count(&mut transaction, diagram_id).await?;
+        }
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(StoredThread {
+            anchor: new_anchor.anchor,
+            ..thread_before
+        })
     }
 
     async fn find_reading_position(
@@ -182,11 +240,6 @@ impl DiscussionRepository for PostgresDatabase {
         if !has_thread(&mut transaction, diagram_id, thread_id).await? {
             return Ok(None);
         }
-        let thread_row = sqlx::query_as::<_, ThreadRow>(discussion_sql::SELECT_THREAD)
-            .bind(thread_id)
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
         let messages = sqlx::query_as::<_, MessageRow>(discussion_sql::SELECT_MESSAGE_PAGE)
             .bind(thread_id)
             .bind(place.before)
@@ -197,8 +250,9 @@ impl DiscussionRepository for PostgresDatabase {
             .into_iter()
             .map(stored_message)
             .collect::<Result<Vec<_>, AppError>>()?;
+        let thread = read_thread(&mut transaction, thread_id, messages).await?;
         transaction.commit().await.map_err(AppError::internal)?;
-        stored_thread(thread_row, messages).map(Some)
+        Ok(Some(thread))
     }
 
     async fn count_threads(
@@ -347,6 +401,20 @@ async fn insert_message(
         .await
         .map_err(insert_error)?;
     Ok(())
+}
+
+/// The thread, which is there, with these messages of it.
+async fn read_thread(
+    connection: &mut PgConnection,
+    thread_id: &str,
+    messages: Vec<StoredMessage>,
+) -> Result<StoredThread, AppError> {
+    let row = sqlx::query_as::<_, ThreadRow>(discussion_sql::SELECT_THREAD)
+        .bind(thread_id)
+        .fetch_one(connection)
+        .await
+        .map_err(AppError::internal)?;
+    stored_thread(row, messages)
 }
 
 async fn read_message(

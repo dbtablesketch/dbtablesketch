@@ -67,8 +67,8 @@ use dbtablesketch_server::features::diagrams::repository::{
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::discussions::repository::{
-    AnchorNumbers, DiscussionRepository, ListedThread, NewMessage, NewThread, PagePlace, Reader,
-    ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
+    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewThread, PagePlace,
+    Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
 };
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
@@ -1143,6 +1143,27 @@ impl DiscussionRepository for NoDiscussionRepository {
         _thread_id: &str,
         _new_message: NewMessage,
     ) -> Result<StoredMessage, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn set_thread_status(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _status: ThreadStatus,
+        _changed_at: OffsetDateTime,
+    ) -> Result<StoredThread, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn attach_thread(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _new_anchor: NewAnchor,
+    ) -> Result<StoredThread, AppError> {
         Err(diagram_not_found())
     }
 

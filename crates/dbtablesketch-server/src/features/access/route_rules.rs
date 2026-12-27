@@ -186,6 +186,18 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         WRITES_NO_EVENT,
     ),
     rule(
+        Method::PUT,
+        "/discussions/{thread_id}/status",
+        RightsRow::Discuss,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PUT,
+        "/discussions/{thread_id}/anchor",
+        RightsRow::Discuss,
+        WRITES_NO_EVENT,
+    ),
+    rule(
         Method::GET,
         "/access",
         RightsRow::Administer,

@@ -7,10 +7,12 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 
 use super::dto::{
-    AddMessageRequest, DiscussionSummaryBody, MarkReadRequest, MessageBody, StartThreadRequest,
-    ThreadBody, ThreadListBody, ThreadPageBody,
+    AddMessageRequest, AttachThreadRequest, DiscussionSummaryBody, MarkReadRequest, MessageBody,
+    StartThreadRequest, ThreadBody, ThreadListBody, ThreadPageBody, ThreadStateBody,
+    ThreadStatusRequest,
 };
 use super::page::{ThreadListQuery, ThreadQuery};
+use super::repository::ThreadStatus;
 use super::service::{DiscussionService, MessageInput, ThreadInput};
 use crate::error::AppError;
 use crate::features::audit::filter::QUERY_INVALID;
@@ -152,6 +154,43 @@ pub async fn mark_all_read(
         .mark_all_read(&current_user.user, &diagram_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `PUT /api/diagrams/{diagram_id}/discussions/{thread_id}/status` (DS-04.1): 200 with the thread
+/// without its messages, also when it has the status already; 400 `invalid_json`, 422
+/// `invalid_status`, 404 `not_found` for the diagram and the thread, 403 `forbidden`.
+pub async fn set_thread_status(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path((diagram_id, thread_id)): Path<(String, String)>,
+    request: Result<Json<ThreadStatusRequest>, JsonRejection>,
+) -> Result<Json<ThreadStateBody>, AppError> {
+    let Json(request) = request.map_err(message_rejection_error)?;
+    let status = request
+        .status
+        .as_str()
+        .and_then(ThreadStatus::parse)
+        .ok_or(AppError::InvalidStatus)?;
+    let thread = discussion_service
+        .set_thread_status(&current_user.user, &diagram_id, &thread_id, status)
+        .await?;
+    Ok(Json(ThreadStateBody::from_stored(thread)?))
+}
+
+/// `PUT /api/diagrams/{diagram_id}/discussions/{thread_id}/anchor` (DS-05.3): 200 with the thread
+/// without its messages; 400 `invalid_json`, 404 `not_found` for the diagram and the thread, 403
+/// `forbidden`, 422 `anchor_not_found`, also for the object the thread hangs on when it is gone.
+pub async fn attach_thread(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path((diagram_id, thread_id)): Path<(String, String)>,
+    request: Result<Json<AttachThreadRequest>, JsonRejection>,
+) -> Result<Json<ThreadStateBody>, AppError> {
+    let Json(request) = request.map_err(message_rejection_error)?;
+    let thread = discussion_service
+        .attach_thread(&current_user.user, &diagram_id, &thread_id, request.anchor)
+        .await?;
+    Ok(Json(ThreadStateBody::from_stored(thread)?))
 }
 
 fn query_rejection_error(_rejection: QueryRejection) -> AppError {

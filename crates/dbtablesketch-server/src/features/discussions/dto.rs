@@ -2,6 +2,7 @@
 //! accident.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use time::OffsetDateTime;
 
 use super::anchor::Anchor;
@@ -41,6 +42,21 @@ pub struct AddMessageRequest {
 pub struct MarkReadRequest {
     /// The id of the last message the person has seen.
     pub message_id: String,
+}
+
+/// `PUT .../discussions/{thread_id}/status`'s body (DS-04.1).
+#[derive(Debug, Deserialize)]
+pub struct ThreadStatusRequest {
+    /// `open` or `resolved`; any JSON value is read, so a wrong one has its own error code.
+    #[serde(default)]
+    pub status: Value,
+}
+
+/// `PUT .../discussions/{thread_id}/anchor`'s body (DS-05.3).
+#[derive(Debug, Deserialize)]
+pub struct AttachThreadRequest {
+    /// What the thread is about from now on.
+    pub anchor: Anchor,
 }
 
 /// Somebody in an answer: an id and a name, nothing else.
@@ -92,9 +108,9 @@ impl MessageBody {
     }
 }
 
-/// A thread with messages of it.
+/// A thread without its messages.
 #[derive(Serialize)]
-pub struct ThreadBody {
+pub struct ThreadStateBody {
     /// The thread's id.
     pub id: String,
     /// What it is about.
@@ -109,12 +125,10 @@ pub struct ThreadBody {
     pub resolved_by: Option<ParticipantBody>,
     /// When it was resolved, `null` while it is open.
     pub resolved_at: Option<String>,
-    /// Messages of it in their order.
-    pub messages: Vec<MessageBody>,
 }
 
-impl ThreadBody {
-    /// The wire shape of a stored thread.
+impl ThreadStateBody {
+    /// The wire shape of a stored thread, whose messages are left out.
     pub fn from_stored(thread: StoredThread) -> Result<Self, AppError> {
         let status = if thread.resolved_at.is_some() {
             ThreadStatus::Resolved
@@ -129,8 +143,27 @@ impl ThreadBody {
             started_at: wire_time(thread.started_at)?,
             resolved_by: thread.resolved_by.map(ParticipantBody::from),
             resolved_at: optional_wire_time(thread.resolved_at)?,
-            messages: thread
-                .messages
+        })
+    }
+}
+
+/// A thread with messages of it.
+#[derive(Serialize)]
+pub struct ThreadBody {
+    /// The thread itself.
+    #[serde(flatten)]
+    pub state: ThreadStateBody,
+    /// Messages of it in their order.
+    pub messages: Vec<MessageBody>,
+}
+
+impl ThreadBody {
+    /// The wire shape of a stored thread.
+    pub fn from_stored(mut thread: StoredThread) -> Result<Self, AppError> {
+        let messages = std::mem::take(&mut thread.messages);
+        Ok(Self {
+            state: ThreadStateBody::from_stored(thread)?,
+            messages: messages
                 .into_iter()
                 .map(MessageBody::from_stored)
                 .collect::<Result<Vec<_>, AppError>>()?,

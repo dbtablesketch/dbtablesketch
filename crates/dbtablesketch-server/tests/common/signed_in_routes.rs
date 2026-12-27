@@ -2,7 +2,7 @@
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-pub const SIGNED_IN_API_ROUTES: [(&str, &str); 65] = [
+pub const SIGNED_IN_API_ROUTES: [(&str, &str); 67] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
     ("POST", "/api/account/email-confirmation"),
@@ -30,6 +30,14 @@ pub const SIGNED_IN_API_ROUTES: [(&str, &str); 65] = [
     (
         "POST",
         "/api/diagrams/some-diagram/discussions/some-thread/messages",
+    ),
+    (
+        "PUT",
+        "/api/diagrams/some-diagram/discussions/some-thread/status",
+    ),
+    (
+        "PUT",
+        "/api/diagrams/some-diagram/discussions/some-thread/anchor",
     ),
     ("POST", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions"),

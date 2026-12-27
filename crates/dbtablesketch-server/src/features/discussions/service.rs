@@ -1,5 +1,6 @@
-//! The rules of discussions (DS-01.1 to DS-01.3, DS-04.2, DS-10.4): whoever has comment on a diagram
-//! starts threads about what is in it and answers in them, and a request sent again changes nothing.
+//! The rules of discussions (DS-01.1 to DS-01.3, DS-04, DS-05, DS-10.4): whoever has comment on a
+//! diagram starts threads about what is in it, answers in them, resolves them, opens them again and
+//! attaches them to something else, and a request sent again changes nothing.
 //! Whoever can open the diagram reads them (DS-02.6, DS-03.7) and has marks of their own for what they
 //! have read (DS-03.5, DS-03.6).
 
@@ -14,8 +15,8 @@ use super::anchor::Anchor;
 use super::message_text::text_field_error;
 use super::page::{ThreadListQuery, ThreadQuery, end_page};
 use super::repository::{
-    AnchorNumbers, DiscussionRepository, ListedThread, NewMessage, NewThread, Reader,
-    StoredMessage, StoredThread,
+    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewThread, Reader,
+    StoredMessage, StoredThread, ThreadStatus,
 };
 use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -162,6 +163,61 @@ impl DiscussionService {
                 diagram_id,
                 thread_id,
                 self.new_message(input),
+            )
+            .await
+    }
+
+    /// Resolves a thread or opens it again (DS-04.1), which needs comment. A thread that has the status
+    /// already stays as it is (DS-04.3).
+    pub async fn set_thread_status(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+        status: ThreadStatus,
+    ) -> Result<StoredThread, AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Comment)
+            .await?;
+        if !is_uuid_v7(thread_id) {
+            return Err(thread_not_found());
+        }
+        self.discussions
+            .set_thread_status(
+                LevelCheck::new(&user.id, AccessLevel::Comment),
+                diagram_id,
+                thread_id,
+                status,
+                self.clock.now(),
+            )
+            .await
+    }
+
+    /// Attaches a thread to another object or to the whole diagram (DS-05.3), which needs comment. The
+    /// level is asked before the document is read, as in [`DiscussionService::start_thread`].
+    pub async fn attach_thread(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+        anchor: Anchor,
+    ) -> Result<StoredThread, AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Comment)
+            .await?;
+        if !is_uuid_v7(thread_id) {
+            return Err(thread_not_found());
+        }
+        let is_anchor_in_diagram = self.has_object(diagram_id, &anchor).await?;
+        self.discussions
+            .attach_thread(
+                LevelCheck::new(&user.id, AccessLevel::Comment),
+                diagram_id,
+                thread_id,
+                NewAnchor {
+                    anchor,
+                    is_in_diagram: is_anchor_in_diagram,
+                },
             )
             .await
     }

@@ -44,6 +44,15 @@ pub struct NewThread {
     pub first_message: NewMessage,
 }
 
+/// What to attach a thread to.
+#[derive(Clone, Debug)]
+pub struct NewAnchor {
+    /// What the thread is about from now on.
+    pub anchor: Anchor,
+    /// Whether the diagram has the anchor's object. It is judged only after the thread was looked for.
+    pub is_in_diagram: bool,
+}
+
 /// A stored message. Not `Debug`, so its text stays out of every log line.
 #[derive(Clone)]
 pub struct StoredMessage {
@@ -164,8 +173,8 @@ pub struct AnchorNumbers {
 
 /// Where the discussions are stored. Each write judges the person's level in its own transaction,
 /// refused as [`LevelCheck::judge`] does, and has the diagram's row locked from there on, so two writes
-/// on one diagram come one after the other. A write of a thread or a message raises the diagram's
-/// `discussion_count` by one; what a person has read is theirs alone and raises nothing. Neither
+/// on one diagram come one after the other. A write that changes a thread or a message raises the
+/// diagram's `discussion_count` by one, and one that finds nothing to change does not; what a person has read is theirs alone and raises nothing. Neither
 /// changes anything else of the diagram. The reads judge no level: whoever calls them has asked.
 #[async_trait]
 pub trait DiscussionRepository: Send + Sync {
@@ -190,6 +199,30 @@ pub trait DiscussionRepository: Send + Sync {
         thread_id: &str,
         new_message: NewMessage,
     ) -> Result<StoredMessage, AppError>;
+
+    /// Resolves the thread for the person of `level_check` at this time, or opens it again, and answers
+    /// it without its messages. One that has the status already stays as it is, with the person and the
+    /// time that resolved it first (DS-04.3). Its place in the list and what anybody has read stay.
+    /// `NotFound` when the diagram has no such thread.
+    async fn set_thread_status(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        status: ThreadStatus,
+        changed_at: OffsetDateTime,
+    ) -> Result<StoredThread, AppError>;
+
+    /// Attaches the thread to the anchor and answers it without its messages. Its status, its place in
+    /// the list and what anybody has read stay (DS-05.4), and the last name of its old object goes.
+    /// `NotFound` when the diagram has no such thread, then `AnchorNotFound` when it lacks the object.
+    async fn attach_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        new_anchor: NewAnchor,
+    ) -> Result<StoredThread, AppError>;
 
     /// How far the person of `level_check` has read in the diagram. The first time they ask, everything
     /// there counts as read from then on, which is stored (DS-03.6).

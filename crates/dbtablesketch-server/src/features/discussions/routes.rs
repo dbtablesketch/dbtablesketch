@@ -4,8 +4,8 @@ use axum::Router;
 use axum::http::Method;
 
 use super::handlers::{
-    add_message, list_threads, mark_all_read, mark_thread_read, read_summary, read_thread,
-    start_thread,
+    add_message, attach_thread, list_threads, mark_all_read, mark_thread_read, read_summary,
+    read_thread, set_thread_status, start_thread,
 };
 use crate::features::access::route_rules::{DiagramRouter, ROUTE_RULES};
 use crate::state::AppState;
@@ -14,7 +14,7 @@ use crate::state::AppState;
 /// escapes, 12 bytes each, and the ids.
 pub const MAX_MESSAGE_BODY_BYTES: usize = 128 * 1024;
 
-/// The discussions of a diagram, below it (DS-01, DS-02.6, DS-03). `summary` and `read` go before
+/// The discussions of a diagram, below it (DS-01, DS-02.6, DS-03 to DS-05). `summary` and `read` go before
 /// `{thread_id}`, and neither is a UUID, so no thread is ever behind them.
 pub fn discussion_routes() -> Router<AppState> {
     DiagramRouter::from_rules(ROUTE_RULES)
@@ -38,6 +38,16 @@ pub fn discussion_routes() -> Router<AppState> {
             Method::PUT,
             "/discussions/{thread_id}/read",
             mark_thread_read,
+        )
+        .route(
+            Method::PUT,
+            "/discussions/{thread_id}/status",
+            set_thread_status,
+        )
+        .route(
+            Method::PUT,
+            "/discussions/{thread_id}/anchor",
+            attach_thread,
         )
         .into_router()
 }

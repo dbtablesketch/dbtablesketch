@@ -59,6 +59,7 @@ export const databaseTestFiles = [
   "diagram_thumbnails",
   "discussion_marks",
   "discussion_reading",
+  "discussion_status",
   "discussion_threads",
   "email_confirmation",
   "email_queue",
