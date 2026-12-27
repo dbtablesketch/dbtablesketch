@@ -5,10 +5,10 @@ use std::ops::Range;
 
 use super::super::dbml_text::dbml_name;
 use super::super::syntax_kind::SyntaxKind;
-use super::super::syntax_tree::{ElementView, NodeView, SyntaxNode};
+use super::super::syntax_tree::{ElementView, NodeView};
 use super::super::syntax_view::{
     AliasSyntax, ColumnSyntax, NamedSyntax, RecordsSyntax, SyntaxView, SyntaxWithSettings,
-    TableSyntax, WrittenName, blocks_at_the_top, body_of, range_of_names,
+    TableSyntax, WrittenName, body_of, range_of_names,
 };
 use super::super::write_dbml::present;
 use super::Editing;
@@ -16,6 +16,7 @@ use super::columns::SettingEdits;
 use super::names::replace_name;
 use super::relationships::MovedRelationships;
 use super::text_changes::{TextChanges, bytes};
+use super::written_blocks::WrittenBlocks;
 use crate::model::{Id, Table};
 
 /// A line that stands for an object: the object's id, and its place with the comments above it.
@@ -178,22 +179,17 @@ pub(super) fn arrange_lines(
 type RecordsByTable<'tree> = HashMap<Id, Vec<RecordsSyntax<'tree>>>;
 
 impl Editing<'_> {
-    pub(super) fn edit_tables(
-        &mut self,
-        root: &SyntaxNode,
-        tables: &[TableSyntax],
-        moved: &MovedRelationships,
-    ) {
+    pub(super) fn edit_tables(&mut self, blocks: &WrittenBlocks, moved: &MovedRelationships) {
         let mut records_at_the_top: RecordsByTable = HashMap::new();
-        for records in blocks_at_the_top::<RecordsSyntax>(root) {
+        for records in &blocks.records {
             let name = records.name().map(|name| name.written_parts());
             if let Some(table) = name.and_then(|name| self.before.named_table(&name)) {
                 let blocks = records_at_the_top.entry(table.id.clone()).or_default();
-                blocks.push(records);
+                blocks.push(*records);
             }
         }
         let are_names_same = self.after.are_as_in(&self.before);
-        for (syntax, before) in tables.iter().zip(&self.before.schema.tables) {
+        for &(syntax, before) in &blocks.tables {
             let node = bytes(syntax.syntax().text_range());
             let top_records = records_at_the_top.remove(&before.id).unwrap_or_default();
             let after = self.after.table(&before.id);
@@ -218,7 +214,7 @@ impl Editing<'_> {
                     let has_moved_setting = moved.settings_by_table.contains_key(&before.id);
                     let has_new_setting = self.writer.has_ref_settings(&before.id);
                     if before != after || !are_names_same || has_moved_setting || has_new_setting {
-                        self.edit_table(syntax, before, after, moved, &top_records);
+                        self.edit_table(&syntax, before, after, moved, &top_records);
                     }
                 }
             }

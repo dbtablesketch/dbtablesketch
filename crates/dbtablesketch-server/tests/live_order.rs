@@ -10,7 +10,8 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use axum::extract::FromRef;
 use dbtablesketch_core::file_format::read_document;
-use dbtablesketch_core::live::{LiveBatch, LiveDocument};
+use dbtablesketch_core::live::{CodeBatch, LiveBatch, LiveDocument};
+use dbtablesketch_core::protocol::TextChange;
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::LevelCheck;
 use dbtablesketch_server::features::live::live_diagram::{
@@ -20,7 +21,9 @@ use dbtablesketch_server::features::live::open_diagrams::OpenDiagrams;
 use dbtablesketch_server::features::live::repository::{
     AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch,
 };
-use dbtablesketch_server::features::live::sent_batch::{RefusedBatch, SentBatch};
+use dbtablesketch_server::features::live::sent_batch::{
+    RefusedBatch, SentBatch, SentChange, SentCode,
+};
 use dbtablesketch_server::features::live::service::LiveService;
 use dbtablesketch_server::state::AppState;
 use serde_json::value::RawValue;
@@ -180,8 +183,25 @@ fn sent_batch(batch_id: &str, base_revision: i64, operations: Value) -> SentBatc
         batch_id: batch_id.to_owned(),
         connection_id: Some(format!("connection of {batch_id}")),
         base_revision,
-        created_ids: Vec::new(),
-        operations: RawValue::from_string(operations.to_string()).expect("the list is JSON"),
+        change: SentChange::Operations {
+            operations: RawValue::from_string(operations.to_string()).expect("the list is JSON"),
+            created_ids: Vec::new(),
+        },
+    }
+}
+
+/// A batch that types this at the start of the code.
+fn sent_code(batch_id: &str, base_revision: i64, insert: &str) -> SentBatch {
+    SentBatch {
+        change: SentChange::Code(SentCode {
+            code_changes: vec![TextChange {
+                from: 0,
+                to: 0,
+                insert: insert.to_owned(),
+            }],
+            ..SentCode::default()
+        }),
+        ..sent_batch(batch_id, base_revision, json!([]))
     }
 }
 
@@ -217,23 +237,43 @@ fn message_parts(batch: &StoredBatch) -> Value {
     json!([batch.revision, batch.batch_id, batch.user_id, batch.content])
 }
 
-/// The library as an editor has it that ran these batches.
+/// The library as an editor has it that ran these batches, without a reader of code.
 fn library_after(batches: &[Arc<StoredBatch>]) -> String {
     let read = read_document(LIBRARY_DOCUMENT.as_bytes()).expect("the library is readable");
     let mut library = LiveDocument::new(read.diagram, 1);
     for batch in batches {
-        let operations: Value =
-            serde_json::from_str(batch.content.operations.get()).expect("the list is JSON");
-        let live_batch = LiveBatch {
-            operations: &operations,
-            created_ids: &batch.content.created_ids,
-            updated_at: &batch.content.updated_at,
+        let content = &batch.content;
+        let code_changes = content.code_changes.as_deref();
+        let run = if let Some(schema_change) = &content.schema_change {
+            library.run_code(CodeBatch {
+                schema_change,
+                code_changes: code_changes.expect("the edits of the code"),
+                created_ids: &content.created_ids,
+                updated_at: &content.updated_at,
+                first_text: None,
+            })
+        } else {
+            let operations = content.operations.as_ref().expect("the operations");
+            let operations: Value =
+                serde_json::from_str(operations.get()).expect("the list is JSON");
+            let live_batch = LiveBatch {
+                operations: &operations,
+                created_ids: &content.created_ids,
+                updated_at: &content.updated_at,
+                code_changes,
+            };
+            library.run(live_batch, &mut || panic!("every id came with the batch"))
         };
-        library
-            .run(live_batch, &mut || panic!("every id came with the batch"))
-            .expect("the batch runs for everybody");
+        run.expect("the batch runs for everybody");
     }
     library.to_json()
+}
+
+/// The DBML text of a document.
+fn text_of(document: &str) -> String {
+    let document: Value = serde_json::from_str(document).expect("the document is JSON");
+    let text = document["dbml_text"].as_str();
+    text.expect("the diagram has a text").to_owned()
 }
 
 /// What happens to the next batch that is stored.
@@ -408,9 +448,15 @@ async fn rt_04_7_a_sender_who_goes_between_storing_and_answering_stops_nothing()
     assert_eq!(library.stored().await, (2, library_after(&told)));
 }
 
-/// Sends the batches of one of two servers, each until it is taken.
-async fn send_from_one_side(process: &Process, user_id: &str, side: &str) {
-    let mut base_revision = 1;
+/// Sends the batches of one of two servers behind this revision, each until it is taken. Every fourth
+/// one is typed code when the diagram has a text.
+async fn send_from_one_side(
+    process: &Process,
+    user_id: &str,
+    side: &str,
+    mut base_revision: i64,
+    has_text: bool,
+) {
     for number in 0..BATCHES_OF_EACH_SERVER {
         let name = format!("{side}-{number}");
         let operations = match number % 3 {
@@ -419,8 +465,13 @@ async fn send_from_one_side(process: &Process, user_id: &str, side: &str) {
             _ => json!([{ "op": "layout.move",
                 "moves": [{ "id": "books", "x": number, "y": 1.0 / 3.0 }] }]),
         };
+        let typed = format!("Table \"typed-{name}\" {{\n  id int\n}}\n");
         loop {
-            let sent = sent_batch(&name, base_revision, operations.clone());
+            let sent = if has_text && number % 4 == 0 {
+                sent_code(&name, base_revision, &typed)
+            } else {
+                sent_batch(&name, base_revision, operations.clone())
+            };
             match process.send(user_id, sent).await {
                 Ok(BatchAnswer::Confirmed(batch)) => {
                     base_revision = batch.revision;
@@ -448,8 +499,8 @@ async fn rt_04_9_two_servers_give_each_revision_once_and_end_with_equal_document
     let mut right_seat = right.join(MEMBER_USER_ID, 1).await;
 
     tokio::join!(
-        send_from_one_side(&left, owner, "left"),
-        send_from_one_side(&right, MEMBER_USER_ID, "right"),
+        send_from_one_side(&left, owner, "left", 1, false),
+        send_from_one_side(&right, MEMBER_USER_ID, "right", 1, false),
     );
     left.tend_at(30).await;
     right.tend_at(30).await;
@@ -481,6 +532,60 @@ async fn rt_04_9_two_servers_give_each_revision_once_and_end_with_equal_document
         let in_memory = library.document_in_memory(process).await;
         assert_eq!(stored, (revision + 1, in_memory));
     }
+}
+
+// AC: RT-04.9
+// AC: RT-06.6
+#[tokio::test(flavor = "multi_thread")]
+async fn rt_04_9_two_servers_take_typed_code_and_operations_for_one_text() {
+    let library = Library::start("two-servers-code").await;
+    library.grant("edit").await;
+    let owner = library.owner_user_id.as_str();
+    let (left, right) = (library.process(), library.process());
+    let mut left_seat = left.join(owner, 1).await;
+    let mut right_seat = right.join(MEMBER_USER_ID, 1).await;
+    left.confirm(owner, sent_code("first", 1, "// Kept to the end\n"))
+        .await;
+
+    tokio::join!(
+        send_from_one_side(&left, owner, "left", 2, true),
+        send_from_one_side(&right, MEMBER_USER_ID, "right", 2, true),
+    );
+    left.tend_at(30).await;
+    right.tend_at(30).await;
+
+    let told_left = told_batches(&mut left_seat);
+    let told_right = told_batches(&mut right_seat);
+    let last_revision = 2 + 2 * BATCHES_OF_EACH_SERVER;
+    let every_revision: Vec<i64> = (2..=last_revision).collect();
+    assert_eq!(revisions(&told_left), every_revision);
+    for (left_batch, right_batch) in told_left.iter().zip(&told_right) {
+        assert_eq!(message_parts(left_batch), message_parts(right_batch));
+    }
+    let (revision, document) = library.stored().await;
+    assert_eq!(revision, last_revision);
+    assert_eq!(document, library_after(&told_left));
+
+    let text = text_of(&document);
+    assert_eq!(text.matches("// Kept to the end").count(), 1);
+    for side in ["left", "right"] {
+        for number in 0..BATCHES_OF_EACH_SERVER {
+            let table = match number % 4 {
+                0 => format!("Table \"typed-{side}-{number}\""),
+                _ if number % 3 == 0 => format!("Table \"{side}-{number}\""),
+                _ => continue,
+            };
+            assert_eq!(text.matches(&table).count(), 1, "{table}");
+        }
+    }
+    // A server that has nothing in memory finds nothing in the text to write anew.
+    let nothing = json!([{ "op": "settings.update", "set": {} }]);
+    let batch = library
+        .process()
+        .confirm(owner, sent_batch("nothing", last_revision, nothing))
+        .await;
+    assert_eq!(json!(batch.content.code_changes), json!([]));
+    assert!(!batch.content.is_code_written_again);
 }
 
 // AC: RT-04.9
@@ -588,7 +693,10 @@ async fn a_refused_batch_says_why_and_who_and_changes_nothing() {
     let refused = process.refuse(owner, sent_batch("bad", 2, nonsense)).await;
     assert_eq!(json!(refused).pointer("/details/user_id"), None);
     let huge_number = SentBatch {
-        operations: RawValue::from_string("[1e999]".to_owned()).expect("JSON"),
+        change: SentChange::Operations {
+            operations: RawValue::from_string("[1e999]".to_owned()).expect("JSON"),
+            created_ids: Vec::new(),
+        },
         ..sent_batch("huge", 2, json!([]))
     };
     let refused = process.refuse(owner, huge_number).await;

@@ -166,7 +166,7 @@ pub fn handshake_request(diagram_id: &str, session_token: &str) -> Request<()> {
 }
 
 pub fn join_message(revision: i64) -> Value {
-    json!({ "type": "join", "revision": revision, "app_version": "0.3.0" })
+    json!({ "type": "join", "revision": revision, "app_version": env!("CARGO_PKG_VERSION") })
 }
 
 /// A batch id of its own for each number.
@@ -177,6 +177,12 @@ pub fn batch_id(number: i64) -> String {
 pub fn batch_message(number: i64, base_revision: i64, operations: Value) -> Value {
     json!({ "type": "batch", "batch_id": batch_id(number), "base_revision": base_revision,
         "created_ids": [], "operations": operations })
+}
+
+/// A batch of typed code, whose edits are `dbml.edit`'s changes.
+pub fn code_message(number: i64, base_revision: i64, changes: Value) -> Value {
+    json!({ "type": "batch", "batch_id": batch_id(number), "base_revision": base_revision,
+        "code_changes": changes, "own_waiting": [], "created_objects": [] })
 }
 
 pub fn rename_diagram(name: &str) -> Value {

@@ -284,6 +284,17 @@ impl CoreState {
 
     /// Counts a change of the DBML text alone: a new revision to save, with nothing to draw.
     pub(crate) fn commit_text(&mut self, environment: &mut dyn CoreEnvironment) {
+        #[cfg(feature = "live")]
+        if let Some(live) = &self.live {
+            // Its `meta` is that of its last batch.
+            let is_saved = live.has_everything_sent(&self.code);
+            self.revision += 1;
+            if is_saved {
+                self.saved_revision = self.revision;
+            }
+            self.announce_dirty(false);
+            return;
+        }
         let Some(open) = self.open.as_mut() else {
             return;
         };

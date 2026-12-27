@@ -1,8 +1,9 @@
 //! The port the confirmed batches of the diagrams are stored behind.
 
 use async_trait::async_trait;
-use dbtablesketch_core::live::{ReplacedValue, WrittenFields};
+use dbtablesketch_core::live::{ReplacedValue, TypedChange, WrittenFields};
 use dbtablesketch_core::model::Id;
+use dbtablesketch_core::protocol::TextChange;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use time::{Duration, OffsetDateTime};
@@ -15,12 +16,28 @@ use crate::features::sharing::repository::DiagramAccess;
 /// How long a batch stays once it is in the stored document, for editors that come back.
 pub const BATCH_LIFETIME: Duration = Duration::hours(24);
 
-/// A batch with what running it made: enough to run it again with the same result, and to answer its
-/// sender as the first time (RT-04.7).
+/// A batch with what running it made: enough to run it again with the same result and without reading
+/// any code, and to answer its sender as the first time (RT-04.7). It has either `operations` or a
+/// `schema_change`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BatchContent {
     /// The list of operations, as the sender wrote it, so that every number stays as it is.
-    pub operations: Box<RawValue>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operations: Option<Box<RawValue>>,
+    /// What typed code changed in the diagram beside its text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema_change: Option<TypedChange>,
+    /// The edits of the DBML text; `None` when the diagram has none, and in a batch of a version that
+    /// did not take code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_changes: Option<Vec<TextChange>>,
+    /// Whether the whole text was written again, without its comments (CM-03.7).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_code_written_again: bool,
+    /// For the first code of a diagram without a text, the one that `code_changes` are placed in, since
+    /// a later version of the server may write it in another way. No editor is told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_text: Option<String>,
     /// The ids the batch used, in order.
     pub created_ids: Vec<Id>,
     /// The time of the change, which is the document's `meta.updated_at` after it.
@@ -42,7 +59,7 @@ pub struct NewBatch {
     pub revision: i64,
     /// The id its sender gave it, unique in the diagram.
     pub batch_id: String,
-    /// The operations and what running them made.
+    /// What it does and what running it made.
     pub content: BatchContent,
     /// Which fields it wrote.
     pub written: WrittenFields,
@@ -61,7 +78,7 @@ pub struct StoredBatch {
     pub batch_id: String,
     /// Who made it; `None` once their account is deleted.
     pub user_id: Option<String>,
-    /// The operations and what running them made.
+    /// What it does and what running it made.
     pub content: BatchContent,
     /// Which fields it wrote.
     pub written: WrittenFields,

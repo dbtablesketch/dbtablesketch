@@ -1,6 +1,7 @@
 //! Live editing on the server (RT-01, RT-04, RT-07, decision D26): several people change one diagram
 //! through batches that are stored in one order.
 
+mod code_readings;
 pub mod connection;
 pub mod handlers;
 pub mod live_diagram;

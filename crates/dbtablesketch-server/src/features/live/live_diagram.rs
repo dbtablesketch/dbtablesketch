@@ -16,6 +16,7 @@ use time::OffsetDateTime;
 use tokio::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+use super::code_readings::CodeReadingPlaces;
 use super::messages::ToldBatch;
 use super::recent_batches::RecentBatches;
 use super::repository::{AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch};
@@ -45,6 +46,7 @@ pub(super) struct LiveStorage {
     pub(super) clock: Arc<dyn Clock>,
     /// `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, for a batch and for the document after it.
     pub(super) max_diagram_bytes: usize,
+    pub(super) code_readings: Arc<CodeReadingPlaces>,
 }
 
 /// What somebody who has a diagram open is told.
@@ -110,7 +112,8 @@ enum StoreAnswer {
     RevisionConflict,
 }
 
-/// The document while it is in memory.
+/// The document while it is in memory, with what was read of its DBML text (RT-06): both are dropped
+/// together, and a change of another server makes the next batch read the text again.
 struct OpenDocument {
     live_document: LiveDocument,
     /// When the first change came that is not in the stored document; `None` when all are.
@@ -240,7 +243,7 @@ impl LiveDiagram {
             let refused = RefusedBatch::level_too_low(&sent.batch_id);
             return Ok(BatchAnswer::Refused(refused));
         }
-        if sent.operations.get().len() > storage.max_diagram_bytes {
+        if sent.change.bytes() > storage.max_diagram_bytes {
             let refused = RefusedBatch::diagram_too_large(&sent.batch_id);
             return Ok(BatchAnswer::Refused(refused));
         }
@@ -304,6 +307,8 @@ impl LiveDiagram {
         // From here until the batch is stored nobody knows what the database has.
         let looked_at = state.looked_at.take();
         let mut open = state.open.take().ok_or_else(document_not_open)?;
+        let reading = sent.change.code_reading(&open.live_document);
+        let place = storage.code_readings.take(reading).await?;
         let run = {
             let (diagram_id, user_id) = (self.diagram_id.clone(), user_id.to_owned());
             let sent = sent.clone();
@@ -319,6 +324,7 @@ impl LiveDiagram {
                     now,
                     most_bytes,
                 )?;
+                drop(place);
                 Ok((open, ran))
             })
         };
@@ -562,6 +568,7 @@ impl LiveDiagram {
         let live_document = run_blocking(move || {
             let mut live_document = run_stored_batches(&stored.document, revision, &[])?;
             live_document.measure();
+            live_document.follow_code_when_needed();
             Ok(live_document)
         })
         .await?;

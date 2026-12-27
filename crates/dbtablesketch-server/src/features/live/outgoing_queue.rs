@@ -145,7 +145,11 @@ mod tests {
             batch_id: "batch".to_owned(),
             user_id: None,
             content: BatchContent {
-                operations: RawValue::from_string("[]".to_owned()).expect("JSON"),
+                operations: Some(RawValue::from_string("[]".to_owned()).expect("JSON")),
+                schema_change: None,
+                code_changes: None,
+                is_code_written_again: false,
+                first_text: None,
                 created_ids: Vec::new(),
                 updated_at: String::new(),
                 connection_id: None,

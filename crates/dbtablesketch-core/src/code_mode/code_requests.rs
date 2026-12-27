@@ -16,6 +16,8 @@ use super::{
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::dbml::{settle_key_columns, write_dbml_as};
 use crate::editing::{ChangeRecorder, HistoryEntry, RevertMode};
+#[cfg(feature = "live")]
+use crate::live::send_typed_code;
 use crate::model::Diagram;
 use crate::protocol::request_types::{DbmlEditPayload, DbmlEditResult, DbmlGetResult};
 use crate::protocol::{
@@ -38,7 +40,7 @@ pub const CODE_REQUESTS: [(&str, RequestHandler); 5] = [
 const STEP_LABEL: &str = "Edit code";
 
 /// The warning of a text that was written again (CM-03.7).
-const REWRITTEN_MESSAGE: &str = "The saved code did not match this diagram, so it was written again from the diagram. Comments in the old code are gone.";
+pub(crate) const REWRITTEN_MESSAGE: &str = "The saved code did not match this diagram, so it was written again from the diagram. Comments in the old code are gone.";
 
 fn dbml_get_request(
     _payload: &Map<String, Value>,
@@ -268,6 +270,8 @@ fn take_in_reading(
         change,
         name,
         description,
+        #[cfg(feature = "live")]
+        created_ids,
     } = reading;
     state.code.know_reading(started.reading_id);
     // The reader can know an older name than the one an undo brought back.
@@ -295,14 +299,43 @@ fn take_in_reading(
                     name,
                     description,
                 };
+                #[cfg(feature = "live")]
+                if state.live.is_some() {
+                    let edit_count = started.edit_count;
+                    send_typed_code(state, environment, change, &created_ids, edit_count);
+                    tell_reading(state, started, diagnostics);
+                    return;
+                }
                 make_step(state, environment, change, started.edit_count);
             } else {
+                #[cfg(feature = "live")]
+                if state.live.is_some() {
+                    let nothing = DocumentChange::default();
+                    send_typed_code(state, environment, nothing, &[], started.edit_count);
+                    tell_reading(state, started, diagnostics);
+                    return;
+                }
                 state.code.settle_edits(started.edit_count);
             }
         } else if is_first_look && has_other_schema {
             write_text_again(state, environment);
         }
     }
+    #[cfg(feature = "live")]
+    if !is_good
+        && state.live.is_some()
+        && started.edit_count > 0
+        && state.code.first_unsent(started.edit_count).is_empty()
+    {
+        // What was typed was taken away again, and the errors are those of the server's text.
+        let nothing = DocumentChange::default();
+        send_typed_code(state, environment, nothing, &[], started.edit_count);
+    }
+    tell_reading(state, started, diagnostics);
+}
+
+/// Tells what there is to say about the text that was read, while it is the text of now.
+fn tell_reading(state: &mut CoreState, started: StartedReading, diagnostics: Vec<DbmlDiagnostic>) {
     if state.code.text_revision == started.text_revision {
         let event = DbmlDiagnosticsEvent {
             diagnostics,
@@ -311,11 +344,13 @@ fn take_in_reading(
         state.emit("dbml.diagnostics", &event);
         state.code.diagnostics = Some(event.diagnostics);
     }
+    #[cfg(feature = "live")]
+    crate::live::tell_waiting(state);
 }
 
 /// Whether the diagram still reads as the same DBML once `change` is made, compared by name. The
 /// order of its objects counts only when `is_any_order` is false.
-fn says_the_same(diagram: &Diagram, change: &SchemaChange, is_any_order: bool) -> bool {
+pub(crate) fn says_the_same(diagram: &Diagram, change: &SchemaChange, is_any_order: bool) -> bool {
     let mut change = change.clone();
     if is_any_order {
         change = change.without_order();
@@ -377,6 +412,12 @@ fn make_step(
 /// Writes the kept text again from the diagram and warns about it. A file from a newer version
 /// is never changed.
 pub(super) fn write_text_again(state: &mut CoreState, environment: &mut dyn CoreEnvironment) {
+    #[cfg(feature = "live")]
+    if state.live.is_some() {
+        // The server writes it again with the next change of the diagram.
+        crate::live::note_text_behind(state, environment);
+        return;
+    }
     let Some(open) = state.open.as_ref().filter(|open| !open.is_read_only) else {
         return;
     };
@@ -392,7 +433,7 @@ pub(super) fn write_text_again(state: &mut CoreState, environment: &mut dyn Core
 }
 
 /// Warns that the whole text was written again.
-pub(super) fn tell_rewritten(state: &mut CoreState, message: &str) {
+pub(crate) fn tell_rewritten(state: &mut CoreState, message: &str) {
     let event = DbmlRewrittenEvent {
         message: message.to_string(),
         text_revision: state.code.text_revision,

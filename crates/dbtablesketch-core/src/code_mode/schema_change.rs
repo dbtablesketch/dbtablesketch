@@ -182,6 +182,13 @@ impl SchemaChange {
         change
     }
 
+    /// The new order of the schemas, enums, tables, relationships, groups and notes; `None` for a
+    /// kind whose objects are the same ones in their places.
+    #[cfg(all(feature = "live", feature = "dbml-import"))]
+    pub(crate) fn orders(&self) -> &[Option<Vec<Id>>; 6] {
+        &self.orders
+    }
+
     /// The same change with every object left in its place.
     pub fn without_order(mut self) -> Self {
         self.orders = Self::default().orders;

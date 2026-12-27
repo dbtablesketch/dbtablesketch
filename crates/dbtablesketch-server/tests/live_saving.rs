@@ -232,8 +232,23 @@ async fn a_document_with_dbml_text_is_saved_whole_while_others_are_connected() {
     let text = document.to_string();
     let answer = save(&live, 1, &text, &live.server.owner_token).await;
     assert_eq!(answer.status, StatusCode::OK);
-    assert_eq!(owner.receive().await["operations"][0]["json"], json!(text));
-    assert_eq!(live.stored().await.1["dbml_text"], "// The library\n");
+    let told = owner.receive().await;
+    assert_eq!(told["operations"][0]["json"], json!(text));
+    // The text said nothing of the diagram, so it is written again as with any other change.
+    assert_eq!(told["is_code_written_again"], true);
+    let stored = live.stored().await.1["dbml_text"].clone();
+    let stored = stored.as_str().expect("the diagram has a text");
+    assert!(stored.contains("Table books"), "{stored}");
+
+    // One that says what the diagram has stays as it is, byte for byte.
+    let with_comment = format!("// Müller's 📚\n{stored}\n\n");
+    document["dbml_text"] = json!(with_comment);
+    let answer = save(&live, 2, &document.to_string(), &live.server.owner_token).await;
+    assert_eq!(answer.status, StatusCode::OK);
+    let told = owner.receive().await;
+    assert_eq!(told["code_changes"], json!([]));
+    assert_eq!(told["is_code_written_again"], false);
+    assert_eq!(live.stored().await.1["dbml_text"], json!(with_comment));
 }
 
 #[tokio::test]
