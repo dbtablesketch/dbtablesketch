@@ -78,7 +78,11 @@ impl LiveServer {
         let stream = TcpStream::connect(self.address)
             .await
             .expect("the server listens");
-        let request = handshake_request(LIBRARY_ID, session_token);
+        let mut request = handshake_request(LIBRARY_ID, session_token);
+        // The client takes only a whole address, of which it sends the path.
+        *request.uri_mut() = format!("ws://localhost{}", request.uri())
+            .parse()
+            .expect("the address is valid");
         let (socket, _) = client_async(request, stream)
             .await
             .expect("the connection opens");
