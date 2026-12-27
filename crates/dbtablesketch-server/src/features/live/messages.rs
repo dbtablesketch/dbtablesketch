@@ -2,7 +2,9 @@
 //! editing): JSON texts with a `type`.
 
 use std::borrow::Cow;
+use std::sync::{Arc, OnceLock};
 
+use axum::extract::ws::Utf8Bytes;
 use dbtablesketch_core::live::ReplacedValue;
 use dbtablesketch_core::model::Id;
 use serde::de::IgnoredAny;
@@ -12,6 +14,7 @@ use uuid::Uuid;
 
 use super::repository::StoredBatch;
 use super::sent_batch::RefusedBatch;
+use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 
 /// A message from the editor.
@@ -143,6 +146,42 @@ pub enum ServerMessage<'message> {
         /// The new level.
         access: AccessLevel,
     },
+}
+
+impl ServerMessage<'_> {
+    /// The message as it is written to the editor.
+    pub(super) fn text(&self) -> Result<Utf8Bytes, AppError> {
+        serde_json::to_string(self)
+            .map(Utf8Bytes::from)
+            .map_err(AppError::internal)
+    }
+}
+
+/// A batch that everybody who has joined is told of. Its message is written once, by whoever needs it
+/// first, and shared by all.
+#[derive(Clone, Debug)]
+pub struct ToldBatch {
+    /// The batch.
+    pub batch: Arc<StoredBatch>,
+    /// `None` inside when it cannot be written.
+    text: Arc<OnceLock<Option<Utf8Bytes>>>,
+}
+
+impl ToldBatch {
+    pub(super) fn new(batch: Arc<StoredBatch>) -> Self {
+        Self {
+            batch,
+            text: Arc::default(),
+        }
+    }
+
+    /// The batch's message.
+    pub(super) fn text(&self) -> Result<Utf8Bytes, AppError> {
+        self.text
+            .get_or_init(|| ServerMessage::Batch(self.batch.as_ref().into()).text().ok())
+            .clone()
+            .ok_or_else(|| AppError::internal("the message of a batch cannot be written"))
+    }
 }
 
 /// The fields of a `batch` to the editor.

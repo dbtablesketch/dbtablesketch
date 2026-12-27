@@ -98,6 +98,16 @@ impl BatchRepository for PostgresDatabase {
         Ok(written.rows_affected() > 0)
     }
 
+    async fn delete_old_batches(&self, now: OffsetDateTime, most: i64) -> Result<u64, AppError> {
+        let deleted = sqlx::query(batch_sql::DELETE_SOME_OLD_BATCHES)
+            .bind(old_batch_time(now)?)
+            .bind(most)
+            .execute(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(deleted.rows_affected())
+    }
+
     async fn find_batch(
         &self,
         diagram_id: &str,

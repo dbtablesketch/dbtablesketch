@@ -7,6 +7,8 @@ mod change_checks;
 mod change_json;
 mod change_recorder;
 mod changes;
+#[cfg(feature = "live")]
+mod growth;
 mod history;
 mod link_ids;
 mod link_layout;
@@ -16,12 +18,12 @@ mod other_batch;
 mod revert;
 mod revert_fit;
 
+#[cfg(feature = "live")]
+pub(crate) use apply::{AfterOperation, pass_over, require_operations, run_live_operations};
 pub use apply::{
     AppliedStep, BatchResult, EDITING_REQUESTS, apply_as_one_step, apply_import_as_one_step,
     run_operations, run_operations_with_paste,
 };
-#[cfg(feature = "live")]
-pub(crate) use apply::{pass_over, require_operations, run_live_operations};
 pub use change_checks::ChangeChecks;
 pub use change_json::{ChangeToRevert, read_change, write_changes};
 pub use change_recorder::ChangeRecorder;
@@ -31,6 +33,8 @@ pub use changes::{
     ObjectChange, ObjectPlace, OwnerPlace, Place, PlaceChange, RecordsChange, position_of,
     undo_all,
 };
+#[cfg(feature = "live")]
+pub(crate) use growth::{growth_of, json_bytes};
 pub use history::{History, HistoryEntry};
 #[cfg(feature = "live")]
 pub(crate) use history::{OwnPart, OwnTurn};

@@ -66,6 +66,8 @@
 //!   (SV-05.8).
 //! - `upgrade_required` (426): a live connection asked for by a request that is no WebSocket
 //!   handshake (RT-04.1).
+//! - `too_many_connections` (429): one more live connection of somebody who has as many as one may
+//!   have (RT-04.10).
 //! - `unsupported_media_type` (415): a thumbnail upload whose body is not a WebP image
 //!   (SV-06.13), or a share image upload whose body is not a PNG image (SH-04.2).
 //! - `thumbnail_outdated` (409): a thumbnail upload for an older revision than the stored
@@ -294,6 +296,11 @@ pub enum AppError {
     #[error("upgrade required")]
     UpgradeRequired,
 
+    /// One more live connection of somebody who has as many as one may have: 429, code
+    /// `too_many_connections`.
+    #[error("too many connections")]
+    TooManyConnections,
+
     /// An image upload whose content type is not the one the endpoint takes: 415, code
     /// `unsupported_media_type`.
     #[error("unsupported media type")]
@@ -430,6 +437,7 @@ impl AppError {
             Self::BodyTooLarge => "body_too_large",
             Self::DiagramTooLarge => "diagram_too_large",
             Self::UpgradeRequired => "upgrade_required",
+            Self::TooManyConnections => "too_many_connections",
             Self::UnsupportedMediaType { .. } => "unsupported_media_type",
             Self::ThumbnailOutdated { .. } => "thumbnail_outdated",
             Self::ShareImageOutdated { .. } => "share_image_outdated",
@@ -498,7 +506,8 @@ impl AppError {
             Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UpgradeRequired => StatusCode::UPGRADE_REQUIRED,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            Self::TooManySignIns { .. }
+            Self::TooManyConnections
+            | Self::TooManySignIns { .. }
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::SnapshotExpired => StatusCode::GONE,
@@ -586,6 +595,9 @@ impl AppError {
             }
             Self::InvitationEmailMismatch => "This invitation is for another email address.",
             Self::BodyTooLarge => "The request body is too large.",
+            Self::TooManyConnections => {
+                "This diagram is open in too many places. Close some of them."
+            }
             Self::DiagramTooLarge => "This diagram is larger than this server takes.",
             Self::UpgradeRequired => "This address answers only a WebSocket.",
             Self::UnsupportedMediaType { message } => message,

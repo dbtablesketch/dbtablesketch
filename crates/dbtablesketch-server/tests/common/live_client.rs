@@ -5,15 +5,15 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use axum::extract::FromRef;
-use axum::http::Request;
+use axum::http::{Request, StatusCode};
 use dbtablesketch_server::features::live::service::LiveService;
 use dbtablesketch_server::state::AppState;
 use dbtablesketch_server::{build_router, serve};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
-use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::handshake::client::generate_key;
+use tokio_tungstenite::tungstenite::{Error as SocketError, Message};
 use tokio_tungstenite::{WebSocketStream, client_async};
 
 use super::fixed_now;
@@ -28,20 +28,28 @@ pub struct LiveServer {
     pub server: SharingServer,
     pub owner_user_id: String,
     address: SocketAddr,
-    service: LiveService,
+    pub service: LiveService,
 }
 
 impl LiveServer {
     pub async fn start(test_name: &str) -> Self {
+        Self::start_with(test_name, |state| state).await
+    }
+
+    /// A server whose state the test changes before it listens.
+    pub async fn start_with(
+        test_name: &str,
+        change_state: impl FnOnce(AppState) -> AppState,
+    ) -> Self {
         let server = SharingServer::start(&format!("live-{test_name}")).await;
         let owner_user_id = server
             .database
             .text("SELECT id FROM users WHERE email = ?", &[OWNER_EMAIL])
             .await;
-        let state = AppState {
+        let state = change_state(AppState {
             clock: server.clock.clone(),
             ..server.database.state()
-        };
+        });
         let service = LiveService::from_ref(&state);
         let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free port");
         let address = listener.local_addr().expect("the listener has an address");
@@ -75,18 +83,18 @@ impl LiveServer {
 
     /// Opens a connection to the library, which has not joined yet.
     pub async fn connect(&self, session_token: &str) -> LiveClient {
-        let stream = TcpStream::connect(self.address)
+        LiveClient::open(self.address, LIBRARY_ID, session_token)
             .await
-            .expect("the server listens");
-        let mut request = handshake_request(LIBRARY_ID, session_token);
-        // The client takes only a whole address, of which it sends the path.
-        *request.uri_mut() = format!("ws://localhost{}", request.uri())
-            .parse()
-            .expect("the address is valid");
-        let (socket, _) = client_async(request, stream)
-            .await
-            .expect("the connection opens");
-        LiveClient { socket }
+            .expect("the connection opens")
+    }
+
+    /// The status of the answer to a connection to the library that is not opened.
+    pub async fn refused_status(&self, session_token: &str) -> StatusCode {
+        match LiveClient::open(self.address, LIBRARY_ID, session_token).await {
+            Err(SocketError::Http(answer)) => answer.status(),
+            Err(error) => panic!("no answer but {error}"),
+            Ok(_) => panic!("the connection opened"),
+        }
     }
 
     /// Opens a connection that has every change up to this revision, and its `joined` message.
@@ -161,6 +169,24 @@ pub struct LiveClient {
 }
 
 impl LiveClient {
+    /// Opens a connection to a diagram of the server at this address, which has not joined yet.
+    pub async fn open(
+        address: SocketAddr,
+        diagram_id: &str,
+        session_token: &str,
+    ) -> Result<Self, SocketError> {
+        let stream = TcpStream::connect(address)
+            .await
+            .expect("the server listens");
+        let mut request = handshake_request(diagram_id, session_token);
+        // The client takes only a whole address, of which it sends the path.
+        *request.uri_mut() = format!("ws://localhost{}", request.uri())
+            .parse()
+            .expect("the address is valid");
+        let (socket, _) = client_async(request, stream).await?;
+        Ok(Self { socket })
+    }
+
     pub async fn send(&mut self, message: Value) {
         self.send_text(&message.to_string()).await;
     }

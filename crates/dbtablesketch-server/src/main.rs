@@ -164,7 +164,22 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     let live_service = LiveService::from_ref(&state);
     let password_reset_requests = Arc::clone(&state.password_reset_requests);
     let mail_queue = Arc::clone(&state.mail_queue);
-    let served = serve(listener, build_router(state), shutdown_signal()).await;
+    let stopping_service = live_service.clone();
+    let shutdown = async move {
+        shutdown_signal().await;
+        stopping_service.stop_connections();
+    };
+    let serving = async {
+        let served = serve(listener, build_router(state), shutdown).await;
+        // Also when it ended without a signal, or the connections would be waited for forever.
+        live_service.stop_connections();
+        served
+    };
+    // Live connections are no requests in flight: they get the same time beside those.
+    let (served, ()) = tokio::join!(
+        serving,
+        live_service.connections_ended(SHUTDOWN_GRACE_PERIOD)
+    );
     // The daily check stops with the server, before the database closes (SV-01.9, SV-08.4).
     daily_checks.abort();
     // Before the mail queue, which they put mails into, and before the database closes.

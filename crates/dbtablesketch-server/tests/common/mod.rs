@@ -452,6 +452,10 @@ impl BatchRepository for NoBatchRepository {
         Ok(false)
     }
 
+    async fn delete_old_batches(&self, _now: OffsetDateTime, _most: i64) -> Result<u64, AppError> {
+        Ok(0)
+    }
+
     async fn find_batch(
         &self,
         _diagram_id: &str,

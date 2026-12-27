@@ -6,7 +6,10 @@ use serde_json::{Map, Value, json};
 
 use super::written_fields::WrittenFields;
 use crate::document_lookup::ids_in_table;
-use crate::editing::{BatchResult, require_operations, run_live_operations, undo_all};
+use crate::editing::{
+    AfterOperation, BatchResult, Change, growth_of, json_bytes, require_operations,
+    run_live_operations, undo_all,
+};
 use crate::file_format::write_compact_json;
 use crate::model::{Diagram, Id};
 use crate::protocol::{CoreFailure, ErrorCode};
@@ -35,17 +38,50 @@ pub struct RunBatch {
     pub written: WrittenFields,
 }
 
-/// A diagram with the number of batches it has had.
+/// Why a batch changed nothing.
 #[derive(Debug, Clone, PartialEq)]
+pub enum BatchFailure {
+    /// One of its operations cannot run.
+    Core(CoreFailure),
+    /// It would make the document longer than it may be.
+    DocumentTooLarge,
+}
+
+/// How long the document is as [`LiveDocument::to_json`] writes it.
+#[derive(Debug, Clone, Copy)]
+struct DocumentSize {
+    /// Its bytes, or a few more: each batch adds what its changes tell ([`growth_of`]).
+    bytes: i64,
+    /// Whether nothing was added since the document was written to count them.
+    is_exact: bool,
+}
+
+impl DocumentSize {
+    fn measure(diagram: &Diagram) -> Self {
+        Self {
+            bytes: json_bytes(diagram),
+            is_exact: true,
+        }
+    }
+}
+
+/// A diagram with the number of batches it has had.
+#[derive(Debug, Clone)]
 pub struct LiveDocument {
     diagram: Diagram,
     revision: u64,
+    /// Known once a batch ran within a limit ([`LiveDocument::run_within`]).
+    size: Option<DocumentSize>,
 }
 
 impl LiveDocument {
     /// The diagram as it was at `revision`.
     pub fn new(diagram: Diagram, revision: u64) -> Self {
-        Self { diagram, revision }
+        Self {
+            diagram,
+            revision,
+            size: None,
+        }
     }
 
     /// The diagram as it is now.
@@ -73,8 +109,74 @@ impl LiveDocument {
         batch: LiveBatch<'_>,
         make_id: &mut dyn FnMut() -> Id,
     ) -> Result<RunBatch, CoreFailure> {
+        // A batch without a limit is not measured.
+        self.size = None;
+        self.run_checked(batch, make_id, &mut |_, _| Ok(()))
+    }
+
+    /// [`LiveDocument::run`], but a batch after which the document would be longer than `most_bytes`
+    /// fails. One that makes it no longer than it is runs in any case, so that somebody can make a
+    /// document smaller that is too long already.
+    ///
+    /// The size is added up from the changes. The document is written to count it only before the
+    /// first batch, and when a batch seems to be too much.
+    pub fn run_within(
+        &mut self,
+        batch: LiveBatch<'_>,
+        make_id: &mut dyn FnMut() -> Id,
+        most_bytes: usize,
+    ) -> Result<RunBatch, BatchFailure> {
+        let most_bytes = i64::try_from(most_bytes).unwrap_or(i64::MAX);
+        loop {
+            let diagram = &self.diagram;
+            let size = *self
+                .size
+                .get_or_insert_with(|| DocumentSize::measure(diagram));
+            let most_growth = (most_bytes - size.bytes).max(0);
+            let mut growth = json_bytes(batch.updated_at) - json_bytes(&diagram.meta.updated_at);
+            let mut is_too_large = false;
+            // After each operation, since a few bytes can copy a large table again and again.
+            let mut check = |document: &Diagram, changes: &[Change]| {
+                growth = growth.saturating_add(growth_of(changes, document));
+                is_too_large = growth > most_growth;
+                if is_too_large {
+                    return Err(CoreFailure::new(
+                        ErrorCode::Unsupported,
+                        "The document would be too large",
+                    ));
+                }
+                Ok(())
+            };
+            match self.run_checked(batch, make_id, &mut check) {
+                Ok(run) => {
+                    self.size = Some(DocumentSize {
+                        bytes: size.bytes + growth,
+                        is_exact: false,
+                    });
+                    return Ok(run);
+                }
+                Err(_) if is_too_large && !size.is_exact => self.size = None,
+                Err(_) if is_too_large => return Err(BatchFailure::DocumentTooLarge),
+                Err(failure) => return Err(BatchFailure::Core(failure)),
+            }
+        }
+    }
+
+    fn run_checked(
+        &mut self,
+        batch: LiveBatch<'_>,
+        make_id: &mut dyn FnMut() -> Id,
+        after_operation: AfterOperation<'_>,
+    ) -> Result<RunBatch, CoreFailure> {
         let operations = require_operations(Some(batch.operations), "batch")?;
-        let result = run_batch(&mut self.diagram, operations, make_id, batch.created_ids)?;
+        let created_ids = batch.created_ids;
+        let result = run_batch(
+            &mut self.diagram,
+            operations,
+            make_id,
+            created_ids,
+            after_operation,
+        )?;
         self.diagram.meta.updated_at = batch.updated_at.to_string();
         self.revision += 1;
         Ok(RunBatch {
@@ -93,13 +195,14 @@ pub(super) fn run_batch(
     operations: &[Value],
     make_id: &mut dyn FnMut() -> Id,
     created_ids: &[Id],
+    after_operation: AfterOperation<'_>,
 ) -> Result<BatchResult, CoreFailure> {
     let replaces_document =
         matches!(operations, [operation] if operation["op"] == "document.replace");
     if !replaces_document {
         require_no_text(document)?;
     }
-    let result = run_live_operations(document, operations, make_id, created_ids)?;
+    let result = run_live_operations(document, operations, make_id, created_ids, after_operation)?;
     let mut outcome = require_ids_once(document, &result.created_ids);
     if outcome.is_ok() && !replaces_document {
         outcome = require_no_text(document);

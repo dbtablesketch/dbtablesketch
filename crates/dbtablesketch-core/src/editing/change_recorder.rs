@@ -220,6 +220,12 @@ impl ChangeRecorder {
         self.changes.len()
     }
 
+    /// The changes recorded after the first `count`.
+    #[cfg(feature = "live")]
+    pub(super) fn changes_after(&self, count: usize) -> &[Change] {
+        &self.changes[count..]
+    }
+
     /// Takes back what was recorded after the first `count` changes, newest first.
     pub(super) fn roll_back_to(&mut self, document: &mut Diagram, count: usize) {
         undo_all(self.changes.split_off(count), document);

@@ -201,7 +201,7 @@ fn told_batches(seat: &mut LiveSeat) -> Vec<Arc<StoredBatch>> {
     let mut batches = Vec::new();
     while let Ok(event) = seat.events.try_recv() {
         match event {
-            LiveEvent::Batch(batch) => batches.push(batch),
+            LiveEvent::Batch(told) => batches.push(told.batch),
             LiveEvent::ReloadNeeded => panic!("no reload is needed"),
         }
     }
@@ -288,6 +288,10 @@ impl BatchRepository for ScriptedBatches {
         self.batches
             .write_document(diagram_id, document_revision, document, now)
             .await
+    }
+
+    async fn delete_old_batches(&self, now: OffsetDateTime, most: i64) -> Result<u64, AppError> {
+        self.batches.delete_old_batches(now, most).await
     }
 
     async fn find_batch(

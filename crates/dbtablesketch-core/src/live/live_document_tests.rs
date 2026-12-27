@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 
-use super::{LiveBatch, LiveDocument, RunBatch};
+use super::{BatchFailure, LiveBatch, LiveDocument, RunBatch};
 use crate::editing::changes_tests::{diagram, operations_of_every_kind};
 use crate::editing::run_operations;
 use crate::file_format::write_document;
@@ -40,6 +40,24 @@ fn run_with_ids(
         updated_at: LATER,
     };
     document.run(batch, &mut || panic!("the batch brings every id it needs"))
+}
+
+fn run_within(
+    document: &mut LiveDocument,
+    operations: &Value,
+    most_bytes: usize,
+) -> Result<RunBatch, BatchFailure> {
+    let mut id_count = 0;
+    let batch = LiveBatch {
+        operations,
+        created_ids: &[],
+        updated_at: LATER,
+    };
+    let mut make_id = || {
+        id_count += 1;
+        format!("made-{id_count}")
+    };
+    document.run_within(batch, &mut make_id, most_bytes)
 }
 
 /// A table with a column, an index and sample data as `objects.paste` takes it.
@@ -172,6 +190,73 @@ fn a_batch_that_fails_leaves_the_document_byte_for_byte_as_it_was() {
         assert_eq!(document.to_json(), before, "{operations}");
         assert_eq!(document.revision(), 7);
     }
+}
+
+#[test]
+fn every_operation_is_measured_by_what_it_changes() {
+    // A comma is counted for each object that came, whether it has one or not.
+    const COMMAS: usize = 40;
+    let mut shorter_count = 0;
+    for operations in batches() {
+        let mut expected = live();
+        let before = expected.to_json();
+        run(&mut expected, &operations).expect("the batch runs");
+        let after = expected.to_json();
+
+        let is_one_operation = operations.as_array().map(Vec::len) == Some(1);
+        // The document may be longer between two operations than after the last.
+        let room = if is_one_operation { COMMAS } else { 2_000 };
+        let mut document = live();
+        run_within(&mut document, &operations, after.len() + room)
+            .unwrap_or_else(|failure| panic!("{operations} fits: {failure:?}"));
+        assert_eq!(document.to_json(), after, "{operations}");
+
+        let mut document = live();
+        if after.len() > before.len() {
+            let failure = run_within(&mut document, &operations, after.len() - 1);
+            assert_eq!(failure, Err(BatchFailure::DocumentTooLarge), "{operations}");
+            assert_eq!(document.to_json(), before, "{operations}");
+            assert_eq!(document.revision(), 7);
+        } else if after.len() < before.len() && is_one_operation {
+            // Whoever has a document that is too long can make it shorter.
+            run_within(&mut document, &operations, 0)
+                .unwrap_or_else(|failure| panic!("{operations} shortens: {failure:?}"));
+            shorter_count += 1;
+        }
+    }
+    assert!(shorter_count > 3, "{shorter_count} batches shorten it");
+}
+
+#[test]
+fn a_small_batch_that_copies_a_table_many_times_ends_at_the_limit() {
+    let mut document = live();
+    let before = document.to_json();
+    let copies: Vec<Value> = (0..1_000)
+        .map(|number| {
+            json!({ "op": "table.duplicate", "id": "users", "new_id": format!("copy-{number}"),
+                "id_map": { "users-id": format!("id-{number}"),
+                    "users-mood": format!("mood-{number}") } })
+        })
+        .collect();
+    let failure = run_within(&mut document, &json!(copies), before.len() + 10_000);
+    assert_eq!(failure, Err(BatchFailure::DocumentTooLarge));
+    assert_eq!(document.to_json(), before);
+
+    // One after the other they add up, until the next one is too much.
+    let mut taken_count = 0;
+    while run_within(
+        &mut document,
+        &json!([copies[taken_count]]),
+        before.len() + 10_000,
+    )
+    .is_ok()
+    {
+        taken_count += 1;
+    }
+    assert!(taken_count > 1, "{taken_count}");
+    assert!(document.to_json().len() <= before.len() + 10_000);
+    let one_copy = document.to_json().len() - before.len();
+    assert!(one_copy + one_copy / taken_count > 10_000 - 100);
 }
 
 #[test]

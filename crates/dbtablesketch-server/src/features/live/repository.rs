@@ -117,6 +117,10 @@ pub trait BatchRepository: Send + Sync {
         now: OffsetDateTime,
     ) -> Result<bool, AppError>;
 
+    /// Deletes up to `most` batches of any diagrams that are in the stored document and older than
+    /// [`BATCH_LIFETIME`], and tells how many. The server does this by itself.
+    async fn delete_old_batches(&self, now: OffsetDateTime, most: i64) -> Result<u64, AppError>;
+
     /// The batch with this id in the diagram, unless it is deleted by now. The service asked for the
     /// level before.
     async fn find_batch(

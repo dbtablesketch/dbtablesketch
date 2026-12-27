@@ -10,7 +10,7 @@ mod live_session;
 mod same_moment;
 mod written_fields;
 
-pub use live_document::{LiveBatch, LiveDocument, RunBatch};
+pub use live_document::{BatchFailure, LiveBatch, LiveDocument, RunBatch};
 pub(crate) use live_requests::{RECEIVE_REQUEST, answer_live_request};
 pub use live_session::LiveSession;
 pub(crate) use live_session::{apply_own_step, require_edit_access, turn_own_step};

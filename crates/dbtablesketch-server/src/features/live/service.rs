@@ -2,12 +2,14 @@
 //! after (RT-04).
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::FromRef;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveStorage};
+use super::open_connections::ConnectionPlace;
 use super::open_diagrams::OpenDiagrams;
 use super::sent_batch::{RefusedBatch, SentBatch};
 use crate::error::AppError;
@@ -32,10 +34,14 @@ impl FromRef<AppState> for LiveService {
                 batches: state.batches.clone(),
                 diagrams: state.diagrams.clone(),
                 clock: state.clock.clone(),
+                max_diagram_bytes: state.max_diagram_bytes,
             },
         }
     }
 }
+
+/// How many old batches are deleted at once, so that no change waits long for the database.
+const SWEEP_STEP: i64 = 1_000;
 
 impl LiveService {
     /// The person receives the diagram's batches from now on, and those after `revision` at once.
@@ -106,6 +112,54 @@ impl LiveService {
             log_failure(tended.map_err(AppError::internal).flatten());
         }
         self.open_diagrams.close_unused();
+    }
+
+    /// A place for one more connection of the person to the diagram, or 429 `too_many_connections`.
+    pub(super) fn take_connection_place(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+    ) -> Result<ConnectionPlace, AppError> {
+        self.open_diagrams
+            .connections
+            .take_place(user_id, diagram_id)
+            .ok_or(AppError::TooManyConnections)
+    }
+
+    /// Ends every connection, when the server stops: each answers the batch it is at, takes no other
+    /// and closes with 1001.
+    pub fn stop_connections(&self) {
+        self.open_diagrams.connections.stop();
+    }
+
+    /// Completes when every connection has ended after [`LiveService::stop_connections`], or once
+    /// `longest` has passed since then.
+    pub async fn connections_ended(&self, longest: Duration) {
+        let connections = &self.open_diagrams.connections;
+        connections.stopped().await;
+        if tokio::time::timeout(longest, connections.all_ended())
+            .await
+            .is_err()
+        {
+            tracing::warn!("stopped with live connections that had not ended");
+        }
+    }
+
+    /// Deletes every batch that is in the stored document and older than a day, whichever diagram it
+    /// is of, in small steps. Writing a document does the same for its own diagram, so these are the
+    /// last ones of diagrams that nobody changes any more.
+    pub async fn delete_old_batches(&self) -> Result<(), AppError> {
+        let now = self.storage.clock.now();
+        loop {
+            let deleted = self
+                .storage
+                .batches
+                .delete_old_batches(now, SWEEP_STEP)
+                .await?;
+            if deleted == 0 {
+                return Ok(());
+            }
+        }
     }
 
     /// Writes every document that lacks a change, when the server stops. What is not written is no

@@ -284,6 +284,7 @@ fn run_own(
         operations,
         &mut || environment.new_id(),
         created_ids,
+        &mut |_, _| Ok(()),
     )
 }
 

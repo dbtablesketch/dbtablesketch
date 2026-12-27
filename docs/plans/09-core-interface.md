@@ -1121,7 +1121,8 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 **The handshake** answers in this order: 401 without a session, 403
 `cross_origin` when `Origin` is missing or not the instance's, 404 `not_found`
 without a level as for an unknown id, 426 `upgrade_required` to a request that is
-no WebSocket, else 101.
+no WebSocket, 429 `too_many_connections` to a person who has 50 connections to the
+diagram or 200 in all on this server, else 101.
 
 Messages on the socket are JSON texts with a `type`. One that is not exactly as
 below (a field missing, unknown or of another kind, a `batch_id` that is no UUIDv7
@@ -1219,6 +1220,18 @@ connection with 1008.
   editor connects again
 - The server sends a ping every 20 seconds and drops a connection that has not
   answered two
+- **Limits**: a batch whose `operations` are longer than
+  `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, or after which the document would be, is
+  `refused` with `diagram_too_large`; one that makes the document no longer runs
+  in any case. A `presence` over 16 KiB closes with 1009, and so does any message
+  more than 1 MiB over the limit of a batch. The server stops reading at the start
+  of such a message, so a browser still sending it may see a lost connection
+  instead of the code: the editor must not send the same message again and again
+- **Too slow** (4408) is an editor for which more than 1,000 messages or 16 MiB
+  wait. One message alone may be longer, and the batches missed before `join` do
+  not count. Joining again while those still wait closes with 4408 too
+- **When the server stops** each connection gets the answer to the batch it is at,
+  then 1001. Batches behind that one are not taken and get no answer
 - `operations` are the operations of `apply`, except that a list position past
   the end is the end
 - The TypeScript core answers `unsupported`, and the static build has neither

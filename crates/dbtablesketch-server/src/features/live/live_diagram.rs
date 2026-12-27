@@ -16,6 +16,7 @@ use time::OffsetDateTime;
 use tokio::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
+use super::messages::ToldBatch;
 use super::recent_batches::RecentBatches;
 use super::repository::{AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch};
 use super::sent_batch::{RefusedBatch, SentBatch, run_sent_batch};
@@ -35,19 +36,21 @@ pub const WRITE_DELAY: Duration = Duration::from_secs(10);
 /// How often an open diagram looks for changes that another server took.
 pub const LOOK_INTERVAL: Duration = Duration::from_secs(30);
 
-/// Where diagrams and their batches are stored, and the time.
+/// Where diagrams and their batches are stored, how large a diagram may be, and the time.
 #[derive(Clone)]
 pub(super) struct LiveStorage {
     pub(super) batches: Arc<dyn BatchRepository>,
     pub(super) diagrams: Arc<dyn DiagramRepository>,
     pub(super) clock: Arc<dyn Clock>,
+    /// `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, for a batch and for the document after it.
+    pub(super) max_diagram_bytes: usize,
 }
 
 /// What somebody who has a diagram open is told.
 #[derive(Clone, Debug)]
 pub enum LiveEvent {
     /// The next batch in the order, whoever made it.
-    Batch(Arc<StoredBatch>),
+    Batch(ToldBatch),
     /// The diagram changed in a way that no batch tells. Nothing follows this: the editor loads the
     /// diagram and joins again.
     ReloadNeeded,
@@ -124,7 +127,7 @@ impl DiagramState {
     fn tell_batch(&mut self, batch: &Arc<StoredBatch>) {
         self.told_revision = Some(batch.revision);
         self.recent.add(batch.clone());
-        self.tell(&LiveEvent::Batch(batch.clone()));
+        self.tell(&LiveEvent::Batch(ToldBatch::new(batch.clone())));
     }
 
     /// Tells everybody to load the diagram again, which is at `revision` now.
@@ -220,6 +223,10 @@ impl LiveDiagram {
             let refused = RefusedBatch::level_too_low(&sent.batch_id);
             return Ok(BatchAnswer::Refused(refused));
         }
+        if sent.operations.get().len() > storage.max_diagram_bytes {
+            let refused = RefusedBatch::diagram_too_large(&sent.batch_id);
+            return Ok(BatchAnswer::Refused(refused));
+        }
         for _ in 0..APPEND_TRIES {
             let answer = self.try_batch(&mut state, storage, user_id, &sent).await?;
             if let Some(answer) = answer {
@@ -252,9 +259,18 @@ impl LiveDiagram {
         let run = {
             let (diagram_id, user_id) = (self.diagram_id.clone(), user_id.to_owned());
             let sent = sent.clone();
+            let most_bytes = storage.max_diagram_bytes;
             run_blocking(move || {
                 let document = &mut open.live_document;
-                let ran = run_sent_batch(document, &diagram_id, &user_id, &sent, &earlier, now)?;
+                let ran = run_sent_batch(
+                    document,
+                    &diagram_id,
+                    &user_id,
+                    &sent,
+                    &earlier,
+                    now,
+                    most_bytes,
+                )?;
                 Ok((open, ran))
             })
         };

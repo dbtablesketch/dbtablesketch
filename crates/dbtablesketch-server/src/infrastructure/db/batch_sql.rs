@@ -40,6 +40,14 @@ pub(super) const DELETE_OLD_BATCHES: &str = "DELETE FROM diagram_batches \
      AND revision <= (SELECT diagram_documents.revision FROM diagram_documents \
      WHERE diagram_documents.diagram_id = $1)";
 
+/// Deletes up to `$2` batches of any diagram that are in its stored document and older than `$1`.
+pub(super) const DELETE_SOME_OLD_BATCHES: &str = "DELETE FROM diagram_batches \
+     WHERE (diagram_id, revision) IN (SELECT old_batches.diagram_id, old_batches.revision \
+     FROM diagram_batches AS old_batches \
+     JOIN diagram_documents ON diagram_documents.diagram_id = old_batches.diagram_id \
+     WHERE old_batches.created_at < $1 AND old_batches.revision <= diagram_documents.revision \
+     LIMIT $2)";
+
 /// A batch as [`SELECT_KNOWN_BATCH`] reads it: `revision`, `batch_id`, `user_id`, `batch` and
 /// `written_fields`.
 pub(super) type BatchRow = (i64, String, Option<String>, String, String);

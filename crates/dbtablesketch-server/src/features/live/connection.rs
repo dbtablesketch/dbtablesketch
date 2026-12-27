@@ -3,8 +3,9 @@
 //! it.
 //!
 //! What goes out waits in a queue that is written beside the reading, so an editor that reads slowly
-//! is still heard, holds up nobody else and is dropped when it no longer answers. What is due and when
-//! is decided on the clock with each round of the upkeep, so tests move the clock and never wait.
+//! is still heard, holds up nobody else, and is closed when too much waits for it or it no longer
+//! answers. What is due and when is decided on the clock with each round of the upkeep, so tests move
+//! the clock and never wait.
 
 use std::pin::pin;
 use std::sync::Arc;
@@ -16,12 +17,15 @@ use axum::extract::ws::{CloseFrame, Message, Utf8Bytes, WebSocket};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use time::OffsetDateTime;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::sync::oneshot;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveEvent};
 use super::messages::{BatchMessage, EditorMessage, ServerMessage, UnreadableMessage};
-use super::repository::StoredBatch;
+use super::open_connections::ConnectionPlace;
+use super::outgoing_queue::{
+    OutgoingMessage, OutgoingQueue, QueueFailure, WaitingMessages, outgoing_queue,
+};
 use super::sent_batch::SentBatch;
 use super::service::LiveService;
 use crate::error::AppError;
@@ -48,27 +52,39 @@ const CLOSE_PERIOD: Duration = Duration::from_secs(5);
 /// From this length on a message is read away from the threads that answer requests.
 const LONG_MESSAGE_BYTES: usize = 64 * 1024;
 
+/// The longest `presence` message, far above what a cursor and a selection take.
+pub const MOST_PRESENCE_BYTES: usize = 16 * 1024;
+
 /// Why the server closes a connection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CloseReason {
+    /// The server stops, and the editor comes back.
+    ServerStops,
     /// A message that is none of the protocol's.
     UnreadableMessage,
+    /// A message that is longer than one of its kind may be.
+    MessageTooLarge,
     /// The server failed, and the editor comes back and sends again what was not confirmed.
     ServerFailure,
     /// The person is signed out.
     SignedOut,
     /// The diagram is gone or the person has no level on it, which nobody is told apart.
     DiagramMissing,
+    /// Too much waits for the editor, which gets it when it comes back.
+    TooSlow,
 }
 
 impl CloseReason {
     /// The code on the wire.
     fn code(self) -> u16 {
         match self {
+            Self::ServerStops => 1001,
             Self::UnreadableMessage => 1008,
+            Self::MessageTooLarge => 1009,
             Self::ServerFailure => 1011,
             Self::SignedOut => 4401,
             Self::DiagramMissing => 4404,
+            Self::TooSlow => 4408,
         }
     }
 }
@@ -99,13 +115,27 @@ impl From<AppError> for ConnectionEnd {
     }
 }
 
-/// What waits to be written to the editor.
-enum OutgoingMessage {
-    /// A batch, shared by everybody who receives it until it is written.
-    Batch(Arc<StoredBatch>),
-    /// Any other message.
-    Text(String),
-    Ping,
+impl From<QueueFailure> for ConnectionEnd {
+    fn from(failure: QueueFailure) -> Self {
+        match failure {
+            QueueFailure::WriterGone => Self::Gone,
+            QueueFailure::TooSlow => {
+                tracing::info!("a live connection receives too slowly");
+                Self::Closed(CloseReason::TooSlow)
+            }
+        }
+    }
+}
+
+/// The end of a connection whose next message cannot be received.
+fn end_of_failed_receive(error: axum::Error) -> ConnectionEnd {
+    let error = error.into_inner();
+    match error.downcast_ref::<tungstenite::Error>() {
+        Some(tungstenite::Error::Capacity(_)) => {
+            ConnectionEnd::Closed(CloseReason::MessageTooLarge)
+        }
+        _ => ConnectionEnd::Gone,
+    }
 }
 
 /// A person's connection to a diagram.
@@ -119,6 +149,8 @@ pub(super) struct LiveConnection {
     connection_id: String,
     /// The level the editor was told last, or had when it connected.
     level: AccessLevel,
+    /// Held until the connection has ended.
+    place: ConnectionPlace,
 }
 
 impl LiveConnection {
@@ -127,6 +159,7 @@ impl LiveConnection {
         current_user: CurrentUser,
         diagram_id: String,
         level: AccessLevel,
+        place: ConnectionPlace,
     ) -> Self {
         Self {
             live: LiveService::from_ref(state),
@@ -137,16 +170,17 @@ impl LiveConnection {
             diagram_id,
             connection_id: uuid_v7_at(state.clock.now()),
             level,
+            place,
         }
     }
 
     /// Serves the connection until it ends.
     pub(super) async fn run(self, socket: WebSocket) {
         let (sink, mut stream) = socket.split();
-        let (outgoing, waiting) = unbounded_channel();
+        let (outgoing, waiting) = outgoing_queue();
         let (closing, close_code) = oneshot::channel();
         let mut writing = pin!(write_messages(sink, waiting, close_code));
-        let conversation = Conversation::new(self, outgoing);
+        let mut conversation = Conversation::new(self, outgoing);
         let end = tokio::select! {
             () = &mut writing => return,
             end = conversation.follow(&mut stream) => end,
@@ -154,19 +188,24 @@ impl LiveConnection {
         let ConnectionEnd::Closed(reason) = end else {
             return;
         };
-        // Fails only when the writer is gone, and then there is nobody to tell.
-        let _ = closing.send(reason.code());
+        // Both fail only when the writer is gone, and then there is nobody to tell.
+        if reason == CloseReason::ServerStops {
+            // After what waits, the answer to the editor's last batch among it.
+            let _ = conversation.queue(OutgoingMessage::Close(reason.code()));
+        } else {
+            let _ = closing.send(reason.code());
+        }
         // What the editor still sends is read, or the network could drop the close code.
         let reading = async { while let Some(Ok(_)) = stream.next().await {} };
         let _ = tokio::time::timeout(CLOSE_PERIOD, async { tokio::join!(writing, reading) }).await;
     }
 }
 
-/// Writes what waits, in order. A close code goes before all that still waits: the editor gets it
-/// again when it comes back.
+/// Writes what waits, in order. A code from `close_code` goes before all that still waits: the editor
+/// gets that again when it comes back.
 async fn write_messages(
     mut sink: SplitSink<WebSocket, Message>,
-    mut waiting: UnboundedReceiver<OutgoingMessage>,
+    mut waiting: WaitingMessages,
     mut close_code: oneshot::Receiver<u16>,
 ) {
     loop {
@@ -174,22 +213,25 @@ async fn write_messages(
             biased;
             code = &mut close_code => {
                 if let Ok(code) = code {
-                    let frame = CloseFrame { code, reason: Utf8Bytes::default() };
-                    let _ = sink.send(Message::Close(Some(frame))).await;
+                    let _ = sink.send(close_message(code)).await;
                 }
                 return;
             }
-            message = waiting.recv() => message,
+            message = waiting.next() => message,
         };
         let message = match message {
-            Some(OutgoingMessage::Batch(batch)) => {
-                match message_text(&ServerMessage::Batch(batch.as_ref().into())) {
-                    Ok(text) => Message::Text(text.into()),
+            Some(OutgoingMessage::Text(text)) => Message::Text(text),
+            Some(OutgoingMessage::Missing(batch)) => {
+                match ServerMessage::Batch(batch.as_ref().into()).text() {
+                    Ok(text) => Message::Text(text),
                     Err(_) => return,
                 }
             }
-            Some(OutgoingMessage::Text(text)) => Message::Text(text.into()),
             Some(OutgoingMessage::Ping) => Message::Ping(Bytes::new()),
+            Some(OutgoingMessage::Close(code)) => {
+                let _ = sink.send(close_message(code)).await;
+                return;
+            }
             None => return,
         };
         if sink.send(message).await.is_err() {
@@ -198,8 +240,11 @@ async fn write_messages(
     }
 }
 
-fn message_text(message: &ServerMessage<'_>) -> Result<String, AppError> {
-    serde_json::to_string(message).map_err(AppError::internal)
+fn close_message(code: u16) -> Message {
+    Message::Close(Some(CloseFrame {
+        code,
+        reason: Utf8Bytes::default(),
+    }))
 }
 
 /// The next event of a joined diagram; never comes while the editor has not joined.
@@ -213,7 +258,7 @@ async fn next_event(events: &mut Option<UnboundedReceiver<LiveEvent>>) -> Option
 /// What the server says to one editor and hears from it.
 struct Conversation {
     connection: LiveConnection,
-    outgoing: UnboundedSender<OutgoingMessage>,
+    outgoing: OutgoingQueue,
     /// What happens to the diagram, while the editor has joined.
     events: Option<UnboundedReceiver<LiveEvent>>,
     last_ping_at: OffsetDateTime,
@@ -223,7 +268,7 @@ struct Conversation {
 }
 
 impl Conversation {
-    fn new(connection: LiveConnection, outgoing: UnboundedSender<OutgoingMessage>) -> Self {
+    fn new(connection: LiveConnection, outgoing: OutgoingQueue) -> Self {
         let now = connection.clock.now();
         Self {
             connection,
@@ -235,19 +280,25 @@ impl Conversation {
         }
     }
 
-    /// Hears the editor and passes on what happens until the connection ends.
-    async fn follow(mut self, stream: &mut SplitStream<WebSocket>) -> ConnectionEnd {
+    /// Hears the editor and passes on what happens until the connection ends. What it does for one
+    /// message it does to the end, also when the server stops meanwhile.
+    async fn follow(&mut self, stream: &mut SplitStream<WebSocket>) -> ConnectionEnd {
         let mut rounds = self.connection.live.rounds();
         loop {
             let done = tokio::select! {
-                message = stream.next() => match message {
-                    Some(Ok(message)) => self.hear(message).await,
-                    Some(Err(_)) | None => Err(ConnectionEnd::Gone),
-                },
-                event = next_event(&mut self.events) => self.pass_on(event),
+                biased;
+                () = self.connection.place.server_stops() => {
+                    Err(ConnectionEnd::Closed(CloseReason::ServerStops))
+                }
                 round = rounds.changed() => match round {
                     Ok(()) => self.do_what_is_due().await,
                     Err(_) => Err(ConnectionEnd::Gone),
+                },
+                event = next_event(&mut self.events) => self.pass_on(event),
+                message = stream.next() => match message {
+                    Some(Ok(message)) => self.hear(message).await,
+                    Some(Err(error)) => Err(end_of_failed_receive(error)),
+                    None => Err(ConnectionEnd::Gone),
                 },
             };
             if let Err(end) = done {
@@ -258,11 +309,17 @@ impl Conversation {
 
     async fn hear(&mut self, message: Message) -> Result<(), ConnectionEnd> {
         match message {
-            Message::Text(text) => match read_message(text).await? {
-                EditorMessage::Join(join) => self.join(join.revision).await,
-                EditorMessage::Batch(batch) => self.take_batch(batch).await,
-                EditorMessage::Presence(_) => Ok(()),
-            },
+            Message::Text(text) => {
+                let length = text.len();
+                match read_message(text).await? {
+                    EditorMessage::Join(join) => self.join(join.revision).await,
+                    EditorMessage::Batch(batch) => self.take_batch(batch).await,
+                    EditorMessage::Presence(_) if length > MOST_PRESENCE_BYTES => {
+                        Err(ConnectionEnd::Closed(CloseReason::MessageTooLarge))
+                    }
+                    EditorMessage::Presence(_) => Ok(()),
+                }
+            }
             Message::Binary(_) => Err(UnreadableMessage.into()),
             Message::Pong(_) => {
                 self.unanswered_pings = 0;
@@ -276,6 +333,10 @@ impl Conversation {
     /// Joins, or joins again: what the editor misses, then everything after it.
     async fn join(&mut self, revision: i64) -> Result<(), ConnectionEnd> {
         self.events = None;
+        if self.outgoing.has_missing_batches() {
+            // Nobody joins again before they have read what they got for the last time.
+            return Err(QueueFailure::TooSlow.into());
+        }
         let connection = &self.connection;
         let user_id = &connection.current_user.user.id;
         let answer = connection
@@ -294,7 +355,7 @@ impl Conversation {
             people: [],
         })?;
         for batch in seat.missing_batches {
-            self.queue(OutgoingMessage::Batch(batch))?;
+            self.queue(OutgoingMessage::Missing(batch))?;
         }
         self.events = Some(seat.events);
         Ok(())
@@ -337,7 +398,9 @@ impl Conversation {
         match answer {
             // Among the events, as for everybody.
             BatchAnswer::Confirmed(_) => Ok(()),
-            BatchAnswer::AlreadyConfirmed(batch) => self.queue(OutgoingMessage::Batch(batch)),
+            BatchAnswer::AlreadyConfirmed(batch) => {
+                self.send(&ServerMessage::Batch(batch.as_ref().into()))
+            }
             BatchAnswer::Refused(refused) => self.send(&ServerMessage::Refused(&refused)),
             BatchAnswer::ReloadNeeded => self.pass_on(Some(LiveEvent::ReloadNeeded)),
         }
@@ -358,7 +421,7 @@ impl Conversation {
     /// again.
     fn pass_on(&mut self, event: Option<LiveEvent>) -> Result<(), ConnectionEnd> {
         match event {
-            Some(LiveEvent::Batch(batch)) => self.queue(OutgoingMessage::Batch(batch)),
+            Some(LiveEvent::Batch(told)) => self.queue(OutgoingMessage::Text(told.text()?)),
             Some(LiveEvent::ReloadNeeded) | None => {
                 self.events = None;
                 self.send(&ServerMessage::ReloadNeeded)
@@ -419,12 +482,12 @@ impl Conversation {
     }
 
     fn send(&self, message: &ServerMessage<'_>) -> Result<(), ConnectionEnd> {
-        self.queue(OutgoingMessage::Text(message_text(message)?))
+        self.queue(OutgoingMessage::Text(message.text()?))
     }
 
-    /// Fails only when the writer ended, and the connection with it.
+    /// Fails when too much waits already, or the writer ended and the connection with it.
     fn queue(&self, message: OutgoingMessage) -> Result<(), ConnectionEnd> {
-        self.outgoing.send(message).map_err(|_| ConnectionEnd::Gone)
+        Ok(self.outgoing.push(message)?)
     }
 }
 

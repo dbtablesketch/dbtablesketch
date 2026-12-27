@@ -51,21 +51,28 @@ pub fn run_operations(
     replay_ids: &[Id],
 ) -> Result<BatchResult, CoreFailure> {
     run_operations_with(
-        OPERATIONS, document, operations, make_id, replay_ids, None, false,
+        OPERATIONS, document, operations, make_id, replay_ids, None, None,
     )
 }
 
 /// `run_operations` for a batch of a live document, in which a list position past the end is the
-/// end (`OperationContext::is_live`).
+/// end (`OperationContext::is_live`). `after_operation` can end the batch after each operation.
 #[cfg(feature = "live")]
 pub(crate) fn run_live_operations(
     document: &mut Diagram,
     operations: &[Value],
     make_id: &mut dyn FnMut() -> Id,
     replay_ids: &[Id],
+    after_operation: AfterOperation<'_>,
 ) -> Result<BatchResult, CoreFailure> {
     run_operations_with(
-        OPERATIONS, document, operations, make_id, replay_ids, None, true,
+        OPERATIONS,
+        document,
+        operations,
+        make_id,
+        replay_ids,
+        None,
+        Some(after_operation),
     )
 }
 
@@ -84,12 +91,18 @@ pub fn run_operations_with_paste(
         make_id,
         &[],
         Some(prepared_paste),
-        false,
+        None,
     )
 }
 
+/// Sees the document and the changes of each operation once it ran. An error ends the batch, which is
+/// rolled back as after an operation that fails.
+pub(crate) type AfterOperation<'check> =
+    &'check mut dyn FnMut(&Diagram, &[Change]) -> Result<(), CoreFailure>;
+
 /// `run_operations` with the operation types of `registry`, so a test can reach an operation
-/// of the protocol that has no registered type (every one has one in `OPERATIONS`).
+/// of the protocol that has no registered type (every one has one in `OPERATIONS`). A batch with
+/// `after_operation` is one of a live document.
 pub(super) fn run_operations_with(
     registry: &[&dyn Operation],
     document: &mut Diagram,
@@ -97,7 +110,8 @@ pub(super) fn run_operations_with(
     make_id: &mut dyn FnMut() -> Id,
     replay_ids: &[Id],
     prepared_paste: Option<&ClipboardPayload>,
-    #[cfg_attr(not(feature = "live"), expect(unused_variables))] is_live: bool,
+    #[cfg_attr(not(feature = "live"), expect(unused_mut, unused_variables))]
+    mut after_operation: Option<AfterOperation<'_>>,
 ) -> Result<BatchResult, CoreFailure> {
     let mut recorder = ChangeRecorder::new();
     let mut change = ChangeTracker::new();
@@ -111,7 +125,11 @@ pub(super) fn run_operations_with(
         id
     };
     let mut outcome = Ok(());
+    #[cfg(feature = "live")]
+    let is_live = after_operation.is_some();
     for (position, operation) in operations.iter().enumerate() {
+        #[cfg(feature = "live")]
+        let change_count = recorder.change_count();
         let mut context = OperationContext {
             document: &mut *document,
             recorder: &mut recorder,
@@ -121,7 +139,13 @@ pub(super) fn run_operations_with(
             #[cfg(feature = "live")]
             is_live,
         };
-        if let Err(failure) = run_operation(registry, operation, &mut context) {
+        let ran = run_operation(registry, operation, &mut context);
+        #[cfg(feature = "live")]
+        let ran = ran.and_then(|()| match &mut after_operation {
+            Some(check) => check(document, recorder.changes_after(change_count)),
+            None => Ok(()),
+        });
+        if let Err(failure) = ran {
             outcome = Err(with_operation_position(failure, position));
             break;
         }
@@ -321,7 +345,7 @@ fn apply_batch_as_one_step(
             &mut || environment.new_id(),
             &[],
             prepared_paste,
-            false,
+            None,
         )
     });
     let batch = batch?;

@@ -5,27 +5,34 @@
 
 mod common;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
+use axum::extract::FromRef;
 use axum::http::header::ETAG;
 use axum::http::{Method, StatusCode};
 use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::live::{LiveBatch, LiveDocument};
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
+use dbtablesketch_server::features::auth::clock::{Clock, Timer};
 use dbtablesketch_server::features::diagrams::service::list_fields_of;
 use dbtablesketch_server::features::live::repository::{
     AppendOutcome, BatchContent, BatchRepository, BatchesAfter, NewBatch, StoredBatch,
 };
+use dbtablesketch_server::features::live::service::LiveService;
+use dbtablesketch_server::features::live::upkeep::run_batch_sweeps;
+use dbtablesketch_server::state::AppState;
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};
+use tokio::sync::Notify;
 
 use common::sharing_server::{
     LIBRARY_DOCUMENT, LIBRARY_ID, OWNER_EMAIL, SharingServer, diagram_path,
 };
 use common::team_server::MEMBER_USER_ID;
-use common::{fixed_now, old_test_database};
+use common::{FixedClock, fixed_now, old_test_database};
 
 /// The revision a new diagram has, before any batch.
 const FIRST_REVISION: i64 = 1;
@@ -518,6 +525,97 @@ async fn batches_go_after_24_hours_once_they_are_in_the_stored_document() {
     batch_server
         .require_document(&diagram_path(), true, &library.document())
         .await;
+}
+
+/// A timer that moves the fixed clock on by each wait's length and returns at once, until it has
+/// waited so many times: then it tells the test and never returns.
+struct CountingTimer {
+    clock: Arc<FixedClock>,
+    waits_left: Mutex<u32>,
+    finished: Notify,
+}
+
+#[async_trait]
+impl Timer for CountingTimer {
+    async fn wait(&self, length: std::time::Duration) {
+        let is_over = {
+            let mut waits_left = self.waits_left.lock().expect("the lock is not poisoned");
+            *waits_left -= 1;
+            *waits_left == 0
+        };
+        if is_over {
+            self.finished.notify_one();
+            std::future::pending::<()>().await;
+        }
+        self.clock.set(self.clock.now() + length);
+    }
+}
+
+#[tokio::test]
+async fn old_batches_of_a_diagram_that_nobody_changes_go_in_small_steps() {
+    let batch_server = BatchServer::start("swept").await;
+    let mut library = OpenLibrary::new();
+    for number in 1..=3 {
+        batch_server
+            .append(library.run_numbered(number, fixed_now()))
+            .await;
+    }
+    assert!(batch_server.write_back(&library, fixed_now()).await);
+    // Two that are only in the batches: a server that ended without writing them left these.
+    for number in 4..=5 {
+        batch_server
+            .append(library.run_numbered(number, fixed_now()))
+            .await;
+    }
+    let delete_two = async |now| {
+        let batches = &batch_server.batches;
+        batches.delete_old_batches(now, 2).await.expect("deleted")
+    };
+    let one_day_later = fixed_now() + Duration::days(1);
+    assert_eq!(delete_two(one_day_later).await, 0);
+    let a_second_later = one_day_later + Duration::seconds(1);
+    assert_eq!(delete_two(a_second_later).await, 2);
+    assert_eq!(delete_two(a_second_later).await, 1);
+    assert_eq!(delete_two(a_second_later).await, 0);
+    assert_eq!(batch_server.stored_batch_count().await, 2);
+    batch_server
+        .require_document(&diagram_path(), true, &library.document())
+        .await;
+}
+
+#[tokio::test]
+async fn the_server_looks_for_old_batches_at_the_start_and_once_a_day() {
+    let batch_server = BatchServer::start("swept-daily").await;
+    let mut library = OpenLibrary::new();
+    let count_after_sweeps = async |sweeps: u32| {
+        let clock = Arc::new(FixedClock::default());
+        let state = AppState {
+            clock: clock.clone(),
+            ..batch_server.server.database.state()
+        };
+        let timer = Arc::new(CountingTimer {
+            clock,
+            waits_left: Mutex::new(sweeps),
+            finished: Notify::new(),
+        });
+        let running = tokio::spawn(run_batch_sweeps(
+            LiveService::from_ref(&state),
+            timer.clone(),
+        ));
+        timer.finished.notified().await;
+        running.abort();
+        batch_server.stored_batch_count().await
+    };
+    for (number, age) in [(1, Duration::days(2)), (2, Duration::hours(12))] {
+        batch_server
+            .append(library.run_numbered(number, fixed_now() - age))
+            .await;
+    }
+    let created_first = fixed_now() - Duration::days(2);
+    assert!(batch_server.write_back(&library, created_first).await);
+    assert_eq!(batch_server.stored_batch_count().await, 2);
+    assert_eq!(count_after_sweeps(1).await, 1);
+    assert_eq!(count_after_sweeps(2).await, 0);
 }
 
 #[tokio::test]

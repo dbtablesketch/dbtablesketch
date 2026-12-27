@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use dbtablesketch_core::live::{EarlierBatch, LiveBatch, LiveDocument, find_reason, find_replaced};
+use dbtablesketch_core::live::{
+    BatchFailure, EarlierBatch, LiveBatch, LiveDocument, find_reason, find_replaced,
+};
 use dbtablesketch_core::model::Id;
 use dbtablesketch_core::protocol::{CoreFailure, ErrorCode};
 use dbtablesketch_core::timestamps::iso_timestamp;
@@ -20,6 +22,9 @@ use crate::features::diagrams::service::list_fields_of;
 /// The message when other servers were faster each time.
 const TOO_MANY_CHANGES_MESSAGE: &str =
     "Too many changes came in at the same moment. Make the change again.";
+
+/// The message for a batch that is too large or makes the diagram so.
+const DIAGRAM_TOO_LARGE_MESSAGE: &str = "The diagram would be larger than this server takes.";
 
 /// The message for a batch of typed code.
 const CODE_NOT_SUPPORTED_MESSAGE: &str = "This server does not take changes of the code yet.";
@@ -74,6 +79,16 @@ impl RefusedBatch {
         }
     }
 
+    /// The batch, or the diagram after it, is larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`.
+    pub(super) fn diagram_too_large(batch_id: &str) -> Self {
+        Self {
+            batch_id: batch_id.to_owned(),
+            code: RefusalCode::Server("diagram_too_large"),
+            message: DIAGRAM_TOO_LARGE_MESSAGE.to_owned(),
+            details: None,
+        }
+    }
+
     /// The batch holds typed code, which the server cannot put into the diagram's text yet.
     pub(super) fn code_not_supported(batch_id: &str) -> Self {
         Self::of_failure(
@@ -109,7 +124,8 @@ impl RefusedBatch {
 }
 
 /// Runs the batch of `user_id` on the document. `earlier` are the batches after its base revision,
-/// in order. When it is refused the document is as it was. Takes some milliseconds on a large
+/// in order, and `most_bytes` is how long the document may become. When it is refused the document is
+/// as it was. Takes some milliseconds on a large
 /// diagram, so callers run it with `tokio::task::spawn_blocking`.
 pub(super) fn run_sent_batch(
     live_document: &mut LiveDocument,
@@ -118,6 +134,7 @@ pub(super) fn run_sent_batch(
     sent: &SentBatch,
     earlier: &[Arc<StoredBatch>],
     now: OffsetDateTime,
+    most_bytes: usize,
 ) -> Result<Result<NewBatch, RefusedBatch>, AppError> {
     let base_revision = u64::try_from(sent.base_revision).map_err(AppError::internal)?;
     let earlier = earlier
@@ -142,9 +159,12 @@ pub(super) fn run_sent_batch(
         created_ids: &sent.created_ids,
         updated_at: &updated_at,
     };
-    let run = match live_document.run(batch, &mut || uuid_v7_at(now)) {
+    let run = match live_document.run_within(batch, &mut || uuid_v7_at(now), most_bytes) {
         Ok(run) => run,
-        Err(failure) => {
+        Err(BatchFailure::DocumentTooLarge) => {
+            return Ok(Err(RefusedBatch::diagram_too_large(&sent.batch_id)));
+        }
+        Err(BatchFailure::Core(failure)) => {
             let reason = find_reason(&failure, user_id, base_revision, &earlier);
             return Ok(Err(RefusedBatch::of_failure(
                 &sent.batch_id,

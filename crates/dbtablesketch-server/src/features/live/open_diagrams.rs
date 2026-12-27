@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::watch;
 
 use super::live_diagram::LiveDiagram;
+use super::open_connections::OpenConnections;
 
 /// The open diagrams of this server by their ids. The lock of the list is held only to look up, never
 /// while a diagram is read or changed.
@@ -14,6 +15,8 @@ pub struct OpenDiagrams {
     diagrams: Mutex<HashMap<String, Arc<LiveDiagram>>>,
     /// Changes with each round of the upkeep, for the connections.
     rounds: watch::Sender<()>,
+    /// The live connections, to these diagrams or not joined yet.
+    pub(super) connections: Arc<OpenConnections>,
 }
 
 impl OpenDiagrams {
