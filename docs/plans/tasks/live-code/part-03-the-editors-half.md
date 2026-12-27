@@ -19,6 +19,11 @@ The editor's core keeps typed code while others change the diagram, and takes ba
 - Text that the local reader changes and the server never hears of would make the copies unequal: on a live document the confirmed batch's `code_changes` count (D3).
 - Typed text read against a schema with a waiting operation that the text does not have yet would take that operation back: the reading has to know it.
 - An undo is sent as `changes.revert` with changes of the schema; typed code has text edits beside them.
+- Six tests that failed on `6bfcf6ff` are mended on `4b8b7491` and have not run again, and CodeQL has not looked again: let the Rust jobs and CodeQL run to their end before your first push.
+- In a live session `live.waiting` and the wire have two new fields from part 2, `own_waiting` and `created_objects` (D10, D12): the editor's half has to send both.
+- When a batch wrote the whole text again (D5, CM-03.7), nothing says so yet; decide here whether the batch gets a field for it, since RT-06 has the person's comments at stake.
+- An editor that is older than the server may write the first text of a diagram otherwise (the writer's version): say in Handoff what this half needs for it; part 5 decides what such an editor gets.
+- Begin with the check runs of `4b8b7491`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

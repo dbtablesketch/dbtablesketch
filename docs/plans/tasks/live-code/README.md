@@ -124,6 +124,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `server e2e` was still running.
 - CI on `d57cd22c` (part 1): two wrong tests and the image's budget, mended in `3ca728c3`.
 - Local checks: `cargo clippy` (also without features, and with `live` or `dbml-import` alone) and `cargo fmt` pass. `bun run check` was not run: it stops at the type check of `apps/web`, since the WebAssembly modules are not built in this worktree; no TypeScript changed.
+- Checked by the adviser on Part 2 is checked from its Status, Handoff and commits; its last fixes had not run when part 3 began.
 - Left: parts 3, 4, 4b and 5.
 - For part 3:
   - The editor sends `own_waiting` with each batch of code, also for its waiting canvas changes, with the edit its own text got; and `created_objects`, from `name_created_objects` with the ids its reader was given. `moved_code.rs` and `created_objects.rs` are built with `dbml-import` only: lift that where the editor's core needs them, and look at the size of `core.wasm`.
