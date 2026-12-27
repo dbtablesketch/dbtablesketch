@@ -16,6 +16,8 @@ export type DiagramSummary = {
   savedAt: string;
   /** Set while Download is the diagram's save place (D4); Save downloads this file again. */
   downloadFileName?: string | null;
+  /** False for a diagram on the server that the person may only look at (TM-03.6); else left out. */
+  isChangeAllowed?: false;
 };
 
 export interface StorageAdapter {
@@ -29,6 +31,11 @@ export interface StorageAdapter {
   rename(diagramId: string, diagramName: string): Promise<DiagramSummary>;
   /** Deletes a saved diagram, its recovery draft, its file link and its versions. */
   remove(diagramId: string): Promise<void>;
+  /**
+   * When the diagram this adapter loaded was last saved. Given by the server's, whose `list` leaves
+   * out the diagrams of teams and other people.
+   */
+  savedAtOf?(diagramId: string): string | null;
 }
 
 /**
@@ -64,6 +71,14 @@ export class StorageError extends Error {
     this.storedRevision = options?.storedRevision ?? null;
     this.serverCode = options?.serverCode ?? null;
   }
+}
+
+/**
+ * Whether the server refused because the person's level on the diagram is too low (TM-03.2). A person
+ * with no level at all gets `not_found` instead.
+ */
+export function isLevelTooLow(error: unknown): boolean {
+  return error instanceof StorageError && error.serverCode === "forbidden";
 }
 
 const fullStorageErrorNames = new Set([

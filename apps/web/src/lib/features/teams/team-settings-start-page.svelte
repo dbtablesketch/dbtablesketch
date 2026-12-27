@@ -58,4 +58,8 @@
   <title>{pageName} | {messages.settingsPages.title} | {messages.appName}</title>
 </svelte:head>
 
-<TeamSettings {teamState} teamListHref={resolve("/settings/teams")} />
+<TeamSettings
+  {teamState}
+  teamListHref={resolve("/settings/teams")}
+  groupsHref={resolve("/settings/teams/[teamId]/groups", { teamId: openedTeamId })}
+/>

@@ -80,6 +80,7 @@
   import {
     DiagramStorageController,
     provideDiagramStorageController,
+    type EndedAccess,
   } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
   import { DiagramTabLock } from "#lib/features/diagrams/diagram-tab-lock.svelte.ts";
   import { dismissFileChangedNotice } from "#lib/features/diagrams/file-changed-notice.ts";
@@ -140,9 +141,11 @@
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
   import { orderPanelIssues } from "#lib/features/issues/order-panel-issues.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
+  import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
   import {
     loadManageAccessDialog,
+    loadServerPeopleAccess,
     loadShareImage,
     loadShareControls,
     loadSnapshotShare,
@@ -169,6 +172,7 @@
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { Announcer, setAnnouncerContext } from "#lib/state/announcer.svelte.ts";
   import { CoreSession, provideCoreSession } from "#lib/state/core-session.svelte.ts";
   import { DiagramEnums, provideDiagramEnums } from "#lib/state/diagram-enums.svelte.ts";
@@ -188,7 +192,7 @@
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
   import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { ServerStorage } from "#lib/storage/server-storage.ts";
-  import type { DiagramSummary } from "#lib/storage/storage-adapter.ts";
+  import { storageProblemOf, type DiagramSummary } from "#lib/storage/storage-adapter.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
   import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
 
@@ -230,7 +234,12 @@
   // comes first, so the static build has none of ServerStorage.
   const serverStorage =
     isServerMode && storage.diagrams instanceof ServerStorage ? storage.diagrams : null;
-  /** Who can look at the diagram (SH-02), null for diagrams kept in this browser. */
+  /** Manage access's people and groups (TM-04); a constant here, so its check holds in a function. */
+  const loadPeopleRequests = loadServerPeopleAccess;
+  /**
+   * Who can look at the diagram (SH-02) and what this person may do with it (TM-03.4), null for
+   * diagrams kept in this browser.
+   */
   const access =
     serverStorage === null
       ? null
@@ -246,7 +255,69 @@
             sendShareImage();
             return stored;
           },
+          loadPeoplePorts:
+            loadPeopleRequests &&
+            (async () => (await loadPeopleRequests()).createServerPeopleAccessPorts(diagramId)),
+          onManagingEnded: () => void followEndedManaging(),
         });
+  /** Whether the person's level lets them change the diagram (TM-03.4), until a save says no (TM-03.5). */
+  const isChangeAllowed = (): boolean =>
+    controller.endedAccess === null && (access?.allowed.change ?? true);
+  /** Why it does not, in words; the build's constant keeps the words out of the static build. */
+  const levelReason = (): string | null => {
+    if (!isServerMode || isChangeAllowed()) {
+      return null;
+    }
+    return controller.endedAccess === null
+      ? peopleMessages.cannotChange
+      : peopleMessages.accessEnded[controller.endedAccess];
+  };
+  function takeAccess() {
+    if (access !== null && serverStorage !== null) {
+      if (controller.endedAccess === "gone") {
+        access.end();
+        return;
+      }
+      access.isEnded = false;
+      access.level = serverStorage.levelOf(diagramId);
+      access.take(serverStorage.accessOf(diagramId));
+    }
+  }
+  /** After a refused save (TM-03.5): the badge and Share follow what the person may do now. */
+  async function followEndedAccess(endedAccess: EndedAccess): Promise<void> {
+    if (endedAccess === "gone" || serverStorage === null) {
+      takeAccess();
+      return;
+    }
+    try {
+      await serverStorage.readLevel(diagramId);
+      takeAccess();
+    } catch (error) {
+      // Without an answer the editor stays read-only as it is.
+      if (storageProblemOf(error) === "not_found") {
+        controller.endAccess("gone");
+      }
+    }
+  }
+  /** Manage access was refused (TM-07.4): the editor turns to the level that is left. */
+  async function followEndedManaging(): Promise<void> {
+    if (serverStorage === null) {
+      return;
+    }
+    try {
+      const level = await serverStorage.readLevel(diagramId);
+      if (allowedActionsOf(level).change) {
+        takeAccess();
+      } else {
+        controller.endAccess("lowered");
+      }
+    } catch (error) {
+      // Without an answer the next save says it.
+      if (storageProblemOf(error) === "not_found") {
+        controller.endAccess("gone");
+      }
+    }
+  }
   const controller = provideDiagramStorageController(
     new DiagramStorageController({
       session,
@@ -258,6 +329,8 @@
       // Static mode's File menu switch; server mode reads the diagram's setting (DM-03.4).
       isAutosaveOn: () => savingPreferences.isAutosaveOn,
       isServerStorage: isOnServer,
+      isSavingAllowed: isChangeAllowed,
+      onAccessEnded: (endedAccess) => void followEndedAccess(endedAccess),
       afterServerSave: (savedDiagramId) => noteServerSave(savedDiagramId),
       onFileChanged: (notice) => diagramCommands.tellFileChanged(notice),
     }),
@@ -272,8 +345,10 @@
   const tabLock = new DiagramTabLock(place.rememberedName(diagramId));
   // Presenting makes the diagram read-only for every action, the canvas and paste (CV-20.2).
   // While it is moved to an account nothing changes it either, so no edit is left behind (PG-03.4).
-  const isEditable = () =>
+  const isInUseHere = () =>
     !session.isReadOnly && tabLock.isEditingHere && !layout.isPresenting && accountMove === null;
+  // Below edit nothing changes it, while Make a copy still works (TM-03.4).
+  const isEditable = () => isInUseHere() && isChangeAllowed();
   // A file from a newer format_version opens read-only, with the core's reason (PG-09.4).
   const readOnlyFileWarning = $derived(newerFileWarning(session.isReadOnly, session.warnings));
 
@@ -514,6 +589,8 @@
     // svelte-ignore state_referenced_locally
     diagramId,
     isReadOnly: () => !isEditable(),
+    isCopyAllowed: () => isInUseHere() && (access?.allowed.makeCopy ?? true),
+    levelReason,
     openSettings: () => (isSettingsOpen = true),
     openSaveAs: () => layout.openSaveAs(),
     openMakeCopy: () => void openMakeCopy(),
@@ -596,7 +673,7 @@
       return;
     }
     // A diagram opened from a file can be shared from its first save on.
-    access?.take(serverStorage?.accessOf(diagramId) ?? null);
+    takeAccess();
     void loadThumbnailUploader()
       .then((uploader) => uploader.saved(revision))
       .catch(() => undefined);
@@ -642,7 +719,11 @@
     if (accountMove !== null) {
       return editorMessages.saveToAccount.saving;
     }
-    return readOnlyFileWarning ?? (tabLock.isEditingHere ? null : messages.tabLock.message);
+    return (
+      readOnlyFileWarning ??
+      levelReason() ??
+      (tabLock.isEditingHere ? null : messages.tabLock.message)
+    );
   }
 
   function openVersionHistory(): Promise<VersionHistoryState> {
@@ -1067,11 +1148,15 @@
       run: () => layout.setLineLabels("name"),
     },
     ...commandAction("view.zoomToSelection"),
-    {
-      key: "reset-positions",
-      label: messages.resetAllPositions,
-      run: () => (layout.isResetPositionsDialogOpen = true),
-    },
+    ...(isEditable()
+      ? [
+          {
+            key: "reset-positions",
+            label: messages.resetAllPositions,
+            run: () => (layout.isResetPositionsDialogOpen = true),
+          },
+        ]
+      : []),
     ...commandAction("view.collapseAllTables", messages.collapseAllCanvasTables),
     ...commandAction("view.expandAllTables", messages.expandAllCanvasTables),
     ...commandActions(codeCommands),
@@ -1187,7 +1272,7 @@
       details.clear();
       codePaneState.forgetPlace();
       dialectActions.switchReport = null;
-      access?.take(serverStorage?.accessOf(diagramId) ?? null);
+      takeAccess();
       void namedEnums.load();
       selection.clear();
       // A diagram with Table comments collapsed opens with comments hidden (DM-05.5).
@@ -1406,7 +1491,9 @@
         const requested = takeRequestedVersionIds();
         if (controller.status === "ready") {
           rememberOpenedDiagram(diagramId, place);
-          await tabLock.start();
+          // The tab lock and a requested restore read the level right away.
+          takeAccess();
+          await startTabLock();
           if (tabLock.isEditingHere) {
             // A file just opened has nothing newer on disk, so this speaks for the list's copy.
             void controller.tellWhenFileChanged();
@@ -1422,7 +1509,12 @@
           }
         }
         // Not before the tab lock has said whether another tab edits the diagram.
-        versionIdToRestore = requested.toRestore;
+        const reason = levelReason();
+        if (requested.toRestore !== null && reason !== null && controller.status === "ready") {
+          toast.error(peopleMessages.versionNotRestored, { description: reason });
+        } else {
+          versionIdToRestore = requested.toRestore;
+        }
         // A diagram from a link is new and has no versions: its log or Import dialog opens alone.
         const canCompare = controller.status === "ready" && openedLink === null;
         if (requested.toCompare !== null && canCompare) {
@@ -1492,6 +1584,13 @@
     await controller.restoreRecoveryDraft();
     if (controller.status === "ready") {
       toast(messages.recovery.restored);
+      await startTabLock();
+    }
+  }
+
+  /** Only a tab that can change the diagram takes the editing (PG-08.6, TM-03.4). */
+  async function startTabLock() {
+    if (isChangeAllowed()) {
       await tabLock.start();
     }
   }
@@ -1592,7 +1691,7 @@
     }
   }
 
-  /** Reload or Save as a copy in the revision conflict question (SV-06.10), one at a time. */
+  /** Reload or Save as a copy after a refused save (SV-06.10, TM-03.5), one at a time. */
   let isAnsweringConflict = $state(false);
 
   async function answerConflict(answer: () => Promise<void>) {
@@ -1748,10 +1847,13 @@
 
   async function openMakeCopy() {
     // A list that cannot be read still offers a new diagram, and without teams it goes to Personal.
-    [copyTargets, accountPlaces] = await Promise.all([
+    const [diagramsHere, places] = await Promise.all([
       savedDiagramChoices().catch(() => []),
       readAccountPlaces().catch(() => undefined),
     ]);
+    // Only a diagram the person may change can take the copy (TM-03.6).
+    copyTargets = diagramsHere.filter((diagram) => diagram.isChangeAllowed !== false);
+    accountPlaces = places;
     isMakeCopyOpen = true;
   }
 
@@ -1985,14 +2087,16 @@
           ? messages.saveStatus.clickToAllowFile
           : undefined}
         saveProblem={controller.saveStatus.kind === "not_saved"
-          ? controller.saveStatus.reason
+          ? (levelReason() ?? controller.saveStatus.reason)
           : undefined}
-        onSaveStatusClick={() => void diagramCommands.save()}
+        onSaveStatusClick={isChangeAllowed() ? () => void diagramCommands.save() : undefined}
         {diagramSwitch}
       >
         {#snippet afterName()}
           {#if access && loadShareControls}
-            {#await loadShareControls() then { PublicBadge }}<PublicBadge {access} />{/await}
+            {#await loadShareControls() then { LevelBadge, PublicBadge }}<PublicBadge
+                {access}
+              /><LevelBadge {access} />{/await}
           {/if}
         {/snippet}
         {#snippet afterViewSwitch()}
@@ -2065,6 +2169,19 @@
         <span>{messages.tabLock.message}</span>
         <Button size="sm" onclick={editHere}>{messages.tabLock.editHere}</Button>
       </aside>
+    {/if}
+
+    {#if controller.endedAccess !== null && loadShareControls && !layout.isPresenting}
+      {@const endedAccess = controller.endedAccess}
+      {#await loadShareControls() then { AccessEndedBanner }}
+        <AccessEndedBanner
+          {endedAccess}
+          hasUnsavedChanges={controller.hasUnsavedChanges}
+          isBusy={isAnsweringConflict}
+          onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
+          onExport={() => layout.openExport()}
+        />
+      {/await}
     {/if}
 
     <div class="relative flex min-h-0 flex-1">
@@ -2164,7 +2281,7 @@
     <DiagramSettingsDialog
       {controller}
       {isOnServer}
-      {access}
+      access={access?.allowed.manageAccess ? access : null}
       codeRelationshipsProblem={schemaPause()}
       isOpen={isSettingsOpen}
       onClose={() => (isSettingsOpen = false)}
@@ -2230,7 +2347,7 @@
       isOpen={controller.isConflictDialogOpen}
       isBusy={isAnsweringConflict}
       onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
-      onSaveAsCopy={() => void answerConflict(diagramCommands.saveConflictAsCopy)}
+      onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
       onClose={() => diagramCommands.closeConflictQuestion()}
     />
     <FileChangedDialog

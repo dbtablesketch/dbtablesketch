@@ -3,18 +3,24 @@ import { expect, test, vi } from "vitest";
 
 import type { AuthUser } from "#lib/server-api/auth-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
-import type { OpenedInvitation, Team } from "#lib/server-api/teams-client.ts";
+import type { AcceptedInvitation, OpenedInvitation } from "#lib/server-api/teams-client.ts";
 
 import { InvitationState, type InvitationPorts } from "./invitation-state.svelte.ts";
 
 const invitation: OpenedInvitation = {
+  kind: "team",
   teamName: "Online shop",
   inviterName: "Ada Admin",
   role: "member",
   email: "Bea@example.com",
   canCreateAccount: true,
 };
-const team: Team = { id: "shop-team", name: "Online shop", role: "member" };
+const team: AcceptedInvitation = {
+  kind: "team",
+  id: "shop-team",
+  name: "Online shop",
+  role: "member",
+};
 const details = { name: "Bea", password: "battery staple ".repeat(2) };
 
 const userWith = (email: string): AuthUser => ({ id: email, name: "Bea", email, role: "member" });
@@ -30,10 +36,10 @@ function stateWith(changes: Partial<InvitationPorts> = {}) {
     readInvitation: vi.fn(async () => invitation),
     currentUser: vi.fn(async (): Promise<AuthUser | null> => null),
     signUp: vi.fn(async () => userWith("bea@example.com")),
-    accept: vi.fn(async () => team),
+    accept: vi.fn(async (): Promise<AcceptedInvitation> => team),
     signOut: vi.fn(async () => {}),
     forgetToken: vi.fn(),
-    onJoined: vi.fn(),
+    onAccepted: vi.fn(),
     onDeclined: vi.fn(),
     ...changes,
   };
@@ -53,10 +59,10 @@ test("TM-01.3 signed out, making an account leads to Join, which adds the person
   // Emails compare without regard to case.
   expect(state.view).toEqual({ kind: "signed-in", invitation, email: "bea@example.com" });
   expect(ports.forgetToken).not.toHaveBeenCalled();
-  await state.join();
+  await state.accept();
   expect(ports.accept).toHaveBeenCalledWith("token");
   expect(ports.forgetToken).toHaveBeenCalledOnce();
-  expect(ports.onJoined).toHaveBeenCalledWith(team);
+  expect(ports.onAccepted).toHaveBeenCalledWith(team);
 });
 
 test("TM-01.4 another account can only sign out, which keeps the invitation", async () => {
@@ -86,7 +92,7 @@ test("TM-01.4 a refused Join looks again at who is signed in", async () => {
     },
   });
   await state.open("token");
-  await state.join();
+  await state.accept();
   expect(state.view).toMatchObject({ kind: "other-account", email: "ada@example.com" });
   expect(state.problem).toBeNull();
 });
@@ -103,7 +109,7 @@ test("TM-01.4 a Join after the session ended asks to sign in", async () => {
     },
   });
   await state.open("token");
-  await state.join();
+  await state.accept();
   expect(state.view.kind).toBe("signed-out");
 });
 
@@ -121,7 +127,7 @@ test("TM-01.6 a link that opens nothing is forgotten, on opening and on joining"
     accept: notFound,
   });
   await joining.state.open("token");
-  await joining.state.join();
+  await joining.state.accept();
   expect(joining.state.view).toEqual({ kind: "not-found" });
   expect(joining.ports.forgetToken).toHaveBeenCalledOnce();
 
@@ -193,4 +199,32 @@ test("TM-01.3 Not now forgets the token without a request", async () => {
   expect(ports.forgetToken).toHaveBeenCalledOnce();
   expect(ports.onDeclined).toHaveBeenCalledWith(true);
   expect(ports.accept).not.toHaveBeenCalled();
+});
+
+test("TM-06.2 an invitation to a diagram is accepted into the diagram that is answered", async () => {
+  // Above the invitation's level, as for somebody who had more already.
+  const diagram: AcceptedInvitation = {
+    kind: "diagram",
+    id: "shop",
+    name: "Online shop",
+    level: "comment",
+  };
+  const diagramInvitation: OpenedInvitation = {
+    kind: "diagram",
+    diagramName: "Online shop",
+    level: "view",
+    inviterName: "Ada Admin",
+    email: "bea@example.com",
+    canCreateAccount: true,
+  };
+  const { state, ports } = stateWith({
+    readInvitation: async () => diagramInvitation,
+    currentUser: async () => userWith("bea@example.com"),
+    accept: async () => diagram,
+  });
+  await state.open("token");
+  expect(state.view).toMatchObject({ kind: "signed-in", invitation: diagramInvitation });
+  await state.accept();
+  expect(ports.onAccepted).toHaveBeenCalledWith(diagram);
+  expect(ports.forgetToken).toHaveBeenCalledOnce();
 });

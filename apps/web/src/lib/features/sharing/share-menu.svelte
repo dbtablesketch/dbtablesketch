@@ -1,6 +1,7 @@
 <script lang="ts">
   // Share in the editor's top bar (SH-02.1), shared by the design preview and the real editor:
-  // Manage access, and what a public diagram can be shared with. While the diagram is private those
+  // Manage access for somebody who may change it (TM-03.4), and what a public diagram can be shared
+  // with. While the diagram is private those
   // entries are disabled and a line below them says why. There is none for a diagram that is not on
   // the server. On a narrow screen the button is only its icon. Copy as Markdown and Embed open
   // dialogs that are loaded the first time.
@@ -9,6 +10,7 @@
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { shareMessages } from "#lib/i18n/share-messages.ts";
 
   import type { DiagramAccess } from "./diagram-access.svelte.ts";
@@ -40,7 +42,8 @@
     if (access.shareId === null) {
       return;
     }
-    if (!(await copyShareLink(shareLinkOf(access.shareId)))) {
+    const isCopied = await copyShareLink(shareLinkOf(access.shareId));
+    if (!isCopied && access.allowed.manageAccess) {
       // Its field has the link to copy by hand.
       access.openDialog(shareButton);
     }
@@ -79,10 +82,12 @@
       >
     </DropdownMenu.Trigger>
     <DropdownMenu.Content align="end" class="w-60" aria-describedby={disabledReasonId}>
-      <DropdownMenu.Item onSelect={() => access.openDialog(shareButton)}>
-        {shareMessages.manageAccess}
-      </DropdownMenu.Item>
-      <DropdownMenu.Separator />
+      {#if access.allowed.manageAccess}
+        <DropdownMenu.Item onSelect={() => access.openDialog(shareButton)}>
+          {shareMessages.manageAccess}
+        </DropdownMenu.Item>
+        <DropdownMenu.Separator />
+      {/if}
       <DropdownMenu.Item
         disabled={access.shareId === null}
         aria-describedby={disabledReasonId}
@@ -106,7 +111,7 @@
       </DropdownMenu.Item>
       {#if disabledReasonId !== undefined}
         <div id={reasonId} class="px-1.5 py-1 text-xs text-muted-foreground">
-          {shareMessages.publicFirst}
+          {access.allowed.manageAccess ? shareMessages.publicFirst : peopleMessages.publicByManager}
         </div>
       {/if}
     </DropdownMenu.Content>

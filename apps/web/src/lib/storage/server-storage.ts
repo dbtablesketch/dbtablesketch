@@ -29,6 +29,7 @@ type DiagramListItem = {
   thumbnail_revision?: unknown;
   is_favorite?: unknown;
   visibility?: unknown;
+  access?: unknown;
 };
 
 /** Who can open a diagram besides its owner (SH-01.1): nobody, or anyone with its link. */
@@ -36,6 +37,9 @@ export type DiagramVisibility = "private" | "public";
 
 /** A diagram's visibility as the server holds it, with the id in its link while it is public. */
 export type StoredAccess = { visibility: DiagramVisibility; shareId: string | null };
+
+/** What the signed-in person may do with a diagram (D24), each level including the ones before it. */
+export type AccessLevel = "view" | "comment" | "edit" | "admin";
 
 /** One diagram on the server dashboard (DM-01.1, DM-11.1): the list's fields for its card. */
 export type DashboardDiagram = {
@@ -54,6 +58,8 @@ export type DashboardDiagram = {
   isFavorite: boolean;
   /** Whether anyone with its link can look at it (DM-09.3). */
   visibility: DiagramVisibility;
+  /** What the person may do with it (TM-03.6). */
+  access: AccessLevel;
   /**
    * The stored revision when the list was read; Edit refuses to save over a newer one (DM-08.2).
    * 0 when the server sent none, which no stored diagram has, so such a diagram is never edited.
@@ -68,6 +74,7 @@ type DiagramAnswer = {
   document: unknown;
   visibility?: unknown;
   share_id?: unknown;
+  access?: unknown;
 };
 
 /** The answer of the two sharing requests (SH-01.1, SH-02.4). */
@@ -90,6 +97,10 @@ export class ServerStorage implements StorageAdapter {
   readonly #revisions = new Map<string, number>();
   /** Who can look at each of those diagrams, as the server last said. */
   readonly #access = new Map<string, StoredAccess>();
+  /** What the person may do with each of those diagrams (TM-03.3), as the last load said. */
+  readonly #levels = new Map<string, AccessLevel>();
+  /** When each of those diagrams was last saved, as the server said. */
+  readonly #savedTimes = new Map<string, string>();
 
   constructor(options: ServerRequestOptions = {}) {
     this.#requests = new ServerRequests(options);
@@ -103,6 +114,31 @@ export class ServerStorage implements StorageAdapter {
   /** Who can look at the diagram, or null when this tab never loaded or saved it. */
   accessOf(diagramId: string): StoredAccess | null {
     return this.#access.get(diagramId) ?? null;
+  }
+
+  /** What the person may do with the diagram, or null when this tab never loaded or saved it. */
+  levelOf(diagramId: string): AccessLevel | null {
+    return this.#levels.get(diagramId) ?? null;
+  }
+
+  /**
+   * Asks the server again what the person may do with the diagram, after it refused a save (TM-03.5).
+   * The revision this tab holds stays, so a later save still finds somebody else's newer one. Fails
+   * with the `not_found` problem when the person has no level any more.
+   */
+  async readLevel(diagramId: string): Promise<AccessLevel> {
+    const answer = await this.#requests.send<{ access?: unknown } | null>(
+      "GET",
+      diagramPath(diagramId),
+    );
+    const level = accessLevelOf(answer?.access) ?? "view";
+    this.#levels.set(diagramId, level);
+    return level;
+  }
+
+  /** When the diagram was last saved, or null when this tab never loaded or saved it. */
+  savedAtOf(diagramId: string): string | null {
+    return this.#savedTimes.get(diagramId) ?? null;
   }
 
   /** Makes the diagram public or private (SH-01.1); its revision stays. */
@@ -197,7 +233,10 @@ export class ServerStorage implements StorageAdapter {
       throw this.#requests.unexpectedAnswer();
     }
     this.#revisions.set(diagramId, answer.revision);
+    this.#savedTimes.set(diagramId, answer.updated_at);
     this.#access.set(diagramId, storedAccessOf(answer) ?? privateAccess);
+    // An answer that does not say it never opens more than it must.
+    this.#levels.set(diagramId, accessLevelOf(answer.access) ?? "view");
     return documentBytes(answer.document);
   }
 
@@ -217,7 +256,9 @@ export class ServerStorage implements StorageAdapter {
       throw this.#requests.unexpectedAnswer();
     }
     this.#revisions.set(diagramId, answer.revision);
+    this.#savedTimes.set(diagramId, answer.updated_at);
     this.#access.set(diagramId, privateAccess);
+    this.#levels.set(diagramId, "admin");
   }
 
   /**
@@ -253,8 +294,20 @@ export class ServerStorage implements StorageAdapter {
 
   async remove(diagramId: string): Promise<void> {
     await this.#requests.send<unknown>("DELETE", diagramPath(diagramId));
+    this.#forget(diagramId);
+  }
+
+  /** Ends the signed-in guest's own access (TM-06.4): 403 `forbidden` for anybody else. */
+  async leave(diagramId: string): Promise<void> {
+    await this.#requests.send<unknown>("DELETE", `${diagramPath(diagramId)}/access/me`);
+    this.#forget(diagramId);
+  }
+
+  #forget(diagramId: string): void {
     this.#revisions.delete(diagramId);
     this.#access.delete(diagramId);
+    this.#levels.delete(diagramId);
+    this.#savedTimes.delete(diagramId);
   }
 
   /** `PUT` with the remembered revision, or `POST` for a diagram this tab never loaded or saved. */
@@ -277,9 +330,11 @@ export class ServerStorage implements StorageAdapter {
       throw this.#requests.unexpectedAnswer();
     }
     this.#revisions.set(diagramId, answer.revision);
+    this.#savedTimes.set(diagramId, answer.updated_at);
     if (baseRevision === undefined) {
-      // A new diagram is private.
+      // A new diagram is private, and whoever made it manages it.
       this.#access.set(diagramId, privateAccess);
+      this.#levels.set(diagramId, "admin");
     } else if (this.#access.get(diagramId) === accessBefore) {
       // Not over the answer of a choice made in this tab while the save was on its way.
       this.#access.set(diagramId, storedAccessOf(answer) ?? accessBefore ?? privateAccess);
@@ -318,6 +373,13 @@ function storedAccessOf(answer: AccessAnswer): StoredAccess | null {
   return answer.visibility === "private" ? privateAccess : null;
 }
 
+/** The level in an answer, or null when it names none this app knows. */
+function accessLevelOf(access: unknown): AccessLevel | null {
+  return access === "view" || access === "comment" || access === "edit" || access === "admin"
+    ? access
+    : null;
+}
+
 function favoritePath(diagramId: string): string {
   return `${diagramPath(diagramId)}/favorite`;
 }
@@ -347,6 +409,7 @@ function dashboardDiagramOf(item: DiagramListItem): DashboardDiagram {
         : null,
     isFavorite: item.is_favorite === true,
     visibility: item.visibility === "public" ? "public" : "private",
+    access: accessLevelOf(item.access) ?? "view",
     revision: typeof item.revision === "number" ? item.revision : 0,
   };
 }
@@ -358,6 +421,7 @@ function summaryOf(item: DiagramListItem): DiagramSummary {
     dialect: item.dialect,
     tableCount: item.table_count,
     savedAt: item.updated_at,
+    ...(item.access === "view" || item.access === "comment" ? { isChangeAllowed: false } : {}),
   };
 }
 

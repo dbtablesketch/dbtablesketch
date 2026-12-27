@@ -23,6 +23,7 @@ import {
 import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
 import {
   loadManageAccessDialog,
+  loadServerPeopleAccess,
   loadShareControls,
   loadSnapshotDialog,
   loadSnapshotLinkMaker,
@@ -94,6 +95,7 @@ export async function prefetchAppCode(): Promise<void> {
     // Share and Manage access (SH-02).
     loadShareControls?.(),
     loadManageAccessDialog?.(),
+    loadServerPeopleAccess?.(),
     // The snapshot link (PG-07).
     loadSnapshotShare(),
     loadSnapshotDialog(),

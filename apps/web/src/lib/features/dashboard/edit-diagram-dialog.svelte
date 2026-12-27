@@ -9,10 +9,11 @@
   import { Input } from "@dbtablesketch/ui/components/ui/input/index.js";
   import { Label } from "@dbtablesketch/ui/components/ui/label/index.js";
 
-  import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";
   import { messages } from "#lib/i18n/en.ts";
   import type { DashboardDiagram } from "#lib/storage/server-storage.ts";
   import { storageProblemOf } from "#lib/storage/storage-adapter.ts";
+
+  import { describeCardProblem } from "./describe-card-problem.ts";
 
   type Props = {
     diagram: DashboardDiagram | null;
@@ -47,9 +48,8 @@
     try {
       await onSave(diagramName, description);
     } catch (error) {
-      const problem = storageProblemOf(error);
       saveProblem =
-        problem === "conflict" ? labels.conflict : describeStorageProblem(problem, true);
+        storageProblemOf(error) === "conflict" ? labels.conflict : describeCardProblem(error);
     } finally {
       isSaving = false;
     }

@@ -8,6 +8,9 @@ import {
   unexpectedAnswerCode,
   type AuthClientMessages,
 } from "#lib/server-api/server-api-request.ts";
+import type { AccessLevel } from "#lib/storage/server-storage.ts";
+
+import type { GuestLevel } from "./access-client.ts";
 
 export type TeamRole = "member" | "admin" | "owner";
 
@@ -16,6 +19,20 @@ export type Team = { id: string; name: string; role: TeamRole };
 
 /** A person in a team, as its members see each other. */
 export type TeamMember = { userId: string; name: string; email: string; role: TeamRole };
+
+/** A user group of a team (TM-05), with the ids of the people in it. */
+export type UserGroup = { id: string; name: string; isEveryone: boolean; memberUserIds: string[] };
+
+/** A user group as the list of them has it (TM-05.6). */
+export type ListedUserGroup = UserGroup & {
+  /** What the group gets on each new diagram of the team; null for nothing (TM-05.4). */
+  defaultLevel: AccessLevel | null;
+  /** How many diagrams the group has access to; null for a plain member, who is not told. */
+  diagramCount: number | null;
+};
+
+/** What to change of a group; a missing field stays as it is. */
+export type UserGroupChange = { name?: string; defaultLevel?: AccessLevel | null };
 
 /** The roles an invitation can give (TM-01.2). */
 export type InvitedRole = "member" | "admin";
@@ -33,16 +50,23 @@ export type PendingInvitation = {
 /** An invitation just made. No other answer ever holds its link (TM-01.2). */
 export type MadeInvitation = { email: string; role: InvitedRole; expiresAt: string; link: string };
 
-/** What an invitation is about, as whoever has its link sees it (TM-01.3). */
-export type OpenedInvitation = {
-  teamName: string;
+/** What an invitation is to: a team, or one diagram as a guest (TM-06.1). */
+export type InvitationTarget =
+  | { kind: "team"; teamName: string; role: InvitedRole }
+  | { kind: "diagram"; diagramName: string; level: GuestLevel };
+
+/** What an invitation is about, as whoever has its link sees it (TM-01.3, TM-06.2). */
+export type OpenedInvitation = InvitationTarget & {
   inviterName: string;
-  role: InvitedRole;
   /** The invited email. */
   email: string;
   /** Whether the invited person may make an account on this server (TM-01.5). */
   canCreateAccount: boolean;
 };
+
+/** Where the person is after accepting; a diagram's level can be above the invitation's. */
+export type AcceptedInvitation =
+  ({ kind: "team" } & Team) | { kind: "diagram"; id: string; name: string; level: AccessLevel };
 
 /** The form's values when the invited person makes an account; its email is the invited one. */
 export type InvitedSignUpDetails = { token: string; name: string; password: string };
@@ -94,6 +118,49 @@ export class TeamsClient {
   async listMembers(teamId: string): Promise<TeamMember[]> {
     const members = await this.#list<TeamMemberBody>(teamPath(teamId, "members"));
     return members.map(teamMemberOf);
+  }
+
+  /** `GET /api/teams/{team_id}/groups`: Everyone and the team's own. */
+  async listGroups(teamId: string): Promise<ListedUserGroup[]> {
+    const groups = await this.#list<UserGroupBody>(teamPath(teamId, "groups"));
+    return groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      isEveryone: group.is_everyone,
+      memberUserIds: group.member_user_ids,
+      defaultLevel: group.default_level,
+      diagramCount: group.diagram_count ?? null,
+    }));
+  }
+
+  /** `POST /api/teams/{team_id}/groups` (TM-05.2): 409 `group_name_taken`. */
+  async createGroup(teamId: string, name: string, defaultLevel: AccessLevel | null): Promise<void> {
+    const body = { name, default_level: defaultLevel };
+    await this.#requester.send<unknown>("POST", teamPath(teamId, "groups"), body);
+  }
+
+  /** `PATCH /api/teams/{team_id}/groups/{group_id}` (TM-05.1, TM-05.2). */
+  async changeGroup(teamId: string, groupId: string, change: UserGroupChange): Promise<void> {
+    // JSON leaves an undefined field out, and null is the level none.
+    const body = { name: change.name, default_level: change.defaultLevel };
+    await this.#requester.send<unknown>("PATCH", teamPath(teamId, "groups", groupId), body);
+  }
+
+  /** `DELETE /api/teams/{team_id}/groups/{group_id}` (TM-05.5): its grants go with it. */
+  async deleteGroup(teamId: string, groupId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", teamPath(teamId, "groups", groupId));
+  }
+
+  /** `PUT /api/teams/{team_id}/groups/{group_id}/members/{user_id}` (TM-05.3): 422 `not_in_team`. */
+  async addGroupMember(teamId: string, groupId: string, userId: string): Promise<void> {
+    const path = teamPath(teamId, "groups", groupId, "members", userId);
+    await this.#requester.sendWithoutAnswer("PUT", path);
+  }
+
+  /** `DELETE /api/teams/{team_id}/groups/{group_id}/members/{user_id}` (TM-05.5). */
+  async removeGroupMember(teamId: string, groupId: string, userId: string): Promise<void> {
+    const path = teamPath(teamId, "groups", groupId, "members", userId);
+    await this.#requester.sendWithoutAnswer("DELETE", path);
   }
 
   /** `PATCH /api/teams/{team_id}/members/{user_id}` (TM-02.3): 409 `last_owner`. */
@@ -148,19 +215,14 @@ export class TeamsClient {
       "/api/invitations/read",
       { token },
     );
-    const { team_name: teamName, inviter_name: inviterName, role, email } = answer;
-    if (
-      typeof teamName !== "string" ||
-      typeof inviterName !== "string" ||
-      typeof email !== "string" ||
-      (role !== "member" && role !== "admin")
-    ) {
+    const { inviter_name: inviterName, email } = answer;
+    const target = invitationTargetOf(answer);
+    if (target === null || typeof inviterName !== "string" || typeof email !== "string") {
       throw this.#unexpectedAnswer();
     }
     return {
-      teamName,
+      ...target,
       inviterName,
-      role,
       email,
       canCreateAccount: answer.can_create_account === true,
     };
@@ -179,9 +241,9 @@ export class TeamsClient {
     return answer.user;
   }
 
-  /** `POST /api/invitations/accept`: the signed-in person is in the team that is answered. */
-  async acceptInvitation(token: string): Promise<Team> {
-    return this.#requester.send<Team>("POST", "/api/invitations/accept", { token });
+  /** `POST /api/invitations/accept`: the signed-in person can open what is answered. */
+  async acceptInvitation(token: string): Promise<AcceptedInvitation> {
+    return this.#requester.send<AcceptedInvitation>("POST", "/api/invitations/accept", { token });
   }
 
   /** An answer that has to be a list. */
@@ -202,7 +264,33 @@ export class TeamsClient {
   }
 }
 
+/** What the answer says the invitation is to; null when it says nothing this app knows. */
+function invitationTargetOf(answer: Record<string, unknown>): InvitationTarget | null {
+  const { kind, team_name: teamName, role, diagram_name: diagramName, level } = answer;
+  if (kind === "team" && typeof teamName === "string" && (role === "member" || role === "admin")) {
+    return { kind, teamName, role };
+  }
+  if (
+    kind === "diagram" &&
+    typeof diagramName === "string" &&
+    (level === "view" || level === "comment")
+  ) {
+    return { kind, diagramName, level };
+  }
+  return null;
+}
+
 type TeamMemberBody = { user_id: string; name: string; email: string; role: TeamRole };
+
+type UserGroupBody = {
+  id: string;
+  name: string;
+  is_everyone: boolean;
+  member_user_ids: string[];
+  default_level: AccessLevel | null;
+  /** Left out for a plain member. */
+  diagram_count?: number;
+};
 
 type PendingInvitationBody = {
   id: string;

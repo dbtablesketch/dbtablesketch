@@ -14,6 +14,7 @@
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { describeReleaseDate } from "#lib/features/settings/update-check-text.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { PendingInvitation, TeamMember, TeamRole } from "#lib/server-api/teams-client.ts";
 
   import TeamDialogs from "./team-dialogs.svelte";
@@ -23,9 +24,11 @@
     teamState: TeamSettingsState;
     /** The list of the person's teams. */
     teamListHref: string;
+    /** The page of the team's groups (TM-05.6). */
+    groupsHref: string;
   };
 
-  let { teamState, teamListHref }: Props = $props();
+  let { teamState, teamListHref, groupsHref }: Props = $props();
 
   const labels = messages.teamSettings;
   const view = $derived(teamState.view);
@@ -224,6 +227,16 @@
           </li>
         {/each}
       </ul>
+    </section>
+
+    <section class={sectionClass} aria-labelledby="groups-heading">
+      <h2 id="groups-heading" class="text-lg font-semibold tracking-tight">
+        {peopleMessages.teamGroups.heading}
+      </h2>
+      <p class="mt-1 text-sm text-muted-foreground">{peopleMessages.teamGroups.linkText}</p>
+      <div class="mt-4">
+        <Button variant="outline" href={groupsHref}>{peopleMessages.teamGroups.link}</Button>
+      </div>
     </section>
 
     {#if teamState.canManage}

@@ -1,45 +1,71 @@
 //! The statements of the invitation repository, the same on both databases. `lower` compares emails
 //! as each database's unique index on `users` does (AC-01.3).
 
+use super::grant_sql::stored_level;
 use super::read_time;
 use super::team_sql::stored_role;
 use crate::error::AppError;
-use crate::features::invitations::invitation::TeamInvitation;
+use crate::features::access::level::AccessLevel;
+use crate::features::invitations::invitation::{Invitation, InvitationTarget};
 
-/// Selects a [`TeamInvitationRow`] for each invitation to a team that fits `$condition`. One whose
-/// maker is not in the team any more has no row.
-macro_rules! select_team_invitations_sql {
+/// Selects an [`InvitationRow`] for each invitation that fits `$condition`, to a team or to a
+/// diagram.
+macro_rules! select_invitations_sql {
     ($condition:literal) => {
         concat!(
-            "SELECT invitations.id, teams.id, teams.name, invitations.email, invitations.role, \
-             invitations.expires_at, inviters.name, inviter_membership.role, inviters.suspended_at \
-             FROM invitations JOIN teams ON teams.id = invitations.team_id \
-             JOIN users AS inviters ON inviters.id = invitations.invited_by \
-             JOIN team_members AS inviter_membership \
+            "SELECT invitations.id, invitations.email, invitations.expires_at, \
+             invitations.invited_by, inviters.name AS inviter_name, \
+             inviters.suspended_at AS inviter_suspended_at, \
+             teams.id AS team_id, teams.name AS team_name, invitations.role, \
+             inviter_membership.role AS inviter_role, \
+             diagrams.id AS diagram_id, diagrams.name AS diagram_name, invitations.level \
+             FROM invitations JOIN users AS inviters ON inviters.id = invitations.invited_by \
+             LEFT JOIN teams ON teams.id = invitations.team_id \
+             LEFT JOIN team_members AS inviter_membership \
              ON inviter_membership.team_id = invitations.team_id \
-             AND inviter_membership.user_id = invitations.invited_by WHERE ",
+             AND inviter_membership.user_id = invitations.invited_by \
+             LEFT JOIN diagrams ON diagrams.id = invitations.diagram_id WHERE ",
             $condition
         )
     };
 }
 
 /// Every invitation to the team `$1`.
-pub(super) const SELECT_OF_TEAM: &str = select_team_invitations_sql!("invitations.team_id = $1");
+pub(super) const SELECT_OF_TEAM: &str = select_invitations_sql!("invitations.team_id = $1");
+
+/// Every invitation to the diagram `$1`.
+pub(super) const SELECT_OF_DIAGRAM: &str = select_invitations_sql!("invitations.diagram_id = $1");
 
 /// The invitation with the token hash `$1`.
 pub(super) const SELECT_BY_TOKEN_HASH: &str =
-    select_team_invitations_sql!("invitations.token_hash = $1");
+    select_invitations_sql!("invitations.token_hash = $1");
 
 /// Deletes the team `$1`'s earlier invitation for the email `$2`.
-pub(super) const DELETE_FOR_EMAIL: &str =
+pub(super) const DELETE_OF_TEAM_FOR_EMAIL: &str =
     "DELETE FROM invitations WHERE team_id = $1 AND lower(email) = lower($2)";
 
-pub(super) const INSERT: &str = "INSERT INTO invitations \
+/// Deletes the diagram `$1`'s earlier invitation for the email `$2`.
+pub(super) const DELETE_OF_DIAGRAM_FOR_EMAIL: &str =
+    "DELETE FROM invitations WHERE diagram_id = $1 AND lower(email) = lower($2)";
+
+/// Deletes the unused invitations to the diagram `$1` for the email of the person `$2`.
+pub(super) const DELETE_OF_DIAGRAM_FOR_PERSON: &str = "DELETE FROM invitations \
+     WHERE diagram_id = $1 AND lower(email) = (SELECT lower(email) FROM users WHERE id = $2)";
+
+pub(super) const INSERT_TO_TEAM: &str = "INSERT INTO invitations \
      (id, token_hash, email, invited_by, expires_at, team_id, role) \
+     VALUES ($1, $2, $3, $4, $5, $6, $7)";
+
+pub(super) const INSERT_TO_DIAGRAM: &str = "INSERT INTO invitations \
+     (id, token_hash, email, invited_by, expires_at, diagram_id, level) \
      VALUES ($1, $2, $3, $4, $5, $6, $7)";
 
 /// Revokes the invitation `$2` of the team `$1`.
 pub(super) const DELETE_OF_TEAM: &str = "DELETE FROM invitations WHERE team_id = $1 AND id = $2";
+
+/// Revokes the invitation `$2` of the diagram `$1`.
+pub(super) const DELETE_OF_DIAGRAM: &str =
+    "DELETE FROM invitations WHERE diagram_id = $1 AND id = $2";
 
 /// How many people have the id `$1` and the email `$2`: one or none.
 pub(super) const COUNT_PERSON_WITH_EMAIL: &str =
@@ -52,42 +78,76 @@ pub(super) const DELETE_USED: &str = "DELETE FROM invitations WHERE id = $1";
 pub(super) const INSERT_MEMBER: &str = "INSERT INTO team_members (team_id, user_id, role) \
      VALUES ($1, $2, $3) ON CONFLICT DO NOTHING";
 
-/// An invitation's id, its team's id and name, its email, role and expiry, its maker's name and role
-/// in the team, and when their account was suspended.
-pub(super) type TeamInvitationRow = (
-    String,
-    String,
-    String,
-    String,
-    String,
-    String,
-    String,
-    String,
-    Option<String>,
-);
+/// Gives the person `$2` the level `$3`, view or comment, on the diagram `$1` by a direct grant. The
+/// owner of a personal diagram gets none. A grant that is there is only raised: view is the one
+/// level below another that an invitation gives.
+pub(super) const INSERT_INVITED_GRANT: &str = "INSERT INTO diagram_user_grants \
+     (diagram_id, user_id, level) SELECT diagrams.id, $2, $3 FROM diagrams \
+     WHERE diagrams.id = $1 AND (diagrams.owner_user_id IS NULL OR diagrams.owner_user_id <> $2) \
+     ON CONFLICT (diagram_id, user_id) DO UPDATE SET level = excluded.level \
+     WHERE diagram_user_grants.level = 'view'";
 
-/// An invitation from its row.
-pub(super) fn team_invitation(row: TeamInvitationRow) -> Result<TeamInvitation, AppError> {
-    let (
-        id,
-        team_id,
-        team_name,
-        email,
-        role,
-        expires_at,
-        inviter_name,
-        inviter_role,
-        inviter_suspended_at,
-    ) = row;
-    Ok(TeamInvitation {
-        id,
-        team_id,
-        team_name,
-        email,
-        role: stored_role(&role)?,
-        expires_at: read_time(&expires_at)?,
-        inviter_name,
-        inviter_role: stored_role(&inviter_role)?,
-        is_inviter_suspended: inviter_suspended_at.is_some(),
-    })
+/// An invitation as [`select_invitations_sql`] reads it. The columns of the team are `NULL` for a
+/// diagram's and the other way round.
+#[derive(sqlx::FromRow)]
+pub(super) struct InvitationRow {
+    id: String,
+    email: String,
+    expires_at: String,
+    invited_by: String,
+    inviter_name: String,
+    inviter_suspended_at: Option<String>,
+    team_id: Option<String>,
+    team_name: Option<String>,
+    role: Option<String>,
+    inviter_role: Option<String>,
+    diagram_id: Option<String>,
+    diagram_name: Option<String>,
+    level: Option<String>,
+}
+
+impl InvitationRow {
+    /// The diagram the invitation is to and the person who made it, whose level there decides
+    /// whether it still works; `None` for a team's.
+    pub(super) fn diagram_and_inviter(&self) -> Option<(&str, &str)> {
+        let diagram_id = self.diagram_id.as_deref()?;
+        Some((diagram_id, &self.invited_by))
+    }
+
+    /// The invitation, with the level its maker has on its diagram now. `None` when it is neither to
+    /// a team nor to a diagram.
+    pub(super) fn into_invitation(
+        self,
+        inviter_level: Option<AccessLevel>,
+    ) -> Result<Option<Invitation>, AppError> {
+        let target = if let (Some(team_id), Some(team_name), Some(role)) =
+            (self.team_id, self.team_name, self.role)
+        {
+            InvitationTarget::Team {
+                team_id,
+                team_name,
+                role: stored_role(&role)?,
+                inviter_role: self.inviter_role.as_deref().map(stored_role).transpose()?,
+            }
+        } else if let (Some(diagram_id), Some(diagram_name), Some(level)) =
+            (self.diagram_id, self.diagram_name, self.level)
+        {
+            InvitationTarget::Diagram {
+                diagram_id,
+                diagram_name,
+                level: stored_level(&level)?,
+                inviter_level,
+            }
+        } else {
+            return Ok(None);
+        };
+        Ok(Some(Invitation {
+            id: self.id,
+            email: self.email,
+            expires_at: read_time(&self.expires_at)?,
+            inviter_name: self.inviter_name,
+            is_inviter_suspended: self.inviter_suspended_at.is_some(),
+            target,
+        }))
+    }
 }

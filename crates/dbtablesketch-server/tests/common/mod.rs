@@ -4,6 +4,7 @@
 
 pub mod email_server;
 pub mod fake_smtp_server;
+pub mod invitation_steps;
 mod running_server;
 pub mod sharing_server;
 pub mod team_server;
@@ -22,6 +23,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use dbtablesketch_server::assets::EmbeddedFolder;
 use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::grants::access_list::StoredAccess;
 use dbtablesketch_server::features::access::grants::repository::{GrantRepository, Grantee};
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::access::repository::AccessRepository;
@@ -45,9 +47,9 @@ use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
-use dbtablesketch_server::features::invitations::invitation::TeamInvitation;
+use dbtablesketch_server::features::invitations::invitation::Invitation;
 use dbtablesketch_server::features::invitations::repository::{
-    InvitationRepository, NewTeamInvitation,
+    AcceptedInvitation, InvitationRepository, NewInvitation,
 };
 use dbtablesketch_server::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
@@ -64,7 +66,7 @@ use dbtablesketch_server::features::snapshots::repository::{
 use dbtablesketch_server::features::snapshots::snapshot_id::SnapshotId;
 use dbtablesketch_server::features::snapshots::snapshot_limit::SnapshotLimiter;
 use dbtablesketch_server::features::teams::groups::repository::{
-    UserGroupRepository, UserGroupWithMembers,
+    ListedUserGroup, UserGroupRepository,
 };
 use dbtablesketch_server::features::teams::groups::user_group::{GroupChange, UserGroup};
 use dbtablesketch_server::features::teams::repository::{
@@ -574,6 +576,10 @@ pub struct NoGrantRepository;
 
 #[async_trait]
 impl GrantRepository for NoGrantRepository {
+    async fn read_access(&self, _diagram_id: &str) -> Result<Option<StoredAccess>, AppError> {
+        Ok(None)
+    }
+
     async fn set_grant(
         &self,
         _level_check: LevelCheck<'_>,
@@ -592,6 +598,10 @@ impl GrantRepository for NoGrantRepository {
     ) -> Result<(), AppError> {
         Err(diagram_not_found())
     }
+
+    async fn leave(&self, _user_id: &str, _diagram_id: &str) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
 }
 
 /// A user group store that keeps nothing, for the router tests over fakes: every team is missing.
@@ -599,7 +609,7 @@ pub struct NoUserGroupRepository;
 
 #[async_trait]
 impl UserGroupRepository for NoUserGroupRepository {
-    async fn list_groups(&self, _team_id: &str) -> Result<Vec<UserGroupWithMembers>, AppError> {
+    async fn list_groups(&self, _team_id: &str) -> Result<Vec<ListedUserGroup>, AppError> {
         Ok(Vec::new())
     }
 
@@ -658,20 +668,31 @@ pub struct NoInvitationRepository;
 
 #[async_trait]
 impl InvitationRepository for NoInvitationRepository {
-    async fn invite(
+    async fn invite_to_team(
         &self,
         _role_check: RoleCheck<'_>,
         _team_id: &str,
-        _new_invitation: NewTeamInvitation,
+        _role: TeamRole,
+        _new_invitation: NewInvitation,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
 
-    async fn list_invitations(&self, _team_id: &str) -> Result<Vec<TeamInvitation>, AppError> {
+    async fn invite_to_diagram(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _level: AccessLevel,
+        _new_invitation: NewInvitation,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn list_team_invitations(&self, _team_id: &str) -> Result<Vec<Invitation>, AppError> {
         Ok(Vec::new())
     }
 
-    async fn revoke(
+    async fn revoke_from_team(
         &self,
         _role_check: RoleCheck<'_>,
         _team_id: &str,
@@ -680,7 +701,16 @@ impl InvitationRepository for NoInvitationRepository {
         Err(team_not_found())
     }
 
-    async fn find_invitation(&self, _token_hash: &str) -> Result<Option<TeamInvitation>, AppError> {
+    async fn revoke_from_diagram(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _invitation_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn find_invitation(&self, _token_hash: &str) -> Result<Option<Invitation>, AppError> {
         Ok(None)
     }
 
@@ -689,7 +719,7 @@ impl InvitationRepository for NoInvitationRepository {
         _token_hash: &str,
         _user_id: &str,
         _now: OffsetDateTime,
-    ) -> Result<Team, AppError> {
+    ) -> Result<AcceptedInvitation, AppError> {
         Err(AppError::InvitationNotFound)
     }
 }

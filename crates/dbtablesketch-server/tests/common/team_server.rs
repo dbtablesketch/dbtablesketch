@@ -69,6 +69,22 @@ impl TeamServer {
         self.set_role(user_id, role).await;
     }
 
+    /// Stores a user who never signs in and has this level on the library as a guest: no role in the
+    /// team, only a grant.
+    pub async fn add_guest(&self, user_id: &str, email: &str, level: &str) {
+        self.add_person(user_id, email, "member").await;
+        self.change(
+            "DELETE FROM team_members WHERE team_id = ? AND user_id = ?",
+            &[&self.team_id, user_id],
+        )
+        .await;
+        self.change(
+            "INSERT INTO diagram_user_grants (diagram_id, user_id, level) VALUES (?, ?, ?)",
+            &[LIBRARY_ID, user_id, level],
+        )
+        .await;
+    }
+
     /// Writes the person's role in the team, whatever it was.
     pub async fn set_role(&self, user_id: &str, role: &str) {
         self.change(
@@ -209,6 +225,17 @@ impl TeamServer {
     pub async fn member_sends(&self, method: Method, path: &str, body: Option<&str>) -> Answer {
         self.server
             .send(method, path, body, Some(&self.server.member_token))
+            .await
+    }
+
+    /// The id of the group Everyone, which the team has from the start.
+    pub async fn everyone_group_id(&self) -> String {
+        self.server
+            .database
+            .text(
+                "SELECT id FROM user_groups WHERE team_id = ? AND is_everyone",
+                &[&self.team_id],
+            )
             .await
     }
 

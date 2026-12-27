@@ -8,16 +8,19 @@
   import { shareMessages } from "#lib/i18n/share-messages.ts";
 
   import type { DiagramAccess } from "./diagram-access.svelte.ts";
+  import { isManagingOver } from "./managing-over.ts";
 
   type Props = {
     access: DiagramAccess;
     isOpen: boolean;
     onClose: () => void;
+    /** The person may not manage access any more (TM-07.4). */
+    onManagingEnded: () => void;
     /** Gets the focus back. */
     opener: HTMLElement | null;
   };
 
-  let { access, isOpen, onClose, opener }: Props = $props();
+  let { access, isOpen, onClose, onManagingEnded, opener }: Props = $props();
 
   let isMaking = $state(false);
   let problem = $state<string | null>(null);
@@ -41,6 +44,9 @@
     if (error === null) {
       close();
       toast.success(shareMessages.newLinkMade);
+    } else if (isManagingOver(error)) {
+      close();
+      onManagingEnded();
     } else if (access.visibility !== "public") {
       // Made private elsewhere, so there is no link to replace any more.
       close();

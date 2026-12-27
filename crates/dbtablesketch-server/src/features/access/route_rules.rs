@@ -15,7 +15,7 @@ pub const DIAGRAM_PATH: &str = "/diagrams/{diagram_id}";
 /// the lowest level that may.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RightsRow {
-    /// A1: open the diagram, its thumbnail and versions, and star it.
+    /// A1: open the diagram, its thumbnail and versions, star it, and leave it as a guest.
     Open,
     /// A2: take part in its discussions.
     Discuss,
@@ -66,6 +66,8 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(Method::PUT, "/visibility", RightsRow::Administer),
     rule(Method::POST, "/share-link", RightsRow::Administer),
     rule(Method::PUT, "/share-image", RightsRow::Change),
+    rule(Method::GET, "/access", RightsRow::Administer),
+    rule(Method::DELETE, "/access/me", RightsRow::Open),
     rule(
         Method::PUT,
         "/access/users/{user_id}",
@@ -84,6 +86,12 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(
         Method::DELETE,
         "/access/groups/{group_id}",
+        RightsRow::Administer,
+    ),
+    rule(Method::POST, "/invitations", RightsRow::Administer),
+    rule(
+        Method::DELETE,
+        "/invitations/{invitation_id}",
         RightsRow::Administer,
     ),
 ];

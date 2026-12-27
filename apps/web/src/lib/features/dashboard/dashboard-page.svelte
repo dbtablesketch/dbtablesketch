@@ -6,7 +6,8 @@
   // first and takes the card off only once the server has deleted the diagram (DM-01.5). Its Edit
   // saves the name and description and puts the changed card in place without a reload (DM-08.1).
   // Its Make a copy makes "Copy of <name>" on the server and shows its card, or adds the diagram
-  // into another of the user's diagrams; the page stays (DM-11.4, DM-11.6). With many diagrams the
+  // into another of the user's diagrams; the page stays (DM-11.4, DM-11.6). Under Shared with me a
+  // card has Leave, which asks first too (TM-06.4). With many diagrams the
   // grid draws only the card rows in view and one more on each side (DM-01.8,
   // dashboard-grid-window.ts); the window scrolls, so the grid follows the window's scroll.
   import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
@@ -16,12 +17,14 @@
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
   import * as Tooltip from "@dbtablesketch/ui/components/ui/tooltip/index.js";
 
+  import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import DeleteDiagramDialog from "#lib/features/diagrams/delete-diagram-dialog.svelte";
   import { forgetUnchangedTemplateDiagram } from "#lib/features/diagrams/last-diagram.ts";
   import type { MakeCopyChoice } from "#lib/features/diagrams/make-copy-dialog.svelte";
   import type { SavedDiagramChoice } from "#lib/features/diagrams/saved-diagrams-dialog.svelte";
   import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { CoreSession } from "#lib/state/core-session.svelte.ts";
   import {
     isSamePlace,
@@ -29,7 +32,7 @@
     type AccountPlaceChoices,
   } from "#lib/storage/account-place.ts";
   import type { DashboardDiagram, ServerStorage } from "#lib/storage/server-storage.ts";
-  import { StorageError, storageProblemOf } from "#lib/storage/storage-adapter.ts";
+  import { StorageError } from "#lib/storage/storage-adapter.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
   import type { DashboardCopyStorage } from "./copy-dashboard-diagram.ts";
@@ -43,6 +46,7 @@
   } from "./dashboard-grid-window.ts";
   import { useDashboardState } from "./dashboard-state.svelte.ts";
   import DashboardToolbar from "./dashboard-toolbar.svelte";
+  import { describeCardProblem } from "./describe-card-problem.ts";
   import DiagramCard from "./diagram-card.svelte";
   import type { DiagramDetailsStorage } from "./edit-diagram-details.ts";
 
@@ -70,22 +74,31 @@
     null,
   );
 
+  // Leave's question loads the first time Leave is chosen, as Edit's dialog does.
+  let LeaveDiagramDialog = $state<typeof import("./leave-diagram-dialog.svelte").default | null>(
+    null,
+  );
+  let diagramToLeave = $state<DashboardDiagram | null>(null);
+
   // Make a copy's dialog and copy functions load the first time Make a copy is chosen, as Edit's do.
   let MakeCopyDialog = $state<
     typeof import("#lib/features/diagrams/make-copy-dialog.svelte").default | null
   >(null);
   let diagramToCopy = $state<DashboardDiagram | null>(null);
   let isMakeCopyOpen = $state(false);
-  // Every diagram of the place can take the copy, not only the ones the view shows.
+  // Every diagram of the place that the person may change can take the copy (TM-03.6), not only the
+  // ones the view shows.
   const copyTargets: SavedDiagramChoice[] = $derived(
-    dashboard.diagrams.map((diagram) => ({
-      id: diagram.id,
-      name: diagram.name,
-      dialect: diagram.dialect,
-      tableCount: diagram.tableCount,
-      savedAt: diagram.editedAt,
-      linkedFileName: null,
-    })),
+    dashboard.diagrams
+      .filter((diagram) => allowedActionsOf(diagram.access).change)
+      .map((diagram) => ({
+        id: diagram.id,
+        name: diagram.name,
+        dialect: diagram.dialect,
+        tableCount: diagram.tableCount,
+        savedAt: diagram.editedAt,
+        linkedFileName: null,
+      })),
   );
 
   // The virtual grid (DM-01.8). The part of the grid in view, from the grid's top, and the
@@ -283,9 +296,7 @@
     } catch (error) {
       toast.error(messages.makeCopy.notMade, {
         description:
-          error instanceof StorageError
-            ? describeStorageProblem(error.problem, true)
-            : (error as Error).message,
+          error instanceof StorageError ? describeCardProblem(error) : (error as Error).message,
       });
     }
   }
@@ -323,9 +334,24 @@
       // The state takes a card off only after the server deletes it, so the card is still there.
       diagramToDelete = null;
       toast.error(messages.dashboard.deleteFailed, {
-        description: describeStorageProblem(storageProblemOf(error), true),
+        description: describeCardProblem(error),
       });
     }
+  }
+
+  async function startLeave(diagram: DashboardDiagram) {
+    LeaveDiagramDialog ??= (await import("./leave-diagram-dialog.svelte")).default;
+    diagramToLeave = diagram;
+  }
+
+  async function leaveDiagram(diagram: DashboardDiagram) {
+    try {
+      await dashboard.leave(diagram.id);
+      toast.success(peopleMessages.leaveDiagram.left(diagram.name));
+    } catch (error) {
+      toast.error(peopleMessages.leaveDiagram.failed, { description: describeCardProblem(error) });
+    }
+    diagramToLeave = null;
   }
 
   onMount(() => {
@@ -354,6 +380,9 @@
       </Button>
     </div>
   </div>
+{:else if dashboard.diagrams.length === 0 && dashboard.place.kind === "shared"}
+  <!-- After Leave on the last one: a list read anew would show Personal (DM-06.1). -->
+  <p class="text-sm text-muted-foreground">{peopleMessages.nothingShared}</p>
 {:else if dashboard.diagrams.length === 0}
   <DashboardFirstUse {onNewDiagram} {onImport} />
 {:else}
@@ -392,6 +421,9 @@
                 onDelete={(chosen) => (diagramToDelete = chosen)}
                 onEdit={(chosen) => void startEdit(chosen)}
                 onMakeCopy={(chosen) => void startMakeCopy(chosen)}
+                onLeave={dashboard.place.kind === "shared"
+                  ? (chosen) => void startLeave(chosen)
+                  : undefined}
               />
             </li>
           {/each}
@@ -415,6 +447,14 @@
     diagram={diagramToEdit}
     onClose={() => (diagramToEdit = null)}
     onSave={saveDiagramDetails}
+  />
+{/if}
+
+{#if LeaveDiagramDialog}
+  <LeaveDiagramDialog
+    diagram={diagramToLeave}
+    onClose={() => (diagramToLeave = null)}
+    onLeave={leaveDiagram}
   />
 {/if}
 

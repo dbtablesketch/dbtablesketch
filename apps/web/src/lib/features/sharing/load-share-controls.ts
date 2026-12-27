@@ -13,6 +13,10 @@ export const loadManageAccessDialog =
     ? () => import("./manage-access-dialog.svelte")
     : undefined;
 
+/** The requests for people and groups in Manage access (TM-04), loaded with it. */
+export const loadServerPeopleAccess =
+  __APP_MODE__ === "server" ? () => import("./server-people-access.ts") : undefined;
+
 /** Share where only a snapshot link is shared (PG-07, SH-01.9): the static build and /draw. */
 export const loadSnapshotShare = async () => (await import("./snapshot-share.svelte")).default;
 

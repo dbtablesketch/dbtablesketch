@@ -47,6 +47,13 @@ type CommandOptions = {
   diagramId: string;
   /** True for a file from a newer format version, or while another tab edits the diagram. */
   isReadOnly: () => boolean;
+  /**
+   * Whether Make a copy works now, also where the diagram cannot be changed (TM-03.4). When not
+   * given, only where it can be changed.
+   */
+  isCopyAllowed?: () => boolean;
+  /** Why the person's level keeps them from saving, in words, or null when it does not. */
+  levelReason?: () => string | null;
   /** Opens the Diagram settings dialog. */
   openSettings: () => void;
   /**
@@ -173,6 +180,10 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     if (!result.ok && result.reason === "storage" && result.problem === "conflict") {
       return;
     }
+    if (!result.ok && result.reason === "storage" && controller.endedAccess !== null) {
+      // The editor's banner says it, with the ways to keep the changes (TM-03.5).
+      return;
+    }
     if (!result.ok && result.reason === "never_saved") {
       openSaveAsDialog();
       return;
@@ -191,7 +202,9 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     } else if (result.ok) {
       toast.success(isOnServer ? messages.saving.saved : messages.saving.savedInBrowser);
     } else if (result.reason === "read_only") {
-      toast.error(messages.saving.notSaved, { description: messages.saving.readOnly });
+      toast.error(messages.saving.notSaved, {
+        description: options.levelReason?.() ?? messages.saving.readOnly,
+      });
     } else if (result.downloadedAs !== undefined) {
       // Download still gave the user the file; only the browser's copy is missing.
       toast.warning(messages.saving.downloadedWithoutBrowserCopy(result.downloadedAs), {
@@ -220,11 +233,11 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
   }
 
   /**
-   * Save as a copy in the revision conflict question (SV-06.10): this tab's version becomes a new
-   * diagram with new ids, saved and opened; the diagram the other tab saved is not written. A copy
-   * that could not be saved leaves the question waiting.
+   * Save as a copy in the revision conflict question (SV-06.10), and where the person's access ended
+   * (TM-03.5): this tab's version becomes a new diagram with new ids, saved in Personal and opened;
+   * the diagram on the server is not written. A copy that could not be saved leaves all as it was.
    */
-  async function saveConflictAsCopy(): Promise<void> {
+  async function saveChangesAsCopy(): Promise<void> {
     if (!controller || !session) {
       return;
     }
@@ -407,7 +420,8 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     cancelReplace: () => controller?.cancelReplace(),
     makeCopy,
     makeCopyAs,
-    canMakeCopy: () => controller?.status === "ready" && !isReadOnly(),
+    canMakeCopy: () =>
+      controller?.status === "ready" && (options.isCopyAllowed?.() ?? !isReadOnly()),
     history,
     openSettings: () => {
       if (!controller) {
@@ -423,7 +437,7 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     tellFileChanged,
     cancelFileChanged: () => controller?.cancelFileChanged(),
     reloadStoredVersion,
-    saveConflictAsCopy,
+    saveChangesAsCopy,
     closeConflictQuestion: () => controller?.closeConflictDialog(),
     unlinkFile,
     isLinked: () => (controller?.link ?? null) !== null,

@@ -6,13 +6,16 @@ use super::user_group::{GroupChange, UserGroup};
 use crate::error::AppError;
 use crate::features::teams::role::RoleCheck;
 
-/// A user group with the ids of the people in it.
+/// A user group as the team's list has it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UserGroupWithMembers {
+pub struct ListedUserGroup {
     /// The group.
     pub group: UserGroup,
     /// Who is in it: for Everyone, every member of the team.
     pub member_user_ids: Vec<String>,
+    /// On how many diagrams the group has a grant (TM-05.6). The storage always tells it; `None`
+    /// once it was taken out for somebody who may not know it.
+    pub diagram_count: Option<i64>,
 }
 
 /// Where user groups are stored. Every write is refused as [`RoleCheck::judge`] does and holds the
@@ -20,7 +23,7 @@ pub struct UserGroupWithMembers {
 #[async_trait]
 pub trait UserGroupRepository: Send + Sync {
     /// The team's groups, in no order. Whoever asks was checked before.
-    async fn list_groups(&self, team_id: &str) -> Result<Vec<UserGroupWithMembers>, AppError>;
+    async fn list_groups(&self, team_id: &str) -> Result<Vec<ListedUserGroup>, AppError>;
 
     /// Stores a new group without members, refused when its name is taken.
     async fn create_group(

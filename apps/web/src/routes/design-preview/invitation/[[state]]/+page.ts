@@ -13,6 +13,8 @@ const viewNames = [
   "other-account",
   "not-found",
   "sign-up-closed",
+  "diagram-signed-out",
+  "diagram-signed-in",
 ] as const;
 
 export const load: PageLoad = ({ params }) => {

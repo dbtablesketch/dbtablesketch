@@ -196,7 +196,8 @@ test("DM-06.1 Shared with me is a place once somebody shared a diagram", async (
   await switcher(page).click();
   await expect(placeChoices(page)).toHaveText(["Personal"]);
 
-  // No screen or route shares a diagram with one person yet, so the grant is written as it will be.
+  // Only the place is tested here, so the grant is written straight into the database; guests.spec.ts
+  // goes the whole way through an invitation.
   const database = new DatabaseSync(join(server.dataFolder, "dbtablesketch.sqlite3"));
   database.exec("PRAGMA busy_timeout = 5000");
   database
