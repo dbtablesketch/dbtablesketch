@@ -1,0 +1,99 @@
+//! The links to set a new password in SQLite.
+
+use async_trait::async_trait;
+use time::OffsetDateTime;
+
+use super::SqliteDatabase;
+use crate::error::AppError;
+use crate::features::password_reset::repository::{
+    NewPasswordReset, PasswordResetRepository, ResettableAccount,
+};
+use crate::infrastructure::db::password_reset_sql::{self, ResetRow};
+use crate::infrastructure::db::{read_time, stored_time};
+
+#[async_trait]
+impl PasswordResetRepository for SqliteDatabase {
+    async fn find_resettable_account(
+        &self,
+        email: &str,
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        let row =
+            sqlx::query_as::<_, (String, String)>(password_reset_sql::SELECT_RESETTABLE_ACCOUNT)
+                .bind(email.trim())
+                .fetch_optional(&self.readers)
+                .await
+                .map_err(AppError::internal)?;
+        Ok(row.map(|(user_id, email)| ResettableAccount { user_id, email }))
+    }
+
+    async fn store_reset(&self, new_reset: NewPasswordReset) -> Result<(), AppError> {
+        sqlx::query(password_reset_sql::STORE_RESET)
+            .bind(&new_reset.user_id)
+            .bind(&new_reset.token_hash)
+            .bind(&new_reset.email)
+            .bind(stored_time(new_reset.expires_at)?)
+            .execute(&self.writer)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(())
+    }
+
+    async fn is_reset_working(
+        &self,
+        token_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        let row = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET)
+            .bind(token_hash)
+            .fetch_optional(&self.readers)
+            .await
+            .map_err(AppError::internal)?;
+        match row {
+            Some((_, expires_at)) => Ok(now < read_time(&expires_at)?),
+            None => Ok(false),
+        }
+    }
+
+    async fn use_reset(
+        &self,
+        token_hash: &str,
+        password_hash: &str,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        // The one writer connection belongs to this transaction until it ends.
+        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        let row = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET)
+            .bind(token_hash)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let Some((user_id, expires_at)) = row else {
+            return Ok(false);
+        };
+        if now >= read_time(&expires_at)? {
+            return Ok(false);
+        }
+        let deleted = sqlx::query(password_reset_sql::DELETE_USED_RESET)
+            .bind(token_hash)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if deleted.rows_affected() == 0 {
+            return Ok(false);
+        }
+        sqlx::query(password_reset_sql::SET_PASSWORD_AND_CONFIRM_EMAIL)
+            .bind(password_hash)
+            .bind(stored_time(now)?)
+            .bind(&user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        sqlx::query(password_reset_sql::DELETE_SESSIONS)
+            .bind(&user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(true)
+    }
+}

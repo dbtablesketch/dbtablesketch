@@ -82,6 +82,12 @@
 //! - `insecure_sign_in` (422): the email settings have a username and no security; the answer adds
 //!   `fields` with `security` under the same code (SV-11.5).
 //! - `public_url_required` (422): email is turned on without `DBTABLESKETCH_PUBLIC_URL` (SV-11.1).
+//! - `email_not_configured` (409): a request for a password reset link while the server sends no email
+//!   (AC-05.1).
+//! - `too_many_password_resets` (429): too many of these requests from this client address; the answer
+//!   has `Retry-After` in seconds (AC-05.6).
+//! - `reset_link_not_found` (404): no reset link that works has this token, whether it was used or
+//!   replaced, has expired or never was (AC-05.4).
 //! - `email_off` (409): a test mail while email is turned off (SV-11.4).
 //! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
 //!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
@@ -332,6 +338,21 @@ pub enum AppError {
     /// Email is turned on without a public URL: 422, code `public_url_required` (SV-11.1).
     #[error("public URL required")]
     PublicUrlRequired,
+    /// A request for a reset link while the server sends no email: 409, code `email_not_configured`
+    /// (AC-05.1).
+    #[error("email not configured")]
+    EmailNotConfigured,
+    /// Too many requests for a reset link from one client address: 429, code
+    /// `too_many_password_resets`, with `Retry-After` (AC-05.6).
+    #[error("too many password resets")]
+    TooManyPasswordResets {
+        /// Whole seconds until this address may ask again, at least 1.
+        retry_after_seconds: u64,
+    },
+    /// No reset link that works has this token: 404, code `reset_link_not_found`, the same whatever
+    /// became of it (AC-05.4).
+    #[error("reset link not found")]
+    ResetLinkNotFound,
     /// A test mail while email is turned off: 409, code `email_off` (SV-11.4).
     #[error("email off")]
     EmailOff,
@@ -404,6 +425,9 @@ impl AppError {
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
             Self::PublicUrlRequired => "public_url_required",
+            Self::EmailNotConfigured => "email_not_configured",
+            Self::TooManyPasswordResets { .. } => "too_many_password_resets",
+            Self::ResetLinkNotFound => "reset_link_not_found",
             Self::EmailOff => "email_off",
             Self::EmailFailed { .. } => "email_failed",
             Self::Internal(_) => "internal",
@@ -413,7 +437,9 @@ impl AppError {
     /// The HTTP status the API answers with.
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::NotFound { .. } | Self::InvitationNotFound => StatusCode::NOT_FOUND,
+            Self::NotFound { .. } | Self::InvitationNotFound | Self::ResetLinkNotFound => {
+                StatusCode::NOT_FOUND
+            }
             Self::InvalidJson => StatusCode::BAD_REQUEST,
             Self::InvalidFields(_)
             | Self::WrongPassword
@@ -448,14 +474,15 @@ impl AppError {
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
+            | Self::EmailNotConfigured
             | Self::EmailOff
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
             Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
-            Self::TooManySignIns { .. } | Self::TooManySnapshots { .. } => {
-                StatusCode::TOO_MANY_REQUESTS
-            }
+            Self::TooManySignIns { .. }
+            | Self::TooManySnapshots { .. }
+            | Self::TooManyPasswordResets { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::SnapshotExpired => StatusCode::GONE,
             Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -556,6 +583,11 @@ impl AppError {
             Self::PublicUrlRequired => {
                 "Set DBTABLESKETCH_PUBLIC_URL first: the links in mails start with it."
             }
+            Self::EmailNotConfigured => {
+                "This instance does not send email. Ask its admin to reset your password."
+            }
+            Self::TooManyPasswordResets { .. } => "Too many password resets. Try again later.",
+            Self::ResetLinkNotFound => "This link does not work any more. Ask for a new one.",
             Self::EmailOff => "Turn email on first.",
             Self::EmailFailed { message, .. } => message,
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
@@ -602,6 +634,9 @@ impl IntoResponse for AppError {
             retry_after_seconds,
         }
         | Self::TooManySnapshots {
+            retry_after_seconds,
+        }
+        | Self::TooManyPasswordResets {
             retry_after_seconds,
         } = self
         {

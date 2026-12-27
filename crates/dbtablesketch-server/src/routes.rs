@@ -26,6 +26,7 @@ use crate::features::health::health_routes;
 use crate::features::instance::routes::instance_routes;
 use crate::features::instance::service::InstanceSettingsService;
 use crate::features::invitations::routes::invitation_routes;
+use crate::features::password_reset::routes::password_reset_routes;
 use crate::features::playground::routes::playground_routes;
 use crate::features::sharing::routes::{
     EMBED_PATH_PREFIX, SHARE_ID_PATH_PREFIXES, SHARED_VIEW_PATH_PREFIX, sharing_routes,
@@ -125,6 +126,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(health_routes())
         .merge(auth_routes())
         .merge(account_routes())
+        .merge(password_reset_routes())
         .merge(diagram_routes(state.max_diagram_bytes))
         .merge(version_routes())
         .merge(sharing_routes())

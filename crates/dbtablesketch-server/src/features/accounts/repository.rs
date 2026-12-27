@@ -82,7 +82,7 @@ pub trait UserRepository: Send + Sync {
 
     /// Stores the user's name and email and moves its `updated_at` on, in one statement, so
     /// another user's email, compared without case, is refused by the unique index even when two
-    /// changes run at the same time (AC-01.5).
+    /// changes run at the same time (AC-01.5). Another address than before is not confirmed.
     async fn update_profile(
         &self,
         user_id: &str,

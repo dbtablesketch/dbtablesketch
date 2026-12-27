@@ -52,6 +52,7 @@ export const databaseTestFiles = [
   "instance_settings",
   "invitations",
   "migrations",
+  "password_reset",
   "playground",
   "reset_password",
   "secrets",

@@ -9,6 +9,7 @@ use dbtablesketch_server::features::email::mail_queue::{MailQueue, MailQueueServ
 use dbtablesketch_server::features::email::mail_sender::{Mail, MailSender};
 use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::email::settings::{EmailSettings, GivenEmailSettings};
+use dbtablesketch_server::features::password_reset::requests::PasswordResetRequests;
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
@@ -50,6 +51,7 @@ pub struct EmailServer {
     pub public_url: Option<String>,
     pub mail_sender: Arc<dyn MailSender>,
     pub mail_queue: Arc<MailQueue>,
+    pub password_reset_requests: Arc<PasswordResetRequests>,
     /// Every answer's body, for the tests that look for a secret in them.
     pub bodies: Mutex<Vec<String>>,
 }
@@ -63,6 +65,7 @@ impl EmailServer {
             public_url: Some("https://diagrams.example.com".to_owned()),
             mail_sender: Arc::new(SmtpSender::default()),
             mail_queue: Arc::new(MailQueue::default()),
+            password_reset_requests: Arc::new(PasswordResetRequests::default()),
             bodies: Mutex::new(Vec::new()),
         }
     }
@@ -75,6 +78,7 @@ impl EmailServer {
             password_hasher: self.people.password_hasher.clone(),
             mail_sender: Arc::clone(&self.mail_sender),
             mail_queue: Arc::clone(&self.mail_queue),
+            password_reset_requests: Arc::clone(&self.password_reset_requests),
             sign_in_limiter: Arc::clone(&self.people.sign_in_limiter),
             ..self.people.database.state()
         };

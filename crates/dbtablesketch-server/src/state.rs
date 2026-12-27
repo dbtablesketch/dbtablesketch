@@ -20,6 +20,8 @@ use crate::features::email::settings::GivenEmailSettings;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
+use crate::features::password_reset::repository::PasswordResetRepository;
+use crate::features::password_reset::requests::PasswordResetRequests;
 use crate::features::sharing::repository::SharingRepository;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::snapshots::snapshot_limit::SnapshotLimiter;
@@ -64,6 +66,10 @@ pub struct AppState {
     pub user_groups: Arc<dyn UserGroupRepository>,
     /// Where invitations are stored (TM-01.2).
     pub invitations: Arc<dyn InvitationRepository>,
+    /// Where the links to set a new password are stored (AC-05).
+    pub password_resets: Arc<dyn PasswordResetRepository>,
+    /// The requests for such a link that count or wait, shared by every request (AC-05.6).
+    pub password_reset_requests: Arc<PasswordResetRequests>,
     /// Where diagrams are stored (SV-06).
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where tagged versions of the diagrams are stored (VH-01).
@@ -138,6 +144,8 @@ impl AppState {
             teams: database.teams,
             user_groups: database.user_groups,
             invitations: database.invitations,
+            password_resets: database.password_resets,
+            password_reset_requests: Arc::new(PasswordResetRequests::default()),
             diagrams: database.diagrams,
             versions: database.versions,
             sharing: database.sharing,
