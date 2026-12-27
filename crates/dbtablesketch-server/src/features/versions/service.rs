@@ -35,8 +35,8 @@ pub struct VersionInput {
     pub name: String,
     /// The note, kept as written; empty for none.
     pub note: String,
-    /// The revision to copy, the one just saved.
-    pub revision: i64,
+    /// The revision to copy, the one just saved; `None` for the newest.
+    pub revision: Option<i64>,
 }
 
 /// Tags, lists, reads and deletes versions of diagrams for the signed-in user, with the ports it
@@ -61,7 +61,8 @@ impl FromRef<AppState> for VersionService {
 impl VersionService {
     /// Tags the stored document as a version by the user (VH-01.3), which needs edit. The name and
     /// note are checked before the storage is asked (`invalid_version`); a revision other than the
-    /// stored one answers `revision_conflict`. Nothing is stored on either.
+    /// stored one answers `revision_conflict`. Nothing is stored on either. Without a revision the
+    /// newest one is tagged, with everything confirmed before (RT-07.5).
     pub async fn tag(
         &self,
         user: &User,
@@ -78,30 +79,30 @@ impl VersionService {
         }
 
         let created_at = self.clock.now();
-        let tagged = VersionListEntry {
+        let new_version = NewVersion {
             id: uuid_v7_at(created_at),
+            diagram_id: diagram_id.to_owned(),
+            revision: input.revision,
             name: name.to_owned(),
             note: input.note,
-            revision: input.revision,
             created_at,
-            author_name: Some(user.name.clone()),
         };
         let outcome = self
             .versions
             .tag(
                 LevelCheck::new(&user.id, AccessLevel::Edit),
-                NewVersion {
-                    id: tagged.id.clone(),
-                    diagram_id: diagram_id.to_owned(),
-                    revision: tagged.revision,
-                    name: tagged.name.clone(),
-                    note: tagged.note.clone(),
-                    created_at,
-                },
+                new_version.clone(),
             )
             .await?;
         match outcome {
-            TagOutcome::Tagged => Ok(tagged),
+            TagOutcome::Tagged { revision } => Ok(VersionListEntry {
+                id: new_version.id,
+                name: new_version.name,
+                note: new_version.note,
+                revision,
+                created_at,
+                author_name: Some(user.name.clone()),
+            }),
             TagOutcome::RevisionConflict { stored_revision } => {
                 Err(AppError::RevisionConflict { stored_revision })
             }

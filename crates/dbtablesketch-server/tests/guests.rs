@@ -20,7 +20,7 @@ use common::invitation_steps::{
 };
 use common::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, MEMBER_EMAIL, OWNER_EMAIL, OWNER_NAME, diagram_path,
-    fake_png,
+    fake_png, own_page_request,
 };
 use common::team_server::{MEMBER_USER_ID, MISSING_TEAM_ID, TeamServer, grant_path};
 
@@ -166,6 +166,16 @@ impl SecretiveTeam {
     }
 
     /// A path of a route table with its ids filled in.
+    /// The guest's request without a body, from a page of this server.
+    async fn guest_sends(&self, method: Method, path: &str) -> Answer {
+        let server = &self.team_server.server;
+        let request = own_page_request(path, &server.member_token)
+            .method(method)
+            .body(Body::empty())
+            .expect("the request is valid");
+        server.send_request(request).await
+    }
+
     fn filled_path(&self, base_path: &str, path: &str, diagram_id: &str, team_id: &str) -> String {
         let filled_path = format!("/api{base_path}{path}")
             .replace("{diagram_id}", diagram_id)
@@ -225,11 +235,11 @@ async fn tm_06_3_no_answer_below_the_diagram_tells_a_guest_whose_it_is() {
     for rule in reading_rules.into_iter().chain(other_rules) {
         let case = format!("{} {DIAGRAM_PATH}{}", rule.method, rule.path);
         let path = team.filled_path(DIAGRAM_PATH, rule.path, LIBRARY_ID, "");
-        let answer = team
-            .team_server
-            .member_sends(rule.method.clone(), &path, None)
-            .await;
-        if rule.row.needed_level() <= AccessLevel::Comment {
+        let answer = team.guest_sends(rule.method.clone(), &path).await;
+        if rule.path == "/live" {
+            // No WebSocket, which is asked after the level.
+            assert_eq!(answer.status, StatusCode::UPGRADE_REQUIRED, "{case}");
+        } else if rule.row.needed_level() <= AccessLevel::Comment {
             assert!(answer.status.is_success(), "{case}: {}", answer.status);
         } else {
             // Some requests are refused for the body they lack before the level is asked.
@@ -270,15 +280,9 @@ async fn tm_06_3_the_team_and_every_other_diagram_are_missing_to_a_guest() {
             .map(|team_id| format!("/api/diagrams?team_id={team_id}")),
     );
     for [path, missing_path] in path_pairs {
-        let answer = team
-            .team_server
-            .member_sends(Method::GET, &path, None)
-            .await;
+        let answer = team.guest_sends(Method::GET, &path).await;
         assert_error(&answer, StatusCode::NOT_FOUND, "not_found", &path);
-        let missing_answer = team
-            .team_server
-            .member_sends(Method::GET, &missing_path, None)
-            .await;
+        let missing_answer = team.guest_sends(Method::GET, &missing_path).await;
         // Status, headers and every byte of the body.
         assert!(
             answer == missing_answer,

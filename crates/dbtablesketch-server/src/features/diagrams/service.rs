@@ -9,7 +9,7 @@ use std::sync::Arc;
 use axum::body::Bytes;
 use axum::extract::FromRef;
 use dbtablesketch_core::file_format::read_document;
-use dbtablesketch_core::model::Dialect;
+use dbtablesketch_core::model::{Diagram, Dialect};
 use time::OffsetDateTime;
 
 use super::repository::{
@@ -22,6 +22,7 @@ use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
+use crate::features::live::service::LiveService;
 use crate::features::sharing::repository::DiagramAccess;
 use crate::features::teams::service::TeamService;
 use crate::state::AppState;
@@ -91,6 +92,7 @@ pub struct DiagramService {
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
     teams: TeamService,
+    live: LiveService,
     clock: Arc<dyn Clock>,
 }
 
@@ -100,6 +102,7 @@ impl FromRef<AppState> for DiagramService {
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
             teams: TeamService::from_ref(state),
+            live: LiveService::from_ref(state),
             clock: state.clock.clone(),
         }
     }
@@ -161,7 +164,8 @@ impl DiagramService {
 
     /// Saves a new version from `base_revision` (SV-06.3), which needs edit; an older base revision
     /// answers `revision_conflict` with the stored one and changes nothing (SV-06.4, decision D5).
-    /// A document whose `id` is not `diagram_id` is not this diagram's document (decision D7).
+    /// A document whose `id` is not `diagram_id` is not this diagram's document (decision D7). While
+    /// people edit the diagram live it reaches them as one change (RT-07.4).
     pub async fn save(
         &self,
         user: &User,
@@ -172,6 +176,12 @@ impl DiagramService {
         let checked_document = read_diagram_document(&document)?;
         if checked_document.id != diagram_id {
             return Err(AppError::InvalidDocument);
+        }
+        if self.live.has_receivers(diagram_id).await {
+            return self
+                .live
+                .save_document(&user.id, diagram_id, base_revision, checked_document.text)
+                .await;
         }
         let outcome = self
             .diagrams
@@ -191,11 +201,14 @@ impl DiagramService {
                 revision,
                 updated_at,
                 access,
-            } => Ok(SavedDiagram {
-                revision,
-                updated_at,
-                access,
-            }),
+            } => {
+                self.live.take_in_saved(diagram_id, revision).await;
+                Ok(SavedDiagram {
+                    revision,
+                    updated_at,
+                    access,
+                })
+            }
             SaveOutcome::RevisionConflict { stored_revision } => {
                 Err(AppError::RevisionConflict { stored_revision })
             }
@@ -330,17 +343,22 @@ pub(crate) fn read_diagram_document(document: &[u8]) -> Result<CheckedDocument, 
     let text = std::str::from_utf8(document).map_err(|_| AppError::InvalidDocument)?;
     let diagram = read.diagram;
     Ok(CheckedDocument {
-        id: diagram.id,
         text: text
             .strip_prefix(BYTE_ORDER_MARK)
             .unwrap_or(text)
             .to_owned(),
-        list_fields: DiagramListFields {
-            name: diagram.name,
-            description: diagram.description,
-            dialect: dialect_wire_name(diagram.dialect)?,
-            table_count: i64::try_from(diagram.schema.tables.len()).map_err(AppError::internal)?,
-        },
+        list_fields: list_fields_of(&diagram)?,
+        id: diagram.id,
+    })
+}
+
+/// The fields the list shows, read from the diagram.
+pub fn list_fields_of(diagram: &Diagram) -> Result<DiagramListFields, AppError> {
+    Ok(DiagramListFields {
+        name: diagram.name.clone(),
+        description: diagram.description.clone(),
+        dialect: dialect_wire_name(diagram.dialect)?,
+        table_count: i64::try_from(diagram.schema.tables.len()).map_err(AppError::internal)?,
     })
 }
 

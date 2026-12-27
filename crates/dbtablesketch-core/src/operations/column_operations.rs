@@ -18,12 +18,14 @@ use crate::identity_columns::{settle_new_identity, settle_updated_identity};
 use crate::protocol::{CoreFailure, ErrorCode};
 
 /// A position in a list from an operation's `index`: a whole number up to `largest`.
-pub fn require_list_position(
+fn require_list_position(
+    context: &OperationContext<'_>,
     value: Option<&Value>,
     largest: usize,
     place: &str,
 ) -> Result<usize, CoreFailure> {
-    match value.and_then(Value::as_f64) {
+    let position = value.and_then(Value::as_f64);
+    match position.map(|position| context.settled_position(position, largest)) {
         Some(position) if value.is_some_and(is_whole_number) && position <= largest as f64 => {
             Ok(position as usize)
         }
@@ -72,7 +74,7 @@ impl Operation for ColumnAdd {
         let column_count = table.columns.len();
         let position = match operation.get("index") {
             None => column_count,
-            Some(index) => require_list_position(Some(index), column_count, "column.add")?,
+            Some(index) => require_list_position(context, Some(index), column_count, "column.add")?,
         };
         let touched = [column.id.clone(), table.id.clone()];
         context.recorder.insert_at(
@@ -175,7 +177,8 @@ impl Operation for ColumnMove {
         let place = require_column(document, operation.get("id"))?;
         let table = place.table(document);
         let largest = table.columns.len() - 1;
-        let target = require_list_position(operation.get("index"), largest, "column.move")?;
+        let target =
+            require_list_position(context, operation.get("index"), largest, "column.move")?;
         let touched = [place.column(document).id.clone(), table.id.clone()];
         context.recorder.move_to(
             context.document,

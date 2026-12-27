@@ -80,6 +80,7 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         RightsRow::Change,
         WRITES_NO_EVENT,
     ),
+    rule(Method::GET, "/live", RightsRow::Open, WRITES_NO_EVENT),
     rule(Method::GET, "/versions", RightsRow::Open, WRITES_NO_EVENT),
     rule(
         Method::POST,

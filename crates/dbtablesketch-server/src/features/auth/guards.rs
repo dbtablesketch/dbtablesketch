@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use async_trait::async_trait;
 use axum::extract::{OriginalUri, Request, State};
 use axum::http::header::{HOST, ORIGIN};
-use axum::http::{HeaderMap, Method};
+use axum::http::{HeaderMap, HeaderValue, Method, Uri};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -112,25 +112,39 @@ pub async fn refuse_cross_origin_requests(
 
 fn is_cross_origin(request: &Request, public_url: Option<&str>) -> bool {
     let headers = request.headers();
-    let Some(origin) = headers.get(ORIGIN) else {
-        return header_text(headers, SEC_FETCH_SITE) == Some("cross-site");
-    };
+    match headers.get(ORIGIN) {
+        Some(origin) => !is_own_origin(origin, headers, request.uri(), public_url),
+        None => header_text(headers, SEC_FETCH_SITE) == Some("cross-site"),
+    }
+}
+
+/// Whether a request names the instance itself as its `Origin`. A WebSocket's handshake is a `GET`
+/// that no layer checks and every browser sends its origin with, so one without is refused too
+/// (RT-04.1).
+pub fn comes_from_own_page(headers: &HeaderMap, uri: &Uri, public_url: Option<&str>) -> bool {
+    headers
+        .get(ORIGIN)
+        .is_some_and(|origin| is_own_origin(origin, headers, uri, public_url))
+}
+
+fn is_own_origin(
+    origin: &HeaderValue,
+    headers: &HeaderMap,
+    uri: &Uri,
+    public_url: Option<&str>,
+) -> bool {
     let Some(origin) = origin.to_str().ok().and_then(WebOrigin::parse) else {
         // `null` (a sandboxed page or a file) and anything unreadable are another site.
-        return true;
+        return false;
     };
     match public_url {
         // The public URL names the instance: scheme, host and port must all match.
-        Some(public_url) => WebOrigin::parse(public_url).as_ref() != Some(&origin),
+        Some(public_url) => WebOrigin::parse(public_url).as_ref() == Some(&origin),
         // Without it, the request's own host stands in; the scheme is unknown behind a proxy.
         None => {
-            let host = header_text(headers, HOST.as_str()).or_else(|| {
-                request
-                    .uri()
-                    .authority()
-                    .map(|authority| authority.as_str())
-            });
-            host.map(|host| origin.host_without_default_port(host)) != Some(origin.host)
+            let host = header_text(headers, HOST.as_str())
+                .or_else(|| uri.authority().map(|authority| authority.as_str()));
+            host.map(|host| origin.host_without_default_port(host)) == Some(origin.host)
         }
     }
 }

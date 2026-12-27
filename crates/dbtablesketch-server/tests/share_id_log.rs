@@ -114,10 +114,17 @@ async fn no_log_line_holds_a_share_id_or_a_snapshot_id() {
         .await;
     database
         .execute(
-            "INSERT INTO diagrams (id, owner_user_id, revision, document, name, description, \
+            "INSERT INTO diagrams (id, owner_user_id, revision, name, description, \
              dialect, table_count, created_at, updated_at) \
-             VALUES ('diagram', 'fixture-user', 1, '{}', 'Shop', '', 'postgresql', 0, \
+             VALUES ('diagram', 'fixture-user', 1, 'Shop', '', 'postgresql', 0, \
              '2026-12-13T09:30:00Z', '2026-12-13T09:30:00Z')",
+            &[],
+        )
+        .await;
+    database
+        .execute(
+            "INSERT INTO diagram_documents (diagram_id, revision, document) \
+             VALUES ('diagram', 1, '{}')",
             &[],
         )
         .await;

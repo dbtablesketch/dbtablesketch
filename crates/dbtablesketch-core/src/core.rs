@@ -137,7 +137,13 @@ impl Core {
             outgoing = self.stop_waiting_for_code(environment);
         }
         self.state.follow_with_written_text();
-        self.state.announce_due_issues();
+        #[cfg(feature = "live")]
+        let needs_issues = message["type"] != crate::live::RECEIVE_REQUEST;
+        #[cfg(not(feature = "live"))]
+        let needs_issues = true;
+        if needs_issues {
+            self.state.announce_due_issues();
+        }
         let result = self.dispatch(message, environment);
         let started_job = self.state.take_started_job();
         outgoing.extend(self.state.take_events());
@@ -456,6 +462,12 @@ impl Core {
                     javascript_text(version)
                 ),
             ));
+        }
+        #[cfg(feature = "live")]
+        if let Some(answer) =
+            crate::live::answer_live_request(message, &mut self.state, environment)
+        {
+            return answer;
         }
         let request_type = message.get("type");
         let Some(request_type_name) = request_type

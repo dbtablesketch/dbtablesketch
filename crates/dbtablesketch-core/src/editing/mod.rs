@@ -7,6 +7,8 @@ mod change_checks;
 mod change_json;
 mod change_recorder;
 mod changes;
+#[cfg(feature = "live")]
+mod growth;
 mod history;
 mod link_ids;
 mod link_layout;
@@ -16,6 +18,8 @@ mod other_batch;
 mod revert;
 mod revert_fit;
 
+#[cfg(feature = "live")]
+pub(crate) use apply::{AfterOperation, pass_over, require_operations, run_live_operations};
 pub use apply::{
     AppliedStep, BatchResult, EDITING_REQUESTS, apply_as_one_step, apply_import_as_one_step,
     run_operations, run_operations_with_paste,
@@ -29,7 +33,11 @@ pub use changes::{
     ObjectChange, ObjectPlace, OwnerPlace, Place, PlaceChange, RecordsChange, position_of,
     undo_all,
 };
+#[cfg(feature = "live")]
+pub(crate) use growth::{growth_of, json_bytes};
 pub use history::{History, HistoryEntry};
+#[cfg(feature = "live")]
+pub(crate) use history::{OwnPart, OwnTurn};
 pub use list_change::ListChange;
 pub(crate) use other_batch::apply_other_batch;
 pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn_back};
@@ -37,11 +45,11 @@ pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn
 #[cfg(test)]
 mod came_and_went_tests;
 #[cfg(test)]
-mod changes_tests;
+pub(crate) mod changes_tests;
 #[cfg(test)]
 mod link_patch_tests;
 #[cfg(test)]
-mod own_undo_tests;
+pub(crate) mod own_undo_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod random_steps_tests;
 #[cfg(test)]

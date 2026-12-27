@@ -340,7 +340,12 @@ impl Revert {
                 self.refusals.let_stay(kind, id);
             }
             objects.put_back(position, current);
-            return is_same.then_some(change);
+            // From where it is now: taken back itself, this puts the object there again.
+            return is_same.then_some(ObjectChange {
+                position_before: position,
+                position_after: position,
+                ..change
+            });
         };
         let current = objects.own_fields_at(position);
         let mut target = position;
