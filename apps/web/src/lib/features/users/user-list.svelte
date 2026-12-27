@@ -16,9 +16,10 @@
     usersState: UsersState;
     users: ListedUser[];
     hasMore: boolean;
+    onDelete: (user: ListedUser) => void;
   };
 
-  let { usersState, users, hasMore }: Props = $props();
+  let { usersState, users, hasMore, onDelete }: Props = $props();
 
   /** The height of an account with one line each for the name and the email, until one is measured. */
   const estimatedRowHeight = 61;
@@ -146,7 +147,7 @@
       aria-setsize={hasMore ? -1 : users.length}
       {@attach observed}
     >
-      <UserRow {usersState} {user} />
+      <UserRow {usersState} {user} onDelete={() => onDelete(user)} />
     </li>
   {/each}
 </ul>

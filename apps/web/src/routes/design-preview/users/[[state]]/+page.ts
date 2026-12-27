@@ -19,6 +19,12 @@ const viewNames = [
   "suspend-self",
   "remove-self",
   "refused",
+  "invite",
+  "invitation-link",
+  "delete",
+  "delete-owners",
+  "delete-refused",
+  "delete-gone",
 ] as const;
 
 export const load: PageLoad = ({ params }) => {

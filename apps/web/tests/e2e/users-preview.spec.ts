@@ -21,7 +21,7 @@ const previewAddress = `${basePath}/design-preview/users`;
 const states = [
   { state: "few", text: "4 accounts, no more." },
   { state: "many", text: "50 accounts loaded, more follow." },
-  { state: "failed", text: "Something went wrong on the server." },
+  { state: "failed", text: "Could not load the accounts." },
   { state: "suspend", text: "Suspend Bea Member?" },
   { state: "unsuspend", text: "Unsuspend Gustav Guest?" },
   { state: "make-admin", text: "Make Bea Member an admin?" },
@@ -29,6 +29,12 @@ const states = [
   { state: "suspend-self", text: "Suspend your own account?" },
   { state: "remove-self", text: "Remove yourself as admin?" },
   { state: "refused", text: "There is no such account." },
+  { state: "invite", text: "You get a link to give to them." },
+  { state: "invitation-link", text: "Give this link to fred@example.com." },
+  { state: "delete", text: "It has no personal diagrams." },
+  { state: "delete-owners", text: "2 teams with their diagrams go too" },
+  { state: "delete-refused", text: "A team with other members would have no owner." },
+  { state: "delete-gone", text: "There is no such account." },
 ];
 
 for (const { state, text } of states) {

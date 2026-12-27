@@ -5,7 +5,8 @@
 
 <script lang="ts">
   // One account of /settings/users (SV-10.1) with the menu of what an admin can do to it (SV-10.3,
-  // SV-10.4). What the last admin may not do to themself stays in the menu and says why.
+  // SV-10.4, SV-10.5). What the last admin may not do to themself stays in the menu and says why. One's
+  // own account is deleted on /settings/account, with the password.
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
@@ -17,7 +18,9 @@
 
   import { changesOf, nameOf, type UsersState } from "./users-state.svelte.ts";
 
-  let { usersState, user }: { usersState: UsersState; user: ListedUser } = $props();
+  type Props = { usersState: UsersState; user: ListedUser; onDelete: () => void };
+
+  let { usersState, user, onDelete }: Props = $props();
 
   const badgeClass = "rounded-full border px-2 py-0.5 text-xs leading-4 font-medium";
 </script>
@@ -91,6 +94,11 @@
           </DropdownMenu.Item>
         {/if}
       {/each}
+      {#if user.id !== usersState.ownUserId}
+        <DropdownMenu.Item variant="destructive" onSelect={onDelete}>
+          {labels.deleteAccount}
+        </DropdownMenu.Item>
+      {/if}
     </DropdownMenu.Content>
   </DropdownMenu.Root>
 </div>

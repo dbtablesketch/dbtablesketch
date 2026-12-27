@@ -40,6 +40,7 @@ function stateWith(changes: Partial<InvitationPorts> = {}) {
     signOut: vi.fn(async () => {}),
     forgetToken: vi.fn(),
     onAccepted: vi.fn(),
+    onAccountCreated: vi.fn(),
     onDeclined: vi.fn(),
     ...changes,
   };
@@ -63,6 +64,22 @@ test("TM-01.3 signed out, making an account leads to Join, which adds the person
   expect(ports.accept).toHaveBeenCalledWith("token");
   expect(ports.forgetToken).toHaveBeenCalledOnce();
   expect(ports.onAccepted).toHaveBeenCalledWith(team);
+});
+
+test("SV-10.2 an account made with an invitation to the instance uses it up", async () => {
+  const toInstance: OpenedInvitation = {
+    kind: "instance",
+    inviterName: "Ada Admin",
+    email: "bea@example.com",
+    canCreateAccount: true,
+  };
+  const { state, ports } = stateWith({ readInvitation: async () => toInstance });
+  await state.open("token");
+  await state.createAccount(details);
+  expect(ports.signUp).toHaveBeenCalledWith({ token: "token", ...details });
+  expect(ports.forgetToken).toHaveBeenCalledOnce();
+  expect(ports.onAccountCreated).toHaveBeenCalledOnce();
+  expect(ports.accept).not.toHaveBeenCalled();
 });
 
 test("TM-01.4 another account can only sign out, which keeps the invitation", async () => {

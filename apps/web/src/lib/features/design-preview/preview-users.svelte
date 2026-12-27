@@ -6,21 +6,32 @@
   import { resolve } from "$app/paths";
 
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
+  import { InstanceInvitationsState } from "#lib/features/users/instance-invitations-state.svelte.ts";
+  import { UserDeletionState } from "#lib/features/users/user-deletion-state.svelte.ts";
   import UsersPage from "#lib/features/users/users-page.svelte";
   import { UsersState } from "#lib/features/users/users-state.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { usersMessages } from "#lib/i18n/users-messages.ts";
 
-  import { previewQuestionOf, previewUsersPorts, type PreviewUsersView } from "./preview-users.ts";
+  import {
+    previewDeletionOf,
+    previewQuestionOf,
+    previewUsersPorts,
+    type PreviewUsersView,
+  } from "./preview-users.ts";
 
   let { viewName }: { viewName: PreviewUsersView } = $props();
 
   // The page is made anew for each state (its route's key).
   // svelte-ignore state_referenced_locally
   const openedView = viewName;
-  const usersState = new UsersState(
-    previewUsersPorts(openedView),
-    messages.accountPages.unexpectedAnswer,
+  const ports = previewUsersPorts(openedView);
+  const { unexpectedAnswer } = messages.accountPages;
+  const usersState = new UsersState(ports.usersPorts, unexpectedAnswer);
+  const invitationsState = new InstanceInvitationsState(ports.invitationsPorts, unexpectedAnswer);
+  const deletionState = new UserDeletionState(
+    { ...ports.deletionPorts, onUserGone: () => usersState.loadAgain() },
+    unexpectedAnswer,
   );
 
   onMount(async () => {
@@ -29,6 +40,20 @@
       usersState.ask(question.user, question.change);
       if (openedView === "refused") {
         await usersState.answerQuestion();
+      }
+    }
+    const userToDelete = previewDeletionOf(openedView);
+    if (userToDelete !== null) {
+      await deletionState.open(userToDelete);
+      if (openedView === "delete-refused") {
+        deletionState.confirmation = userToDelete.email;
+        await deletionState.deleteUser();
+      }
+    }
+    if (openedView === "invite" || openedView === "invitation-link") {
+      invitationsState.openDialog();
+      if (openedView === "invitation-link") {
+        await invitationsState.invite("fred@example.com");
       }
     }
   });
@@ -58,5 +83,5 @@
 </script>
 
 <SettingsFrame {sections}>
-  <UsersPage {usersState} />
+  <UsersPage {usersState} {invitationsState} {deletionState} />
 </SettingsFrame>

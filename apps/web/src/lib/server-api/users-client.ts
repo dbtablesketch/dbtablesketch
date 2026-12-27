@@ -1,4 +1,4 @@
-// The instance's accounts for its admin (SV-10.1, SV-10.3, SV-10.4). Every failure is an
+// The instance's accounts for its admin and the invitations to it (SV-10). Every failure is an
 // `AuthRequestError` (server-api-request.ts).
 import {
   AuthRequestError,
@@ -6,6 +6,14 @@ import {
   unexpectedAnswerCode,
   type AuthClientMessages,
 } from "#lib/server-api/server-api-request.ts";
+import {
+  madeInvitationOf,
+  pendingInvitationOf,
+  type MadeInvitation,
+  type MadeInvitationBody,
+  type PendingInvitation,
+  type PendingInvitationBody,
+} from "#lib/server-api/teams-client.ts";
 
 /** What an account may do on the instance. */
 export type InstanceRole = "admin" | "member";
@@ -33,6 +41,22 @@ export type UserPage = {
   lastAdminId: string | null;
 };
 
+/** A team whose only owner would go while others are in it. */
+export type OwnerlessTeam = {
+  id: string;
+  name: string;
+  /** Everybody else in it, by name; a name can be empty. */
+  members: { id: string; name: string }[];
+};
+
+/** What deleting an account would do (SV-10.5). */
+export type DeletionOutlook = {
+  personalDiagramCount: number;
+  /** The teams nobody else is in, which go too. */
+  deletedTeamCount: number;
+  ownerlessTeams: OwnerlessTeam[];
+};
+
 /** The endpoints of the accounts, on a `fetch` that tests can replace. */
 export class UsersClient {
   readonly #requester: ServerApiRequester;
@@ -57,11 +81,7 @@ export class UsersClient {
       `/api/instance/users${search.size === 0 ? "" : `?${search}`}`,
     );
     if (!Array.isArray(answer?.users)) {
-      throw new AuthRequestError({
-        code: unexpectedAnswerCode,
-        message: this.#messages.unexpectedAnswer,
-        status: 200,
-      });
+      throw this.#unexpectedAnswer();
     }
     return {
       users: answer.users.map(listedUserOf),
@@ -82,8 +102,76 @@ export class UsersClient {
   async setRole(userId: string, role: InstanceRole): Promise<void> {
     await this.#requester.sendWithoutAnswer("PUT", `${userPath(userId)}/role`, { role });
   }
+
+  /** `GET .../deletion`: 404 `not_found`. */
+  async readDeletionOutlook(userId: string): Promise<DeletionOutlook> {
+    const answer = await this.#requester.send<Partial<DeletionOutlookBody> | null>(
+      "GET",
+      `${userPath(userId)}/deletion`,
+    );
+    if (
+      typeof answer?.personal_diagram_count !== "number" ||
+      typeof answer.deleted_team_count !== "number" ||
+      !Array.isArray(answer.ownerless_teams)
+    ) {
+      throw this.#unexpectedAnswer();
+    }
+    return {
+      personalDiagramCount: answer.personal_diagram_count,
+      deletedTeamCount: answer.deleted_team_count,
+      ownerlessTeams: answer.ownerless_teams,
+    };
+  }
+
+  /**
+   * `DELETE /api/instance/users/{user_id}` with the email typed out and the new owner's id by the id of
+   * the team: 409 `last_owner`, 422 `not_in_team` and `confirmation_mismatch`, 404 `not_found`.
+   */
+  async deleteUser(
+    userId: string,
+    confirmation: string,
+    newOwnerIds: Record<string, string>,
+  ): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", userPath(userId), {
+      confirmation,
+      new_owners: newOwnerIds,
+    });
+  }
+
+  /** `GET /api/instance/invitations`: the ones that still work, by email. */
+  async listInvitations(): Promise<PendingInvitation[]> {
+    const answer = await this.#requester.send<unknown>("GET", invitationsPath);
+    if (!Array.isArray(answer)) {
+      throw this.#unexpectedAnswer();
+    }
+    return (answer as PendingInvitationBody[]).map(pendingInvitationOf);
+  }
+
+  /** `POST /api/instance/invitations`: takes the place of one for this email. */
+  async invite(email: string): Promise<MadeInvitation> {
+    return madeInvitationOf(
+      await this.#requester.send<MadeInvitationBody>("POST", invitationsPath, { email }),
+    );
+  }
+
+  /** `DELETE /api/instance/invitations/{invitation_id}`: also when there is none. */
+  async revokeInvitation(invitationId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer(
+      "DELETE",
+      `${invitationsPath}/${encodeURIComponent(invitationId)}`,
+    );
+  }
+
+  #unexpectedAnswer(): AuthRequestError {
+    return new AuthRequestError({
+      code: unexpectedAnswerCode,
+      message: this.#messages.unexpectedAnswer,
+      status: 200,
+    });
+  }
 }
 
+const invitationsPath = "/api/instance/invitations";
 const userPath = (userId: string) => `/api/instance/users/${encodeURIComponent(userId)}`;
 
 type ListedUserBody = {
@@ -100,6 +188,12 @@ type UserPageBody = {
   users: ListedUserBody[];
   next_cursor: string | null;
   last_admin_id: string | null;
+};
+
+type DeletionOutlookBody = {
+  personal_diagram_count: number;
+  deleted_team_count: number;
+  ownerless_teams: OwnerlessTeam[];
 };
 
 function listedUserOf(body: ListedUserBody): ListedUser {

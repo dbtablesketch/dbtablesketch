@@ -1,8 +1,10 @@
 // The state of /settings/users (SV-10): the accounts that match the search, more of them as the list is
 // scrolled, and the question before a change. The requests come in as functions, so the page on the
 // server and the design preview share it.
-import { isRefusal, isSignedOut, problemMessageOf } from "#lib/features/teams/request-problem.ts";
+import { isRefusal, problemMessageOf } from "#lib/features/teams/request-problem.ts";
 import type { InstanceRole, ListedUser, UserPage } from "#lib/server-api/users-client.ts";
+
+import { leaveAfterRefusal, type LeavingPorts } from "./leave-users-page.ts";
 
 /** What an admin does to an account from its menu. */
 export type UserChange = "suspend" | "unsuspend" | "make-admin" | "remove-admin";
@@ -22,15 +24,12 @@ export type UserQuestion = {
 };
 
 /** What the page asks for and tells. */
-export type UsersPorts = {
+export type UsersPorts = LeavingPorts & {
   /** The admin who looks at the page. */
   ownUserId: string;
   readPage(searchedText: string, cursor: string | null): Promise<UserPage>;
   setSuspended(userId: string, isSuspended: boolean): Promise<void>;
   setRole(userId: string, role: InstanceRole): Promise<void>;
-  onSignedOut(): void;
-  /** The person is no admin any more, by their own hand or another admin's. */
-  onAdminLost(): void;
 };
 
 /** The name to call an account by. */
@@ -108,7 +107,7 @@ export class UsersState {
         this.#lastAdminId = page.lastAdminId;
       }
     } catch (error) {
-      if (readNumber === this.#readCount && !this.#hasLeft(error)) {
+      if (readNumber === this.#readCount && !leaveAfterRefusal(error, this.#ports)) {
         this.view = { kind: "failed", reason: problemMessageOf(error, this.#unexpectedAnswer) };
       }
     } finally {
@@ -116,6 +115,11 @@ export class UsersState {
         this.isReading = false;
       }
     }
+  }
+
+  /** Reads the list again as far as it was loaded. */
+  async loadAgain(): Promise<void> {
+    await this.load(this.view.kind === "ready" ? this.view.users.length : 0);
   }
 
   /** Adds the next page below the accounts that show. After a failure only `isAskedAgain` does. */
@@ -144,7 +148,7 @@ export class UsersState {
         };
       }
     } catch (error) {
-      if (readNumber === this.#readCount && !this.#hasLeft(error)) {
+      if (readNumber === this.#readCount && !leaveAfterRefusal(error, this.#ports)) {
         this.moreProblem = problemMessageOf(error, this.#unexpectedAnswer);
       }
     } finally {
@@ -183,7 +187,7 @@ export class UsersState {
       await this.#send(user, change);
     } catch (error) {
       this.isChanging = false;
-      if (!this.#hasLeft(error)) {
+      if (!leaveAfterRefusal(error, this.#ports)) {
         await this.#showRefusal(question, error);
       }
       return;
@@ -223,7 +227,7 @@ export class UsersState {
       canBeAnswered: !isOutOfDate,
     };
     if (isOutOfDate) {
-      await this.load(this.view.kind === "ready" ? this.view.users.length : 0);
+      await this.loadAgain();
     }
   }
 
@@ -252,23 +256,10 @@ export class UsersState {
         this.#lastAdminId = lastAdminId;
       }
     } catch (error) {
-      if (!this.#hasLeft(error)) {
+      if (!leaveAfterRefusal(error, this.#ports)) {
         this.#lastAdminId = null;
       }
     }
-  }
-
-  /** Leaves the page when the session ended or the person is no admin any more. */
-  #hasLeft(error: unknown): boolean {
-    if (isSignedOut(error)) {
-      this.#ports.onSignedOut();
-      return true;
-    }
-    if (isRefusal(error, "forbidden")) {
-      this.#ports.onAdminLost();
-      return true;
-    }
-    return false;
   }
 }
 

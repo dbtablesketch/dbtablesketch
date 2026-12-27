@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 Accounts, suspending and admins
 - [x] Part 2 Inviting and deleting
 - [x] Part 3 The Users page
-- [ ] Part 4 Inviting and deleting on the page
+- [x] Part 4 Inviting and deleting on the page
 
 ## Decisions
 
@@ -93,23 +93,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D16 (2026-12-27, part 3): the row the keyboard was at last stays in the DOM with the one before and after it, wherever the page is scrolled to, so that Tab goes on from there and a closing dialog finds its button. With at most 50 rows for the view it stays under 60.
 - D17 (2026-12-27, part 3): the search is not in the page's address, unlike the filters of the audit log. Reason: it is somebody's name or email, which browsers and proxies keep.
 - D18 (2026-12-27, part 3): a refusal is said in the open dialog, not on the page, which may be scrolled far from its top. After `last_admin` and `not_found` the list is read again as far as it was loaded, and the dialog has only Close.
+- D19 (2026-12-27, part 4): `totalGzipBytes` goes from 970,000 to 980,000 for the two dialogs, the pending invitations, `/invite` for the instance and their preview. Reason: 971,788 bytes measured on the laptop, 5,560 more than the 966,228 of part 3.
+- D20 (2026-12-27, part 4): on `/invite` for the instance Create account leads straight to the dashboard and the tab forgets the link. Somebody signed in with the invited email has only Open the app; with another email they read that they have an account, and Sign out keeps the invitation. Reason: D2, and one's browser may be shared with the invited person.
+- D21 (2026-12-27, part 4): the dialog of Delete account counts the teams that go and names only those that need a new owner. A member without a name is "Member without a name", and the admin has "(you)" behind theirs. Reason: SV-10.5 names nothing else, and an email is never told.
+- D22 (2026-12-27, part 4): the pending invitations are read again after each change of an account and after a deletion. Reason: an invitation works only while its maker is an admin (D4), and deleting an account takes the one for its email along (D13).
 
 ## Handoff
 
-- Done: part 3. `/settings/users` with the search, the list, Suspend, Unsuspend, Make admin and Remove as admin; Users in the settings navigation of an instance admin; the preview at `/design-preview/users/<state>` (`few`, `many`, `failed`, `more-failed`, `suspend`, `unsuspend`, `make-admin`, `remove-admin`, `suspend-self`, `remove-self`, `refused`); Delete account on `/settings/account` for an admin who is not the last one. The changelog has its line.
-- `/login` needed no change: it shows the server's words for `account_suspended`. The test of SV-10.3 checks them.
-- On the server only `last_admin_id` is new (D14), in `user_page.rs` and `dto.rs`.
-- Part 2's checks (`c350adc8`) when part 3 pushed: nothing had failed. CodeQL, the release builds and the Rust tests on macOS had passed; the Rust tests on Linux and Windows and the server tests on PostgreSQL 15 were running, and `js`, the e2e shards, `server e2e` and `performance` had not started. The push cancelled what was left, so the run of part 3's commit is the first whole one for part 2's tests too.
-- Checked locally: `bun run check`, `cargo clippy --all-targets`, `cargo fmt --check`. The preview was looked at in both themes and at a width of 500, and driven by keyboard in headless Chrome: 500 accounts to the end with at most 23 rows, Tab and Shift+Tab from a row scrolled far away, the last admin's menu, one change. The page was not tried against a real server.
-- Not run yet, CI on part 3's commit is still open: `users-client.test.ts`, `user-list-window.test.ts`, `users-state.svelte.test.ts`, `tests/e2e/users-preview.spec.ts`, `tests/server/users-page.spec.ts`, the new test in `tests/server/account-deletion.spec.ts`, the new unit test in `user_page.rs` and the changed `user_list.rs`. Part 4 reads those check runs first, and those of part 2's tests.
-- Checked by the adviser on Part 3 is checked from its commit and Handoff; the tests of parts 2 and 3 had not run when part 4 began.
-- Left: part 4.
-- For part 4:
-  - Delete account goes into the menu of `user-row.svelte`, not on one's own row (the server answers `own_account`). Two more entries change `askByKeyboard` in `tests/e2e/users-pages.ts`, which counts on two.
-  - `UsersState` has one question at a time (`ask`, `answerQuestion`); the two dialogs of part 4 have forms, so they want a state of their own, with `load(count)` after a deletion. `UsersPorts` is what the preview fakes (`preview-users.ts`).
-  - The preview's states are named twice, in `preview-users.ts` and in the route's `+page.ts`.
-  - The bundle has 3,772 bytes left under D15's budget.
-  - From part 2: `/invite` does not know `kind: "instance"` yet, and the message of `last_owner` with `teams` no longer says "You", since an admin reads it too. The audit log's sentences for the new kinds are there.
-- Decisions: D14 to D18 are new.
-- Files: `apps/web/src/lib/features/users/`, `server-api/users-client.ts`, `i18n/users-messages.ts`, `features/design-preview/preview-users.*`, `routes/settings/users/`, `routes/settings/account/+page.svelte`, `routes/design-preview/users/`, `tests/e2e/users-*.ts`, `tests/server/users-page.spec.ts`, `performance-budgets.json`.
+- Done: part 4. On `/settings/users` Invite a person with the link once, the pending invitations with Revoke, and Delete account in the menu of everybody else; `/invite` for the instance; the preview's states `invite`, `invitation-link`, `delete`, `delete-owners`, `delete-refused` and `delete-gone` of the users and `instance-signed-out`, `instance-signed-in` and `instance-other-account` of the invitation. The changelog line of the Users page says it too.
+- Nothing changed on the server. `invitations_create_accounts` was on `/settings/instance` already, and the audit log has its sentences from part 2.
+- Checked locally: `bun run check`, the bundle size, and the preview in both themes and at a width of 360, driven by keyboard in headless Chrome. The page was not tried against a real server; `users-invite.spec.ts` and `users-delete.spec.ts` do that in CI.
+- The tests of part 4, first run by CI on its commit: `email-typed-out.test.ts`, `instance-invitations-state.svelte.test.ts`, `user-deletion-state.svelte.test.ts`, more in `users-client.test.ts`, `teams-client.test.ts` and `invitation-state.svelte.test.ts`, `tests/e2e/users-dialogs-preview.spec.ts`, more states in `users-preview.spec.ts` and `invitation-preview.spec.ts`, `tests/server/users-invite.spec.ts` and `tests/server/users-delete.spec.ts`.
+- Criteria with tests now: SV-10.1 to SV-10.6, TM-01.6 (its suspended account) and SV-12.1 (the writes of row C2).
+- Left: the adviser's merge and fold.
+- Decisions: D19 to D22 are new.
+- Files: `apps/web/src/lib/features/users/`, `features/accounts/email-typed-out.ts`, `features/teams/invitation-page.svelte` and its state, `server-api/users-client.ts` and `teams-client.ts`, `features/design-preview/`, `performance-budgets.json`.
 - Open questions: none.

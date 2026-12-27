@@ -45,8 +45,11 @@
         return email === null ? null : userWith(email);
       },
       signUp: async () => userWith(invitation.email),
-      accept: async () =>
-        invitation.kind === "team"
+      accept: async () => {
+        if (invitation.kind === "instance") {
+          throw new AuthRequestError({ code: "invitation_not_found", message: "", status: 404 });
+        }
+        return invitation.kind === "team"
           ? {
               kind: "team",
               id: "preview-team",
@@ -58,7 +61,8 @@
               id: "online-shop",
               name: invitation.diagramName,
               level: invitation.level,
-            },
+            };
+      },
       signOut: async () => {},
       forgetToken: () => {},
       onAccepted: ({ kind }) => {
@@ -69,6 +73,7 @@
           leave();
         }
       },
+      onAccountCreated: leave,
       onDeclined: leave,
     },
     messages.accountPages,
@@ -76,7 +81,7 @@
   void invitationState.open("preview");
 
   const signInHref = resolve("/design-preview/invitation/[[state]]", {
-    state: invitation.kind === "team" ? "signed-in" : "diagram-signed-in",
+    state: invitation.kind === "diagram" ? "diagram-signed-in" : "signed-in",
   });
 </script>
 

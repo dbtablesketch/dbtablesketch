@@ -97,6 +97,17 @@ test("TM-06.2 an invitation to a diagram names the diagram and the level", async
   await expect(withEdit.client.readInvitation(token)).rejects.toThrow("Not understood.");
 });
 
+test("SV-10.2 an invitation to the instance has only who invited whom", async () => {
+  const answer = { kind: "instance", inviter_name: "Ada Admin", email: "bea@example.com" };
+  const { client } = clientAnswering(() => Response.json({ ...answer, can_create_account: true }));
+  expect(await client.readInvitation(token)).toEqual({
+    kind: "instance",
+    inviterName: "Ada Admin",
+    email: "bea@example.com",
+    canCreateAccount: true,
+  });
+});
+
 test("TM-02.6 members and invitations are read below the team, in the app's own names", async () => {
   const members = clientAnswering(() =>
     Response.json([{ user_id: "bea", name: "Bea", email: "bea@example.com", role: "member" }]),

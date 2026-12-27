@@ -25,15 +25,27 @@ export async function askByKeyboard(page: Page, name: string, action: string): P
   await userMenuButton(page, name).press("Enter");
   const menuItem = page.getByRole("menuitem", { name: action, exact: true });
   await expect(menuItem).toBeVisible();
-  // The menu has two entries.
   await expect(page.getByRole("menuitem").first()).toBeFocused();
-  if (!(await menuItem.evaluate((item) => item === document.activeElement))) {
+  const actions = await page.getByRole("menuitem").allInnerTexts();
+  const position = actions.findIndex((text) => text.trim() === action);
+  for (let step = 0; step < position; step += 1) {
     await page.keyboard.press("ArrowDown");
   }
   await expect(menuItem).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
 }
+
+/** The dialog of deleting an account, opened from its menu with the keyboard alone (SV-10.5). */
+export async function openDeleteUserDialog(page: Page, name: string): Promise<Locator> {
+  await askByKeyboard(page, name, "Delete account");
+  const dialog = page.getByRole("dialog", { name: `Delete the account of ${name}?` });
+  await expect(dialog.getByTestId("delete-user-warning")).toContainText("cannot be undone");
+  return dialog;
+}
+
+export const pendingInvitations = (page: Page): Locator =>
+  page.getByRole("list", { name: "Pending invitations" }).getByRole("listitem");
 
 /**
  * Goes from the account to the end of the list of 500 with the End key, and checks that few rows are in

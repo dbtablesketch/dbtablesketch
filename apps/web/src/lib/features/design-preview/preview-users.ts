@@ -5,7 +5,10 @@ import {
   type UserChange,
   type UsersPorts,
 } from "#lib/features/users/users-state.svelte.ts";
-import type { ListedUser } from "#lib/server-api/users-client.ts";
+import type { InstanceInvitationsPorts } from "#lib/features/users/instance-invitations-state.svelte.ts";
+import type { UserDeletionPorts } from "#lib/features/users/user-deletion-state.svelte.ts";
+import type { PendingInvitation } from "#lib/server-api/teams-client.ts";
+import type { DeletionOutlook, ListedUser, OwnerlessTeam } from "#lib/server-api/users-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 export type PreviewUsersView =
@@ -19,7 +22,13 @@ export type PreviewUsersView =
   | "remove-admin"
   | "suspend-self"
   | "remove-self"
-  | "refused";
+  | "refused"
+  | "invite"
+  | "invitation-link"
+  | "delete"
+  | "delete-owners"
+  | "delete-refused"
+  | "delete-gone";
 
 const day = 24 * 60 * 60 * 1000;
 const daysAgo = (count: number) => new Date(Date.now() - count * day).toISOString();
@@ -121,13 +130,27 @@ export function previewQuestionOf(
   }
 }
 
+/** Whose deletion a state opens with. */
+export function previewDeletionOf(viewName: PreviewUsersView): ListedUser | null {
+  switch (viewName) {
+    case "delete":
+      return gustav;
+    case "delete-owners":
+    case "delete-refused":
+    case "delete-gone":
+      return bea;
+    default:
+      return null;
+  }
+}
+
 const refusal = (code: string, message: string, status: number) =>
   new AuthRequestError({ code, message, status });
 const serverFailure = () => refusal("internal", "Something went wrong on the server.", 500);
 const accountGone = () => refusal("not_found", "There is no such account.", 404);
 
 /** The requests of the page on the sample accounts, as the server would answer them. */
-export function previewUsersPorts(viewName: PreviewUsersView): UsersPorts {
+export function previewUsersPorts(viewName: PreviewUsersView): PreviewUsersPorts {
   let accounts = accountsOf(viewName);
   let hasMoreFailed = false;
 
@@ -142,7 +165,10 @@ export function previewUsersPorts(viewName: PreviewUsersView): UsersPorts {
     accounts = accounts.map((user) => (user.id === userId ? { ...user, ...changes } : user));
   };
 
-  return {
+  const removeAccount = (userId: string) => {
+    accounts = accounts.filter(({ id }) => id !== userId);
+  };
+  const usersPorts: UsersPorts = {
     ownUserId: ada.id,
     readPage: async (searchedText, cursor) => {
       if (viewName === "failed") {
@@ -166,7 +192,118 @@ export function previewUsersPorts(viewName: PreviewUsersView): UsersPorts {
     },
     setSuspended: async (userId, isSuspended) => change(userId, { isSuspended }),
     setRole: async (userId, role) => change(userId, { role }),
-    onSignedOut: () => {},
-    onAdminLost: () => {},
+    ...leavingPorts,
+  };
+  return {
+    usersPorts,
+    invitationsPorts: previewInvitationsPorts(viewName),
+    deletionPorts: previewDeletionPorts(viewName, removeAccount),
+  };
+}
+
+const leavingPorts = { onSignedOut: () => {}, onAdminLost: () => {} };
+
+export type PreviewUsersPorts = {
+  usersPorts: UsersPorts;
+  invitationsPorts: InstanceInvitationsPorts;
+  /** The page reads its lists again itself once an account is gone. */
+  deletionPorts: Omit<UserDeletionPorts, "onUserGone">;
+};
+
+function previewInvitationsPorts(viewName: PreviewUsersView): InstanceInvitationsPorts {
+  const invitationOf = (email: string, inviterName: string, days: number): PendingInvitation => ({
+    id: email.toLowerCase(),
+    email,
+    role: "member",
+    inviterName,
+    expiresAt: daysAgo(-days),
+  });
+  let invitations =
+    viewName === "few"
+      ? []
+      : [
+          invitationOf("dora@example.com", "Ada Admin", 6),
+          invitationOf("emil.with.a.long.address@accounts.example.com", "Cleo Example", 2),
+        ];
+  return {
+    listInvitations: async () => {
+      if (viewName === "failed") {
+        throw serverFailure();
+      }
+      return invitations;
+    },
+    invite: async (typedEmail) => {
+      const email = typedEmail.trim();
+      if (!/^[^@\s]+@[^@\s]+$/.test(email)) {
+        throw new AuthRequestError({
+          code: "invalid_fields",
+          message: "Some fields need another value.",
+          status: 422,
+          fields: { email: { code: "invalid", message: "Enter an email address." } },
+        });
+      }
+      const made = invitationOf(email, "Ada Admin", 7);
+      invitations = [...invitations.filter(({ id }) => id !== made.id), made].sort((one, other) =>
+        one.id.localeCompare(other.id),
+      );
+      const { role, expiresAt } = made;
+      return { email, role, expiresAt, link: "https://diagrams.example.com/invite#a-sample-link" };
+    },
+    revokeInvitation: async (invitationId) => {
+      invitations = invitations.filter(({ id }) => id !== invitationId);
+    },
+    ...leavingPorts,
+  };
+}
+
+const warehouse: OwnerlessTeam = {
+  id: "warehouse",
+  name: "Warehouse",
+  members: [
+    { id: ada.id, name: ada.name },
+    { id: cleo.id, name: cleo.name },
+    { id: withoutName.id, name: "" },
+  ],
+};
+const reports: OwnerlessTeam = {
+  id: "reports",
+  name: "Reports for the whole company and its partners",
+  members: [{ id: cleo.id, name: cleo.name }],
+};
+
+function previewDeletionPorts(
+  viewName: PreviewUsersView,
+  removeAccount: (userId: string) => void,
+): PreviewUsersPorts["deletionPorts"] {
+  let hasRefused = false;
+  return {
+    readDeletionOutlook: async (userId): Promise<DeletionOutlook> => {
+      if (viewName === "delete-gone") {
+        removeAccount(userId);
+        throw accountGone();
+      }
+      const needsOwners =
+        viewName === "delete-owners" || (viewName === "delete-refused" && hasRefused);
+      return userId === bea.id
+        ? {
+            personalDiagramCount: 12,
+            deletedTeamCount: 2,
+            ownerlessTeams: needsOwners ? [reports, warehouse] : [],
+          }
+        : { personalDiagramCount: 0, deletedTeamCount: 0, ownerlessTeams: [] };
+    },
+    deleteUser: async (userId) => {
+      if (viewName === "delete-refused" && !hasRefused) {
+        // Others joined the person's teams meanwhile.
+        hasRefused = true;
+        throw refusal(
+          "last_owner",
+          "A team with other members would have no owner. Make somebody else an owner first.",
+          409,
+        );
+      }
+      removeAccount(userId);
+    },
+    ...leavingPorts,
   };
 }

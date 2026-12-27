@@ -12,6 +12,7 @@
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
+  import { isEmailTypedOut } from "#lib/features/accounts/email-typed-out.ts";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { readTeamsOfAccount, type TeamsOfAccount } from "#lib/features/teams/teams-of-account.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -48,12 +49,8 @@
   let problem = $state<string[] | null>(null);
   let passwordInput = $state<HTMLInputElement | null>(null);
 
-  const isConfirmationMatching = $derived(
-    confirmation.trim() !== "" &&
-      lowercaseAscii(confirmation.trim()) === lowercaseAscii(email.trim()),
-  );
   const canDelete = $derived(
-    isConfirmationMatching &&
+    isEmailTypedOut(confirmation, email) &&
       password !== "" &&
       !isCountingDiagrams &&
       !isDeleting &&
@@ -71,11 +68,6 @@
       void readWhatGoes();
     }
   });
-
-  /** As the server compares emails: ASCII letters without case, every other character as is. */
-  function lowercaseAscii(text: string): string {
-    return text.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  }
 
   async function readWhatGoes() {
     isCountingDiagrams = true;

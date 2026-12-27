@@ -78,4 +78,36 @@ export const usersMessages = {
   cancel: "Cancel",
   close: "Close",
   changes,
+  invite: "Invite a person",
+  inviteDescription:
+    "You get a link to give to them. With it they create an account for this email, also while sign-up is off. It works once, for 7 days.",
+  invitationsFailed: "Could not load the invitations.",
+  invitationDetails: (inviterName: string, date: string) =>
+    `Invited by ${inviterName}, until ${date}`,
+  deleteAccount: "Delete account",
+  deleteTitle: (name: string) => `Delete the account of ${name}?`,
+  readingDeletion: "Looking up what goes with the account...",
+  deletionFailed: "Could not look up what goes with the account.",
+  deleteWarning: (personalDiagramCount: number) => {
+    if (personalDiagramCount === 0) {
+      return "This deletes the account. It has no personal diagrams. This cannot be undone.";
+    }
+    const diagrams =
+      personalDiagramCount === 1
+        ? "its personal diagram"
+        : `its ${personalDiagramCount} personal diagrams`;
+    return `This deletes the account and ${diagrams}. This cannot be undone.`;
+  },
+  teamsDeleted: (teamCount: number) =>
+    teamCount === 1
+      ? "A team with its diagrams goes too, since nobody else is in it."
+      : `${teamCount} teams with their diagrams go too, since nobody else is in them.`,
+  newOwners: "New owners",
+  newOwnersHint:
+    "This person is the only owner of a team with other members. Choose who owns it now.",
+  newOwnerOf: (teamName: string) => `New owner of ${teamName}`,
+  chooseMember: "Choose a member",
+  memberWithoutName: "Member without a name",
+  typeEmail: "Type their email to confirm",
+  deleted: (name: string) => `The account of ${name} was deleted.`,
 };

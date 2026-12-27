@@ -1,9 +1,9 @@
 <script lang="ts">
-  // The accounts of the instance for its admin (SV-10): a search, the list and what an admin can do to
-  // an account. The app and the design preview both show it. The search is not in the page's address,
+  // The accounts of the instance for its admin (SV-10): a search, the list, what an admin can do to an
+  // account, and the invitations to the instance. The app and the design preview both show it. The search is not in the page's address,
   // which a browser and a proxy keep, since it is somebody's name or email.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { Input } from "@dbtablesketch/ui/components/ui/input/index.js";
@@ -12,12 +12,23 @@
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { usersMessages as labels } from "#lib/i18n/users-messages.ts";
 
+  import DeleteUserDialog from "./delete-user-dialog.svelte";
+  import type { InstanceInvitationsState } from "./instance-invitations-state.svelte.ts";
+  import InvitePersonDialog from "./invite-person-dialog.svelte";
+  import PendingInvitations from "./pending-invitations.svelte";
+  import type { UserDeletionState } from "./user-deletion-state.svelte.ts";
   import UserDialogs from "./user-dialogs.svelte";
   import UserList from "./user-list.svelte";
   import { userMenuButtonId } from "./user-row.svelte";
-  import type { UsersState } from "./users-state.svelte.ts";
+  import { nameOf, type UsersState } from "./users-state.svelte.ts";
 
-  let { usersState }: { usersState: UsersState } = $props();
+  type Props = {
+    usersState: UsersState;
+    invitationsState: InstanceInvitationsState;
+    deletionState: UserDeletionState;
+  };
+
+  let { usersState, invitationsState, deletionState }: Props = $props();
 
   /** How long typing pauses before the server is asked. */
   const searchPauseMilliseconds = 200;
@@ -26,10 +37,17 @@
   const view = $derived(usersState.view);
   let typedText = $state("");
   let searchInput = $state<HTMLInputElement | null>(null);
+  let inviteButton = $state<HTMLElement | null>(null);
 
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   onDestroy(() => clearTimeout(searchTimer));
   onMount(() => void usersState.load());
+
+  // Read again after a change too: an invitation works only while its maker is an admin.
+  $effect(() => {
+    void usersState.lastChange;
+    untrack(() => void invitationsState.load());
+  });
 
   function searchSoon() {
     clearTimeout(searchTimer);
@@ -59,8 +77,7 @@
   }
 
   /** Back to the account's menu, or to the search when the account is not in the list any more. */
-  function focusAfterQuestion() {
-    const userId = usersState.question?.user.id ?? "";
+  function focusUser(userId = "") {
     (document.getElementById(userMenuButtonId(userId)) ?? searchInput)?.focus();
   }
 </script>
@@ -70,8 +87,15 @@
   aria-labelledby="users-heading"
   data-testid="users"
 >
-  <h2 id="users-heading" class="text-lg font-semibold tracking-tight">{labels.heading}</h2>
-  <p class="mt-1 text-sm text-muted-foreground">{labels.description}</p>
+  <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+    <div class="min-w-0 flex-1 basis-60">
+      <h2 id="users-heading" class="text-lg font-semibold tracking-tight">{labels.heading}</h2>
+      <p class="mt-1 text-sm text-muted-foreground">{labels.description}</p>
+    </div>
+    <Button bind:ref={inviteButton} onclick={() => invitationsState.openDialog()}
+      >{labels.invite}</Button
+    >
+  </div>
 
   <div class="mt-6 grid max-w-sm gap-1.5">
     <Label for={searchId}>{labels.search}</Label>
@@ -97,7 +121,12 @@
       </div>
     </div>
   {:else if view.kind === "ready" && view.users.length > 0}
-    <UserList {usersState} users={view.users} hasMore={view.nextCursor !== null} />
+    <UserList
+      {usersState}
+      users={view.users}
+      hasMore={view.nextCursor !== null}
+      onDelete={(user) => void deletionState.open(user)}
+    />
   {/if}
 
   {#if usersState.moreProblem !== null}
@@ -133,6 +162,17 @@
       ? ""
       : labels.changes[usersState.lastChange.change].done(usersState.lastChange.name)}
   </p>
+  <p class="sr-only" role="status" data-testid="deletion-notice">
+    {deletionState.deletedUser === null ? "" : labels.deleted(nameOf(deletionState.deletedUser))}
+  </p>
 </section>
 
-<UserDialogs {usersState} onClosed={focusAfterQuestion} />
+<PendingInvitations {invitationsState} />
+
+<UserDialogs {usersState} onClosed={() => focusUser(usersState.question?.user.id)} />
+<InvitePersonDialog {invitationsState} onClosed={() => inviteButton?.focus()} />
+<DeleteUserDialog
+  {deletionState}
+  ownUserId={usersState.ownUserId}
+  onClosed={() => focusUser(deletionState.user?.id)}
+/>

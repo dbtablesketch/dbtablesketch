@@ -1,4 +1,4 @@
-// The invitation page's state (TM-01.3 to TM-01.5, TM-06.2): what the link is about and who is looking at
+// The invitation page's state (TM-01.3 to TM-01.5, TM-06.2, SV-10.2): what the link is about and who is looking at
 // it. The requests come in as functions, so the page on the server and the design preview share it.
 import type { AuthUser } from "#lib/server-api/auth-client.ts";
 import { AuthRequestError, type FieldError } from "#lib/server-api/server-api-request.ts";
@@ -31,6 +31,8 @@ export type InvitationPorts = {
   /** The token is of no more use, so nothing may keep it. */
   forgetToken(): void;
   onAccepted(accepted: AcceptedInvitation): void;
+  /** The account an invitation to the instance is for is made, and there is nothing to accept. */
+  onAccountCreated(): void;
   onDeclined(isSignedIn: boolean): void;
 };
 
@@ -103,10 +105,19 @@ export class InvitationState {
     });
   }
 
-  /** Makes the account with the invited email; joining is a step of its own (TM-01.3). */
+  /**
+   * Makes the account with the invited email. Joining is a step of its own (TM-01.3), but an invitation
+   * to the instance is used up by it (SV-10.2).
+   */
   async createAccount(details: { name: string; password: string }): Promise<void> {
     await this.#run("create-account", async (token, invitation) => {
-      this.view = viewFor(invitation, await this.#ports.signUp({ token, ...details }));
+      const user = await this.#ports.signUp({ token, ...details });
+      if (invitation.kind === "instance") {
+        this.#forgetToken();
+        this.#ports.onAccountCreated();
+      } else {
+        this.view = viewFor(invitation, user);
+      }
     });
   }
 

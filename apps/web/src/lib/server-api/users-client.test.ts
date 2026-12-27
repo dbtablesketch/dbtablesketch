@@ -74,3 +74,57 @@ test("SV-10.3 SV-10.4 each change goes to its own address", async () => {
     { method: "PUT", path: "/api/instance/users/bea/role", body: '{"role":"admin"}' },
   ]);
 });
+
+test("SV-10.5 what a deletion would do is read, and the new owners are sent by team", async () => {
+  const teams = [{ id: "shop", name: "Shop", members: [{ id: "cleo", name: "Cleo" }] }];
+  const reading = clientAnswering(
+    answering({ personal_diagram_count: 3, deleted_team_count: 1, ownerless_teams: teams }),
+  );
+  expect(await reading.client.readDeletionOutlook("bea")).toEqual({
+    personalDiagramCount: 3,
+    deletedTeamCount: 1,
+    ownerlessTeams: teams,
+  });
+  const deleting = clientAnswering(() => new Response(null, { status: 204 }));
+  await deleting.client.deleteUser("bea", "bea@example.com", { shop: "cleo" });
+  expect([...reading.requests, ...deleting.requests]).toEqual([
+    { method: "GET", path: "/api/instance/users/bea/deletion", body: undefined },
+    {
+      method: "DELETE",
+      path: "/api/instance/users/bea",
+      body: '{"confirmation":"bea@example.com","new_owners":{"shop":"cleo"}}',
+    },
+  ]);
+  const odd = clientAnswering(answering({ personal_diagram_count: 3 }));
+  await expect(odd.client.readDeletionOutlook("bea")).rejects.toMatchObject({
+    code: unexpectedAnswerCode,
+  });
+});
+
+test("SV-10.2 the invitations to the instance have addresses of their own", async () => {
+  const invitation = { email: "fred@example.com", role: "member", expires_at: "2027-01-03" };
+  const listing = clientAnswering(answering([{ ...invitation, id: "a", inviter_name: "Ada" }]));
+  expect(await listing.client.listInvitations()).toEqual([
+    {
+      id: "a",
+      email: "fred@example.com",
+      role: "member",
+      inviterName: "Ada",
+      expiresAt: "2027-01-03",
+    },
+  ]);
+  const inviting = clientAnswering(answering({ ...invitation, id: "a", link: "link" }));
+  expect(await inviting.client.invite("fred@example.com")).toEqual({
+    email: "fred@example.com",
+    role: "member",
+    expiresAt: "2027-01-03",
+    link: "link",
+  });
+  const revoking = clientAnswering(() => new Response(null, { status: 204 }));
+  await revoking.client.revokeInvitation("a/b");
+  expect([...listing.requests, ...inviting.requests, ...revoking.requests]).toEqual([
+    { method: "GET", path: "/api/instance/invitations", body: undefined },
+    { method: "POST", path: "/api/instance/invitations", body: '{"email":"fred@example.com"}' },
+    { method: "DELETE", path: "/api/instance/invitations/a%2Fb", body: undefined },
+  ]);
+});
