@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/canvas-pdf` | 2026-12-27 |
 | Branch | `feat/canvas-pdf` from `origin/develop` at `83198648`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#1124] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 3 marks it ready) | 2026-12-27 |
+| Pull request | #1129 (draft; part 3 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #1124 (EX-15); part sub-issues #1126 to #1128 (label `part`) | 2026-12-27 |
 | Criteria | EX-15.1 to EX-15.5, and EX-11.1, whose list of formats gets PDF (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
