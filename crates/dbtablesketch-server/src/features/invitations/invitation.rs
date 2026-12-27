@@ -27,6 +27,37 @@ pub const INVITED_INSTANCE_ROLE: InstanceRole = InstanceRole::Member;
 /// What a role nobody can be invited with answers.
 const INVITED_ROLE_MESSAGE: &str = "Invite somebody as member or admin.";
 
+/// What became of an invitation's mail (TM-09.4), as the database and the API write it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InvitationEmailStatus {
+    /// It waits to be sent, perhaps for another try.
+    Queued,
+    /// The mail server took it.
+    Sent,
+    /// Nothing was sent: email is off, nobody asked for a mail, a limit was reached, or sending
+    /// failed.
+    NotSent,
+}
+
+impl InvitationEmailStatus {
+    /// The status as the database writes it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Sent => "sent",
+            Self::NotSent => "not_sent",
+        }
+    }
+
+    /// The status with this name.
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Queued, Self::Sent, Self::NotSent]
+            .into_iter()
+            .find(|status| status.as_str() == text)
+    }
+}
+
 /// A stored invitation, with what decides whether it still works.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Invitation {
@@ -36,10 +67,14 @@ pub struct Invitation {
     pub email: String,
     /// When it stops working.
     pub expires_at: OffsetDateTime,
+    /// The person who made it.
+    pub inviter_user_id: String,
     /// The name of the person who made it.
     pub inviter_name: String,
     /// Whether that person's account is suspended.
     pub is_inviter_suspended: bool,
+    /// What became of its mail, `None` for one made before invitations were sent.
+    pub email_status: Option<InvitationEmailStatus>,
     /// What it is to.
     pub target: InvitationTarget,
 }
@@ -168,8 +203,10 @@ mod tests {
             id: "invitation".to_owned(),
             email: "new@example.com".to_owned(),
             expires_at: EXPIRES_AT,
+            inviter_user_id: "ada".to_owned(),
             inviter_name: "Ada Lovelace".to_owned(),
             is_inviter_suspended,
+            email_status: None,
             target,
         }
     }

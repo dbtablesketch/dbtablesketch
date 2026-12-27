@@ -70,7 +70,14 @@ async fn tm_01_2_inviting_answers_the_same_for_every_email_and_shows_the_link_on
                 .await;
             assert_eq!(made.status, StatusCode::CREATED, "{case}");
             let body = made.json();
-            let mut expected_names = ["email", "expires_at", "id", "link", kind.right_field()];
+            let mut expected_names = [
+                "email",
+                "email_status",
+                "expires_at",
+                "id",
+                "link",
+                kind.right_field(),
+            ];
             expected_names.sort_unstable();
             assert_eq!(field_names(&body), expected_names, "{case}");
             assert!(body["email"] == email, "{case} answers the invited email");
@@ -86,6 +93,7 @@ async fn tm_01_2_inviting_answers_the_same_for_every_email_and_shows_the_link_on
         assert_eq!(entries.len(), 3, "{kind:?}");
         let mut expected_names = [
             "email",
+            "email_status",
             "expires_at",
             "id",
             "inviter_name",

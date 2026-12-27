@@ -132,6 +132,9 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             json!({ "email": "guest@example.com", "level": "view" }).to_string(),
             StatusCode::CREATED,
         ),
+        ("POST", "/invitations/{invitation_id}/send-again") => {
+            ExampleRequest::without_body(StatusCode::OK)
+        }
         ("DELETE", "/invitations/{invitation_id}") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }

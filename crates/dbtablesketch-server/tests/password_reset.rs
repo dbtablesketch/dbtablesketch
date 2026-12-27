@@ -167,9 +167,12 @@ impl ResetServer {
             .to_owned()
     }
 
+    /// Sends the new password and waits until the notice of a reset is sent.
     async fn set_password(&self, token: &str, password: &str) -> WholeAnswer {
         let body = json!({ "token": token, "password": password });
-        send_from(CLIENT, self.server.state(), Method::PUT, &body).await
+        let answer = send_from(CLIENT, self.server.state(), Method::PUT, &body).await;
+        self.settle().await;
+        answer
     }
 
     fn advance(&self, length: Duration) {
@@ -286,7 +289,7 @@ impl PasswordResetRepository for GatedRepository {
         password_hash: &str,
         now: OffsetDateTime,
         client_address: IpAddr,
-    ) -> Result<bool, AppError> {
+    ) -> Result<Option<String>, AppError> {
         self.repository
             .use_reset(token_hash, password_hash, now, client_address)
             .await
@@ -546,7 +549,10 @@ async fn ac_05_4_of_two_requests_at_once_one_sets_the_password() {
     );
     let first = first.expect("the first request ends");
     let second = second.expect("the second request ends");
-    assert!(first != second, "one request uses the link");
+    assert!(
+        first.is_some() != second.is_some(),
+        "one request uses the link"
+    );
 }
 
 // AC: AC-05.5
@@ -635,13 +641,14 @@ async fn ac_05_6_one_address_gets_3_mails_in_an_hour() {
     // A request without a mail leaves the last link working.
     let answer = reset.set_password(&last_token, &new_password()).await;
     assert_eq!(answer.status, StatusCode::OK);
+    assert_eq!(reset.mail_count(), 5, "the notice of the new password");
 
     reset.advance(Duration::hours(1) - Duration::SECOND);
     reset.ask(MEMBER_EMAIL).await;
-    assert_eq!(reset.mail_count(), 4);
+    assert_eq!(reset.mail_count(), 5);
     reset.advance(Duration::SECOND);
     reset.ask(MEMBER_EMAIL).await;
-    assert_eq!(reset.mail_count(), 5);
+    assert_eq!(reset.mail_count(), 6);
 }
 
 // AC: AC-05.6

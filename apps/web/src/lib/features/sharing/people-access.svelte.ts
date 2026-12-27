@@ -13,6 +13,7 @@ import type {
   MadeGuestInvitation,
 } from "#lib/server-api/access-client.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+import type { SendAgainResult } from "#lib/features/teams/send-again.ts";
 import type { TeamMember, UserGroup } from "#lib/server-api/teams-client.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
@@ -34,7 +35,10 @@ export type PeopleAccessPorts = {
   listGroups(teamId: string): Promise<UserGroup[]>;
   setLevel(grantee: Grantee, level: AccessLevel): Promise<void>;
   removeAccess(grantee: Grantee): Promise<void>;
+  /** False when it cannot be read. */
+  readIsEmailOn(): Promise<boolean>;
   invite(email: string, level: GuestLevel): Promise<MadeGuestInvitation>;
+  sendInvitationAgain(invitationId: string): Promise<MadeGuestInvitation>;
   revokeInvitation(invitationId: string): Promise<void>;
 };
 
@@ -71,6 +75,8 @@ export class PeopleAccess {
   /** Why the list could not be loaded. */
   problem = $state("");
   ownUserId = $state<string | null>(null);
+  /** Whether invitations go out by mail; nothing here speaks of email otherwise (TM-09.2). */
+  isEmailOn = $state(false);
 
   /** The list to show, with the changes on their way. */
   readonly accessList = $derived.by(() => {
@@ -157,9 +163,10 @@ export class PeopleAccess {
     try {
       this.#ports ??= await this.#options.loadPorts();
       const ports = this.#ports;
-      const [ownUserId, accessList] = await Promise.all([
+      const [ownUserId, accessList, isEmailOn] = await Promise.all([
         ports.readOwnUserId(),
         ports.readAccessList(),
+        ports.readIsEmailOn(),
       ]);
       const { teamId } = accessList;
       const [teamMembers, teamGroups] =
@@ -167,6 +174,7 @@ export class PeopleAccess {
           ? [[], []]
           : await Promise.all([ports.listMembers(teamId), ports.listGroups(teamId)]);
       this.ownUserId = ownUserId;
+      this.isEmailOn = isEmailOn;
       this.#teamMembers = teamMembers;
       this.#teamGroups = teamGroups;
       if (readNumber === this.#readCount) {
@@ -268,6 +276,36 @@ export class PeopleAccess {
         emailError,
         problem: emailError === null ? this.#messageOf(error) : null,
       };
+    }
+  }
+
+  /** Sends a pending invitation again with a new link (TM-09.4). */
+  async sendAgain({ id }: GuestInvitation): Promise<SendAgainResult> {
+    const ports = this.#ports;
+    if (ports === null) {
+      return null;
+    }
+    let result: SendAgainResult;
+    try {
+      result = { kind: "made", invitation: await ports.sendInvitationAgain(id) };
+    } catch (error) {
+      if (this.#endWhenRefused(error)) {
+        return null;
+      }
+      result = { kind: "refused", problem: this.#messageOf(error) };
+    }
+    // Also after a refusal, since the invitation may be gone. The link does not wait for the list.
+    void this.#readAgain(ports);
+    return result;
+  }
+
+  /**
+   * Reads the list again once the dialog with a link is gone, since the mail has often been sent by
+   * then.
+   */
+  async readMailStatusAgain(): Promise<void> {
+    if (this.isEmailOn && this.#ports !== null) {
+      await this.#readAgain(this.#ports);
     }
   }
 

@@ -1,10 +1,16 @@
 <script lang="ts">
-  // The invitations to the instance that nobody has used yet, with Revoke (SV-10.2).
+  // The invitations to the instance that nobody has used yet, with Revoke (SV-10.2) and, with email
+  // on, how their mail stands and Send again (TM-09.4).
   import { tick } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import InvitationActions, {
+    invitationActionsId,
+  } from "#lib/features/teams/invitation-actions.svelte";
+  import InvitationMailStatus from "#lib/features/teams/invitation-mail-status.svelte";
+  import SendAgainDialog from "#lib/features/teams/send-again-dialog.svelte";
   import { describeReleaseDate } from "#lib/features/settings/update-check-text.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { usersMessages as labels } from "#lib/i18n/users-messages.ts";
@@ -17,6 +23,9 @@
   const teamLabels = messages.teamSettings;
   const view = $derived(invitationsState.view);
   let heading = $state<HTMLElement | null>(null);
+  /** Stays while its dialog fades out. */
+  let sentAgainInvitation = $state.raw<PendingInvitation | null>(null);
+  let isSendAgainOpen = $state(false);
 
   async function moveFocusFromLostButton() {
     await tick();
@@ -67,7 +76,13 @@
       {#each view.invitations as invitation (invitation.id)}
         <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
           <div class="min-w-0 flex-1 basis-40">
-            <p class="font-medium wrap-anywhere">{invitation.email}</p>
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="min-w-0 font-medium wrap-anywhere">{invitation.email}</span>
+              <InvitationMailStatus
+                status={invitation.emailStatus}
+                isEmailOn={invitationsState.isEmailOn}
+              />
+            </p>
             <p class="wrap-anywhere text-muted-foreground">
               {labels.invitationDetails(
                 invitation.inviterName,
@@ -75,12 +90,15 @@
               )}
             </p>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={teamLabels.revokeInvitation(invitation.email)}
-            onclick={() => void revoke(invitation)}>{teamLabels.revoke}</Button
-          >
+          <InvitationActions
+            {invitation}
+            isEmailOn={invitationsState.isEmailOn}
+            onSendAgain={() => {
+              sentAgainInvitation = invitation;
+              isSendAgainOpen = true;
+            }}
+            onRevoke={() => void revoke(invitation)}
+          />
         </li>
       {/each}
     </ul>
@@ -91,3 +109,18 @@
       : teamLabels.revoked(invitationsState.revokedEmail)}
   </p>
 </section>
+
+{#if sentAgainInvitation !== null}
+  {@const invitation = sentAgainInvitation}
+  <SendAgainDialog
+    email={invitation.email}
+    bind:isOpen={isSendAgainOpen}
+    isEmailOn={invitationsState.isEmailOn}
+    sendAgain={() => invitationsState.sendAgain(invitation)}
+    onClosed={() => {
+      // The invitation may be gone meanwhile.
+      (document.getElementById(invitationActionsId(invitation.id)) ?? heading)?.focus();
+      void invitationsState.readMailStatusAgain();
+    }}
+  />
+{/if}

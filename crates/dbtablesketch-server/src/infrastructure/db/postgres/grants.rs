@@ -70,7 +70,7 @@ impl GrantRepository for PostgresDatabase {
         grantee: Grantee<'_>,
         level: AccessLevel,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Option<AccessLevel>, AppError> {
         // This holds the team first: a removal of a member holds it too, so it is either done, and
         // the person is not found below, or waits and takes this grant along.
         let mut transaction = self
@@ -104,7 +104,8 @@ impl GrantRepository for PostgresDatabase {
             )
             .await?;
         }
-        transaction.commit().await.map_err(AppError::internal)
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(old_level)
     }
 
     async fn remove_grant(

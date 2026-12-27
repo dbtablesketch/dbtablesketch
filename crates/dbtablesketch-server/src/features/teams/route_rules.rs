@@ -166,6 +166,12 @@ pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
         &[AuditKind::InvitationCreated],
     ),
     rule(
+        Method::POST,
+        "/invitations/{invitation_id}/send-again",
+        TeamRightsRow::Manage,
+        &[AuditKind::InvitationCreated],
+    ),
+    rule(
         Method::DELETE,
         "/invitations/{invitation_id}",
         TeamRightsRow::Manage,

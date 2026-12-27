@@ -93,7 +93,7 @@ fn expected_change(rule: &TeamRouteRule, team_id: &str, answer: &Answer) -> (Str
             COLLEAGUE_USER_ID.to_owned(),
             json!({ "group": { "id": EDITORS_GROUP_ID, "name": "Editors" } }),
         ),
-        ("POST", "/invitations") => (
+        ("POST", "/invitations" | "/invitations/{invitation_id}/send-again") => (
             made_id(),
             json!({ "role": { "old": null, "new": "member" } }),
         ),
@@ -129,8 +129,8 @@ async fn sv_12_1_each_change_of_a_team_writes_the_one_event_its_line_names() {
             .collect();
         assert_eq!(stored_events(database).await, expected_events, "{case}");
 
-        // Sent again it finds everything as it wants it, or nothing to change. Only an invitation and
-        // an export are new ones each time.
+        // Sent again it finds everything as it wants it, or nothing to change. Only an invitation's
+        // link and an export are new ones each time.
         member_sends(&team_server, rule, team_id).await;
         let is_new_each_time = [[AuditKind::InvitationCreated], [AuditKind::TeamLogExported]]
             .iter()

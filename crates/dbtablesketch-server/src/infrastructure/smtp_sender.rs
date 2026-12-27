@@ -10,6 +10,7 @@ use std::io;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use lettre::message::header::{HeaderName, HeaderValue};
 use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::Error as SmtpError;
 use lettre::transport::smtp::authentication::{Credentials, DEFAULT_MECHANISMS, Mechanism};
@@ -182,11 +183,25 @@ fn message_of(settings: &EmailSettings, mail: &Mail) -> Option<Message> {
     let recipient_address: Address = mail.recipient_address.parse().ok()?;
     let sender_name = Some(settings.sender_name.clone()).filter(|name| !name.is_empty());
     let message_id = format!("<{}@{}>", Uuid::now_v7(), sender_address.domain());
-    Message::builder()
+    let mut message = Message::builder()
         .from(Mailbox::new(sender_name, sender_address))
         .to(Mailbox::new(None, recipient_address))
         .subject(mail.subject.clone())
-        .message_id(Some(message_id))
+        .message_id(Some(message_id));
+    if let Some(address) = &mail.one_click_unsubscribe_address {
+        let unsubscribe_headers = [
+            ("List-Unsubscribe", format!("<{address}>")),
+            (
+                "List-Unsubscribe-Post",
+                "List-Unsubscribe=One-Click".to_owned(),
+            ),
+        ];
+        for (name, value) in unsubscribe_headers {
+            let name = HeaderName::new_from_ascii_str(name);
+            message = message.raw_header(HeaderValue::new(name, value));
+        }
+    }
+    message
         .multipart(MultiPart::alternative_plain_html(
             mail.text.clone(),
             mail.html.clone(),

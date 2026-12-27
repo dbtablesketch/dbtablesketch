@@ -5,7 +5,8 @@
   // ends) and the session (Sign out, and Sign out everywhere after a confirmation, both ending on
   // /login) and Delete account (AC-02.1: a dialog that counts the diagrams and asks for the
   // password and the email typed out, ending on /login; the last admin sees why they cannot, AC-02.5).
-  // The user comes from the settings layout's session, which each save updates. Field errors and
+  // While the server sends mails, the email says whether it is confirmed, with Send confirmation
+  // (AC-06.1). The user comes from the settings layout's session, which each save updates. Field errors and
   // messages are the server's.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { onMount, tick } from "svelte";
@@ -19,6 +20,8 @@
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import DeleteAccountDialog from "#lib/features/accounts/delete-account-dialog.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import EmailConfirmation from "#lib/features/notifications/email-confirmation.svelte";
+  import { serverEmailConfirmation } from "#lib/features/notifications/server-email-confirmation.ts";
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -30,6 +33,7 @@
   const accountLabels = messages.accountPages;
   const session = useSettingsSession();
   const accountClient = new AccountClient(accountLabels);
+  const confirmationState = serverEmailConfirmation();
 
   /** A form's problem: its errors by the API's field name, or lines under no field. */
   type FormErrors = { fields: Record<string, FieldError>; problem: string[] | null };
@@ -67,6 +71,9 @@
   let isLastAdmin = $state<boolean | null>(session.isAdmin ? null : false);
 
   onMount(() => {
+    if (session.isEmailOn) {
+      void confirmationState.load();
+    }
     if (session.isAdmin) {
       void readLastAdmin();
     }
@@ -127,6 +134,7 @@
     try {
       const savedUser = await accountClient.updateProfile(profileChanges);
       session.user = savedUser;
+      confirmationState.follow(savedUser);
       name = savedUser.name;
       email = savedUser.email;
       profileCurrentPassword = "";
@@ -305,6 +313,9 @@
         error={profileErrors.fields.email?.message}
         isDisabled={isSavingProfile}
       />
+      {#if session.isEmailOn}
+        <EmailConfirmation {confirmationState} isConfirmedShown />
+      {/if}
       {#if isEmailChangeNeedingPassword}
         <AccountFormField
           id="profile-current-password"

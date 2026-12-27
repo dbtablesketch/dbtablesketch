@@ -115,7 +115,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: all parts, 1 to 5 with 4b. The server takes typed code over the connection, stores it and tells everybody; no editor uses it yet.
   - `sent_batch.rs`: a sent batch has a `SentChange`, operations or code. Code goes the way of operations: known `batch_id`, level, length, run, append, tell. `messages.rs` reads `code_changes` with `own_waiting`, `created_objects` and `reverts`; each kind of batch has only its own fields, else 1008.
-  - `BatchContent` (`repository.rs`) has `operations` or `schema_change`, `code_changes`, `is_code_written_again` and `first_text` (D28). `stored_document.rs` runs both kinds without a reader. A batch from before still reads. No migration: it is the JSON of `diagram_batches.batch`, so the next free number stays 0016.
+  - `BatchContent` (`repository.rs`) has `operations` or `schema_change`, `code_changes`, `is_code_written_again` and `first_text` (D28). `stored_document.rs` runs both kinds without a reader. A batch from before still reads. No migration: it is the JSON of `diagram_batches.batch`, so none of the numbers after 0018 of `email-notifications` is taken.
   - The reader is in the open document, reads with the first batch that needs it (`LiveDocument::follow_code_when_needed`), and starts again after a change of another server.
   - `code_readings.rs` (new): the places for readings (D26).
   - `join` with another `app_version` than the server's gets `reload_needed` with `app_version` (D27).
@@ -130,7 +130,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   | A diagram with a text (54) | 9.6 ms | 170 ms | 10.6 ms | 70 ms | 20 ms |
   | The first typed change, which opens the text | 385 ms | | 386 ms | | none |
 
-  - The test judges the medians (D29). The slowest ones are over the limits, on both databases, and why was not looked into: a slow moment of the runner or of its disk would do it, and so could something of ours. The test prints how many are over the limit from the last commit on.
+  - The test judges the medians (D29). Some of the slowest ones are over the limits, and why was not looked into: a slow moment of the runner or of its disk would do it, and so could something of ours.
+  - Again on `60bb519b`, where the test counts those over the limit. SQLite: 112 ms (slowest 200), 1.4 ms (3.4) and 8.0 ms (10.8), none over. PostgreSQL: 140 ms (252), none over; 2.8 ms (31), 1 of 64 over; 11.7 ms (91), 2 of 58 over.
   - With the two other diagrams changing without a pause (`70dd60b5`, thousands of batches) the typed change took 268 ms and 290 ms, slowest 347 ms and 367 ms, and theirs at most 13.1 ms, slowest 29 ms.
   - Typing inside one table takes 9.5 ms (`136ce031`).
 - Not within 300 ms: the first change after the diagram was opened, and code that takes the whole text, such as a changed enum (part 4b: 0.35 to 0.45 s in the core). An undo of typed code also clones and compares the document: not measured.

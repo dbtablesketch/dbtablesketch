@@ -1,12 +1,12 @@
 //! The statements of the password reset repository, the same on both databases. `lower` compares
 //! emails as each database's unique index on `users` does (AC-01.3).
 
-/// Selects the person and the expiry of the link with the token hash `$1`, unless the account is
+/// Selects the person, their address and the expiry of the link with the token hash `$1`, unless the account is
 /// suspended or has another address by now. `$row_lock` ends the query.
 macro_rules! select_reset_sql {
     ($row_lock:literal) => {
         concat!(
-            "SELECT users.id, password_resets.expires_at FROM password_resets \
+            "SELECT users.id, users.email, password_resets.expires_at FROM password_resets \
              JOIN users ON users.id = password_resets.user_id \
              WHERE password_resets.token_hash = $1 AND users.suspended_at IS NULL \
              AND lower(users.email) = lower(password_resets.email)",
@@ -41,5 +41,5 @@ pub(super) const SET_PASSWORD_AND_CONFIRM_EMAIL: &str = "UPDATE users SET passwo
 /// Ends every session of the person `$1`.
 pub(super) const DELETE_SESSIONS: &str = "DELETE FROM sessions WHERE user_id = $1";
 
-/// A link's person and expiry.
-pub(super) type ResetRow = (String, String);
+/// A link's person, their address and the expiry.
+pub(super) type ResetRow = (String, String, String);

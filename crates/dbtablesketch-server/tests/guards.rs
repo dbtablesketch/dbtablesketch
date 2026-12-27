@@ -717,6 +717,39 @@ async fn the_password_reset_pages_open_signed_out_and_signed_in() {
     }
 }
 
+// AC: AC-06.1
+// AC: AC-06.6
+#[tokio::test]
+async fn the_pages_of_a_mails_links_open_signed_out_and_signed_in() {
+    let server = TestServer::start("mail-link-pages").await;
+    let before_setup = server.send("GET", "/unsubscribe", None, &[]).await;
+    assert_eq!(location(&before_setup), "/setup");
+
+    let session_token = server.set_up_admin().await;
+    let cookie = cookie_header(&session_token);
+    let signed_in_headers = [(COOKIE.as_str(), cookie.as_str())];
+    for path in ["/confirm-email", "/unsubscribe"] {
+        for headers in [&[][..], &signed_in_headers[..]] {
+            let response = server.send("GET", path, None, headers).await;
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            assert!(body_text(response).await.contains(INDEX_MARKER), "{path}");
+        }
+    }
+
+    // Only the pages themselves are open, and the settings page is not.
+    for (path, expected_location) in [
+        ("/confirm-email/more", "/login?next=%2Fconfirm-email%2Fmore"),
+        ("/unsubscribed", "/login?next=%2Funsubscribed"),
+        (
+            "/settings/notifications",
+            "/login?next=%2Fsettings%2Fnotifications",
+        ),
+    ] {
+        let response = server.send("GET", path, None, &[]).await;
+        assert_eq!(location(&response), expected_location, "{path}");
+    }
+}
+
 // AC: IM-12.1
 #[tokio::test]
 async fn the_tools_pages_open_signed_out_but_not_before_setup() {

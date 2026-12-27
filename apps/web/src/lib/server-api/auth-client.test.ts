@@ -327,3 +327,12 @@ describe("the auth client", () => {
     expect(retryAfterSecondsOf("Wed, 21 Oct 2026 07:28:00 GMT")).toBeNull();
   });
 });
+
+test("TM-09.2 a server that cannot say whether email is on reads as one without it", async () => {
+  const { client } = fakeFetch([
+    jsonResponse(200, { email_on: true }),
+    jsonResponse(500, { error: { code: "internal", message: "Broken." } }),
+  ]);
+  expect(await client.readIsEmailOn()).toBe(true);
+  expect(await client.readIsEmailOn()).toBe(false);
+});

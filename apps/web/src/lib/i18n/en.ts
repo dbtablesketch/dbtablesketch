@@ -1297,6 +1297,7 @@ export const messages = {
     backToDiagrams: "Back to diagrams",
     navigationLabel: "Settings sections",
     account: "Account",
+    notifications: "Notifications",
     auditLog: "Audit log",
     instance: "Instance",
     instanceDescription: "Settings for everyone on this server. Only its admin sees them.",

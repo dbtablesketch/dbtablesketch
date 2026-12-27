@@ -1,6 +1,12 @@
 // The server's endpoints for who has access to a diagram (TM-04): the list, the levels given to people
 // and user groups, and the invitations of guests (TM-06). Every failure is an `AuthRequestError` (server-api-request.ts).
 import {
+  madeEmailStatusOf,
+  pendingEmailStatusOf,
+  type MadeEmailStatus,
+  type PendingEmailStatus,
+} from "#lib/server-api/invitation-email.ts";
+import {
   AuthRequestError,
   ServerApiRequester,
   unexpectedAnswerCode,
@@ -50,10 +56,11 @@ export type GuestInvitation = {
   inviterName: string;
   /** RFC 3339 text. */
   expiresAt: string;
+  emailStatus: PendingEmailStatus;
 };
 
 /** An invitation just made. No other answer ever holds its link. */
-export type MadeGuestInvitation = { email: string; link: string };
+export type MadeGuestInvitation = { email: string; link: string; emailStatus: MadeEmailStatus };
 
 /** Who has access to a diagram (TM-04.3). */
 export type AccessList = {
@@ -109,12 +116,13 @@ export class AccessClient {
         isEveryone: is_everyone,
         level,
       })),
-      invitations: invitations.map(({ id, email, level, inviter_name, expires_at }) => ({
-        id,
-        email,
-        level,
-        inviterName: inviter_name,
-        expiresAt: expires_at,
+      invitations: invitations.map((invitation) => ({
+        id: invitation.id,
+        email: invitation.email,
+        level: invitation.level,
+        inviterName: invitation.inviter_name,
+        expiresAt: invitation.expires_at,
+        emailStatus: pendingEmailStatusOf(invitation.email_status),
       })),
     };
   }
@@ -133,12 +141,21 @@ export class AccessClient {
    * `POST /api/diagrams/{diagram_id}/invitations` (TM-06.1): takes the place of one for this email.
    */
   async invite(diagramId: string, email: string, level: GuestLevel): Promise<MadeGuestInvitation> {
-    const made = await this.#requester.send<MadeGuestInvitation>(
-      "POST",
-      invitationsPath(diagramId),
-      { email, level },
+    return madeGuestInvitationOf(
+      await this.#requester.send<MadeGuestInvitationBody>("POST", invitationsPath(diagramId), {
+        email,
+        level,
+      }),
     );
-    return { email: made.email, link: made.link };
+  }
+
+  /**
+   * `POST .../invitations/{invitation_id}/send-again` (TM-09.4): with a new link, the old one stops
+   * working; 404 `invitation_not_found`.
+   */
+  async sendInvitationAgain(diagramId: string, invitationId: string): Promise<MadeGuestInvitation> {
+    const path = `${invitationsPath(diagramId)}/${encodeURIComponent(invitationId)}/send-again`;
+    return madeGuestInvitationOf(await this.#requester.send<MadeGuestInvitationBody>("POST", path));
   }
 
   /** `DELETE` of an invitation (TM-06.5): also when there is none. */
@@ -177,7 +194,10 @@ type GuestInvitationBody = {
   level: GuestLevel;
   inviter_name: string;
   expires_at: string;
+  email_status: string | null;
 };
+
+type MadeGuestInvitationBody = { email: string; link: string; email_status: string };
 
 type AccessListBody = {
   team_id: string | null;
@@ -186,6 +206,14 @@ type AccessListBody = {
   groups: GroupAccessBody[];
   invitations: GuestInvitationBody[];
 };
+
+function madeGuestInvitationOf(body: MadeGuestInvitationBody): MadeGuestInvitation {
+  return {
+    email: body.email,
+    link: body.link,
+    emailStatus: madeEmailStatusOf(body.email_status),
+  };
+}
 
 function personAccessOf(person: PersonAccessBody): PersonAccess {
   const { source } = person;

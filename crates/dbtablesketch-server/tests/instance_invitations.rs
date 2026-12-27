@@ -104,7 +104,7 @@ async fn sv_10_2_inviting_to_the_instance_answers_as_to_a_team_and_shows_the_lin
         let body = made.json();
         assert_eq!(
             field_names(&body),
-            ["email", "expires_at", "id", "link", "role"],
+            ["email", "email_status", "expires_at", "id", "link", "role"],
             "{case}"
         );
         assert!(body["email"] == email, "{case}: another email");
@@ -126,7 +126,14 @@ async fn sv_10_2_inviting_to_the_instance_answers_as_to_a_team_and_shows_the_lin
     assert!(entries[0]["email"] == MEMBER_EMAIL && entries[1]["email"] == NEW_EMAIL);
     assert_eq!(
         field_names(&entries[1]),
-        ["email", "expires_at", "id", "inviter_name", "role"]
+        [
+            "email",
+            "email_status",
+            "expires_at",
+            "id",
+            "inviter_name",
+            "role"
+        ]
     );
 
     let opened = send_signed_out(&server, READ_PATH, &token_body(&second_token)).await;

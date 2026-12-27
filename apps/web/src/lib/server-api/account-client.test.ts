@@ -56,6 +56,20 @@ async function caughtError(promise: Promise<unknown>): Promise<AuthRequestError>
 }
 
 describe("the account client", () => {
+  test("AC-06.1 a confirmation is asked for, and its token goes in the body only", async () => {
+    const { client, requests } = fakeFetch([
+      new Response(null, { status: 202 }),
+      noContentResponse(),
+    ]);
+    await client.sendEmailConfirmation();
+    await client.confirmEmail("link-token");
+    expect(requests.map(({ path, init }) => [init.method, path])).toEqual([
+      ["POST", "/api/account/email-confirmation"],
+      ["PUT", "/api/account/email-confirmation"],
+    ]);
+    expect(sentBody(requests[1])).toEqual({ token: "link-token" });
+  });
+
   test("AC-01.5 reading the account answers the signed-in user", async () => {
     const { client, requests } = fakeFetch([jsonResponse(200, { user: member })]);
 

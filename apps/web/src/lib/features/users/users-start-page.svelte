@@ -10,6 +10,7 @@
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { usersMessages } from "#lib/i18n/users-messages.ts";
+  import { AuthClient } from "#lib/server-api/auth-client.ts";
   import { UsersClient } from "#lib/server-api/users-client.ts";
 
   import { InstanceInvitationsState } from "./instance-invitations-state.svelte.ts";
@@ -20,6 +21,7 @@
 
   const session = useSettingsSession();
   const usersClient = new UsersClient(messages.accountPages);
+  const authClient = new AuthClient(messages.accountPages);
   const isAllowed = session.isAdmin;
 
   const leavePage = () => void goto(resolve("/settings/account"), { replaceState: true });
@@ -50,6 +52,8 @@
     {
       listInvitations: () => usersClient.listInvitations(),
       invite: (email) => usersClient.invite(email),
+      readIsEmailOn: () => authClient.readIsEmailOn(),
+      sendInvitationAgain: (invitationId) => usersClient.sendInvitationAgain(invitationId),
       revokeInvitation: (invitationId) => usersClient.revokeInvitation(invitationId),
       ...leavingPorts,
     },

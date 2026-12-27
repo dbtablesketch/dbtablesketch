@@ -6,8 +6,10 @@
 
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { messages } from "#lib/i18n/en.ts";
+  import { invitationMailMessages } from "#lib/i18n/invitation-mail-messages.ts";
 
   import DeleteTeamForm from "./delete-team-form.svelte";
+  import { describeInvitationLink } from "./invitation-link-text.ts";
   import InvitationLink from "./invitation-link.svelte";
   import InviteForm from "./invite-form.svelte";
   import type { TeamSettingsState } from "./team-settings-state.svelte.ts";
@@ -74,10 +76,16 @@
     }}
   >
     {#if dialog?.kind === "invite"}
-      {@render header(labels.inviteTitle, labels.inviteDescription)}
+      {@render header(
+        labels.inviteTitle,
+        teamState.isEmailOn ? invitationMailMessages.inviteDescription : labels.inviteDescription,
+      )}
       <InviteForm {teamState} />
     {:else if dialog?.kind === "invitation-link"}
-      {@render header(labels.linkTitle, labels.linkDescription(dialog.invitation.email))}
+      {@render header(
+        labels.linkTitle,
+        describeInvitationLink(dialog.invitation, teamState.isEmailOn),
+      )}
       <InvitationLink link={dialog.invitation.link} onDone={() => teamState.closeDialog()} />
     {:else if dialog?.kind === "remove"}
       {@const { member } = dialog}

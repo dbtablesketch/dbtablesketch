@@ -61,7 +61,7 @@ async fn tm_06_1_a_guest_is_invited_to_a_personal_diagram_and_to_a_teams() {
             let body = made.json();
             assert_eq!(
                 field_names(&body),
-                ["email", "expires_at", "id", "level", "link"]
+                ["email", "email_status", "expires_at", "id", "level", "link"]
             );
             assert_eq!(body["level"], level);
             assert_eq!(body["expires_at"], "2026-12-20T09:30:00Z");

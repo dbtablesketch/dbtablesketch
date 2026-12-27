@@ -111,6 +111,7 @@ test("SV-10.2 the invitations to the instance have addresses of their own", asyn
       role: "member",
       inviterName: "Ada",
       expiresAt: "2027-01-03",
+      emailStatus: null,
     },
   ]);
   const inviting = clientAnswering(answering({ ...invitation, id: "a", link: "link" }));
@@ -119,6 +120,7 @@ test("SV-10.2 the invitations to the instance have addresses of their own", asyn
     role: "member",
     expiresAt: "2027-01-03",
     link: "link",
+    emailStatus: "not_sent",
   });
   const revoking = clientAnswering(() => new Response(null, { status: 204 }));
   await revoking.client.revokeInvitation("a/b");
@@ -126,5 +128,24 @@ test("SV-10.2 the invitations to the instance have addresses of their own", asyn
     { method: "GET", path: "/api/instance/invitations", body: undefined },
     { method: "POST", path: "/api/instance/invitations", body: '{"email":"fred@example.com"}' },
     { method: "DELETE", path: "/api/instance/invitations/a%2Fb", body: undefined },
+  ]);
+});
+
+test("TM-09.4 an invitation to the instance is sent again without a body", async () => {
+  const { client, requests } = clientAnswering(
+    answering({
+      email: "fred@example.com",
+      role: "member",
+      expires_at: "2027-01-03",
+      link: "new link",
+      email_status: "queued",
+    }),
+  );
+  expect(await client.sendInvitationAgain("a/b")).toMatchObject({
+    link: "new link",
+    emailStatus: "queued",
+  });
+  expect(requests).toEqual([
+    { method: "POST", path: "/api/instance/invitations/a%2Fb/send-again", body: undefined },
   ]);
 });

@@ -3,6 +3,12 @@
 // body only, never in an address. Every failure is an `AuthRequestError` (server-api-request.ts).
 import type { AuthUser } from "#lib/server-api/auth-client.ts";
 import {
+  madeEmailStatusOf,
+  pendingEmailStatusOf,
+  type MadeEmailStatus,
+  type PendingEmailStatus,
+} from "#lib/server-api/invitation-email.ts";
+import {
   AuthRequestError,
   ServerApiRequester,
   unexpectedAnswerCode,
@@ -45,10 +51,17 @@ export type PendingInvitation = {
   inviterName: string;
   /** RFC 3339 text. */
   expiresAt: string;
+  emailStatus: PendingEmailStatus;
 };
 
 /** An invitation just made. No other answer ever holds its link (TM-01.2). */
-export type MadeInvitation = { email: string; role: InvitedRole; expiresAt: string; link: string };
+export type MadeInvitation = {
+  email: string;
+  role: InvitedRole;
+  expiresAt: string;
+  link: string;
+  emailStatus: MadeEmailStatus;
+};
 
 /** What an invitation is to: a team, one diagram as a guest (TM-06.1), or the instance (SV-10.2). */
 export type InvitationTarget =
@@ -200,6 +213,15 @@ export class TeamsClient {
     await this.#requester.sendWithoutAnswer("DELETE", path);
   }
 
+  /**
+   * `POST /api/teams/{team_id}/invitations/{invitation_id}/send-again` (TM-09.4): with a new link, the
+   * old one stops working; 404 `invitation_not_found`.
+   */
+  async sendInvitationAgain(teamId: string, invitationId: string): Promise<MadeInvitation> {
+    const path = teamPath(teamId, "invitations", invitationId, "send-again");
+    return madeInvitationOf(await this.#requester.send<MadeInvitationBody>("POST", path));
+  }
+
   /** `POST /api/invitations/read`: needs no session; 404 `invitation_not_found`. */
   async readInvitation(token: string): Promise<OpenedInvitation> {
     const answer = await this.#requester.send<Record<string, unknown>>(
@@ -293,6 +315,7 @@ export type PendingInvitationBody = {
   role: InvitedRole;
   inviter_name: string;
   expires_at: string;
+  email_status: string | null;
 };
 
 export type MadeInvitationBody = {
@@ -300,16 +323,30 @@ export type MadeInvitationBody = {
   role: InvitedRole;
   expires_at: string;
   link: string;
+  email_status: string;
 };
 
 export function pendingInvitationOf(body: PendingInvitationBody): PendingInvitation {
-  const { id, email, role, inviter_name, expires_at } = body;
-  return { id, email, role, inviterName: inviter_name, expiresAt: expires_at };
+  const { id, email, role, inviter_name, expires_at, email_status } = body;
+  return {
+    id,
+    email,
+    role,
+    inviterName: inviter_name,
+    expiresAt: expires_at,
+    emailStatus: pendingEmailStatusOf(email_status),
+  };
 }
 
 export function madeInvitationOf(body: MadeInvitationBody): MadeInvitation {
-  const { email, role, expires_at, link } = body;
-  return { email, role, expiresAt: expires_at, link };
+  const { email, role, expires_at, link, email_status } = body;
+  return {
+    email,
+    role,
+    expiresAt: expires_at,
+    link,
+    emailStatus: madeEmailStatusOf(email_status),
+  };
 }
 
 function teamMemberOf({ user_id, name, email, role }: TeamMemberBody): TeamMember {

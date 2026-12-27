@@ -66,7 +66,7 @@ impl GrantRepository for SqliteDatabase {
         grantee: Grantee<'_>,
         level: AccessLevel,
         audit_source: AuditSource<'_>,
-    ) -> Result<(), AppError> {
+    ) -> Result<Option<AccessLevel>, AppError> {
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
         read_standing(&mut transaction, diagram_id, grantee)
             .await?
@@ -96,7 +96,8 @@ impl GrantRepository for SqliteDatabase {
             )
             .await?;
         }
-        transaction.commit().await.map_err(AppError::internal)
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(old_level)
     }
 
     async fn remove_grant(

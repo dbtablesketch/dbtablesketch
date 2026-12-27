@@ -93,7 +93,7 @@ async fn expected_change(
             AuditKind::DiagramAccessRemoved,
             json!({ "group": readers, "level": { "old": "view", "new": null } }),
         ),
-        ("POST", "/invitations") => (
+        ("POST", "/invitations" | "/invitations/{invitation_id}/send-again") => (
             AuditKind::DiagramInvitationCreated,
             json!({
                 "invitation_id": answer.json()["id"],
@@ -131,8 +131,8 @@ async fn sv_12_1_each_change_of_access_to_a_diagram_writes_the_one_event_its_lin
         }
         assert_eq!(stored_events(database).await, expected_events, "{case}");
 
-        // Sent again it finds everything as it wants it, or nothing to change. Only an invitation
-        // and a link are new ones each time.
+        // Sent again it finds everything as it wants it, or nothing to change. Only an invitation's
+        // link and a public link are new ones each time.
         route_server.member_sends(rule, LIBRARY_ID).await;
         let is_new_each_time = [
             [AuditKind::DiagramInvitationCreated].as_slice(),

@@ -79,11 +79,13 @@ mod batch_sql;
 mod diagram_list_sql;
 mod diagram_move_sql;
 mod document_sql;
+mod email_confirmation_sql;
 mod embed_token_sql;
 mod folder_sql;
 mod grant_sql;
 mod group_sql;
 mod invitation_sql;
+mod notification_sql;
 mod password_reset_sql;
 mod postgres;
 mod sqlite;
@@ -113,12 +115,14 @@ use crate::features::accounts::repository::UserRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
+use crate::features::email_confirmation::repository::EmailConfirmationRepository;
 use crate::features::embeds::repository::EmbedTokenRepository;
 use crate::features::folders::repository::FolderRepository;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
 use crate::features::invitations::repository::InvitationRepository;
 use crate::features::live::repository::BatchRepository;
+use crate::features::notifications::repository::NotificationRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::sharing::repository::{
     DiagramAccess, SharedVersion, SharedVersionListEntry, SharingRepository, Visibility,
@@ -157,6 +161,10 @@ pub struct AppDatabase {
     pub invitations: Arc<dyn InvitationRepository>,
     /// Where the links to set a new password are stored.
     pub password_resets: Arc<dyn PasswordResetRepository>,
+    /// Where the links to confirm an address are stored.
+    pub email_confirmations: Arc<dyn EmailConfirmationRepository>,
+    /// Where people's choices about notifications are stored.
+    pub notifications: Arc<dyn NotificationRepository>,
     /// Where diagrams are stored.
     pub diagrams: Arc<dyn DiagramRepository>,
     /// Where folders are stored.
@@ -210,6 +218,8 @@ impl From<SqliteDatabase> for AppDatabase {
             user_groups: ports.clone(),
             invitations: ports.clone(),
             password_resets: ports.clone(),
+            email_confirmations: ports.clone(),
+            notifications: ports.clone(),
             diagrams: ports.clone(),
             folders: ports.clone(),
             batches: ports.clone(),
@@ -239,6 +249,8 @@ impl From<PostgresDatabase> for AppDatabase {
             user_groups: ports.clone(),
             invitations: ports.clone(),
             password_resets: ports.clone(),
+            email_confirmations: ports.clone(),
+            notifications: ports.clone(),
             diagrams: ports.clone(),
             folders: ports.clone(),
             batches: ports.clone(),

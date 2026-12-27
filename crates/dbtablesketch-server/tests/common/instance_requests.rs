@@ -58,6 +58,7 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             Some(json!({ "email": NEW_EMAIL }).to_string()),
             StatusCode::CREATED,
         ),
+        ("POST", "/invitations/{invitation_id}/send-again") => (None, StatusCode::OK),
         ("DELETE", "/invitations/{invitation_id}") => (None, StatusCode::NO_CONTENT),
         ("PUT", "/users/{user_id}/role") => (
             Some(json!({ "role": "admin" }).to_string()),
@@ -69,7 +70,7 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
 }
 
 /// A server on which the admin's request for this line is done, with an empty log. The member is
-/// suspended for the line that ends it, and an invitation is pending for the one that revokes it. The
+/// suspended for the line that ends it, and an invitation is pending for the ones that revoke it or send it again. The
 /// mail server runs as long as it is held.
 pub async fn start_for(
     rule: &InstanceRouteRule,
@@ -85,7 +86,7 @@ pub async fn start_for(
             )
             .await;
     }
-    if rule.path == "/invitations/{invitation_id}" {
+    if rule.path.starts_with("/invitations/{invitation_id}") {
         database
             .execute(
                 "INSERT INTO invitations (id, token_hash, email, invited_by, expires_at) \

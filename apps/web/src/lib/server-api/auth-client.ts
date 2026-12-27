@@ -139,4 +139,12 @@ export class AuthClient {
       sourceUrl: typeof sourceUrl === "string" && webAddress.test(sourceUrl) ? sourceUrl : null,
     };
   }
+
+  /** Whether the server sends mails; false as well when that cannot be read. */
+  async readIsEmailOn(): Promise<boolean> {
+    return this.publicInstance().then(
+      ({ isEmailOn }) => isEmailOn,
+      () => false,
+    );
+  }
 }

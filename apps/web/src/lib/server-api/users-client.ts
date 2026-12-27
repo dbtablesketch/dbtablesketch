@@ -162,6 +162,19 @@ export class UsersClient {
     );
   }
 
+  /**
+   * `POST /api/instance/invitations/{invitation_id}/send-again` (TM-09.4): with a new link, the old one
+   * stops working; 404 `invitation_not_found`.
+   */
+  async sendInvitationAgain(invitationId: string): Promise<MadeInvitation> {
+    return madeInvitationOf(
+      await this.#requester.send<MadeInvitationBody>(
+        "POST",
+        `${invitationsPath}/${encodeURIComponent(invitationId)}/send-again`,
+      ),
+    );
+  }
+
   #unexpectedAnswer(): AuthRequestError {
     return new AuthRequestError({
       code: unexpectedAnswerCode,

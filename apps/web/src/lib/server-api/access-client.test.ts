@@ -51,6 +51,7 @@ test("TM-04.3 the list says what each person really has and where it comes from"
           level: "view",
           inviter_name: "Ada",
           expires_at: "2027-01-03T10:00:00Z",
+          email_status: "not_sent",
         },
       ],
     }),
@@ -84,6 +85,7 @@ test("TM-04.3 the list says what each person really has and where it comes from"
         level: "view",
         inviterName: "Ada",
         expiresAt: "2027-01-03T10:00:00Z",
+        emailStatus: "not_sent",
       },
     ],
   });
@@ -129,6 +131,7 @@ test("TM-06.1 TM-06.5 a guest is invited to the diagram, and the invitation is r
   expect(await made.client.invite("a diagram", "gus@example.com", "comment")).toEqual({
     email: "gus@example.com",
     link,
+    emailStatus: "not_sent",
   });
   expect(made.sent).toEqual([
     {
@@ -142,5 +145,24 @@ test("TM-06.1 TM-06.5 a guest is invited to the diagram, and the invitation is r
   await revoked.client.revokeInvitation("shop", "one/two");
   expect(revoked.sent).toEqual([
     { path: "/api/diagrams/shop/invitations/one%2Ftwo", method: "DELETE", body: undefined },
+  ]);
+});
+
+test("TM-09.4 a guest's invitation is sent again without a body", async () => {
+  const link = "https://example.com/invite#new-token";
+  const { client, sent } = clientAnswering(() =>
+    Response.json({ id: "one", email: "gus@example.com", link, email_status: "queued" }),
+  );
+  expect(await client.sendInvitationAgain("a diagram", "one/two")).toEqual({
+    email: "gus@example.com",
+    link,
+    emailStatus: "queued",
+  });
+  expect(sent).toEqual([
+    {
+      path: "/api/diagrams/a%20diagram/invitations/one%2Ftwo/send-again",
+      method: "POST",
+      body: undefined,
+    },
   ]);
 });

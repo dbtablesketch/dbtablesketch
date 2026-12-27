@@ -127,6 +127,7 @@ test("TM-02.6 members and invitations are read below the team, in the app's own 
         role: "admin",
         inviter_name: "Ada",
         expires_at: "2027-01-03T10:00:00Z",
+        email_status: "sent",
       },
     ]),
   );
@@ -137,6 +138,7 @@ test("TM-02.6 members and invitations are read below the team, in the app's own 
       role: "admin",
       inviterName: "Ada",
       expiresAt: "2027-01-03T10:00:00Z",
+      emailStatus: "sent",
     },
   ]);
 });
@@ -162,6 +164,7 @@ test("TM-02.6 each change of a team is one request below it", async () => {
     role: "admin",
     expiresAt: "2027-01-03T10:00:00Z",
     link: "https://example.com/invite#token",
+    emailStatus: "not_sent",
   });
   await client.revokeInvitation("shop", "invitation");
   await client.deleteTeam("shop", "Store");
@@ -240,5 +243,27 @@ test("TM-05.6 a group's requests name the team, the group and the person", async
     "PUT /api/teams/shop/groups/backend/members/bea",
     "DELETE /api/teams/shop/groups/backend/members/bea",
     "DELETE /api/teams/shop/groups/backend",
+  ]);
+});
+
+test("TM-09.4 sending an invitation again is a request below it, without a body", async () => {
+  const link = "https://example.com/invite#new-token";
+  const { client, sent } = clientAnswering(() =>
+    Response.json({
+      id: "one/two",
+      email: "bea@example.com",
+      role: "member",
+      expires_at: "2027-01-03T10:00:00Z",
+      link,
+      email_status: "queued",
+    }),
+  );
+  expect(await client.sendInvitationAgain("shop", "one/two")).toMatchObject({
+    email: "bea@example.com",
+    link,
+    emailStatus: "queued",
+  });
+  expect(sent).toEqual([
+    { path: "/api/teams/shop/invitations/one%2Ftwo/send-again", method: "POST", body: undefined },
   ]);
 });

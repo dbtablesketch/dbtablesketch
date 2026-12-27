@@ -17,6 +17,9 @@
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import type { PendingInvitation, TeamMember, TeamRole } from "#lib/server-api/teams-client.ts";
 
+  import InvitationActions, { invitationActionsId } from "./invitation-actions.svelte";
+  import InvitationMailStatus from "./invitation-mail-status.svelte";
+  import SendAgainDialog from "./send-again-dialog.svelte";
   import TeamDialogs from "./team-dialogs.svelte";
   import type { TeamSettingsState } from "./team-settings-state.svelte.ts";
 
@@ -73,10 +76,20 @@
   }
 
   async function revoke(invitation: PendingInvitation) {
-    const buttonId = `revoke-${invitation.id}`;
     await teamState.revoke(invitation);
     await tick();
-    focusButton(buttonId);
+    focusButton(invitationActionsId(invitation.id));
+  }
+
+  /** Stays while its dialog fades out. */
+  let sentAgainInvitation = $state.raw<PendingInvitation | null>(null);
+  let isSendAgainOpen = $state(false);
+
+  function finishDialog() {
+    focusButton(openerId);
+    if (teamState.dialog?.kind === "invitation-link") {
+      void teamState.readMailStatusAgain();
+    }
   }
 </script>
 
@@ -253,7 +266,13 @@
             {#each view.invitations as invitation (invitation.id)}
               <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
                 <div class="min-w-0 flex-1 basis-40">
-                  <p class="font-medium break-words">{invitation.email}</p>
+                  <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span class="min-w-0 font-medium wrap-anywhere">{invitation.email}</span>
+                    <InvitationMailStatus
+                      status={invitation.emailStatus}
+                      isEmailOn={teamState.isEmailOn}
+                    />
+                  </p>
                   <p class="break-words text-muted-foreground">
                     {labels.invitationDetails(
                       labels.roleNames[invitation.role],
@@ -262,13 +281,15 @@
                     )}
                   </p>
                 </div>
-                <Button
-                  id={`revoke-${invitation.id}`}
-                  variant="outline"
-                  size="sm"
-                  aria-label={labels.revokeInvitation(invitation.email)}
-                  onclick={() => void revoke(invitation)}>{labels.revoke}</Button
-                >
+                <InvitationActions
+                  {invitation}
+                  isEmailOn={teamState.isEmailOn}
+                  onSendAgain={() => {
+                    sentAgainInvitation = invitation;
+                    isSendAgainOpen = true;
+                  }}
+                  onRevoke={() => void revoke(invitation)}
+                />
               </li>
             {/each}
           </ul>
@@ -323,4 +344,17 @@
   {/if}
 </div>
 
-<TeamDialogs {teamState} teamName={storedName} onClosed={() => focusButton(openerId)} />
+<TeamDialogs {teamState} teamName={storedName} onClosed={finishDialog} />
+{#if sentAgainInvitation !== null}
+  {@const invitation = sentAgainInvitation}
+  <SendAgainDialog
+    email={invitation.email}
+    bind:isOpen={isSendAgainOpen}
+    isEmailOn={teamState.isEmailOn}
+    sendAgain={() => teamState.sendAgain(invitation)}
+    onClosed={() => {
+      focusButton(invitationActionsId(invitation.id));
+      void teamState.readMailStatusAgain();
+    }}
+  />
+{/if}

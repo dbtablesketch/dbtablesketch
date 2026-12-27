@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::invitation::{Invitation, InvitationTarget, InvitedRight};
+use super::invitation::{Invitation, InvitationEmailStatus, InvitationTarget, InvitedRight};
 use super::repository::AcceptedInvitation;
 use super::service::{MadeInvitation, OpenedInvitation};
 use crate::error::AppError;
@@ -11,6 +11,11 @@ use crate::features::access::level::AccessLevel;
 use crate::features::diagrams::dto::wire_time;
 use crate::features::teams::dto::TeamBody;
 use crate::features::teams::role::TeamRole;
+
+/// An invitation is sent unless the request says otherwise (TM-09.1).
+fn sends_email_by_default() -> bool {
+    true
+}
 
 /// The body of `POST /api/teams/{team_id}/invitations` (TM-01.2). A missing email counts as empty,
 /// a missing role as one that does not exist.
@@ -22,6 +27,9 @@ pub struct InviteToTeamRequest {
     /// `member` or `admin`.
     #[serde(default)]
     pub role: String,
+    /// Whether to send the link by mail too.
+    #[serde(default = "sends_email_by_default")]
+    pub send_email: bool,
 }
 
 /// The body of `POST /api/diagrams/{diagram_id}/invitations` (TM-06.1). A missing email counts as
@@ -34,6 +42,9 @@ pub struct InviteToDiagramRequest {
     /// `view` or `comment`.
     #[serde(default)]
     pub level: String,
+    /// Whether to send the link by mail too.
+    #[serde(default = "sends_email_by_default")]
+    pub send_email: bool,
 }
 
 /// The body of `POST /api/instance/invitations` (SV-10.2). A missing email counts as empty.
@@ -42,6 +53,9 @@ pub struct InviteToInstanceRequest {
     /// The invited email address.
     #[serde(default)]
     pub email: String,
+    /// Whether to send the link by mail too.
+    #[serde(default = "sends_email_by_default")]
+    pub send_email: bool,
 }
 
 /// The body of `POST /api/invitations/read` and `/accept`. A missing token counts as an unknown
@@ -68,7 +82,8 @@ pub struct InvitedSignUpRequest {
     pub password: String,
 }
 
-/// The answer to making an invitation, the only one that ever holds its link (TM-01.2).
+/// The answer to making an invitation or sending it again, the only ones that ever hold its link
+/// (TM-01.2, TM-09.4).
 #[derive(Serialize)]
 pub struct MadeInvitationBody {
     /// The invitation's id.
@@ -82,17 +97,20 @@ pub struct MadeInvitationBody {
     pub expires_at: String,
     /// The link to give to the invited person.
     pub link: String,
+    /// `queued` or `not_sent` (TM-09.1).
+    pub email_status: Option<InvitationEmailStatus>,
 }
 
 impl MadeInvitationBody {
     /// The answer with the link below the app's address.
     pub fn new(made: MadeInvitation, app_url: &str) -> Result<Self, AppError> {
         Ok(Self {
-            link: format!("{app_url}/invite#{}", made.token.as_str()),
-            id: made.id,
-            email: made.email,
-            right: made.right,
-            expires_at: wire_time(made.expires_at)?,
+            link: made.token.link(app_url),
+            id: made.invitation.id,
+            email: made.invitation.email,
+            right: made.invitation.target.right(),
+            expires_at: wire_time(made.invitation.expires_at)?,
+            email_status: made.invitation.email_status,
         })
     }
 }
@@ -112,6 +130,8 @@ pub struct PendingInvitationBody {
     pub inviter_name: String,
     /// When it stops working, as RFC 3339 text.
     pub expires_at: String,
+    /// `queued`, `sent` or `not_sent` (TM-09.4), null for one made before invitations were sent.
+    pub email_status: Option<InvitationEmailStatus>,
 }
 
 impl PendingInvitationBody {
@@ -123,6 +143,7 @@ impl PendingInvitationBody {
             right: invitation.target.right(),
             inviter_name: invitation.inviter_name,
             expires_at: wire_time(invitation.expires_at)?,
+            email_status: invitation.email_status,
         })
     }
 }
