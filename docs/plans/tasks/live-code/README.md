@@ -126,6 +126,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
   An undo of typed code clones and compares the whole document on the server besides: not measured.
 - Sizes: `core.wasm` and `dbml.wasm` are built without `live`, so what is new is not in them; the `wasm` job on this commit has the numbers.
+- Checked by the adviser on Part 3 is checked from its Status, Handoff and commits; none of its tests had run when part 4 began.
 - Left: parts 4, 4b and 5.
 - For part 4:
   - `simulated_network.rs` has a server that reads code (`accept_code`) and an editor with the code on screen (`open_code`, `type_over`, `start_typing`, `finish`). `any_row_of_typing_drawing_and_undoing_ends_equal` is a small run with two editors and no lost connections; the simulation can start from it.

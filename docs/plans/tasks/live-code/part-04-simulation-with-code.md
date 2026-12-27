@@ -15,6 +15,9 @@ However code and canvas changes meet, text and schema agree and every copy is eq
 - `live/simulation_tests.rs` has four tests of 250 runs, 34 to 38 s each on CI; `LIVE_RUN_SEED=<seed>` runs one alone. `live/simulated_network.rs` has the editors and the smallest server.
 - `dbml/edits/every_operation_tests.rs` has a fixture with comments for every operation, `dbml/round_trip_tests.rs` others.
 - Reading whole texts makes a run slower: use small documents, and split into tests that run beside each other.
+- From the adviser's reading of part 2, to mend first in `live/moved_code.rs`: `move_code` keeps the places of text that was left alone (`left_alone`) with `place_behind`, which holds only while no later batch takes such a place away. When a later batch deletes across the end (or the start) of a kept span, that change is not counted, the span is wrong, and `stands_alone` looks at the wrong units: code could be refused for nothing or accepted run together. Cut the span to what is left of it, and add a test with three batches (one that deletes around the typed line, one that deletes across its end, then the typed code).
+- Let the simulation also type a deletion inside text that the same person's waiting canvas change wrote, with a server edit that differs from the editor's (`taken_back` in `edits_between`): the deletion is dropped there and the server's text stands. Nothing typed is lost, but every copy still has to end equal.
+- Begin with the check runs of `f6a74ad7`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
