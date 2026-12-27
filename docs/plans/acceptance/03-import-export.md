@@ -108,7 +108,7 @@ Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-i
 - [x] IM-12.2 While text is entered, the page shows the import log's counts and its warnings and skipped statements with line numbers (IM-04.1), read in the browser by the core; text that cannot be read shows its error with line and column, and Create diagram stays disabled. (#975)
 - [x] IM-12.3 Create diagram makes a new diagram in the chosen or detected dialect with the import applied and laid out (CV-05.2) and opens it in the editor: a local diagram in browser storage in static mode (PG-08), a draft until saved in server mode, as a `#ddl=` link opens one (PG-04). (#975)
 - [x] IM-12.4 The diagram list in static mode and the dashboard in server mode have a Tools link to `/tools`, which lists SQL to diagram, DBML to diagram and the SQL formatter (TL-01) with a line on each; each tools page has its own page title and description. (#975)
-- [ ] IM-12.5 The start page of static mode, the dashboard and `/draw` have a section Tools with a card for each page of `/tools`, in its order, with the name and the line it has there; a card opens its page. No start page links to a design preview, in any build, and the previews' own addresses still open (Playwright on both builds).
+- [x] IM-12.5 The start page of static mode, the dashboard and `/draw` have a section Tools with a card for each page of `/tools`, in its order, with the name and the line it has there; a card opens its page. No start page links to a design preview, in any build, and the previews' own addresses still open (Playwright on both builds). (#1123)
 
 ## IM-13 Imported foreign keys link to existing tables
 
@@ -219,6 +219,16 @@ Phase 2, static and server mode: the browser renders the PDF ([04-decisions.md](
 - [x] EX-09.1 Data dictionary (PDF), under the dialog's docs formats, downloads `<diagram>-data-dictionary.pdf` as `application/pdf` (the file starts with `%PDF-`) with the pages DC-05 defines; the format has no options and the dialog says "This format has no options." (#1023)
 - [x] EX-09.2 The scope applies (EX-01.2): with a selection or a group, a test extracts the PDF's text and finds every table in the scope and no other table. (#1023)
 - [x] EX-09.3 The PDF is written in the browser in both modes: no request leaves the page while it is written (a test checks the hosts the page requests), in server mode as in static mode. (#1023)
+
+## EX-15 Diagram PDF
+
+Phase 3, static and server mode: the browser writes the PDF. Plan: [02-feature-inventory.md](../02-feature-inventory.md#15-export). Asked for by the owner on 2026-12-27: the diagram as a PDF that looks like the canvas. EX-09 is the data dictionary, another file.
+
+- [ ] EX-15.1 PDF, under the export dialog's Image formats, downloads `<diagram>.pdf` as `application/pdf` with the diagram on one page: tables, relationship lines with their ends and labels, groups and notes where the canvas has them, every table at full detail whatever the zoom, and nothing outside the scope (EX-01.2).
+- [ ] EX-15.2 The page of the PDF, drawn by a reader that is not ours, looks like the PNG of the same diagram and style but for its fonts, in the light and the dark theme, with the grid and the shadows of Online docs and without them in Print (a pixel comparison with a limit).
+- [ ] EX-15.3 Shapes are vector shapes, and texts are text in embedded fonts: a test reads every table and column name of the scope out of the file, and the file holds no picture of the diagram.
+- [ ] EX-15.4 Page size is Fit to diagram (the default), A4 or A3; on A4 and A3 the whole diagram is made to fit inside a margin, upright or on its side, whichever makes it larger. A diagram larger than the 200 inches a PDF page may have is made smaller to fit, not refused.
+- [ ] EX-15.5 The PDF is written in the browser in both modes: no request goes to another host, the writer and its fonts load only when a PDF is asked for, and no main-thread task takes longer than the PDF budget of `performance-budgets.json` allows while one of 500 tables is written.
 
 ## EX-10 Markdown for AI
 

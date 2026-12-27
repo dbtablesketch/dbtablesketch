@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue start-page-templates part N from docs/plans/tasks/start-page-templates/README.md.
+Continue start-page-templates part N from docs/plans/archive/start-page-templates/README.md.
 ```
 
 The session then:

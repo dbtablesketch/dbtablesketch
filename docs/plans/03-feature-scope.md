@@ -149,6 +149,8 @@ Goal: the same editor, self-hosted, with accounts and server storage.
   teams from a claim (TM-10), audit log (SV-12)
 - Start page: TP-01 five templates of common apps, and the tools as cards
   (IM-12.5), in place of the design previews (owner, 2026-12-27, D28)
+- Export: EX-15 the diagram as a PDF that looks like the canvas (owner,
+  2026-12-27), built before `email-sending`
 - Email: SMTP settings (SV-11), invites (TM-09), notifications (AC-06) and
   password reset by email (AC-05; D6, D25; PostgreSQL as the app database moved to Phase 1b,
   SV-07)
