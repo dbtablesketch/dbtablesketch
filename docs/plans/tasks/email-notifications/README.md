@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/email-notifications` | 2026-12-28 |
 | Branch | `feat/email-notifications` from `origin/develop` at `3c3d5b3c`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#1060] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-28 |
+| Pull request | #1195 (draft; part 5 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #1060 (AC-06), with #1051 (TM-09); part sub-issues #1190 to #1194 (label `part`) | 2026-12-28 |
 | Criteria | TM-09.1 to TM-09.5, AC-06.1 to AC-06.7 (AC-06.7 but for a connected provider, ticked after `single-sign-on`), AC-05.5, and the mailed invitation of SV-11.6 (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
