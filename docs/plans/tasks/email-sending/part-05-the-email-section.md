@@ -13,6 +13,8 @@ An admin sets up email, tests it and sees what the environment has set.
 ## Known facts
 
 - `apps/web/src/routes/settings/instance/+page.svelte` shows field errors under a refused setting; `features/settings/updates-section.svelte` is a section with its own client; `apps/web/tests/server/settings-updates.spec.ts` is its test.
+- `people-and-guests` runs beside this part, in the server now and in the browser from its part 6: new texts of this task go into a file of their own beside `i18n/en.ts` (that task has `people-messages.ts`), not into `en.ts`, and `performance-budgets.json` changes only when the `js` job says it must.
+- Begin with the check runs of `f2a6c165`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
