@@ -15,7 +15,7 @@ use crate::protocol::{CoreFailure, ErrorCode, TextChange};
 const LATER: &str = "2026-12-27T10:00:00.000Z";
 
 /// Comments, blank lines and uneven spacing.
-const SHOP: &str = "\
+pub(super) const SHOP: &str = "\
 // The shop: stays as it is
 
 Enum order_state {
@@ -65,7 +65,7 @@ Note todo {
 ";
 
 /// A diagram that keeps `text` and has what it says.
-fn diagram_with_text(text: &str) -> Diagram {
+pub(super) fn diagram_with_text(text: &str) -> Diagram {
     let mut document = diagram();
     document.schema = serde_json::from_value(json!({
         "schemas": [], "enums": [], "tables": [], "relationships": [], "groups": [], "notes": [],
@@ -123,8 +123,9 @@ impl Copies {
     fn open_again(&mut self) {
         let document = serde_json::from_str(&self.server.to_json()).expect("the document");
         self.server = LiveDocument::new(document, self.server.revision());
+        // Half a table in a text with errors gets an id, which nothing keeps.
         self.server
-            .follow_code(&mut || unreachable!("the text brings nothing new"))
+            .follow_code(&mut || "not kept".to_string())
             .expect("the text is read");
     }
 
@@ -225,7 +226,7 @@ impl Copies {
     }
 }
 
-fn read_beside(text: &str, diagram: &Diagram) -> ReadText {
+pub(super) fn read_beside(text: &str, diagram: &Diagram) -> ReadText {
     let mut id_count = 0;
     ReadText::new(
         text.to_owned(),
@@ -417,7 +418,9 @@ fn what_is_added_changes_no_line_and_what_is_deleted_only_its_own() {
         &["Table items", "item_id int", "}"],
     );
     let set_values = |names: &[&str]| {
-        let values: Vec<Value> = names.iter().map(|name| json!({ "name": name })).collect();
+        let values: Vec<Value> = (names.iter())
+            .map(|name| json!({ "name": name, "comment": "" }))
+            .collect();
         move |copies: &Copies| {
             let named_enum = &copies.server.diagram().schema.enums[0];
             json!([{ "op": "enum.update", "id": named_enum.id, "set": { "values": values } }])
