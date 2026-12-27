@@ -113,6 +113,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Tests: `live/live_code_tests.rs`, written and checked by clippy only. No test of this part has run anywhere yet; CI on this commit is open, and on `064315ed` the Rust jobs had not finished. Part 2 reads the check runs first and fixes what failed.
 - Local checks: `cargo clippy` and `cargo fmt --check` pass. `bun run check` stops at the type check of `apps/web`, since the WebAssembly modules are not built in this worktree; no TypeScript changed.
 - Sizes on `064315ed`: `core.wasm` 470,677 bytes gzip (19 more than on `e03c0e01`), `dbml.wasm` 401,114 (149 more). The commit after it takes the cause in `dbml.wasm` out again, which the `wasm` job has to show. `live_batch_speed` was not run again. The image's budget is checked by the Docker workflow.
+- Checked by the adviser on Part 1 is checked from its code, Status and Handoff; its tests had not run when part 2 began.
 - Left: parts 2 to 5.
 - For part 2: typed code goes through the same `CodeReader`. After `open` or `follow` in the state `Follows` its last reading is the document. In the state `HasErrors` the reader is empty, so give it the diagram first (`start_reader`).
 - For part 3: when a batch wrote the whole text again (D5, CM-03.7) nothing in it says so; an editor that wants to warn that the comments are gone needs a field for it.

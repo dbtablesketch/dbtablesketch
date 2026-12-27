@@ -17,6 +17,10 @@ Two people who type at the same moment both keep every character, and code that 
 - `finish_code_reading` and `code_mode/document_change.rs` make a reading into recorded changes: `LayoutChange::following`, `DocumentChange::record`, places for new objects (`new_object_places.rs`), `settle_key_columns`.
 - `find_reason` (`live/same_moment.rs`) names who did it from the ids in a failure; errors of a text hold names and places, not ids.
 - `keep_known_objects` matches by name and asks `new_id` for new objects. The document says that new objects of typed code take the sender's id for the object of that name.
+- Part 1's tests (`live/live_code_tests.rs`) run for the first time on `d57cd22c`. Look at the `wasm` job too: `dbml.wasm` has to be back at the size of `develop` (401,114 bytes gzip on `064315ed` were 149 more).
+- Following a canvas change on 2,000 tables takes 0.4 s; that is part 4b, not this one.
+- `examples/live_code_speed.rs` measured a typed change of a sticky note for the whole text. Add a table renamed in its block and in its `Ref` lines, which also has to stay within 300 ms; measure it by the way part 1 did, once this part's reading is there.
+- Begin with the check runs of `d57cd22c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
