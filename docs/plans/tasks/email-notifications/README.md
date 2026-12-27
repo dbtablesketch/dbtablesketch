@@ -92,6 +92,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-28, part 2): with email on, the row of an invitation has a menu with Send again and Revoke; with email off it keeps its Revoke button. Reason: a menu of one entry would only add a step, and nothing changes for a server without email.
 - D10 (2026-12-28, part 2): Send again asks first and says that the old link stops working, then shows the new one. Reason: the old link may be in somebody's hands already.
 - D11 (2026-12-28, part 2): with email on, the form says before it is sent that a mail goes out, and its button is Send invitation in place of Create link. Reason: nobody should send a mail without knowing.
+- D12 (2026-12-28, part 3): all JavaScript may be 1,000,000 bytes gzip, from 990,000. Reason: part 2 measured 990,870 on CI, 3,601 more than `develop` (987,269), with its menu, dialog, status and texts already shared by the three places that invite; part 5 adds two pages and a settings page. The first load stays at 175,777 of 190,000.
 
 ## Handoff
 
