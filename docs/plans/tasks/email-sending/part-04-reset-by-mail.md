@@ -16,6 +16,8 @@ A person gets a new password by mail, and nobody learns who has an account.
 - `features/accounts/reset_password.rs` applies the password rule, stores the hash and ends every session: the new route uses it and does not repeat it.
 - `features/auth/sign_in_limit.rs` is the pattern for a limit in memory, `client_address.rs` gives the address.
 - `users.suspended_at` came with `0012_teams.sql`; `email_confirmed_at` is not there yet.
+- `people-and-guests` is in the server too (its parts 3 to 5) while part 4 runs, so look with `pgrep -x cargo` before each `cargo` command and wait for the other one. This task takes migration 0013; that one makes none.
+- Begin with the check runs of `24ed84ef`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
