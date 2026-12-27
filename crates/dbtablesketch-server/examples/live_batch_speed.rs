@@ -9,7 +9,6 @@
 
 use std::collections::HashMap;
 use std::error::Error;
-use std::path::Path;
 use std::time::Instant;
 
 use axum::extract::FromRef;
@@ -88,9 +87,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
         milliseconds_since(start)
     );
 
-    let log_path = Path::new(&settings.data_dir).join("dbtablesketch.sqlite3-wal");
-    let log_bytes = || std::fs::metadata(&log_path).map_or(0, |log| log.len());
-    let log_bytes_before = log_bytes();
     let steps: [(&str, MakeOperations); 3] = [
         ("moving a table", |number| {
             json!([{ "op": "layout.move",
@@ -126,12 +122,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
         }
         print_times(step, times);
     }
-    println!(
-        "SQLite's log grew by         {:>8} bytes with {} batches",
-        log_bytes().saturating_sub(log_bytes_before),
-        3 * RUN_COUNT
-    );
-
     let start = Instant::now();
     service.write_documents().await;
     println!(

@@ -77,7 +77,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The live document (2026-12-27; CI on its last commit is still open)
 - [x] Part 2 The editor's half (2026-12-27; every Rust test and CodeQL passed on `45688760`, CI on the handover commit is open)
 - [x] Part 3 Stored batches (2026-12-27; its tests have not run yet, CI on its commit is open)
-- [ ] Part 4 One order for each diagram
+- [x] Part 4 One order for each diagram (2026-12-27; CI on its last commit is open)
 - [ ] Part 5 The connection
 - [ ] Part 6 Limits and stopping
 - [ ] Part 7 One way to save
@@ -108,16 +108,33 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 and 2 in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules), and part 3, the batches in both databases.
+- Done: part 4, the order of each diagram in `crates/dbtablesketch-server/src/features/live/`; parts 1 and 2 in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules), and part 3, the batches in both databases.
+- Part 4, for parts 5 to 7 (`LiveService`, from `AppState` with `FromRef`; nothing calls it from a route yet):
+  - `join(user_id, diagram_id, revision)` needs view and gives a `LiveSeat { revision, missing_batches, events }` or `ReloadNeeded`. First the missing batches, then `events`: none is left out and none comes twice. Dropping the seat leaves the diagram. After the event `ReloadNeeded` the channel is closed until the editor joins again.
+  - `accept(user_id, diagram_id, SentBatch)` gives `Confirmed` (everybody was told through `events`, the sender too, so send nothing more), `AlreadyConfirmed` and `Refused` (for the sender alone; `RefusedBatch` serializes to the fields of `refused` without `type`), or `ReloadNeeded`. `AppError::NotFound` means no level (4404). Any other error leaves open whether the batch is stored: close the connection and send no `refused`, so that the editor comes back and sends it again. It goes on when the caller stops waiting.
+  - A batch of an answer is an `Arc<StoredBatch>`; its `content` has `connection_id` and `replaced`. `operations` is a `RawValue`, so its numbers pass on as written.
+  - `events` is a channel without a limit: part 6 puts its queue behind it, or in its place in `DiagramState::receivers`.
+  - `main.rs` starts `start_live_upkeep`, and on the signal stops it and calls `write_documents` (at most 1 second) after the requests in flight. Batches are still taken until then; ending that is part 6.
+  - `PUT` does not go through `LiveDiagram` yet: the next batch or look finds it and tells everybody `ReloadNeeded`. A `PUT` that is told as a batch needs one that `batches_after` finds (part 7).
+- Part 4 changed the storage of part 3 (D17): `diagram_documents` has the document and its revision, `StoredDiagram` has `document_revision`, and `BatchRepository` has `find_batch`.
 - Part 3, for part 4:
   - The port is `BatchRepository` (`features/live/repository.rs`), `batches` in `AppState`. `append_batch(level_check, NewBatch)` judges the level and answers `Stored`, `RevisionConflict { stored_revision }` or `AlreadyStored(batch)`; `NewBatch.revision` is the one after the batch. A known `batch_id` comes before the revision, so a server that ran a batch again behind others gets the first answer.
-  - `BatchContent` is `{ operations, created_ids, updated_at }`, `operations` as the text the sender wrote (`RawValue`). To answer again with the `replaced` of the first time, part 4 adds it there with `#[serde(default)]`; `ReplacedValue` has no `Deserialize` yet. `connection_id` is not stored either.
   - `write_document(diagram_id, document_revision, document, now)` is `false` when the stored one is as new. `batches_after(diagram_id, revision)` is `Gone` for a gap, an unknown revision and a missing diagram.
   - `run_stored_batches` (`features/live/stored_document.rs`) gives the `LiveDocument` of a stored document and its batches; it blocks, so `spawn_blocking`. `find` of the diagrams gives the text with every batch, which can be opened as well. `list_fields_of(&Diagram)` (`features/diagrams/service.rs`) gives the list's fields.
-- Part 3, for part 7: `PUT` (`DiagramRepository::save`) sets `document_revision` too and stores no batch, so `batches_after` is `Gone` across it.
+- Part 3, for part 7: `PUT` (`DiagramRepository::save`) writes the document with its revision too and stores no batch, so `batches_after` is `Gone` across it.
 - Open for the adviser: batches are deleted only when their own diagram's document is written, as the part says. The last batches of a diagram that nobody edits again stay. A sweep over all diagrams once a day would fit part 6.
-- Not measured: `append_batch` updates the diagram's row, and in SQLite the document is in that row. Look at its time on 2,000 tables when part 4 has the whole way of a batch.
-- Tests of part 3 that have not run yet: `tests/diagram_batches.rs` (15, on both databases), two in `infrastructure/db/document_sql.rs` (one finds every statement that reads `diagrams.document`), `written_fields_are_stored_as_json_that_a_later_version_may_add_to` in the core, and the changed inserts in `migrations.rs` and `diagram_route_levels.rs`. `cargo clippy`, `cargo fmt --check` and `bun run check` passed here.
+- Measured in CI on `945f6beb` (`live_batch_speed`, release build), a batch through `LiveService::accept` on 2,000 tables (5.9 MB), median and slowest of 100, against RT-01.9's 20 ms:
+
+  | Step | SQLite | PostgreSQL 15 |
+  |---|---|---|
+  | Moving a table | 3.0 and 6.4 ms | 4.4 and 10.9 ms |
+  | Renaming a column | 0.9 and 3.4 ms | 2.1 and 5.2 ms |
+  | Adding a table | 3.0 and 5.2 ms | 4.2 and 6.1 ms |
+  | Opening the diagram | 232 ms | 219 ms |
+  | Writing the document | 48 ms | 71 ms |
+
+  Opening happens once, and again after each conflict with another server (D18): that is what a rolling update costs on a diagram of this size. The bytes of the log were measured on the laptop only (D17). The workflow is out again.
+- Tests of parts 3 and 4: on `945f6beb` all 592 server tests passed on PostgreSQL 15, with `tests/live_order.rs` (11) and `tests/diagram_batches.rs` (15). On SQLite (`rust (ubuntu-latest)`) and on Windows they had not finished, and the push of this handover cancels that run: part 5 reads the check runs of its own first commit. Nothing had failed on `11f34f11` or `945f6beb` until then.
 - The server's half, for parts 3 to 7:
   - `LiveDocument::new(diagram, revision)`, `run(LiveBatch { operations, created_ids, updated_at }, make_id)` gives `RunBatch { revision, created_ids, updated_at, written }`; `to_json`, `diagram`, `revision`. `operations` is the JSON list. A failure leaves the document as it was. An id in `created_ids` that the document has already is `conflict`.
   - `find_replaced(written, sender_id, base_revision, earlier)` and `find_reason(failure, sender_id, base_revision, earlier)` take the `EarlierBatch`es in the order they ran. A second primary key that meets a primary index somebody just added has no `user_id`: the failure names only the table.
@@ -138,9 +155,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - `core.wasm`: 470,679 bytes gzip against 470,658 before the task (budget 472,000). The live code is not in it (470,640 without the fix); the 21 bytes come with the fix of `revert.rs`, which static mode needs too.
 - CI: on `19532ac5`, where part 3 began, nothing had failed when its push cancelled the run. `develop` at `b4119d27` is merged in. On `45688760` all 1,367 Rust tests passed on Ubuntu, CodeQL too, and nothing had failed; only `acceptance` was still queued. On `f6b26f9b` nothing had failed when the first push cancelled its Windows and end-to-end jobs.
 - For `live-editor`: turn on `live` in the WebAssembly build, add the three requests to `REQUEST_TYPES` and the TypeScript protocol (D12). `Core::apply_batch_of` is then used by tests only.
-- Checked by the adviser on part 3's files and commits (2026-12-27); its tests have not run anywhere yet. Its diff is being read while part 4 runs; what is found comes to that tab.
-- Part 4 is under way: its code and tests are pushed, the measurement on 2,000 tables runs in the workflow `live-batch-speed.yml`, which goes again.
-- Left: parts 4 to 7.
+- Checked by the adviser on part 3's files and commits (2026-12-27). Its diff is being read while part 4 runs; what is found comes to that tab.
+- Left: parts 5 to 7.
 - Decisions: D1 to D21.
-- Files: `crates/dbtablesketch-server/src/features/live/`, `src/infrastructure/db/batch_sql.rs`, `document_sql.rs`, `batches.rs` and `documents.rs` of both adapters, `migrations/*/0014_diagram_batches.sql`, `tests/diagram_batches.rs`; `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
+- Files: `crates/dbtablesketch-server/src/features/live/`, `tests/live_order.rs`, `examples/live_batch_speed.rs`, `src/infrastructure/db/batch_sql.rs`, `document_sql.rs`, `batches.rs` and `documents.rs` of both adapters, `migrations/*/0014_diagram_batches.sql`, `tests/diagram_batches.rs`; `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
 - Open questions: none.
