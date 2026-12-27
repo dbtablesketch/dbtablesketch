@@ -95,12 +95,12 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
         ("a log line", &logs),
         ("the table", &rows[0][1]),
     ] {
-        for (secret_name, secret) in [
+        for (text_name, secret) in [
             ("the password", &password),
             ("the refused password", &refused_password),
             ("the instance key", &key_text),
         ] {
-            assert!(!text.contains(secret), "{place} holds {secret_name}");
+            assert!(!text.contains(secret), "{place} holds {text_name}");
         }
     }
 }

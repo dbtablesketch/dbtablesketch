@@ -92,6 +92,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: part 1. `GET` and `PUT /api/instance/email`, the instance key, the encrypted password and `DBTABLESKETCH_SMTP_*` with `DBTABLESKETCH_SECRET_KEY` (each also a flag and a key of the settings file). D3's feature set of `lettre` 0.11.26 builds; 7 crates came in, all licenses pass.
 - Not run yet: every new test, since none runs on the laptop. CI on part 1's commit is still open; part 2 reads it first. New: `tests/email_settings.rs`, `tests/email_secrets.rs`, `sv_11_*` in `tests/settings.rs` and `tests/binary.rs`, the unit tests of `instance_key.rs` and `email/settings.rs`. CodeQL may name the zeroed arrays that `getrandom::fill` fills in `instance_key.rs` (`rust/hard-coded-cryptographic-value`).
+- Fixed from part 1's checks: a start that read `secret.key` while another start had made it and not written it yet stopped with `Invalid` (`server tests (PostgreSQL 15)`, a real race); it now waits for the text. CodeQL's alert `rust/cleartext-logging` was about a variable's name in `tests/email_secrets.rs`, which is renamed.
 - Size of the release binary (macOS arm64, without the app): 9,932,832 bytes before, 10,065,328 after; gzip -9 4,896,821 and 4,954,646. The image's budget is 19,490,000 bytes; part 2 is the first to use the SMTP transport, so it measures again.
 - Checked by the adviser on part 1, from its commit, its Handoff and its decisions D5 to D8; its tests had not finished in CI yet, and the adviser reads the code while part 2 runs
 - Left: parts 2 to 6.

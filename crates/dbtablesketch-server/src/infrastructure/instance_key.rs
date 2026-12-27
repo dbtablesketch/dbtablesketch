@@ -101,6 +101,7 @@ impl InstanceKey {
     pub fn load_or_create(data_dir: &Path) -> Result<Self, InstanceKeyError> {
         let path = data_dir.join(INSTANCE_KEY_FILE);
         match std::fs::read_to_string(&path) {
+            Ok(text) if text.is_empty() => Self::written_by_another_start(path),
             Ok(text) => Self::from_file_text(&text, path),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Self::create(data_dir, path),
             Err(error) => Err(read_error(error, path)),
@@ -136,7 +137,7 @@ impl InstanceKey {
         })
     }
 
-    /// The key of a file that another start made between this one's read and its own try.
+    /// The key of a file that another start has made and may not have written yet.
     fn written_by_another_start(path: PathBuf) -> Result<Self, InstanceKeyError> {
         let mut text = String::new();
         for _ in 0..EMPTY_FILE_READS {
