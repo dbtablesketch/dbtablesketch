@@ -1103,7 +1103,7 @@ Messages on the socket are JSON texts with a `type`.
 | --- | --- |
 | `joined` | `revision`, `access`, `connection_id`, `people`; the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown |
-| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment); the sender gets it too, as the confirmation |
+| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level |
 | `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
@@ -1143,6 +1143,16 @@ Messages on the socket are JSON texts with a `type`.
   dialect change that met a new column), the server's list in `batch` counts,
   and the sender runs its batch again with it. New objects of typed code take
   the sender's id for the object of that name
+- **`created_ids` come from a browser**: a batch that gives a new object an id the
+  document has is `refused` with `conflict`
+- **`replaced`** compares the fields a batch wrote with those of the batches after
+  its `base_revision`, and names the last person who had set each. `field` is a
+  field's name as in a change of `changes.revert`, `settings.` and the name for one
+  of the settings, `cell` with `row` and `column_id`, or null for an object they had
+  added that went with this batch. Layout is not in it, nor what the core changed by
+  itself (a check that follows a renamed column)
+- **A diagram with DBML text** takes only a `document.replace` alone in its batch
+  until the server keeps the text (`live-code`); any other batch is `unsupported`
 - **The same batch twice** (`batch_id` is known) is answered with the `batch`
   message of the first time and changes nothing
 - **Code**: the server moves `code_changes` behind the changes after

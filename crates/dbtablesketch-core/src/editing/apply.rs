@@ -48,7 +48,23 @@ pub fn run_operations(
     make_id: &mut dyn FnMut() -> Id,
     replay_ids: &[Id],
 ) -> Result<BatchResult, CoreFailure> {
-    run_operations_with(OPERATIONS, document, operations, make_id, replay_ids, None)
+    run_operations_with(
+        OPERATIONS, document, operations, make_id, replay_ids, None, false,
+    )
+}
+
+/// `run_operations` for a batch of a live document, in which a list position past the end is the
+/// end (`OperationContext::is_live`).
+#[cfg(feature = "live")]
+pub(crate) fn run_live_operations(
+    document: &mut Diagram,
+    operations: &[Value],
+    make_id: &mut dyn FnMut() -> Id,
+    replay_ids: &[Id],
+) -> Result<BatchResult, CoreFailure> {
+    run_operations_with(
+        OPERATIONS, document, operations, make_id, replay_ids, None, true,
+    )
 }
 
 /// `run_operations` whose `objects.paste` uses `prepared_paste` (see
@@ -66,6 +82,7 @@ pub fn run_operations_with_paste(
         make_id,
         &[],
         Some(prepared_paste),
+        false,
     )
 }
 
@@ -78,6 +95,7 @@ pub(super) fn run_operations_with(
     make_id: &mut dyn FnMut() -> Id,
     replay_ids: &[Id],
     prepared_paste: Option<&ClipboardPayload>,
+    is_live: bool,
 ) -> Result<BatchResult, CoreFailure> {
     let mut recorder = ChangeRecorder::new();
     let mut change = ChangeTracker::new();
@@ -98,6 +116,7 @@ pub(super) fn run_operations_with(
             change: &mut change,
             new_id: &mut new_id,
             prepared_paste,
+            is_live,
         };
         if let Err(failure) = run_operation(registry, operation, &mut context) {
             outcome = Err(with_operation_position(failure, position));
@@ -144,7 +163,7 @@ pub(super) fn with_operation_position(mut failure: CoreFailure, position: usize)
 }
 
 /// Checks the `ops` of `request_type`: a list of at least one operation, each with a known name.
-pub(super) fn require_operations<'payload>(
+pub(crate) fn require_operations<'payload>(
     value: Option<&'payload Value>,
     request_type: &str,
 ) -> Result<&'payload Vec<Value>, CoreFailure> {
@@ -294,6 +313,7 @@ fn apply_batch_as_one_step(
             &mut || environment.new_id(),
             &[],
             prepared_paste,
+            false,
         )
     });
     let batch = batch?;

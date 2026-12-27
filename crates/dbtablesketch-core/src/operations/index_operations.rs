@@ -13,7 +13,7 @@ use crate::document_lookup::{
 };
 use crate::editing::ListOwner;
 use crate::field_checks::{
-    CHECK_FIELD_CHECKS, INDEX_FIELD_CHECKS, is_check, is_index, is_whole_number, with_field_changes,
+    CHECK_FIELD_CHECKS, INDEX_FIELD_CHECKS, is_check, is_index, with_field_changes,
 };
 use crate::model::{Check, Diagram, Index, IndexKind, IndexPart, Table};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
@@ -158,17 +158,14 @@ impl Operation for IndexMove {
         let place = require_index(document, operation.get("id"))?;
         let table = &document.schema.tables[place.table_position];
         let largest = table.indexes.len() - 1;
-        let target = operation
-            .get("index")
-            .filter(|target| is_whole_number(target))
-            .and_then(Value::as_f64)
-            .filter(|target| *target <= largest as f64)
+        let target = context
+            .list_position(operation.get("index"), largest)
             .ok_or_else(|| {
                 CoreFailure::new(
                     ErrorCode::InvalidOp,
                     format!("index.move: index must be from 0 to {largest}"),
                 )
-            })? as usize;
+            })?;
         let touched = [
             table.indexes[place.index_position].id.clone(),
             table.id.clone(),

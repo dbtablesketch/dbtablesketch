@@ -137,6 +137,7 @@ fn a_known_operation_without_a_registered_type_is_unsupported() {
         &mut || unreachable!(),
         &[],
         None,
+        false,
     )
     .expect_err("no registered type");
     assert_eq!(failure.code, ErrorCode::Unsupported);

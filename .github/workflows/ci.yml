@@ -65,6 +65,9 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
+      - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
+        name: Speed and memory of a live document (measured once, RT-01.9)
+        run: cargo run --release -p dbtablesketch-core --example live_speed --locked
       - if: needs.changes.outputs.rust == 'true'
         run: cargo clippy --all-targets --locked -- -D warnings
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'

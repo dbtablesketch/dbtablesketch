@@ -24,7 +24,7 @@ axum = { version = "=0.8.9", default-features = false, features = ["http1", "jso
 clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 # The core reads each stored document (decision D4 of the server-storage plan): without its `import`
 # feature, so the server carries no SQL parser. A path crate of this workspace, so not pinned.
-dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false }
+dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["live"] }
 http-body-util = "=0.1.5"
 hyper = { version = "=1.12.0", default-features = false, features = ["client", "http1"] }
 hyper-rustls = { version = "=0.27.11", default-features = false, features = ["http1", "native-tokio", "ring", "tls12"] }

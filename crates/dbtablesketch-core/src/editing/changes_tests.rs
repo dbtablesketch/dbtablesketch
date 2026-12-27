@@ -22,7 +22,7 @@ pub(super) fn run(document: &mut Diagram, operations: Value) -> Vec<Change> {
 }
 
 /// A PostgreSQL diagram with an object of every kind.
-pub(super) fn diagram() -> Diagram {
+pub(crate) fn diagram() -> Diagram {
     let mut document = new_diagram(NewDiagram {
         id: "diagram".to_string(),
         name: "Blog".to_string(),
@@ -80,7 +80,7 @@ pub(super) fn diagram() -> Diagram {
 }
 
 /// An operation of every kind that changes the diagram.
-pub(super) fn operations_of_every_kind() -> Vec<Value> {
+pub(crate) fn operations_of_every_kind() -> Vec<Value> {
     vec![
         json!({ "op": "diagram.update", "set": { "name": "Shop", "description": "Sells" } }),
         json!({ "op": "settings.update", "set": { "comments_collapsed": true } }),

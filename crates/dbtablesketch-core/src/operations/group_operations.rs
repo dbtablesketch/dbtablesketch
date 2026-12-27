@@ -11,8 +11,7 @@ use super::{Operation, OperationContext};
 use crate::document_lookup::{ObjectKind, collect_object_ids, require_group, require_unused_ids};
 use crate::editing::ListOwner;
 use crate::field_checks::{
-    GROUP_FIELD_CHECKS, check_fields, is_non_empty_text, is_whole_number, with_field_changes,
-    with_fields,
+    GROUP_FIELD_CHECKS, check_fields, is_non_empty_text, with_field_changes, with_fields,
 };
 use crate::geometry::{DEFAULT_GROUP_SIZE, IndexEntry, ViewOptions, index_entry_for};
 use crate::model::{Diagram, Group, GroupLayout, Id};
@@ -270,17 +269,14 @@ impl Operation for GroupMove {
         let document = &*context.document;
         let position = require_group(document, operation.get("id"))?;
         let largest = document.schema.groups.len() - 1;
-        let target = operation
-            .get("index")
-            .filter(|target| is_whole_number(target))
-            .and_then(Value::as_f64)
-            .filter(|target| *target <= largest as f64)
+        let target = context
+            .list_position(operation.get("index"), largest)
             .ok_or_else(|| {
                 CoreFailure::new(
                     ErrorCode::InvalidOp,
                     format!("group.move: index must be a whole number from 0 to {largest}"),
                 )
-            })? as usize;
+            })?;
         if position != target {
             context.recorder.move_to(
                 context.document,

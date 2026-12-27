@@ -43,6 +43,7 @@ pub(super) fn convert_import(
             change: &mut ChangeTracker::new(),
             new_id,
             prepared_paste: None,
+            is_live: false,
         },
         dialect,
     )?;

@@ -4,9 +4,12 @@
 
 use std::collections::HashSet;
 
+use serde_json::Value;
+
 use crate::clipboard::ClipboardPayload;
 use crate::dialect_conversion::DialectChangeReport;
 use crate::editing::ChangeRecorder;
+use crate::field_checks::is_whole_number;
 use crate::model::{Diagram, Id};
 
 /// The ids a batch touched, in the order they were first touched, whether the schema changed (a
@@ -76,4 +79,21 @@ pub struct OperationContext<'run> {
     /// batch's `objects.paste` uses in place of reading its `json` text. None for every other
     /// batch, a redo included: the recorded operation's text gives the same paste.
     pub prepared_paste: Option<&'run ClipboardPayload>,
+    /// Whether the batch is one of a live document: a list position past the end is the end there,
+    /// since somebody may have deleted objects meanwhile (D26).
+    pub is_live: bool,
+}
+
+impl OperationContext<'_> {
+    /// The list position that `index` names, a whole number up to `largest`, or none when it does not
+    /// name one.
+    pub(super) fn list_position(&self, index: Option<&Value>, largest: usize) -> Option<usize> {
+        let position = index
+            .filter(|index| is_whole_number(index))
+            .and_then(Value::as_f64)?;
+        if position <= largest as f64 {
+            return Some(position as usize);
+        }
+        (cfg!(feature = "live") && self.is_live).then_some(largest)
+    }
 }

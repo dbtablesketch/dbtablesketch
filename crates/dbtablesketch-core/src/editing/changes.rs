@@ -156,7 +156,7 @@ macro_rules! document_objects {
             }
 
             /// The object's fields, as the file writes them.
-            pub(super) fn to_json(&self) -> Value {
+            pub(crate) fn to_json(&self) -> Value {
                 match self {
                     $(Self::$object(object) => serde_json::to_value(object)),+
                 }
@@ -615,7 +615,7 @@ impl DiagramValue {
     }
 
     /// The field's name in the file.
-    pub(super) fn field(&self) -> &'static str {
+    pub(crate) fn field(&self) -> &'static str {
         match self {
             Self::Name(_) => "name",
             Self::Description(_) => "description",
@@ -674,7 +674,7 @@ pub enum Change {
 
 impl Change {
     /// Whether another document took the place of this one.
-    pub(super) fn is_of_whole_document(&self) -> bool {
+    pub(crate) fn is_of_whole_document(&self) -> bool {
         matches!(self, Self::Diagram(change) if matches!(change.before, DiagramValue::Whole(_)))
     }
 

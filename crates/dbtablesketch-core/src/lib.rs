@@ -22,6 +22,8 @@ pub mod ids;
 pub mod import;
 pub mod index_names;
 pub mod jobs;
+#[cfg(feature = "live")]
+pub mod live;
 pub mod model;
 pub mod mysql_reserved_words;
 pub mod operations;

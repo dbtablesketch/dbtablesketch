@@ -20,6 +20,8 @@ pub use apply::{
     AppliedStep, BatchResult, EDITING_REQUESTS, apply_as_one_step, apply_import_as_one_step,
     run_operations, run_operations_with_paste,
 };
+#[cfg(feature = "live")]
+pub(crate) use apply::{require_operations, run_live_operations};
 pub use change_checks::ChangeChecks;
 pub use change_json::{ChangeToRevert, read_change, write_changes};
 pub use change_recorder::ChangeRecorder;
@@ -37,7 +39,7 @@ pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn
 #[cfg(test)]
 mod came_and_went_tests;
 #[cfg(test)]
-mod changes_tests;
+pub(crate) mod changes_tests;
 #[cfg(test)]
 mod link_patch_tests;
 #[cfg(test)]

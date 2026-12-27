@@ -93,8 +93,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 7.
+- Done: part 1 is written (`crates/dbtablesketch-core/src/live/`); its speed is being measured in CI.
+- Left: part 1's numbers, then parts 2 to 7.
 - For part 1: start from this README and the part's Code section.
 - Decisions: D1 to D6.
 - Files: none yet.
