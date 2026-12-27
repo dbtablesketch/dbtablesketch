@@ -17,6 +17,9 @@ A person finds the embed of a private diagram where that of a public one is.
 - A preview of the frame inside the dialog is of the app's own origin, where the cookie works, but the private embed asks to sign in all the same: decide what the dialog shows, and record it.
 - Tests that read the disabled entries are found with `grep -rn 'publicFirst\|Make the diagram public' apps/web`.
 - All JavaScript was at 981,960 of 990,000 bytes after `places-and-folders`.
+- This is the first full run for parts 1 and 2: expect tests to mend, and mend them in commits of their own before the new work.
+- `AGENTS.md` names the preview of the canvas (`/d/online-shop`) as the owner's reference. Its Embed dialog changes here with the real one, since both render the same component: say in Handoff what a person sees there, for the owner.
+- Begin with the check runs of `6684c4f9`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
