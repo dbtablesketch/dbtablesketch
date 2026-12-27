@@ -46,8 +46,9 @@ pub(super) const SELECT_DECIDING_ROLES: &str = "SELECT user_id, role FROM team_m
 pub(super) const UPDATE_ROLE: &str =
     "UPDATE team_members SET role = $1 WHERE team_id = $2 AND user_id = $3";
 
-/// What ends with the membership of the person `$2` in the team `$1` (TM-01.7), an unused
-/// invitation for their own email too, so a link they kept is no way back in. No foreign key ties
+/// What ends with the membership of the person `$2` in the team `$1` (TM-01.7), the unused
+/// invitations to the team and its diagrams for their own email too, so a link they kept is no way
+/// back in. No foreign key ties
 /// these to `team_members`. The order is the one in which a write on a diagram locks the rows that
 /// give a level, so neither waits for the other in a circle.
 pub(super) const END_MEMBERSHIP: [&str; 5] = [
@@ -58,7 +59,8 @@ pub(super) const END_MEMBERSHIP: [&str; 5] = [
     "DELETE FROM team_members WHERE team_id = $1 AND user_id = $2",
     "DELETE FROM invitations WHERE invited_by = $2 \
      AND (team_id = $1 OR diagram_id IN (SELECT id FROM diagrams WHERE team_id = $1))",
-    "DELETE FROM invitations WHERE team_id = $1 \
+    "DELETE FROM invitations \
+     WHERE (team_id = $1 OR diagram_id IN (SELECT id FROM diagrams WHERE team_id = $1)) \
      AND lower(email) = (SELECT lower(email) FROM users WHERE id = $2)",
 ];
 

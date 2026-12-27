@@ -116,6 +116,14 @@ fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
         ("DELETE", "/access/users/{user_id}" | "/access/groups/{group_id}") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }
+        ("POST", "/invitations") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "email": "guest@example.com", "level": "view" }).to_string(),
+            StatusCode::CREATED,
+        ),
+        ("DELETE", "/invitations/{invitation_id}") => {
+            ExampleRequest::without_body(StatusCode::NO_CONTENT)
+        }
         (method, path) => panic!("add a request for {method} {DIAGRAM_PATH}{path} to this test"),
     }
 }
@@ -164,7 +172,7 @@ impl RouteServer {
     }
 
     /// Puts the library into a team of its owner, with a colleague and a user group that both can
-    /// view it. The member who sends the requests is not in the team.
+    /// view it and a pending invitation to it. The member who sends the requests is not in the team.
     async fn move_into_a_team(&self) {
         let database = &self.server.database;
         for sql in [
@@ -183,6 +191,12 @@ impl RouteServer {
              SELECT id, 'colleague', 'view' FROM diagrams",
             "INSERT INTO diagram_group_grants (diagram_id, group_id, level) \
              SELECT id, 'readers', 'view' FROM diagrams",
+            "INSERT INTO invitations \
+             (id, token_hash, email, invited_by, expires_at, diagram_id, level) \
+             SELECT 'pending', 'hash', 'new@example.com', team_members.user_id, \
+             '2026-12-20T09:30:00Z', diagrams.id, 'view' FROM diagrams \
+             JOIN team_members ON team_members.team_id = diagrams.team_id \
+             WHERE team_members.role = 'owner'",
         ] {
             database.execute(sql, &[]).await;
         }
@@ -254,7 +268,8 @@ impl RouteServer {
             .replace("{diagram_id}", diagram_id)
             .replace("{version_id}", version_id)
             .replace("{user_id}", "colleague")
-            .replace("{group_id}", "readers");
+            .replace("{group_id}", "readers")
+            .replace("{invitation_id}", "pending");
         assert!(!path.contains('{'), "fill in every id of {path}");
         let mut request = Request::builder()
             .method(rule.method.clone())

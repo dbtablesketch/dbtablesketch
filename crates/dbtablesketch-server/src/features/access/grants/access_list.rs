@@ -3,8 +3,10 @@
 //! (`infrastructure/db/mod.rs`), so a new one is added there and here.
 
 use serde::Serialize;
+use time::OffsetDateTime;
 
 use crate::features::access::level::AccessLevel;
+use crate::features::invitations::invitation::{Invitation, pending_invitations};
 use crate::features::teams::role::TeamRole;
 
 /// What the storage holds about one diagram's access.
@@ -17,6 +19,8 @@ pub struct StoredAccess {
     pub people: Vec<StoredPerson>,
     /// The user groups with a grant.
     pub groups: Vec<StoredGroupGrant>,
+    /// The invitations to the diagram, also those that do not work any more.
+    pub invitations: Vec<Invitation>,
 }
 
 /// A person who has something to do with a diagram.
@@ -58,6 +62,8 @@ pub struct AccessList {
     pub people: Vec<PersonAccess>,
     /// The user groups with a grant: Everyone first, then the others by name.
     pub groups: Vec<GroupAccess>,
+    /// The invitations that work and nobody has used yet, by email.
+    pub invitations: Vec<Invitation>,
 }
 
 /// One person's access.
@@ -114,8 +120,9 @@ pub enum LevelSource {
     },
 }
 
-impl From<StoredAccess> for AccessList {
-    fn from(stored_access: StoredAccess) -> Self {
+impl AccessList {
+    /// The list as it is at `now`, which decides the invitations that have not expired.
+    pub fn at(stored_access: StoredAccess, now: OffsetDateTime) -> Self {
         let mut group_grants = stored_access.groups;
         group_grants.sort_by_cached_key(|grant| {
             (
@@ -150,6 +157,7 @@ impl From<StoredAccess> for AccessList {
             managers,
             people,
             groups: group_grants.into_iter().map(|grant| grant.group).collect(),
+            invitations: pending_invitations(stored_access.invitations, now),
         }
     }
 }
@@ -243,12 +251,13 @@ mod tests {
     }
 
     fn list_of(people: Vec<StoredPerson>, groups: Vec<StoredGroupGrant>) -> AccessList {
-        StoredAccess {
+        let stored_access = StoredAccess {
             team_id: Some("team".to_owned()),
             people,
             groups,
-        }
-        .into()
+            invitations: Vec::new(),
+        };
+        AccessList::at(stored_access, OffsetDateTime::UNIX_EPOCH)
     }
 
     fn names(people: &[PersonAccess]) -> Vec<&str> {

@@ -2,6 +2,7 @@
 
 use async_trait::async_trait;
 
+use super::invitations::read_diagram_invitations;
 use super::{PostgresDatabase, check_level_for_write};
 use crate::error::AppError;
 use crate::features::access::grants::access_list::StoredAccess;
@@ -44,8 +45,16 @@ impl GrantRepository for PostgresDatabase {
                 .fetch_all(&mut *transaction)
                 .await
                 .map_err(AppError::internal)?;
+        let invitations = read_diagram_invitations(&mut transaction, diagram_id).await?;
         transaction.commit().await.map_err(AppError::internal)?;
-        stored_access(team_id, person_rows, group_rows, group_member_rows).map(Some)
+        stored_access(
+            team_id,
+            person_rows,
+            group_rows,
+            group_member_rows,
+            invitations,
+        )
+        .map(Some)
     }
 
     async fn set_grant(
@@ -57,15 +66,7 @@ impl GrantRepository for PostgresDatabase {
     ) -> Result<(), AppError> {
         // The team first, then the diagram: a removal of a member holds the team, so it is either
         // done, and the person is not found below, or waits and takes this grant along.
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        sqlx::query(
-            "SELECT id FROM teams WHERE id = (SELECT team_id FROM diagrams WHERE id = $1) \
-             FOR SHARE",
-        )
-        .bind(diagram_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
+        let mut transaction = self.begin_with_team_of(diagram_id).await?;
         check_level_for_write(&mut transaction, level_check, diagram_id).await?;
         let (statements, grantee_id) = grant_statements(grantee);
         let standing = sqlx::query_scalar::<_, String>(statements.select_standing)

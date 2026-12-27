@@ -9,8 +9,8 @@ use axum::response::Response;
 
 use super::app_url::AppUrl;
 use super::dto::{
-    InvitationTokenRequest, InviteRequest, InvitedSignUpRequest, MadeInvitationBody,
-    OpenedInvitationBody, PendingInvitationBody,
+    AcceptedInvitationBody, InvitationTokenRequest, InviteToDiagramRequest, InviteToTeamRequest,
+    InvitedSignUpRequest, MadeInvitationBody, OpenedInvitationBody, PendingInvitationBody,
 };
 use super::service::{InvitationService, InvitedSignUpInput};
 use super::token::InvitationToken;
@@ -20,20 +20,44 @@ use crate::features::auth::cookie::SessionCookies;
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::auth::handlers::signed_in_answer;
 use crate::features::auth::session_service::SessionService;
-use crate::features::teams::dto::TeamBody;
 
 /// `POST /api/teams/{team_id}/invitations` (TM-01.2): 201 with the invitation and its link; 400
 /// `invalid_json`, 422 `invalid_fields` or `invalid_role`, 403 `forbidden`.
-pub async fn invite(
+pub async fn invite_to_team(
     State(invitation_service): State<InvitationService>,
     current_user: CurrentUser,
     AppUrl(app_url): AppUrl,
     Path(team_id): Path<String>,
-    request: Result<Json<InviteRequest>, JsonRejection>,
+    request: Result<Json<InviteToTeamRequest>, JsonRejection>,
 ) -> Result<(StatusCode, Json<MadeInvitationBody>), AppError> {
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     let made = invitation_service
-        .invite(&current_user.user, &team_id, &request.email, &request.role)
+        .invite_to_team(&current_user.user, &team_id, &request.email, &request.role)
+        .await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(MadeInvitationBody::new(made, &app_url)?),
+    ))
+}
+
+/// `POST /api/diagrams/{diagram_id}/invitations` (TM-06.1): 201 with the invitation and its link;
+/// 400 `invalid_json`, 422 `invalid_fields`, `invalid_level` or `guest_level`, 404 `not_found`, 403
+/// `forbidden`.
+pub async fn invite_to_diagram(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    AppUrl(app_url): AppUrl,
+    Path(diagram_id): Path<String>,
+    request: Result<Json<InviteToDiagramRequest>, JsonRejection>,
+) -> Result<(StatusCode, Json<MadeInvitationBody>), AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    let made = invitation_service
+        .invite_to_diagram(
+            &current_user.user,
+            &diagram_id,
+            &request.email,
+            &request.level,
+        )
         .await?;
     Ok((
         StatusCode::CREATED,
@@ -43,13 +67,13 @@ pub async fn invite(
 
 /// `GET /api/teams/{team_id}/invitations`: 200 with the pending invitations by email, without
 /// their links; 403 `forbidden`.
-pub async fn list_invitations(
+pub async fn list_team_invitations(
     State(invitation_service): State<InvitationService>,
     current_user: CurrentUser,
     Path(team_id): Path<String>,
 ) -> Result<Json<Vec<PendingInvitationBody>>, AppError> {
     let invitations = invitation_service
-        .list(&current_user.user, &team_id)
+        .list_of_team(&current_user.user, &team_id)
         .await?;
     let bodies = invitations
         .into_iter()
@@ -60,13 +84,26 @@ pub async fn list_invitations(
 
 /// `DELETE /api/teams/{team_id}/invitations/{invitation_id}`: 204, also when there is none; 403
 /// `forbidden`.
-pub async fn revoke_invitation(
+pub async fn revoke_team_invitation(
     State(invitation_service): State<InvitationService>,
     current_user: CurrentUser,
     Path((team_id, invitation_id)): Path<(String, String)>,
 ) -> Result<StatusCode, AppError> {
     invitation_service
-        .revoke(&current_user.user, &team_id, &invitation_id)
+        .revoke_from_team(&current_user.user, &team_id, &invitation_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `DELETE /api/diagrams/{diagram_id}/invitations/{invitation_id}` (TM-06.5): 204, also when there
+/// is none; 404 `not_found`, 403 `forbidden`.
+pub async fn revoke_diagram_invitation(
+    State(invitation_service): State<InvitationService>,
+    current_user: CurrentUser,
+    Path((diagram_id, invitation_id)): Path<(String, String)>,
+) -> Result<StatusCode, AppError> {
+    invitation_service
+        .revoke_from_diagram(&current_user.user, &diagram_id, &invitation_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -84,21 +121,21 @@ pub async fn read_invitation(
     Ok(Json(opened.into()))
 }
 
-/// `POST /api/invitations/accept` (TM-01.4, TM-01.6): 200 with the team the person is in now; 400
-/// `invalid_json`, 404 `invitation_not_found`, 403 `invitation_email_mismatch`.
+/// `POST /api/invitations/accept` (TM-01.4, TM-01.6): 200 with the team or the diagram the
+/// person can open now; 400 `invalid_json`, 404 `invitation_not_found`, 403 `invitation_email_mismatch`.
 pub async fn accept_invitation(
     State(invitation_service): State<InvitationService>,
     current_user: CurrentUser,
     request: Result<Json<InvitationTokenRequest>, JsonRejection>,
-) -> Result<Json<TeamBody>, AppError> {
+) -> Result<Json<AcceptedInvitationBody>, AppError> {
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
-    let team = invitation_service
+    let accepted = invitation_service
         .accept(
             &current_user.user,
             &InvitationToken::from_request(request.token),
         )
         .await?;
-    Ok(Json(team.into()))
+    Ok(Json(accepted.into()))
 }
 
 /// `POST /api/invitations/sign-up` (TM-01.5): 201 with the new member, signed in (SV-04.4's

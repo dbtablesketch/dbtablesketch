@@ -87,6 +87,12 @@ pub const ROUTE_RULES: &[RouteRule] = &[
         "/access/groups/{group_id}",
         RightsRow::Administer,
     ),
+    rule(Method::POST, "/invitations", RightsRow::Administer),
+    rule(
+        Method::DELETE,
+        "/invitations/{invitation_id}",
+        RightsRow::Administer,
+    ),
 ];
 
 /// Builds a feature's routes below one diagram, each only when the table has a line for it.

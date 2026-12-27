@@ -3,22 +3,37 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::invitation::TeamInvitation;
+use super::invitation::{Invitation, InvitationTarget, InvitedRight};
+use super::repository::AcceptedInvitation;
 use super::service::{MadeInvitation, OpenedInvitation};
 use crate::error::AppError;
+use crate::features::access::level::AccessLevel;
 use crate::features::diagrams::dto::wire_time;
+use crate::features::teams::dto::TeamBody;
 use crate::features::teams::role::TeamRole;
 
 /// The body of `POST /api/teams/{team_id}/invitations` (TM-01.2). A missing email counts as empty,
 /// a missing role as one that does not exist.
 #[derive(Debug, Deserialize)]
-pub struct InviteRequest {
+pub struct InviteToTeamRequest {
     /// The invited email address.
     #[serde(default)]
     pub email: String,
     /// `member` or `admin`.
     #[serde(default)]
     pub role: String,
+}
+
+/// The body of `POST /api/diagrams/{diagram_id}/invitations` (TM-06.1). A missing email counts as
+/// empty, a missing level as one that does not exist.
+#[derive(Debug, Deserialize)]
+pub struct InviteToDiagramRequest {
+    /// The invited email address.
+    #[serde(default)]
+    pub email: String,
+    /// `view` or `comment`.
+    #[serde(default)]
+    pub level: String,
 }
 
 /// The body of `POST /api/invitations/read` and `/accept`. A missing token counts as an unknown
@@ -52,8 +67,9 @@ pub struct MadeInvitationBody {
     pub id: String,
     /// The invited email address.
     pub email: String,
-    /// `member` or `admin`.
-    pub role: TeamRole,
+    /// `role` for a team, `level` for a diagram.
+    #[serde(flatten)]
+    pub right: InvitedRight,
     /// When it stops working, as RFC 3339 text.
     pub expires_at: String,
     /// The link to give to the invited person.
@@ -67,21 +83,22 @@ impl MadeInvitationBody {
             link: format!("{app_url}/invite#{}", made.token.as_str()),
             id: made.id,
             email: made.email,
-            role: made.role,
+            right: made.right,
             expires_at: wire_time(made.expires_at)?,
         })
     }
 }
 
-/// A pending invitation in the team's list.
+/// A pending invitation in the team's list or in the list of who has access to a diagram.
 #[derive(Debug, Serialize)]
 pub struct PendingInvitationBody {
     /// The invitation's id, to revoke it.
     pub id: String,
     /// The invited email address.
     pub email: String,
-    /// `member` or `admin`.
-    pub role: TeamRole,
+    /// `role` for a team, `level` for a diagram.
+    #[serde(flatten)]
+    pub right: InvitedRight,
     /// The name of the person who made it.
     pub inviter_name: String,
     /// When it stops working, as RFC 3339 text.
@@ -90,11 +107,11 @@ pub struct PendingInvitationBody {
 
 impl PendingInvitationBody {
     /// The list's entry for an invitation.
-    pub fn from_invitation(invitation: TeamInvitation) -> Result<Self, AppError> {
+    pub fn from_invitation(invitation: Invitation) -> Result<Self, AppError> {
         Ok(Self {
             id: invitation.id,
             email: invitation.email,
-            role: invitation.role,
+            right: invitation.target.right(),
             inviter_name: invitation.inviter_name,
             expires_at: wire_time(invitation.expires_at)?,
         })
@@ -102,29 +119,90 @@ impl PendingInvitationBody {
 }
 
 /// What the invitation page shows to whoever has the link (TM-01.3). It does not say whether the
-/// email has an account.
+/// email has an account, and a diagram's never names the diagram's team (TM-06.3).
 #[derive(Debug, Serialize)]
 pub struct OpenedInvitationBody {
-    /// The team's name.
-    pub team_name: String,
+    /// What the invitation is to.
+    #[serde(flatten)]
+    pub target: OpenedTargetBody,
     /// The name of the person who made the invitation.
     pub inviter_name: String,
-    /// `member` or `admin`.
-    pub role: TeamRole,
     /// The invited email address.
     pub email: String,
     /// Whether the invited person may make an account here (TM-01.5).
     pub can_create_account: bool,
 }
 
+/// What an opened invitation is to, told apart by `kind`.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum OpenedTargetBody {
+    /// A team.
+    Team {
+        /// The team's name.
+        team_name: String,
+        /// `member` or `admin`.
+        role: TeamRole,
+    },
+    /// A diagram.
+    Diagram {
+        /// The diagram's name.
+        diagram_name: String,
+        /// `view` or `comment`.
+        level: AccessLevel,
+    },
+}
+
 impl From<OpenedInvitation> for OpenedInvitationBody {
     fn from(opened: OpenedInvitation) -> Self {
+        let target = match opened.invitation.target {
+            InvitationTarget::Team {
+                team_name, role, ..
+            } => OpenedTargetBody::Team { team_name, role },
+            InvitationTarget::Diagram {
+                diagram_name,
+                level,
+                ..
+            } => OpenedTargetBody::Diagram {
+                diagram_name,
+                level,
+            },
+        };
         Self {
-            team_name: opened.invitation.team_name,
+            target,
             inviter_name: opened.invitation.inviter_name,
-            role: opened.invitation.role,
             email: opened.invitation.email,
             can_create_account: opened.can_create_account,
+        }
+    }
+}
+
+/// The answer to accepting: where the person is now, told apart by `kind`.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum AcceptedInvitationBody {
+    /// The team, as every team endpoint answers it.
+    Team(TeamBody),
+    /// The diagram.
+    Diagram {
+        /// The diagram's id.
+        id: String,
+        /// The diagram's name.
+        name: String,
+        /// The level the person really has on it now.
+        level: AccessLevel,
+    },
+}
+
+impl From<AcceptedInvitation> for AcceptedInvitationBody {
+    fn from(accepted: AcceptedInvitation) -> Self {
+        match accepted {
+            AcceptedInvitation::Team(team) => Self::Team(team.into()),
+            AcceptedInvitation::Diagram(diagram) => Self::Diagram {
+                id: diagram.id,
+                name: diagram.name,
+                level: diagram.level,
+            },
         }
     }
 }

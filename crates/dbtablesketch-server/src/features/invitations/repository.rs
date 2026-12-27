@@ -3,58 +3,98 @@
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
-use super::invitation::TeamInvitation;
+use super::invitation::Invitation;
 use crate::error::AppError;
+use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::teams::repository::Team;
 use crate::features::teams::role::{RoleCheck, TeamRole};
 
 /// An invitation to store. Only the token's hash, never the token (TM-01.2). Not `Debug`, so the
 /// hash stays out of every log line.
-pub struct NewTeamInvitation {
+pub struct NewInvitation {
     /// A UUID v7.
     pub id: String,
     /// The SHA-256 of the link's token, as lowercase hex.
     pub token_hash: String,
     /// The invited email address, trimmed.
     pub email: String,
-    /// The role it gives.
-    pub role: TeamRole,
     /// When it stops working.
     pub expires_at: OffsetDateTime,
 }
 
-/// Where invitations are stored. A write judges who asks in its own transaction, with the team
-/// locked, as `TeamRepository`'s do.
+/// Where the invited person is once they accepted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AcceptedInvitation {
+    /// In this team, as they see it.
+    Team(Team),
+    /// On this diagram.
+    Diagram(AcceptedDiagram),
+}
+
+/// The diagram an accepted invitation opens.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AcceptedDiagram {
+    /// The diagram's id.
+    pub id: String,
+    /// The diagram's name.
+    pub name: String,
+    /// The level the person really has on it now, which can be higher than the invitation's.
+    pub level: AccessLevel,
+}
+
+/// Where invitations are stored. A write judges who asks in its own transaction, with the team or
+/// the diagram locked, as the other writes there do.
 #[async_trait]
 pub trait InvitationRepository: Send + Sync {
-    /// Stores an invitation by the person asking, in place of the team's earlier one for the same
+    /// Stores an invitation to a team by the person asking, in place of the team's earlier one for the same
     /// email, compared without case. Refused as [`RoleCheck::judge`] does.
-    async fn invite(
+    async fn invite_to_team(
         &self,
         role_check: RoleCheck<'_>,
         team_id: &str,
-        new_invitation: NewTeamInvitation,
+        role: TeamRole,
+        new_invitation: NewInvitation,
     ) -> Result<(), AppError>;
 
-    /// The team's invitations whose makers are in it, in no order, also those that do not work any
-    /// more. Whoever asks was checked before.
-    async fn list_invitations(&self, team_id: &str) -> Result<Vec<TeamInvitation>, AppError>;
+    /// The same to a diagram, in place of the diagram's earlier one for the email. Refused as
+    /// [`LevelCheck::judge`] does.
+    async fn invite_to_diagram(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        level: AccessLevel,
+        new_invitation: NewInvitation,
+    ) -> Result<(), AppError>;
+
+    /// The team's invitations, in no order, also those that do not work any more. Whoever asks was
+    /// checked before. A diagram's are in `GrantRepository::read_access`.
+    async fn list_team_invitations(&self, team_id: &str) -> Result<Vec<Invitation>, AppError>;
 
     /// Deletes one of the team's invitations; one that is already gone is no error. Refused as
     /// [`RoleCheck::judge`] does.
-    async fn revoke(
+    async fn revoke_from_team(
         &self,
         role_check: RoleCheck<'_>,
         team_id: &str,
         invitation_id: &str,
     ) -> Result<(), AppError>;
 
-    /// The invitation to a team with this token hash, whether or not it still works.
-    async fn find_invitation(&self, token_hash: &str) -> Result<Option<TeamInvitation>, AppError>;
+    /// The same for one of the diagram's. Refused as [`LevelCheck::judge`] does.
+    async fn revoke_from_diagram(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        invitation_id: &str,
+    ) -> Result<(), AppError>;
 
-    /// Uses the invitation up and makes the person a member with its role, in one transaction, and
-    /// answers the team as they see it. Somebody who is in the team already keeps the role they
-    /// have. Refused with `invitation_not_found` unless [`TeamInvitation::is_open`], then with
+    /// The invitation of either kind with this token hash, whether or not it still works.
+    async fn find_invitation(&self, token_hash: &str) -> Result<Option<Invitation>, AppError>;
+
+    /// Uses the invitation up and gives the person what it is for, in one transaction. A team's
+    /// makes them a member with its role; somebody who is in the team already keeps the role they
+    /// have. A diagram's gives them a direct grant at its level, in the team or outside it: a lower
+    /// grant they have is raised, any other stays, and the owner of a personal diagram gets none.
+    /// Refused with `invitation_not_found` unless [`Invitation::is_open`], then with
     /// `invitation_email_mismatch` when the person's email is another one, compared as sign-up does
     /// (AC-01.3); neither changes anything. Of two requests at once, one finds it gone (TM-01.6).
     async fn accept(
@@ -62,5 +102,5 @@ pub trait InvitationRepository: Send + Sync {
         token_hash: &str,
         user_id: &str,
         now: OffsetDateTime,
-    ) -> Result<Team, AppError>;
+    ) -> Result<AcceptedInvitation, AppError>;
 }

@@ -6,6 +6,7 @@ mod common;
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use common::invitation_steps::{InvitedTo, NEW_EMAIL};
 use common::sharing_server::{
     Answer, LIBRARY_ID, MEMBER_EMAIL, OWNER_EMAIL, OWNER_NAME, diagram_path, share_link_path,
     visibility_path,
@@ -161,6 +162,7 @@ async fn tm_04_3_the_list_has_everybodys_real_level_and_where_it_comes_from() {
                 "level": "comment",
             },
         ],
+        "invitations": [],
     });
     assert!(access_list == expected_list, "the list is another one");
     assert_levels_are_the_real_ones(&team_server, &access_list).await;
@@ -226,6 +228,15 @@ async fn tm_07_1_with_edit_nobody_reads_or_changes_who_has_access() {
     // Edit by their own grant, besides the one Everyone gives.
     team_server.owner_grants(&member_grantee(), "edit").await;
     team_server.server.make_public().await;
+    let invitations_path = InvitedTo::Diagram.invitations_path(&team_server);
+    InvitedTo::Diagram
+        .owner_invites(&team_server, NEW_EMAIL, "view")
+        .await;
+    let invitation_id = team_server
+        .server
+        .database
+        .text("SELECT id FROM invitations", &[])
+        .await;
     let contents_before = team_server.server.database.contents().await;
 
     let mut requests = vec![
@@ -236,6 +247,16 @@ async fn tm_07_1_with_edit_nobody_reads_or_changes_who_has_access() {
             Some(json!({ "visibility": "private" }).to_string()),
         ),
         (Method::POST, share_link_path(), None),
+        (
+            Method::POST,
+            invitations_path.clone(),
+            Some(InvitedTo::Diagram.invite_body("guest-to-be@example.com", "view")),
+        ),
+        (
+            Method::DELETE,
+            format!("{invitations_path}/{invitation_id}"),
+            None,
+        ),
     ];
     for grantee in [
         member_grantee(),

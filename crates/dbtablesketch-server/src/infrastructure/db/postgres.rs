@@ -91,6 +91,24 @@ impl PostgresDatabase {
         Ok(transaction)
     }
 
+    /// Starts a write that gives somebody something on a diagram: the diagram's team, when it has
+    /// one, is locked with a shared lock, so nobody is removed from it until the write is done.
+    async fn begin_with_team_of(
+        &self,
+        diagram_id: &str,
+    ) -> Result<Transaction<'static, Postgres>, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        sqlx::query(
+            "SELECT id FROM teams WHERE id = (SELECT team_id FROM diagrams WHERE id = $1) \
+             FOR SHARE",
+        )
+        .bind(diagram_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        Ok(transaction)
+    }
+
     /// Starts making a diagram in a team, refused as [`RoleCheck::judge`] does (row B2). The team is
     /// locked with a shared lock, so nobody is removed from it and no default level changes until
     /// the diagram has its grants.
@@ -117,6 +135,19 @@ impl PostgresDatabase {
     }
 }
 
+/// Locks the diagram's row, so writes on one diagram run one after the other.
+async fn lock_diagram(
+    transaction: &mut Transaction<'static, Postgres>,
+    diagram_id: &str,
+) -> Result<(), AppError> {
+    sqlx::query("SELECT id FROM diagrams WHERE id = $1 FOR UPDATE")
+        .bind(diagram_id)
+        .execute(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
+}
+
 /// Asks for a level on a diagram inside a write's transaction, refused as [`LevelCheck::judge`]
 /// does. First the diagram's row is locked, so writes on one diagram run one after the other and
 /// never wait for each other in a circle. Then every row that gives the person a level is read with
@@ -127,11 +158,7 @@ async fn check_level_for_write(
     level_check: LevelCheck<'_>,
     diagram_id: &str,
 ) -> Result<(), AppError> {
-    sqlx::query("SELECT id FROM diagrams WHERE id = $1 FOR UPDATE")
-        .bind(diagram_id)
-        .execute(&mut **transaction)
-        .await
-        .map_err(AppError::internal)?;
+    lock_diagram(transaction, diagram_id).await?;
     let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(" FOR SHARE"))
         .bind(diagram_id)
         .bind(level_check.user_id)

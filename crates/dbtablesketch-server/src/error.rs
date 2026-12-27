@@ -232,7 +232,8 @@ pub enum AppError {
     /// `not_in_team`, the same whether or not they exist (TM-04.2, TM-05.3).
     #[error("not in the team")]
     NotInTeam,
-    /// Edit or admin for a guest of a diagram: 422, code `guest_level` (TM-06.5).
+    /// Edit or admin for a guest of a diagram, by a grant or an invitation: 422, code `guest_level`
+    /// (TM-06.1, TM-06.5).
     #[error("guest level")]
     GuestLevel,
     /// Another user group of the team has this name: 409, code `group_name_taken` (TM-05.2).

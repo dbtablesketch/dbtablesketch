@@ -2,6 +2,7 @@
 //! hasher, clock, release source) and a state that serves them. Each test binary uses only some of these.
 #![allow(dead_code)]
 
+pub mod invitation_steps;
 mod running_server;
 pub mod sharing_server;
 pub mod team_server;
@@ -42,9 +43,9 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::health::HealthCheck;
 use dbtablesketch_server::features::instance::repository::InstanceSettingsRepository;
-use dbtablesketch_server::features::invitations::invitation::TeamInvitation;
+use dbtablesketch_server::features::invitations::invitation::Invitation;
 use dbtablesketch_server::features::invitations::repository::{
-    InvitationRepository, NewTeamInvitation,
+    AcceptedInvitation, InvitationRepository, NewInvitation,
 };
 use dbtablesketch_server::features::sharing::repository::{
     NewShareIdOutcome, ShareImage, ShareImageOutcome, SharedDiagram, SharedVersion,
@@ -653,20 +654,31 @@ pub struct NoInvitationRepository;
 
 #[async_trait]
 impl InvitationRepository for NoInvitationRepository {
-    async fn invite(
+    async fn invite_to_team(
         &self,
         _role_check: RoleCheck<'_>,
         _team_id: &str,
-        _new_invitation: NewTeamInvitation,
+        _role: TeamRole,
+        _new_invitation: NewInvitation,
     ) -> Result<(), AppError> {
         Err(team_not_found())
     }
 
-    async fn list_invitations(&self, _team_id: &str) -> Result<Vec<TeamInvitation>, AppError> {
+    async fn invite_to_diagram(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _level: AccessLevel,
+        _new_invitation: NewInvitation,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn list_team_invitations(&self, _team_id: &str) -> Result<Vec<Invitation>, AppError> {
         Ok(Vec::new())
     }
 
-    async fn revoke(
+    async fn revoke_from_team(
         &self,
         _role_check: RoleCheck<'_>,
         _team_id: &str,
@@ -675,7 +687,16 @@ impl InvitationRepository for NoInvitationRepository {
         Err(team_not_found())
     }
 
-    async fn find_invitation(&self, _token_hash: &str) -> Result<Option<TeamInvitation>, AppError> {
+    async fn revoke_from_diagram(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _invitation_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn find_invitation(&self, _token_hash: &str) -> Result<Option<Invitation>, AppError> {
         Ok(None)
     }
 
@@ -684,7 +705,7 @@ impl InvitationRepository for NoInvitationRepository {
         _token_hash: &str,
         _user_id: &str,
         _now: OffsetDateTime,
-    ) -> Result<Team, AppError> {
+    ) -> Result<AcceptedInvitation, AppError> {
         Err(AppError::InvitationNotFound)
     }
 }

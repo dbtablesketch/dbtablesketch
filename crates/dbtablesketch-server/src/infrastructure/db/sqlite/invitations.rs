@@ -1,58 +1,151 @@
 //! Invitations in SQLite.
 
 use async_trait::async_trait;
+use sqlx::SqliteConnection;
 use time::OffsetDateTime;
 
 use super::SqliteDatabase;
 use crate::error::AppError;
-use crate::features::invitations::invitation::TeamInvitation;
-use crate::features::invitations::repository::{InvitationRepository, NewTeamInvitation};
-use crate::features::teams::repository::Team;
-use crate::features::teams::role::RoleCheck;
-use crate::infrastructure::db::invitation_sql::{self, TeamInvitationRow, team_invitation};
-use crate::infrastructure::db::stored_time;
+use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::invitations::invitation::{Invitation, InvitationTarget};
+use crate::features::invitations::repository::{
+    AcceptedDiagram, AcceptedInvitation, InvitationRepository, NewInvitation,
+};
+use crate::features::teams::role::{RoleCheck, TeamRole};
+use crate::infrastructure::db::invitation_sql::{self, InvitationRow};
 use crate::infrastructure::db::team_sql::{self, TeamRow, team};
+use crate::infrastructure::db::{highest_level, stored_time};
+
+/// The level the person has on the diagram, read over this connection.
+async fn read_level(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    user_id: &str,
+) -> Result<Option<AccessLevel>, AppError> {
+    let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(""))
+        .bind(diagram_id)
+        .bind(user_id)
+        .fetch_all(connection)
+        .await
+        .map_err(AppError::internal)?;
+    highest_level(levels)
+}
+
+/// The invitations of these rows, each with what its maker may do now.
+async fn read_invitations(
+    connection: &mut SqliteConnection,
+    rows: Vec<InvitationRow>,
+) -> Result<Vec<Invitation>, AppError> {
+    let mut invitations = Vec::with_capacity(rows.len());
+    for row in rows {
+        let inviter_level = match row.diagram_and_inviter() {
+            Some((diagram_id, inviter_user_id)) => {
+                read_level(&mut *connection, diagram_id, inviter_user_id).await?
+            }
+            None => None,
+        };
+        invitations.extend(row.into_invitation(inviter_level)?);
+    }
+    Ok(invitations)
+}
+
+/// The invitation with this token hash, read over this connection.
+async fn find_by_token_hash(
+    connection: &mut SqliteConnection,
+    token_hash: &str,
+) -> Result<Option<Invitation>, AppError> {
+    let rows = sqlx::query_as::<_, InvitationRow>(invitation_sql::SELECT_BY_TOKEN_HASH)
+        .bind(token_hash)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(read_invitations(connection, rows).await?.pop())
+}
+
+/// Every invitation to the diagram, read over this connection.
+pub(super) async fn read_diagram_invitations(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+) -> Result<Vec<Invitation>, AppError> {
+    let rows = sqlx::query_as::<_, InvitationRow>(invitation_sql::SELECT_OF_DIAGRAM)
+        .bind(diagram_id)
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(AppError::internal)?;
+    read_invitations(connection, rows).await
+}
 
 #[async_trait]
 impl InvitationRepository for SqliteDatabase {
-    async fn invite(
+    async fn invite_to_team(
         &self,
         role_check: RoleCheck<'_>,
         team_id: &str,
-        new_invitation: NewTeamInvitation,
+        role: TeamRole,
+        new_invitation: NewInvitation,
     ) -> Result<(), AppError> {
         let expires_at = stored_time(new_invitation.expires_at)?;
         let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
-        sqlx::query(invitation_sql::DELETE_FOR_EMAIL)
+        sqlx::query(invitation_sql::DELETE_OF_TEAM_FOR_EMAIL)
             .bind(team_id)
             .bind(&new_invitation.email)
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        sqlx::query(invitation_sql::INSERT)
+        sqlx::query(invitation_sql::INSERT_TO_TEAM)
             .bind(&new_invitation.id)
             .bind(&new_invitation.token_hash)
             .bind(&new_invitation.email)
             .bind(role_check.user_id)
             .bind(&expires_at)
             .bind(team_id)
-            .bind(new_invitation.role.as_str())
+            .bind(role.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)
     }
 
-    async fn list_invitations(&self, team_id: &str) -> Result<Vec<TeamInvitation>, AppError> {
-        let rows = sqlx::query_as::<_, TeamInvitationRow>(invitation_sql::SELECT_OF_TEAM)
-            .bind(team_id)
-            .fetch_all(&self.readers)
+    async fn invite_to_diagram(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        level: AccessLevel,
+        new_invitation: NewInvitation,
+    ) -> Result<(), AppError> {
+        let expires_at = stored_time(new_invitation.expires_at)?;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query(invitation_sql::DELETE_OF_DIAGRAM_FOR_EMAIL)
+            .bind(diagram_id)
+            .bind(&new_invitation.email)
+            .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        rows.into_iter().map(team_invitation).collect()
+        sqlx::query(invitation_sql::INSERT_TO_DIAGRAM)
+            .bind(&new_invitation.id)
+            .bind(&new_invitation.token_hash)
+            .bind(&new_invitation.email)
+            .bind(level_check.user_id)
+            .bind(&expires_at)
+            .bind(diagram_id)
+            .bind(level.as_str())
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)
     }
 
-    async fn revoke(
+    async fn list_team_invitations(&self, team_id: &str) -> Result<Vec<Invitation>, AppError> {
+        let mut connection = self.readers.acquire().await.map_err(AppError::internal)?;
+        let rows = sqlx::query_as::<_, InvitationRow>(invitation_sql::SELECT_OF_TEAM)
+            .bind(team_id)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(AppError::internal)?;
+        read_invitations(&mut connection, rows).await
+    }
+
+    async fn revoke_from_team(
         &self,
         role_check: RoleCheck<'_>,
         team_id: &str,
@@ -68,13 +161,25 @@ impl InvitationRepository for SqliteDatabase {
         transaction.commit().await.map_err(AppError::internal)
     }
 
-    async fn find_invitation(&self, token_hash: &str) -> Result<Option<TeamInvitation>, AppError> {
-        let row = sqlx::query_as::<_, TeamInvitationRow>(invitation_sql::SELECT_BY_TOKEN_HASH)
-            .bind(token_hash)
-            .fetch_optional(&self.readers)
+    async fn revoke_from_diagram(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        invitation_id: &str,
+    ) -> Result<(), AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query(invitation_sql::DELETE_OF_DIAGRAM)
+            .bind(diagram_id)
+            .bind(invitation_id)
+            .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        row.map(team_invitation).transpose()
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn find_invitation(&self, token_hash: &str) -> Result<Option<Invitation>, AppError> {
+        let mut connection = self.readers.acquire().await.map_err(AppError::internal)?;
+        find_by_token_hash(&mut connection, token_hash).await
     }
 
     async fn accept(
@@ -82,18 +187,12 @@ impl InvitationRepository for SqliteDatabase {
         token_hash: &str,
         user_id: &str,
         now: OffsetDateTime,
-    ) -> Result<Team, AppError> {
+    ) -> Result<AcceptedInvitation, AppError> {
         let mut transaction = self.begin_team_write().await?;
-        let invitation =
-            sqlx::query_as::<_, TeamInvitationRow>(invitation_sql::SELECT_BY_TOKEN_HASH)
-                .bind(token_hash)
-                .fetch_optional(&mut *transaction)
-                .await
-                .map_err(AppError::internal)?
-                .map(team_invitation)
-                .transpose()?
-                .filter(|invitation| invitation.is_open(now))
-                .ok_or(AppError::InvitationNotFound)?;
+        let invitation = find_by_token_hash(&mut transaction, token_hash)
+            .await?
+            .filter(|invitation| invitation.is_open(now))
+            .ok_or(AppError::InvitationNotFound)?;
         let count_with_email =
             sqlx::query_scalar::<_, i64>(invitation_sql::COUNT_PERSON_WITH_EMAIL)
                 .bind(user_id)
@@ -112,20 +211,47 @@ impl InvitationRepository for SqliteDatabase {
         if deleted.rows_affected() == 0 {
             return Err(AppError::InvitationNotFound);
         }
-        sqlx::query(invitation_sql::INSERT_MEMBER)
-            .bind(&invitation.team_id)
-            .bind(user_id)
-            .bind(invitation.role.as_str())
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        let joined_team = sqlx::query_as::<_, TeamRow>(team_sql::SELECT_TEAM)
-            .bind(user_id)
-            .bind(&invitation.team_id)
-            .fetch_one(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
+        let accepted = match invitation.target {
+            InvitationTarget::Team { team_id, role, .. } => {
+                sqlx::query(invitation_sql::INSERT_MEMBER)
+                    .bind(&team_id)
+                    .bind(user_id)
+                    .bind(role.as_str())
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+                let joined_team = sqlx::query_as::<_, TeamRow>(team_sql::SELECT_TEAM)
+                    .bind(user_id)
+                    .bind(&team_id)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+                AcceptedInvitation::Team(team(joined_team)?)
+            }
+            InvitationTarget::Diagram {
+                diagram_id,
+                diagram_name,
+                level,
+                ..
+            } => {
+                sqlx::query(invitation_sql::INSERT_INVITED_GRANT)
+                    .bind(&diagram_id)
+                    .bind(user_id)
+                    .bind(level.as_str())
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+                let level = read_level(&mut transaction, &diagram_id, user_id)
+                    .await?
+                    .ok_or_else(|| AppError::internal("an accepted invitation gives a level"))?;
+                AcceptedInvitation::Diagram(AcceptedDiagram {
+                    id: diagram_id,
+                    name: diagram_name,
+                    level,
+                })
+            }
+        };
         transaction.commit().await.map_err(AppError::internal)?;
-        team(joined_team)
+        Ok(accepted)
     }
 }

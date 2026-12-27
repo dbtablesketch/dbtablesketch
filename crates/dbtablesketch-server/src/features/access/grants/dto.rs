@@ -4,7 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::access_list::{AccessList, GroupAccess, LevelSource, PersonAccess};
+use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
+use crate::features::invitations::dto::PendingInvitationBody;
 
 /// The body of a `PUT` of a grant (TM-04.1).
 #[derive(Debug, Deserialize)]
@@ -46,6 +48,8 @@ pub struct AccessListBody {
     pub people: Vec<PersonAccessBody>,
     /// The user groups with a grant.
     pub groups: Vec<GroupAccessBody>,
+    /// The pending invitations, without their links.
+    pub invitations: Vec<PendingInvitationBody>,
 }
 
 /// One person in the list.
@@ -80,14 +84,22 @@ pub struct GroupAccessBody {
     pub level: AccessLevel,
 }
 
-impl From<AccessList> for AccessListBody {
-    fn from(access_list: AccessList) -> Self {
-        Self {
+impl TryFrom<AccessList> for AccessListBody {
+    type Error = AppError;
+
+    fn try_from(access_list: AccessList) -> Result<Self, AppError> {
+        let invitations = access_list
+            .invitations
+            .into_iter()
+            .map(PendingInvitationBody::from_invitation)
+            .collect::<Result<_, AppError>>()?;
+        Ok(Self {
             team_id: access_list.team_id,
             managers: access_list.managers.into_iter().map(Into::into).collect(),
             people: access_list.people.into_iter().map(Into::into).collect(),
             groups: access_list.groups.into_iter().map(Into::into).collect(),
-        }
+            invitations,
+        })
     }
 }
 

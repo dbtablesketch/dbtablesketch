@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use super::access_list::StoredAccess;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::invitations::invitation::HIGHEST_GUEST_LEVEL;
 
 /// Whom a grant on a diagram is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +34,7 @@ impl GranteeStanding {
     pub fn check_level(self, level: AccessLevel) -> Result<(), AppError> {
         match self {
             Self::InTeam => Ok(()),
-            Self::Guest if level <= AccessLevel::Comment => Ok(()),
+            Self::Guest if level <= HIGHEST_GUEST_LEVEL => Ok(()),
             Self::Guest => Err(AppError::GuestLevel),
             Self::Outsider => Err(AppError::NotInTeam),
         }

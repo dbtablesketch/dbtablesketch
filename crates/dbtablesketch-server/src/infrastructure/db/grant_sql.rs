@@ -9,6 +9,7 @@ use crate::features::access::grants::access_list::{
 };
 use crate::features::access::grants::repository::{Grantee, GranteeStanding};
 use crate::features::access::level::AccessLevel;
+use crate::features::invitations::invitation::Invitation;
 
 /// The statements for one kind of grantee.
 pub(super) struct GrantStatements {
@@ -110,12 +111,13 @@ pub(super) type AccessPersonRow = (
 /// A group's id, name and whether it is Everyone, and the level of its grant.
 pub(super) type AccessGroupRow = (String, String, bool, String);
 
-/// A diagram's access from the rows of the statements above.
+/// A diagram's access from the rows of the statements above and its invitations.
 pub(super) fn stored_access(
     team_id: Option<String>,
     person_rows: Vec<AccessPersonRow>,
     group_rows: Vec<AccessGroupRow>,
     group_member_rows: Vec<(String, String)>,
+    invitations: Vec<Invitation>,
 ) -> Result<StoredAccess, AppError> {
     let mut members_by_group: HashMap<String, Vec<String>> = HashMap::new();
     for (group_id, user_id) in group_member_rows {
@@ -154,11 +156,12 @@ pub(super) fn stored_access(
         team_id,
         people,
         groups,
+        invitations,
     })
 }
 
 /// A level read back from its column.
-fn stored_level(level: &str) -> Result<AccessLevel, AppError> {
+pub(super) fn stored_level(level: &str) -> Result<AccessLevel, AppError> {
     AccessLevel::parse(level).ok_or_else(|| AppError::internal("a stored level is one of the four"))
 }
 

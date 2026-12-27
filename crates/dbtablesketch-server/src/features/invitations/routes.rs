@@ -5,26 +5,36 @@ use axum::http::Method;
 use axum::routing::post;
 
 use super::handlers::{
-    accept_invitation, invite, list_invitations, read_invitation, revoke_invitation,
-    sign_up_with_invitation,
+    accept_invitation, invite_to_diagram, invite_to_team, list_team_invitations, read_invitation,
+    revoke_diagram_invitation, revoke_team_invitation, sign_up_with_invitation,
 };
+use crate::features::access::route_rules::{DiagramRouter, ROUTE_RULES};
 use crate::features::teams::route_rules::{TEAM_ROUTE_RULES, TeamRouter};
 use crate::state::AppState;
 
-/// Making, listing and revoking invitations below one team (row B5), and what the person with a
-/// link sends: `POST /invitations/read`, `/invitations/accept` and `/invitations/sign-up`.
+/// Making, listing and revoking invitations below one team (row B5), making and revoking them below
+/// one diagram (row A4, listed with who has access), and what the person with a link sends: `POST /invitations/read`, `/invitations/accept` and `/invitations/sign-up`.
 pub fn invitation_routes() -> Router<AppState> {
     let one_team_routes = TeamRouter::from_team_rules(TEAM_ROUTE_RULES)
-        .route(Method::GET, "/invitations", list_invitations)
-        .route(Method::POST, "/invitations", invite)
+        .route(Method::GET, "/invitations", list_team_invitations)
+        .route(Method::POST, "/invitations", invite_to_team)
         .route(
             Method::DELETE,
             "/invitations/{invitation_id}",
-            revoke_invitation,
+            revoke_team_invitation,
+        )
+        .into_router();
+    let one_diagram_routes = DiagramRouter::from_rules(ROUTE_RULES)
+        .route(Method::POST, "/invitations", invite_to_diagram)
+        .route(
+            Method::DELETE,
+            "/invitations/{invitation_id}",
+            revoke_diagram_invitation,
         )
         .into_router();
     Router::new()
         .merge(one_team_routes)
+        .merge(one_diagram_routes)
         .route("/invitations/read", post(read_invitation))
         .route("/invitations/accept", post(accept_invitation))
         .route("/invitations/sign-up", post(sign_up_with_invitation))

@@ -14,7 +14,7 @@ use crate::features::access::level::AccessLevel;
 use crate::features::auth::current_user::CurrentUser;
 
 /// `GET /api/diagrams/{diagram_id}/access` (TM-04.3): 200 with who has access, the level each
-/// person really has and where it comes from.
+/// person really has and where it comes from, and the pending invitations.
 pub async fn read_access_list(
     State(grant_service): State<GrantService>,
     current_user: CurrentUser,
@@ -23,7 +23,7 @@ pub async fn read_access_list(
     let access_list = grant_service
         .read_access_list(&current_user.user, &diagram_id)
         .await?;
-    Ok(Json(access_list.into()))
+    Ok(Json(access_list.try_into()?))
 }
 
 /// `PUT /api/diagrams/{diagram_id}/access/users/{user_id}` (TM-04.1): 200 with the grant; 400

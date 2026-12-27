@@ -10,14 +10,16 @@ use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
+use crate::features::auth::clock::Clock;
 use crate::features::diagrams::service::diagram_not_found;
 use crate::state::AppState;
 
-/// Gives and takes grants for the signed-in user, with the port it needs.
+/// Gives and takes grants for the signed-in user, with the ports it needs.
 #[derive(Clone)]
 pub struct GrantService {
     grants: Arc<dyn GrantRepository>,
     access: AccessService,
+    clock: Arc<dyn Clock>,
 }
 
 impl FromRef<AppState> for GrantService {
@@ -25,6 +27,7 @@ impl FromRef<AppState> for GrantService {
         Self {
             grants: state.grants.clone(),
             access: AccessService::from_ref(state),
+            clock: state.clock.clone(),
         }
     }
 }
@@ -44,7 +47,7 @@ impl GrantService {
             .read_access(diagram_id)
             .await?
             .ok_or_else(diagram_not_found)?;
-        Ok(stored_access.into())
+        Ok(AccessList::at(stored_access, self.clock.now()))
     }
 
     /// Gives a person or a group this level on the diagram, in place of the one they had. The

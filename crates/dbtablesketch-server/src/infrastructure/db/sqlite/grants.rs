@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 
 use super::SqliteDatabase;
+use super::invitations::read_diagram_invitations;
 use crate::error::AppError;
 use crate::features::access::grants::access_list::StoredAccess;
 use crate::features::access::grants::repository::{GrantRepository, Grantee};
@@ -40,8 +41,16 @@ impl GrantRepository for SqliteDatabase {
                 .fetch_all(&mut *transaction)
                 .await
                 .map_err(AppError::internal)?;
+        let invitations = read_diagram_invitations(&mut transaction, diagram_id).await?;
         transaction.commit().await.map_err(AppError::internal)?;
-        stored_access(team_id, person_rows, group_rows, group_member_rows).map(Some)
+        stored_access(
+            team_id,
+            person_rows,
+            group_rows,
+            group_member_rows,
+            invitations,
+        )
+        .map(Some)
     }
 
     async fn set_grant(

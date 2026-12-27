@@ -10,7 +10,7 @@ use axum::http::{Method, StatusCode};
 use serde_json::json;
 
 use common::sharing_server::{
-    Answer, LIBRARY_DOCUMENT, LIBRARY_ID, OWNER_EMAIL, OWNER_NAME, diagram_path,
+    Answer, LIBRARY_DOCUMENT, LIBRARY_ID, MEMBER_EMAIL, OWNER_EMAIL, OWNER_NAME, diagram_path,
 };
 use common::team_server::{MEMBER_USER_ID, TeamServer, role_body};
 
@@ -521,16 +521,35 @@ async fn start_with_a_busy_member(test_name: &str) -> TeamServer {
             )
             .await;
     }
-    for (invitation_id, diagram_id) in [
-        ("to-diagram", LIBRARY_ID),
-        ("to-other-diagram", OTHER_TEAMS_DIAGRAM_ID),
+    // Those the member made, and those the owner made for the member's own email.
+    for (invitation_id, email, invited_by, diagram_id) in [
+        ("to-diagram", "new@example.com", MEMBER_USER_ID, LIBRARY_ID),
+        (
+            "to-other-diagram",
+            "new@example.com",
+            MEMBER_USER_ID,
+            OTHER_TEAMS_DIAGRAM_ID,
+        ),
+        ("for-them", "Grace@Example.com", owner_user_id, LIBRARY_ID),
+        (
+            "for-them-elsewhere",
+            MEMBER_EMAIL,
+            owner_user_id,
+            OTHER_TEAMS_DIAGRAM_ID,
+        ),
+        (
+            "of-the-owner-to-diagram",
+            "new@example.com",
+            owner_user_id,
+            LIBRARY_ID,
+        ),
     ] {
         team_server
             .change(
                 "INSERT INTO invitations \
                  (id, token_hash, email, invited_by, expires_at, diagram_id, level) \
-                 VALUES (?, ?, 'new@example.com', ?, '2026-12-20T09:30:00Z', ?, 'view')",
-                &[invitation_id, invitation_id, MEMBER_USER_ID, diagram_id],
+                 VALUES (?, ?, ?, ?, '2026-12-20T09:30:00Z', ?, 'view')",
+                &[invitation_id, invitation_id, email, invited_by, diagram_id],
             )
             .await;
     }
@@ -570,9 +589,18 @@ async fn assert_the_membership_left_nothing(team_server: &TeamServer, case: &str
         ["other-editors"],
         "{case}"
     );
+    // Sorted here: each database has its own order of texts.
+    let mut kept_invitation_ids = first_columns("SELECT id FROM invitations", &[]).await;
+    kept_invitation_ids.sort_unstable();
     assert_eq!(
-        first_columns("SELECT id FROM invitations ORDER BY id", &[]).await,
-        ["of-the-owner", "to-other-diagram", "to-other-team"],
+        kept_invitation_ids,
+        [
+            "for-them-elsewhere",
+            "of-the-owner",
+            "of-the-owner-to-diagram",
+            "to-other-diagram",
+            "to-other-team"
+        ],
         "{case}"
     );
 
