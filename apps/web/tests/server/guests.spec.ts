@@ -288,11 +288,11 @@ test("TM-06.4 a guest's diagrams are under Shared with me, to star, export and c
   await cardOf(guestPage, billingId).locator("[data-diagram-link]").click();
   await expect(guestPage.getByTestId("editor-title")).toHaveText("Billing");
   await guestPage.keyboard.press("ControlOrMeta+e");
+  const exportDialog = guestPage.getByRole("dialog", { name: /Export/ });
+  // The dialog opens at PostgreSQL, and the diagram is MySQL.
+  await exportDialog.getByText("MySQL", { exact: true }).click();
   const downloading = guestPage.waitForEvent("download");
-  await guestPage
-    .getByRole("dialog", { name: /Export/ })
-    .getByRole("button", { name: "Download" })
-    .click();
+  await exportDialog.getByRole("button", { name: "Download" }).click();
   expect((await downloading).suggestedFilename()).toMatch(/^billing/i);
 });
 

@@ -100,8 +100,9 @@
     <ul class="divide-y rounded-md border text-sm" aria-labelledby="{listId}-heading">
       <li class="px-3 py-2" data-access-managers>
         <p class="font-medium wrap-anywhere">
-          {#each managers as manager, position (manager.userId)}{#if position > 0},
-            {/if}{manager.name}{#if manager.userId === people.ownUserId}<span
+          {#each managers as manager, position (manager.userId)}{position > 0
+              ? ", "
+              : ""}{manager.name}{#if manager.userId === people.ownUserId}<span
                 class="font-normal text-foreground/80">&nbsp;{labels.you}</span
               >{/if}{/each}
         </p>

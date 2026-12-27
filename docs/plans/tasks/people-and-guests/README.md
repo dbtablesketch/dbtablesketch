@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 5 What a guest can see (2026-12-27; its tests have not run yet, see Handoff)
 - [x] Part 6 Manage access (2026-12-27; its tests have not run yet, see Handoff)
 - [x] Part 7 Guests on screen (2026-12-27; its tests have not run yet, see Handoff)
-- [ ] Part 8 The groups page
+- [x] Part 8 The groups page (2026-12-27; the pull request is marked ready once every check on its head commit has passed)
 
 ## Decisions
 
@@ -109,32 +109,37 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 7. Part 7 is the guests on screen, in the app and in the design preview: Guests with
+- Done: parts 1 to 8. Part 7 is the guests on screen, in the app and in the design preview: Guests with
   Invite a guest and Revoke in Manage access (`?show=sharing-team`), `/invite` for a diagram
   (`/design-preview/invitation/diagram-signed-out` and `/diagram-signed-in`), and Leave under Shared with
   me (`/design-preview/places/shared`). Format, lint and type checks pass, and the static build is
   within its budgets.
 - Checked by the adviser on The adviser read part 7 in full (2026-12-27): the link shows once and only Done closes it, a refused invitation keeps what was typed, Leave shows only where a person is a guest, and a guest page names no team. One fault found that is older than this part, the history entry of /invite, see Handoff.
-- Left: part 8.
-- **CI is still open** on part 7's commit (`345aea9a`): `server e2e`, `rust`, `js`, `performance` and
-  PostgreSQL 15 were still running and the nine e2e shards had not started, so none of part 7's browser
-  tests has a result yet (an earlier note said that they had passed, which was wrong).
-- Part 8 so far: `develop` with `email-sending` is merged in; `/invite` no longer keeps the token in the
-  history entry (`placesKeeping` in `tests/server/account-steps.ts` checks it for both kinds); and
+- Left: nothing in this plan. The adviser merges, ticks the criteria and folds.
+- CI: the run of `345aea9a` was cancelled by part 8's first push with no failure so far, so the first
+  results of part 7's browser tests are those of `72c0c856`. There every job passed but `server e2e`
+  (363 of 364 tests): TM-06.4 pressed Download while the export dialog stood at PostgreSQL, its default for
+  every diagram, and the diagram is MySQL. The test chooses MySQL now.
+- Part 8: `develop` with `email-sending` is merged in; `/invite` no longer keeps the token in the history
+  entry (`placesKeeping` in `tests/server/account-steps.ts` checks it for both kinds); and
   `/settings/teams/<team id>/groups` is there with its preview (`/design-preview/teams/groups` and
-  `/groups-member`), linked from the team's page. Open: CI, the pictures, `gh pr ready`.
+  `/groups-member`), linked from the team's page.
+- The pictures of Manage access, the invitation and the groups page were looked at. One fault, now fixed:
+  no space after the comma between the names of who manages a diagram.
+- The time of `server e2e`: its tests took 15.9 minutes on `72c0c856` and 9.3 on `develop` (`ba4e2ff8`).
+  The 325 tests both have took 1.4 times as long, about the same in every file (quartiles 1.35 to 1.5),
+  also on pages this task does not touch, and so did the builds before them: a slower runner. The 38
+  new tests that passed are 274 of 1,806 seconds. Two workers run them; splitting the job is worth a task of its own.
 - The groups page, in `features/teams/`: `team-groups.svelte` on `TeamGroupsState`, with
   `group-dialogs.svelte`. Tests: `tests/server/team-groups.spec.ts`, `tests/e2e/team-groups-preview.spec.ts`
   with the shared steps in `team-groups-pages.ts`, and `team-groups-state.svelte.test.ts`.
   `tests/e2e/people-pictures.spec.ts` takes the pictures of the task's screens.
-- New tests in part 7, none of which has run yet: `tests/server/guests.spec.ts` (TM-06.1 to TM-06.5),
+- New tests in part 7: `tests/server/guests.spec.ts` (TM-06.1 to TM-06.5),
   `tests/e2e/manage-access-guests.spec.ts` with its steps in `manage-access-guests-pages.ts`, the two
   diagram states in `invitation-preview.spec.ts`, and unit tests in `access-client.test.ts`,
   `teams-client.test.ts`, `invitation-state.svelte.test.ts`, `people-access.svelte.test.ts`,
-  `dashboard-state.svelte.test.ts` and `server-storage.test.ts`. Nobody has looked at the new screens in
-  a browser: part 8 looks at CI's pictures.
-- Bundle, for the later merge with `email-sending`: this task adds 15,923 bytes to `totalGzipBytes` so
-  far (909,120 to 925,043), and its budget is 930,000 (D17); 4,957 are left for part 8.
+  `dashboard-state.svelte.test.ts` and `server-storage.test.ts`.
+- Bundle: 942,851 bytes of a budget of 950,000 (D20).
 - Manage access, in `features/sharing/`: `people-access-list.svelte` has the team's entries and
   `guest-access-list.svelte` the guests and open invitations; both draw `access-entry-row.svelte`.
   `invite-guest-dialog.svelte` is the form and then the link, with the teams' `invitation-link.svelte`.
@@ -144,9 +149,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Leave: `ServerStorage.leave()`, `DashboardState.leave()` and `leave-diagram-dialog.svelte`, which gives
   the focus to the card's menu button, or to the place switcher once the card is gone. After the last
   diagram the page says that nothing is shared, and a reload shows Personal.
-- The changelog has the guests' line; part 8 adds the groups page.
-- For part 8: `TeamsClient.listGroups` has a group's id, name, `isEveryone` and `memberUserIds`; the
-  default level and `diagram_count` are still to be added.
+- The changelog has a line for each part users notice, the groups page too.
+- `TeamsClient.listGroups` answers `ListedUserGroup`: a `UserGroup` with `defaultLevel` and `diagramCount`, which is null for a plain member.
 - New tests in part 5: `tests/guests.rs` (TM-06.3 to TM-06.6), TM-05.6 in `tests/user_groups.rs`, and
   a unit test in `grants/repository.rs`. The guest's tests take the routes below a diagram and a team
   from the route tables, so a new one joins by itself; every other `GET` of the API is a list in
@@ -205,7 +209,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - From part 1: `ServerStorage.levelOf(id)` has the level of the last load, `access.allowed` the rule,
     and `takeAccess()` in `diagram-editor.svelte` copies the first to the second. A tab opened below edit
     takes no tab lock. A recovery draft is still offered below edit, to copy or export.
-- Decisions: D1 to D19.
+- Decisions: D1 to D21.
 - Files: those of parts 3 and 4 are named above; of part 2 `features/sharing/access-ended-banner.svelte`, `features/dashboard/describe-card-problem.ts`,
   `i18n/people-messages.ts`, `tests/e2e/access-ended-pages.ts` and the ones above. The preview shows the
   banner with `?show=access-lowered` and `?show=access-ended`.

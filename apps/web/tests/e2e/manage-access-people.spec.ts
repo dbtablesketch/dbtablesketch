@@ -28,8 +28,7 @@ async function openPreviewDialog(page: Page, shown = "sharing-team"): Promise<vo
 
 test("TM-04.3 TM-04.5 the preview's team shows what each person really has", async ({ page }) => {
   await openPreviewDialog(page);
-  await expect(accessManagers(page)).toContainText("Ada Admin");
-  await expect(accessManagers(page)).toContainText("Cleo Example");
+  await expect(accessManagers(page)).toContainText("Ada Admin (you), Cleo Example");
   await expect(accessManagers(page).getByRole("button")).toHaveCount(0);
   await expect(accessEntry(page, "Bea Member")).toContainText("Still can edit, from Everyone.");
   await expect(accessEntry(page, "Gus Guest")).toContainText("Can comment, given directly");
