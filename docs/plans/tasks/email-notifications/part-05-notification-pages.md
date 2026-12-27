@@ -16,6 +16,10 @@ A person manages their mails in one place, or from the mail itself.
 - `/invite` keeps its token over signing in; `/confirm-email` needs the same.
 - The server lists the pages that open signed out in `page_redirect` (`routes.rs`), and SV-04.14 names them.
 - The settings navigation is in `apps/web/src/routes/settings/+layout.svelte`.
+- The adviser reads part 4's code while you work and sends what it finds into this tab.
+- This is the last part: it waits until every check on the head commit has passed before `gh pr ready`. `live-code` (#1174) may be merged before it: when `develop` moves, merge it in and look at the migration numbers again.
+- The size of all JavaScript is measured in the `js` job: keep the three pages small, and share what the reset and invitation pages have.
+- Begin with the check runs of `9b792211`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
