@@ -35,6 +35,7 @@ use crate::features::teams::repository::TeamRepository;
 use crate::features::update_check::build::{InstallMethod, RunningBuild, running_build};
 use crate::features::update_check::service::UpdateCheckState;
 use crate::features::update_check::source::{ReleaseSource, user_agent};
+use crate::features::users::repository::InstanceUserRepository;
 use crate::features::versions::repository::VersionRepository;
 use crate::infrastructure::argon2_hasher::Argon2PasswordHasher;
 use crate::infrastructure::db::AppDatabase;
@@ -55,6 +56,8 @@ pub struct AppState {
     pub setup: Arc<dyn SetupState>,
     /// Where users are stored.
     pub users: Arc<dyn UserRepository>,
+    /// Where the instance admin lists and changes the accounts (SV-10).
+    pub instance_users: Arc<dyn InstanceUserRepository>,
     /// How passwords are hashed and checked (argon2id).
     pub password_hasher: Arc<dyn PasswordHasher>,
     /// Where the current time comes from.
@@ -149,6 +152,7 @@ impl AppState {
             health: database.health,
             setup: Arc::new(RememberedSetupState::new(database.setup)),
             users: database.users,
+            instance_users: database.instance_users,
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
             sessions: database.sessions,

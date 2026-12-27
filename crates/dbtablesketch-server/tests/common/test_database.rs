@@ -615,6 +615,26 @@ impl TestDatabase {
         }
     }
 
+    /// Adds a trigger that refuses every `DELETE` on `users` (decision D2 of the delete-account plan),
+    /// so deleting an account fails after everything else of it is deleted.
+    pub async fn refuse_user_deletes(&self) {
+        let statements: &[&'static str] = match self.kind() {
+            TestDatabaseKind::Sqlite => {
+                &["CREATE TRIGGER refuse_user_delete BEFORE DELETE ON users \
+                 BEGIN SELECT RAISE(ABORT, 'refused by the test'); END"]
+            }
+            TestDatabaseKind::Postgres => &[
+                "CREATE FUNCTION refuse_user_delete() RETURNS trigger LANGUAGE plpgsql AS \
+                 $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$",
+                "CREATE TRIGGER refuse_user_delete BEFORE DELETE ON users \
+                 FOR EACH ROW EXECUTE FUNCTION refuse_user_delete()",
+            ],
+        };
+        for statement in statements {
+            self.execute(statement, &[]).await;
+        }
+    }
+
     /// Whether the database refuses a statement, by a constraint for example.
     pub async fn refuses(&self, sql: &'static str) -> bool {
         match &self.connections {

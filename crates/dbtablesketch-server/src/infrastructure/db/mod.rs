@@ -56,6 +56,7 @@ mod password_reset_sql;
 mod postgres;
 mod sqlite;
 mod team_sql;
+mod user_list_sql;
 
 use std::fmt;
 use std::path::PathBuf;
@@ -92,6 +93,7 @@ use crate::features::sharing::share_id::ShareId;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::teams::groups::repository::UserGroupRepository;
 use crate::features::teams::repository::TeamRepository;
+use crate::features::users::repository::InstanceUserRepository;
 use crate::features::versions::repository::{StoredVersion, VersionListEntry, VersionRepository};
 
 /// The open app database as the rest of the server sees it: its ports, whichever database is
@@ -105,6 +107,8 @@ pub struct AppDatabase {
     pub setup: Arc<dyn SetupState>,
     /// Where users are stored.
     pub users: Arc<dyn UserRepository>,
+    /// Where the instance admin lists and changes the accounts.
+    pub instance_users: Arc<dyn InstanceUserRepository>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
     /// Where a person's level on a diagram is read.
@@ -160,6 +164,7 @@ impl From<SqliteDatabase> for AppDatabase {
             health: ports.clone(),
             setup: ports.clone(),
             users: ports.clone(),
+            instance_users: ports.clone(),
             sessions: ports.clone(),
             access: ports.clone(),
             grants: ports.clone(),
@@ -186,6 +191,7 @@ impl From<PostgresDatabase> for AppDatabase {
             health: ports.clone(),
             setup: ports.clone(),
             users: ports.clone(),
+            instance_users: ports.clone(),
             sessions: ports.clone(),
             access: ports.clone(),
             grants: ports.clone(),

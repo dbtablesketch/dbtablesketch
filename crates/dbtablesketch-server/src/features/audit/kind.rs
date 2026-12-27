@@ -18,7 +18,7 @@ pub enum AuditSubject {
     User,
     /// A user group.
     Group,
-    /// An invitation to a team.
+    /// An invitation to a team or to the instance.
     Invitation,
     /// A diagram.
     Diagram,
@@ -98,11 +98,22 @@ pub enum AuditKind {
     SettingChanged,
     /// Somebody made an account and is signed in with it.
     AccountCreated,
-    /// Somebody deleted their account.
+    /// Somebody deleted their account, or the instance admin did.
     AccountDeleted,
+    /// The instance admin suspended an account.
+    AccountSuspended,
+    /// The instance admin let a suspended person sign in again.
+    AccountUnsuspended,
+    /// Somebody became an instance admin or is none any more.
+    AccountRoleChanged,
+    /// The instance admin invited somebody to make an account.
+    AccountInvitationCreated,
+    /// The instance admin revoked such an invitation.
+    AccountInvitationRevoked,
     /// Somebody signed in.
     SignedIn,
-    /// Somebody tried to sign in to an account and gave a wrong password.
+    /// Somebody tried to sign in to an account and gave a wrong password, or the right one of a
+    /// suspended account.
     SignInFailed,
     /// Somebody ended all their sessions.
     SignedOutEverywhere,
@@ -144,7 +155,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 
 impl AuditKind {
     /// Every kind, for reading one by its name.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 40] = [
         Self::TeamRenamed,
         Self::TeamDeleted,
         Self::MemberJoined,
@@ -172,6 +183,11 @@ impl AuditKind {
         Self::SettingChanged,
         Self::AccountCreated,
         Self::AccountDeleted,
+        Self::AccountSuspended,
+        Self::AccountUnsuspended,
+        Self::AccountRoleChanged,
+        Self::AccountInvitationCreated,
+        Self::AccountInvitationRevoked,
         Self::SignedIn,
         Self::SignInFailed,
         Self::SignedOutEverywhere,
@@ -213,6 +229,11 @@ impl AuditKind {
             Self::SettingChanged => of_instance("setting_changed", Setting),
             Self::AccountCreated => of_instance("account_created", User),
             Self::AccountDeleted => of_instance("account_deleted", User),
+            Self::AccountSuspended => of_instance("account_suspended", User),
+            Self::AccountUnsuspended => of_instance("account_unsuspended", User),
+            Self::AccountRoleChanged => of_instance("account_role_changed", User),
+            Self::AccountInvitationCreated => of_instance("account_invitation_created", Invitation),
+            Self::AccountInvitationRevoked => of_instance("account_invitation_revoked", Invitation),
             Self::SignedIn => of_instance("signed_in", User),
             Self::SignInFailed => of_instance("sign_in_failed", User),
             Self::SignedOutEverywhere => of_instance("signed_out_everywhere", User),
@@ -234,6 +255,15 @@ impl AuditKind {
         Self::ALL
             .into_iter()
             .find(|kind| kind.as_str() == name && kind.scope() == scope)
+    }
+
+    /// The kind of suspending an account, or of ending that.
+    pub fn of_suspension(is_suspended: bool) -> Self {
+        if is_suspended {
+            Self::AccountSuspended
+        } else {
+            Self::AccountUnsuspended
+        }
     }
 
     /// Whose log it is in.

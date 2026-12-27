@@ -25,6 +25,8 @@ export type AuditDetails = {
   value?: AuditChange;
   group?: { id: string; name: string };
   way?: string;
+  /** Why a sign-in failed, when it was not for a wrong password. */
+  failure?: string;
   format?: string;
 };
 

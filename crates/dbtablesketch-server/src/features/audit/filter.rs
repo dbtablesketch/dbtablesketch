@@ -35,7 +35,8 @@ const TO_INVALID: FieldError = FieldError {
     ..FROM_INVALID
 };
 
-const CURSOR_INVALID: FieldError = FieldError {
+/// What a cursor of a list that is none answers with.
+pub const CURSOR_INVALID: FieldError = FieldError {
     field: Cow::Borrowed("cursor"),
     code: "cursor_invalid",
     message: "Give the next_cursor of an earlier answer.",

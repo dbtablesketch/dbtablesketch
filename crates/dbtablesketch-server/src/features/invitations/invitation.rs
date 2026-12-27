@@ -1,5 +1,5 @@
-//! An invitation to a team or to a diagram and the rule that says whether it still works (TM-01.6,
-//! TM-06.2). The rule is pure, and accepting judges it in its own transaction.
+//! An invitation to a team, to a diagram or to the instance and the rule that says whether it still
+//! works (TM-01.6, TM-06.2, SV-10.2). The rule is pure, and accepting judges it in its own transaction.
 
 use serde::Serialize;
 use time::{Duration, OffsetDateTime};
@@ -7,6 +7,7 @@ use time::{Duration, OffsetDateTime};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::teams::role::TeamRole;
+use crate::features::users::instance_role::InstanceRole;
 
 /// How long an invitation works (decision D24).
 pub const INVITATION_LIFETIME: Duration = Duration::days(7);
@@ -19,6 +20,9 @@ pub const INVITING_LEVEL: AccessLevel = AccessLevel::Admin;
 
 /// The highest level a guest can have on a diagram (decision D24, Guests).
 pub const HIGHEST_GUEST_LEVEL: AccessLevel = AccessLevel::Comment;
+
+/// The role of an account made with an invitation to the instance (SV-10.2).
+pub const INVITED_INSTANCE_ROLE: InstanceRole = InstanceRole::Member;
 
 /// What a role nobody can be invited with answers.
 const INVITED_ROLE_MESSAGE: &str = "Invite somebody as member or admin.";
@@ -65,6 +69,11 @@ pub enum InvitationTarget {
         /// The level its maker has on the diagram now.
         inviter_level: Option<AccessLevel>,
     },
+    /// The instance, on which the invited person makes an account and gets nothing else.
+    Instance {
+        /// The role its maker has on the instance now.
+        inviter_role: InstanceRole,
+    },
 }
 
 /// What an invitation gives, as the API writes it: a field `role` or a field `level`.
@@ -75,6 +84,9 @@ pub enum InvitedRight {
     Role(TeamRole),
     /// A level on a diagram.
     Level(AccessLevel),
+    /// A role on the instance.
+    #[serde(rename = "role")]
+    InstanceRole(InstanceRole),
 }
 
 impl InvitationTarget {
@@ -83,7 +95,13 @@ impl InvitationTarget {
         match self {
             Self::Team { role, .. } => InvitedRight::Role(*role),
             Self::Diagram { level, .. } => InvitedRight::Level(*level),
+            Self::Instance { .. } => InvitedRight::InstanceRole(INVITED_INSTANCE_ROLE),
         }
+    }
+
+    /// Whether it gives an account and nothing else.
+    pub fn is_instance(&self) -> bool {
+        matches!(self, Self::Instance { .. })
     }
 
     /// Whether the maker's role or level still allows inviting.
@@ -95,6 +113,7 @@ impl InvitationTarget {
             Self::Diagram { inviter_level, .. } => {
                 inviter_level.is_some_and(|level| level >= INVITING_LEVEL)
             }
+            Self::Instance { inviter_role } => *inviter_role == InstanceRole::Admin,
         }
     }
 }
@@ -173,12 +192,17 @@ mod tests {
         }
     }
 
-    // AC: TM-01.6
+    fn to_instance(inviter_role: InstanceRole) -> InvitationTarget {
+        InvitationTarget::Instance { inviter_role }
+    }
+
+    // AC: TM-01.6, SV-10.2
     #[test]
     fn tm_01_6_an_invitation_works_until_it_expires() {
         for target in [
             to_team(Some(TeamRole::Admin)),
             to_diagram(Some(AccessLevel::Admin)),
+            to_instance(InstanceRole::Admin),
         ] {
             let invitation = invitation_to(target, false);
             assert!(invitation.is_open(EXPIRES_AT - Duration::nanoseconds(1)));
@@ -186,7 +210,7 @@ mod tests {
         }
     }
 
-    // AC: TM-01.6
+    // AC: TM-01.6, SV-10.2
     #[test]
     fn tm_01_6_an_invitation_works_while_its_maker_could_make_it() {
         let earlier = EXPIRES_AT - Duration::days(1);
@@ -198,6 +222,8 @@ mod tests {
             (to_diagram(Some(AccessLevel::Admin)), true),
             (to_diagram(Some(AccessLevel::Edit)), false),
             (to_diagram(None), false),
+            (to_instance(InstanceRole::Admin), true),
+            (to_instance(InstanceRole::Member), false),
         ] {
             let case = format!("{target:?}");
             assert_eq!(

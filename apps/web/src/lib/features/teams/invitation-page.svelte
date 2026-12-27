@@ -2,7 +2,7 @@
   // The invitation page (TM-01.3 to TM-01.5): what the invitation is about, then what the person can
   // do with it. Signed out: Sign in or Create account; signed in with the invited email: Join; with
   // another one: Sign out. An invitation to one diagram has Open the diagram in place of Join (TM-06.2),
-  // and names no team. The app at /invite and the design preview both show it.
+  // and names no team. One to the instance (SV-10.2) has only Create account, which uses it up. The app at /invite and the design preview both show it.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
 
@@ -65,6 +65,12 @@
         accepting: diagramLabels.opening,
       };
     }
+    if (invitation.kind === "instance") {
+      return {
+        title: labels.instanceTitle(inviterName, messages.appName),
+        description: labels.instanceDescription,
+      };
+    }
     const { teamName, role } = invitation;
     return {
       title: labels.joinTeam(teamName),
@@ -83,7 +89,7 @@
           { label: labels.inviter, value: invitation.inviterName },
           texts.right,
           { label: labels.email, value: invitation.email },
-        ],
+        ].filter((detail) => detail !== undefined),
   );
 
   /** Runs an action; when it leads to another step, focus goes there. */
@@ -210,6 +216,14 @@
           >
         </div>
       </form>
+    {:else if view.kind === "signed-out" && view.invitation.kind === "instance"}
+      <p bind:this={currentStep} tabindex="-1" class="text-sm outline-none">
+        {labels.createInvitedAccount}
+      </p>
+      <div class="grid gap-2">
+        <Button class="w-full" onclick={() => void openForm()}>{accountLabels.signUp}</Button>
+        {@render notNowButton()}
+      </div>
     {:else if view.kind === "signed-out"}
       <p bind:this={currentStep} tabindex="-1" class="text-sm outline-none">
         {view.invitation.canCreateAccount ? labels.signInOrCreate : labels.signInOnly}
@@ -223,6 +237,13 @@
         {/if}
         {@render notNowButton()}
       </div>
+    {:else if view.kind === "signed-in" && view.invitation.kind === "instance"}
+      <p bind:this={currentStep} tabindex="-1" class="text-sm break-words outline-none">
+        {labels.hasAccount(view.email)}
+      </p>
+      <Button variant="outline" class="w-full" onclick={() => invitationState.decline()}
+        >{labels.openApp}</Button
+      >
     {:else if view.kind === "signed-in"}
       <p bind:this={currentStep} tabindex="-1" class="text-sm break-words outline-none">
         {labels.signedInAs(view.email)}
@@ -244,7 +265,9 @@
       </div>
     {:else}
       <p bind:this={currentStep} tabindex="-1" class="text-sm break-words outline-none">
-        {labels.otherAccount(view.invitation.email, view.email)}
+        {view.invitation.kind === "instance"
+          ? labels.otherHasAccount(view.invitation.email, view.email)
+          : labels.otherAccount(view.invitation.email, view.email)}
       </p>
       <div class="grid gap-2">
         <Button

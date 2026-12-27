@@ -50,10 +50,11 @@ export type PendingInvitation = {
 /** An invitation just made. No other answer ever holds its link (TM-01.2). */
 export type MadeInvitation = { email: string; role: InvitedRole; expiresAt: string; link: string };
 
-/** What an invitation is to: a team, or one diagram as a guest (TM-06.1). */
+/** What an invitation is to: a team, one diagram as a guest (TM-06.1), or the instance (SV-10.2). */
 export type InvitationTarget =
   | { kind: "team"; teamName: string; role: InvitedRole }
-  | { kind: "diagram"; diagramName: string; level: GuestLevel };
+  | { kind: "diagram"; diagramName: string; level: GuestLevel }
+  | { kind: "instance" };
 
 /** What an invitation is about, as whoever has its link sees it (TM-01.3, TM-06.2). */
 export type OpenedInvitation = InvitationTarget & {
@@ -182,24 +183,15 @@ export class TeamsClient {
   /** `GET /api/teams/{team_id}/invitations`: the ones that still work, by email. */
   async listInvitations(teamId: string): Promise<PendingInvitation[]> {
     const invitations = await this.#list<PendingInvitationBody>(teamPath(teamId, "invitations"));
-    return invitations.map(({ id, email, role, inviter_name, expires_at }) => ({
-      id,
-      email,
-      role,
-      inviterName: inviter_name,
-      expiresAt: expires_at,
-    }));
+    return invitations.map(pendingInvitationOf);
   }
 
   /** `POST /api/teams/{team_id}/invitations` (TM-01.2): takes the place of one for this email. */
   async invite(teamId: string, email: string, role: InvitedRole): Promise<MadeInvitation> {
-    const made = await this.#requester.send<{
-      email: string;
-      role: InvitedRole;
-      expires_at: string;
-      link: string;
-    }>("POST", teamPath(teamId, "invitations"), { email, role });
-    return { email: made.email, role: made.role, expiresAt: made.expires_at, link: made.link };
+    const path = teamPath(teamId, "invitations");
+    return madeInvitationOf(
+      await this.#requester.send<MadeInvitationBody>("POST", path, { email, role }),
+    );
   }
 
   /** `DELETE /api/teams/{team_id}/invitations/{invitation_id}`: also when there is none. */
@@ -277,6 +269,9 @@ function invitationTargetOf(answer: Record<string, unknown>): InvitationTarget |
   ) {
     return { kind, diagramName, level };
   }
+  if (kind === "instance") {
+    return { kind };
+  }
   return null;
 }
 
@@ -292,13 +287,30 @@ type UserGroupBody = {
   diagram_count?: number;
 };
 
-type PendingInvitationBody = {
+export type PendingInvitationBody = {
   id: string;
   email: string;
   role: InvitedRole;
   inviter_name: string;
   expires_at: string;
 };
+
+export type MadeInvitationBody = {
+  email: string;
+  role: InvitedRole;
+  expires_at: string;
+  link: string;
+};
+
+export function pendingInvitationOf(body: PendingInvitationBody): PendingInvitation {
+  const { id, email, role, inviter_name, expires_at } = body;
+  return { id, email, role, inviterName: inviter_name, expiresAt: expires_at };
+}
+
+export function madeInvitationOf(body: MadeInvitationBody): MadeInvitation {
+  const { email, role, expires_at, link } = body;
+  return { email, role, expiresAt: expires_at, link };
+}
 
 function teamMemberOf({ user_id, name, email, role }: TeamMemberBody): TeamMember {
   return { userId: user_id, name, email, role };

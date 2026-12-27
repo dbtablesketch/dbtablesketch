@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The invitation page on a server (TM-01.3, TM-06.2). It takes the token out of the address before it asks
+  // The invitation page on a server (TM-01.3, TM-06.2, SV-10.2). It takes the token out of the address before it asks
   // the server anything, so no request, history entry or copied address holds it.
   import { afterNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
@@ -41,6 +41,7 @@
           replaceState: true,
         });
       },
+      onAccountCreated: () => void goto(resolve("/"), { replaceState: true }),
       onDeclined: (isSignedIn) => {
         void goto(isSignedIn ? resolve("/") : resolve("/login"), { replaceState: true });
       },

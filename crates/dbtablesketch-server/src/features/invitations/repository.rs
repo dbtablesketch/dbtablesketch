@@ -92,14 +92,37 @@ pub trait InvitationRepository: Send + Sync {
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
-    /// The invitation of either kind with this token hash, whether or not it still works.
+    /// The same to the instance (SV-10.2), in place of the instance's earlier one for the email. It and
+    /// revoking one are refused as [`crate::features::users::admin_count::judge_asking_admin`] does.
+    async fn invite_to_instance(
+        &self,
+        admin_user_id: &str,
+        new_invitation: NewInvitation,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
+
+    /// The invitations to the instance, as [`InvitationRepository::list_team_invitations`] answers a
+    /// team's.
+    async fn list_instance_invitations(&self) -> Result<Vec<Invitation>, AppError>;
+
+    /// Deletes one of the instance's invitations; one that is already gone is no error, and neither
+    /// is the id of a team's or a diagram's, which stays.
+    async fn revoke_from_instance(
+        &self,
+        admin_user_id: &str,
+        invitation_id: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
+
+    /// The invitation of any kind with this token hash, whether or not it still works.
     async fn find_invitation(&self, token_hash: &str) -> Result<Option<Invitation>, AppError>;
 
     /// Uses the invitation up and gives the person what it is for, in one transaction. A team's
     /// makes them a member with its role; somebody who is in the team already keeps the role they
     /// have. A diagram's gives them a direct grant at its level, in the team or outside it: a lower
     /// grant they have is raised, any other stays, and the owner of a personal diagram gets none.
-    /// Refused with `invitation_not_found` unless [`Invitation::is_open`], then with
+    /// Refused with `invitation_not_found` unless [`Invitation::is_open`], and for one to the instance,
+    /// which only making an account uses up, then with
     /// `invitation_email_mismatch` when the person's email is another one, compared as sign-up does
     /// (AC-01.3); neither changes anything. Of two requests at once, one finds it gone (TM-01.6).
     /// Whoever comes into a team by it is in the team's log, and so is whoever gets a level on a

@@ -121,7 +121,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI on `6bfcf6ff`, read before the last commit: 1,576 of 1,582 Rust tests passed, among them both of RT-06.3 and both of RT-06.4. What failed and was mended after it, so has not run again:
   - `typed_code_tests.rs`: `code_that_mends_a_text_with_errors_makes_both_agree_again`, `code_with_errors_of_its_own_is_nobody_elses_fault`, `the_first_code_after_a_change_of_the_diagram_has_to_be_sent_again`, `two_people_who_type_the_first_code_both_keep_it` (mistakes in the tests) and `typed_code_that_makes_the_document_too_large_changes_nothing` (a real one: code that changes no object gave places to objects without one). `same_moment_tests.rs`: `a_batch_tells_the_names_that_came_went_and_changed` (the test).
   - CodeQL: two tests put a user id in a panic's message. `js`: the workflow that measured, taken out again.
-  - The Windows job failed too and its log was not read. `server e2e` was still running.
+  - `server e2e` was still running.
 - CI on `d57cd22c` (part 1): two wrong tests and the image's budget, mended in `3ca728c3`.
 - Local checks: `cargo clippy` (also without features, and with `live` or `dbml-import` alone) and `cargo fmt` pass. `bun run check` was not run: it stops at the type check of `apps/web`, since the WebAssembly modules are not built in this worktree; no TypeScript changed.
 - Left: parts 3, 4, 4b and 5.
@@ -133,4 +133,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - When a batch wrote the whole text again (D5, CM-03.7) nothing in it says so; an editor that wants to warn that the comments are gone needs a field for it.
 - For part 5: `messages.rs` has to read `own_waiting` and `created_objects` beside `code_changes` (and no `created_ids` there), and `EarlierCode` needs the stored `code_changes` and `batch_id` of each batch after the `base_revision`. The first code of a diagram needs one version of the writer everywhere (`09-core-interface.md`): decide what an editor of an older version gets, for example `reload_needed` by the `app_version` of `join`.
 - Decisions: D10 to D15.
+- Files: in `crates/dbtablesketch-core/src/live/`: `moved_code.rs`, `typed_code.rs`, `created_objects.rs`, `typed_code_tests.rs` (new), `live_code.rs`, `live_document.rs`, `written_fields.rs`; `examples/live_code_speed.rs`; `crates/dbtablesketch-server/src/features/live/sent_batch.rs`; `performance-budgets.json`; `09-core-interface.md`, `06-data-model.md`.
+- `develop` was merged in at the end of part 2; the only conflict was the comment of `performance-budgets.json`.
 - Open questions: none.

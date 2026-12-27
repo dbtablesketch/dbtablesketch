@@ -2,7 +2,8 @@
 //! (SQLite, or PostgreSQL when `DBTABLESKETCH_TEST_DATABASE_URL` is set), with a fixed clock and
 //! the counting hasher: a member with the right password and their email typed out deletes their
 //! account, diagrams and sessions and loses the cookie; a wrong password (counted as a failed
-//! sign-in) or confirmation deletes nothing; the instance admin is refused. No assertion message
+//! sign-in) or confirmation deletes nothing; the last instance
+//! admin is refused. No assertion message
 //! prints a token, a password or an email.
 
 mod common;
@@ -513,7 +514,7 @@ async fn after_the_deletion_old_cookies_old_email_and_old_diagrams_are_gone() {
 
 // AC: AC-02.5
 #[tokio::test]
-async fn the_admin_cannot_delete_their_account() {
+async fn the_last_admin_cannot_delete_their_account() {
     let server = TestServer::start("admin").await;
 
     let response = server
@@ -529,7 +530,7 @@ async fn the_admin_cannot_delete_their_account() {
     assert_eq!(body["error"]["code"], "last_admin");
     assert_eq!(
         body["error"]["message"],
-        "The instance admin cannot delete their account."
+        "This is the last instance admin. Make somebody else an admin first."
     );
     assert_eq!(server.row_counts().await, ROWS_BEFORE_DELETION);
     let account = server
@@ -539,6 +540,40 @@ async fn the_admin_cannot_delete_their_account() {
         account.status(),
         StatusCode::OK,
         "the admin's session works"
+    );
+}
+
+// AC: AC-02.2, AC-02.5, SV-10.4
+#[tokio::test]
+async fn an_admin_deletes_their_account_while_another_one_is_not_suspended() {
+    let server = TestServer::start("second-admin").await;
+    let change_member = |sql: &'static str| server.database.execute(sql, &[MEMBER_USER_ID]);
+    change_member("UPDATE users SET role = 'admin' WHERE id = ?").await;
+    change_member("UPDATE users SET suspended_at = '2026-12-13T09:30:00Z' WHERE id = ?").await;
+    assert_error(
+        server
+            .delete_account(&valid_password(), ADMIN_EMAIL, &server.admin_token)
+            .await,
+        StatusCode::CONFLICT,
+        "last_admin",
+        "the other admin is suspended",
+    )
+    .await;
+    assert_eq!(server.row_counts().await, ROWS_BEFORE_DELETION);
+
+    change_member("UPDATE users SET suspended_at = NULL WHERE id = ?").await;
+    let deleted = server
+        .delete_account(&valid_password(), ADMIN_EMAIL, &server.admin_token)
+        .await;
+    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        server.row_counts().await,
+        RowCounts {
+            admin: 0,
+            admin_sessions: 0,
+            admin_diagrams: 0,
+            ..ROWS_BEFORE_DELETION
+        }
     );
 }
 

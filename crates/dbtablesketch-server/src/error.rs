@@ -12,8 +12,13 @@
 //!   log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
 //!   answer for both (SV-04.3).
+//! - `account_suspended` (403): sign-in with the right password to a suspended account (SV-10.3).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
+//! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
+//!   deleted (SV-10.4, AC-02.5).
+//! - `own_account` (409): an instance admin deletes their own account among those of the others, or asks
+//!   what that would do; it goes through the account page, with the password (SV-10.5).
 //! - `forbidden` (403): the signed-in user may not do this, such as a user who is not the
 //!   instance admin changing the instance settings (SV-05.2), or a level on the diagram that is too
 //!   low (TM-03.1), or a role in the team (TM-02.1).
@@ -45,14 +50,15 @@
 //! - `diagram_private` (409): a new link or a share image for a diagram that is private, so has
 //!   neither (SH-02.4, SH-04.2).
 //! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3), or an
-//!   invitation's is neither `admin` nor `member` (TM-01.2).
+//!   invitation's or one on the instance is neither `admin` nor `member` (TM-01.2, SV-10.4).
 //! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
-//!   (TM-02.4).
+//!   (TM-02.4), or an account is deleted that is the only owner of teams with other members; the answer
+//!   then adds `teams`, their names (TM-01.9, SV-10.5).
 //! - `invalid_level` (422): a level on a diagram, or a group's default level, is none of `view`,
 //!   `comment`, `edit` and `admin` (TM-04.1, TM-05.4).
 //! - `not_in_team` (422): a grant on a diagram, or a place in a user group, for somebody who is not
 //!   in the team, whether or not they have an account, or for a group of another team (TM-04.2,
-//!   TM-05.3).
+//!   TM-05.3), or a new owner who is not in the team now (SV-10.5).
 //! - `guest_level` (422): a guest of a diagram, who is not in its team, would get edit or admin
 //!   (TM-06.5).
 //! - `group_name_taken` (409): the team has a user group with this name, compared without case
@@ -162,6 +168,10 @@ pub enum AppError {
     /// Sign-in with a wrong password or an unknown email: 401, code `invalid_credentials`.
     #[error("invalid credentials")]
     InvalidCredentials,
+    /// Sign-in with the right password to a suspended account: 403, code `account_suspended`
+    /// (SV-10.3).
+    #[error("account suspended")]
+    AccountSuspended,
     /// No working session: 401, code `unauthenticated`.
     #[error("unauthenticated")]
     Unauthenticated,
@@ -192,9 +202,13 @@ pub enum AppError {
         /// What to type.
         message: &'static str,
     },
-    /// The instance admin asked to delete their own account: 409, code `last_admin` (AC-02.5).
+    /// The last instance admin who is not suspended would be demoted, suspended or deleted: 409, code
+    /// `last_admin` (SV-10.4, AC-02.5).
     #[error("last admin")]
     LastAdmin,
+    /// The instance admin's own account among those they delete: 409, code `own_account` (SV-10.5).
+    #[error("own account")]
+    OwnAccount,
     /// Setup without the server's setup token, or with a wrong one: 403, code
     /// `setup_token_invalid`.
     #[error("setup token invalid")]
@@ -407,6 +421,7 @@ impl AppError {
             Self::InvalidJson => "invalid_json",
             Self::InvalidFields(_) => "invalid_fields",
             Self::InvalidCredentials => "invalid_credentials",
+            Self::AccountSuspended => "account_suspended",
             Self::Unauthenticated => "unauthenticated",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
@@ -415,6 +430,7 @@ impl AppError {
             Self::WrongPassword => WRONG_PASSWORD_CODE,
             Self::ConfirmationMismatch { .. } => "confirmation_mismatch",
             Self::LastAdmin => "last_admin",
+            Self::OwnAccount => "own_account",
             Self::SetupTokenInvalid => "setup_token_invalid",
             Self::SetupRequired => "setup_required",
             Self::AlreadySetUp => "already_set_up",
@@ -483,6 +499,7 @@ impl AppError {
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
             Self::Forbidden { .. }
+            | Self::AccountSuspended
             | Self::CrossOrigin
             | Self::SignUpClosed
             | Self::InvitationEmailMismatch
@@ -492,6 +509,7 @@ impl AppError {
             | Self::EmailTaken
             | Self::AlreadySetUp
             | Self::LastAdmin
+            | Self::OwnAccount
             | Self::LastOwner
             | Self::LastOwnerOfTeams { .. }
             | Self::GroupNameTaken
@@ -558,6 +576,7 @@ impl AppError {
             Self::InvalidJson => "The request body must be a JSON object.",
             Self::InvalidFields(_) => "Some fields need changes.",
             Self::InvalidCredentials => "Email or password is incorrect.",
+            Self::AccountSuspended => "This account is suspended. Ask the admin of this instance.",
             Self::Unauthenticated => "Sign in to continue.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",
@@ -567,7 +586,10 @@ impl AppError {
             Self::EmailTaken => "An account with this email already exists.",
             Self::WrongPassword => WRONG_PASSWORD_MESSAGE,
             Self::ConfirmationMismatch { message } => message,
-            Self::LastAdmin => "The instance admin cannot delete their account.",
+            Self::LastAdmin => {
+                "This is the last instance admin. Make somebody else an admin first."
+            }
+            Self::OwnAccount => "Delete your own account on your account page.",
             Self::SetupTokenInvalid => "The setup token is missing or wrong.",
             Self::SetupRequired => "Set up this server first.",
             Self::AlreadySetUp => "This server is already set up.",
@@ -582,7 +604,7 @@ impl AppError {
             Self::InvalidRole { message } => message,
             Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
             Self::LastOwnerOfTeams { .. } => {
-                "You are the only owner of a team with other members. Make somebody else an owner first."
+                "A team with other members would have no owner. Make somebody else an owner first."
             }
             Self::InvalidLevel => "A level is view, comment, edit or admin.",
             Self::NotInTeam => "Only the team's own members and groups can be chosen.",

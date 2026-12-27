@@ -14,7 +14,7 @@ use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramListFields, NewDiagram, ThumbnailOutcome,
 };
 
-use common::{TestDatabase, TestDatabaseKind, fixed_now, test_database};
+use common::{TestDatabase, fixed_now, test_database};
 
 /// The user whose account the tests delete.
 const FIRST_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000001";
@@ -215,38 +215,6 @@ async fn row_counts(database: &TestDatabase) -> RowCounts {
     }
 }
 
-/// Adds a trigger that refuses every `DELETE` on `users` (decision D2), so the deletion fails
-/// after the sessions and the diagrams are deleted.
-async fn refuse_user_deletes(database: &TestDatabase) {
-    match database.kind() {
-        TestDatabaseKind::Sqlite => {
-            database
-                .execute(
-                    "CREATE TRIGGER refuse_user_delete BEFORE DELETE ON users \
-                     BEGIN SELECT RAISE(ABORT, 'refused by the test'); END",
-                    &[],
-                )
-                .await;
-        }
-        TestDatabaseKind::Postgres => {
-            database
-                .execute(
-                    "CREATE FUNCTION refuse_user_delete() RETURNS trigger LANGUAGE plpgsql AS \
-                     $$ BEGIN RAISE EXCEPTION 'refused by the test'; END $$",
-                    &[],
-                )
-                .await;
-            database
-                .execute(
-                    "CREATE TRIGGER refuse_user_delete BEFORE DELETE ON users \
-                     FOR EACH ROW EXECUTE FUNCTION refuse_user_delete()",
-                    &[],
-                )
-                .await;
-        }
-    }
-}
-
 // AC: AC-02.4
 #[tokio::test]
 async fn delete_account_removes_the_user_their_diagrams_sessions_and_favorites() {
@@ -300,7 +268,7 @@ async fn a_failure_after_the_diagrams_are_deleted_keeps_everything() {
             second_user_favorites: 1,
         }
     );
-    refuse_user_deletes(&database).await;
+    database.refuse_user_deletes().await;
 
     let outcome = database
         .database

@@ -19,4 +19,5 @@ pub mod sharing;
 pub mod snapshots;
 pub mod teams;
 pub mod update_check;
+pub mod users;
 pub mod versions;

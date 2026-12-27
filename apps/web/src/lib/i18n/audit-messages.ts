@@ -77,6 +77,11 @@ export const auditMessages = {
     setting_changed: "Setting changed",
     account_created: "Account created",
     account_deleted: "Account deleted",
+    account_suspended: "Account suspended",
+    account_unsuspended: "Account no longer suspended",
+    account_role_changed: "Server admin made or removed",
+    account_invitation_created: "Invited to this server",
+    account_invitation_revoked: "Server invitation revoked",
     signed_in: "Signed in",
     sign_in_failed: "Sign-in failed",
     signed_out_everywhere: "Signed out everywhere",
@@ -157,11 +162,27 @@ export const auditMessages = {
       sign_up: (person: string) => `${person} created an account by public sign-up`,
       invitation: (person: string) => `${person} created an account with an invitation`,
     },
-    accountDeleted: "Somebody deleted their account",
+    ownAccountDeleted: "Somebody deleted their account",
+    accountDeleted: (actor: string) => `${actor} deleted the account of somebody else`,
+    invitedToServer: (actor: string, invited: string) =>
+      `${actor} invited ${invited} to create an account`,
+    serverInvitationRevoked: (actor: string) =>
+      `${actor} revoked an invitation to create an account`,
+    accountSuspended: (actor: string, person: string) =>
+      `${actor} suspended the account of ${person}`,
+    accountUnsuspended: (actor: string, person: string) =>
+      `${actor} ended the suspension of the account of ${person}`,
+    ownAccountSuspended: (person: string) => `${person} suspended their own account`,
+    instanceRoleChanged: (actor: string, person: string, oldRole: string, newRole: string) =>
+      `${actor} changed ${person}'s role on this server from ${oldRole} to ${newRole}`,
+    ownInstanceRoleChanged: (actor: string, oldRole: string, newRole: string) =>
+      `${actor} changed their own role on this server from ${oldRole} to ${newRole}`,
     signedIn: (person: string) => `${person} signed in`,
     signedInWithPassword: (person: string) => `${person} signed in with their password`,
     signInFailed: (person: string) =>
       `Somebody tried to sign in to the account of ${person} with a wrong password`,
+    suspendedSignInRefused: (person: string) =>
+      `Somebody tried to sign in to the suspended account of ${person} with the right password`,
     signedOutEverywhere: (person: string) => `${person} signed out everywhere`,
     passwordChanged: (person: string) => `${person} changed their password`,
     passwordResetByMail: (person: string) =>

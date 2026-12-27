@@ -81,15 +81,35 @@ export async function expectFitsAPhone(page: Page): Promise<void> {
 }
 
 /** axe with every default rule, in light and dark. */
-export async function expectNoAxeViolationsInBothThemes(page: Page, where: string): Promise<void> {
+export async function expectNoAxeViolationsInBothThemes(
+  page: Page,
+  where: string,
+  isMenuOpen = false,
+): Promise<void> {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator("html")).toHaveClass(
       colorScheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
     );
-    const { violations } = await new AxeBuilder({ page }).analyze();
+    const violations = isMenuOpen
+      ? await violationsWithOpenMenu(page)
+      : (await new AxeBuilder({ page }).analyze()).violations;
     expect(violations, `${where} (${colorScheme}): ${JSON.stringify(violations, null, 2)}`).toEqual(
       [],
     );
   }
+}
+
+/**
+ * An open menu sits outside the page's landmarks, as every popup does, so the region rule checks the page
+ * without the menu while every other rule checks the menu too.
+ */
+async function violationsWithOpenMenu(page: Page) {
+  await expect(page.getByRole("menu")).toBeVisible();
+  const otherRules = await new AxeBuilder({ page }).disableRules("region").analyze();
+  const regionRule = await new AxeBuilder({ page })
+    .withRules("region")
+    .exclude("[data-bits-floating-content-wrapper]")
+    .analyze();
+  return [...otherRules.violations, ...regionRule.violations];
 }
