@@ -100,6 +100,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - From part 2: `PUT /api/diagrams/{diagram_id}/place` (body `{"team_id": "<id>"}` or null for one's own, 204, also when it is there already; without the field 400 `invalid_json`) and `GET /api/diagrams/{diagram_id}/place?team_id=<id>` (without the query for one's own), which answers `losing_access_count` and `is_public`. Both refuse alike: 404 `not_found` for the diagram, 403 `forbidden`, 404 `not_found` for the team.
 - For "Move to" show the teams the person is in; a team's diagram can be moved by an owner or admin of the team only, which `access: "admin"` alone does not say, so ask the role in the team too (`teams` of the start page have `role`). Someone connected live who lost access is closed by the check every 30 seconds. Row B2 is `TeamRightsRow::AddContent`.
 - Locks in PostgreSQL: `begin_in_place_of` (`postgres/place_locks.rs`) holds the place, then the diagram. Every write that gives somebody something on a diagram goes through it.
+- Checked by the adviser on Part 3 is checked from its Status, Handoff and commits; none of its tests had run when part 4 began.
 - Left: part 4.
 - Decisions: D1 to D14.
 - Files: `apps/web/src/lib/features/dashboard/` (`folders-state.svelte.ts`, `folder-list`, `open-folder-heading`, `folder-menu`, `folder-dialogs`, `folder-name-form`, `place-address.ts`), `server-api/folders-client.ts`, `i18n/folder-messages.ts`, `design-preview/preview-folders.*`.

@@ -17,6 +17,9 @@ A person moves a diagram knowing who loses it.
 - `account-place-field.svelte` in `features/diagrams/` is the choice of a place, `account-places.ts` reads the places.
 - The editor keeps the place of the open diagram for the way back and for Switch diagram; after a move from Diagram settings both have to follow.
 - `tests/team_diagrams.rs` deletes a team with a folder put in by hand; the test of the static build that lists its requests is found with `grep -rn 'api/' apps/web/tests/e2e`.
+- `develop` has moved on (`c2015b52`, the fold of `user-management`). Merge it in with your first push (`git merge origin/develop -m "chore:[#104] merge develop into feat/places-and-folders"`), so the last run is on what will be merged.
+- This is the first full run for parts 2 and 3. Expect tests to mend, and mend them in commits of their own before the new work.
+- Begin with the check runs of `c4235feb`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
