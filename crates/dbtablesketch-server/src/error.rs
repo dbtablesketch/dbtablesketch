@@ -82,6 +82,9 @@
 //! - `insecure_sign_in` (422): the email settings have a username and no security; the answer adds
 //!   `fields` with `security` under the same code (SV-11.5).
 //! - `public_url_required` (422): email is turned on without `DBTABLESKETCH_PUBLIC_URL` (SV-11.1).
+//! - `email_off` (409): a test mail while email is turned off (SV-11.4).
+//! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
+//!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
 //! - `internal` (500): an unexpected failure, whose cause only the log holds.
 //!
 //! Later features add theirs here.
@@ -329,6 +332,20 @@ pub enum AppError {
     /// Email is turned on without a public URL: 422, code `public_url_required` (SV-11.1).
     #[error("public URL required")]
     PublicUrlRequired,
+    /// A test mail while email is turned off: 409, code `email_off` (SV-11.4).
+    #[error("email off")]
+    EmailOff,
+    /// The test mail was not sent: 502, code `email_failed`, with the step and the mail server's
+    /// reply (SV-11.4).
+    #[error("email failed")]
+    EmailFailed {
+        /// The step that failed.
+        step: &'static str,
+        /// What went wrong, for the admin.
+        message: &'static str,
+        /// The mail server's reply, which never holds the password.
+        reply: Option<String>,
+    },
     /// An unexpected failure: 500, code `internal`. The cause is logged and never sent.
     #[error("internal error: {0}")]
     Internal(Box<dyn std::error::Error + Send + Sync>),
@@ -387,6 +404,8 @@ impl AppError {
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
             Self::PublicUrlRequired => "public_url_required",
+            Self::EmailOff => "email_off",
+            Self::EmailFailed { .. } => "email_failed",
             Self::Internal(_) => "internal",
         }
     }
@@ -429,6 +448,7 @@ impl AppError {
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
+            | Self::EmailOff
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
             Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
@@ -437,6 +457,7 @@ impl AppError {
                 StatusCode::TOO_MANY_REQUESTS
             }
             Self::SnapshotExpired => StatusCode::GONE,
+            Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -535,6 +556,8 @@ impl AppError {
             Self::PublicUrlRequired => {
                 "Set DBTABLESKETCH_PUBLIC_URL first: the links in mails start with it."
             }
+            Self::EmailOff => "Turn email on first.",
+            Self::EmailFailed { message, .. } => message,
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
         }
     }
@@ -569,6 +592,10 @@ impl IntoResponse for AppError {
         }
         if let Self::LastOwnerOfTeams { team_names } = &self {
             error.insert("teams".to_owned(), json!(team_names));
+        }
+        if let Self::EmailFailed { step, reply, .. } = &self {
+            error.insert("step".to_owned(), json!(step));
+            error.insert("reply".to_owned(), json!(reply));
         }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
         if let Self::TooManySignIns {

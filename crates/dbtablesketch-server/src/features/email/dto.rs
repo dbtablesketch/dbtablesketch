@@ -64,6 +64,13 @@ impl EmailSettingsBody {
     }
 }
 
+/// The answer of `POST /api/instance/email/test`.
+#[derive(Debug, Serialize)]
+pub struct TestMailBody {
+    /// The address the test mail went to.
+    pub recipient: String,
+}
+
 /// The checked fields of a `PUT`, `None` for one left out.
 #[derive(Debug, Default)]
 pub struct EmailSettingsChanges {

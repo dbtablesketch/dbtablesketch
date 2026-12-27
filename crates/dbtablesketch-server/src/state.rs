@@ -14,6 +14,7 @@ use crate::features::auth::setup_service::SetupToken;
 use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
+use crate::features::email::mail_sender::MailSender;
 use crate::features::email::settings::GivenEmailSettings;
 use crate::features::health::HealthCheck;
 use crate::features::instance::repository::InstanceSettingsRepository;
@@ -31,6 +32,7 @@ use crate::infrastructure::argon2_hasher::Argon2PasswordHasher;
 use crate::infrastructure::db::AppDatabase;
 use crate::infrastructure::github_releases::{GITHUB_API_URL, GithubReleases};
 use crate::infrastructure::instance_key::InstanceKey;
+use crate::infrastructure::smtp_sender::SmtpSender;
 use crate::infrastructure::system_clock::SystemClock;
 
 /// What the handlers share, cloned into each request. The ports are `Arc<dyn Trait + Send + Sync>`
@@ -77,6 +79,8 @@ pub struct AppState {
     /// The email settings the environment gives (`DBTABLESKETCH_SMTP_*`), which win over the stored
     /// ones (SV-11.3).
     pub given_email_settings: Arc<GivenEmailSettings>,
+    /// How mails are sent (SV-11.4): SMTP.
+    pub mail_sender: Arc<dyn MailSender>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
     pub public_url: Option<String>,
     /// Where a modified build's source code is (`DBTABLESKETCH_SOURCE_URL`), when it is set
@@ -138,6 +142,7 @@ impl AppState {
             instance_settings: database.instance_settings,
             instance_key: InstanceKey::of_this_process(),
             given_email_settings: Arc::new(GivenEmailSettings::default()),
+            mail_sender: Arc::new(SmtpSender::default()),
             public_url: None,
             source_url: None,
             setup_token: None,

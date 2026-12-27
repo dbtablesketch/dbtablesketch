@@ -48,6 +48,20 @@ impl EmailSettingsService {
         Ok(is_working.then_some(settings))
     }
 
+    /// The saved settings to send the test mail with, for the instance admin only, or why they
+    /// cannot work (SV-11.4).
+    pub async fn settings_for_test(&self, admin: &User) -> Result<EmailSettings, AppError> {
+        require_admin(admin)?;
+        let settings = self.settings_in_use(&self.stored_settings().await?);
+        if !settings.enabled {
+            return Err(AppError::EmailOff);
+        }
+        match refusal_of(&settings.problems(self.has_public_url)) {
+            Some(refusal) => Err(refusal),
+            None => Ok(settings),
+        }
+    }
+
     /// What keeps email from working although it is turned on.
     pub async fn problem(&self) -> Result<Option<EmailProblem>, AppError> {
         let settings = self.settings_in_use(&self.stored_settings().await?);
@@ -129,20 +143,10 @@ impl EmailSettingsService {
             // Settings that are not in use may be incomplete, but a new password needs its username.
             problems.retain(|problem| *problem == EmailProblem::UsernameRequired);
         }
-        let field_errors: Vec<_> = problems
-            .iter()
-            .filter_map(|problem| problem.field_error())
-            .collect();
-        if !field_errors.is_empty() {
-            return Err(AppError::InvalidFields(field_errors));
+        match refusal_of(&problems) {
+            Some(refusal) => Err(refusal),
+            None => Ok(changed),
         }
-        if problems.contains(&EmailProblem::PasswordRequired) {
-            return Err(AppError::EmailPasswordRequired);
-        }
-        if problems.contains(&EmailProblem::PublicUrlRequired) {
-            return Err(AppError::PublicUrlRequired);
-        }
-        Ok(changed)
     }
 
     /// The stored settings, or those of a new instance when there are none or this version cannot
@@ -172,4 +176,24 @@ impl EmailSettingsService {
         let problem = self.problem_of(&settings);
         EmailSettingsBody::new(settings, problem, self.given.field_names())
     }
+}
+
+/// The answer to settings with these problems, `None` without one: every field left empty at once,
+/// else the first of the others.
+fn refusal_of(problems: &[EmailProblem]) -> Option<AppError> {
+    let field_errors: Vec<_> = problems
+        .iter()
+        .filter_map(|problem| problem.field_error())
+        .collect();
+    if !field_errors.is_empty() {
+        return Some(AppError::InvalidFields(field_errors));
+    }
+    problems.iter().find_map(|problem| match problem {
+        EmailProblem::InsecureSignIn => Some(AppError::InsecureSignIn),
+        EmailProblem::PasswordRequired => Some(AppError::EmailPasswordRequired),
+        EmailProblem::PublicUrlRequired => Some(AppError::PublicUrlRequired),
+        EmailProblem::HostRequired
+        | EmailProblem::SenderAddressRequired
+        | EmailProblem::UsernameRequired => None,
+    })
 }

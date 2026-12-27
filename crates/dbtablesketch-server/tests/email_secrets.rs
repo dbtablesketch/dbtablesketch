@@ -1,4 +1,4 @@
-//! The mail server's password stays secret (SV-11.2): it is saved, kept, refused and read over the
+//! The mail server's password stays secret (SV-11.2): it is saved, kept, refused, read and sent with over the
 //! real router and a real database, with every log line at `trace` captured from every thread. No
 //! answer, log line or stored row may hold it or the instance key. No assertion message prints them.
 
@@ -9,11 +9,13 @@ use std::sync::{Arc, Mutex};
 
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::{LogFormat, LogLevel};
+use dbtablesketch_server::features::email::settings::SmtpSecurity;
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
 use serde_json::json;
 
 use common::email_server::{EMAIL_PATH, EmailServer, mail_password, working_email_settings};
+use common::fake_smtp_server::{FakeSmtpServerPlan, SmtpMoment};
 use common::test_password;
 
 /// Every log line written while the test runs, from any thread.
@@ -71,6 +73,26 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
     assert!(settings.json().get("email").is_none());
     assert!(server.sends_with_the_mail_password().await);
 
+    // One mail is sent, and one is refused with a reply that repeats the password.
+    let repeating_reply = format!("535 {password} is wrong");
+    for (plan, status) in [
+        (
+            FakeSmtpServerPlan::new(SmtpSecurity::Starttls),
+            StatusCode::OK,
+        ),
+        (
+            FakeSmtpServerPlan::new(SmtpSecurity::Tls)
+                .replying(SmtpMoment::SignIn, &repeating_reply),
+            StatusCode::BAD_GATEWAY,
+        ),
+    ] {
+        let mail_server = plan.start().await;
+        server.mail_sender = Arc::new(mail_server.trusting_sender());
+        server.save_accepted(mail_server.email_settings()).await;
+        assert_eq!(server.send_test_mail().await.status, status);
+        assert_eq!(mail_server.received().sign_ins.len(), 1);
+    }
+
     let captured = captured_logs
         .0
         .lock()
@@ -90,6 +112,10 @@ async fn sv_11_2_no_answer_log_line_or_row_holds_the_password() {
         .lock()
         .expect("the bodies lock is not poisoned")
         .join("\n");
+    assert!(
+        !logs.contains("Sending email works"),
+        "a log line holds a mail's text"
+    );
     for (place, text) in [
         ("an answer", &bodies),
         ("a log line", &logs),

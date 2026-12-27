@@ -1,13 +1,15 @@
 //! A server for the email tests: the instance admin, a member, an instance key, the email settings
-//! of the environment and a public URL, each of which a test can change between two requests.
+//! of the environment, a public URL and a mail sender, each of which a test can change between two requests.
 
 use std::sync::{Arc, Mutex};
 
 use axum::extract::FromRef;
 use axum::http::{Method, StatusCode};
+use dbtablesketch_server::features::email::mail_sender::MailSender;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::email::settings::{EmailSettings, GivenEmailSettings};
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
+use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
 use serde_json::{Value, json};
 
@@ -16,6 +18,9 @@ use super::{fixture_assets, test_password};
 
 /// The email settings' path.
 pub const EMAIL_PATH: &str = "/api/instance/email";
+
+/// Where the admin asks for a test mail.
+pub const TEST_MAIL_PATH: &str = "/api/instance/email/test";
 
 /// The password the tests give the mail server.
 pub fn mail_password() -> String {
@@ -42,6 +47,7 @@ pub struct EmailServer {
     pub instance_key: InstanceKey,
     pub given: GivenEmailSettings,
     pub public_url: Option<String>,
+    pub mail_sender: Arc<dyn MailSender>,
     /// Every answer's body, for the tests that look for a secret in them.
     pub bodies: Mutex<Vec<String>>,
 }
@@ -53,6 +59,7 @@ impl EmailServer {
             instance_key: InstanceKey::generate().expect("the system gives random bytes"),
             given: GivenEmailSettings::default(),
             public_url: Some("https://diagrams.example.com".to_owned()),
+            mail_sender: Arc::new(SmtpSender::default()),
             bodies: Mutex::new(Vec::new()),
         }
     }
@@ -63,6 +70,7 @@ impl EmailServer {
             assets: fixture_assets(),
             clock: self.people.clock.clone(),
             password_hasher: self.people.password_hasher.clone(),
+            mail_sender: Arc::clone(&self.mail_sender),
             sign_in_limiter: Arc::clone(&self.people.sign_in_limiter),
             ..self.people.database.state()
         };
@@ -99,6 +107,12 @@ impl EmailServer {
         let answer = self.save(changes).await;
         assert_eq!(answer.status, StatusCode::OK);
         answer.json()
+    }
+
+    /// The admin's request for a test mail.
+    pub async fn send_test_mail(&self) -> Answer {
+        let token = Some(self.people.owner_token.as_str());
+        self.send(Method::POST, TEST_MAIL_PATH, None, token).await
     }
 
     /// The email settings as the admin reads them.

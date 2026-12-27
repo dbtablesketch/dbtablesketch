@@ -56,4 +56,8 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
 uuid = { version = "=1.29.3", default-features = false, features = ["std", "v7"] }
 
 [dev-dependencies]
+# The fake mail server of the email tests: it reads sign-ins, and makes a certificate for each run.
+base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["ring"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
 tower = { version = "=0.5.3", default-features = false, features = ["util"] }

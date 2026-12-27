@@ -44,6 +44,7 @@ export const databaseTestFiles = [
   "diagram_route_levels",
   "diagram_thumbnails",
   "email_secrets",
+  "email_sending",
   "email_settings",
   "first_run",
   "guards",

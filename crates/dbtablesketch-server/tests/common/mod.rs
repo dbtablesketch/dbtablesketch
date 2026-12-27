@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod email_server;
+pub mod fake_smtp_server;
 mod running_server;
 pub mod sharing_server;
 pub mod team_server;
@@ -75,6 +76,7 @@ use dbtablesketch_server::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
+use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
 use time::OffsetDateTime;
@@ -932,6 +934,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         instance_settings: Arc::new(NoStoredInstanceSettings),
         instance_key: InstanceKey::of_this_process(),
         given_email_settings: Arc::new(GivenEmailSettings::default()),
+        mail_sender: Arc::new(SmtpSender::default()),
         public_url: None,
         source_url: None,
         setup_token: None,

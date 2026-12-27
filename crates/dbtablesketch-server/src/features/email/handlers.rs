@@ -4,8 +4,9 @@ use axum::Json;
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
 
-use super::dto::{EmailSettingsBody, EmailSettingsRequest};
+use super::dto::{EmailSettingsBody, EmailSettingsRequest, TestMailBody};
 use super::service::EmailSettingsService;
+use super::test_mail::TestMailService;
 use crate::error::AppError;
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::instance::service::require_admin;
@@ -37,4 +38,16 @@ pub async fn save_email_settings(
         .save(&current_user.user, request)
         .await?;
     Ok(Json(settings))
+}
+
+/// `POST /api/instance/email/test` (SV-11.4): 200 once the mail server has taken a test mail to the
+/// admin's own address; 403 `forbidden` for a user who is not the instance admin; 409 `email_off`;
+/// 422 as `PUT` answers it for settings that cannot work; 502 `email_failed`. The body is never
+/// read, so no other address can be asked for.
+pub async fn send_test_mail(
+    State(test_mail_service): State<TestMailService>,
+    current_user: CurrentUser,
+) -> Result<Json<TestMailBody>, AppError> {
+    let recipient = test_mail_service.send_to_admin(&current_user.user).await?;
+    Ok(Json(TestMailBody { recipient }))
 }
