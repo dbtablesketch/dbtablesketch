@@ -52,6 +52,14 @@
     messages.accountPages.unexpectedAnswer,
   );
 
+  // The navigation shows Notifications as soon as email is turned on here (AC-06).
+  $effect(() => {
+    const { saved } = emailState;
+    if (saved !== null) {
+      session.isEmailOn = saved.isEnabled && saved.isPublicUrlSet && saved.problem === null;
+    }
+  });
+
   /** The three update check modes with their labels and hints, in the order the page shows them. */
   const updateCheckChoices: Array<{ mode: UpdateCheckMode; label: string; hint: string }> = [
     { mode: "off", label: labels.updateCheckOff, hint: labels.updateCheckOffHint },

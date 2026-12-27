@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One on or off instance setting on /settings/instance: its label and switch, what it does, and
+  // One on or off setting on /settings/instance or /settings/notifications: its label and switch, what it does, and
   // the server's error when it refused the value.
   type Props = {
     id: string;
@@ -9,8 +9,9 @@
     hint: string;
     error?: string;
     isOn: boolean;
-    onChange: () => void;
-    isDisabled: boolean;
+    /** Called after a change, for a page that does not watch the bound value. */
+    onChange?: () => void;
+    isDisabled?: boolean;
   };
 
   let {
@@ -21,7 +22,7 @@
     error,
     isOn = $bindable(),
     onChange,
-    isDisabled,
+    isDisabled = false,
   }: Props = $props();
 </script>
 

@@ -26,25 +26,12 @@ import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { setUpThroughApi } from "./account-steps";
 import { openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import { plainTextOf, startFakeMailServer, type FakeMailServer } from "./fake-mail-server";
+import { turnEmailOn } from "./mail-steps";
 import { expect, test } from "./server-fixture";
 import { teamName } from "./team-invitation-steps";
 import { createTeam } from "./team-steps";
 
 const invitedEmail = "dan@example.com";
-
-/** Turns email on as the admin, whose cookie `request` holds. */
-async function turnEmailOn(request: APIRequestContext, port: number): Promise<void> {
-  const saved = await request.put("/api/instance/email", {
-    data: {
-      enabled: true,
-      host: "127.0.0.1",
-      port,
-      security: "none",
-      sender_address: "diagrams@example.com",
-    },
-  });
-  expect(saved.status()).toBe(200);
-}
 
 /** Whether the mail with this number, from 1, goes to the invited email and holds the link. */
 async function mailHoldsLink(
@@ -85,7 +72,7 @@ test.describe("with email on", () => {
     const mailServer = await startFakeMailServer();
     try {
       await setUpThroughApi(page.request);
-      await turnEmailOn(page.request, mailServer.port);
+      await turnEmailOn(page.request, mailServer);
       const teamId = await createTeam(page.request, teamName);
       await page.goto(`/settings/teams/${teamId}`);
       await page.getByRole("button", { name: "Invite", exact: true }).press("Enter");
@@ -123,7 +110,7 @@ test.describe("with email on", () => {
     try {
       await page.setViewportSize({ width: 1600, height: 1000 });
       await storeOnlineShop(page);
-      await turnEmailOn(page.request, mailServer.port);
+      await turnEmailOn(page.request, mailServer);
       await openOnlineShop(page);
       await openManageAccess(page);
       await inviteGuestButton(page).click();
@@ -156,7 +143,7 @@ test.describe("with email on", () => {
     const mailServer = await startFakeMailServer("550 5.7.1 Not from here");
     try {
       await setUpThroughApi(page.request);
-      await turnEmailOn(page.request, mailServer.port);
+      await turnEmailOn(page.request, mailServer);
       await page.goto("/settings/users");
       // Once the list is there, the page knows that email is on.
       await expect(page.getByText("Nobody has an invitation that is still open.")).toBeVisible();
