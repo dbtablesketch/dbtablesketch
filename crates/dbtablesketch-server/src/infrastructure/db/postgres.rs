@@ -9,6 +9,7 @@ mod invitations;
 mod password_resets;
 mod teams;
 
+use std::net::IpAddr;
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -16,7 +17,7 @@ use async_trait::async_trait;
 use rustls::CertificateError;
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{PgPool, Postgres, Transaction};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 
 use self::audit_events::{insert_audit_event, insert_diagram_event};
@@ -31,11 +32,13 @@ use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::{
-    NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
+    NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
-use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::event::{AccountWay, AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
-use crate::features::auth::repository::{NewSession, SessionRepository, SetupState, StoredSession};
+use crate::features::auth::repository::{
+    NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
+};
 use crate::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
     SaveOutcome, StoredDiagram, ThumbnailOutcome,
@@ -302,7 +305,11 @@ impl SetupState for PostgresDatabase {
 
 #[async_trait]
 impl UserRepository for PostgresDatabase {
-    async fn create_first_user(&self, new_user: NewUser) -> Result<Option<User>, AppError> {
+    async fn create_first_user(
+        &self,
+        new_user: NewUser,
+        client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
         let created_at = stored_time(new_user.created_at)?;
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
         // Two setups at the same time could both see no user under PostgreSQL's default isolation
@@ -326,10 +333,15 @@ impl UserRepository for PostgresDatabase {
         .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        transaction.commit().await.map_err(AppError::internal)?;
         if inserted.rows_affected() == 0 {
             return Ok(None);
         }
+        let source =
+            AuditSource::by_user(&new_user.id, new_user.created_at).from_address(client_address);
+        let details = AuditDetails::way(AccountWay::Setup);
+        let event = AuditEvent::of_instance(AuditKind::AccountCreated, &new_user.id, details);
+        insert_audit_event(&mut transaction, source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
         Ok(Some(User {
             id: new_user.id,
             name: new_user.name,
@@ -338,8 +350,14 @@ impl UserRepository for PostgresDatabase {
         }))
     }
 
-    async fn create_member(&self, new_user: NewUser) -> Result<Option<User>, AppError> {
+    async fn create_member(
+        &self,
+        new_user: NewUser,
+        way: AccountWay,
+        client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
         let created_at = stored_time(new_user.created_at)?;
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
         // `ON CONFLICT DO NOTHING` with no target covers the unique index on `lower(email)`, so an
         // email that differs only in case is skipped in the same statement as the insert (AC-01.3).
         let inserted = sqlx::query(
@@ -353,12 +371,18 @@ impl UserRepository for PostgresDatabase {
         .bind(&new_user.role)
         .bind(&created_at)
         .bind(&created_at)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
         if inserted.rows_affected() == 0 {
             return Ok(None);
         }
+        let source =
+            AuditSource::by_user(&new_user.id, new_user.created_at).from_address(client_address);
+        let details = AuditDetails::way(way);
+        let event = AuditEvent::of_instance(AuditKind::AccountCreated, &new_user.id, details);
+        insert_audit_event(&mut transaction, source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
         Ok(Some(User {
             id: new_user.id,
             name: new_user.name,
@@ -418,8 +442,20 @@ impl UserRepository for PostgresDatabase {
         user_id: &str,
         name: &str,
         email: &str,
-        updated_at: OffsetDateTime,
+        audit_source: AuditSource<'_>,
     ) -> Result<ProfileUpdate, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let is_new_email = sqlx::query_scalar::<_, bool>(
+            "SELECT lower(email) <> lower($1) FROM users WHERE id = $2 FOR NO KEY UPDATE",
+        )
+        .bind(email)
+        .bind(user_id)
+        .fetch_optional(&mut *transaction)
+        .await
+        .map_err(AppError::internal)?;
+        let Some(is_new_email) = is_new_email else {
+            return Ok(ProfileUpdate::NotFound);
+        };
         // The unique index on the email refuses another user's email inside this statement, so
         // two changes at the same time cannot both store it (AC-01.5).
         let updated = sqlx::query_as::<_, (String, String, String, String)>(
@@ -429,38 +465,63 @@ impl UserRepository for PostgresDatabase {
         )
         .bind(name)
         .bind(email)
-        .bind(stored_time(updated_at)?)
+        .bind(stored_time(audit_source.at)?)
         .bind(user_id)
-        .fetch_optional(&self.pool)
+        .fetch_one(&mut *transaction)
         .await;
-        match updated {
-            Ok(Some((id, name, email, role))) => Ok(ProfileUpdate::Updated(User {
-                id,
-                name,
-                email,
-                role,
-            })),
-            Ok(None) => Ok(ProfileUpdate::NotFound),
-            Err(error) if is_unique_violation(&error) => Ok(ProfileUpdate::EmailTaken),
-            Err(error) => Err(AppError::internal(error)),
+        let (id, name, email, role) = match updated {
+            Ok(row) => row,
+            Err(error) if is_unique_violation(&error) => return Ok(ProfileUpdate::EmailTaken),
+            Err(error) => return Err(AppError::internal(error)),
+        };
+        if is_new_email {
+            let event =
+                AuditEvent::of_instance(AuditKind::EmailChanged, user_id, AuditDetails::none());
+            insert_audit_event(&mut transaction, audit_source, event).await?;
         }
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ProfileUpdate::Updated(User {
+            id,
+            name,
+            email,
+            role,
+        }))
     }
 
     async fn set_password_hash(
         &self,
         user_id: &str,
         password_hash: &str,
-        updated_at: OffsetDateTime,
+        setter: PasswordSetter<'_>,
+        audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
-        let updated =
-            sqlx::query("UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3")
-                .bind(password_hash)
-                .bind(stored_time(updated_at)?)
+        let kept_session_token_hash = setter.kept_session_token_hash();
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        // The sessions before the person, as deleting an account locks them, so that the two never
+        // wait for each other in a circle.
+        end_sessions(&mut transaction, user_id, kept_session_token_hash).await?;
+        let is_stored =
+            sqlx::query_scalar::<_, String>("SELECT id FROM users WHERE id = $1 FOR UPDATE")
                 .bind(user_id)
-                .execute(&self.pool)
+                .fetch_optional(&mut *transaction)
                 .await
-                .map_err(AppError::internal)?;
-        Ok(updated.rows_affected() > 0)
+                .map_err(AppError::internal)?
+                .is_some();
+        if !is_stored {
+            return Ok(false);
+        }
+        sqlx::query("UPDATE users SET password_hash = $1, updated_at = $2 WHERE id = $3")
+            .bind(password_hash)
+            .bind(stored_time(audit_source.at)?)
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        // Once more, for a session that started before the person was locked.
+        end_sessions(&mut transaction, user_id, kept_session_token_hash).await?;
+        insert_audit_event(&mut transaction, audit_source, setter.audit_event(user_id)).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(true)
     }
 
     async fn delete_account(
@@ -474,9 +535,14 @@ impl UserRepository for PostgresDatabase {
 
 #[async_trait]
 impl SessionRepository for PostgresDatabase {
-    async fn create_session(&self, new_session: NewSession) -> Result<(), AppError> {
+    async fn create_session(
+        &self,
+        new_session: NewSession,
+        sign_in: Option<SignInAttempt<'_>>,
+    ) -> Result<(), AppError> {
         let created_at = stored_time(new_session.created_at)?;
         let expires_at = stored_time(new_session.expires_at)?;
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
         sqlx::query(
             "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) \
              VALUES ($1, $2, $3, $4, $5)",
@@ -486,10 +552,26 @@ impl SessionRepository for PostgresDatabase {
         .bind(&created_at)
         .bind(&created_at)
         .bind(&expires_at)
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
-        Ok(())
+        if let Some(sign_in) = sign_in {
+            let details = AuditDetails::way(sign_in.way);
+            let event = AuditEvent::of_instance(AuditKind::SignedIn, &new_session.user_id, details);
+            insert_audit_event(&mut transaction, sign_in.audit_source, event).await?;
+        }
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn record_failed_sign_in(
+        &self,
+        user_id: &str,
+        sign_in: SignInAttempt<'_>,
+    ) -> Result<(), AppError> {
+        let mut connection = self.pool.acquire().await.map_err(AppError::internal)?;
+        let details = AuditDetails::way(sign_in.way);
+        let event = AuditEvent::of_instance(AuditKind::SignInFailed, user_id, details);
+        insert_audit_event(&mut connection, sign_in.audit_source, event).await
     }
 
     async fn find_session(&self, token_hash: &str) -> Result<Option<StoredSession>, AppError> {
@@ -543,28 +625,36 @@ impl SessionRepository for PostgresDatabase {
         Ok(())
     }
 
-    async fn delete_user_sessions(&self, user_id: &str) -> Result<(), AppError> {
-        sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-            .bind(user_id)
-            .execute(&self.pool)
-            .await
-            .map_err(AppError::internal)?;
-        Ok(())
-    }
-
-    async fn delete_other_user_sessions(
+    async fn delete_user_sessions(
         &self,
         user_id: &str,
-        kept_token_hash: &str,
+        audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
-        sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2")
-            .bind(user_id)
-            .bind(kept_token_hash)
-            .execute(&self.pool)
-            .await
-            .map_err(AppError::internal)?;
-        Ok(())
+        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
+        let ended_session_count = end_sessions(&mut transaction, user_id, "").await?;
+        if ended_session_count > 0 {
+            let kind = AuditKind::SignedOutEverywhere;
+            let event = AuditEvent::of_instance(kind, user_id, AuditDetails::none());
+            insert_audit_event(&mut transaction, audit_source, event).await?;
+        }
+        transaction.commit().await.map_err(AppError::internal)
     }
+}
+
+/// Ends the user's sessions but the one with the kept token hash, inside the transaction of what ends
+/// them, and answers how many. An empty hash keeps none.
+async fn end_sessions(
+    connection: &mut PgConnection,
+    user_id: &str,
+    kept_token_hash: &str,
+) -> Result<u64, AppError> {
+    let deleted = sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2")
+        .bind(user_id)
+        .bind(kept_token_hash)
+        .execute(connection)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(deleted.rows_affected())
 }
 
 #[async_trait]

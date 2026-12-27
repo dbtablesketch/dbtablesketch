@@ -12,6 +12,7 @@ use std::io::{BufRead, IsTerminal};
 use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::FromRef;
 use dbtablesketch_server::assets::INDEX_FILE;
@@ -41,6 +42,9 @@ const HEALTHCHECK_SUBCOMMAND: &str = "healthcheck";
 /// The startup warning while no user exists and no setup token is set (SV-03.6).
 const NO_SETUP_TOKEN_WARNING: &str =
     "No setup token is set: anyone who can reach this server can set it up.";
+
+/// How long a stopping server waits for the events of failed sign-ins that are not stored yet.
+const FAILED_SIGN_IN_EVENTS_PATIENCE: Duration = Duration::from_secs(1);
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -154,12 +158,17 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     }
     let daily_checks = start_daily_checks(&state);
     let password_reset_requests = Arc::clone(&state.password_reset_requests);
+    let failed_sign_in_events = Arc::clone(&state.failed_sign_in_events);
     let mail_queue = Arc::clone(&state.mail_queue);
     let served = serve(listener, build_router(state), shutdown_signal()).await;
     // The daily check stops with the server, before the database closes (SV-01.9, SV-08.4).
     daily_checks.abort();
     // Before the mail queue, which they put mails into, and before the database closes.
     password_reset_requests.stop().await;
+    // Each is one short write, so those left are stored rather than lost.
+    failed_sign_in_events
+        .stop(FAILED_SIGN_IN_EVENTS_PATIENCE)
+        .await;
     // Mails wait only in memory, so those left are lost: nothing waits for a mail server here.
     let lost_mail_count = mail_queue.stop();
     if lost_mail_count > 0 {

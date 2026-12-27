@@ -18,7 +18,7 @@ use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::accounts::email_field_error;
 use crate::features::accounts::repository::User;
-use crate::features::audit::event::AuditSource;
+use crate::features::audit::event::{AccountWay, AuditSource};
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::auth::sign_up_service::{SignUpInput, SignUpService};
 use crate::features::instance::service::InstanceSettingsService;
@@ -239,12 +239,15 @@ impl InvitationService {
         self.ensure_sign_up_allowed(input.client_address).await?;
         let invitation = self.find_open(&input.token).await?;
         self.sign_up_service
-            .create_member(SignUpInput {
-                name: input.name,
-                email: invitation.email,
-                password: input.password,
-                client_address: input.client_address,
-            })
+            .create_member(
+                SignUpInput {
+                    name: input.name,
+                    email: invitation.email,
+                    password: input.password,
+                    client_address: input.client_address,
+                },
+                AccountWay::Invitation,
+            )
             .await
     }
 

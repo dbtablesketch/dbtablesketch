@@ -93,6 +93,22 @@ pub enum AuditKind {
     DiagramDeleted,
     /// A setting of the instance got another value.
     SettingChanged,
+    /// Somebody made an account and is signed in with it.
+    AccountCreated,
+    /// Somebody deleted their account.
+    AccountDeleted,
+    /// Somebody signed in.
+    SignedIn,
+    /// Somebody tried to sign in to an account and gave a wrong password.
+    SignInFailed,
+    /// Somebody ended all their sessions.
+    SignedOutEverywhere,
+    /// Somebody set another password, knowing the old one.
+    PasswordChanged,
+    /// An account got another password without the old one.
+    PasswordReset,
+    /// An account got another email address.
+    EmailChanged,
 }
 
 /// What the log knows about a kind.
@@ -149,6 +165,14 @@ impl AuditKind {
             Self::DiagramVersionDeleted => of_team("diagram_version_deleted", Diagram),
             Self::DiagramDeleted => of_team("diagram_deleted", Diagram),
             Self::SettingChanged => of_instance("setting_changed", Setting),
+            Self::AccountCreated => of_instance("account_created", User),
+            Self::AccountDeleted => of_instance("account_deleted", User),
+            Self::SignedIn => of_instance("signed_in", User),
+            Self::SignInFailed => of_instance("sign_in_failed", User),
+            Self::SignedOutEverywhere => of_instance("signed_out_everywhere", User),
+            Self::PasswordChanged => of_instance("password_changed", User),
+            Self::PasswordReset => of_instance("password_reset", User),
+            Self::EmailChanged => of_instance("email_changed", User),
         }
     }
 

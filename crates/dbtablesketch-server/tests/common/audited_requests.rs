@@ -1,4 +1,5 @@
-//! Every request of the three tables whose lines name events, sent by somebody who may, for the test
+//! Every request of the three tables whose lines name events, and every one that changes an account,
+//! sent by somebody who may, for the test
 //! that no event holds a secret (SV-12.3). No assertion message prints one.
 
 use dbtablesketch_server::features::access::level::AccessLevel;
@@ -7,6 +8,9 @@ use dbtablesketch_server::features::instance::route_rules::INSTANCE_ROUTE_RULES;
 use dbtablesketch_server::features::teams::route_rules::TEAM_ROUTE_RULES;
 
 use super::TestDatabase;
+use super::account_requests::{
+    ACCOUNT_REQUESTS, NEW_ACCOUNT_EMAIL, OTHER_MEMBER_EMAIL, new_password, reset_token,
+};
 use super::diagram_requests::RouteServer;
 use super::email_server::mail_password;
 use super::sharing_server::{Answer, MEMBER_EMAIL, OWNER_EMAIL, SharingServer};
@@ -23,6 +27,10 @@ const FORBIDDEN_TEXTS: &[(&str, &str)] = &[
     ("an invited email", "invited@example.com"),
     ("a newly invited email", "new@example.com"),
     ("a guest's email", "guest@example.com"),
+    ("the email of a new account", NEW_ACCOUNT_EMAIL),
+    ("the member's new email", OTHER_MEMBER_EMAIL),
+    ("the first name of a new account", "Edith"),
+    ("the last name of a new account", "Clarke"),
     ("the owner's first name", "Ada"),
     ("the owner's last name", "Lovelace"),
     ("the member's first name", "Grace"),
@@ -72,12 +80,20 @@ async fn assert_log_tells_no_secret(
         ("the member's session", server.member_token.clone()),
         ("a person's password", valid_password()),
         ("the mail server's password", mail_password()),
+        ("a new password", new_password()),
+        ("the token of a reset link", reset_token()),
     ];
     for row in database
         .text_rows("SELECT password_hash FROM users", &[])
         .await
     {
         secrets.push(("a password's hash", row[0].clone()));
+    }
+    for row in database
+        .text_rows("SELECT token_hash FROM sessions", &[])
+        .await
+    {
+        secrets.push(("the hash of a session's token", row[0].clone()));
     }
     for row in database
         .text_rows("SELECT token_hash FROM invitations", &[])
@@ -158,5 +174,15 @@ pub async fn check_every_instance_request() {
             &format!("{} {} of the instance", rule.method, rule.path),
         )
         .await;
+    }
+}
+
+/// Sends every request that changes an account, and a sign-in with a wrong password.
+pub async fn check_every_account_request() {
+    for request in ACCOUNT_REQUESTS {
+        let server = request.start("audit-secrets").await;
+        let answer = request.send(&server).await;
+        let case = format!("{request:?}");
+        assert_log_tells_no_secret(&server, &server.database, &answer, true, &case).await;
     }
 }

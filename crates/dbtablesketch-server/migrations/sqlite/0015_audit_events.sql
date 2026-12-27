@@ -1,7 +1,7 @@
 -- Who did what with access, teams, accounts and settings (SV-12, decision D25). An event is written in
 -- the transaction of its change and never changed. It holds ids, never a person's name or email:
 -- `actor_user_id` and `subject_id` have no foreign key, so they stay after an account is deleted.
--- `actor_user_id` is NULL for the operator, `team_id` for an event of the instance, and
+-- `actor_user_id` is NULL for the operator and for a failed sign-in, `team_id` for an event of the instance, and
 -- `client_address` for one of a team, which stores none. `at` always has six digits after the second,
 -- so its text sorts by time.
 CREATE TABLE audit_events (

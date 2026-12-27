@@ -80,6 +80,7 @@ impl EmailServer {
             mail_queue: Arc::clone(&self.mail_queue),
             password_reset_requests: Arc::clone(&self.password_reset_requests),
             sign_in_limiter: Arc::clone(&self.people.sign_in_limiter),
+            failed_sign_in_events: Arc::clone(&self.people.failed_sign_in_events),
             ..self.people.database.state()
         };
         state

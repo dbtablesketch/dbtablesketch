@@ -276,6 +276,7 @@ async fn sv_12_1_a_deleted_account_leaves_each_of_its_teams_an_event_without_nam
     let deleted = member_deletes_account(&team_server).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     let expected_events = [
+        member_event(AuditKind::AccountDeleted, "", MEMBER_USER_ID, json!({})),
         member_event(
             AuditKind::MemberLeft,
             &team_server.team_id,

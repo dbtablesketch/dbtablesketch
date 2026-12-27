@@ -7,7 +7,8 @@ mod common;
 
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::accounts::repository::{MEMBER_ROLE, NewUser};
-use dbtablesketch_server::features::audit::event::AuditSource;
+use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
+use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
 use dbtablesketch_server::features::auth::repository::NewSession;
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramListFields, NewDiagram, ThumbnailOutcome,
@@ -63,14 +64,18 @@ async fn database_with_two_accounts(test_name: &str) -> TestDatabase {
         let created_user = database
             .database
             .users
-            .create_member(NewUser {
-                id: user_id.to_owned(),
-                name: name.to_owned(),
-                email: email.to_owned(),
-                password_hash: "stored-hash".to_owned(),
-                role: MEMBER_ROLE.to_owned(),
-                created_at: fixed_now(),
-            })
+            .create_member(
+                NewUser {
+                    id: user_id.to_owned(),
+                    name: name.to_owned(),
+                    email: email.to_owned(),
+                    password_hash: "stored-hash".to_owned(),
+                    role: MEMBER_ROLE.to_owned(),
+                    created_at: fixed_now(),
+                },
+                AccountWay::SignUp,
+                UNKNOWN_CLIENT_ADDRESS,
+            )
             .await
             .expect("the user is stored");
         assert!(created_user.is_some(), "the user is new");
@@ -96,12 +101,15 @@ async fn database_with_two_accounts(test_name: &str) -> TestDatabase {
         database
             .database
             .sessions
-            .create_session(NewSession {
-                token_hash: token_hash.to_owned(),
-                user_id: user_id.to_owned(),
-                created_at: fixed_now(),
-                expires_at: fixed_now() + time::Duration::days(30),
-            })
+            .create_session(
+                NewSession {
+                    token_hash: token_hash.to_owned(),
+                    user_id: user_id.to_owned(),
+                    created_at: fixed_now(),
+                    expires_at: fixed_now() + time::Duration::days(30),
+                },
+                None,
+            )
             .await
             .expect("the session is stored");
     }

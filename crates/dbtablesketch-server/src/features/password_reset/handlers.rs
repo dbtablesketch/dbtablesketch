@@ -30,11 +30,12 @@ pub async fn request_reset_link(
 /// and 404 `reset_link_not_found`.
 pub async fn set_new_password(
     State(reset_by_mail): State<ResetByMailService>,
+    ClientAddress(client_address): ClientAddress,
     request: Result<Json<NewPasswordRequest>, JsonRejection>,
 ) -> Result<StatusCode, AppError> {
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     reset_by_mail
-        .set_new_password(&request.token, request.password)
+        .set_new_password(&request.token, request.password, client_address)
         .await?;
     Ok(StatusCode::OK)
 }

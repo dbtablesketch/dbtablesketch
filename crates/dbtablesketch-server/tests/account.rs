@@ -13,7 +13,11 @@ use axum::http::header::{CONTENT_TYPE, COOKIE, RETRY_AFTER, SET_COOKIE};
 use axum::http::{Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
-use dbtablesketch_server::features::accounts::repository::{MEMBER_ROLE, NewUser, ProfileUpdate};
+use dbtablesketch_server::features::accounts::repository::{
+    MEMBER_ROLE, NewUser, PasswordSetter, ProfileUpdate,
+};
+use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
+use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::repository::NewSession;
 use dbtablesketch_server::features::auth::sign_in_limit::{
@@ -399,8 +403,9 @@ async fn ac_01_5_the_repository_updates_a_profile_once_per_email_without_regard_
         "the stored hash"
     );
 
+    let audit_source = AuditSource::by_user(&admin_id, fixed_now());
     let taken = users
-        .update_profile(&admin_id, "Ada King", "GRACE@example.com", fixed_now())
+        .update_profile(&admin_id, "Ada King", "GRACE@example.com", audit_source)
         .await
         .expect("the update runs");
     assert_eq!(taken, ProfileUpdate::EmailTaken);
@@ -409,13 +414,13 @@ async fn ac_01_5_the_repository_updates_a_profile_once_per_email_without_regard_
             "no-such-user",
             "Ada King",
             "nobody@example.com",
-            fixed_now(),
+            audit_source,
         )
         .await
         .expect("the update runs");
     assert_eq!(missing, ProfileUpdate::NotFound);
     let updated = users
-        .update_profile(&admin_id, "Ada King", "ada.king@example.com", fixed_now())
+        .update_profile(&admin_id, "Ada King", "ada.king@example.com", audit_source)
         .await
         .expect("the update runs");
     let ProfileUpdate::Updated(updated_user) = updated else {
@@ -426,14 +431,18 @@ async fn ac_01_5_the_repository_updates_a_profile_once_per_email_without_regard_
     assert_eq!(updated_user.id, admin_id);
 
     let member = users
-        .create_member(NewUser {
-            id: "0193b8a0-0000-7000-8000-000000000002".to_owned(),
-            name: "Ana Lima".to_owned(),
-            email: ADMIN_EMAIL.to_owned(),
-            password_hash: "stored-hash".to_owned(),
-            role: MEMBER_ROLE.to_owned(),
-            created_at: fixed_now(),
-        })
+        .create_member(
+            NewUser {
+                id: "0193b8a0-0000-7000-8000-000000000002".to_owned(),
+                name: "Ana Lima".to_owned(),
+                email: ADMIN_EMAIL.to_owned(),
+                password_hash: "stored-hash".to_owned(),
+                role: MEMBER_ROLE.to_owned(),
+                created_at: fixed_now(),
+            },
+            AccountWay::SignUp,
+            UNKNOWN_CLIENT_ADDRESS,
+        )
         .await
         .expect("the insert runs");
     assert!(member.is_some(), "the old email is free again");
@@ -561,15 +570,26 @@ async fn ac_01_6_the_repository_deletes_every_other_session_of_the_user() {
         ("another-user-hash", OTHER_USER_ID),
     ] {
         sessions
-            .create_session(new_session(token_hash, user_id))
+            .create_session(new_session(token_hash, user_id), None)
             .await
             .expect("the insert runs");
     }
 
-    sessions
-        .delete_other_user_sessions(&admin_id, "kept-hash")
+    let was_stored = server
+        .database
+        .state()
+        .users
+        .set_password_hash(
+            &admin_id,
+            "new-hash",
+            PasswordSetter::Person {
+                kept_session_token_hash: "kept-hash",
+            },
+            AuditSource::by_user(&admin_id, fixed_now()),
+        )
         .await
-        .expect("the delete runs");
+        .expect("the password is stored");
+    assert!(was_stored);
     let remaining = server
         .database
         .text_rows("SELECT token_hash FROM sessions ORDER BY token_hash", &[])

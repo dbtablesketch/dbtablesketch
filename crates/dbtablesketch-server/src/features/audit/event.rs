@@ -18,7 +18,8 @@ use crate::features::teams::role::TeamRole;
 pub struct AuditSource<'a> {
     /// When it happens.
     pub at: OffsetDateTime,
-    /// The person, `None` for the operator of the server.
+    /// The person, `None` when no account vouches for them: the operator of the server, and whoever
+    /// fails to sign in.
     pub actor_user_id: Option<&'a str>,
     /// Where the request came from. Only an event of the instance keeps it.
     pub client_address: Option<IpAddr>,
@@ -30,6 +31,15 @@ impl<'a> AuditSource<'a> {
         Self {
             at,
             actor_user_id: Some(user_id),
+            client_address: None,
+        }
+    }
+
+    /// What somebody does whom no account vouches for.
+    pub fn by_nobody_known(at: OffsetDateTime) -> Self {
+        Self {
+            at,
+            actor_user_id: None,
             client_address: None,
         }
     }
@@ -86,6 +96,24 @@ impl<'a> AuditEvent<'a> {
     }
 }
 
+/// How somebody signed in, came to an account or got a new password.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccountWay {
+    /// With the account's password.
+    Password,
+    /// The first account of the instance, on `/setup`.
+    Setup,
+    /// By public sign-up.
+    SignUp,
+    /// With the link of an invitation.
+    Invitation,
+    /// With a link that was sent by mail.
+    Mail,
+    /// With the operator's `reset-password` command.
+    Command,
+}
+
 /// A value before and after, `None` where there was or is none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Change<Value> {
@@ -129,6 +157,9 @@ pub struct AuditDetails {
     /// The value of a setting that may be shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     value: Option<Change<Value>>,
+    /// How an account was used, made or given a password.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    way: Option<AccountWay>,
 }
 
 impl AuditDetails {
@@ -272,6 +303,14 @@ impl AuditDetails {
             ..Self::default()
         }
     }
+
+    /// The way somebody signed in, came to an account or got a new password.
+    pub fn way(way: AccountWay) -> Self {
+        Self {
+            way: Some(way),
+            ..Self::default()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -362,6 +401,10 @@ mod tests {
             (
                 AuditDetails::setting_value(json!(null), json!(20)),
                 json!({ "value": { "old": null, "new": 20 } }),
+            ),
+            (
+                AuditDetails::way(AccountWay::SignUp),
+                json!({ "way": "sign_up" }),
             ),
         ] {
             assert_eq!(json_of(details), expected);

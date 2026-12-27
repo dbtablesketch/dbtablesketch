@@ -15,6 +15,16 @@ pub(super) const SELECT_TEAMS_OF_PERSON: &str = "SELECT teams.id, teams.name, ow
      FROM teams JOIN team_members AS own_membership ON own_membership.team_id = teams.id \
      WHERE own_membership.user_id = $1";
 
+/// A [`GuestGrantRow`] for each diagram of a team the person `$1` is a guest on: a grant without a
+/// membership in the team.
+pub(super) const SELECT_GUEST_GRANTS: &str = "SELECT diagrams.id, diagrams.team_id, \
+     diagram_user_grants.level FROM diagram_user_grants \
+     JOIN diagrams ON diagrams.id = diagram_user_grants.diagram_id \
+     WHERE diagram_user_grants.user_id = $1 AND diagrams.team_id IS NOT NULL \
+     AND NOT EXISTS (SELECT 1 FROM team_members \
+     WHERE team_members.team_id = diagrams.team_id AND team_members.user_id = $1) \
+     ORDER BY diagrams.id";
+
 /// Everything of the person `$1` outside their teams, in the order in which a write on a diagram
 /// locks its rows. Their diagrams go; one they made in a team stays, without a creator. The
 /// diagrams' versions, favorites, thumbnails, share images, grants and invitations go by
@@ -29,6 +39,9 @@ pub(super) const DELETE_OWN_ROWS: [&str; 4] = [
 /// Deletes the person `$1`. The rest goes by `ON DELETE CASCADE`: their favorites on other diagrams
 /// and the invitations they made.
 pub(super) const DELETE_USER: &str = "DELETE FROM users WHERE id = $1";
+
+/// A diagram's id, its team's id and the guest's level.
+pub(super) type GuestGrantRow = (String, String, String);
 
 /// A team's id and name, the person's role in it, and how many members and owners it has.
 pub(super) type TeamOfPersonRow = (String, String, String, i64, i64);

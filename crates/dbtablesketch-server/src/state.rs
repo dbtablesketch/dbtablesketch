@@ -6,10 +6,12 @@ use crate::assets::{AppAssets, EmbeddedApp};
 use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
+use crate::features::after_answer::AfterAnswerTasks;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::guards::RememberedSetupState;
 use crate::features::auth::password::PasswordHasher;
 use crate::features::auth::repository::{SessionRepository, SetupState};
+use crate::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use crate::features::auth::setup_service::SetupToken;
 use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::features::diagrams::repository::DiagramRepository;
@@ -99,6 +101,8 @@ pub struct AppState {
     pub setup_token: Option<SetupToken>,
     /// The failed sign-ins of the last 15 minutes, shared by every request (SV-04.11).
     pub sign_in_limiter: Arc<SignInLimiter>,
+    /// The events of failed sign-ins that wait to be stored, shared by every request (SV-12.2).
+    pub failed_sign_in_events: Arc<AfterAnswerTasks>,
     /// The snapshots each client address made in the last hour, shared by every request (PG-07.3).
     pub snapshot_limiter: Arc<SnapshotLimiter>,
     /// Whether the client address comes from `X-Forwarded-For` (`DBTABLESKETCH_TRUST_PROXY`,
@@ -159,6 +163,7 @@ impl AppState {
             source_url: None,
             setup_token: None,
             sign_in_limiter: Arc::new(SignInLimiter::default()),
+            failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
             snapshot_limiter: Arc::new(SnapshotLimiter::default()),
             trust_proxy: false,
             max_diagram_bytes: DEFAULT_MAX_DIAGRAM_BYTES,

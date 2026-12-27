@@ -2,6 +2,7 @@
 //! hasher, clock, release source) and a state that serves them. Each test binary uses only some of these.
 #![allow(dead_code)]
 
+pub mod account_requests;
 pub mod audit_log;
 pub mod audited_requests;
 pub mod diagram_requests;
@@ -21,6 +22,7 @@ pub use running_server::*;
 pub use test_database::*;
 
 use std::collections::VecDeque;
+use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -33,15 +35,17 @@ use dbtablesketch_server::features::access::grants::repository::{GrantRepository
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::access::repository::AccessRepository;
 use dbtablesketch_server::features::accounts::repository::{
-    NewUser, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
+    NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
-use dbtablesketch_server::features::audit::event::AuditSource;
+use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
 use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::auth::cookie::SESSION_COOKIE_NAME;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::repository::{
-    NewSession, SessionRepository, SetupState, StoredSession,
+    NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
 };
+use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
@@ -297,7 +301,11 @@ pub struct FakeUserRepository {
 
 #[async_trait]
 impl UserRepository for FakeUserRepository {
-    async fn create_first_user(&self, new_user: NewUser) -> Result<Option<User>, AppError> {
+    async fn create_first_user(
+        &self,
+        new_user: NewUser,
+        _client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         if !users.is_empty() {
             return Ok(None);
@@ -312,7 +320,12 @@ impl UserRepository for FakeUserRepository {
         Ok(Some(user))
     }
 
-    async fn create_member(&self, new_user: NewUser) -> Result<Option<User>, AppError> {
+    async fn create_member(
+        &self,
+        new_user: NewUser,
+        _way: AccountWay,
+        _client_address: IpAddr,
+    ) -> Result<Option<User>, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         if users
             .iter()
@@ -360,7 +373,7 @@ impl UserRepository for FakeUserRepository {
         user_id: &str,
         name: &str,
         email: &str,
-        _updated_at: OffsetDateTime,
+        _audit_source: AuditSource<'_>,
     ) -> Result<ProfileUpdate, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         if users
@@ -385,7 +398,8 @@ impl UserRepository for FakeUserRepository {
         &self,
         user_id: &str,
         password_hash: &str,
-        _updated_at: OffsetDateTime,
+        _setter: PasswordSetter<'_>,
+        _audit_source: AuditSource<'_>,
     ) -> Result<bool, AppError> {
         let mut users = self.users.lock().expect("the users lock is not poisoned");
         let stored_user = users.iter_mut().find(|(user, _)| user.id == user_id);
@@ -787,6 +801,7 @@ impl PasswordResetRepository for NoPasswordResetRepository {
         _token_hash: &str,
         _password_hash: &str,
         _now: OffsetDateTime,
+        _client_address: IpAddr,
     ) -> Result<bool, AppError> {
         Ok(false)
     }
@@ -952,7 +967,19 @@ pub struct SignedInSessionRepository;
 
 #[async_trait]
 impl SessionRepository for SignedInSessionRepository {
-    async fn create_session(&self, _new_session: NewSession) -> Result<(), AppError> {
+    async fn create_session(
+        &self,
+        _new_session: NewSession,
+        _sign_in: Option<SignInAttempt<'_>>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn record_failed_sign_in(
+        &self,
+        _user_id: &str,
+        _sign_in: SignInAttempt<'_>,
+    ) -> Result<(), AppError> {
         Ok(())
     }
 
@@ -977,14 +1004,10 @@ impl SessionRepository for SignedInSessionRepository {
         Ok(())
     }
 
-    async fn delete_user_sessions(&self, _user_id: &str) -> Result<(), AppError> {
-        Ok(())
-    }
-
-    async fn delete_other_user_sessions(
+    async fn delete_user_sessions(
         &self,
         _user_id: &str,
-        _kept_token_hash: &str,
+        _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
     }
@@ -1055,6 +1078,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         source_url: None,
         setup_token: None,
         sign_in_limiter: Arc::new(SignInLimiter::default()),
+        failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
         snapshot_limiter: Arc::new(SnapshotLimiter::default()),
         trust_proxy: false,
         max_diagram_bytes: DEFAULT_MAX_DIAGRAM_BYTES,
