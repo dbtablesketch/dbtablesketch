@@ -16,6 +16,7 @@ One bad connection never costs the others anything, and a stop loses nothing.
 - `lib.rs` serves with a grace period of 8 seconds after the signal; an open WebSocket is no request in flight that ends by itself.
 - `max_diagram_bytes` in `AppState` is `DBTABLESKETCH_MAX_DIAGRAM_BYTES`; a `PUT` over it is refused today with `diagram_too_large`.
 - `tests/binary.rs` starts the real binary and sends it signals.
+- From part 3: `write_document` deletes old batches of its own diagram only, so the last ones of a diagram that nobody edits again stay for good. Add a sweep over all diagrams (those older than 24 hours that are in the stored document, at the start and once a day through the port `Timer`, in small steps), with a test on both databases.
 
 ## Code
 
