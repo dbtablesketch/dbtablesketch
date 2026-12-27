@@ -12,7 +12,7 @@
 mod common;
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::extract::FromRef;
 use dbtablesketch_core::code_mode::SchemaChange;
@@ -49,6 +49,9 @@ const TABLE_COUNT: usize = if IS_OPTIMIZED { 2_000 } else { 50 };
 
 /// How often somebody types.
 const TYPED_COUNT: usize = if IS_OPTIMIZED { 40 } else { 3 };
+
+/// The time between two changes of each other diagram: ten a second, as in RT-01.9.
+const CHANGE_INTERVAL: Duration = Duration::from_millis(100);
 
 /// The most that a typed change may take (RT-06.8).
 const TYPED_LIMIT_MILLISECONDS: f64 = 300.0;
@@ -235,6 +238,7 @@ async fn rt_06_8_typed_code_on_a_large_text_slows_no_other_diagram_down() {
         while is_typing.load(Ordering::Relaxed) {
             let change = change_table(&diagram.table_id, times.len() + 1);
             times.push(diagram.send(&service, owner, change).await);
+            tokio::time::sleep(CHANGE_INTERVAL).await;
         }
         times
     };
