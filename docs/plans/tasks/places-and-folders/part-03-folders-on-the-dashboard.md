@@ -18,6 +18,8 @@ A person sorts a hundred diagrams and finds them again.
 - The design preview of the places is at `/design-preview/places/<state>` (`load-preview-places.ts`).
 - The dashboard draws only the cards in view (`dashboard-grid-window.ts`). New diagram, Make a copy and Save to account ask for a place, not for a folder.
 - All JavaScript was at 971,788 of 980,000 bytes after `user-management`.
+- Part 2 pushed over part 1's last open checks, so `e2e (app 6/6)` and `server e2e` have not finished on any commit of this branch: read them too on the commit below.
+- Begin with the check runs of `750e3ac7`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
