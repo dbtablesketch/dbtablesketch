@@ -25,7 +25,7 @@ People who draw on a large diagram with code do not wait for its text.
 
 ## Code
 
-Files: `crates/dbtablesketch-core/src/dbml/edits/` (`follow_blocks.rs` new, `mod.rs`), `dbml/reread.rs`, `code_mode/code_reader.rs`, `live/live_code.rs`, `live/code_simulation_tests.rs`, `examples/live_code_speed.rs`, `docs/plans/tasks/live-code/README.md`.
+Files: `crates/dbtablesketch-core/src/dbml/edits/` (`follow_blocks.rs` new, `mod.rs`), `dbml/reread.rs`, `code_mode/code_reader.rs`, `live/live_code.rs`, `live/code_simulation_tests.rs`, `examples/live_code_speed.rs`, `docs/plans/archive/live-code/README.md`.
 
 1. **Which blocks**: from a `SchemaChange` and an index of which block says and which names each object, the blocks that a change concerns. The index is kept up to date with each edit and is dropped with what `LiveCode` keeps.
 2. **Edit and check them alone**: the edits of `edit_objects` for these blocks, then only they are read again and compared with the diagram.

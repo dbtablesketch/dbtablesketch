@@ -185,11 +185,11 @@ Later: SAML (after 1.0.0, TM-08), sign-out sent by the provider (after 1.0.0, TM
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#19-teams-roles-and-permissions), decision: [D25](../04-decisions.md#d25-email-single-sign-on-and-the-audit-log). The invitations of TM-01, TM-06 and SV-10.2, sent as well as copied. The link and who may use it stay as they are.
 
-- [ ] TM-09.1 With email on, inviting to a team, a diagram or the instance also sends the mail, with the same link the answer holds, unless `send_email` is `false`; the answer adds `email_status` (`queued`, `not_sent`), the same whether or not the address has an account (a Rust test for the three).
-- [ ] TM-09.2 With email off the invitation works as TM-01.2: 201 with the link, `email_status` is `not_sent`, and the dialogs show Copy link and nothing about email (Playwright without SMTP).
-- [ ] TM-09.3 The mail names the inviter, the role or level, the team or diagram, until when it works and the link; a guest's mail does not name the diagram's team (TM-06.3), and no mail says whether the address has an account.
-- [ ] TM-09.4 The list of pending invitations shows Sent, Waiting or Not sent, without the mail server's answer. Send again makes a new link, as the old one is not stored, and the old one then answers TM-01.6's 404. A mail that was still waiting when the server stopped shows Not sent after the start, since waiting mails are only in memory (D25).
-- [ ] TM-09.5 One person's invitations send at most 20 mails an hour and 3 a day to one address; beyond that the invitation is still made with its link, and `email_status` is `not_sent` (a Rust test with a fake clock).
+- [x] TM-09.1 With email on, inviting to a team, a diagram or the instance also sends the mail, with the same link the answer holds, unless `send_email` is `false`; the answer adds `email_status` (`queued`, `not_sent`), the same whether or not the address has an account (a Rust test for the three). (#1195)
+- [x] TM-09.2 With email off the invitation works as TM-01.2: 201 with the link, `email_status` is `not_sent`, and the dialogs show Copy link and nothing about email (Playwright without SMTP). (#1195)
+- [x] TM-09.3 The mail names the inviter, the role or level, the team or diagram, until when it works and the link; a guest's mail does not name the diagram's team (TM-06.3), and no mail says whether the address has an account. (#1195)
+- [x] TM-09.4 The list of pending invitations shows Sent, Waiting or Not sent, without the mail server's answer. Send again makes a new link, as the old one is not stored, and the old one then answers TM-01.6's 404. A mail that was still waiting when the server stopped shows Not sent after the start, since waiting mails are only in memory (D25). (#1195)
+- [x] TM-09.5 One person's invitations send at most 20 mails an hour and 3 a day to one address; beyond that the invitation is still made with its link, and `email_status` is `not_sent` (a Rust test with a fake clock). (#1195)
 
 ## TM-10 Teams from the identity provider
 
@@ -287,9 +287,9 @@ Phase 3, server mode. Plan: [05-code-mode.md](../05-code-mode.md#how-sync-works-
 - [ ] RT-06.3 Two people typing in different lines at the same moment, also in one table's block, both keep every character, and both texts end equal byte for byte with comments and blank lines (a Rust test with random edits and seeds, Playwright once).
 - [ ] RT-06.4 Code that is right alone but not after another's change (a `Ref` to a table deleted at the same moment, two columns of the same name) is refused with `code_conflict`: the text of the others stays right, and the person keeps what they typed in their editor, with the errors marked and "Your code no longer fits: Omar deleted the table users."
 - [ ] RT-06.5 One person draws while another types: a table renamed on the canvas changes its lines in the code of the person typing in another table, also while that code has errors, and what they typed stays and is sent once it reads (Playwright, and a Rust test for each command of CM-04.1).
-- [ ] RT-06.6 After every accepted batch, of operations or of code, the server's `dbml_text` reads without errors to the server's schema (RT-01.1's test with code edits among the batches, on a document with comments); a diagram whose `dbml_text` is null keeps it null until somebody types code.
-- [ ] RT-06.7 Undoing typed code takes back one's own characters and what they changed in the diagram, and leaves what others typed since; when the text would then have errors it is refused with the reason (Rust tests).
-- [ ] RT-06.8 On the 2,000-table text the server reads a typed change in at most 300 ms on CI's runner, off the threads that answer requests: another diagram's batches meanwhile stay within RT-01.9's time (measured first, in the building task's first part).
+- [x] RT-06.6 After every accepted batch, of operations or of code, the server's `dbml_text` reads without errors to the server's schema (RT-01.1's test with code edits among the batches, on a document with comments); a diagram whose `dbml_text` is null keeps it null until somebody types code. (#1174)
+- [x] RT-06.7 Undoing typed code takes back one's own characters and what they changed in the diagram, and leaves what others typed since; when the text would then have errors it is refused with the reason (Rust tests). (#1174)
+- [x] RT-06.8 On the 2,000-table text the server reads a typed change in at most 300 ms on CI's runner, off the threads that answer requests: another diagram's batches meanwhile stay within RT-01.9's time (measured first, in the building task's first part). (#1174)
 
 ## RT-07 Saving and versions while live
 
