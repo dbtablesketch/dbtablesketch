@@ -2,7 +2,7 @@
 
 The second of three tasks that let several people edit one diagram (decision D26), server mode only. The server keeps the DBML text of a live diagram: a change on the canvas becomes edits of the text, typed code becomes a change of the schema, each in one batch. No editor connects yet: `live-editor` comes after it. It covers RT-06.3, RT-06.4 and RT-06.6 to RT-06.8 in `docs/plans/acceptance/05-sharing-teams.md`.
 
-The work is five parts. Run each one in its own new session so the context stays small.
+The work is six parts, 4b among them. Run each one in its own new session so the context stays small.
 
 ## How to start a part
 
@@ -34,7 +34,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Commits | `<type>:[#1055] summary` | 2026-12-27 |
 | Pull request | #1174 (draft; part 5 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
-| Issues | #1055 (RT-06); part sub-issues #1169 to #1173 (label `part`) | 2026-12-27 |
+| Issues | #1055 (RT-06); part sub-issues #1169 to #1173 and #1176 (label `part`) | 2026-12-27 |
 | Criteria | RT-06.3, RT-06.4, RT-06.6, RT-06.7, RT-06.8. RT-06.3 and RT-06.4 also name what a person sees, which `live-editor` adds: here their Rust tests (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
 
 ## Rules for every part
@@ -66,6 +66,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 | 2 | `part-02-typed-code.md` | opus | #1170 | A batch of `code_changes`: moved behind others, read, a schema change or `code_conflict` (RT-06.3, RT-06.4) |
 | 3 | `part-03-the-editors-half.md` | opus | #1171 | A session on a live document with a text: sending code, receiving it, undoing it (RT-06.7) |
 | 4 | `part-04-simulation-with-code.md` | opus | #1172 | Random code edits among the batches of RT-01.1's simulation: every copy equal and the text right after each batch (RT-06.6) |
+| 4b | `part-04b-following-what-changed.md` | opus | #1176 | A canvas change on 2,000 tables with code within RT-01.9's 20 ms, proved equal to the whole reading |
 | 5 | `part-05-code-on-the-server.md` | opus | #1173 | The server takes and stores code, reads off the request threads, and the pull request ready (RT-06.8) |
 
 ## Status
@@ -75,6 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [ ] Part 2 Typed code
 - [ ] Part 3 The editor's half
 - [ ] Part 4 The simulation with code
+- [ ] Part 4b Following only what changed
 - [ ] Part 5 Code on the server
 
 ## Decisions
@@ -87,6 +89,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-27, part 1): a diagram that no text can say (two tables of one name) has a text with that error, as in the editor today, and keeps its comments. RT-06.6 does not speak of it. When the document is opened again such a text is told from one that somebody typed with errors (D4): following the diagram leaves it as it is. Reason: refusing the second name would go against D26 (both stay, and Issues names them).
 - D7 (2026-12-27, part 1): `code_changes` are placed in the text that the operations leave, which is another one than before only after a `document.replace`. They are null without a text and an empty list when the text stays. Reason: a new document whose text is behind is brought in line by its own batch.
 - D8 (2026-12-27, part 1): what `LiveCode` keeps only saves reading. After a failure behind the operations, or a batch that brings its `code_changes`, it is dropped, and the next batch reads the text again. Reason: it can never disagree with the document.
+- D9 (2026-12-27, adviser, assumed): part 4b is added: a canvas change becomes edits of the text by reading only the blocks it concerns. Reason: at 0.4 s a batch the changes of one large diagram pile up as soon as more than two come in a second, and RT-01.9 allows 20 ms and speaks of ten a second. It comes after the simulation, which then compares it with the whole reading.
 
 ## Handoff
 
@@ -114,9 +117,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Local checks: `cargo clippy` and `cargo fmt --check` pass. `bun run check` stops at the type check of `apps/web`, since the WebAssembly modules are not built in this worktree; no TypeScript changed.
 - Sizes on `064315ed`: `core.wasm` 470,677 bytes gzip (19 more than on `e03c0e01`), `dbml.wasm` 401,114 (149 more). The commit after it takes the cause in `dbml.wasm` out again, which the `wasm` job has to show. `live_batch_speed` was not run again. The image's budget is checked by the Docker workflow.
 - Checked by the adviser on Part 1 is checked from its code, Status and Handoff; its tests had not run when part 2 began.
-- Left: parts 2 to 5.
+- Left: parts 2, 3, 4, 4b and 5.
 - For part 2: typed code goes through the same `CodeReader`. After `open` or `follow` in the state `Follows` its last reading is the document. In the state `HasErrors` the reader is empty, so give it the diagram first (`start_reader`).
 - For part 3: when a batch wrote the whole text again (D5, CM-03.7) nothing in it says so; an editor that wants to warn that the comments are gone needs a field for it.
 - Decisions: D1 to D8.
 - Files: those above, `examples/large_text/mod.rs` (the text of `dbml_speed`, shared now), `examples/live_code_speed.rs`.
-- Open questions: for the adviser: a batch that changes the schema of a 2,000-table diagram with code takes about 0.4 s, 20 times RT-01.9's limit, which was measured without a text. Part 5 keeps it off the request threads, so other diagrams do not wait, but people on that diagram do. Is that enough, or does following only the changed blocks become a part of its own?
+- Open questions: none. A batch that changes the schema of a 2,000-table diagram with code takes about 0.4 s; part 4b is for it (D9).
