@@ -44,9 +44,13 @@ export type SignUpDetails = { name: string; email: string; password: string };
 
 /**
  * What `GET /api/instance/public` tells the signed-out pages (SV-05.7): whether sign-up is open,
- * and the source of the running server (SV-09.3), null when the answer has no web address.
+ * whether the instance sends email (AC-05.1), and the source of the running server (SV-09.3), null when the answer has no web address.
  */
-export type PublicInstance = { isSignUpOpen: boolean; sourceUrl: string | null };
+export type PublicInstance = {
+  isSignUpOpen: boolean;
+  isEmailOn: boolean;
+  sourceUrl: string | null;
+};
 
 /** Only an `http` or `https` address may become a link's `href`. */
 const webAddress = /^https?:\/\//;
@@ -119,17 +123,19 @@ export class AuthClient {
   }
 
   /**
-   * `GET /api/instance/public`: whether sign-up is open (anything but `true` reads as closed) and
-   * the source link (anything but an `http` or `https` address reads as none).
+   * `GET /api/instance/public`: whether sign-up is open and email is on (anything but `true` reads
+   * as closed and off) and the source link (anything but an `http` or `https` address reads as none).
    */
   async publicInstance(): Promise<PublicInstance> {
-    const answer = await this.#requester.send<{ sign_up_open?: unknown; source_url?: unknown }>(
-      "GET",
-      "/api/instance/public",
-    );
+    const answer = await this.#requester.send<{
+      sign_up_open?: unknown;
+      email_on?: unknown;
+      source_url?: unknown;
+    }>("GET", "/api/instance/public");
     const sourceUrl = answer.source_url;
     return {
       isSignUpOpen: answer.sign_up_open === true,
+      isEmailOn: answer.email_on === true,
       sourceUrl: typeof sourceUrl === "string" && webAddress.test(sourceUrl) ? sourceUrl : null,
     };
   }

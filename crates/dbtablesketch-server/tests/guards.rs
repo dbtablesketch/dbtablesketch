@@ -731,6 +731,37 @@ async fn the_invitation_page_opens_signed_out_and_asks_not_to_be_listed() {
     }
 }
 
+// AC: AC-05.1
+#[tokio::test]
+async fn the_password_reset_pages_open_signed_out_and_signed_in() {
+    let server = TestServer::start("password-reset-pages").await;
+    let before_setup = server.send("GET", "/forgot-password", None, &[]).await;
+    assert_eq!(location(&before_setup), "/setup");
+
+    let session_token = server.set_up_admin().await;
+    let cookie = cookie_header(&session_token);
+    let signed_in_headers = [(COOKIE.as_str(), cookie.as_str())];
+    for path in ["/forgot-password", "/reset-password"] {
+        for headers in [&[][..], &signed_in_headers[..]] {
+            let response = server.send("GET", path, None, headers).await;
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+            assert!(body_text(response).await.contains(INDEX_MARKER), "{path}");
+        }
+    }
+
+    // Only the pages themselves are open, not one that starts alike or is below them.
+    for (path, expected_location) in [
+        ("/forgot-passwords", "/login?next=%2Fforgot-passwords"),
+        (
+            "/reset-password/more",
+            "/login?next=%2Freset-password%2Fmore",
+        ),
+    ] {
+        let response = server.send("GET", path, None, &[]).await;
+        assert_eq!(location(&response), expected_location, "{path}");
+    }
+}
+
 // AC: IM-12.1
 #[tokio::test]
 async fn the_tools_pages_open_signed_out_but_not_before_setup() {

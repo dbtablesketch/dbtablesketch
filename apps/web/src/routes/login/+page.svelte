@@ -6,7 +6,9 @@
   // /sign-up only while sign-up is open (SV-05.6) and to the playground only while that is
   // (PG-01.5), and sends a signed-in visitor to the start page (AC-01.4). A hash in the address goes
   // along: it may be a link that holds a schema (PG-04). The server never sees it, so this page
-  // sends a signed-out visitor with one on to the playground while that is open (PG-04.4).
+  // sends a signed-out visitor with one on to the playground while that is open (PG-04.4). While the
+  // instance sends email it links to /forgot-password (AC-05.1). Right after a reset it says so
+  // (AC-05.5) and sends nobody on, also one still signed in to another account.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { onMount, tick } from "svelte";
 
@@ -22,6 +24,7 @@
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { sendSignedInVisitorHome } from "#lib/features/accounts/signed-in-visitor.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { passwordResetMessages } from "#lib/i18n/password-reset-messages.ts";
   import { AuthClient, AuthRequestError, type FieldError } from "#lib/server-api/auth-client.ts";
   import { playgroundPageForLink } from "#lib/server-api/page-after-sign-in.ts";
   import { PlaygroundClient } from "#lib/server-api/playground-client.ts";
@@ -36,8 +39,13 @@
   let formProblem = $state<string[] | null>(null);
   /** Whether to link to /sign-up: false until the server says sign-up is open. */
   let isSignUpOpen = $state(false);
+  /** Whether to link to /forgot-password: false until the server says email is on. */
+  let isEmailOn = $state(false);
   /** Whether to link to /draw: false until the server says the playground is open. */
   let isPlaygroundOpen = $state(false);
+
+  /** Whether /reset-password just led here; a reload forgets it. */
+  const isPasswordChanged = $derived(page.state.isPasswordChanged === true);
 
   let emailInput = $state<HTMLInputElement | null>(null);
   let passwordInput = $state<HTMLInputElement | null>(null);
@@ -45,11 +53,15 @@
   onMount(() => {
     emailInput?.focus();
     void sendVisitorOn();
-    void readSignUpState();
+    void readPublicInstance();
   });
 
   /** Sends a signed-in visitor home, and a signed-out one with a link to the open playground. */
   async function sendVisitorOn() {
+    if (isPasswordChanged) {
+      await readPlaygroundState();
+      return;
+    }
     const [isSentHome] = await Promise.all([
       sendSignedInVisitorHome(authClient, page.url.hash),
       readPlaygroundState(),
@@ -68,11 +80,11 @@
     }
   }
 
-  async function readSignUpState() {
+  async function readPublicInstance() {
     try {
-      isSignUpOpen = (await authClient.publicInstance()).isSignUpOpen;
+      ({ isSignUpOpen, isEmailOn } = await authClient.publicInstance());
     } catch {
-      // Without an answer the link stays hidden.
+      // Without an answer both links stay hidden.
     }
   }
 
@@ -129,6 +141,11 @@
 
 <AccountPageFrame title={labels.signInTitle} description={labels.signInDescription}>
   <form class="grid gap-4" onsubmit={submit} novalidate>
+    {#if isPasswordChanged}
+      <p class="rounded-md border p-3 text-sm" role="status" data-testid="password-changed">
+        {passwordResetMessages.passwordChanged}
+      </p>
+    {/if}
     {#if formProblem}
       <FormProblem lines={formProblem} />
     {/if}
@@ -159,6 +176,9 @@
         {labels.signIn}
       {/if}
     </Button>
+    {#if isEmailOn}
+      <AccountPageLink page="/forgot-password" label={passwordResetMessages.forgotPassword} />
+    {/if}
     {#if isSignUpOpen}
       <AccountPageLink
         prompt={labels.noAccountYet}

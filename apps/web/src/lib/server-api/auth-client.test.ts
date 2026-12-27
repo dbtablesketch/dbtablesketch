@@ -287,6 +287,7 @@ describe("the auth client", () => {
     ]);
     expect(await client.publicInstance()).toEqual({
       isSignUpOpen: false,
+      isEmailOn: false,
       sourceUrl: "https://git.example.com/fork",
     });
     expect((await client.publicInstance()).sourceUrl).toBe("http://git.example.com/fork");
@@ -300,8 +301,23 @@ describe("the auth client", () => {
       jsonResponse(200, { sign_up_open: true, source_url: "git.example.com/fork" }),
     ]);
     for (let answerNumber = 0; answerNumber < 4; answerNumber += 1) {
-      expect(await client.publicInstance()).toEqual({ isSignUpOpen: true, sourceUrl: null });
+      expect(await client.publicInstance()).toEqual({
+        isSignUpOpen: true,
+        isEmailOn: false,
+        sourceUrl: null,
+      });
     }
+  });
+
+  test("AC-05.1 the public instance says whether email is on, and only `true` counts", async () => {
+    const { client } = fakeFetch([
+      jsonResponse(200, { email_on: true }),
+      jsonResponse(200, { email_on: false }),
+      jsonResponse(200, { email_on: "yes" }),
+    ]);
+    expect((await client.publicInstance()).isEmailOn).toBe(true);
+    expect((await client.publicInstance()).isEmailOn).toBe(false);
+    expect((await client.publicInstance()).isEmailOn).toBe(false);
   });
 
   test("Retry-After reads whole seconds only", () => {

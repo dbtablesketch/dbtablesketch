@@ -25,8 +25,9 @@ use crate::state::AppState;
 /// How long a link works (AC-05.4). The mail says it too.
 pub const RESET_LINK_LIFETIME: Duration = Duration::hours(1);
 
-/// The page a link opens. The token stands after `#`, which a browser sends to no server.
-const RESET_PAGE_PATH: &str = "/reset-password";
+/// The page a link opens (AC-05.1), signed out or in. The token stands after `#`, which a browser
+/// sends to no server.
+pub const RESET_PAGE_PATH: &str = "/reset-password";
 
 /// Sends links and takes new passwords, with the ports it needs.
 #[derive(Clone)]

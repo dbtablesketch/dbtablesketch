@@ -293,6 +293,31 @@ impl PasswordResetRepository for GatedRepository {
 
 // AC: AC-05.1
 #[tokio::test]
+async fn ac_05_1_the_public_answer_says_only_whether_email_is_on() {
+    let reset = ResetServer::start("public-answer").await;
+    let read_public = || async {
+        let answer = reset
+            .server
+            .send(Method::GET, "/api/instance/public", None, None)
+            .await;
+        assert_eq!(answer.status, StatusCode::OK);
+        answer.json()
+    };
+    let answer = read_public().await;
+    assert_eq!(answer["email_on"], true);
+    let mut names: Vec<&String> = answer.as_object().expect("an object").keys().collect();
+    names.sort();
+    assert_eq!(names, ["email_on", "sign_up_open", "source_url"]);
+
+    reset
+        .server
+        .save_accepted(json!({ "enabled": false }))
+        .await;
+    assert_eq!(read_public().await["email_on"], false);
+}
+
+// AC: AC-05.1
+#[tokio::test]
 async fn ac_05_1_while_email_is_off_a_request_answers_409() {
     let reset = ResetServer::start("off").await;
     reset

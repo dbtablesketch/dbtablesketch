@@ -69,3 +69,29 @@ export async function startFakeMailServer(recipientReply = "250 OK"): Promise<Fa
       }),
   };
 }
+
+/** The plain text part of a mail, with its encoding undone. */
+export function plainTextOf(mail: string): string {
+  const part = mail
+    .split("\n--")
+    .map((text) => {
+      const headersEnd = text.indexOf("\n\n");
+      return { headers: text.slice(0, headersEnd), body: text.slice(headersEnd + 2) };
+    })
+    .find(({ headers }) => headers.includes("Content-Type: text/plain"));
+  if (part === undefined) {
+    throw new Error("the mail has no plain text part");
+  }
+  if (part.headers.includes("Content-Transfer-Encoding: base64")) {
+    return Buffer.from(part.body, "base64").toString("utf8");
+  }
+  if (part.headers.includes("Content-Transfer-Encoding: quoted-printable")) {
+    // `=` ends a line that goes on, or stands before a byte's two digits.
+    const encodedBytes = part.body
+      .replaceAll("=\n", "")
+      .replace(/%/g, "%25")
+      .replace(/=([0-9A-F]{2})/g, "%$1");
+    return decodeURIComponent(encodedBytes);
+  }
+  return part.body;
+}
