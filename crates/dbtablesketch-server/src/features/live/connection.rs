@@ -46,8 +46,9 @@ pub const UNANSWERED_PINGS: u32 = 2;
 /// (decision D4 of the live-server plan).
 pub const ACCESS_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 
-/// How long the editor has to answer when the server closes the connection.
-const CLOSE_PERIOD: Duration = Duration::from_secs(5);
+/// How long the editor has to answer when the server closes the connection. One that is too slow
+/// gets the code only behind the megabytes that the network holds for it already.
+const CLOSE_PERIOD: Duration = Duration::from_secs(30);
 
 /// From this length on a message is read away from the threads that answer requests.
 const LONG_MESSAGE_BYTES: usize = 64 * 1024;
@@ -374,7 +375,7 @@ impl Conversation {
             Some(operations) => {
                 let sent = SentBatch {
                     batch_id: message.batch_id,
-                    connection_id: connection.connection_id.clone(),
+                    connection_id: Some(connection.connection_id.clone()),
                     base_revision: message.base_revision,
                     created_ids: message.created_ids,
                     operations,

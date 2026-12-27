@@ -118,6 +118,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D32 (2026-12-27, part 6): the socket reads 1 MiB more than the largest batch, so that one a little too large is refused by its id. Beyond that it closes with 1009, which a browser that is still sending may not see. Reason: the library stops reading at the start of such a message.
 - D33 (2026-12-27, part 6): when the server stops, 1001 goes out after all that waits, unlike every other code (D23). The connections have the grace period of the requests in flight, beside those. Reason: the batch a connection is at gets its answer.
 - D34 (2026-12-27, part 6): old batches of all diagrams are deleted at the start and once a day, 1,000 at a time, by the upkeep's task. Reason: writing a document deletes only those of its own diagram.
+- D35 (2026-12-27, part 7): a connection that the server closes has 30 seconds instead of 5 to take the close code. Reason: for a slow editor the code waits behind the megabytes that the network holds already; on CI's Ubuntu runner 4408 never arrived.
 
 ## Handoff
 
@@ -178,7 +179,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI: on `19532ac5`, where part 3 began, nothing had failed when its push cancelled the run. `develop` at `b4119d27` is merged in. On `45688760` all 1,367 Rust tests passed on Ubuntu, CodeQL too, and nothing had failed; only `acceptance` was still queued. On `f6b26f9b` nothing had failed when the first push cancelled its Windows and end-to-end jobs.
 - For `live-editor`: turn on `live` in the WebAssembly build, add the three requests to `REQUEST_TYPES` and the TypeScript protocol (D12). `Core::apply_batch_of` is then used by tests only.
 - Checked by the adviser on part 6's files and commits (2026-12-27); no test that opens a live connection has passed yet, since the test client was wrong until `bde384b3`. Its diff is being read while part 7 runs; what is found comes to that tab.
-- Left: part 7.
-- Decisions: D1 to D34.
+- Left: part 7, in progress. Its first commit lets a slow editor get its close code (D35): on `b05b388d` that was the one failure of 1,471 Rust tests on Ubuntu; all 625 server tests passed on PostgreSQL 15, and macOS and Windows passed.
+- Decisions: D1 to D35.
 - Files: `crates/dbtablesketch-server/src/features/live/`, `src/main.rs`, `tests/live_connection.rs`, `tests/live_limits.rs`, `tests/binary.rs`, `tests/common/live_client.rs`, `tests/live_order.rs`, `examples/live_batch_speed.rs`, `src/infrastructure/db/batch_sql.rs`, `document_sql.rs`, `batches.rs` and `documents.rs` of both adapters, `migrations/*/0014_diagram_batches.sql`, `tests/diagram_batches.rs`; `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `src/editing/growth.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
 - Open questions: none.
