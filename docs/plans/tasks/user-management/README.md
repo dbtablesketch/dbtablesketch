@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/user-management` | 2026-12-27 |
 | Branch | `feat/user-management` from `origin/develop` at `8c055ad6`; each part pulls it first | 2026-12-27 |
 | Commits | `<type>:[#1061] summary` | 2026-12-27 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2026-12-27 |
+| Pull request | #1167 (draft; part 4 marks it ready) | 2026-12-27 |
 | CI | every part | 2026-12-27 |
 | Issues | #1061 (SV-10); part sub-issues #1163 to #1166 (label `part`) | 2026-12-27 |
 | Criteria | SV-10.1 to SV-10.6, TM-01.6 (its suspended account) and SV-12.1 (the writes of row C2) (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
