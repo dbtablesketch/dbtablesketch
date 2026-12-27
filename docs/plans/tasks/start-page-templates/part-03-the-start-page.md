@@ -18,6 +18,11 @@ Somebody who opens the app sees what it offers, and one click opens a real diagr
 - `tests/e2e/diagram-list.spec.ts` and `app-shell.spec.ts` expect the old section and the note.
 - `features/tools/tools-page.svelte` has the cards of the tools and `tool-pages.ts` their list, so the section shows the same ones.
 - `last-diagram.ts` keeps the id of the diagram open last; the editor writes it when a diagram opens.
+- The note of Online shop says "Each has a fix of one click": a test opens the template, takes the three fixes in Issues and finds the list empty; if one has no fix, change the note.
+- Notes in full view: a test compares each note's text height with its box in the editor, for all five templates, so no text is cut.
+- Take screenshots of the start page in CI (phone and desktop, light and dark, with and without saved diagrams) as test attachments, and look at them before the part ends or leave the look to part 4 in Handoff.
+- The section Templates comes before Tools; with no saved diagram both are seen without much scrolling on a laptop's screen (1440 by 900).
+- Begin with the check runs of the branch's newest commit (the handover after `8761369d`; its push cancels the run of the one before).
 
 ## Code
 

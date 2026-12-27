@@ -106,6 +106,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   part 2 pushed, but `js`, the e2e shards, server e2e, the Docker image and
   the website build were still running. CI on part 2's commit is open: part 3
   reads its check runs first, the `js` and `sql` jobs above all.
+- Checked by the adviser on the four files, their texts, sample data, drawings and tests were read; no fault found
 - Left: parts 3 and 4.
 - For part 3:
   - `createDiagramFromTemplate({ template, save, now })` returns the new id;
