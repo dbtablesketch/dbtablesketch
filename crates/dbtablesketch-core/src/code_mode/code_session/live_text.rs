@@ -119,20 +119,18 @@ impl CodeSession {
         })
     }
 
-    /// Notes that the last edit beside the steps turned `step`.
-    pub(crate) fn note_turned_step(&mut self, step: &TextStep, direction: StepDirection) {
-        let settled = std::mem::take(&mut self.settled_edit);
+    /// Notes that the last edit beside the steps turned `step`. `since` is what others changed since
+    /// the step, as it is behind the turned edit: found from all edits together, a line that came and
+    /// went could look like one that somebody else moved.
+    pub(crate) fn note_turned_step(
+        &mut self,
+        step: &TextStep,
+        direction: StepDirection,
+        since: &TextEdit,
+    ) {
         (self.base_text, self.settled_edit) = match direction {
-            StepDirection::Undo => (
-                step.text_before,
-                step.edit_before.then(&step.edit).then(&settled),
-            ),
-            StepDirection::Redo => (
-                step.text_after,
-                (step.edit.taken_back())
-                    .then(&step.edit_before.taken_back())
-                    .then(&settled),
-            ),
+            StepDirection::Undo => (step.text_before, step.edit_before.then(since)),
+            StepDirection::Redo => (step.text_after, since.clone()),
         };
     }
 

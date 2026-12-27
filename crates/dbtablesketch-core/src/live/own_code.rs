@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use super::created_objects::name_created_objects;
 use super::live_code_session::{
-    CannotTurn, TextBefore, TextLayer, Unsent, own_waiting, put_text, show_text, take_text,
-    turn_code, typed_over,
+    CannotTurn, TextBefore, TextLayer, TurnedCode, Unsent, own_waiting, put_text, show_text,
+    take_text, turn_code, typed_over,
 };
 use super::live_session::{
     BatchContent, LastRun, OwnBatch, OwnStep, forget_code_step, new_entry, no_live_document,
@@ -161,7 +161,7 @@ pub(crate) fn send_typed_code(
             edit,
             keeps_text: true,
             is_settled: true,
-            edit_of_new_text: None,
+            ..TextLayer::default()
         },
     };
     // It fails only without a live document.
@@ -231,8 +231,8 @@ pub(super) fn turn_own_code(
         return Err(Box::new(entry));
     }
     let before = take_text(state);
-    let edit = match turn_code(state, text_step, direction, before.top()) {
-        Ok(edit) => edit,
+    let TurnedCode { edit, since } = match turn_code(state, text_step, direction, before.top()) {
+        Ok(turned) => turned,
         Err(CannotTurn::HasNoPlace) => {
             put_text(state, before.shown);
             entry.texts.clear();
@@ -279,7 +279,7 @@ pub(super) fn turn_own_code(
     };
     // It notes the edit as one beside the steps, which is what the turn starts from.
     show_text(state, before, Some(edit.clone()), Unsent::Moves);
-    state.code.note_turned_step(text_step, direction);
+    state.code.note_turned_step(text_step, direction, &since);
     let label = entry.label.clone();
     let turn = state.history.turn_own(entry, direction, changes);
     let own = OwnBatch {
@@ -298,7 +298,7 @@ pub(super) fn turn_own_code(
             // What somebody else changed can stay in the diagram and not in the text, or the other
             // way around, until the server has read it.
             is_settled: !has_others,
-            edit_of_new_text: None,
+            ..TextLayer::default()
         },
     };
     if let Err(failure) = wait_for_server(state, environment, own) {

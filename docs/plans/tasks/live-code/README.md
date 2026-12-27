@@ -104,7 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 4 under way (2026-12-27): `live/code_simulation_tests.rs` runs for the first time on CI; its failures are fixed next, in the same part. On `f6a74ad7` three tests of part 3 failed: two expected another text, one (seed 40) was a real difference between copies, mended in `take_in_run`.
+- Part 4 under way (2026-12-27): the first 1,000 runs of `live/code_simulation_tests.rs` on `990816a7` found 17 rows that end wrong, for four reasons: the text in front of an own document without one was lost, a turned step of code counted its own edit as somebody else's, the reader started from a wrong schema after a text with errors, and a subtraction in `span_behind`. Each has a test of its own; the next runs are on CI.
 - Done: parts 1 to 3. The editor's core sends, receives and undoes typed code; no app uses it yet, and the server does not take such a batch over the connection.
   - `live/live_code_session.rs`: the text as layers. The server's text, an edit of each waiting batch (`TextLayer`), and the unsent code (`later_edits` of `CodeSession`). `take_text` takes them apart, `move_layer` and `show_text` put them together behind a change.
   - `live/own_code.rs`: `send_typed_code`, `turn_own_code` (undo and redo), `send_code_again` (`can_be_sent_again`), `note_text_behind`.

@@ -23,6 +23,7 @@ use crate::protocol::TextChange;
 
 /// The runs of each of the four tests, which run beside each other.
 const RUN_COUNT: u64 = 250;
+const STEPS_OF_EACH: usize = 7;
 
 /// What somebody does all the time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +197,7 @@ impl<'run> CodeSimulation<'run> {
     ) -> Self {
         let mut network = Simulation::new(seed, start.clone(), counts);
         for (connection, person) in network.connections.iter_mut().zip(people) {
+            connection.steps_left = STEPS_OF_EACH;
             if person != Person::Draws {
                 connection.editor.open_code();
             }
@@ -531,11 +533,13 @@ impl<'run> CodeSimulation<'run> {
 /// The diagram and the people of a run.
 fn choose_run(seed: u64, whole: &Diagram) -> (Diagram, [Person; 3]) {
     use Person::{Draws, DrawsBesideCode, Types};
-    match seed % 5 {
-        0 => (diagram(), [DrawsBesideCode, Draws, DrawsBesideCode]),
-        1 => (diagram(), [Types, DrawsBesideCode, Types]),
-        2 => (diagram_with_text(SHOP), [Types, Types, Draws]),
-        3 => (diagram_with_text(SHOP), [Types; 3]),
+    match seed % 10 {
+        0 | 5 => (diagram(), [DrawsBesideCode, Draws, DrawsBesideCode]),
+        1 | 6 => (diagram(), [Types, DrawsBesideCode, Types]),
+        2 | 7 => (diagram_with_text(SHOP), [Types, Types, Draws]),
+        3 | 8 => (diagram_with_text(SHOP), [Types; 3]),
+        4 => (diagram_with_text(SHOP), [Types, DrawsBesideCode, Draws]),
+        // Reading this one takes longer.
         _ => (whole.clone(), [Types, DrawsBesideCode, Draws]),
     }
 }

@@ -262,8 +262,8 @@ fn span_behind(span: Span, changes: &[PlacedChange]) -> Span {
         added += change.insert_length;
         removed += change.to - change.from;
     }
-    let start = start.unwrap_or(span.0 + added - removed);
-    let end = end.unwrap_or(span.1 + added - removed);
+    let start = start.unwrap_or_else(|| span.0 + added - removed);
+    let end = end.unwrap_or_else(|| span.1 + added - removed);
     (start, end.max(start))
 }
 

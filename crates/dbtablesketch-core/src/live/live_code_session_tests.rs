@@ -597,6 +597,33 @@ fn the_first_code_of_a_diagram_is_sent_again_without_a_word() {
     assert!(text.contains("Table his") && text.contains("// Hers"));
 }
 
+#[test]
+fn what_comes_before_an_own_document_without_a_text_still_has_its_text() {
+    let mut version = diagram_with_text(SHOP);
+    version.dbml_text = None;
+    let replace = json!([{ "op": "document.replace", "json": write_document(&version) }]);
+    let mut room = Room::shop();
+    let rename = room.rename("customers", "clients");
+    room.sara.step(rename);
+    room.sara.step(replace.clone());
+    room.sara.finish();
+    room.omar.type_over("// The shop", "// Omar's shop");
+    // His comes first, then hers one by one.
+    room.settle();
+    assert_eq!(room.server.document.diagram().dbml_text, None);
+
+    // The text is there again when the server refuses the document.
+    let mut room = Room::shop();
+    room.sara.step(replace);
+    room.sara.finish();
+    let sent = room.sara.sent.pop_front().expect("the document");
+    let gone = room.sara.receive(Server::refuse(&sent).text());
+    assert_eq!(gone.len(), 1, "{gone:?}");
+    room.sara.finish();
+    room.settle();
+    assert_eq!(room.text(), SHOP);
+}
+
 // AC: RT-06.3
 #[test]
 fn code_that_met_another_which_was_undone_ends_equal() {

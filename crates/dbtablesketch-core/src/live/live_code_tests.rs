@@ -624,6 +624,36 @@ fn two_tables_of_one_name_keep_the_comments_also_after_the_server_starts_again()
     assert_eq!(copies.text(), SHOP);
 }
 
+// AC: RT-06.6
+#[test]
+fn two_schemas_of_one_name_do_not_mix_their_tables() {
+    let text = "Table shop.items { // first\n  id int\n}\n";
+    let mut copies = Copies::new(diagram_with_text(text));
+    let schema = copies.server.diagram().schema.schemas[0].clone();
+    let delete = json!([{ "op": "schema.delete", "id": schema.id }]);
+    copies.require(&delete);
+    copies.require(&json!([
+        { "op": "schema.add", "schema": { "id": "other", "name": "shop" } },
+        { "op": "table.add", "table": { "id": "copy", "name": "items", "schema_id": "other",
+            "columns": [{ "id": "copy-id", "name": "id" }] } },
+    ]));
+    // An undo brings the first one back beside it.
+    let table = copies.table_id("items");
+    copies.require(
+        &json!([{ "op": "changes.revert", "mode": "fields", "changes": [
+        { "kind": "schema", "id": schema.id, "parent_id": null, "position": 0,
+          "before": schema, "after": null },
+        { "kind": "table", "id": table, "field": "schema_id", "before": schema.id, "after": null },
+    ] }]),
+    );
+    assert!(!can_be_said(copies.server.diagram()));
+    copies.require(&delete);
+    assert!(can_be_said(copies.server.diagram()));
+    copies.assert_text_is_the_diagram("one of them is gone");
+    assert!(copies.text().contains("Table items { // first"));
+    assert!(copies.text().contains("Table shop.items"));
+}
+
 #[test]
 fn a_batch_that_fails_leaves_the_document_and_its_text_as_they_were() {
     let mut copies = Copies::new(diagram_with_text(SHOP));

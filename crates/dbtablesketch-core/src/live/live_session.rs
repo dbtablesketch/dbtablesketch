@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::live_code_session::{
-    LayerTexts, TextBefore, TextLayer, Unsent, difference_without, move_layer, put_text, show_text,
-    take_text, text_or_shown,
+    LayerTexts, TextBefore, TextLayer, Unsent, difference_without, move_layer, put_text,
+    remove_text, show_text, take_text, text_or_shown,
 };
 use super::live_document::{changes_do_not_fit, run_batch};
 use super::own_code::{TypedCode, send_code_again, turn_own_code};
@@ -232,6 +232,13 @@ impl WaitingBatch {
         }
     }
 
+    /// Whether it puts a document without a text in the place of the one there is.
+    fn removes_text(&self) -> bool {
+        self.text.edit_of_new_text.is_none()
+            && matches!(&self.content, BatchContent::Operations { operations, .. }
+                if replaces_document(operations))
+    }
+
     /// Puts what the batch did when it ran again in the undo history.
     fn record_again(&mut self, state: &mut CoreState) {
         match &mut self.step {
@@ -405,11 +412,11 @@ fn run_own_with_text(
         state.prepare_text_for_change();
     }
     let mut before = take_text(state);
-    let keeps_text = state.live.as_ref().is_some_and(|live| {
+    let kept_text = state.live.as_ref().is_some_and(|live| {
         let last = live.waiting.last();
         last.map_or(live.keeps_text, |batch| batch.text.keeps_text)
     });
-    put_text(state, keeps_text.then(|| before.top().to_owned()));
+    put_text(state, kept_text.then(|| before.top().to_owned()));
     let result = run_own(state, environment, operations, &[]);
     let result = match result {
         Ok(result) => result,
@@ -423,6 +430,8 @@ fn run_own_with_text(
     let layer = if replaces_document(operations) {
         // It takes the place of everything, typed code too.
         let text = document.dbml_text.clone();
+        let text_before = before.levels.last().cloned().flatten();
+        let removed_text = text_before.filter(|_| kept_text && !keeps_text);
         let edit = TextEdit::between(before.top(), text.as_deref().unwrap_or_default());
         if !before.unsent.is_empty() {
             state.code.set_unsent_code(TextEdit::default());
@@ -442,6 +451,7 @@ fn run_own_with_text(
             keeps_text,
             is_settled: !keeps_text,
             edit_of_new_text: keeps_text.then(TextEdit::default),
+            removed_text,
         }
     } else {
         let changes = result.undo_steps.iter();
@@ -852,6 +862,9 @@ fn run_again(
             (true, Some(old)) => old.to_owned(),
             _ => text_or_shown(state),
         });
+        let removes_text = batch.removes_text();
+        let front = state.open.as_ref().filter(|_| removes_text);
+        let front = front.and_then(|open| open.diagram.dbml_text.clone());
         if !is_in_document {
             let run = match run_taken(state, environment, &batch) {
                 Ok(run) => run,
@@ -867,12 +880,17 @@ fn run_again(
             take_in_run(&mut batch, run, change);
             batch.record_again(state);
         }
-        let texts = LayerTexts {
-            old,
-            old_after,
-            new,
-        };
-        difference = move_layer(state, &mut batch, texts, difference);
+        if removes_text {
+            remove_text(state, &mut batch, front);
+            difference = None;
+        } else {
+            let texts = LayerTexts {
+                old,
+                old_after,
+                new,
+            };
+            difference = move_layer(state, &mut batch, texts, difference);
+        }
         if let Some(live) = &mut state.live {
             live.waiting.push(batch);
         }

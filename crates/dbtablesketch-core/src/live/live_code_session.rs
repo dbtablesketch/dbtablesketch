@@ -26,6 +26,8 @@ pub(super) struct TextLayer {
     pub is_settled: bool,
     /// Of a batch with another document: how the text it brought was changed to follow it.
     pub edit_of_new_text: Option<TextEdit>,
+    /// Of a batch with another document that has no text: the one in front of it.
+    pub removed_text: Option<String>,
 }
 
 /// The text before a request changes it. The document has the server's meanwhile, or the one without
@@ -112,21 +114,17 @@ pub(super) fn take_text(state: &mut CoreState) -> TextBefore {
     let mut levels: Vec<Option<String>> = vec![None; count + 1];
     let shown = open.diagram.dbml_text.take();
     if let Some(shown) = &shown {
-        let mut text = match unsent.is_empty() {
+        levels[count] = Some(match unsent.is_empty() {
             true => shown.clone(),
             false => unsent.taken_back().apply(shown),
+        });
+    }
+    for (place, batch) in live.waiting.iter().enumerate().rev() {
+        let layer = &batch.text;
+        levels[place] = match &levels[place + 1] {
+            Some(text) if layer.keeps_text => Some(layer.edit.taken_back().apply(text)),
+            _ => layer.removed_text.clone(),
         };
-        for (place, batch) in live.waiting.iter().enumerate().rev() {
-            levels[place + 1] = Some(text.clone());
-            if !batch.text.keeps_text {
-                break;
-            }
-            text = batch.text.edit.taken_back().apply(&text);
-            levels[place] = Some(text.clone());
-        }
-        if count == 0 {
-            levels[0] = Some(text);
-        }
     }
     if live.keeps_text {
         open.diagram.dbml_text.clone_from(&levels[0]);
@@ -185,6 +183,16 @@ pub(super) struct LayerTexts<'text> {
     /// What stands in front of it now, also when the diagram keeps no text; only for a batch that
     /// makes one.
     pub new: Option<String>,
+}
+
+/// Notes the text in front of a waiting batch that puts a document without one in its place.
+pub(super) fn remove_text(state: &mut CoreState, batch: &mut WaitingBatch, text: Option<String>) {
+    batch.text = TextLayer {
+        is_settled: true,
+        removed_text: text,
+        ..TextLayer::default()
+    };
+    put_text(state, None);
 }
 
 /// Moves the edit of a batch behind what changed in front of it, and puts its text in the document,
@@ -315,6 +323,12 @@ pub(super) enum CannotTurn {
     IsTypedOver,
 }
 
+/// The edit that turns a step of typed code, and what others changed since the step as it is behind it.
+pub(super) struct TurnedCode {
+    pub edit: TextEdit,
+    pub since: TextEdit,
+}
+
 /// The edit of `text`, the one without the unsent code, that takes the characters of `step` back or
 /// makes them again. What others typed since stays.
 pub(super) fn turn_code(
@@ -322,7 +336,7 @@ pub(super) fn turn_code(
     step: &TextStep,
     direction: StepDirection,
     text: &str,
-) -> Result<TextEdit, CannotTurn> {
+) -> Result<TurnedCode, CannotTurn> {
     let turned = state.code.find_turned_step(step, direction, text);
     let turned = turned.ok_or(CannotTurn::HasNoPlace)?;
     let changes = turned.edit.to_changes(&turned.before);
@@ -332,7 +346,12 @@ pub(super) fn turn_code(
     if !moved.stands_alone(&edit.apply(text)) {
         return Err(CannotTurn::IsTypedOver);
     }
-    Ok(edit)
+    let since = move_in_front(&since, &changes).ok_or(CannotTurn::IsTypedOver)?;
+    let since = TextEdit::from_changes(&turned.edit.apply(&turned.before), &since);
+    Ok(TurnedCode {
+        edit,
+        since: since.ok_or(CannotTurn::HasNoPlace)?,
+    })
 }
 
 pub(super) fn typed_over() -> CoreFailure {

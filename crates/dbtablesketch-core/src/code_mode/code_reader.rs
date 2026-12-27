@@ -367,10 +367,17 @@ impl CodeReader {
             written.is_written_again |= is_written_again;
             read = new_read;
         }
+        // A text with errors, such as one with two tables of one name, can say of an object that it is
+        // another one, so the next change starts from what the diagram has.
+        let (known_text, schema) = if read.has_errors() {
+            (None, previous.schema)
+        } else {
+            (read.known_text(dialect), read.schema)
+        };
         self.last = Some(LastReading {
             reading_id,
-            known_text: read.known_text(dialect),
-            schema: read.schema,
+            known_text,
+            schema,
             has_project_note: (read.project.and_then(|project| project.note))
                 .is_some_and(|note| !note.is_empty()),
             ..previous
