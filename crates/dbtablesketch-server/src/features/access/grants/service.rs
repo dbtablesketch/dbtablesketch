@@ -78,6 +78,7 @@ impl GrantService {
             .remove_grant(level_check, diagram_id, grantee)
             .await
     }
+
     /// Ends the person's own access to a diagram they are a guest on.
     pub async fn leave(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
         self.grants.leave(&user.id, diagram_id).await

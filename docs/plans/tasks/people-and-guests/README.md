@@ -106,7 +106,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   (tests too), `cargo fmt --check` and `bun run check` pass.
 - Checked by the adviser on The adviser read part 5 in full (2026-12-27): leaving and removing share one path in one transaction on both databases, and the guest tests cover both route tables. No fault but the missing list entries named in Handoff.
 - Left: parts 6 to 8.
-- **CI is still open** on part 5's commit, and none of its tests has run. Part 6 reads the check runs
+- **CI is still open** on part 5's commit when it was handed over. Part 6 read the check runs
   first. On `4b17ebcb`, part 4's commit, nothing had failed when part 5 was pushed: the server
   tests on PostgreSQL passed with part 4's among them, while `rust`, `js`, `server e2e`, the `e2e`
   shards and `performance` were still running and may have been cancelled by the push.
