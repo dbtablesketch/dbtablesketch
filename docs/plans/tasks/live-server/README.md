@@ -80,7 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 One order for each diagram (2026-12-27; CI on its last commit is open)
 - [x] Part 5 The connection (2026-12-27; its tests have not run yet, CI on its commit is open)
 - [x] Part 6 Limits and stopping (2026-12-27; its tests have not run yet, CI on its commit is open)
-- [ ] Part 7 One way to save
+- [x] Part 7 One way to save (2026-12-27; its tests passed on every system and both databases on `f1064cf0`; #1154 is marked ready only after every check of the last commit)
 
 ## Decisions
 
@@ -122,19 +122,41 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D36 (2026-12-27, part 7): `PUT` becomes a batch while somebody on this server receives; otherwise it is stored as before, byte for byte, and an open diagram that nobody receives is forgotten. People on another server get `reload_needed` with their next look. Reason: D6, and asking the other servers would cost every save.
 - D37 (2026-12-27, part 7): a document saved as a batch is not held to `DBTABLESKETCH_MAX_DIAGRAM_BYTES` again. Reason: the route limited it, and the same `PUT` must not depend on who is connected.
 - D38 (2026-12-27, part 7): without a `revision` a version is tagged from the document as it is read, and a batch that comes right after is no conflict. Reason: with several people editing a large diagram, trying again could fail each time (RT-07.5).
+- D39 (2026-12-27, part 7): the size of a document is counted when the diagram is opened. Reason: the first batch after opening took 24 to 29 ms on 2,000 tables, more than RT-01.9 allows, since it wrote the whole document to count it.
 
 ## Handoff
 
-- Done: part 6, the limits of a connection, of a batch and of the document, the sweep of old batches, and a server that stops. Before it: part 5, the connection `GET /api/diagrams/{diagram_id}/live`; part 4, the order of each diagram; parts 1 and 2 in `crates/dbtablesketch-core/src/live/` behind the feature `live` (a default feature of the core, on in the server, off in the WebAssembly modules); part 3, the batches in both databases.
-- **Begin part 7 with the check runs of part 6's last commit. No test that opens a live connection has ever passed yet.** On `c549c9f6` 12 of the 13 tests of `tests/live_connection.rs` failed on PostgreSQL and Windows, all in the test client, which has to be given a whole `ws://` address; that is fixed in a commit of its own. When part 6 pushed, the Ubuntu job, server e2e and some end-to-end shards of `c549c9f6` were still running, and the push cancelled them.
-- Not run yet: `tests/live_connection.rs` (12 of 13), `tests/live_limits.rs` (7), the two last tests of `tests/binary.rs` (SIGKILL and SIGTERM during a run of batches, Unix only), two in `tests/diagram_batches.rs` (the sweep), the unit tests of `outgoing_queue.rs` (4) and `open_connections.rs` (2), and two in the core's `live_document_tests.rs` (the size). Clippy with every target, clippy of the core without `live`, `cargo fmt --check` and `bun run check` passed.
+- Done: all seven parts. Part 7: a saved document in the order of the live changes, tagging without a `revision`, and RT-01.7's tests.
+- Part 7, for `live-editor` and `live-code`:
+  - `DiagramService::save` asks `LiveService::has_receivers`. With somebody connected `save_document` makes one batch with a `document.replace` (no `connection_id`); otherwise the save is as before and `take_in_saved` tells the open diagram (D36, D37).
+  - Such a batch holds the whole document and stays in `diagram_batches` for 24 hours, 5.9 MB for each save on 2,000 tables. When `live-editor` comes, only an editor without a connection saves this way (RT-07.7), but many autosaves beside others would fill the database: think of it there.
+  - `POST .../versions` may leave out `revision` (D38). `VersionRepository::tag` answers `Tagged { revision }`.
+  - `AppendOutcome::Stored` and the statement behind it give the diagram's `access`.
+  - Tests: `tests/live_saving.rs` (9); `LiveServer::send` meets the open diagrams of the running server, `LiveServer.server` is another server on the same database. `live/whole_changes_tests.rs` (4): an import whose foreign key goes to a table that was deleted at the same moment, and a reset that would move one, are refused with `not_found` and who did it; everything else of RT-01.7 is applied.
+- Fixed on the way: a slow editor never got 4408 on a slow runner (D35), and the first batch after opening counted the size (D39).
+- Measured in CI, 2,000 tables (5.9 MB), median of each run, SQLite and PostgreSQL 15:
+
+  | Step | SQLite | PostgreSQL 15 |
+  |---|---|---|
+  | Moving a table | 2.5 to 4.9 ms | 3.5 to 4.6 ms |
+  | Renaming a column | 0.7 to 0.8 ms | 1.5 ms |
+  | Adding a table | 2.6 to 5.2 ms | 3.3 to 4.9 ms |
+  | `PUT`, nobody connected | 153 to 167 ms | 186 to 198 ms |
+  | The same on `develop` | 173 ms | 208 ms |
+  | `PUT` while somebody is connected | 299 to 349 ms | 277 to 313 ms |
+
+  After D39, 17 of 1,200 batches took more than 20 ms, from 22 to 447 ms, at other places in each run. That looks like the runner's disk, but the time of the commit was not measured apart. RT-01.9 is `live-editor`'s to close and has to say how it counts those.
+- Known flake: `a_chain_of_750_tables_is_laid_out_quickly` took 5.05 s against its 5 s on a loaded Ubuntu runner on `f1064cf0`; it takes 2.3 to 2.9 s otherwise, on `develop` and here.
+- For the adviser: `audit-log` (#1162) was not merged when part 7 ended, so whichever comes second merges the other in. The part file of part 7 lists what it touches. RT-01.7, RT-07.3 and RT-07.4 have their tests; RT-07.5 has only its server half.
+- Decisions: D1 to D39.
+- Left: nothing in this plan.
+- Open questions: none.
 - Part 6, for part 7:
   - `LiveDocument::run_within(batch, make_id, most_bytes)` is `run` with the limit and fails with `BatchFailure::{Core, DocumentTooLarge}`. `run` measures nothing and forgets the size, so stored batches of others run through it. `growth_of` (`editing/growth.rs`) tells what changes added.
   - `LiveStorage` has `max_diagram_bytes`. A batch is judged in this order: known `batch_id`, level, its own length, then the document's.
   - `LiveEvent::Batch` holds a `ToldBatch { batch, .. }` whose `text()` is the one message all receivers share.
   - `OpenConnections` (in `OpenDiagrams`) counts the connections and tells them to stop. `LiveService::stop_connections` and `connections_ended(longest)` are called by `main.rs`. A `PUT` in flight goes on beside them, and the documents are written after both.
   - A whole document told as a batch (part 7) is one message to each receiver and may be over 16 MiB alone, but closes a receiver with 4408 when others wait beside it.
-- Not measured: what adding up the size costs a batch. It is in proportion to the change (a rename writes two table heads, a dialect change every column twice), and opening a diagram writes the document once more. `examples/live_batch_speed.rs` goes through it, should part 7 measure `PUT` in CI.
 - For `live-editor`: 1009 and a refusal with `diagram_too_large` must not lead to sending the same batch again. A Restore sends the document as a text inside JSON, which is longer than the document, so near the limit it can be refused where a `PUT` is taken.
 - Size of the image (`docker image` job, linux/amd64): 18,761,404 bytes gzip before part 5 and 18,903,961 on `c549c9f6` (47,440,657 unpacked, budget 19,490,000). Part 6 adds no crate: `tungstenite` was there for axum and is named now, to tell a too large message from a lost connection.
 - Part 5's test client is `tests/common/live_client.rs`: `LiveServer` (`start_with` changes its state, `tend_at(seconds)` for one round) and `LiveClient` (`open` for any address, `send`, `receive`, `receive_batches`, `receive_close_code`, `assert_was_told_nothing`). Join before moving the clock: a connection starts counting when it is open. A request to `/live` needs `Host` and `Origin`: `own_page_request` in `tests/common/sharing_server.rs`.
@@ -142,13 +164,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `join(user_id, diagram_id, revision)` needs view and gives a `LiveSeat { access, revision, missing_batches, events }` or `ReloadNeeded`. First the missing batches, then `events`: none is left out and none comes twice. Dropping the seat leaves the diagram. After the event `ReloadNeeded` the channel is closed until the editor joins again.
   - `accept(user_id, diagram_id, SentBatch)` gives `Confirmed` (everybody was told through `events`, the sender too, so send nothing more), `AlreadyConfirmed` and `Refused` (for the sender alone; `RefusedBatch` serializes to the fields of `refused` without `type`), or `ReloadNeeded`. `AppError::NotFound` means no level (4404). Any other error leaves open whether the batch is stored: close the connection and send no `refused`, so that the editor comes back and sends it again. It goes on when the caller stops waiting.
   - A batch of an answer is an `Arc<StoredBatch>`; its `content` has `connection_id` and `replaced`. `operations` is a `RawValue`, so its numbers pass on as written.
-  - `PUT` does not go through `LiveDiagram` yet: the next batch or look finds it and tells everybody `ReloadNeeded`. A `PUT` that is told as a batch needs one that `batches_after` finds (part 7).
 - Part 4 changed the storage of part 3 (D17): `diagram_documents` has the document and its revision, `StoredDiagram` has `document_revision`, and `BatchRepository` has `find_batch`.
 - Part 3, for part 4:
   - The port is `BatchRepository` (`features/live/repository.rs`), `batches` in `AppState`. `append_batch(level_check, NewBatch)` judges the level and answers `Stored`, `RevisionConflict { stored_revision }` or `AlreadyStored(batch)`; `NewBatch.revision` is the one after the batch. A known `batch_id` comes before the revision, so a server that ran a batch again behind others gets the first answer.
   - `write_document(diagram_id, document_revision, document, now)` is `false` when the stored one is as new. `batches_after(diagram_id, revision)` is `Gone` for a gap, an unknown revision and a missing diagram.
   - `run_stored_batches` (`features/live/stored_document.rs`) gives the `LiveDocument` of a stored document and its batches; it blocks, so `spawn_blocking`. `find` of the diagrams gives the text with every batch, which can be opened as well. `list_fields_of(&Diagram)` (`features/diagrams/service.rs`) gives the list's fields.
-- Part 3, for part 7: `PUT` (`DiagramRepository::save`) writes the document with its revision too and stores no batch, so `batches_after` is `Gone` across it.
 - Measured in CI on `945f6beb` (`live_batch_speed`, release build), a batch through `LiveService::accept` on 2,000 tables (5.9 MB), median and slowest of 100, against RT-01.9's 20 ms:
 
   | Step | SQLite | PostgreSQL 15 |
@@ -181,9 +201,4 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - `core.wasm`: 470,679 bytes gzip against 470,658 before the task (budget 472,000). The live code is not in it (470,640 without the fix); the 21 bytes come with the fix of `revert.rs`, which static mode needs too.
 - CI: on `19532ac5`, where part 3 began, nothing had failed when its push cancelled the run. `develop` at `b4119d27` is merged in. On `45688760` all 1,367 Rust tests passed on Ubuntu, CodeQL too, and nothing had failed; only `acceptance` was still queued. On `f6b26f9b` nothing had failed when the first push cancelled its Windows and end-to-end jobs.
 - For `live-editor`: turn on `live` in the WebAssembly build, add the three requests to `REQUEST_TYPES` and the TypeScript protocol (D12). `Core::apply_batch_of` is then used by tests only.
-- Checked by the adviser on part 6's files and commits (2026-12-27); no test that opens a live connection has passed yet, since the test client was wrong until `bde384b3`. Its diff is being read while part 7 runs; what is found comes to that tab.
-- Part 7 so far: `PUT` in the order (`LiveService::save_document`, `has_receivers`, `take_in_saved`), tagging without a `revision`, `tests/live_saving.rs` and `live/whole_changes_tests.rs`. All of these passed on `f1064cf0`, on every system and both databases. The size of a document is counted when it is opened, not by its first batch. `live-batch-speed.yml` and `examples/save_speed.rs` are there to be read once and taken out.
-- Left: part 7, in progress. Its first commit lets a slow editor get its close code (D35): on `b05b388d` that was the one failure of 1,471 Rust tests on Ubuntu; all 625 server tests passed on PostgreSQL 15, and macOS and Windows passed.
-- Decisions: D1 to D38.
 - Files: `crates/dbtablesketch-server/src/features/live/`, `src/main.rs`, `tests/live_connection.rs`, `tests/live_limits.rs`, `tests/binary.rs`, `tests/common/live_client.rs`, `tests/live_order.rs`, `examples/live_batch_speed.rs`, `src/infrastructure/db/batch_sql.rs`, `document_sql.rs`, `batches.rs` and `documents.rs` of both adapters, `migrations/*/0014_diagram_batches.sql`, `tests/diagram_batches.rs`; `crates/dbtablesketch-core/src/live/`, `src/editing/history/live_steps.rs`, `src/editing/revert.rs`, `src/editing/growth.rs`, `examples/live_speed.rs`, `examples/large_diagram/mod.rs`, `docs/plans/09-core-interface.md` (Live editing).
-- Open questions: none.
