@@ -1,6 +1,7 @@
 //! The rules of discussions (DS-01.1 to DS-01.3, DS-04, DS-05, DS-10.4): whoever has comment on a
 //! diagram starts threads about what is in it, answers in them, resolves them, opens them again and
-//! attaches them to something else, and a request sent again changes nothing.
+//! attaches them to something else, and a request sent again changes nothing. They change and delete
+//! what they wrote themselves, and whoever has edit deletes anybody's (DS-06).
 //! Whoever can open the diagram reads them (DS-02.6, DS-03.7) and has marks of their own for what they
 //! have read (DS-03.5, DS-03.6).
 
@@ -15,8 +16,8 @@ use super::anchor::Anchor;
 use super::message_text::text_field_error;
 use super::page::{ThreadListQuery, ThreadQuery, end_page};
 use super::repository::{
-    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewThread, Reader,
-    StoredMessage, StoredThread, ThreadStatus,
+    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
+    Reader, StoredMessage, StoredThread, ThreadStatus,
 };
 use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
@@ -32,6 +33,9 @@ pub const THREAD_NOT_FOUND_MESSAGE: &str = "No discussion has this id.";
 
 /// The message a missing message answers with; one of another thread answers the same.
 pub const MESSAGE_NOT_FOUND_MESSAGE: &str = "No message of this discussion has this id.";
+
+/// The message somebody gets who wants to change what another person wrote.
+pub const NOT_THE_AUTHOR_MESSAGE: &str = "Only the person who wrote a message can change it.";
 
 /// How many threads a page of the list has.
 pub const PAGE_THREAD_COUNT: usize = 50;
@@ -222,6 +226,67 @@ impl DiscussionService {
             .await
     }
 
+    /// Changes the text of the person's own message (DS-01.6), which needs comment. Nobody changes what
+    /// another person wrote, whatever their level (DS-06.3).
+    pub async fn change_message(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+        text: String,
+    ) -> Result<StoredMessage, AppError> {
+        self.require_comment_on_message(user, diagram_id, thread_id, message_id)
+            .await?;
+        check_fields([text_field_error(&text)])?;
+        self.discussions
+            .change_message(
+                comment_check(user),
+                diagram_id,
+                thread_id,
+                message_id,
+                NewText {
+                    text,
+                    changed_at: self.clock.now(),
+                },
+            )
+            .await
+    }
+
+    /// Deletes a message (DS-06.3, DS-06.5): one's own with comment, anybody's with edit.
+    pub async fn delete_message(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError> {
+        self.require_comment_on_message(user, diagram_id, thread_id, message_id)
+            .await?;
+        self.discussions
+            .delete_message(comment_check(user), diagram_id, thread_id, message_id)
+            .await
+    }
+
+    /// Deletes a thread with its messages (DS-06.4): any with edit, and with comment one's own in which
+    /// nobody else has written.
+    pub async fn delete_thread(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+    ) -> Result<(), AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Comment)
+            .await?;
+        if !is_uuid_v7(thread_id) {
+            return Err(thread_not_found());
+        }
+        self.discussions
+            .delete_thread(comment_check(user), diagram_id, thread_id)
+            .await
+    }
+
     /// One page of the diagram's threads (DS-02.6), which needs view. The first look at them makes
     /// everything there count as read (DS-03.6).
     pub async fn list_threads(
@@ -346,6 +411,26 @@ impl DiscussionService {
             .await
     }
 
+    /// Asks for comment, and answers a thread or a message whose id none can have as a missing one.
+    async fn require_comment_on_message(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Comment)
+            .await?;
+        if !is_uuid_v7(thread_id) {
+            return Err(thread_not_found());
+        }
+        if !is_uuid_v7(message_id) {
+            return Err(message_not_found());
+        }
+        Ok(())
+    }
+
     async fn require_view(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
         self.access
             .require_level(user, diagram_id, AccessLevel::View)
@@ -396,6 +481,27 @@ pub(crate) fn message_not_found() -> AppError {
     AppError::NotFound {
         message: MESSAGE_NOT_FOUND_MESSAGE.to_owned(),
     }
+}
+
+/// The level that deleting a thread or a message needs, judged in its transaction.
+pub(crate) fn level_to_delete(is_own: bool) -> AccessLevel {
+    if is_own {
+        AccessLevel::Comment
+    } else {
+        AccessLevel::Edit
+    }
+}
+
+/// The 403 for changing what another person wrote.
+pub(crate) fn not_the_author() -> AppError {
+    AppError::Forbidden {
+        message: NOT_THE_AUTHOR_MESSAGE,
+    }
+}
+
+/// The lowest level that may write in discussions, judged in the transaction of a write.
+fn comment_check(user: &User) -> LevelCheck<'_> {
+    LevelCheck::new(&user.id, AccessLevel::Comment)
 }
 
 /// The level that reading and one's own marks need, judged in the transaction of a mark.

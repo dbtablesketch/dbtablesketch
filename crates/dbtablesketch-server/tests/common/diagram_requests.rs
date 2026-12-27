@@ -10,7 +10,9 @@ use dbtablesketch_server::features::access::route_rules::{
 };
 use serde_json::json;
 
-use super::discussion_steps::{insert_thread, message_body, numbered_id, thread_body};
+use super::discussion_steps::{
+    insert_thread, message_body, numbered_id, owner_user_id, thread_body,
+};
 use super::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
 };
@@ -22,11 +24,14 @@ pub const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
 /// A second diagram of the team, for the test that needs one.
 pub const OTHER_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000fc";
 
-/// The number of the id of the library's one discussion, which the member started.
+/// The number of the id of the member's discussion of the library, and of its one message.
 const MEMBERS_THREAD_NUMBER: u64 = 0xd0;
 
+/// The number of the id of the owner's discussion of the library, and of its one message.
+const OWNERS_THREAD_NUMBER: u64 = 0xd8;
+
 /// The library of the server's owner, in a team, with something for every route to find: a thumbnail, the
-/// member's star, a version of the owner's and one of the member's, and a discussion the member started.
+/// member's star, a version of the owner's and one of the member's, and a discussion of each.
 pub struct RouteServer {
     pub server: SharingServer,
     pub owners_version_id: String,
@@ -137,6 +142,15 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             json!({ "discussion_count": 1 }).to_string(),
             StatusCode::NO_CONTENT,
         ),
+        ("PUT", "/discussions/{thread_id}/messages/{message_id}") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "text": "Is this complete now?" }).to_string(),
+            StatusCode::OK,
+        ),
+        (
+            "DELETE",
+            "/discussions/{thread_id}" | "/discussions/{thread_id}/messages/{message_id}",
+        ) => ExampleRequest::without_body(StatusCode::NO_CONTENT),
         ("PUT", "/discussions/{thread_id}/status") => ExampleRequest::with_body(
             "application/json",
             json!({ "status": "resolved" }).to_string(),
@@ -219,13 +233,12 @@ impl RouteServer {
                 &[LIBRARY_ID, MEMBER_USER_ID],
             )
             .await;
-        insert_thread(
-            database,
-            &numbered_id(MEMBERS_THREAD_NUMBER),
-            LIBRARY_ID,
-            MEMBER_USER_ID,
-        )
-        .await;
+        for (thread_number, user_id) in [
+            (MEMBERS_THREAD_NUMBER, MEMBER_USER_ID),
+            (OWNERS_THREAD_NUMBER, &owner_user_id(&server).await),
+        ] {
+            insert_thread(database, &numbered_id(thread_number), LIBRARY_ID, user_id).await;
+        }
         let route_server = Self {
             server,
             owners_version_id,
@@ -349,7 +362,7 @@ impl RouteServer {
     }
 
     /// The rule's example request for this diagram. Where the row is about another person's
-    /// version, the request names the owner's, otherwise the member's own.
+    /// version, discussion or message, the request names the owner's, otherwise the member's own.
     pub async fn send(&self, rule: &RouteRule, diagram_id: &str, session_token: &str) -> Answer {
         let example = example_request(rule, diagram_id);
         let version_id = if rule.row == RightsRow::Administer {
@@ -357,10 +370,18 @@ impl RouteServer {
         } else {
             &self.members_version_id
         };
+        let is_about_the_owners = rule.method == Method::DELETE && rule.row == RightsRow::Change;
+        // The one message of each discussion has its id.
+        let thread_id = numbered_id(if is_about_the_owners {
+            OWNERS_THREAD_NUMBER
+        } else {
+            MEMBERS_THREAD_NUMBER
+        });
         let path = format!("/api{DIAGRAM_PATH}{}{}", rule.path, example.query)
             .replace("{diagram_id}", diagram_id)
             .replace("{version_id}", version_id)
-            .replace("{thread_id}", &numbered_id(MEMBERS_THREAD_NUMBER))
+            .replace("{thread_id}", &thread_id)
+            .replace("{message_id}", &thread_id)
             .replace("{user_id}", "colleague")
             .replace("{group_id}", "readers")
             .replace("{invitation_id}", "pending");

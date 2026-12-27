@@ -4,18 +4,20 @@ use async_trait::async_trait;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use super::PostgresDatabase;
+use super::{PostgresDatabase, check_level_for_write};
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::service::diagram_not_found;
 use crate::features::discussions::repository::{
-    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewThread, PagePlace,
-    Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
+    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
+    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
 };
-use crate::features::discussions::service::{message_not_found, thread_not_found};
+use crate::features::discussions::service::{
+    level_to_delete, message_not_found, not_the_author, thread_not_found,
+};
 use crate::infrastructure::db::discussion_sql::{
     self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MessageRow,
-    ThreadRow, anchor_numbers, insert_error, is_message_sent_again, is_thread_sent_again,
+    ThreadRow, anchor_numbers, insert_error, is_by, is_message_sent_again, is_thread_sent_again,
     list_threads_statement, listed_thread, stored_message, stored_thread,
 };
 use crate::infrastructure::db::stored_time;
@@ -168,6 +170,110 @@ impl DiscussionRepository for PostgresDatabase {
             anchor: new_anchor.anchor,
             ..thread_before
         })
+    }
+
+    async fn change_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+        new_text: NewText,
+    ) -> Result<StoredMessage, AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let message = require_message(&mut transaction, thread_id, message_id).await?;
+        if !is_by(message.author.as_ref(), user_id) {
+            return Err(not_the_author());
+        }
+        if message.text.as_ref() == Some(&new_text.text) {
+            return Ok(message);
+        }
+        sqlx::query(discussion_sql::CHANGE_TEXT)
+            .bind(message_id)
+            .bind(&new_text.text)
+            .bind(stored_time(new_text.changed_at)?)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        raise_count(&mut transaction, diagram_id).await?;
+        let message = read_message(&mut transaction, message_id).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(message)
+    }
+
+    async fn delete_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let message = require_message(&mut transaction, thread_id, message_id).await?;
+        let needed_level = level_to_delete(is_by(message.author.as_ref(), user_id));
+        check_level_for_write(
+            &mut transaction,
+            LevelCheck::new(user_id, needed_level),
+            diagram_id,
+        )
+        .await?;
+        let other_text_count = sqlx::query_scalar::<_, i64>(discussion_sql::COUNT_OTHER_TEXTS)
+            .bind(thread_id)
+            .bind(message_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if other_text_count == 0 {
+            change_row(&mut transaction, discussion_sql::DELETE_THREAD, thread_id).await?;
+        } else if message.number == 1 {
+            change_row(&mut transaction, discussion_sql::CLEAR_TEXT, message_id).await?;
+        } else {
+            sqlx::query(discussion_sql::PLACE_WITHOUT_MESSAGE)
+                .bind(thread_id)
+                .bind(message_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+            change_row(&mut transaction, discussion_sql::DELETE_MESSAGE, message_id).await?;
+        }
+        raise_count(&mut transaction, diagram_id).await?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn delete_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        // From here until the end an answer waits, so none comes in after the count below.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let (_, started_by) = find_known_thread(&mut transaction, thread_id)
+            .await?
+            .filter(|(known_diagram_id, _)| known_diagram_id == diagram_id)
+            .ok_or_else(thread_not_found)?;
+        let count_of_others =
+            sqlx::query_scalar::<_, i64>(discussion_sql::COUNT_MESSAGES_OF_OTHERS)
+                .bind(thread_id)
+                .bind(user_id)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+        let is_own = started_by.as_deref() == Some(user_id) && count_of_others == 0;
+        check_level_for_write(
+            &mut transaction,
+            LevelCheck::new(user_id, level_to_delete(is_own)),
+            diagram_id,
+        )
+        .await?;
+        change_row(&mut transaction, discussion_sql::DELETE_THREAD, thread_id).await?;
+        raise_count(&mut transaction, diagram_id).await?;
+        transaction.commit().await.map_err(AppError::internal)
     }
 
     async fn find_reading_position(
@@ -372,6 +478,37 @@ async fn find_known_message(
         .fetch_optional(connection)
         .await
         .map_err(AppError::internal)
+}
+
+/// The message of the thread, `NotFound` when it has none with this id or a deleted one.
+async fn require_message(
+    connection: &mut PgConnection,
+    thread_id: &str,
+    message_id: &str,
+) -> Result<StoredMessage, AppError> {
+    find_known_message(connection, message_id)
+        .await?
+        .filter(|(known_thread_id, _, _)| known_thread_id == thread_id)
+        .ok_or_else(message_not_found)?;
+    let message = read_message(connection, message_id).await?;
+    if message.text.is_none() {
+        return Err(message_not_found());
+    }
+    Ok(message)
+}
+
+/// Runs a statement whose one value is the id of the thread or the message it is about.
+async fn change_row(
+    connection: &mut PgConnection,
+    statement: &'static str,
+    id: &str,
+) -> Result<(), AppError> {
+    sqlx::query(statement)
+        .bind(id)
+        .execute(connection)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
 }
 
 /// Counts one more write in the diagram's discussions and answers the new count.

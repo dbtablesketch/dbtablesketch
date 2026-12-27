@@ -205,6 +205,8 @@ impl SecretiveTeam {
             .replace("{team_id}", team_id)
             .replace("{version_id}", &self.version_id)
             .replace("{thread_id}", &self.thread_id)
+            // The discussion's one message has its id.
+            .replace("{message_id}", &self.thread_id)
             .replace("{user_id}", COLLEAGUE_USER_ID)
             .replace("{group_id}", &self.group_id)
             .replace("{folder_id}", "some-folder")

@@ -7,9 +7,9 @@ use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 
 use super::dto::{
-    AddMessageRequest, AttachThreadRequest, DiscussionSummaryBody, MarkAllReadRequest,
-    MarkReadRequest, MessageBody, StartThreadRequest, ThreadBody, ThreadListBody, ThreadPageBody,
-    ThreadStateBody, ThreadStatusRequest,
+    AddMessageRequest, AttachThreadRequest, ChangeMessageRequest, DiscussionSummaryBody,
+    MarkAllReadRequest, MarkReadRequest, MessageBody, StartThreadRequest, ThreadBody,
+    ThreadListBody, ThreadPageBody, ThreadStateBody, ThreadStatusRequest,
 };
 use super::page::{ThreadListQuery, ThreadQuery};
 use super::repository::ThreadStatus;
@@ -194,6 +194,57 @@ pub async fn attach_thread(
         .attach_thread(&current_user.user, &diagram_id, &thread_id, request.anchor)
         .await?;
     Ok(Json(ThreadStateBody::from_stored(thread)?))
+}
+
+/// `PUT /api/diagrams/{diagram_id}/discussions/{thread_id}/messages/{message_id}` (DS-01.6): 200 with
+/// the message, also when it has the text already; 400 `invalid_json`, 404 `not_found` for the diagram,
+/// the thread and the message, a deleted one too, 403 `forbidden` for everybody but its author, 422
+/// `invalid_fields`, 413 `body_too_large`.
+pub async fn change_message(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path((diagram_id, thread_id, message_id)): Path<(String, String, String)>,
+    request: Result<Json<ChangeMessageRequest>, JsonRejection>,
+) -> Result<Json<MessageBody>, AppError> {
+    let Json(request) = request.map_err(message_rejection_error)?;
+    let message = discussion_service
+        .change_message(
+            &current_user.user,
+            &diagram_id,
+            &thread_id,
+            &message_id,
+            request.text,
+        )
+        .await?;
+    Ok(Json(MessageBody::from_stored(message)?))
+}
+
+/// `DELETE /api/diagrams/{diagram_id}/discussions/{thread_id}/messages/{message_id}` (DS-06.3, DS-06.5):
+/// 204; 404 `not_found` for the diagram, the thread and the message, a deleted one too, 403 `forbidden`
+/// for somebody else's without edit.
+pub async fn delete_message(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path((diagram_id, thread_id, message_id)): Path<(String, String, String)>,
+) -> Result<StatusCode, AppError> {
+    discussion_service
+        .delete_message(&current_user.user, &diagram_id, &thread_id, &message_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `DELETE /api/diagrams/{diagram_id}/discussions/{thread_id}` (DS-06.4): 204; 404 `not_found` for the
+/// diagram and the thread, 403 `forbidden` without edit, unless the person started the thread and
+/// nobody else has written in it.
+pub async fn delete_thread(
+    State(discussion_service): State<DiscussionService>,
+    current_user: CurrentUser,
+    Path((diagram_id, thread_id)): Path<(String, String)>,
+) -> Result<StatusCode, AppError> {
+    discussion_service
+        .delete_thread(&current_user.user, &diagram_id, &thread_id)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 fn query_rejection_error(_rejection: QueryRejection) -> AppError {

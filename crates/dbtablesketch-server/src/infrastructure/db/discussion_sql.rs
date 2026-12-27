@@ -50,6 +50,36 @@ pub(super) const REOPEN_THREAD: &str = "UPDATE discussion_threads \
 pub(super) const ATTACH_THREAD: &str = "UPDATE discussion_threads \
      SET anchor_kind = $2, anchor_id = $3, last_anchor_name = NULL WHERE id = $1";
 
+/// Gives the message `$1` the text `$2`, changed at `$3`.
+pub(super) const CHANGE_TEXT: &str =
+    "UPDATE discussion_messages SET text = $2, edited_at = $3 WHERE id = $1";
+
+/// How many messages with a text the thread `$1` has beside the message `$2`.
+pub(super) const COUNT_OTHER_TEXTS: &str = "SELECT COUNT(*) FROM discussion_messages \
+     WHERE thread_id = $1 AND id <> $2 AND text IS NOT NULL";
+
+/// Takes the text out of the message `$1`, whose row stays.
+pub(super) const CLEAR_TEXT: &str =
+    "UPDATE discussion_messages SET text = NULL, edited_at = NULL WHERE id = $1";
+
+/// Gives the thread `$1` its place in the list without the message `$2`, which is deleted right after:
+/// whoever changes both rows takes the thread's first, as an answer and a deleted account do.
+pub(super) const PLACE_WITHOUT_MESSAGE: &str = "UPDATE discussion_threads \
+     SET newest_stored_at_count = (SELECT MAX(discussion_messages.stored_at_count) \
+     FROM discussion_messages WHERE discussion_messages.thread_id = $1 \
+     AND discussion_messages.id <> $2) WHERE id = $1";
+
+/// Deletes the message `$1`.
+pub(super) const DELETE_MESSAGE: &str = "DELETE FROM discussion_messages WHERE id = $1";
+
+/// How many messages of the thread `$1` are not by the person `$2`. One of a deleted account is
+/// somebody else's.
+pub(super) const COUNT_MESSAGES_OF_OTHERS: &str = "SELECT COUNT(*) FROM discussion_messages \
+     WHERE thread_id = $1 AND (author_user_id IS NULL OR author_user_id <> $2)";
+
+/// Deletes the thread `$1`; its messages and read marks go by `ON DELETE CASCADE`.
+pub(super) const DELETE_THREAD: &str = "DELETE FROM discussion_threads WHERE id = $1";
+
 /// The [`ThreadRow`] of the thread `$1`.
 pub(super) const SELECT_THREAD: &str = "SELECT discussion_threads.id, \
      discussion_threads.anchor_kind, discussion_threads.anchor_id, \
@@ -272,6 +302,11 @@ pub(super) fn is_message_sent_again(
         }
         Some(_) => Err(AppError::IdTaken),
     }
+}
+
+/// Whether the person wrote it. What a deleted account wrote is by nobody who is there.
+pub(super) fn is_by(author: Option<&Participant>, user_id: &str) -> bool {
+    author.is_some_and(|author| author.id == user_id)
 }
 
 /// The error of an insert: `IdTaken` when a write on another diagram, which this one does not wait

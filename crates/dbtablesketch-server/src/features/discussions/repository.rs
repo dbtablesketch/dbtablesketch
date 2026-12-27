@@ -28,6 +28,15 @@ pub struct NewMessage {
     pub created_at: OffsetDateTime,
 }
 
+/// The text a message gets in place of its own. Not `Debug`, so it stays out of every log line.
+#[derive(Clone)]
+pub struct NewText {
+    /// The text as typed, already checked.
+    pub text: String,
+    /// When it was changed.
+    pub changed_at: OffsetDateTime,
+}
+
 /// A thread to store with its first message. Not `Debug`, as the message is not.
 #[derive(Clone)]
 pub struct NewThread {
@@ -223,6 +232,42 @@ pub trait DiscussionRepository: Send + Sync {
         thread_id: &str,
         new_anchor: NewAnchor,
     ) -> Result<StoredThread, AppError>;
+
+    /// Gives the message another text for the person of `level_check`, who has to be its author, and
+    /// answers it. The earlier text is kept nowhere, and the text it has already changes nothing.
+    /// `NotFound` when the diagram has no such thread or the thread no such message, or a deleted one,
+    /// then `Forbidden` when somebody else wrote it.
+    async fn change_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+        new_text: NewText,
+    ) -> Result<StoredMessage, AppError>;
+
+    /// Deletes the message for the person of `level_check`; somebody else's needs the level edit, which
+    /// is judged in the same transaction. A first message with answers stays without its text, and the
+    /// last message that has a text takes the thread along (DS-06.5). The thread's status stays.
+    /// `NotFound` as in [`DiscussionRepository::change_message`].
+    async fn delete_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError>;
+
+    /// Deletes the thread with its messages and everybody's marks for the person of `level_check`. It
+    /// needs the level edit unless they started it and every message in it is theirs, both judged in the
+    /// same transaction; a message of a deleted account is somebody else's (DS-06.4). `NotFound` when
+    /// the diagram has no such thread.
+    async fn delete_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+    ) -> Result<(), AppError>;
 
     /// How far the person of `level_check` has read in the diagram. The first time they ask, everything
     /// there counts as read from then on, which is stored (DS-03.6).

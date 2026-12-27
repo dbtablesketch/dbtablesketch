@@ -37,6 +37,15 @@ pub struct AddMessageRequest {
     pub text: String,
 }
 
+/// `PUT .../discussions/{thread_id}/messages/{message_id}`'s body (DS-01.6). A missing text counts as
+/// empty.
+#[derive(Deserialize)]
+pub struct ChangeMessageRequest {
+    /// The message's text from now on.
+    #[serde(default)]
+    pub text: String,
+}
+
 /// `PUT .../discussions/{thread_id}/read`'s body (DS-03.5).
 #[derive(Debug, Deserialize)]
 pub struct MarkReadRequest {

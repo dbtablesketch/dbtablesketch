@@ -277,3 +277,103 @@ pub async fn mark_read(
         )
         .await
 }
+
+pub fn message_path(thread_id: &str, message_id: &str) -> String {
+    format!("{}/{message_id}", messages_path(LIBRARY_ID, thread_id))
+}
+
+/// Gives a message of the library another text.
+pub async fn change_message(
+    server: &SharingServer,
+    session_token: &str,
+    thread_id: &str,
+    message_id: &str,
+    text: &str,
+) -> Answer {
+    server
+        .send(
+            Method::PUT,
+            &message_path(thread_id, message_id),
+            Some(&json!({ "text": text }).to_string()),
+            Some(session_token),
+        )
+        .await
+}
+
+/// Deletes a message of the library.
+pub async fn delete_message(
+    server: &SharingServer,
+    session_token: &str,
+    thread_id: &str,
+    message_id: &str,
+) -> Answer {
+    let path = message_path(thread_id, message_id);
+    server
+        .send(Method::DELETE, &path, None, Some(session_token))
+        .await
+}
+
+/// Deletes a thread of the library.
+pub async fn delete_thread(server: &SharingServer, session_token: &str, thread_id: &str) -> Answer {
+    let path = format!("{}/{thread_id}", discussions_path(LIBRARY_ID));
+    server
+        .send(Method::DELETE, &path, None, Some(session_token))
+        .await
+}
+
+/// The library's `discussion_count`.
+pub async fn discussion_count(server: &SharingServer) -> i64 {
+    server
+        .database
+        .count(
+            "SELECT discussion_count FROM diagrams WHERE id = ?",
+            &[LIBRARY_ID],
+        )
+        .await
+}
+
+/// A server whose member has this level on the library. Both people have looked at its discussions, so
+/// each message of somebody else from now on is unread.
+pub async fn start_discussing(test_name: &str, level: AccessLevel) -> SharingServer {
+    let server = SharingServer::start(&format!("discussion-{test_name}")).await;
+    grant_member(&server, LIBRARY_ID, level).await;
+    for session_token in [&server.owner_token, &server.member_token] {
+        read_discussions(&server, session_token, "/summary").await;
+    }
+    server
+}
+
+/// Starts a thread about the whole library, which has to work.
+pub async fn has_started(
+    server: &SharingServer,
+    session_token: &str,
+    thread_id: &str,
+    message_id: &str,
+    text: &str,
+) {
+    let anchor = json!({ "kind": "diagram" });
+    let started = start_thread(server, session_token, thread_id, message_id, &anchor, text).await;
+    assert_eq!(started.status, StatusCode::CREATED);
+}
+
+/// Answers in a thread of the library, which has to work.
+pub async fn has_answered(
+    server: &SharingServer,
+    session_token: &str,
+    thread_id: &str,
+    message_id: &str,
+    text: &str,
+) {
+    let answered = add_message(server, session_token, thread_id, message_id, text).await;
+    assert_eq!(answered.status, StatusCode::CREATED);
+}
+
+/// Whether this text is in any row of any table.
+pub async fn is_stored_anywhere(database: &TestDatabase, text: &str) -> bool {
+    database
+        .contents()
+        .await
+        .values()
+        .flatten()
+        .any(|row| row.contains(text))
+}
