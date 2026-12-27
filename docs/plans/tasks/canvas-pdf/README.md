@@ -66,7 +66,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-27.
-- [ ] Part 1 Shapes and text
+- [x] Part 1 Shapes and text (2026-12-27; CI on its commit not read yet)
 - [ ] Part 2 In the export dialog
 - [ ] Part 3 Looks and speed
 
@@ -78,17 +78,39 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-27, adviser): the grid is drawn as lines or dots, not as a repeating pattern, and a shadow as a few see-through shapes, not as a picture. Reason: readers show seams between the tiles of a pattern, and EX-15.3 wants no picture.
 - D5 (2026-12-27, adviser): one diagram is one page; it is not cut over several sheets. Reason: the owner asked for the canvas's view; Fit to diagram is the default since it needs no shrinking.
 - D6 (2026-12-27, adviser): a character that no embedded font has is treated as the data dictionary does it. Reason: one rule for both PDFs.
+- D7 (2026-12-27, part 1): a name the canvas cuts is cut in the PDF too, so the test of EX-15.3 takes the whole name or its cut form, as the one of EX-08.1 does. Reason: the drawing is the image export's; two names of the online shop are cut.
+- D8 (2026-12-27, part 1): on A4 and A3 a small diagram is made larger to fill the paper inside its half inch margin. Reason: EX-15.4 asks for whichever way makes it larger, with no upper limit.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 3.
-- For part 1: start from this README and the part's Code section.
-- The WASM modules are copied into `apps/web/src/lib/core/wasm-modules/` (not
-  committed), so nothing has to be built.
-- On `develop` the `js` job failed once in `dbml-language.test.ts` (CM-06.3): its
-  editor state kept a tree cut off after 20 ms. This branch has the fix; part 1
-  reads that `js` passes on it.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Done: part 1. `writeDiagramPdf(render, options, loadFont)` in
+  `apps/web/src/lib/features/diagram-pdf/write-diagram-pdf.ts` gives
+  `{ file, missingCharacters }`, or null for an empty scope. The options are
+  those of `diagramSvg` without `scale` and `measureText`, plus `pageSize`
+  (`fit`, `a4`, `a3`) and `title` (the diagram's name). It uses nothing of the
+  page, so part 2 can call it in a worker; `loadFont` is the one of
+  `docs/pdf/data-dictionary-worker.ts`.
+- `bun run check` passes. Four sample files were written with a script and
+  looked at through Poppler (online shop, every kind of object with lines and
+  labels, dots on dark colors, Print on A4): they look as they should. They
+  were not compared with the PNG; that is part 3.
+- Not run yet, since tests run only in CI: `path-operators.test.ts`,
+  `read-drawing.test.ts` and `write-diagram-pdf.test.ts` (new), and
+  `write-data-dictionary.test.ts` (its font reading moved to
+  `read-font-from-package.ts`).
+- CI: nothing had failed on the start commit `e5b99b7d` when part 1 pushed,
+  but `js` (the CM-06.3 fix) and the e2e jobs had not finished there. Part 2
+  first reads the check runs of part 1's commit, `js` above all.
+- Left: parts 2 and 3. Part 2 has the worker, the dialog, the size budget and
+  the CHANGELOG line (part 1 added none: users see nothing yet).
+- For part 2: the paper around the drawing on A4 and A3 stays white, also with
+  dark colors. `font-addresses.ts` has six more files (Plex Mono 600), each
+  fetched only when needed; the data dictionary still loads its three.
+- For part 3: a shadow is eight see-through shapes made from the filter's own
+  numbers (`shadowLayers` in `draw-page.ts`), the place to tune if the
+  comparison is off.
+- Decisions: D1 to D8.
+- Files: `features/diagram-pdf/` (all new); `features/docs/pdf/`
+  `pdf-fonts.ts` (`styles` of `load`, `fontHeight`), `font-sources.ts`
+  (`monoSemibold`), `font-addresses.ts`, `read-font-from-package.ts`.
 - Open questions: none.

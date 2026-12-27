@@ -9,6 +9,7 @@ import { dataDictionaryContent } from "./data-dictionary-content.ts";
 import { documentInScope } from "./document-in-scope.ts";
 import { fontAddresses } from "./font-addresses.ts";
 import { fontSourcesByStyle } from "./font-sources.ts";
+import { readFontFromPackage } from "./read-font-from-package.ts";
 import { readPdf, type ReadPdf } from "./read-pdf.ts";
 import { writeDataDictionary, type DataDictionaryProgress } from "./write-data-dictionary.ts";
 
@@ -30,10 +31,7 @@ function fontLoader() {
     loadedFonts,
     loadFont: async (fileName: string) => {
       loadedFonts.push(fileName);
-      const family = ["ibm-plex-sans", "ibm-plex-mono", "noto-sans-math"].find((name) =>
-        fileName.startsWith(name),
-      );
-      return new Uint8Array(readFileSync(new URL(`${family}/files/${fileName}.woff`, fontsFolder)));
+      return readFontFromPackage(fileName);
     },
   };
 }

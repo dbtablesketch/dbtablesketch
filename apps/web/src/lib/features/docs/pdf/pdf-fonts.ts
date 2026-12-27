@@ -45,6 +45,8 @@ function collectCharacters(value: unknown, characters: Set<string>): void {
     for (const character of charactersOf(tidyText(value))) {
       if (character !== "\n") {
         characters.add(character);
+        // Alone too: a text cut to fit may lose the marks of its last letter.
+        characters.add(String.fromCodePoint(character.codePointAt(0)!));
       }
     }
   } else if (typeof value === "object" && value !== null) {
@@ -59,7 +61,10 @@ export class PdfFonts {
     regular: new Map(),
     semibold: new Map(),
     mono: new Map(),
+    monoSemibold: new Map(),
   };
+  /** Each loaded style's Latin font, whose height a line of text has. */
+  #latinFonts = new Map<TextStyle, EmbeddedFont>();
   #fonts = new Map<string, Promise<EmbeddedFont>>();
   #loadFont: LoadFont;
   /** Characters that no font has, in the order of their numbers. */
@@ -69,21 +74,26 @@ export class PdfFonts {
     this.#loadFont = loadFont;
   }
 
-  /** The fonts for every text in `texts`, an object of any shape. */
-  static async load(texts: unknown, loadFont: LoadFont): Promise<PdfFonts> {
+  /** The fonts of `styles` for every text in `texts`, an object of any shape. */
+  static async load(
+    texts: unknown,
+    loadFont: LoadFont,
+    styles: readonly TextStyle[] = ["regular", "semibold", "mono"],
+  ): Promise<PdfFonts> {
     const fonts = new PdfFonts(loadFont);
     const characters = new Set(ownCharacters);
     collectCharacters(texts, characters);
     const missing = new Set<string>();
     // In a fixed order, so the same diagram gives the same file.
     const sorted = [...characters].toSorted();
-    for (const style of ["regular", "semibold", "mono"] as const) {
+    for (const style of styles) {
       for (const character of sorted) {
         fonts.#glyphsByStyle[style].set(
           character,
           await fonts.#findGlyphs(style, character, missing),
         );
       }
+      fonts.#latinFonts.set(style, await fonts.#open(fontSourcesByStyle[style][0]!));
     }
     fonts.missingCharacters = [...missing].toSorted(
       (first, second) => first.codePointAt(0)! - second.codePointAt(0)!,
@@ -178,6 +188,16 @@ export class PdfFonts {
       width += this.characterWidth(style, size, character);
     }
     return width;
+  }
+
+  /** How far the style's font reaches above and below its baseline, both positive. */
+  fontHeight(style: TextStyle, size: number): { ascent: number; descent: number } {
+    const font = this.#latinFonts.get(style);
+    if (font === undefined) {
+      throw new Error(`The font of ${style} is not loaded`);
+    }
+    const { unitsPerEm, ascent, descent } = font.file.metrics;
+    return { ascent: (ascent * size) / unitsPerEm, descent: (-descent * size) / unitsPerEm };
   }
 
   runsOf(style: TextStyle, size: number, text: string): GlyphRun[] {
