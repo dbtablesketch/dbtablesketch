@@ -1,0 +1,90 @@
+# places-and-folders Folders, and moving a diagram (#104)
+
+Server mode only (decision D24). The diagrams of a place, Personal or a team, are sorted into folders, and a diagram moves from one place to another without anybody keeping a right they should lose. It covers DM-02 and DM-06.4 to DM-06.7 in `docs/plans/acceptance/02-diagrams-and-storage.md`, and the halves of TM-01.8 and TM-05.4 in `05-sharing-teams.md` that waited for it.
+
+The work is four parts. Run each one in its own new session so the context stays small.
+
+## How to start a part
+
+The advisor (the adviser session in the main folder) starts each part in a new session by itself, checks it from these files and moves on until the plan is done.
+
+To start a part by hand, start a new session with one line:
+
+```
+Continue places-and-folders part N from docs/plans/tasks/places-and-folders/README.md.
+```
+
+The session then:
+
+1. Reads this README (rules, formats, Status, Handoff).
+2. Reads `part-NN-*.md` and only the files that part lists under "Read first".
+3. Does the steps in order, writes results into the shared files, ticks the part in Status and rewrites Handoff.
+4. Stops. It does not start the next part. Its last message starts with `Part N done: <one fact>` or `Part N blocked: <reason>`.
+
+From split-plan-skill a part session needs only its runner checklist, `.claude/skills/split-plan-skill/references/running-a-part.md`.
+
+This plan runs in delivery mode: every session also follows `.claude/skills/split-plan-skill/references/delivery-mode.md`, the section for its role.
+
+## Base
+
+| What | Value | Checked |
+|---|---|---|
+| Worktree | `worktrees/places-and-folders` | 2026-12-27 |
+| Branch | `feat/places-and-folders` from `origin/develop` at `b3784911`; each part pulls it first | 2026-12-27 |
+| Commits | `<type>:[#104] summary` | 2026-12-27 |
+| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2026-12-27 |
+| CI | every part | 2026-12-27 |
+| Issues | #104 (DM-02), with #113 (DM-06); part sub-issues #1177 to #1180 (label `part`) | 2026-12-27 |
+| Criteria | DM-02.1 to DM-02.6, DM-06.4, DM-06.6, DM-06.7, TM-01.8, TM-05.4. DM-06.5 is built and tested here but for discussions; it is ticked after `discussions-panel` (tests name them; the adviser ticks them at the fold) | 2026-12-27 |
+
+## Rules for every part
+
+- Follow `docs/plans/tasks/README.md`, Every part session (local checks, tests, commits, CI, end report line).
+- Commit only to `feat/places-and-folders`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#104] merge develop into feat/places-and-folders"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
+- Never close or edit the part issues; the adviser closes each once it has checked the part.
+- The laptop has 8 GB of memory: one `cargo` command at a time. Run no tests on it (owner, 2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright; write them, push, and CI runs them. `cargo check`, `clippy`, `cargo fmt --check` and `bun run check` stay. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/places-and-folders/`.
+- A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
+- A person who may not know that a diagram, a folder or a team exists gets the 404 `not_found` of an unknown id, byte for byte. No answer holds the name of a diagram the person cannot open.
+- Every new route has its row in `ROUTE_RULES` or `TEAM_ROUTE_RULES`, its example request in the tests of the table, and names its events of the audit log (SV-12.1), with a sentence in `describe-audit-event.ts` for a new kind.
+- SQL exists for SQLite and PostgreSQL; CI runs the repository tests on both, and a new test file goes into `databaseTestFiles` or `otherTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`.
+- The dashboard's design preview comes before the page, for the owner's look. The design preview of the canvas (`/d/online-shop`) stays as it is.
+- `live-code` (#1174) runs beside this task: leave `features/live/` and `crates/dbtablesketch-core/` alone, and touch `state.rs` as little as possible. Before a `cargo` command look whether another one runs (`pgrep -x cargo`) and wait for it; stop no process that is not yours.
+- No assertion message of a test prints an id from a variable named after a person (CodeQL refuses it).
+
+## Shared result files
+
+None: the output is the code and its tests. Handoff carries what the next part needs.
+
+## Parts
+
+| Part | File | Model | Issue | Output |
+|---|---|---|---|---|
+| 1 | `part-01-folders-on-the-server.md` | opus | #1177 | Making, renaming, deleting and listing folders, and putting a diagram into one (DM-02.1 to .3, DM-02.5) |
+| 2 | `part-02-moving-on-the-server.md` | opus | #1178 | `PUT /api/diagrams/{diagram_id}/place`, all or nothing (DM-06.4 to DM-06.6, TM-05.4) |
+| 3 | `part-03-folders-on-the-dashboard.md` | opus | #1179 | The preview, then the page: folders, their address, making, renaming and deleting them (DM-02.1, .4, .6) |
+| 4 | `part-04-moving-on-the-page.md` | opus | #1180 | Move to folder and Move to, static mode without any of it, and the pull request ready (DM-02.3, DM-06.4, DM-06.5, DM-06.7, TM-01.8) |
+
+## Status
+
+- [x] Plan drafted 2026-12-27.
+- [ ] Part 1 Folders on the server
+- [ ] Part 2 Moving on the server
+- [ ] Part 3 Folders on the dashboard
+- [ ] Part 4 Moving on the page
+
+## Decisions
+
+- D1 (2026-12-27, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/places-and-folders`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
+- D2 (2026-12-27, adviser): a team's folders are below `/api/teams/{team_id}/folders` (rows B1 and B2), a person's own at `/api/folders`. Reason: the table of team rights then covers them, and a person's own need no table.
+- D3 (2026-12-27, adviser): names of folders are compared in Rust, trimmed and in lower case, while the place is locked. Reason: SQLite's `lower` knows only ASCII, and both databases have to agree.
+- D4 (2026-12-27, adviser): a folder of a team shows its name to every member, also when they can open nothing in it. Reason: row B1 of the rights matrix.
+- D5 (2026-12-27, adviser): a move writes one event into the log of each team it concerns, the one left and the one entered. Reason: an owner has to see what came and what went; a move between two personal places does not exist.
+
+## Handoff
+
+- Done: nothing yet; the plan is written.
+- Left: parts 1 to 4.
+- For part 1: start from this README and the part's Code section.
+- Decisions: D1 to D5.
+- Files: none yet.
+- Open questions: none.
