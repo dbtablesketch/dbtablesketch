@@ -383,6 +383,8 @@ instance settings.
   SQLite (each for a diagram of that dialect), Image, SVG, JSON, Markdown
   for AI, Laravel Migrations, Laravel Blueprint, AdonisJS, DBML (CM-10),
   Data dictionary PDF. Rails, Prisma and others later (Phase 5)
+- EX-15 Diagram PDF: the diagram on one page as the canvas shows it, with
+  vector shapes and real text (owner, 2026-12-27)
 
 
 ## 16. Docs (data dictionary)
