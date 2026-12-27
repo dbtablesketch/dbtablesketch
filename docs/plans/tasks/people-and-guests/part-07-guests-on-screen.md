@@ -14,6 +14,13 @@ A guest gets from the link to the diagram, and can leave it again.
 
 - `/invite` is `features/teams/invitation-page.svelte` with its steps in `invitation-state.svelte.ts`; it knows teams only. The link of a team's invitation shows in `invitation-link.svelte`, which only Done closes.
 - Shared with me is a place of the switcher already (`?shared=true`).
+- Nobody has seen part 6's dialog. When its e2e and server e2e jobs have passed, nothing more is needed; when one failed, look at its picture before changing a test.
+- An invitation's token stands only after `#` in the link and in the body of `read` and `accept`; it is taken out of the address bar as the team's page does. The link shows once, as in `invitation-link.svelte`; use that component again rather than a second one.
+- After Leave the card goes at once and the focus lands on something that is still there; a failed Leave keeps the card and says why. The question names the diagram, not a team.
+- The form to invite keeps what was typed when the server refuses. `guest_level` cannot come from it, since it offers view and comment only; the line that a team is the way to edit together stands beside the choice.
+- A guest who has the diagram open while they are removed gets the banner of part 2; no new text for it.
+- `totalGzipBytes`: `email-sending` has 920,000 for itself too, so whichever merges second adds both. If parts 7 and 8 need more than the 4,333 bytes left, raise it with the numbers in Decisions.
+- Begin with the check runs of `58f92f8a`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

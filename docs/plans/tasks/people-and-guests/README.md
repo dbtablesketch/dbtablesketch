@@ -109,6 +109,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   check`'s format, lint and type checks pass, and the static build is within its budgets.
 - Part 6 first fixed what had failed on `88b3a125`: `diagram_invitations` and `guests` are in
   `databaseTestFiles`, in a commit of its own.
+- Checked by the adviser on The adviser read part 6 in full (2026-12-27): each change is sent alone and put back when refused, the list is read again after it, and losing admin closes the dialog on every way. No fault found in the code; its tests had not run yet.
 - Left: parts 7 and 8.
 - **CI is still open** on part 6's commit, and none of its tests has run; nobody has looked at the
   dialog in a browser either. Part 7 reads the check runs first. `scripts/acceptance.ts` also runs
