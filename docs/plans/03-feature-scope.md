@@ -217,7 +217,6 @@ task, and ticked once the task named here has added the rest:
 | DS-03.5 | the panel, which marks a thread as read | `discussions-panel` |
 | DS-07.4 | the badges | `discussion-badges` |
 | DS-03.6, DS-07.1 | mentions | `discussions-live-and-mails` |
-| RT-05.5 | the version that Restore always tags with others here (RT-07.6) | `presence` |
 
 ## Phase 4: API, agents and AI
 
