@@ -37,8 +37,10 @@ use crate::features::auth::current_user::CurrentUser;
 use crate::features::auth::session_service::SessionService;
 use crate::state::AppState;
 
-/// How often the server asks whether the editor is still there.
-pub const PING_INTERVAL: Duration = Duration::from_secs(20);
+/// How often the server asks whether the editor is still there. Three of them, each up to a round of
+/// the upkeep late, have to end within the 60 seconds after which somebody is gone for the others
+/// (RT-02.8).
+pub const PING_INTERVAL: Duration = Duration::from_secs(19);
 
 /// After how many pings without an answer the connection is dropped.
 pub const UNANSWERED_PINGS: u32 = 2;

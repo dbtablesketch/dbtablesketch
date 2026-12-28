@@ -1362,8 +1362,9 @@ connection with 1008.
   account has signed in in this browser
 - **The docs** of a signed-in person join too, send nothing, and read the diagram again
   (`GET` with `If-None-Match`) when a `batch` comes, at most once a second
-- The server sends a ping every 20 seconds and drops a connection that has not
-  answered two
+- The server sends a ping every 19 seconds and drops a connection that has not
+  answered two, so somebody whose network is lost is gone for the others within 60
+  seconds, the server's rounds of one second included (RT-02.8)
 - **Reading code** happens beside the threads that answer requests, at most as many
   whole texts at once as the machine has processors less one, and at least one. A
   change on the canvas whose text was read already does not wait for them

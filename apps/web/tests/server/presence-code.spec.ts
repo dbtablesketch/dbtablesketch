@@ -102,6 +102,28 @@ test("RT-02.4 a cursor in code that is only typed is where that is typed, and be
   await ada.page.context().close();
 });
 
+test("RT-02.4 the cursors are there again when the code is closed and opened", async ({
+  page,
+  request,
+  browser,
+  server,
+}) => {
+  const { ada, bea } = await openCodeForBoth({ page, request, browser, origin: server.origin });
+  const ordersLine = await tableLine(ada.page, "orders");
+  await putCursorBehind(ada.page, ordersLine);
+  await putCursorBehind(bea.page, ordersLine);
+  await expect(lineWithCursor(bea.page)).toHaveText(ordersLine);
+  await showView(bea.page, "Canvas");
+  // The text changes while Bea does not look at it.
+  await addLines(ada.page, "users", "  nickname text");
+  await putCursorBehind(ada.page, ordersLine);
+  await showView(bea.page, "Split");
+  await expect.poll(() => wholeCode(bea.page)).toContain("  nickname text");
+  await putCursorBehind(bea.page, ordersLine);
+  await expect(lineWithCursor(bea.page)).toHaveText(ordersLine);
+  await ada.page.context().close();
+});
+
 test("RT-02.4 somebody who comes later sees where the others are in the code", async ({
   page,
   request,

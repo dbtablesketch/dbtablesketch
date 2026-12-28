@@ -30,21 +30,24 @@ export async function openForMemberAndAdmin(
   return { adminPage: await openShopForAdmin(browser, server.origin), memberId };
 }
 
-/** Cleo's page with the shop open, as a guest who may comment. */
-export async function openForGuest({ request, browser, server }: SeveralPeople): Promise<Page> {
+/** Cleo's page with the shop open, as a guest who may comment. `prepare` has it before that. */
+export async function openForGuest(
+  { request, browser, server }: SeveralPeople,
+  prepare: (guestPage: Page) => void = () => undefined,
+): Promise<Page> {
   const guestPage = await openVisitorPage(browser, server.origin);
   await signUpInPage(guestPage, cleo);
   await makeGuest(request, guestPage, onlineShopId, "comment");
+  prepare(guestPage);
   await openOnlineShop(guestPage);
   return guestPage;
 }
 
+export const peopleHere = (page: Page) => page.getByRole("group", { name: "People here" });
 /** The initials of each avatar in the top bar, without the name that only a screen reader reads. */
 export const avatars = (page: Page) => page.locator("[data-person-initials]");
 export const avatarNamed = (page: Page, accessibleName: string) =>
-  page
-    .getByRole("group", { name: "People here" })
-    .getByRole("button", { name: accessibleName, exact: true });
+  peopleHere(page).getByRole("button", { name: accessibleName, exact: true });
 export const otherPointers = (page: Page) => page.locator("[data-other-pointer]");
 export const outlineOf = (page: Page, objectId: string) =>
   page.locator(`[data-other-selection="${objectId}"]`);
@@ -59,6 +62,24 @@ export const lineWithCursor = (page: Page) =>
   codeText(page)
     .locator(".cm-line")
     .filter({ has: page.locator("[data-code-cursor]") });
+
+/** A message of a page's live connection, and when it passed, on this computer's clock. */
+export type LiveFrame = { text: string; at: number; isSent: boolean };
+
+/** Every message of the page's live connections from now on. Call it before the diagram is opened. */
+export function recordLiveFrames(page: Page): LiveFrame[] {
+  const frames: LiveFrame[] = [];
+  page.on("websocket", (socket) => {
+    const keep = (isSent: boolean) => (frame: { payload: string | Buffer }) => {
+      frames.push({ text: String(frame.payload), at: Date.now(), isSent });
+    };
+    socket.on("framesent", keep(true));
+    socket.on("framereceived", keep(false));
+  });
+  return frames;
+}
+
+export const isPresence = ({ text }: LiveFrame) => text.startsWith('{"type":"presence"');
 
 /**
  * Selects a table and none of its columns. The whole shop is in view at 45%, where `clickHeader` is on
