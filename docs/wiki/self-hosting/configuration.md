@@ -46,6 +46,16 @@ environment variable, then the file.
 | `DBTABLESKETCH_SMTP_PASSWORD` | Not set | The password at the mail server |
 | `DBTABLESKETCH_SMTP_SENDER_ADDRESS` | Not set | The address mails come from. Email needs it |
 | `DBTABLESKETCH_SMTP_SENDER_NAME` | Not set | The name mails come from |
+| `DBTABLESKETCH_SSO_ISSUER` | Not set | The issuer of the OpenID Connect provider people sign in at, such as `https://id.example.com/realms/shop`. It turns single sign-on on, which also needs `DBTABLESKETCH_PUBLIC_URL` |
+| `DBTABLESKETCH_SSO_CLIENT_ID` | Not set | The client id the provider gave this server |
+| `DBTABLESKETCH_SSO_CLIENT_SECRET` | Not set | The client secret of that client. With it, the issuer and the client id are read from here only |
+| `DBTABLESKETCH_SSO_BUTTON_NAME` | Not set | The provider's name on the sign-in page, after Continue with. Without it, `single sign-on` |
+| `DBTABLESKETCH_SSO_CREATES_ACCOUNTS` | Not set | `true` makes an account for somebody who signs in at the provider and has none. Without it, `false` |
+| `DBTABLESKETCH_SSO_REQUIRED_CLAIM` | Not set | A claim everybody needs to sign in at the provider, with the value below |
+| `DBTABLESKETCH_SSO_REQUIRED_CLAIM_VALUE` | Not set | The value the required claim must have |
+| `DBTABLESKETCH_SSO_GROUPS_CLAIM` | Not set | The claim whose values teams can take their members from |
+| `DBTABLESKETCH_SSO_SESSION_HOURS` | Not set | How many hours somebody stays signed in after signing in at the provider, 1 to 720. Without it, 24 |
+| `DBTABLESKETCH_SSO_PASSWORD_SIGN_IN` | Not set | `false` lets only the server's admins sign in with a password. Without it, `true` |
 | `DBTABLESKETCH_LOG_FORMAT` | `text` | `text`, or `json` for one JSON object per line |
 | `DBTABLESKETCH_LOG_LEVEL` | `info` | How much is logged: `error`, `warn`, `info`, `debug` or `trace`, from least to most |
 | `DBTABLESKETCH_CONFIG` | Not set | The path of a settings file |
