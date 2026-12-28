@@ -1,0 +1,43 @@
+<!--
+  A message's text as elements (DS-10.1). Each element is written here, so nothing a message says
+  becomes one by itself (DS-10.2). Long words break, and a wide code block scrolls inside.
+-->
+<script lang="ts">
+  import MessageInline from "./message-inline.svelte";
+  import type { MessageNode } from "./message-nodes.ts";
+  import MessageText from "./message-text.svelte";
+
+  let { nodes }: { nodes: MessageNode[] } = $props();
+</script>
+
+<div class="flex min-w-0 flex-col gap-2 text-sm wrap-anywhere">
+  {#each nodes as node, index (index)}
+    {#if node.type === "paragraph"}
+      <p dir="auto" class="whitespace-pre-wrap"><MessageInline nodes={node.children} /></p>
+    {:else if node.type === "codeBlock"}
+      <pre
+        dir="auto"
+        class="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs wrap-normal"><code
+          >{node.text}</code
+        ></pre>
+    {:else if node.type === "quote"}
+      <blockquote dir="auto" class="border-s-2 ps-3 text-muted-foreground">
+        <MessageText nodes={node.children} />
+      </blockquote>
+    {:else if node.type === "list" && node.start !== null}
+      <ol dir="auto" start={node.start} class="list-decimal ps-6">
+        {@render listItems(node.items)}
+      </ol>
+    {:else if node.type === "list"}
+      <ul dir="auto" class="list-disc ps-6">
+        {@render listItems(node.items)}
+      </ul>
+    {/if}
+  {/each}
+</div>
+
+{#snippet listItems(items: MessageNode[][])}
+  {#each items as item, index (index)}
+    <li dir="auto"><MessageText nodes={item} /></li>
+  {/each}
+{/snippet}

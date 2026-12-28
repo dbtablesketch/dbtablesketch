@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 What a message shows
+- [x] Part 1 What a message shows (2026-12-28; its tests have only CI to run them)
 - [ ] Part 2 Requests and state
 - [ ] Part 3 The panel in the preview
 - [ ] Part 4 Opening the panel
@@ -98,9 +98,23 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 9.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1. `apps/web/src/lib/features/discussions/message-text/`: `readMessage(text)` gives the
+  nodes of `message-nodes.ts`, `<MessageText nodes={...} />` draws them, `plainBeginning(text, maximumLength = 120)`
+  is the line for the list, `attackTexts` is the list for part 9. D27 says what was decided.
+- State: `prettier` and `eslint` pass. `bun run typecheck` names four missing WASM modules only (they are
+  not built in this worktree: `bun run build:wasm` in `apps/web`), none in the new files. No Vitest test of
+  this part has run yet: CI on the part's commit is open. CI on the commit before it (`c376bcd7`) was also
+  still open, with nothing failed.
+- For part 2: read the check runs of the head commit first and fix what failed. The new tests are
+  `read-message`, `safe-address`, `message-text`, `plain-beginning`, `slow-texts.timing` (50 ms for each text;
+  31 ms was the worst on the laptop, in Node) and `no-html-from-text`.
+- To know: a text over the limits of `is-slow-to-read.ts` shows as typed as a whole. `www.` and mail
+  addresses become links too, since the extension reads them. An address after a `[` that nothing closes stays
+  text. A text node can hold line breaks (what shows as typed), so its paragraph keeps `whitespace-pre-wrap`.
+  Nothing imports the parser yet; from part 3 on it must stay behind the loader (DS-10.6). The time to
+  draw a message in the browser is not measured yet (DS-10.5, part 9).
+- Left: parts 2 to 9.
 - Decisions: D1 to D7.
-- Files: none yet.
+- Files: the folder above, `features/discussions/no-html-from-text.test.ts`, `apps/web/package.json`,
+  `bun.lock`, `docs/plans/04-decisions.md` (D27).
 - Open questions: none.
