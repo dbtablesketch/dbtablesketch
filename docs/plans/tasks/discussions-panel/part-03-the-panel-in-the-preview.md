@@ -17,6 +17,13 @@ The owner can look at every state of the panel at `/d/online-shop`.
 - `RightPanelTab` of `state/layout-state.svelte.ts` is remembered in the browser. A remembered `discussions` in a build or place without them has to fall back to Issues.
 - The panel is 288 px wide, on small screens at most 300 px over the canvas. Three tabs with their numbers have to fit.
 - `preview-editor.svelte` reads `?show=`; `preview-people-access.ts` has the sample people.
+- CI on `a6a47772` came to its end. Mend these first, each in a commit of its own:
+  - `js`: five texts of `slow-texts.timing.test.ts` take 50.4 to 136.5 ms on CI's runner, of 50 allowed: a list of 480 lines, lines after a deep quote, link titles that do not end, nested lists, pairs of marks. The limit of 50 ms stays: lower `maximumWork`, or give these patterns their real cost, with room for a runner three to four times slower than the laptop. A usual long message (a page of text with a list, some links and a code block) has to be formatted still: test one.
+  - `ds_06_4_an_answer_at_the_same_moment_is_never_deleted_by_the_starter` (`tests/discussion_rights.rs:435`) failed on PostgreSQL in the pull request of `live-editor`, for its head start of 100 ms. Mend it as `ds_04_3` was, by who waits and not by time, and look whether another test of discussions counts on a time.
+  - `performance` failed in eleven tests at once, also in exports and imports this branch does not touch: a slow runner. Look at it again in the next run; change no limit.
+- `live-editor` (#1213) was not in `develop` yet at the handover, it only waited for a test to run again. Do the mending above first. The adviser writes to this tab once it is merged: then `git fetch` and merge develop in before touching `right-panel.svelte`, `layout-state.svelte.ts` or `preview-editor.svelte`. When nothing has come by the time you need those files, look at `gh pr view 1213 --json state` yourself, and until it is MERGED build the components that are files of their own.
+- The server cannot list one object's threads (`listThreadsOf` reads page after page until one comes). That is enough here; `discussion-badges` decides whether the server gets a filter.
+- Begin with the check runs of `a6a47772`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
