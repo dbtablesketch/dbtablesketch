@@ -18,6 +18,9 @@ An agent can be connected in a minute, and a chat without a connection can still
 - The inventory's transport and sign-in may be behind the specification: look at the newest one, at the official Rust SDK, its license and its size (the Docker image has a budget).
 - Links with a schema in the part after `#` exist (`/draw#...`, the tools pages, `?driver=`); the website has an `llms.txt`.
 - The Pages site has no server, so `/mcp` exists only on somebody's own; the anonymous tool only makes a link.
+- `llms.txt` and the website name only what works today (owner): the criteria of AL-02 and WS-08 have to keep the pages out until the release that has the feature.
+- Look the MCP specification and its Rust SDK up as they are today, with the date read: both change often, and D29 already found `utoipa` changed since the plan.
+- Begin with the check runs of `768b3ccd`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
