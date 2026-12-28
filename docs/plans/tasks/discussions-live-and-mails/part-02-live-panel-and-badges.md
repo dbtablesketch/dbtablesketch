@@ -20,6 +20,10 @@ Two people talk in a thread as in one room.
 - `DiscussionsState` and `ThreadState` (`apps/web/src/lib/features/discussions/`) read everything through `DiscussionRequests`; the state exists only after the panel was opened, the summary of the badges from the start.
 - One's own write comes back as an event, before or after its REST answer: neither may show a message twice. The ids are made by the browser.
 - The list is ordered by the newest message and read page by page: an event for a thread that is not loaded changes numbers, not the pages.
+- The 11 new tests of part 1 run for the first time on the starting commit: mend first what fails there. Then compare `live_batch_speed` with the earlier numbers in Handoff (RT-01.9) and write both down.
+- `message_deleted` has the message's id, and the emptied first message when that one stays (D13); the last message of a thread is told as `thread_deleted`. Each kind needs a step of its own in the test with three people.
+- `discussion_read` comes back to the tab that sent the request too (D11): it must not start another read mark, or two tabs answer each other without end.
+- Begin with the check runs of `63a80501`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
