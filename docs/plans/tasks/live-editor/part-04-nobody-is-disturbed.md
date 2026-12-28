@@ -15,6 +15,9 @@ Somebody else's change never costs a person their place, their text or their dra
 - `onChange` of the session patches the light index, the render cache and the panels by id; `openCount` reloads everything, which only Restore and a whole import should need.
 - `document-replacement.svelte.test.ts` has what happens when a whole document comes in.
 - Undo waits for edits on their way (`#pendingEdits`).
+- The specs of versions run without a live connection since part 3. Step 5 of this part is about a Restore, so give Restore on a live diagram its own test here, with one person and with two: the document is the restored one for both, one Undo takes it back, and the server has the same.
+- CI has cancelled the run of every part so far. Read the run of part 3's commit until `acceptance` and `server e2e` have finished before your first push, and mend what failed there first: three parts build on tests that nobody has seen pass.
+- Begin with the check runs of `91b45e2c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

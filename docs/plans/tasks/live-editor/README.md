@@ -129,6 +129,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 7: the restored draft goes the way of before (saved whole, with the conflict question). A draft written while live is dropped once everything is confirmed. Save without a network answers with the `offline` problem and its toast.
 - For part 8: typed code that was not sent when the diagram is loaded again is not counted as waiting (`#loadAgain` asks the core only).
 - For part 9: thumbnail and share image go out after each confirmation of one's own changes, as after a save before; the share image has no wait of its own.
+- Checked by the adviser on its code is read and nothing was found; the reload race is mended; no Vitest or server spec of parts 1 to 3 has run yet
 - Left: parts 4 to 10.
 - Decisions: D15 to D18.
 - Files: `apps/web/src/lib/features/live/`, `diagram-storage-controller.svelte.ts`, `core-session.svelte.ts` (`liveCore`, `isSettled`), `server-storage.ts`, `server-versions.ts`, the settings dialog and its view, `diagram-editor.svelte`, `i18n/live-messages.ts`, `performance-budgets.json`, `CHANGELOG.md`, the specs above.
