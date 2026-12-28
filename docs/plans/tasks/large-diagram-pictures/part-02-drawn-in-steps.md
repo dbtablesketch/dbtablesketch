@@ -19,6 +19,12 @@ Somebody who types never notices that a picture is made.
 - At 640 by 400 pixels the page's own layer is small, but its scale is far below 1: the text of 2,000 tables is still written and decoded.
 - The session may close while the picture is drawn, but not before `render.get` was answered; `flush` waits for the whole drawing today, and has to only until then if the drawing needs no session afterwards.
 - When the answer of `render.get` alone is over 50 ms, ask for it by parts (`renderScope` takes ids), or have it drawn from what the light index has when names cannot be read at that scale: part 1's numbers decide, and the choice goes into Decisions.
+- Read the `performance` job of `6cb722a8` first: its log says whether the 133 ms before the share image are "writing JSON". If so, the bytes the server answered are used as they came, without writing the document again.
+- Add `features/thumbnails/` and `features/sharing/share-image*` to `canvasPatterns` in `scripts/ci/changes.ts`, with its test, so that a later change of the pictures runs this test.
+- The share image that is over 5 MiB is drawn whole twice. When it is cheap, choose the smaller size before the drawing (from the area, or from the size the last one had); otherwise leave it and say so in Handoff.
+- The built modules for the typecheck are in `/Users/shibbir/Personal/db-design/worktrees/discussion-badges/apps/web/src/lib/core/wasm-modules/` (from CI, five folders): copy them here.
+- `discussion-badges` part 3 runs beside this part, in `canvas-view.svelte` and `diagram-editor.svelte` among others: change neither here unless you must.
+- Begin with the check runs of `6cb722a8`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
