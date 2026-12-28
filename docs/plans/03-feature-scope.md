@@ -28,7 +28,7 @@ storage, and server mode as a self-hosted Rust binary.
 | Sharing and embeds (18) | share by URL-encoded link, file download | public/private, embeds |
 | Teams and permissions (19) | no | yes |
 | Real-time (20), discussions (21), proposals (22) | no | yes |
-| AI assistant (23) | user's own API key from the browser (verify provider CORS) | admin-configured provider |
+| AI assistant (23) | only Take to your AI (AI-10): copy the schema, paste the answer; no key in the browser (D32) | admin-configured provider, and AI-10 |
 | AI links (24) | yes (URL-encoded links) | yes |
 | REST API (25), MCP (26) | no | yes |
 | Templates (27) | five, part of the build (TP-01) | the same five; the diagram goes to Personal or a team |
@@ -224,8 +224,12 @@ task, and ticked once the task named here has added the rest:
 - Website: WS-08 REST API and MCP reference pages
 - MCP server: MC-01 to MC-07
 - Proposals: PR-01 to PR-07, VH-07
-- AI assistant with bring-your-own provider: AI-01 to AI-11
+- AI assistant with the admin's own provider: AI-01 to AI-11
 - AI links: AL-01 to AL-03
+- Speed: PF-04 the pictures of a very large diagram are drawn without stopping
+  the page (#1245)
+
+The building order is under Phase 4b, for both.
 
 ## Phase 4b: stable release
 
@@ -240,8 +244,101 @@ feature before 1.0 exists.
 - User docs: every feature written in `docs/wiki/` for 1.0.0 (WS-03.4,
   owner 2026-12-03); before it, feature pull requests leave the docs as
   they are
-- Help docs search over those docs in the command palette (NV-08's
-  Later line, D23)
+- Docs in the command palette (NV-12, from NV-08, D23)
+- Site: WS-04 the stable release at `/` and the beta at `/next/` (moved from
+  Phase 5, D33: without it every merge into `develop` changes the stable app)
+- Release: DR-08 upgrades from every beta, a restored backup and the checks
+  that hold a stable back (`08-releases.md`, Before 1.0.0)
+
+### Building order of Phase 4 and Phase 4b
+
+Written 2026-12-28 (phase-4-criteria part 6, D34). As in Phase 3, each row is
+one task with its own plan folder, branch and pull request, two lanes run side
+by side, and the parts are an estimate. Lane A is the server's doors, the site
+and files; every task that changes the canvas, the right panel or how a diagram
+is saved is in lane B, with one exception named below. What is left of Phase 3
+(`discussion-badges`, `discussions-live-and-mails`) is lane B's and goes first;
+A1 needs nothing of it and can start beside it.
+
+Milestone 0.5.0:
+
+| Lane | Task | Criteria | Needs | Parts |
+| --- | --- | --- | --- | --- |
+| A1 | `patch-contract-and-prompts`: the published patch format, the page of prompts, `/agents.md` | AL-01, AL-02.1, AL-02.4, AL-03 | | 5 |
+| A2 | `api-tokens`: tokens and their page, the first two routes, errors, the OpenAPI document | AP-01, AP-02, AP-03, AP-09, AP-10.8, AP-11.1, AP-11.2 | | 9 |
+| A3 | `api-reading`: schema, whole document, types, entity tags, the admin's limit | AP-04, AP-05, AP-08, AP-10.1 to AP-10.4, AP-11.3, AP-11.4 | A1, A2 | 6 |
+| A4 | `api-creating`: the import on the server and its bounds | AP-06, AP-10.5 to AP-10.7 | A3 | 6 |
+| A5 | `proposals-server`: sending, applying and declining, without the panel | AP-07, PR-01, PR-04.1, PR-04.2, PR-04.5 to PR-04.7, PR-05.1, PR-05.3, PR-05.4, PR-06, PR-07.1, PR-07.2, PR-07.5, VH-07.1, VH-07.2 | A4, B3 | 8 |
+| A6 | `mcp-server`: the endpoint and its eight tools | MC-01, MC-02, MC-03, MC-04, MC-05.1, MC-05.2, MC-06, MC-07 | A5, B3 | 10 |
+| A7 | `mcp-setup-and-reference`: Connect an agent, the website's `/api/` and `/mcp/` | MC-05.3 to MC-05.5, WS-08, AL-02.2, AL-02.3 | A6 | 5 |
+| B1 | `large-diagram-pictures` (#1245) | PF-04 | | 3 |
+| B2 | `release-upgrades`: every published release upgraded, a backup restored, its files opened | DR-08.1 to DR-08.3 | | 4 |
+| B3 | `change-review`: a patch drawn on the canvas before it is applied, the text with ids, Take to your AI; serves static mode too | AI-08, AI-10, PR-03.5 | A1 | 9 |
+| B4 | `assistant-server`: the provider, the settings, checked answers; no panel yet | AI-01.1 to AI-01.3, AI-03.2, AI-03.3, AI-03.5, AI-03.6, AI-05.1, AI-05.4, AI-06.1 to AI-06.5, AI-09.2, AI-11 | A1, B3 | 9 |
+| B5 | `assistant-panel` | AI-01.4 to AI-01.8, AI-03.1, AI-03.4, AI-06.6, AI-07, AI-09.1, AI-09.3 to AI-09.5 | A2, B4 | 10 |
+| B6 | `proposals-panel` | PR-02, PR-03.1 to PR-03.4, PR-03.6, PR-03.7, PR-04.3, PR-04.4, PR-04.8, PR-05.2, PR-07.3, PR-07.4, VH-07.3 | A5, B1, B3 | 8 |
+| B7 | `assistant-findings`: quick actions, cards, badges, what gets lost | AI-02, AI-04, AI-05.2, AI-05.3, AI-06.7 | B5 | 6 |
+
+Milestone 1.0.0:
+
+| Lane | Task | Criteria | Needs | Parts |
+| --- | --- | --- | --- | --- |
+| A8 | `stable-and-beta-site` | WS-04 | A7 | 5 |
+| A9 | `docs-in-the-palette` | NV-12 | A8 | 3 |
+| A10 | `files-with-the-diagram`: images and an HTML file | EX-13, EX-14 | A8 | 7 |
+| A11 | `offline-app` | PG-18 | A9, B9 | 6 |
+| A12 | `stable-release`: the docs of every feature, the checks that hold a stable back, the design preview out of the builds | WS-03.4, DR-08.4 to DR-08.6 | all others | 6 |
+| B8 | `diagram-lock` | DM-12 | B6, B7 | 6 |
+| B9 | `merge-changes` | PG-19 | B8 | 8 |
+| B10 | `guided-tour` | NV-10 | A10, A11, B9 | 4 |
+
+- When a lane waits for the other, it takes the next task whose needs are met,
+  but a task of 1.0.0 is merged only once 0.5.0 is released
+- The exception: `offline-app` changes how the static app starts and stores, as
+  `diagram-lock` and `merge-changes` do. So it needs `merge-changes` and never
+  runs beside the two
+- Where a criterion says that the design preview gets something first, that is
+  the task's first part. Nothing waits for the owner's look
+- `assistant-server` keeps its section on the settings page out of the build
+  until `assistant-panel`, so no beta offers a provider that nothing uses. From
+  `proposals-server` until `proposals-panel` has merged no beta is released,
+  since an agent could send what nobody can see
+- The function that gives made objects their ids, the text of a schema with ids
+  and `patch.review` are made once, in `change-review`; the marks around a
+  diagram's texts and the 48,000 characters (MC-07.5, MC-07.6) once, in
+  `assistant-server` or `mcp-server`, whichever comes first
+- `release-upgrades` is early because its job reads the list of releases: each
+  beta after it is checked with no further work, and nothing is left for the end
+- The lanes still share the server's `routes.rs`, `state.rs`, the instance
+  settings and the migrations. The task that merges second takes the next
+  migration number
+- After each milestone a docs task brings `docs/wiki/` up to date; it proves no
+  criterion but WS-03.4 at the end
+
+What is unknown is measured in the first part of its task, before anything is
+built on it:
+
+| Task | Measured first |
+| --- | --- |
+| `large-diagram-pictures` | whether a worker can draw what the image export draws, fonts included, in each browser |
+| `patch-contract-and-prompts` | whether the contract fits into 48,000 characters (MC-07.6) |
+| `change-review` | what the `digest` adds to `core.wasm` (CR-04.10) |
+| `api-creating`, `mcp-server` | what the SQL parser and `rmcp` add to the image (SV-02.9) |
+| `docs-in-the-palette` | the size of the docs file |
+| `files-with-the-diagram` | how WebKit treats a `file://` page that goes to the app |
+| `merge-changes` | what the merge adds to `core.wasm` |
+
+A few criteria name something that comes later. They are built in their task,
+and ticked once the task named here has added the rest:
+
+| Criterion | Waits for | Ticked after |
+| --- | --- | --- |
+| AL-03.1, AL-03.4 | the route of AP-08.3; a patch sent to `/v1` | `api-reading`; `api-creating` |
+| AP-01.3, AP-01.4, AP-09.1, AP-10.1, AP-11.3 | the routes of T3, T5 and T6 | `proposals-server` |
+| AP-01.5, AP-10.8, PR-07.2 | `/mcp` | `mcp-server` |
+| MC-04.3 | the panel | `proposals-panel` |
+| AI-03.3, AI-03.5, AI-03.6, AI-11.4, AI-11.6 | the panel | `assistant-panel` |
+| AI-06.2 | a proposal in the test's data | `proposals-server` |
 
 ## Phase 5: beyond the basics
 
@@ -252,7 +349,10 @@ feature before 1.0 exists.
 - Views (DB-13), Oracle (DB-12)
 - Localization (TH-02) and touch support (TH-03)
 - AI chat history sync (AI-12)
-- Versioned docs (WS-04) if not done earlier
+- Signing in with OAuth for the API and MCP, which some chat apps need (a Later
+  line of AP-01 and MC-05)
+- The site of older stable versions at `/vX.Y/` (a Later line of the stable
+  and beta site)
 - Credential-free import via one query on the user's database (IM-15)
 - More dialects: Oracle; more framework exports: Prisma, Django, Rails,
   TypeORM, Drizzle

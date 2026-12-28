@@ -40,8 +40,10 @@ and work like SendMock's. The app stays Svelte.
 | `/app/` | The real app in static mode (works fully in the browser) | first public release |
 | `/changelog/` | Rendered `CHANGELOG.md` | first public release |
 | `/download/` | Self-host install: Docker, binaries per OS, detected OS first | Phase 1b |
-| `/api/` | REST API reference generated from the OpenAPI spec | Phase 4 |
-| `/mcp/` | MCP tools reference | Phase 4 |
+| `/api/` | REST API reference made from the shown release's OpenAPI document (WS-08) | Phase 4, with the first release that has it |
+| `/mcp/` | MCP tools reference made from the shown release's tool list, with the setup texts (WS-08) | Phase 4, with the first release that has it |
+| `/agents.md` | How an agent writes a link, and uses the API and MCP once a release has them (AL-02) | Phase 4 |
+| `/schema-patch-contract.json` | The patch format (AL-03) | Phase 4 |
 | `/next/...` | Same site built from `develop` (beta docs), with a "Beta" banner | with versioning |
 | `/vX.Y/...` | Older stable minor versions | with versioning |
 | `/llms.txt`, `/llms-full.txt` | Docs for AI agents | first public release |
@@ -111,6 +113,15 @@ the product's own objects (tables, columns, relationships, DBML, data grids)
 rather than generic animated widgets. A comparison with other tools, if added, uses accurate sourced facts
 and no logos or branding.
 
+## Reference pages
+
+`/api/` and `/mcp/` (WS-08, D31) are made at build time from
+`openapi-v1.json` and `mcp-tools.json`, assets of the release `/download/`
+shows, not from the files on `develop`. So a page exists only once people can
+run what it describes, and until then nothing links to it or names it. They
+describe one's own server: this site has neither API nor MCP. No page sends a
+request.
+
 ## Docs content
 
 - Source of truth: user docs live as plain Markdown in `docs/wiki/` (reads
@@ -158,7 +169,7 @@ previous / next links against these files.
 | Sharing | `sharing/` | `public-link.md`, `embeds.md`, `snapshot-links.md` |
 | Self-hosting | `self-hosting/` | `docker.md`, `binaries.md`, `configuration.md`, `https-and-proxy.md`, `database.md`, `backup-and-upgrade.md`, `accounts-and-settings.md` (owner, 2026-12-12: no GitHub Pages guide) |
 | Working with a team | `teams/` | server mode pages, later phases |
-| Reference | `reference/` | `dbml.md`, `file-format.md`; later `data-types.md`, the REST API and MCP references |
+| Reference | `reference/` | `dbml.md`, `file-format.md`; later `data-types.md`. The REST API and MCP references are pages of their own (`/api/`, `/mcp/`) |
 | Contributing | `contributing/` | `dev-setup.md`, `architecture.md`, later phases |
 
 The pages were written by the plan `user-docs` (2026-12-25). A docs task
@@ -193,6 +204,8 @@ As in SendMock:
 | `/vX.Y/` | newest tag of each older minor | "Older release" with a link to latest |
 | `/` before the first stable tag | `develop` | "Preview" |
 
+- WS-04 (Phase 4b, D33) builds `/` and, once a stable tag exists, `/next/`; the
+  older minors at `/vX.Y/` come later. `/api/` and `/mcp/` exist only at the root
 - The version list comes from git tags through one unit-tested function
 - Each tag builds in a temporary `git worktree` with today's `website/`
   code copied over it, so old versions get the current look and switcher

@@ -57,6 +57,17 @@ Phase 1b. Plan: [08-releases.md](../08-releases.md#workflows) (`release.yml`) an
 
 Later: code signing and macOS notarization, decided with the extra install channels (Homebrew, Scoop, `.deb`, `.rpm`) before 1.0 (`08-releases.md`, What each channel publishes).
 
+## DR-08 First stable release
+
+Phase 4b. Plan: [08-releases.md](../08-releases.md#before-100) (Before 1.0.0), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The release). What 1.0.0 has to prove beyond its features. The checks run in CI on a dry run, so they pass before anything is published, and stay for every later stable release.
+
+- [ ] DR-08.1 A server of every release published so far is upgraded: a job reads the list of releases from GitHub, so none is forgotten, starts each one's Linux binary with an account, a session, settings, diagrams and versions made through its own API, then starts the new binary on the same data. The session still works, and every document, version and setting reads as before, on SQLite and on PostgreSQL.
+- [ ] DR-08.2 The backup page works as written: a job takes the commands out of `docs/wiki/self-hosting/backup-and-upgrade.md`, backs up a server, changes and deletes diagrams, restores, and finds the server as it was, for SQLite in Docker and for PostgreSQL with Compose; then it follows Going back to the release before.
+- [ ] DR-08.3 A `.dbts.json` saved by every release opens with the same tables, columns, relationships, notes and places: the repository has one file for each release, and a test fails when a published release has none. Prepare release adds the file of the version it makes, so `develop` does not fail after a release.
+- [ ] DR-08.4 Prepare release refuses `stable` while a feature of Phase 0 to Phase 4b is neither Accepted nor Dropped, and names those features (a unit test, and a dry run).
+- [ ] DR-08.5 Publish stable refuses a commit on which the Rust tests did not run on macOS and pass, and `release.yml` a stable without both macOS archives (DR-05.6); without a free Mac the release waits (workflow tests).
+- [ ] DR-08.6 No build of the Pages site and no released binary has the design preview any more: `/d/online-shop` is an unknown diagram in `/app/`, `/next/app/` and the server's app, none of its code is in the files, and no page of the docs names it. `bun run dev` keeps it.
+
 ## DR-06 Acceptance check
 
 Phase 0.
@@ -96,7 +107,18 @@ Phase 1.
 - [x] WS-03.1 Docs pages are built from `docs/wiki/` by the sync script; the copied folder is not committed. (#344)
 - [x] WS-03.2 The sidebar, table of contents and previous / next links follow the folder `meta.json` files. (#344)
 - [x] WS-03.3 The docs search (Fumadocs static search) finds docs pages by their text. (#344)
-- [ ] WS-03.4 At the first stable release, user docs cover every feature: getting started, the canvas editor, import, export, saving (with linked files kept in a folder synced by a cloud provider's desktop app), keyboard shortcuts, self-hosting with the Docker image (Phase 1b; the GitHub Pages guide was removed from the docs, owner 2026-12-12). Until then the pages live today stay as they are (owner, 2026-12-03).
+- [ ] WS-03.4 At the first stable release, user docs cover every feature, which a test proves from a list that names, for each accepted feature of `acceptance/README.md`, the docs page and heading that describes it or why a user needs none; it fails on a feature that is not in the list and on a heading that does not exist. The pages are getting started, the canvas editor, import, export, saving (with linked files kept in a folder synced by a cloud provider's desktop app), keyboard shortcuts, self-hosting with the Docker image (Phase 1b; the GitHub Pages guide was removed from the docs, owner 2026-12-12). Until then the pages live today stay as they are (owner, 2026-12-03).
+
+## WS-04 Stable and beta site
+
+Phase 4b (moved from Phase 5, 2026-12-28). Plan: [07-site.md](../07-site.md#versioned-builds), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The site). Today every merge into `develop` changes `/app/` and `/docs/`; from 1.0.0 on these are the stable release. Tests build the site from a fixture repository with tags.
+
+- [ ] WS-04.1 Once a stable tag exists, `/`, `/docs/` and `/app/` are built from the newest one, with the channel `stable`, and `/next/`, `/next/docs/` and `/next/app/` from `develop`, with the channel `beta` and a Beta banner that links the stable page; `/next/download/` shows the newest beta, and `/api/` and `/mcp/` exist only at the root. Without a stable tag the site is as it is today (a test for no tag, betas only, one stable, and a stable with a newer beta).
+- [ ] WS-04.2 A merge into `develop` after a stable release changes only `/next/`: a table type that only `develop` has is in `/next/app/` and in `/next/docs/` and not in `/app/` and `/docs/`, and About in each names its own version.
+- [ ] WS-04.3 Help and NV-12 lead from each app to the docs of its own site, the docs' switch between stable and beta keeps the page, or goes to the first one when the other has none, and each search finds only its own pages. A server's app does the same by EX-14.3's rule.
+- [ ] WS-04.4 A deep link into either app survives a reload (WS-01.3), `/sitemap.xml` and `/llms.txt` name only stable pages, `/next/` sends `noindex` in its pages, and WS-10.1's link check covers both.
+
+Later: the site of older stable versions at `/vX.Y/` (after 1.0.0, WS-04).
 
 ## WS-05 llms.txt and Install with AI
 
@@ -126,6 +148,20 @@ Phase 1b. Plan: [07-site.md](../07-site.md#site-map) (`/download/`, Download pag
 - [x] WS-07.9 Once a release has a Docker image (the release `/download/` shows, WS-07.2), the landing page's hero has a Self-host button next to Open the app that opens `/download/`, and its quick start gains a Docker tab with WS-07.3's command from the same source and a Binaries tab that links `/download/`; a test builds the site with and without such a release and finds both, or neither and no link to `/download/` anywhere (WS-02.1 stays true for 0.1.0). (#821)
 
 Later: the beta's own download page on `/next/download/` (with versioned docs, WS-04). Later: a link to the self-hosting docs page (first stable release, WS-03.4). Later: more install channels, Homebrew, Scoop, `.deb` and `.rpm` (before 1.0, `08-releases.md`).
+
+## WS-08 REST API and MCP reference
+
+Phase 4. Plan: [07-site.md](../07-site.md#site-map) (`/api/`, `/mcp/`, Reference pages), decision: [D31](../04-decisions.md#d31-mcp-links-from-a-chat-and-the-reference-pages) (The reference pages). Made at build time from the files the server itself answers with, so the pages and the server cannot differ.
+
+- [ ] WS-08.1 A release carries `openapi-v1.json` and `mcp-tools.json`, the bytes of AP-11.1's and MC-07.1's files at its tag, listed in its `SHA256SUMS`. The site build reads them from the release `/download/` shows (WS-07.2) and fails when a hash differs or a file is not what it should be (unit tests with a fixture release).
+- [ ] WS-08.2 `/api/` shows every route of the file with its method, path, scope, parameters, request, answers by status and error codes, and how to send a token; `/mcp/` every tool in the file's order with its description, scope, arguments and error codes. A test compares the built pages with the files, both ways, so nothing is missing and nothing is written by hand.
+- [ ] WS-08.3 While the shown release has no such file, the build makes no such page, and nothing links to it or names it: not the navigation, the docs, `/sitemap.xml`, `/llms.txt` or `/agents.md`. Each page depends on its own file (a test builds the site with neither, one and both).
+- [ ] WS-08.4 Each page names the release it describes and says that the API or MCP runs on one's own server, with `https://your-server.example` in every example, no working token, and no form that sends a request.
+- [ ] WS-08.5 `/mcp/` has the setup texts of MC-05.3 from the same source, with the example address; a test compares them with the app's.
+- [ ] WS-08.6 A release that is published brings its reference with WS-07.6's run, with no new commit. A description's text shows as text: a fixture with HTML in one leaves no element of its own.
+- [ ] WS-08.7 Every route and tool has a heading with a link to it, the pages load nothing from other sites, axe finds no violations on either, and WS-10.1's link check covers both.
+
+Later: the reference of the beta beside a stable release, and of older versions (after 1.0.0, WS-08). Later: finding routes and tools with the docs search (after 1.0.0, WS-08).
 
 ## WS-10 Website tests
 

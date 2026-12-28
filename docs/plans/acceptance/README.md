@@ -59,8 +59,9 @@ On top of its own criteria, a feature is done only when:
 1. Every acceptance criterion is ticked (each has a passing automated test).
 2. It works in static mode, and in server mode when the feature exists
    there (see the mode table in `03-feature-scope.md`).
-3. From Phase 4, schema operations are reachable through the REST API and
-   MCP as well as the UI.
+3. From Phase 4, what a feature adds to the schema can be read through the
+   REST API and MCP, and proposed through them when a proposal may hold it
+   (AL-03.2, D30); a token never changes a diagram directly.
 4. Tests cover the main path, edge cases and errors at every layer touched.
 5. A user-visible change has its `CHANGELOG.md` line under `[Unreleased]`.
    User docs (`docs/wiki/`) and generated references are written for the
@@ -98,9 +99,9 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 280 features, 1048 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 331 features, 1048 / 1389 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
-Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3; later phases get theirs before they start.
+Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
 | Feature | Name | Phase | Criteria | Status |
 | --- | --- | --- | --- | --- |
@@ -229,7 +230,9 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [NV-07](01-canvas-editor.md#nv-07-search) | Search | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-08](01-canvas-editor.md#nv-08-switch-between-diagrams) | Switch between diagrams | Phase 2 | 4 | Accepted 2026-12-26 |
 | [NV-09](01-canvas-editor.md#nv-09-shortcut-scopes) | Shortcut scopes | Phase 1 | 2 | Accepted 2026-12-24 |
+| [NV-10](01-canvas-editor.md#nv-10-guided-tour) | Guided tour | Phase 4b | 6 | Not started |
 | [NV-11](01-canvas-editor.md#nv-11-keyboard-shortcuts-sheet) | Keyboard shortcuts sheet | Phase 1 | 1 | Accepted 2026-12-24 |
+| [NV-12](01-canvas-editor.md#nv-12-docs-in-the-command-palette) | Docs in the command palette | Phase 4b | 5 | Not started |
 | [DM-01](02-diagrams-and-storage.md#dm-01-dashboard-listing-diagrams) | Dashboard listing diagrams | Phase 1b | 8 | Accepted 2026-12-24 |
 | [DM-02](02-diagrams-and-storage.md#dm-02-folders) | Folders | Phase 3 | 6 | In progress |
 | [DM-03](02-diagrams-and-storage.md#dm-03-save-button-and-autosave) | Save button and autosave | Phase 1b | 7 | Accepted 2026-12-24 |
@@ -241,6 +244,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DM-09](02-diagrams-and-storage.md#dm-09-visibility-badge) | Visibility badge | Phase 2 | 4 | Accepted 2026-12-26 |
 | [DM-10](02-diagrams-and-storage.md#dm-10-favorite-diagrams) | Favorite diagrams | Phase 1b | 4 | Accepted 2026-12-24 |
 | [DM-11](02-diagrams-and-storage.md#dm-11-diagram-cards) | Diagram cards | Phase 1b | 6 | Accepted 2026-12-24 |
+| [DM-12](02-diagrams-and-storage.md#dm-12-lock-a-diagram) | Lock a diagram | Phase 4b | 9 | Not started |
 | [PG-01](02-diagrams-and-storage.md#pg-01-server-playground-without-an-account) | Server playground without an account | Phase 2 | 5 | Accepted 2026-12-26 |
 | [PG-02](02-diagrams-and-storage.md#pg-02-optional-table-cap-in-the-playground) | Optional table cap in the playground | Phase 2 | 4 | Accepted 2026-12-26 |
 | [PG-03](02-diagrams-and-storage.md#pg-03-save-a-playground-diagram-to-an-account) | Save a playground diagram to an account | Phase 2 | 4 | Accepted 2026-12-26 |
@@ -253,12 +257,15 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [PG-10](02-diagrams-and-storage.md#pg-10-static-mode-on-github-pages) | Static mode on GitHub Pages | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PG-11](02-diagrams-and-storage.md#pg-11-save-as-dialog) | Save as dialog | Phase 1 | 4 | Accepted 2026-12-24 |
 | [PG-17](02-diagrams-and-storage.md#pg-17-autosave-for-browser-and-linked-files) | Autosave for browser and linked files | Phase 1 | 4 | Accepted 2026-12-24 |
+| [PG-18](02-diagrams-and-storage.md#pg-18-install-the-app-and-use-it-offline) | Install the app and use it offline | Phase 4b | 8 | Not started |
+| [PG-19](02-diagrams-and-storage.md#pg-19-merge-changes-made-elsewhere) | Merge changes made elsewhere | Phase 4b | 9 | Not started |
 | [VH-01](02-diagrams-and-storage.md#vh-01-tag-a-version) | Tag a version | Phase 2 | 5 | Accepted 2026-12-24 |
 | [VH-02](02-diagrams-and-storage.md#vh-02-history-panel) | History panel | Phase 2 | 4 | Accepted 2026-12-26 |
 | [VH-03](02-diagrams-and-storage.md#vh-03-preview-a-version) | Preview a version | Phase 2 | 3 | Accepted 2026-12-26 |
 | [VH-04](02-diagrams-and-storage.md#vh-04-restore-a-version) | Restore a version | Phase 2 | 4 | Accepted 2026-12-24 |
 | [VH-05](02-diagrams-and-storage.md#vh-05-canvas-compare-mode) | Canvas compare mode | Phase 2 | 4 | Accepted 2026-12-26 |
 | [VH-06](02-diagrams-and-storage.md#vh-06-version-history-of-a-public-diagram) | Version history of a public diagram | Phase 2 | 3 | Accepted 2026-12-26 |
+| [VH-07](02-diagrams-and-storage.md#vh-07-a-version-before-a-proposal-is-applied) | A version before a proposal is applied | Phase 4 | 3 | Not started |
 | [VH-08](02-diagrams-and-storage.md#vh-08-compare-two-versions-side-by-side) | Compare two versions side by side | Phase 2 | 3 | Accepted 2026-12-26 |
 | [AC-01](02-diagrams-and-storage.md#ac-01-sign-up-log-in-profile-manage-account) | Sign up, log in, profile, manage account | Phase 1b | 8 | Accepted 2026-12-24 |
 | [AC-02](02-diagrams-and-storage.md#ac-02-delete-account) | Delete account | Phase 1b | 5 | Accepted 2026-12-24 |
@@ -292,6 +299,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [EX-10](03-import-export.md#ex-10-markdown-for-ai) | Markdown for AI | Phase 2 | 5 | Accepted 2026-12-24 |
 | [EX-11](03-import-export.md#ex-11-export-dialog-formats) | Export dialog formats | Phase 2 | 4 | Accepted 2026-12-26 |
 | [EX-12](03-import-export.md#ex-12-schema-issue-detection) | Schema issue detection | Phase 1 | 5 | Accepted 2026-12-24 |
+| [EX-13](03-import-export.md#ex-13-images-that-hold-the-diagram) | Images that hold the diagram | Phase 4b | 7 | Not started |
+| [EX-14](03-import-export.md#ex-14-diagram-html-file) | Diagram HTML file | Phase 4b | 6 | Not started |
 | [DC-01](03-import-export.md#dc-01-docs-view-per-diagram) | Docs view per diagram | Phase 2 | 6 | Accepted 2026-12-26 |
 | [DC-02](03-import-export.md#dc-02-one-page-per-table) | One page per table | Phase 2 | 5 | Accepted 2026-12-26 |
 | [DC-03](03-import-export.md#dc-03-search-and-follow-foreign-keys) | Search and follow foreign keys | Phase 2 | 3 | Accepted 2026-12-26 |
@@ -346,6 +355,45 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | Not started |
 | [DS-09](05-sharing-teams.md#ds-09-mentions-and-mails) | Mentions and mails | Phase 3 | 7 | Not started |
 | [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | Not started |
+| [PR-01](05-sharing-teams.md#pr-01-sending-a-proposal) | Sending a proposal | Phase 4 | 5 | Not started |
+| [PR-02](05-sharing-teams.md#pr-02-the-proposals-panel) | The Proposals panel | Phase 4 | 5 | Not started |
+| [PR-03](05-sharing-teams.md#pr-03-a-proposal-on-the-canvas) | A proposal on the canvas | Phase 4 | 7 | Not started |
+| [PR-04](05-sharing-teams.md#pr-04-apply-decline-undo-and-reopen) | Apply, decline, undo and reopen | Phase 4 | 8 | Not started |
+| [PR-05](05-sharing-teams.md#pr-05-a-diagram-that-changed-meanwhile) | A diagram that changed meanwhile | Phase 4 | 4 | Not started |
+| [PR-06](05-sharing-teams.md#pr-06-how-long-a-proposal-lives) | How long a proposal lives | Phase 4 | 3 | Not started |
+| [PR-07](05-sharing-teams.md#pr-07-who-may-do-what) | Who may do what | Phase 4 | 5 | Not started |
+| [AP-01](06-ai-api.md#ap-01-api-tokens) | API tokens | Phase 4 | 8 | Not started |
+| [AP-02](06-ai-api.md#ap-02-list-diagrams) | List diagrams | Phase 4 | 4 | Not started |
+| [AP-03](06-ai-api.md#ap-03-read-one-diagram) | Read one diagram | Phase 4 | 3 | Not started |
+| [AP-04](06-ai-api.md#ap-04-read-a-schema) | Read a schema | Phase 4 | 4 | Not started |
+| [AP-05](06-ai-api.md#ap-05-read-the-whole-document) | Read the whole document | Phase 4 | 3 | Not started |
+| [AP-06](06-ai-api.md#ap-06-create-a-diagram) | Create a diagram | Phase 4 | 7 | Not started |
+| [AP-07](06-ai-api.md#ap-07-propose-a-change) | Propose a change | Phase 4 | 6 | Not started |
+| [AP-08](06-ai-api.md#ap-08-types-and-the-patch-format) | Types and the patch format | Phase 4 | 3 | Not started |
+| [AP-09](06-ai-api.md#ap-09-answers-and-errors) | Answers and errors | Phase 4 | 5 | Not started |
+| [AP-10](06-ai-api.md#ap-10-entity-tags-and-limits) | Entity tags and limits | Phase 4 | 8 | Not started |
+| [AP-11](06-ai-api.md#ap-11-openapi-document-and-versions) | OpenAPI document and versions | Phase 4 | 4 | Not started |
+| [MC-01](06-ai-api.md#mc-01-the-endpoint) | The endpoint | Phase 4 | 6 | Not started |
+| [MC-02](06-ai-api.md#mc-02-a-link-without-an-account) | A link without an account | Phase 4 | 6 | Not started |
+| [MC-03](06-ai-api.md#mc-03-tools-that-read) | Tools that read | Phase 4 | 7 | Not started |
+| [MC-04](06-ai-api.md#mc-04-tools-that-write) | Tools that write | Phase 4 | 6 | Not started |
+| [MC-05](06-ai-api.md#mc-05-connecting-an-agent) | Connecting an agent | Phase 4 | 5 | Not started |
+| [MC-06](06-ai-api.md#mc-06-limits) | Limits | Phase 4 | 3 | Not started |
+| [MC-07](06-ai-api.md#mc-07-the-tool-list-and-its-answers) | The tool list and its answers | Phase 4 | 6 | Not started |
+| [AL-01](06-ai-api.md#al-01-prompts-for-any-ai-chat) | Prompts for any AI chat | Phase 4 | 6 | Not started |
+| [AL-02](06-ai-api.md#al-02-files-for-agents) | Files for agents | Phase 4 | 4 | Not started |
+| [AL-03](06-ai-api.md#al-03-the-published-patch-format) | The published patch format | Phase 4 | 5 | Not started |
+| [AI-01](06-ai-api.md#ai-01-the-assistants-panel) | The assistant's panel | Phase 4 | 8 | Not started |
+| [AI-02](06-ai-api.md#ai-02-quick-actions) | Quick actions | Phase 4 | 3 | Not started |
+| [AI-03](06-ai-api.md#ai-03-generating-a-schema) | Generating a schema | Phase 4 | 6 | Not started |
+| [AI-04](06-ai-api.md#ai-04-reviewing-a-schema) | Reviewing a schema | Phase 4 | 6 | Not started |
+| [AI-05](06-ai-api.md#ai-05-changing-what-is-there) | Changing what is there | Phase 4 | 4 | Not started |
+| [AI-06](06-ai-api.md#ai-06-questions-and-what-the-model-sees) | Questions and what the model sees | Phase 4 | 7 | Not started |
+| [AI-07](06-ai-api.md#ai-07-seeing-applying-and-undoing-changes) | Seeing, applying and undoing changes | Phase 4 | 6 | Not started |
+| [AI-08](06-ai-api.md#ai-08-where-new-tables-go) | Where new tables go | Phase 4 | 3 | Not started |
+| [AI-09](06-ai-api.md#ai-09-the-chats-history) | The chat's history | Phase 4 | 5 | Not started |
+| [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 7 | Not started |
+| [AI-11](06-ai-api.md#ai-11-limits-and-failures) | Limits and failures | Phase 4 | 9 | Not started |
 | [CR-01](07-platform.md#cr-01-core-protocol-package) | Core protocol package | Phase 0 | 2 | Accepted 2026-12-24 |
 | [CR-02](07-platform.md#cr-02-temporary-typescript-core) | Temporary TypeScript core | Phase 1 | 4 | Accepted 2026-12-24 |
 | [CR-03](07-platform.md#cr-03-rust-core-crate) | Rust core crate | Phase 1b | 13 | Accepted 2026-12-24 |
@@ -355,6 +403,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [PF-01](07-platform.md#pf-01-large-diagram-rendering) | Large diagram rendering | Phase 1 | 6 | Accepted 2026-12-24 |
 | [PF-02](07-platform.md#pf-02-memory-and-performance-panel) | Memory and performance panel | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PF-03](07-platform.md#pf-03-performance-budgets-in-ci) | Performance budgets in CI | Phase 1 | 2 | Accepted 2026-12-24 |
+| [PF-04](07-platform.md#pf-04-pictures-of-a-large-diagram) | Pictures of a large diagram | Phase 4 | 4 | Not started |
 | [TH-01](07-platform.md#th-01-light-and-dark-theme) | Light and dark theme | Phase 1 | 3 | Accepted 2026-12-24 |
 | [TH-04](07-platform.md#th-04-keyboard-and-screen-reader-support) | Keyboard and screen reader support | Phase 1 | 5 | Accepted 2026-12-24 |
 | [SV-01](07-platform.md#sv-01-rust-server) | Rust server | Phase 1b | 12 | Accepted 2026-12-24 |
@@ -377,10 +426,13 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DR-05](08-distribution-website.md#dr-05-release-build) | Release build | Phase 1b | 9 | Accepted 2026-12-24 |
 | [DR-06](08-distribution-website.md#dr-06-acceptance-check) | Acceptance check | Phase 0 | 2 | Accepted 2026-12-24 |
 | [DR-07](08-distribution-website.md#dr-07-roadmap-sync) | Roadmap sync | Phase 0 | 4 | Accepted 2026-12-24 |
+| [DR-08](08-distribution-website.md#dr-08-first-stable-release) | First stable release | Phase 4b | 6 | Not started |
 | [WS-01](08-distribution-website.md#ws-01-website-skeleton-and-pages-deploy) | Website skeleton and Pages deploy | Phase 0 | 3 | Accepted 2026-12-24 |
 | [WS-02](08-distribution-website.md#ws-02-landing-page) | Landing page | Phase 1 | 3 | Accepted 2026-12-24 |
 | [WS-03](08-distribution-website.md#ws-03-docs-pages-with-search) | Docs pages with search | Phase 1 | 4 | In progress |
+| [WS-04](08-distribution-website.md#ws-04-stable-and-beta-site) | Stable and beta site | Phase 4b | 4 | Not started |
 | [WS-05](08-distribution-website.md#ws-05-llmstxt-and-install-with-ai) | llms.txt and Install with AI | Phase 1 | 2 | Accepted 2026-12-24 |
 | [WS-06](08-distribution-website.md#ws-06-changelog-page) | Changelog page | Phase 1 | 1 | Accepted 2026-12-24 |
 | [WS-07](08-distribution-website.md#ws-07-download-page) | Download page | Phase 1b | 9 | Accepted 2026-12-24 |
+| [WS-08](08-distribution-website.md#ws-08-rest-api-and-mcp-reference) | REST API and MCP reference | Phase 4 | 7 | Not started |
 | [WS-10](08-distribution-website.md#ws-10-website-tests) | Website tests | Phase 1 | 3 | Accepted 2026-12-24 |
