@@ -104,7 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - Done: part 5, the last. Attach to another object and Detach in the menu of a discussion, on the canvas, in the Tables list and by keyboard, in the editor and in the preview (D17 to D19, D22).
-- Left for the adviser: the merge once every check has passed, the fold and the criteria of Base. Whether the pull request is ready says how the last run went; this file was written before it.
+- Left: for the adviser, the merge once every check has passed, the fold and the criteria of Base. Whether the pull request is ready says how the last run went; this file was written before it.
 - First run of the attach tests (`0a32878f`): two mistakes in the code, both mended. The panel broke when the mode ended by itself (a lowered level, a lost connection), and a mode that began within half a second of the last choice lost its first click. The rest were wrong premises of tests: a member's first look counts nothing as unread, and the wheel zooms this canvas, so `discussions-badges-many` zooms to 50% and pans by a drag.
 - Not run before the last push: "a pan that begins on a table drawn as a rectangle" (D22) and the mended tests.
 - The pictures (`pictures-server-e2e` of that run, both themes, 100%, 50%, 25% and the mode): the badges stand above the top right corner of users, orders, the group Sales and the note, and cover no name, sign or line's end. At 50% and 25% those of tables lie on the band of their group, beside its name. At 25% they are small and can still be read, and the shop has all its columns there, since Optimized view is off. The line of the mode stands under the canvas's toolbar and covers nothing of the shop.
