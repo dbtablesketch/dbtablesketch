@@ -405,7 +405,14 @@ export class LiveSaving implements LiveSavingPort {
         }
       },
       // Also when this one was left: that nobody is here any more is said then.
-      onPeople: this.#options.onPeople,
+      onPeople: (message) => {
+        // `joined` has this connection too, what follows never.
+        const ownCount = message?.type === "joined" ? 1 : 0;
+        if (message !== null && message.people.length > ownCount) {
+          this.#pictures.meetOthers();
+        }
+        this.#options.onPeople?.(message);
+      },
       onKept: (outcome) => {
         if (this.#live === live) {
           this.#keptTold(outcome);

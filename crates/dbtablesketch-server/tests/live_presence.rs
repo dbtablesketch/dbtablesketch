@@ -224,11 +224,6 @@ fn position_message(x: f64) -> Value {
         "view": { "x": 0.5, "y": 0.5, "width": 1280.5, "height": 720.5 } })
 }
 
-fn empty_position_message() -> Value {
-    json!({ "type": "presence", "cursor": null, "selection": [], "code_selection": null,
-        "code_revision": null, "view": null })
-}
-
 fn is_at(people: &[Value], connection_id: &str, x: f64) -> bool {
     people
         .iter()
@@ -451,8 +446,14 @@ async fn rt_02_8_a_closed_tab_is_gone_within_2_seconds_and_a_lost_network_within
         assert_eq!(frame, PING_FRAME, "after {seconds} seconds");
         let frame = owner.client.next_frame().await;
         assert!(matches!(frame, Some(Message::Ping(_))), "{frame:?}");
-        // The answer goes out with the next message, which says nothing new.
-        owner.client.send(empty_position_message()).await;
+        // The answer goes out with the next message. By the reply, which only the owner gets, the
+        // server has heard both, so the next round does not find the owner silent.
+        let no_such_table =
+            json!([{ "op": "table.update", "id": "nothing", "set": { "comment": "Old" } }]);
+        let batch = batch_message(seconds, 1, no_such_table);
+        owner.client.send(batch).await;
+        let reply = owner.client.receive().await;
+        assert_eq!(reply["type"], "refused", "{reply}");
     }
     live.tend_at(60).await;
     owner.hear_until(|people| people.len() == 1).await;

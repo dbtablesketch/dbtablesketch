@@ -77,7 +77,7 @@ async function addTable(editor: Editor, everybody: Editor[], tableTotal: number)
   await editor.page.keyboard.press("Escape");
 }
 
-/** A member and the admin with the shop open, who have both met a change of the other's. */
+/** A member and the admin with the shop open, who have both changed something. */
 async function openForTwo(
   page: Page,
   request: Parameters<typeof shareShopWithMember>[1],
@@ -91,8 +91,8 @@ async function openForTwo(
   const everybody = [memberEditor, adminEditor];
   await addTable(memberEditor, everybody, 18);
   await addTable(adminEditor, everybody, 19);
-  await sendEverything(memberEditor);
   await sendEverything(adminEditor);
+  expect(memberEditor.uploads).toEqual([]);
   return { memberEditor, adminEditor };
 }
 
@@ -123,11 +123,11 @@ test("RT-07.8 for changes by three people the last one sends one thumbnail and o
   const third = await openEditor(await pageOf(browser, server.origin, member));
   const everybody = [first, second, third];
 
-  // At first nobody knows of anybody else.
+  // Each knows of the others from the start, so the first one to change something waits too.
   await addTable(first, everybody, 18);
   await addTable(second, everybody, 19);
-  await sendEverything(first);
   await sendEverything(second);
+  expect(first.uploads).toEqual([]);
 
   await addTable(first, everybody, 20);
   await addTable(second, everybody, 21);

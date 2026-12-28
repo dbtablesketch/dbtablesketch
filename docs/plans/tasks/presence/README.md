@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 People in the preview (2026-12-28; its tests have only run in CI, see Handoff)
 - [x] Part 3 On the canvas (2026-12-28; its tests have only run in CI, see Handoff)
 - [x] Part 4 In the code, and Restore (2026-12-28; its tests have only run in CI, see Handoff)
-- [ ] Part 5 Twenty people, and ready (under way)
+- [x] Part 5 Twenty people, and ready (2026-12-28; `gh pr ready` runs once every check on the head commit has passed)
 
 ## Decisions
 
@@ -103,20 +103,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D23 (2026-12-28, part 5): the speed with 20 people is measured in the `performance` job (`tests/performance/presence-speed.spec.ts`), not in `server e2e`. It is the same server, but optimized and with one browser at a time; beside other tests and with a debug server a 50 ms limit says nothing. A change of `features/presence/` now runs that job.
 - D24 (2026-12-28, part 5): the other 19 have accounts and connections made by Node, not pages or sockets in a browser. Reason: they are 19 different people for the avatars and colors, and cost the measured page nothing.
 - D25 (2026-12-28, part 5): the server pings every 19 seconds, not 20. Reason: three pings, each up to a round of one second late, took a little over the 60 seconds of RT-02.8.
+- D26 (2026-12-28, part 5): with somebody else here the pictures (thumbnail and share image) wait for their 10 seconds from the first change on, not only from somebody else's first change (`PictureTurn.meetOthers`, which D43 of the live-editor plan left for this). Reason: measured, drawing them for 2,000 tables stops the page for 0.5 and 2.2 seconds, in the middle of typing.
 
 ## Handoff
 
-- Done: part 4. The others' cursors and selections are in the code, View > Show other cursors turns these and the pointers off, Restore says who is editing and always tags first then, the others read "Ada restored the version ...", and a restore that cannot be undone names the version tagged before it. An editor whose presence chunk does not load is live all the same.
-- Not run yet: `bun run check`, clippy and both builds pass here, no test ran, and nobody looked at it in a browser. New tests: `moved-code-place.test.ts`, `other-code-places.test.ts`, `code-presence.test.ts`, `restore-steps.test.ts`, cases in `people-here`, `present-people-list`, `typed-changes`, `conflict-sentences` and `version-history-state`, `a_place_in_the_code_is_found_in_the_servers_text` in `live_code_session_tests.rs`, a case in `presence-preview.spec.ts`, and `tests/server/presence-code.spec.ts` and `presence-restore.spec.ts` (7 tests, on CI's `server e2e`).
-- Changed test: `restore` in `live-undo.spec.ts` leaves the box alone when somebody else is here, since it cannot be turned off then. The tests of VH-04.1 in the browser are as they were.
-- CI: part 4's commit `6f80bbc3` ran to its end, with both `rust` jobs and `server tests (PostgreSQL 15)` green. 7 tests of `server e2e` and one of `presence-preview.spec.ts` failed, each by a mistake in the test, and part 5 put them right first: `clickHeader` hit the first column's row at the shop's zoom of 45%, so the outline was at that row; the mouse was on the avatar already; a version's document is in the field `document`; and the preview's View menu has no box to tick. TM-08.9 and EX-03.6 passed the second time.
-- Checked by the adviser on the code cursors, the core's request and Restore read, nothing to change; its CI had only just begun
-- Left: part 5.
-- For part 5: `CodePresence` (`presence/code-presence.ts`) asks the core once for each pair of text revisions, never for a pointer. Its cost while many people type in a large text is not measured.
-- For part 5: only 577 bytes are left of the 1,040,000 of all JavaScript (1,039,423 measured here), and a server-only chunk does not count.
-- For part 5: with all of a large diagram selected every table near the view gets an outline and a name; at a low zoom these are up to about 380 names of one size. Measure that too. Nothing outlines a line while the tables are rectangles (below 15% with 500 in view), since there are no lines with a route then.
-- Size: `core.wasm` 470,705 of 472,000 bytes, `live-core.wasm` 551,121 of 600,000.
-- Colors follow the order of joining (D3), so when somebody who came earlier leaves, the later ones change color.
-- Decisions: D1 to D22.
-- Files: `apps/web/src/lib/features/presence/` (`code-cursors.ts`, `code-presence.ts`, `other-code-places.ts`, `moved-code-place.ts`, `other-cursors-command.ts`), `code-mode/code-editor-follower.ts`, `diagrams/restore-steps.ts`, `version-history/restore-version-dialog.svelte`, `live/conflict-sentences.ts`, `live/live-saving.svelte.ts`, `shell/diagram-editor.svelte`, `crates/dbtablesketch-core/src/live/live_code_session.rs`, `docs/plans/09-core-interface.md`.
+- Done: part 5, the last one. New tests: `tests/performance/presence-speed.spec.ts` (20 people on 500 tables, typing in 2,000 tables of code with somebody else in it, and one measurement for the log), and on `server e2e` `presence-crowd`, `presence-privacy` and `presence-lost-network.spec.ts` and a case in `presence-code.spec.ts`. They passed on `7e213461`, all but the typing one, see below.
+- Part 4's commit `6f80bbc3`: 7 tests of `server e2e` and one of `presence-preview.spec.ts` failed, each by a mistake in the test, and are put right in a commit of their own (`b69801b6`). At the shop's zoom of 45% `clickHeader` hits the first column's row, so the outline was at that row; `selectTable` in `presence-steps.ts` does not.
+- Changed in the product: the server pings every 19 seconds (D25), and the pictures wait while others are here (D26).
+- Changed tests of others: `live-pictures.spec.ts` (the first one to change something waits too, D26), and `code-typing-speed.spec.ts` and `live-speed.spec.ts` have their steps in `code-typing-pages.ts` and `live-speed-pages.ts` now. `rt_02_8` in `live_presence.rs` went on before the server had read the owner's answer to a ping, and failed on both `rust` jobs of `7e213461`; it waits for a reply now.
+- Measured on CI (`7e213461`): 20 people moving on 500 tables while the page pans, no task over 50 ms, no dropped frame, 210 messages about the others in 10.8 s and 104 sent. With 380 tables selected by each of 19 people at 16% zoom (1,140 outlines): longest task 143 ms, against 94 ms alone at that zoom, which no criterion limits (the default view draws every row there).
+- Measured on the same commit, typing in 1.4 MB of code with somebody else in it: tasks of 0.5 and 2.2 s. They were the pictures, drawn after the first confirmed change, and not presence: hence D26. The test holds it to 50 ms from now on.
+- Left, older than this plan and for a task of its own: somebody alone on a server still has the pictures of a very large diagram drawn while they type (DM-01.6), which stops the page for about 2.7 seconds at 2,000 tables, at most once a minute. With others here the same comes after 10 quiet seconds. Drawing them in a worker would end both.
+- What `followCodeEditor` adds is there again after the code was closed and opened: no `setState` is used, a new view takes the state along or gets it anew.
+- Flakes seen, passed the second time: TM-08.9 (axe during a fade, on both commits) and EX-03.6.
+- Size: no new code in the static build but a few bytes of `picture-turn.ts` on the server's side; all JavaScript was 1,039,423 of 1,040,000 bytes, and `discussions-panel` settles the sum.
+- Decisions: D1 to D26.
+- For the adviser: every criterion of Base has a test that names it. RT-02.7's is in the `performance` job and in Rust, RT-02.8's lost network in `presence-lost-network.spec.ts` and in Rust. Colors follow the order of joining (D3), so when somebody who came earlier leaves, the later ones change color.
 - Open questions: none.
