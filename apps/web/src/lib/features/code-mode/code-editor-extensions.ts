@@ -60,8 +60,10 @@ export function applyCoreEdit(view: EditorView, changes: ChangeSet): void {
     changes,
     annotations: [isCoreEdit.of(true), Transaction.addToHistory.of(false)],
   });
-  // Has the editor scroll by what came above, now: the marks of the errors follow in the same frame,
-  // and with that second update it would take the place from before for the one of now.
+  // Has the editor scroll by what came above. By itself it does so only when something in sight has
+  // another height too, or somebody asks for a measurement. It has to be now: the marks of the errors
+  // follow in the same frame, and that second update makes it forget where the text was.
+  view.requestMeasure({ read: () => null });
   view.elementAtHeight(0);
 }
 

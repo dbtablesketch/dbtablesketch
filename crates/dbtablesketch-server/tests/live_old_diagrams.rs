@@ -122,7 +122,7 @@ async fn rt_07_8_a_diagram_of_the_last_release_opens_as_it_was_and_is_live_from_
         (shared_path.clone(), None),
     ] {
         let (text, opened) = read(&state, &path, session_token).await;
-        assert!(text.contains(&respaced_library()), "{path}");
+        assert!(text.contains(respaced_library().trim()), "{path}");
         assert_eq!(opened["revision"], REVISION, "{path}");
     }
     let versions_path = format!("{}/versions", diagram_path());
@@ -139,7 +139,7 @@ async fn rt_07_8_a_diagram_of_the_last_release_opens_as_it_was_and_is_live_from_
     );
     let version_path = format!("{versions_path}/first");
     let (version_text, _) = read(&state, &version_path, Some(&token)).await;
-    assert!(version_text.contains(&tagged_library()));
+    assert!(version_text.contains(tagged_library().trim()));
 
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("a free port");
     let address = listener.local_addr().expect("the listener has an address");

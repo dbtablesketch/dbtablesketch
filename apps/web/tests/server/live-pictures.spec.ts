@@ -200,8 +200,13 @@ test("RT-07.8 a diagram that becomes private within the 10 seconds has no share 
   await addTable(adminEditor, [memberEditor, adminEditor], 20);
   await setVisibility(request, "private");
   await expect(publicBadge(adminEditor.page)).toHaveCount(0);
-  await adminEditor.page.clock.runFor(quietMilliseconds);
-  await expect.poll(() => countOf(adminEditor.uploads, "thumbnail")).toBe(1);
+  // The thumbnail's own wait of 60 seconds since the last one comes on top (DM-01.6).
+  await expect
+    .poll(async () => {
+      await adminEditor.page.clock.runFor(everyWaitMilliseconds);
+      return countOf(adminEditor.uploads, "thumbnail");
+    })
+    .toBe(1);
   await adminEditor.page.clock.runFor(everyWaitMilliseconds);
   expect(countOf(adminEditor.uploads, "share-image")).toBe(0);
   await adminEditor.page.context().close();
