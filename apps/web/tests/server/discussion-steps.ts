@@ -128,6 +128,18 @@ export async function resolveThroughApi(
   expect(resolved.status()).toBe(200);
 }
 
+/** Attaches a discussion to another object through the API. */
+export async function attachThroughApi(
+  request: APIRequestContext,
+  threadId: string,
+  anchor: ApiAnchor,
+): Promise<void> {
+  const attached = await request.put(`${discussionsAddress}/${threadId}/anchor`, {
+    data: { anchor },
+  });
+  expect(attached.status()).toBe(200);
+}
+
 /** The texts of a discussion as the server has them, null for a deleted first message. */
 export async function storedTexts(
   request: APIRequestContext,

@@ -1424,7 +1424,7 @@ without passing them to the worker.
   opens a resolved thread again
 - `joined` carries `discussion_count` as well, read once the connection receives,
   so an event with a count up to that one is no news. When a number is not the
-  next one, the editor reads the summary and the open thread again
+  next one, the editor reads the summary, the list and the open thread again
 - `discussion_count` with nothing but the number says that another server on the
   same database stored something: each server compares the count every 30 seconds
   while somebody is connected. The editor reads again

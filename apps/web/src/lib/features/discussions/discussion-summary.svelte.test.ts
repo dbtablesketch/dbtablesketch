@@ -46,6 +46,25 @@ test("DS-03.7 asked for while it is read, it is read once more and never twice a
   expect(openCount()).toBe(3);
 });
 
+test("DS-03.7 with a count they are read only when they are from before it", async () => {
+  const { openCount, readSummary, summary } = startSummary();
+  await summary.read(1);
+  await summary.read(1);
+  expect(readSummary).toHaveBeenCalledTimes(1);
+  const { released, release } = heldBack();
+  readSummary.mockImplementationOnce(async () => {
+    await released;
+    return answerWith(2, 2);
+  });
+  readSummary.mockResolvedValueOnce(answerWith(3, 3));
+  const reading = summary.read(2);
+  void summary.read(3);
+  release();
+  await reading;
+  expect(readSummary).toHaveBeenCalledTimes(3);
+  expect(openCount()).toBe(3);
+});
+
 test("DS-03.1 an answer from before the one that shows is dropped", async () => {
   const { openCount, readSummary, summary } = startSummary();
   readSummary.mockResolvedValueOnce(answerWith(5, 4));

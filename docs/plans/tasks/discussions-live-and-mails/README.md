@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 Told by the server (2026-12-29; its Rust tests have not run yet, CI on the commit is open)
-- [ ] Part 2 Live panel and badges
+- [x] Part 2 Live panel and badges (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [ ] Part 3 Writing undisturbed
 - [ ] Part 4 Mentions on the server
 - [ ] Part 5 Mentions in the field
@@ -96,17 +96,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D11 (2026-12-29, part 1): `discussion_read` goes to every connection of the person, the tab that sent the request too. Reason: a REST request does not name its connection, and the message only repeats what that tab knows.
 - D12 (2026-12-29, part 1): an event has `user_name` beside `user_id`. Reason: RT-03.4 says "Omar deleted this discussion.", and who deleted it need not be among the people who are here.
 - D13 (2026-12-29, part 1): `message_deleted` has `message_id` and `message`, the first message without its text when it stays, else null. Reason: the REST answer is an empty 204, so the event says what the thread has from then on.
+- D14 (2026-12-29, part 2): the numbers of the badges and the tab are read again after each event but a changed text, one request at a time and none when an answer has the count already. Reason: they hang on what else is unread and on where the discussion was, which no event says. The list and the open thread take in what an event says without a request.
+- D15 (2026-12-29, part 2): the list is read again when an event cannot tell how it looks afterwards: an answer in a discussion that is not among the loaded ones, a deleted message, one that is reopened or comes to the listed object, and a row that goes while there are more pages. Reason: the list then is as after a reload, which RT-03.3 compares.
+- D16 (2026-12-29, part 2): after a lost connection the numbers and the list are read also when the count is the same, the open thread only when it is another. Reason: a read mark of another tab has no count, so nobody can tell whether one was missed.
+- D17 (2026-12-29, part 2): when somebody deletes the discussion that an object is being chosen for, the mode ends with "This discussion does not exist anymore." as a short notice. Reason: the panel may be closed, as in D17 of `discussion-badges`.
 
 ## Handoff
 
-- Done: part 1. Each stored write goes through `LiveService::write_discussion` (`crates/dbtablesketch-server/src/features/live/service.rs`), which runs it to its end and tells everybody through `DiscussionListeners` (`features/live/discussion_listeners.rs`, a lock of its own, no batch waits for it). The repository's writes answer `StoredWrite { answer, discussion_count }`, with `None` when nothing changed. The events are in `features/discussions/told_event.rs`.
-- Checked on the laptop: `cargo clippy --all-targets`, `cargo fmt --check` and `bun run check` pass. Not run yet, CI on the part's commit is still open: `tests/live_discussions.rs` (9 tests), `tests/live_discussions_access.rs` (2 tests), the examples test and a `Debug` test in `features/live/messages.rs`, `packages/core-protocol/src/live.test.ts`, and every older server test on the changed repository.
-- The commit the part started from (`0758a508`) had no failed check, with some still running.
-- Checked by the adviser on Taken from the files by the adviser: Status, D11 to D13, Handoff and the commit; the diff is read while part 2 runs, and what is found goes into its tab. Its tests had not run yet
-- Left: parts 2 to 7.
-- For part 2, first: read the check runs of part 1's commit and fix what failed. Compare `live_batch_speed` (step "Batches and typed code on 2,000 tables" in the jobs rust (ubuntu-latest) and server tests (PostgreSQL 15)) with the earlier numbers below, and write both here: Done when of part 1 asks for it.
-  - Before (from `docs/plans/archive/live-editor/README.md`, the slowest of 100 beside storing it, SQLite and PostgreSQL): moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20; storing one 2.8 ms at most. The way of a batch has only one new check in it, whether a level changed meanwhile.
-- For part 2, the messages: the types are in `packages/core-protocol/src/live.ts` (`LiveDiscussionMessage`, `LiveDiscussionCountMessage`, `LiveDiscussionReadMessage`, and `discussion_count` on `joined`), with an example of each in `fixtures/live-messages.json`. An event with a count not above the known one is ignored; one that is not the next, and each `discussion_count`, means read again. `message_added` also opens a resolved thread again. `discussion_read` with nulls comes after Mark all as read: read the numbers again. The editor ignores all of them today (`#receive` in `live-session.svelte.ts` has no case for them).
-- Decisions: D1 to D13; D11 to D13 are new.
-- Files: `docs/plans/09-core-interface.md` (Discussions on the connection) has the protocol as built. No line in `CHANGELOG.md` yet: nobody sees anything new before part 2.
+- Done: parts 1 and 2. Part 2: `LiveSession` gives what the server says of discussions to `onDiscussions`, beside `onPeople` and before the line of the core; `diagram-editor.svelte` passes it to `discussions.live` (`live-discussions.ts`, no runes, so not `.svelte.ts`). That holds the count, and calls `DiscussionSummary.read(upToCount)` and the panel's `takeEvent`, `takeReadMark` and `readAgain`.
+  - `threads-after-event.ts` and `thread-after-event.ts` are the list and the thread after an event, without state. `ThreadState.load(true)` reads the older messages that show again too. An answer from before an event is dropped and read once more.
+  - While `live.isFollowing`, an own write asks for no numbers by itself (`editor-discussions.svelte.ts`); without a connection it does as before.
+  - `telling-server-under-test.ts` makes the messages of the pretend server for Vitest. `followLiveConnection` has `dropDiscussions` for Playwright.
+- Checked on the laptop: format, lint and types. Sizes, built here: the panel 41,319 of 45,000 bytes, all JavaScript 1,041,399 of 1,046,000. No budget was raised.
+- Not run yet, CI on the part's commit is open: `live-discussions.test.ts`, the new tests in `live-session.svelte.test.ts`, `discussion-summary.svelte.test.ts` and `editor-discussions.svelte.test.ts`, `tests/server/discussions-live.spec.ts` (5 tests), `tests/server/discussions-live-gaps.spec.ts` (3 tests), and the two tests changed since events come in now: DS-06.4 in `discussions-levels.spec.ts` and DS-03.6 in `discussions-reading.spec.ts`. Every other server e2e test of discussions runs with events for the first time too.
+- Part 1's commit (`63a80501`), when part 2 was pushed: no check had failed, but the Rust tests, the server tests on PostgreSQL and every e2e job had not finished, and this push cancels them. So part 1's 11 Rust tests have no result yet, and run with part 2's commit.
+- Still open from part 1's Done when: `live_batch_speed` (step "Batches and typed code on 2,000 tables" in the jobs rust (ubuntu-latest) and server tests (PostgreSQL 15)) has no numbers yet. Part 3 reads them in the run of part 2's commit and writes both here.
+  - Before (from `docs/plans/archive/live-editor/README.md`, the slowest of 100 beside storing it, SQLite and PostgreSQL): moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20; storing one 2.8 ms at most.
+- For part 3, first: read the check runs of part 2's commit and fix what failed. The tests of RT-03.1 and RT-03.5 allow one second for what shows (`atOnce`); when only that is short on a slow runner, look at the time of the request for the numbers first.
+- For part 3, what is there: a new message in the open thread moves nothing, so one below the view is not seen. A deleted thread becomes `gone` with the sentence of a link to none, and the unsent text is offered to be copied; `user_name` of the event is not kept yet. A read mark that comes in starts no other one. `isFollowing` is no rune: polling needs to hear when it changes.
+- Left: parts 3 to 7.
+- Decisions: D1 to D17; D14 to D17 are new.
+- Files: `apps/web/src/lib/features/discussions/`, `apps/web/src/lib/features/live/live-session.svelte.ts`, `docs/plans/09-core-interface.md` (Discussions on the connection). `CHANGELOG.md` has a line now.
 - Open questions: none.

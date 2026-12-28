@@ -1,4 +1,5 @@
-// Requests that say when a number of the summary may have changed (D6 of the discussion-badges plan).
+// Requests that say when a number of the summary may have changed (D6 of the discussion-badges plan), for
+// an editor without a live connection.
 import type { DiscussionRequests } from "#lib/server-api/discussions-client.ts";
 
 /**

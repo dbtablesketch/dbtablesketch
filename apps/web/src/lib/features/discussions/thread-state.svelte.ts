@@ -1,5 +1,7 @@
 // One open thread: its messages, and everything a person does in it (DS-01 to DS-04, DS-06). It asks
 // the server through the requests it is given, and knows no component.
+import type { LiveDiscussionMessage } from "@dbtablesketch/core-protocol";
+
 import { isRefusal } from "#lib/features/teams/request-problem.ts";
 import type {
   DiscussionAnchor,
@@ -14,6 +16,7 @@ import type {
 import { isThreadId } from "./discussion-address.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import type { MessageDraft, MessageDrafts, SentText } from "./message-drafts.svelte.ts";
+import { joinedMessages, threadAfterEvent, withAnswer, withMessage } from "./thread-after-event.ts";
 import { UndoOffer, type RunLater } from "./undo-offer.svelte.ts";
 
 export type ThreadView =
@@ -81,6 +84,11 @@ export class ThreadState {
   readonly #tools: ThreadTools;
   /** Counts the reads and what was stored in between, since only an answer to the last one counts. */
   #readCount = 0;
+  #isReading = false;
+  /** Counts what the live connection told, since an answer on its way may be from before it. */
+  #eventCount = 0;
+  /** Whether something may have been missed in the older messages, until they were read again. */
+  #isOlderToRead = false;
   #isLeft = false;
   #lastReadNumber = 0;
   #numberBeingMarked = 0;
@@ -116,11 +124,15 @@ export class ThreadState {
       .filter(({ messageId, draft }) => draft.isUnsent && !isShown(messageId));
   }
 
-  /** Reads the thread, the first time and again; older messages that are here stay. */
-  async load(): Promise<void> {
+  /**
+   * Reads the thread, the first time and again. Older messages that are here stay, and with
+   * `withOlder` they are read again too, since something may have been missed in them.
+   */
+  async load(withOlder = false): Promise<void> {
     if (this.#isLeft) {
       return;
     }
+    this.#isOlderToRead ||= withOlder;
     // From a link that somebody changed. No request is made from it.
     if (!isThreadId(this.id)) {
       this.view = { kind: "gone" };
@@ -128,19 +140,78 @@ export class ThreadState {
     }
     this.#readCount += 1;
     const readNumber = this.#readCount;
+    const eventCount = this.#eventCount;
+    const isOlderRead = this.#isOlderToRead;
+    this.#isReading = true;
     if (this.view.kind !== "ready") {
       this.view = { kind: "loading" };
     }
     try {
-      const page = await this.#tools.requests.readThread(this.id, null);
-      if (readNumber === this.#readCount) {
+      const page = await this.#readNewestPage(
+        this.#isOlderToRead ? (this.messages[0]?.number ?? null) : null,
+      );
+      // With news since, the page may lack what shows already: it is read once more instead.
+      if (
+        readNumber === this.#readCount &&
+        (eventCount === this.#eventCount || this.view.kind !== "ready")
+      ) {
         this.#showNewestPage(page);
+        this.#isOlderToRead &&= !isOlderRead;
       }
     } catch (error) {
       if (readNumber === this.#readCount) {
         this.#showReadFailure(error);
       }
     }
+    if (readNumber === this.#readCount) {
+      this.#isReading = false;
+      if (eventCount !== this.#eventCount) {
+        await this.load();
+      }
+    }
+  }
+
+  /** The newest page, with those before it as far as the message with `firstNumber`, null for none. */
+  async #readNewestPage(firstNumber: number | null): Promise<ThreadPage> {
+    const { requests } = this.#tools;
+    let page = await requests.readThread(this.id, null);
+    while (
+      firstNumber !== null &&
+      page.nextCursor !== null &&
+      firstNumber < (page.messages[0]?.number ?? 0)
+    ) {
+      const older = await requests.readThread(this.id, page.nextCursor);
+      const messages = joinedMessages(older.messages, page.messages);
+      page = { ...page, messages, nextCursor: older.nextCursor };
+    }
+    return page;
+  }
+
+  /** Takes in what the live connection told of this thread (RT-03.1). */
+  takeEvent(event: LiveDiscussionMessage): void {
+    this.#eventCount += 1;
+    if (event.kind === "thread_deleted") {
+      this.#becomeGone();
+      return;
+    }
+    if (this.view.kind === "ready") {
+      this.view = threadAfterEvent(this.view, event);
+      if (this.view.thread.status === "open") {
+        this.undoOffer.end();
+      }
+    } else if (!this.#isReading) {
+      void this.load();
+    }
+  }
+
+  /**
+   * The person has read it up to this number, here or in another tab, so nothing has to be told for
+   * that. Answers whether it is the newest one here.
+   */
+  takeReadMark(lastReadNumber: number): boolean {
+    this.#lastReadNumber = Math.max(this.#lastReadNumber, lastReadNumber);
+    const newestNumber = this.messages.at(-1)?.number;
+    return newestNumber !== undefined && lastReadNumber >= newestNumber;
   }
 
   /** Puts the page of messages before the first one here in front. */
@@ -152,7 +223,13 @@ export class ThreadState {
     this.isReadingOlder = true;
     this.olderProblem = null;
     try {
-      const page = await this.#tools.requests.readThread(this.id, cursor);
+      let eventCount: number;
+      let page: ThreadPage;
+      do {
+        eventCount = this.#eventCount;
+        page = await this.#tools.requests.readThread(this.id, cursor);
+        // What was told meanwhile may have been about a message of it.
+      } while (eventCount !== this.#eventCount);
       // After a reading that began anew the page belongs to another place.
       if (this.view.kind === "ready" && this.view.olderCursor === cursor) {
         const messages = joinedMessages(page.messages, this.view.messages);
@@ -173,13 +250,8 @@ export class ThreadState {
     if (message === null) {
       return false;
     }
-    // An answer opens a resolved thread again (DS-04.2).
     this.undoOffer.end();
-    this.#store((view) => ({
-      ...view,
-      thread: { ...view.thread, status: "open", resolvedBy: null, resolvedAt: null },
-      messages: joinedMessages(view.messages, [message]),
-    }));
+    this.#store((view) => withAnswer(view, message));
     return true;
   }
 
@@ -217,10 +289,7 @@ export class ThreadState {
       return false;
     }
     this.cancelChange(messageId);
-    this.#store((view) => ({
-      ...view,
-      messages: view.messages.map((known) => (known.id === message.id ? message : known)),
-    }));
+    this.#store((view) => withMessage(view, message));
     return true;
   }
 
@@ -245,9 +314,7 @@ export class ThreadState {
     if (!(await this.#delete(() => this.#tools.requests.deleteThread(this.id)))) {
       return false;
     }
-    this.#readCount += 1;
-    this.view = { kind: "gone" };
-    this.undoOffer.end();
+    this.#becomeGone();
     this.#tools.events.onChanged(this);
     this.#leaveDeletedThread();
     return true;
@@ -361,6 +428,14 @@ export class ThreadState {
     }
   }
 
+  /** It was deleted, whatever an answer on its way says. */
+  #becomeGone(): void {
+    this.#readCount += 1;
+    this.#isReading = false;
+    this.view = { kind: "gone" };
+    this.undoOffer.end();
+  }
+
   /** Back to the list, unless there is unsent text: then the panel offers it to be copied first. */
   #leaveDeletedThread(): void {
     if (!this.#isLeft && !this.#tools.drafts.hasUnsentTextIn(this.id)) {
@@ -426,15 +501,6 @@ export class ThreadState {
   #problemOf(error: unknown): DiscussionProblem {
     return discussionProblemOf(error, this.#tools.unexpectedAnswer);
   }
-}
-
-/** Both lists as one in the order of the numbers, each message once and as the second list has it. */
-function joinedMessages(
-  first: DiscussionMessage[],
-  second: DiscussionMessage[],
-): DiscussionMessage[] {
-  const messagesById = new Map([...first, ...second].map((message) => [message.id, message]));
-  return [...messagesById.values()].sort((earlier, later) => earlier.number - later.number);
 }
 
 /** The messages after one was deleted: the first keeps its place without a text. */

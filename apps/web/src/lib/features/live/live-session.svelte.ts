@@ -9,6 +9,9 @@ import type {
   Id,
   LiveAccess,
   LiveBatchMessage,
+  LiveDiscussionCountMessage,
+  LiveDiscussionMessage,
+  LiveDiscussionReadMessage,
   LiveJoinedMessage,
   LiveNotApplied,
   LivePeopleMessage,
@@ -95,6 +98,18 @@ export type LiveSessionOptions = {
    * needs nothing of the document, so it does not wait for the core.
    */
   onPeople?: (message: LiveJoinedMessage | LivePeopleMessage | null) => void;
+  /**
+   * Called when the server says what happened in the discussions, or up to where with `joined`, and
+   * with null when the connection is gone (RT-03). It does not wait for the core either.
+   */
+  onDiscussions?: (
+    message:
+      | LiveJoinedMessage
+      | LiveDiscussionMessage
+      | LiveDiscussionCountMessage
+      | LiveDiscussionReadMessage
+      | null,
+  ) => void;
   /**
    * What became of the changes of an earlier page (`keep`): the server has not got them all and the
    * person has to say what is to happen, it answered each of them, or they are too old to be sent.
@@ -337,6 +352,7 @@ export class LiveSession {
     if (this.#hasJoined) {
       this.#hasJoined = false;
       this.#options.onPeople?.(null);
+      this.#options.onDiscussions?.(null);
     }
     this.#connection.close();
     this.#reconnecting.cancel();
@@ -395,10 +411,21 @@ export class LiveSession {
           this.#hasJoined = true;
           this.#refusedTries = 0;
           this.#options.onPeople?.(message);
+          this.#options.onDiscussions?.(message);
         }
         if (message.type === "presence") {
           if (hasJoined) {
             this.#options.onPeople?.(message);
+          }
+          return;
+        }
+        if (
+          message.type === "discussion" ||
+          message.type === "discussion_count" ||
+          message.type === "discussion_read"
+        ) {
+          if (hasJoined) {
+            this.#options.onDiscussions?.(message);
           }
           return;
         }

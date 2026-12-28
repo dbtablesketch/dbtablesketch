@@ -331,7 +331,8 @@ function statusIn(body: Body): DiscussionStatus {
   return status;
 }
 
-const messageOf = (body: Body): DiscussionMessage => ({
+/** A message in the panel's words, from an answer or from the live connection. */
+export const messageOf = (body: Body): DiscussionMessage => ({
   id: textIn(body, "id"),
   number: numberIn(body, "number"),
   author: participantIn(body, "author"),
@@ -340,7 +341,8 @@ const messageOf = (body: Body): DiscussionMessage => ({
   editedAt: optionalTextIn(body, "edited_at"),
 });
 
-const threadOf = (body: Body): DiscussionThread => ({
+/** A thread without its messages, from where a message is. */
+export const threadOf = (body: Body): DiscussionThread => ({
   id: textIn(body, "id"),
   anchor: anchorIn(body),
   status: statusIn(body),

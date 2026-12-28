@@ -1,0 +1,313 @@
+// The panel and the numbers while others write (RT-03), on the pretend server. After each step they are
+// compared with what the server answers now, which is what a fresh reload shows.
+import { describe, expect, test, vi } from "vitest";
+
+import { newObjectId } from "#lib/core";
+import type { DiscussionRequests } from "#lib/server-api/discussions-client.ts";
+
+import {
+  ada,
+  answer,
+  heldBack,
+  openThread,
+  settle,
+  startThread,
+  textsOf,
+  usersTable,
+  wholeDiagram,
+} from "./discussions-under-test.ts";
+import { joinedAt, omarAsEditor, startLivePanel } from "./telling-server-under-test.ts";
+
+type LivePanel = ReturnType<typeof startLivePanel>;
+
+const ordersTable = { kind: "table", id: "orders" } as const;
+
+/** Ada's panel, live, after a first look at no discussions, so that what follows is unread. */
+async function startLive() {
+  const started = startLivePanel();
+  await started.panel.load();
+  await started.summary.read();
+  await started.join();
+  await settle();
+  const omars = started.tellingRequestsOf(...omarAsEditor);
+  return { ...started, omars };
+}
+
+/** What shows is what the server has. */
+async function expectAsReloaded({ panel, serverRequests, summary }: LivePanel): Promise<void> {
+  await settle();
+  const list = await serverRequests.listThreads(panel.status, null, panel.listedObject);
+  expect(panel.listedThreads).toEqual(list.threads);
+  const numbers = await serverRequests.readSummary();
+  expect(summary.anchors).toEqual(numbers.anchors);
+  expect(summary.unreadCount).toBe(numbers.unreadCount);
+  const { openThread: thread } = panel;
+  if (thread !== null && thread.view.kind === "ready") {
+    const page = await serverRequests.readThread(thread.id, null);
+    expect(thread.thread).toEqual(page.thread);
+    expect(thread.messages).toEqual(page.messages);
+  }
+}
+
+/** One write of each kind by Omar, in an order in which each has something to change. */
+function writesOfEachKind(omars: DiscussionRequests, threadId: string) {
+  const [secondId, thirdId] = [newObjectId(), newObjectId()];
+  const otherId = newObjectId();
+  const startOther = {
+    threadId: otherId,
+    messageId: newObjectId(),
+    anchor: ordersTable,
+    text: "Another",
+  };
+  const firstId = async () => (await omars.readThread(threadId, null)).messages[0]!.id;
+  return {
+    started: () => omars.startThread(startOther),
+    answered: () => omars.addMessage(threadId, { messageId: secondId, text: "Second" }),
+    "answered again": () => omars.addMessage(threadId, { messageId: thirdId, text: "Third" }),
+    changed: () => omars.changeMessage(threadId, secondId, "Second, changed"),
+    "first message changed": async () => omars.changeMessage(threadId, await firstId(), "Why not?"),
+    resolved: () => omars.setThreadStatus(threadId, "resolved"),
+    reopened: () => omars.setThreadStatus(threadId, "open"),
+    "attached elsewhere": () => omars.attachThread(threadId, ordersTable),
+    detached: () => omars.attachThread(threadId, wholeDiagram),
+    "answer deleted": () => omars.deleteMessage(threadId, thirdId),
+    "first message deleted": async () => omars.deleteMessage(threadId, await firstId()),
+    "resolved again": () => omars.setThreadStatus(threadId, "resolved"),
+    "reopened by an answer": () => answer(omars, threadId, "Wait"),
+    "other one deleted": () => omars.deleteThread(otherId),
+  };
+}
+
+describe("each kind of event", () => {
+  for (const shown of ["open", "resolved", "of one object", "open thread"] as const) {
+    test(`RT-03.1 shows as after a reload: ${shown}`, async () => {
+      const live = await startLive();
+      const { omars, panel } = live;
+      const threadId = await startThread(omars, "Why?", usersTable);
+      await expectAsReloaded(live);
+      if (shown === "resolved") {
+        await panel.showStatus("resolved");
+      } else if (shown === "of one object") {
+        await panel.listThreadsOf(ordersTable);
+      } else if (shown === "open thread") {
+        await openThread(panel, threadId);
+      }
+      for (const [name, write] of Object.entries(writesOfEachKind(omars, threadId))) {
+        await write();
+        await expectAsReloaded(live).catch((error: unknown) => {
+          throw new Error(`after "${name}"`, { cause: error });
+        });
+      }
+    });
+  }
+
+  test("RT-03.1 what the event says is there at once, without a request for the thread or the list", async () => {
+    const { omars, panel, requests } = await startLive();
+    const threadId = await startThread(omars, "Why?", usersTable);
+    const thread = await openThread(panel, threadId);
+    vi.mocked(requests.listThreads).mockClear();
+    vi.mocked(requests.readThread).mockClear();
+    await answer(omars, threadId, "Because");
+    await omars.setThreadStatus(threadId, "resolved");
+    expect(textsOf(thread)).toEqual(["Why?", "Because"]);
+    expect(thread.thread?.status).toBe("resolved");
+    expect(panel.listedThreads).toEqual([]);
+    await settle();
+    expect(requests.listThreads).not.toHaveBeenCalled();
+    expect(requests.readThread).not.toHaveBeenCalled();
+  });
+
+  test("RT-03.1 a deleted thread is gone, and choosing an object for it ends with a sentence", async () => {
+    const { omars, panel } = await startLive();
+    const threadId = await startThread(omars, "Why?");
+    const thread = await openThread(panel, threadId);
+    panel.attachMode.start(thread);
+    // Somebody else's choice and Resolve leave the person choosing.
+    await omars.attachThread(threadId, usersTable);
+    await omars.setThreadStatus(threadId, "resolved");
+    expect(panel.attachMode.thread).toBe(thread);
+    await omars.deleteThread(threadId);
+    expect(thread.view).toEqual({ kind: "gone" });
+    expect(panel.attachMode.thread).toBeNull();
+  });
+
+  test("RT-03.1 an own answer is there once, whether the event or the answer comes first", async () => {
+    const live = await startLive();
+    const { omars, panel, requests } = live;
+    const adas = live.tellingRequestsOf(ada);
+    const thread = await openThread(panel, await startThread(omars, "Why?"));
+    // The event comes while the request is on its way.
+    vi.mocked(requests.addMessage).mockImplementationOnce(async (...sent) => {
+      const message = await adas.addMessage(...sent);
+      expect(textsOf(thread)).toEqual(["Why?", "First"]);
+      expect(thread.sendingMessage).toBeNull();
+      return message;
+    });
+    thread.answer.text = "First";
+    expect(await thread.send()).toBe(true);
+    await expectAsReloaded(live);
+    expect(textsOf(thread)).toEqual(["Why?", "First"]);
+  });
+
+  test("RT-03.1 an answer of the server from before an event does not take it back", async () => {
+    const live = await startLive();
+    const { omars, panel, requests, serverRequests } = live;
+    const threadId = await startThread(omars, "Why?");
+    const thread = await openThread(panel, threadId);
+    const { released, release } = heldBack();
+    const oldPage = await serverRequests.readThread(threadId, null);
+    const oldList = await serverRequests.listThreads("open", null, null);
+    vi.mocked(requests.readThread).mockImplementationOnce(async () => {
+      await released;
+      return oldPage;
+    });
+    vi.mocked(requests.listThreads).mockImplementationOnce(async () => {
+      await released;
+      return oldList;
+    });
+    const reading = panel.load();
+    await answer(omars, threadId, "Because");
+    release();
+    await reading;
+    expect(textsOf(thread)).toEqual(["Why?", "Because"]);
+    await expectAsReloaded(live);
+  });
+});
+
+describe("what was missed", () => {
+  test("RT-03.3 three dropped events of each kind are read with the next one", async () => {
+    const live = await startLive();
+    const { connection, omars, panel } = live;
+    const threadIds: string[] = [];
+    for (const text of ["One", "Two", "Three", "Four"]) {
+      threadIds.push(await startThread(omars, text, usersTable));
+    }
+    const openedId = threadIds[0]!;
+    await openThread(panel, openedId);
+    const kinds = Object.keys(writesOfEachKind(omars, openedId));
+    const writes = threadIds.slice(0, 3).map((threadId) => writesOfEachKind(omars, threadId));
+    for (const kind of kinds) {
+      connection.isDropping = true;
+      for (const writesInThread of writes) {
+        await writesInThread[kind as keyof typeof writesInThread]();
+      }
+      connection.isDropping = false;
+      await answer(omars, threadIds[3]!, `After ${kind}`);
+      await expectAsReloaded(live);
+    }
+  });
+
+  test("RT-03.3 the count of joined tells whether something was missed", async () => {
+    const live = await startLive();
+    const { connection, omars, panel, requests } = live;
+    const threadId = await startThread(omars, "Why?");
+    const thread = await openThread(panel, threadId);
+    await settle();
+    live.live.take(null);
+    expect(live.live.isFollowing).toBe(false);
+    connection.isDropping = true;
+    await answer(omars, threadId, "Because");
+    connection.isDropping = false;
+    expect(textsOf(thread)).toEqual(["Why?"]);
+    await live.join();
+    expect(live.live.isFollowing).toBe(true);
+    await expectAsReloaded(live);
+    expect(textsOf(thread)).toEqual(["Why?", "Because"]);
+
+    // Nothing was missed: the messages are not read again.
+    vi.mocked(requests.readThread).mockClear();
+    live.live.take(null);
+    await live.join();
+    await settle();
+    expect(requests.readThread).not.toHaveBeenCalled();
+  });
+
+  test("RT-03.3 what was missed on an older page is found too", async () => {
+    const { connection, omars, panel, tell } = await startLive();
+    const threadId = await startThread(omars, "1");
+    for (let number = 2; number <= 130; number += 1) {
+      await answer(omars, threadId, String(number));
+    }
+    const thread = await openThread(panel, threadId);
+    await thread.showOlder();
+    connection.isDropping = true;
+    await omars.changeMessage(threadId, thread.messages[4]!.id, "Five");
+    await omars.deleteMessage(threadId, thread.messages[9]!.id);
+    connection.isDropping = false;
+    tell({ type: "discussion_count", discussion_count: 132 });
+    // Another reading in its place reads as far.
+    void thread.load();
+    await vi.waitFor(() => expect(thread.messages).toHaveLength(129));
+    expect(textsOf(thread)[4]).toBe("Five");
+    expect(textsOf(thread)).not.toContain("10");
+  });
+
+  test("RT-03.3 an event that is not newer is ignored", async () => {
+    const { panel, requests, summary, tell } = await startLive();
+    tell(joinedAt(5));
+    await settle();
+    vi.mocked(requests.listThreads).mockClear();
+    vi.mocked(requests.readSummary).mockClear();
+    tell({ type: "discussion_count", discussion_count: 5 });
+    tell({
+      type: "discussion",
+      discussion_count: 4,
+      thread_id: newObjectId(),
+      user_id: "omar",
+      user_name: "Omar",
+      kind: "thread_deleted",
+    });
+    await settle();
+    expect(requests.listThreads).not.toHaveBeenCalled();
+    expect(requests.readSummary).not.toHaveBeenCalled();
+    expect(panel.listedThreads).toEqual([]);
+    expect(summary.unreadCount).toBe(0);
+  });
+
+  test("RT-03.6 out of reach nothing is read and nothing changes", async () => {
+    const { access, omars, panel, requests } = await startLive();
+    access.canRead = false;
+    vi.mocked(requests.readSummary).mockClear();
+    await startThread(omars, "Why?");
+    await settle();
+    expect(panel.listedThreads).toEqual([]);
+    expect(requests.readSummary).not.toHaveBeenCalled();
+  });
+});
+
+describe("what was read", () => {
+  test("RT-03.5 a mark of another tab clears the dot and the number, and starts no other mark", async () => {
+    const live = await startLive();
+    const { omars, panel, requests, summary } = live;
+    const otherTab = live.tellingRequestsOf(ada);
+    const threadId = await startThread(omars, "Why?", usersTable);
+    await startThread(omars, "What is this for?");
+    await settle();
+    expect(summary.unreadCount).toBe(2);
+    const { messages } = await otherTab.readThread(threadId, null);
+    await otherTab.markThreadRead(threadId, messages[0]!.id);
+    await expectAsReloaded(live);
+    expect(panel.listedThreads.map((thread) => thread.isUnread)).toEqual([true, false]);
+    expect(summary.unreadCount).toBe(1);
+    // It is known as read here, so opening it tells the server nothing.
+    const thread = await openThread(panel, threadId);
+    await otherTab.markThreadRead(threadId, messages[0]!.id);
+    await thread.markRead(messages[0]!);
+    expect(requests.markThreadRead).not.toHaveBeenCalled();
+
+    await otherTab.markAllRead(100);
+    await expectAsReloaded(live);
+    expect(summary.unreadCount).toBe(0);
+  });
+
+  test("RT-03.5 a mark from before the newest message leaves the thread unread", async () => {
+    const live = await startLive();
+    const { omars, panel } = live;
+    const threadId = await startThread(omars, "Why?");
+    const { messages } = await omars.readThread(threadId, null);
+    await answer(omars, threadId, "Anyone?");
+    await live.tellingRequestsOf(ada).markThreadRead(threadId, messages[0]!.id);
+    await expectAsReloaded(live);
+    expect(panel.listedThreads[0]?.isUnread).toBe(true);
+  });
+});
