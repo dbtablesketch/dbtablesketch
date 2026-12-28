@@ -38,6 +38,9 @@ pub(crate) use growth::{growth_of, json_bytes};
 pub use history::{History, HistoryEntry};
 #[cfg(feature = "live")]
 pub(crate) use history::{OwnPart, OwnTurn};
+#[cfg(feature = "patch-contract")]
+pub(crate) use link_ids::names_other_objects;
+pub use link_patch::REFUSED_OPERATIONS;
 pub use list_change::ListChange;
 pub(crate) use other_batch::apply_other_batch;
 pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn_back};

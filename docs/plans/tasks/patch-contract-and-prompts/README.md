@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 The contract
+- [x] Part 1 The contract (2026-12-29)
 - [ ] Part 2 One truth, one version
 - [ ] Part 3 The prompts
 - [ ] Part 4 The page
@@ -82,12 +82,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-28, adviser): when the contract is longer than 48,000 characters, it gets shorter by shared `$defs`, no line breaks and shorter descriptions, in this order, and no operation is left out. Reason: MC-07.6 wants it to fit into one answer.
 - D4 (2026-12-28, adviser): the source of the rules and examples is a module without imports from the app or the website, in `packages/core-protocol/`. Reason: both use that package's workspace, and neither may import the other.
 - D5 (2026-12-28, adviser): a patch with another `version` is refused before its operations are read. Reason: a later version may have operations that this app would report as mistakes.
+- D6 (2026-12-29, part 1): the contract refuses every unknown field (`additionalProperties: false`), as the operations' types do. The core refuses one inside `set` and inside a new object, but ignores one beside `op` and in a position, a move, a bend, a route or a record's cell; part 2 makes `patch.apply` refuse those too. Reason: AL-03.3 wants an unknown field to fail both, and an ignored typing mistake would lose what the writer meant.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
-- Open questions: none.
+- Done: part 1. `packages/core-protocol/schema-patch-contract.json` is made from the operations' Rust types: `bun scripts/ci/schema-patch-contract.ts --write` writes it, and the CI step "The patch contract matches its Rust source (AL-03.1)" runs the script without `--write`. It holds a patch for a new diagram at its root (47 operations) and `$defs/proposal` (42), each with `version` (1, optional) and `ops`.
+- Length: 46,921 characters of the 48,000. The bare schema was 73,455 with line breaks and 44,890 without; now each definition has a line of its own, and `op` and `kind` have descriptions too. 1,079 are left, so a longer description needs a shorter one elsewhere (D3).
+- Names for part 2: the refused operations are `$defs/RefusedOperation` (3) and `$defs/RefusedInProposal` (5 more) as an `enum`, from `REFUSED_OPERATIONS` (`editing/link_patch.rs`, which `patch.apply` uses) and `REFUSED_IN_PROPOSALS` (`patch_contract.rs`). Each operation is a definition under its own name, `$defs/table.add`. The package exports the file as `@dbtablesketch/core-protocol/schema-patch-contract.json`. `ajv` compiles it with `strict: true, allowUnionTypes: true`.
+- Size: `core.wasm` before `wasm-bindgen` has 1,714,901 bytes before and after this part, and `schemars` is in neither the server's nor the WebAssembly modules' dependencies.
+- Left: parts 2 to 5.
+- For part 2, where the core and the contract still differ:
+  - The core takes unknown fields in the places D6 names; the contract does not.
+  - The core takes a `schema.add` without `comment` and an `enum.add` without `schema_id`, `values` or `comment`; the contract asks for them, as the types `Schema` and `Enum` do. Types of their own (as `NewTable`) would fix it; the generated protocol types change with them.
+  - A schema cannot say everything the core checks: ids that exist, `horizontal_ys` one fewer than `vertical_xs`, no `height` for a table, a hex color or a note color in `objects.recolor` by the kind of object.
+- Decisions: D1 to D6.
+- Files: `crates/dbtablesketch-core/src/patch_contract.rs`, its example `examples/patch_contract.rs` and the feature `patch-contract`; the marks in `operations/operation_types.rs` and `model/`; `scripts/ci/schema-patch-contract.ts` with its test; `packages/core-protocol/src/schema-patch-contract.test.ts`; `ci.yml`, `changes.ts`, `workflow-gates.test.ts`; `docs/plans/09-core-interface.md`.
+- CI on the commit before this part (`44cda393`) passed. CI on this part's commit is still open. Not run yet: the tests of this part (`schema-patch-contract.test.ts` in both places, `workflow-gates.test.ts`). Part 2 reads those check runs first.
+- Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.

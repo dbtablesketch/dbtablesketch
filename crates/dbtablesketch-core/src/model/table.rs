@@ -41,6 +41,7 @@ pub struct Table {
 /// A number or a word in a type's params, as in `varchar(120)` or `datetime(fsp)`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(untagged)]
 pub enum TypeParameter {
     /// A number such as the `120` of `varchar(120)`.
@@ -52,6 +53,7 @@ pub enum TypeParameter {
 /// A column's type: a named enum, or a type from the dialect's catalog (or a custom name).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
 pub enum ColumnType {
     /// A named enum of the diagram.
@@ -64,6 +66,7 @@ pub enum ColumnType {
     /// A type from the dialect's catalog, or a custom name.
     Named {
         /// The type's name, such as `varchar`.
+        #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
         name: String,
         /// The type's params, such as `[120]`.
         params: Vec<TypeParameter>,
@@ -79,6 +82,7 @@ pub enum ColumnType {
 /// A column's default value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ColumnDefault {
     /// A string literal.
@@ -108,6 +112,7 @@ pub enum ColumnDefault {
 /// An identity column's seed and increment.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Identity {
     /// The first value.
@@ -153,6 +158,7 @@ pub struct Column {
 /// The sort order of an index part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum SortOrder {
     /// Ascending.
@@ -164,6 +170,7 @@ pub enum SortOrder {
 /// One part of an index: a column or an expression.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
 pub enum IndexPart {
     /// A column.
@@ -177,6 +184,7 @@ pub enum IndexPart {
         /// export.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "typescript", ts(optional))]
+        #[cfg_attr(feature = "patch-contract", schemars(extend("type" = "integer", "minimum" = 1)))]
         length: Option<f64>,
     },
     /// An expression.
@@ -191,6 +199,7 @@ pub enum IndexPart {
 /// What an index enforces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum IndexKind {
     /// A plain index.
@@ -204,19 +213,23 @@ pub enum IndexKind {
 /// A table index.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Index {
     /// The index's id.
     pub id: Id,
     /// The index's name, or `None` for a generated one.
     #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
     pub name: Option<String>,
     /// What the index enforces.
     pub kind: IndexKind,
     /// The index method such as `btree`, if any.
     #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
     pub method: Option<String>,
     /// The columns and expressions, in order.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minItems" = 1)))]
     pub parts: Vec<IndexPart>,
     /// A free text comment.
     pub comment: String,
@@ -225,20 +238,24 @@ pub struct Index {
 /// A check constraint.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Check {
     /// The check's id.
     pub id: Id,
     /// The constraint's name, or `None` for a generated one.
     #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
     pub name: Option<String>,
     /// The SQL expression.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub expression: String,
 }
 
 /// One cell of a sample record.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(untagged, deny_unknown_fields)]
 pub enum RecordValue {
     /// `NULL`.
@@ -259,6 +276,7 @@ pub enum RecordValue {
 /// Sample rows of a table.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Records {
     /// The ids of the columns the rows fill, in order.

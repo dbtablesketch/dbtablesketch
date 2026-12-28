@@ -60,6 +60,16 @@ package's own files re-export them under their usual names;
 the CI step "Protocol types match their Rust source (CR-03.13)" runs the
 same script without `--write`, failing when a fresh generation differs.
 
+The published patch format (AL-03, D30),
+`packages/core-protocol/schema-patch-contract.json`, comes from the same Rust
+types with `schemars`, behind the core's optional `patch-contract` feature,
+which neither the server nor a WebAssembly module turns on.
+`bun scripts/ci/schema-patch-contract.ts --write` makes it again, and CI runs
+the script without `--write`. A field that takes `null` says so with
+`schemars(extend("nullable" = "optional"))` (`"required"` when it may not be
+left out), since `schemars` cannot tell it from one that may only be left out;
+`schema-patch-contract.test.ts` compares both with the generated types.
+
 ## Message envelope
 
 ```ts

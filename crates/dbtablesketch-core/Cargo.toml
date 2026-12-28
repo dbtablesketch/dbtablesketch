@@ -36,6 +36,10 @@ live = ["serde_json/float_roundtrip"]
 # `cargo test -p dbtablesketch-core --features typescript export_bindings`. Off by default, so
 # neither WebAssembly module carries `ts-rs`.
 typescript = ["dep:ts-rs"]
+# The JSON Schema of a patch, `packages/core-protocol/schema-patch-contract.json` (AL-03.1), made from
+# the operations' types by the `patch_contract` example. Off by default: no build of the server or
+# of a WebAssembly module turns it on, so none carries `schemars`.
+patch-contract = ["dep:schemars"]
 
 [[example]]
 name = "live_speed"
@@ -44,6 +48,10 @@ required-features = ["live"]
 [[example]]
 name = "live_code_speed"
 required-features = ["live", "dbml-import"]
+
+[[example]]
+name = "patch_contract"
+required-features = ["patch-contract"]
 
 [[test]]
 name = "live_document_memory"
@@ -55,6 +63,9 @@ required-features = ["live"]
 logos = "=0.16.2"
 # Pinned exactly (D15): the lossless tree of the DBML parser, for the same reason as `logos`.
 rowan = "=0.17.0"
+# Pinned exactly: an upgrade can change the published patch contract, so it is a deliberate change
+# checked by the "The patch contract matches its Rust source (AL-03.1)" CI step.
+schemars = { version = "=1.2.3", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Pinned exactly (D3, CR-03.12): an upgrade can change what a dump reads as, so it is a

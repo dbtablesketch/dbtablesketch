@@ -19,8 +19,8 @@ use crate::tools::require_snap_step;
 
 const REQUEST: &str = "patch.apply";
 
-/// The operations that carry whole objects with ids of their own, which no link needs.
-const REFUSED_OPERATIONS: [&str; 3] = ["document.replace", "objects.paste", "changes.revert"];
+/// The operations that carry whole objects with ids of their own, which no patch needs.
+pub const REFUSED_OPERATIONS: [&str; 3] = ["document.replace", "objects.paste", "changes.revert"];
 
 pub(super) fn patch_apply_request(
     payload: &Map<String, Value>,

@@ -263,6 +263,18 @@ describe("ci.yml", () => {
     );
   });
 
+  test("AL-03.1 the patch contract and its check run the Rust job, which makes it again", () => {
+    for (const file of [
+      "packages/core-protocol/schema-patch-contract.json",
+      "scripts/ci/schema-patch-contract.ts",
+    ]) {
+      expect(areasFor([file]).rust, file).toBe(true);
+      expect(areasFor([file]).js, file).toBe(true);
+    }
+    const runs = (ciWorkflow.jobs.rust?.steps ?? []).map((step) => step.run ?? "");
+    expect(runs.some((run) => run.includes("bun scripts/ci/schema-patch-contract.ts"))).toBe(true);
+  });
+
   test("CR-03.11 the file format's schema and fixtures run Rust and JavaScript checks", () => {
     for (const file of [
       "packages/file-format/schema/dbtablesketch.schema.json",
