@@ -302,7 +302,7 @@ export type TraceVariant = { name: string; style: string };
  */
 export const traceVariants: TraceVariant[] = [{ name: "baseline", style: "" }];
 
-export type TraceEvent = {
+type TraceEvent = {
   name: string;
   ph: string;
   ts: number;
@@ -313,14 +313,7 @@ export type TraceEvent = {
     name?: string;
     elementCount?: number;
     beginData?: { dirtyObjects?: number; totalObjects?: number };
-    data?: {
-      reason?: string;
-      nodeName?: string;
-      invalidationSet?: unknown;
-      functionName?: string;
-      url?: string;
-      columnNumber?: number;
-    };
+    data?: { reason?: string; nodeName?: string; invalidationSet?: unknown };
   };
 };
 
@@ -373,7 +366,7 @@ export function longestTaskWorkOf(traceEvents: TraceEvent[]): string[] {
 }
 
 /** The task's length, then the 8 kinds of work with the most self time in it. */
-export function workInTask(onMain: TraceEvent[], longest: TraceEvent): string[] {
+function workInTask(onMain: TraceEvent[], longest: TraceEvent): string[] {
   const inside = onMain
     .filter(
       (event) =>

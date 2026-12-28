@@ -29,8 +29,8 @@ const fileSettings: ImageFileSettings = {
   qualities: [undefined],
   maximumBytes: 5 * 1024 * 1024,
 };
-/** About how much SVG is painted in one step, in characters. */
-const layerTextLength = 100_000;
+/** About how much SVG is painted in one step, in characters; its pixels are many. */
+const layerTextLength = 50_000;
 /** What a diagram with nothing in it is drawn as: the empty canvas. */
 const emptySize = { width: 640, height: 400 };
 
@@ -105,7 +105,7 @@ async function readDrawing(bytes: ArrayBuffer) {
   const session = await startShortSession();
   try {
     await session.open(bytes);
-    const render = await session.renderScope("all");
+    const render = await session.renderInParts();
     return { render, notation: session.relationshipStyle, dialect: session.dialect };
   } finally {
     session.close();

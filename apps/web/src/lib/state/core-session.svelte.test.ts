@@ -50,6 +50,22 @@ describe("CoreSession", () => {
     expect(session.isDirty).toBe(false);
   });
 
+  test("PF-04.1 a diagram read in parts is the one read whole, also with a change meanwhile", async () => {
+    const session = await startedSession();
+    await session.open(bytesOf(blogFileText));
+    const whole = await session.renderScope("all");
+    expect(session.counts.tables).toBeGreaterThan(1);
+    expect(await session.renderInParts(1)).toEqual(whole);
+
+    const table = whole.find((data) => data.kind === "table")!;
+    const reading = session.renderInParts(1);
+    await session.apply("Move the table", [
+      { op: "layout.move", moves: [{ id: table.id, x: 4000, y: 3000 }] },
+    ]);
+    // Never some tables from before the change and some from after it.
+    expect(await reading).toEqual(await session.renderScope("all"));
+  });
+
   test("RT-01.2 the name, the database and the settings follow a change that is not one's own", async () => {
     const client = startCoreWorker();
     const session = new CoreSession(client);

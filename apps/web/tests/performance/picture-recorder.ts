@@ -4,7 +4,6 @@
 // the planning, and the SVG file ends the writing.
 import type { Page } from "@playwright/test";
 
-import { type TraceEvent, workInTask } from "./canvas-speed-pages";
 import type { TypingRound } from "./code-typing-pages";
 
 /** Something the page did; one that is waited for does not hold the page all the time. */
@@ -14,10 +13,17 @@ export type PictureSpan = {
   milliseconds: number;
   isWaitedFor: boolean;
 };
+/** The span in which the page unpacks the objects that a picture is drawn from. */
+const renderAnswerName = "unpacking the objects to draw";
 type RecorderWindow = { pictureSpans: PictureSpan[] };
 
+/** Records in the page from its start on. */
+export async function recordPictures(page: Page): Promise<void> {
+  await page.addInitScript(installPictureRecorder, renderAnswerName);
+}
+
 /** Runs in the page, before the app does. */
-export function installPictureRecorder(): void {
+function installPictureRecorder(renderSpanName: string): void {
   const spans: PictureSpan[] = [];
   (window as unknown as RecorderWindow).pictureSpans = spans;
   const keep = (name: string, startedAt: number, isWaitedFor = false) => {
@@ -133,7 +139,10 @@ export function installPictureRecorder(): void {
     get(this: MessageEvent) {
       const startedAt = performance.now();
       const data: unknown = messageData.get!.call(this);
-      keep("unpacking a worker's answer", startedAt);
+      // What a picture is drawn from; the canvas gets its objects as events.
+      const result = (data as { result?: { render?: unknown } } | null)?.result;
+      const isRender = typeof result === "object" && result !== null && "render" in result;
+      keep(isRender ? renderSpanName : "unpacking a worker's answer", startedAt);
       return data;
     },
   });
@@ -164,54 +173,54 @@ export function describeCauses(spans: readonly PictureSpan[]): string {
 }
 
 /** Each long task of the round, with what was done for the pictures in it. */
-export function describeTasks({ longTasks }: TypingRound, spans: readonly PictureSpan[]): string[] {
-  return longTasks.map((task) => {
+export function describeTasks(round: TypingRound, spans: readonly PictureSpan[]): string[] {
+  return round.longTasks.map((task) => {
     const taskEnd = task.startedAt + task.milliseconds;
     const parts = spans.flatMap(({ name, startedAt, milliseconds, isWaitedFor }) => {
       const shared =
         Math.min(taskEnd, startedAt + milliseconds) - Math.max(task.startedAt, startedAt);
       return shared >= 1 ? [`${name}${isWaitedFor ? "?" : ""} ${shared.toFixed(0)}`] : [];
     });
-    return `${task.milliseconds} ms at ${task.startedAt}: ${parts.join(", ") || "nothing of the pictures"}`;
+    return `${task.milliseconds} ms at ${task.startedAt}, ${unexplainedMilliseconds(task, round, spans)} ms not the editor's own: ${parts.join(", ") || "nothing of the pictures"}`;
   });
 }
 
-/**
- * Every task over 40 ms of the page's main thread in the traced round, with what the browser did in it
- * that takes the most time. It names what the page's own timings cannot see, such as the browser
- * taking apart what nobody needs any more.
- */
-export function describeTracedTasks(events: readonly TraceEvent[]): string[] {
-  const start = events.find(({ name }) => name === "round starts");
-  const end = events.find(({ name }) => name === "round ends");
-  if (!start || !end) {
-    return ["the trace has no whole round"];
-  }
-  const onPage = events.filter(
-    ({ ph, pid, tid, ts, dur }) =>
-      ph === "X" &&
-      dur !== undefined &&
-      pid === start.pid &&
-      tid === start.tid &&
-      ts >= start.ts &&
-      ts <= end.ts,
+/** What calls the editor's own work: its core's messages, the pointer, the keyboard and frames. */
+const editorInvoker =
+  /^(Worker\.onmessage|DOMWindow\.on(mouse|pointer|key)\w+|FrameRequestCallback|WebSocket\.onmessage)$/;
+
+const sharedMilliseconds = (
+  first: { startedAt: number; milliseconds: number },
+  second: { startedAt: number; milliseconds: number },
+) =>
+  Math.max(
+    0,
+    Math.min(first.startedAt + first.milliseconds, second.startedAt + second.milliseconds) -
+      Math.max(first.startedAt, second.startedAt),
   );
-  return onPage
-    .filter(({ name, dur }) => name === "RunTask" && dur! > 40_000)
-    .map((task) => {
-      const scripts = onPage
-        .filter(
-          ({ name, ts, dur, args }) =>
-            args?.data?.url !== undefined &&
-            name === "FunctionCall" &&
-            dur! > 5000 &&
-            ts >= task.ts &&
-            ts < task.ts + task.dur!,
-        )
-        .map(
-          ({ dur, args }) =>
-            `${args!.data!.functionName} ${args!.data!.url!.split("/").at(-1)}:${args!.data!.columnNumber} ${(dur! / 1000).toFixed(0)} ms`,
-        );
-      return `${((task.ts - start.ts) / 1_000_000).toFixed(1)} s: ${workInTask(onPage, task).join(", ")}; scripts: ${scripts.join(", ") || "none"}`;
-    });
+
+/**
+ * How much of a long task no script of the editor's own explains. All of that counts for the pictures,
+ * also what has no script at all, such as the browser reading an SVG or clearing up after it; and so
+ * does a message of the core that brings what a picture is drawn from.
+ */
+function unexplainedMilliseconds(
+  task: TypingRound["longTasks"][number],
+  { longFrames }: TypingRound,
+  spans: readonly PictureSpan[],
+): number {
+  const renderAnswers = spans.filter(({ name }) => name === renderAnswerName);
+  const explained = longFrames
+    .flatMap(({ scripts }) => scripts)
+    .filter(
+      (script) =>
+        editorInvoker.test(script.invoker) &&
+        !renderAnswers.some((answer) => sharedMilliseconds(answer, script) > 0),
+    )
+    .reduce((total, script) => total + sharedMilliseconds(task, script), 0);
+  return Math.round(task.milliseconds - explained);
 }
+
+/** The most that any long task of the round has of the pictures. */
+export const longestPictureTaskOf = (round: TypingRound, spans: readonly PictureSpan[]): number =>
+  Math.max(0, ...round.longTasks.map((task) => unexplainedMilliseconds(task, round, spans)));

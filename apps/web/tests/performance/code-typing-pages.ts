@@ -9,6 +9,7 @@ type FrameScript = {
   invoker: string;
   functionName: string;
   place: string;
+  startedAt: number;
   milliseconds: number;
   forcedLayoutMilliseconds: number;
 };
@@ -51,6 +52,7 @@ export function startTypingRecorder(): void {
           invoker: script.invoker,
           functionName: script.sourceFunctionName,
           place: `${script.sourceURL.split("/").at(-1)}:${script.sourceCharPosition}`,
+          startedAt: Math.round(script.startTime),
           milliseconds: Math.round(script.duration),
           forcedLayoutMilliseconds: Math.round(script.forcedStyleAndLayoutDuration),
         })),

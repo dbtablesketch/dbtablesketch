@@ -48,7 +48,7 @@ export async function renderDiagramThumbnail(source: DiagramThumbnailSource): Pr
   if (index.entries.size === 0) {
     return null;
   }
-  const render = await session.renderScope("all");
+  const render = await session.renderInParts();
   const fullSize = diagramImageSize(render, 1);
   if (!fullSize) {
     return null;
