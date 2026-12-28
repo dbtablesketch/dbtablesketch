@@ -1,6 +1,6 @@
 // The thumbnail uploader's timing on a fake clock (DM-01.6): at once after the first save, then
 // at most once every 60 seconds, once more before leaving, and never a thrown failure.
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { ThumbnailUploader } from "./thumbnail-uploader.ts";
 
@@ -41,7 +41,7 @@ async function settle(): Promise<void> {
 
 function uploaderWith(
   options: {
-    render?: () => Promise<Blob | null>;
+    render?: (pause: () => Promise<void>) => Promise<Blob | null>;
     upload?: (revision: number, image: Blob) => Promise<void>;
   } = {},
 ) {
@@ -169,6 +169,30 @@ describe("ThumbnailUploader", () => {
     await settle();
 
     expect(uploadedRevisions).toEqual([2]);
+  });
+
+  test("DM-01.6 flush lets a render go on that waits for an idle moment", async () => {
+    // A page that is never idle.
+    vi.stubGlobal("document", { visibilityState: "visible" });
+    vi.stubGlobal("requestIdleCallback", () => 0);
+    try {
+      const { uploader, uploadedRevisions } = uploaderWith({
+        render: async (pause) => {
+          await pause();
+          await pause();
+          return new Blob(["image"], { type: "image/webp" });
+        },
+      });
+      uploader.saved(2);
+      await settle();
+      expect(uploadedRevisions).toEqual([]);
+
+      await uploader.flush();
+      await settle();
+      expect(uploadedRevisions).toEqual([2]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   test("DM-01.6 a failing upload or render never throws, and the next save tries again", async () => {

@@ -191,29 +191,69 @@ export function* diagramSvgLayers(
   }
 }
 
-function planDrawing(render: RenderData[], options: DiagramSvgOptions): PlannedDrawing | null {
-  const isPrint = options.style === "print";
-  const colors = isPrint ? printColors : options.colors;
-  const tables = render.filter(
-    (object): object is TableRender => object.kind === "table" && !object.stub,
-  );
-  const groups = render.filter((object): object is GroupRender => object.kind === "group");
-  const notes = render.filter((object): object is NoteRender => object.kind === "note");
-  const relationships = render.filter(
-    (object): object is RelationshipRender => object.kind === "relationship",
-  );
+/**
+ * The size of the drawing in pixels, as `diagramSvg` answers it at this scale, without writing it.
+ * Null when the scope holds no table, group or note.
+ */
+export function diagramImageSize(
+  render: RenderData[],
+  scale: number,
+): { width: number; height: number } | null {
+  const area = drawnArea(objectsToDraw(render));
+  return area && pixelSizeOf(area, scale);
+}
+
+/** What the drawing covers with its margin, in diagram units. */
+type DrawnArea = { left: number; top: number; width: number; height: number };
+
+const pixelSizeOf = ({ width, height }: DrawnArea, scale: number) => ({
+  width: Math.ceil(width * scale),
+  height: Math.ceil(height * scale),
+});
+
+function objectsToDraw(render: RenderData[]) {
+  return {
+    tables: render.filter(
+      (object): object is TableRender => object.kind === "table" && !object.stub,
+    ),
+    groups: render.filter((object): object is GroupRender => object.kind === "group"),
+    notes: render.filter((object): object is NoteRender => object.kind === "note"),
+    relationships: render.filter(
+      (object): object is RelationshipRender => object.kind === "relationship",
+    ),
+  };
+}
+
+function drawnArea({
+  tables,
+  groups,
+  notes,
+}: Pick<ReturnType<typeof objectsToDraw>, "tables" | "groups" | "notes">): DrawnArea | null {
   const bounds = boundsOf([
     ...tables.map((table) => ({ ...table, h: tableImageHeight(table) })),
     ...groups,
     ...notes,
   ]);
-  if (!bounds) {
+  return (
+    bounds && {
+      left: bounds.left - imageMargin,
+      top: bounds.top - imageMargin,
+      width: bounds.right - bounds.left + imageMargin * 2,
+      height: bounds.bottom - bounds.top + imageMargin * 2,
+    }
+  );
+}
+
+function planDrawing(render: RenderData[], options: DiagramSvgOptions): PlannedDrawing | null {
+  const isPrint = options.style === "print";
+  const colors = isPrint ? printColors : options.colors;
+  const objects = objectsToDraw(render);
+  const drawn = drawnArea(objects);
+  if (!drawn) {
     return null;
   }
-  const left = bounds.left - imageMargin;
-  const top = bounds.top - imageMargin;
-  const width = bounds.right - bounds.left + imageMargin * 2;
-  const height = bounds.bottom - bounds.top + imageMargin * 2;
+  const { tables, groups, notes, relationships } = objects;
+  const { left, top, width, height } = drawn;
   const area = `x="${formatNumber(left)}" y="${formatNumber(top)}" width="${formatNumber(width)}" height="${formatNumber(height)}"`;
   const tablesById = new Map(tables.map((table) => [table.id, table]));
   const tableCounts = new Map<Id, number>();
@@ -245,8 +285,7 @@ function planDrawing(render: RenderData[], options: DiagramSvgOptions): PlannedD
     }),
     ...notes.map((note) => () => noteSvg(note, colors, isPrint)),
   ];
-  const pixelWidth = Math.ceil(width * options.scale);
-  const pixelHeight = Math.ceil(height * options.scale);
+  const { width: pixelWidth, height: pixelHeight } = pixelSizeOf(drawn, options.scale);
   const svgWith = (content: string) =>
     `<svg xmlns="http://www.w3.org/2000/svg" width="${pixelWidth}" height="${pixelHeight}" viewBox="${formatNumber(left)} ${formatNumber(top)} ${formatNumber(width)} ${formatNumber(height)}"><defs>${definitions}</defs>${content}</svg>`;
   return { width: pixelWidth, height: pixelHeight, svgWith, parts };

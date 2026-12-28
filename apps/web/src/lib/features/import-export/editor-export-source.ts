@@ -54,7 +54,7 @@ import type { ExportFormat } from "./export-formats.ts";
 /** The canvas's look an Online docs image copies (EX-07.2). */
 export type CanvasLook = { gridStyle: GridStyle; lineLabels: LineLabels };
 
-/** What `drawDiagramSvg` draws: the render data, in a style, on a page, at a scale. */
+/** What an image is drawn from: the render data, in a style, on a page, at a scale. */
 export type DiagramDrawing = {
   render: RenderData[];
   session: CoreSession;
@@ -77,20 +77,25 @@ function drawingLookOf(session: CoreSession, canvasLook: CanvasLook) {
 }
 
 /**
- * The editor's image of render data (EX-07): the diagram's notation and dialect, the canvas's
- * grid and line labels, the theme's colors and the canvas's fonts. The image export and the
- * server dashboard's thumbnail (DM-01.6) both draw through it. Null when nothing is drawn.
+ * How the editor's image of render data is drawn (EX-07): the diagram's notation and dialect, the
+ * canvas's grid and line labels, the theme's colors and the canvas's fonts, all as they are now. The
+ * image export and the server dashboard's thumbnail (DM-01.6) both draw with it.
  */
-export function drawDiagramSvg(drawing: DiagramDrawing): DiagramSvg | null {
-  const { render, session, canvasLook } = drawing;
-  return diagramSvg(render, {
+export function drawingOptionsOf(drawing: Omit<DiagramDrawing, "render">): DiagramSvgOptions {
+  const { session, canvasLook } = drawing;
+  return {
     style: drawing.style,
     background: drawing.background,
     scale: drawing.scale,
     ...drawingLookOf(session, canvasLook),
     colors: drawing.colors ?? readImageColors(),
     measureText: canvasTextMeasurer(),
-  });
+  };
+}
+
+/** The editor's image of render data; null when nothing is drawn. */
+function drawDiagramSvg({ render, ...drawing }: DiagramDrawing): DiagramSvg | null {
+  return diagramSvg(render, drawingOptionsOf(drawing));
 }
 
 export type EditorExportDependencies = {

@@ -608,6 +608,29 @@ describe("ServerStorage", () => {
     expect(storage.accessOf(blogId)).toEqual({ visibility: "public", shareId: "first" });
   });
 
+  test("PF-04.1 readPublicDocument answers the stored bytes, without reading the document", async () => {
+    // As the server writes it: the document last.
+    const answerWith = (visibility: string) =>
+      new Response(
+        `{"revision":5,"updated_at":"2026-12-16T10:00:00Z","visibility":"${visibility}","share_id":"first","access":"edit","document":${documentText}}`,
+      );
+    // Only a document that nobody reads can be broken inside.
+    const documentText = `{\n  "id": "${blogId}",\n  "schema": { broken }\n}`;
+    const { storage } = fakeFetch([
+      answerWith("public"),
+      answerWith("private"),
+      errorResponse(404, "not_found", "There is no such diagram."),
+    ]);
+
+    const read = await storage.readPublicDocument(blogId);
+    expect(read?.revision).toBe(5);
+    expect(textOf(read!.bytes)).toBe(documentText);
+    expect(await storage.readPublicDocument(blogId)).toBeNull();
+    expect(await rejection(storage.readPublicDocument(blogId))).toMatchObject({
+      problem: "not_found",
+    });
+  });
+
   test("SH-02.2 an answer without a visibility or a public one without a link is refused", async () => {
     const { storage } = fakeFetch([
       jsonResponse(200, {}),

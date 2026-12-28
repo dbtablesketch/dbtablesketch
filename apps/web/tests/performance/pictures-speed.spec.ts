@@ -1,13 +1,15 @@
-// What the thumbnail (DM-01.6) and the share image (SH-04.2) of a very large diagram cost the page of
-// somebody who types alone (#1245), on the server build against the real binary, as in
-// live-speed.spec.ts. The static build draws neither.
-import type { Page } from "@playwright/test";
+// Somebody who works alone on a very large diagram never notices that its thumbnail (DM-01.6) and its
+// share image (SH-04.2) are made (PF-04.1, #1245): typing in the code and moving a table make no long
+// main-thread task meanwhile. On the server build against the real binary, as in live-speed.spec.ts;
+// the static build draws neither. May be measured once more, like the other live budgets.
+import type { Page, Response } from "@playwright/test";
 
-import { generateDiagram } from "../e2e/canvas-diagrams";
+import { generateDiagram, nodePosition, tableNode } from "../e2e/canvas-diagrams";
 import { codeText, putCursorBehind, showView } from "../e2e/code-mode-pages";
 import { setUpThroughApi } from "../server/account-steps";
 import { expect, test } from "../server/server-fixture";
 import { setVisibility } from "../server/sharing-steps";
+import { saveViewAt, strokeAlong } from "./canvas-speed-pages";
 import {
   describeRound,
   longestTaskOf,
@@ -27,6 +29,8 @@ import {
 
 type PictureName = "thumbnail" | "share-image";
 
+/** How long the person works, with pictures drawn at the first change and a minute after it. */
+const workingMilliseconds = 60_000;
 /** How long the pictures may take until the server has them. */
 const sendingTimeoutMilliseconds = 120_000;
 
@@ -45,34 +49,61 @@ async function openAgain(page: Page, diagramId: string, tableCount: number): Pro
   await page.waitForTimeout(3000);
 }
 
+/** Types two words in the note of the table, with the pause after which each is sent. */
+async function typeInNote(page: Page): Promise<void> {
+  await startTypingStep(page, "typing");
+  await putCursorBehind(page, "Note: 'Records of kind 1000");
+  for (let word = 0; word < 2; word++) {
+    await page.keyboard.type(" word", { delay: 40 });
+    await page.waitForTimeout(700);
+  }
+}
+
+/** Drags the table to the right or back by its header, as a hand does. */
+async function dragTable(page: Page, distance: number): Promise<void> {
+  await startTypingStep(page, "moving the table");
+  const table = tableNode(page, "table_1000");
+  const before = await nodePosition(table);
+  const name = (await table.getByTestId("table-name").boundingBox())!;
+  const pointer = { x: name.x + name.width / 2, y: name.y + name.height / 2 };
+  await strokeAlong(page, pointer, { x: distance, y: 0 }, 1000);
+  await page.waitForTimeout(700);
+  expect((await nodePosition(table)).x, "where the table is").not.toBe(before.x);
+}
+
 /**
- * Types in the note of a table until the server has the thumbnail, and then waits for the share image
- * of a public diagram, which is not sent while somebody goes on typing. Answers the long tasks from
- * the first letter until then, and what was done for the pictures.
+ * Types and moves a table for a minute, and longer until the server has the thumbnail, and then waits
+ * for the share image of a public diagram, which is not sent while somebody goes on. Answers the long
+ * tasks from the first letter until then, and what was done for the pictures.
  */
 async function measurePictures(
   page: Page,
   pictures: readonly PictureName[],
 ): Promise<{ round: TypingRound; spans: PictureSpan[] }> {
   const sent = new Set<string>();
-  page.on("response", (response) => {
+  const keepSent = (response: Response) => {
     const name = new URL(response.url()).pathname.split("/").at(-1)!;
     if (response.request().method() === "PUT" && response.ok()) {
       sent.add(name);
     }
-  });
+  };
+  page.on("response", keepSent);
+  // The canvas goes to the table, whose lines and neighbors are drawn before the measurement.
   await putCursorBehind(page, "Note: 'Records of kind 1000");
-  // Until the cursor's lines are drawn.
-  await page.waitForTimeout(1000);
+  await expect(tableNode(page, "table_1000")).toBeVisible();
+  await page.waitForTimeout(5000);
   await page.evaluate(startTypingRecorder);
-  await startTypingStep(page, "typing");
-  const typingEndsAt = Date.now() + sendingTimeoutMilliseconds;
-  while (!sent.has("thumbnail") && Date.now() < typingEndsAt) {
-    await page.keyboard.type(" word", { delay: 40 });
-    // The pause after which typing is sent.
-    await page.waitForTimeout(700);
+  const startedAt = Date.now();
+  let distance = 96;
+  while (
+    Date.now() - startedAt < workingMilliseconds ||
+    (!sent.has("thumbnail") && Date.now() - startedAt < sendingTimeoutMilliseconds)
+  ) {
+    await typeInNote(page);
+    await dragTable(page, distance);
+    distance = -distance;
   }
-  await startTypingStep(page, "after the typing");
+  await startTypingStep(page, "after the work");
   await expect
     .poll(() => pictures.filter((name) => !sent.has(name)), {
       message: "pictures that were not sent",
@@ -80,9 +111,10 @@ async function measurePictures(
     })
     .toEqual([]);
   const round = await stopTypingRecorder(page);
-  const startedAt = round.steps[0]!.startedAt;
+  page.off("response", keepSent);
+  const firstStepAt = round.steps[0]!.startedAt;
   const spans = await readPictureSpans(page);
-  return { round, spans: spans.filter((span) => span.startedAt >= startedAt) };
+  return { round, spans: spans.filter((span) => span.startedAt >= firstStepAt) };
 }
 
 const measurements: { visibility: "private" | "public"; pictures: PictureName[] }[] = [
@@ -91,11 +123,10 @@ const measurements: { visibility: "private" | "public"; pictures: PictureName[] 
 ];
 
 for (const { visibility, pictures } of measurements) {
-  // Fails on no number yet: the limit comes with the drawing in steps (PF-04.1).
-  test(`the longest tasks while the ${pictures.join(" and the ")} of ${budget.manyTablesCount} tables are drawn, for the log`, async ({
+  test(`PF-04.1 while the ${pictures.join(" and the ")} of ${budget.manyTablesCount} tables are drawn, typing and moving a table make no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
     page,
   }, testInfo) => {
-    test.setTimeout(480_000);
+    test.setTimeout(600_000);
     await page.addInitScript(installPictureRecorder);
     await setUpThroughApi(page.request);
     const { id, text } = generateDiagram(1, {});
@@ -108,18 +139,31 @@ for (const { visibility, pictures } of measurements) {
     if (visibility === "public") {
       await setVisibility(page.request, "public", id);
     }
+    // At a zoom where the table can be taken by its header.
+    await saveViewAt(page, id, budget.manyTablesCount, 1);
     await openAgain(page, id, budget.manyTablesCount);
-    const { round, spans } = await measurePictures(page, pictures);
-
-    console.log(
-      `Pictures of a ${visibility} diagram: longest task ${longestTaskOf(round)} ms; tasks over 50 ms: ${describeRound(round)}`,
-    );
-    console.log(`Their causes: ${describeCauses(spans)}`);
-    console.log(`Task by task:\n  ${describeTasks(round, spans).join("\n  ")}`);
-    console.log(`Their long frames: ${JSON.stringify(round.longFrames)}`);
+    const attempts: Awaited<ReturnType<typeof measurePictures>>[] = [];
+    const isWithinBudget = ({ round }: (typeof attempts)[number]) =>
+      longestTaskOf(round) <= budget.longestTaskMilliseconds;
+    while (attempts.length < budget.attempts && !attempts.some(isWithinBudget)) {
+      const measured = await measurePictures(page, pictures);
+      attempts.push(measured);
+      const { round, spans } = measured;
+      console.log(
+        `Pictures of a ${visibility} diagram: longest task ${longestTaskOf(round)} ms; tasks over 50 ms: ${describeRound(round)}`,
+      );
+      console.log(`Their causes: ${describeCauses(spans)}`);
+      console.log(`Task by task:\n  ${describeTasks(round, spans).join("\n  ")}`);
+      console.log(`Their long frames: ${JSON.stringify(round.longFrames)}`);
+    }
     await testInfo.attach(`pictures-${visibility}`, {
-      body: JSON.stringify({ round, spans }, null, 2),
+      body: JSON.stringify(attempts, null, 2),
       contentType: "application/json",
     });
+    const last = attempts.at(-1)!;
+    expect(
+      isWithinBudget(last),
+      `Tasks over 50 ms:\n${describeTasks(last.round, last.spans).join("\n")}`,
+    ).toBe(true);
   });
 }

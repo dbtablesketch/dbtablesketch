@@ -2,12 +2,16 @@
 // seconds while editing goes on, and once more for the last save before the editor is left. The
 // save request has always answered before `saved` is called, and nothing here ever throws or
 // touches the save status: a failed render or upload is dropped, and the next save tries again.
+import { DrawingPace } from "#lib/features/canvas-ui/image-export/drawing-pace.ts";
 
 type TimerHandle = ReturnType<typeof setTimeout>;
 
 export type ThumbnailUploaderOptions = {
-  /** The diagram as it is now as an image, or null when there is nothing to upload. */
-  render: () => Promise<Blob | null>;
+  /**
+   * The diagram as it is now as an image, or null when there is nothing to upload. `pause` is waited
+   * for between the steps of the drawing.
+   */
+  render: (pause: () => Promise<void>) => Promise<Blob | null>;
   /** Stores the image as the thumbnail of a saved revision (SV-06.13). */
   upload: (revision: number, image: Blob) => Promise<void>;
   /** The current time in milliseconds; replaced in tests. */
@@ -20,7 +24,7 @@ export type ThumbnailUploaderOptions = {
 export const thumbnailIntervalMilliseconds = 60_000;
 
 export class ThumbnailUploader {
-  readonly #render: () => Promise<Blob | null>;
+  readonly #render: ThumbnailUploaderOptions["render"];
   readonly #upload: (revision: number, image: Blob) => Promise<void>;
   readonly #now: () => number;
   readonly #setTimer: (run: () => void, delayMilliseconds: number) => TimerHandle;
@@ -31,7 +35,7 @@ export class ThumbnailUploader {
   #waitingRevision: number | null = null;
   #timer: TimerHandle | null = null;
   /** The render that runs, so leaving can wait for it while the session is still open. */
-  #rendering: Promise<unknown> | null = null;
+  #rendering: { image: Promise<Blob | null>; pace: DrawingPace } | null = null;
   #isStopped = false;
 
   constructor(options: ThumbnailUploaderOptions) {
@@ -74,7 +78,8 @@ export class ThumbnailUploader {
 
   /**
    * Before leaving the editor: renders a waiting revision now, and resolves once every render has
-   * finished, so the session can close. The upload itself runs on without being waited for.
+   * finished, so the session can close. Somebody waits now, so the drawing goes on without waiting
+   * for idle moments. The upload itself runs on without being waited for.
    */
   async flush(): Promise<void> {
     this.#stopTimer();
@@ -83,7 +88,8 @@ export class ThumbnailUploader {
       this.#waitingRevision = null;
       void this.#renderAndUpload(revision);
     }
-    await this.#rendering;
+    this.#rendering?.pace.hurry();
+    await this.#rendering?.image;
   }
 
   /** The editor closes: a waiting thumbnail is dropped and later saves upload nothing. */
@@ -106,9 +112,10 @@ export class ThumbnailUploader {
   async #renderAndUpload(revision: number): Promise<void> {
     this.#lastUploadStartedAt = this.#now();
     // Called inside an async function, so a render that throws at once is caught as well.
-    const rendering = (async () => this.#render())().catch(() => null);
+    const pace = new DrawingPace();
+    const rendering = { image: (async () => this.#render(pace.pause))().catch(() => null), pace };
     this.#rendering = rendering;
-    const image = await rendering;
+    const image = await rendering.image;
     if (this.#rendering === rendering) {
       this.#rendering = null;
     }

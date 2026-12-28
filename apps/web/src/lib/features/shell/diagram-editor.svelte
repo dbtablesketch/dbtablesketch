@@ -738,10 +738,11 @@
       import("#lib/features/thumbnails/diagram-thumbnail-image.ts"),
     ]).then(([{ ThumbnailUploader }, { renderDiagramThumbnail }]) => {
       const uploader = new ThumbnailUploader({
-        render: () =>
+        render: (pause) =>
           renderDiagramThumbnail({
             session,
             index,
+            pause,
             canvasLook: () => ({ gridStyle: layout.gridStyle, lineLabels: layout.lineLabels }),
           }),
         upload: async (revision, image) => {

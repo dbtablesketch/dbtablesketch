@@ -6,6 +6,8 @@
 // or saved (decision D13); a diagram it never loaded or saved is created with `POST`.
 import { messages } from "#lib/i18n/en.ts";
 
+import { cutDocumentOut, fieldsBeforeDocument } from "#lib/server-api/document-in-answer.ts";
+
 import { personalPlace, placeOfTeam, placeQuery, type AccountPlace } from "./account-place.ts";
 import { documentBytes, renameDiagramDocument } from "./diagram-document.ts";
 import {
@@ -252,17 +254,22 @@ export class ServerStorage implements StorageAdapter {
   /**
    * The document as the server holds it now, with its revision, or null when the diagram is
    * private. Unlike `load` it changes nothing this tab knows, so its next save still finds a newer
-   * revision of somebody else.
+   * revision of somebody else. The page does not read the document itself, which would hold it up
+   * (PF-04.1).
    */
   async readPublicDocument(
     diagramId: string,
   ): Promise<{ revision: number; bytes: ArrayBuffer } | null> {
-    const answer = await this.#requests.send<DiagramAnswer>("GET", diagramPath(diagramId));
+    const answerBytes = await this.#requests.readBytes(diagramPath(diagramId));
+    const bytes = cutDocumentOut(answerBytes)?.bytes ?? null;
+    const answer = (
+      bytes === null ? parseJson(answerBytes) : fieldsBeforeDocument(answerBytes)
+    ) as DiagramAnswer | null;
     if (!isSavedAnswer(answer) || answer.document === undefined) {
       throw this.#requests.unexpectedAnswer();
     }
     return storedAccessOf(answer)?.visibility === "public"
-      ? { revision: answer.revision, bytes: documentBytes(answer.document) }
+      ? { revision: answer.revision, bytes: bytes ?? documentBytes(answer.document) }
       : null;
   }
 
@@ -463,6 +470,15 @@ function summaryOf(item: DiagramListItem): DiagramSummary {
     savedAt: item.updated_at,
     ...(item.access === "view" || item.access === "comment" ? { isChangeAllowed: false } : {}),
   };
+}
+
+/** Null for bytes that are not JSON. */
+function parseJson(bytes: ArrayBuffer): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
 }
 
 function isSavedAnswer(answer: unknown): answer is SavedAnswer {

@@ -79,9 +79,13 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-28, adviser): leaving the editor waits for no idle moment: from `flush` on the pauses are only the next task. Reason: the person waits then, and nobody types.
 - D5 (2026-12-28, adviser): #1097 is tried first, on both pages. If the real canvas does bring the control into view, the test stays and nothing else changes. Reason: the issue was read from the code.
 - D6 (2026-12-28, part 1): D2 stays: the thumbnail is drawn in layers on the page. Reason: a worker of Chromium draws a simple card with the pixels of the SVG at full and at half size, but it cannot read an SVG and has no `Image`, so every card, line, group and note would have to be written a second time as canvas calls, and at a tenth of the size the pixels already differ from the SVG's. No step of painting a share image's layer was over 36 ms.
+- D7 (2026-12-28, part 2): leaving the editor still waits until the thumbnail is drawn, not only until `render.get` is answered. Reason: the dashboard asks for its list as soon as it opens, and would show the old thumbnail if the new one were sent after that. The wait is short, since the pauses are then only the next task (D4).
+- D8 (2026-12-28, part 2): the thumbnail is drawn from the whole answer of `render.get`, not by parts. Reason: unpacking it took 25 ms at most.
+- D9 (2026-12-28, part 2): a share image over 5 MiB makes the next one begin at the size that fitted, while the diagram has the same size and no fewer objects. Reason: nothing else says beforehand how large a PNG gets, and a fresh page still draws the first one twice.
 
 ## Handoff
 
+- Under way: part 2. Its code, unit tests and strict speed test are written and pass `bun run check`; no test has run yet (CI).
 - Done: part 1. `apps/web/tests/performance/pictures-speed.spec.ts` types alone in the 2,000-table text on the server build until the thumbnail is sent, and in a public diagram until the share image is sent too. It prints the long tasks, their causes and their scripts, and fails on no number. With `budget.longestTaskMilliseconds` (50) it would fail today: the longest task was **2,563 ms** (private) and **2,612 ms** (public).
 - The numbers are from the `performance` job of `b915f7ae` (run 52308140748), one run each. The temporary worker probe of that commit is removed again; it made the `js` job fail there.
 - Causes of the thumbnail, the largest first (private / public). They come in two tasks: the first (694 / 651 ms) is the answer, the planning and the writing, the second (2,563 / 2,612 ms) the rest.

@@ -4,24 +4,31 @@
 // finished even when the editor is left. A large diagram is drawn in short steps, so the page
 // stays quick.
 import {
+  diagramImageSize,
   diagramSvgLayers,
   type DiagramSvg,
   type DiagramSvgOptions,
 } from "#lib/features/canvas-ui/image-export/diagram-svg.ts";
+import { waitForIdle } from "#lib/features/canvas-ui/image-export/drawing-pace.ts";
 import { lightThemeColors } from "#lib/features/canvas-ui/image-export/image-colors.ts";
-import { rasterizeSvgLayers } from "#lib/features/canvas-ui/image-export/rasterize-image.ts";
+import {
+  rasterizeSvgLayers,
+  type ImageFileSettings,
+} from "#lib/features/canvas-ui/image-export/rasterize-image.ts";
 import { canvasTextMeasurer } from "#lib/features/canvas-ui/image-export/svg-text.ts";
 import { startShortSession } from "#lib/features/diagrams/start-short-session.ts";
 import type { CanvasLook } from "#lib/features/import-export/editor-export-source.ts";
 import type { ServerStorage } from "#lib/storage/server-storage.ts";
 
-import { shareImageScale } from "./share-image-scale.ts";
+import { longestSidesFor, shareImageScale, type FittingImage } from "./share-image-scale.ts";
 import { ShareImageSender } from "./share-image-sender.ts";
 
-/** The longer side's limit in pixels (SH-04.2), then smaller ones for an image over 5 MiB. */
-const longestSides = [4096, 2896, 2048] as const;
-/** The largest image the server stores (SH-04.2). */
-const maximumBytes = 5 * 1024 * 1024;
+/** A PNG no larger than the server stores (SH-04.2). */
+const fileSettings: ImageFileSettings = {
+  mediaType: "image/png",
+  qualities: [undefined],
+  maximumBytes: 5 * 1024 * 1024,
+};
 /** About how much SVG is painted in one step, in characters. */
 const layerTextLength = 100_000;
 /** What a diagram with nothing in it is drawn as: the empty canvas. */
@@ -33,6 +40,7 @@ export function createShareImageSender(options: {
   canvasLook: () => CanvasLook;
 }): ShareImageSender {
   const { storage, diagramId, canvasLook } = options;
+  let lastImage: FittingImage | null = null;
   return new ShareImageSender({
     isPublic: () => storage.accessOf(diagramId)?.visibility === "public",
     draw: async () => {
@@ -40,16 +48,27 @@ export function createShareImageSender(options: {
       if (saved === null) {
         return null;
       }
-      const image = await drawShareImage(saved.bytes, canvasLook());
-      return image === null ? null : { revision: saved.revision, image };
+      const drawn = await drawShareImage(saved.bytes, canvasLook(), lastImage);
+      if (drawn === null) {
+        return null;
+      }
+      lastImage = drawn.fitting;
+      return { revision: saved.revision, image: drawn.image };
     },
     upload: (revision, image) => storage.uploadShareImage(diagramId, revision, image),
     waitForIdle,
   });
 }
 
-/** The document as a PNG the server stores, or null when even a small one is over its limit. */
-async function drawShareImage(bytes: ArrayBuffer, canvasLook: CanvasLook): Promise<Blob | null> {
+/**
+ * The document as a PNG the server stores, with the size that was small enough (null for an empty
+ * diagram); null when even a small one is over the server's limit.
+ */
+async function drawShareImage(
+  bytes: ArrayBuffer,
+  canvasLook: CanvasLook,
+  lastImage: FittingImage | null,
+): Promise<{ image: Blob; fitting: FittingImage | null } | null> {
   const { render, notation, dialect } = await readDrawing(bytes);
   const optionsAt = (scale: number): DiagramSvgOptions => ({
     style: "onlineDocs",
@@ -63,17 +82,18 @@ async function drawShareImage(bytes: ArrayBuffer, canvasLook: CanvasLook): Promi
     measureText: canvasTextMeasurer(),
   });
   await waitForIdle();
-  // Its first layer is the page alone, which says the size.
-  const fullSize = diagramSvgLayers(render, optionsAt(1), 1).next().value;
+  const fullSize = diagramImageSize(render, 1);
   if (!fullSize) {
-    return rasterizeSvgLayers([emptyCanvas()], waitForIdle);
+    const image = await rasterizeSvgLayers([emptyCanvas()], waitForIdle, fileSettings);
+    return image && { image, fitting: null };
   }
-  for (const longestSide of longestSides) {
+  const drawing = { fullSize, objectCount: render.length };
+  for (const longestSide of longestSidesFor(drawing, lastImage)) {
     const scale = shareImageScale(fullSize, longestSide);
     const layers = diagramSvgLayers(render, optionsAt(scale), layerTextLength);
-    const image = await rasterizeSvgLayers(layers, waitForIdle);
-    if (image !== null && image.size <= maximumBytes) {
-      return image;
+    const image = await rasterizeSvgLayers(layers, waitForIdle, fileSettings);
+    if (image !== null) {
+      return { image, fitting: { ...drawing, longestSide } };
     }
   }
   return null;
@@ -96,25 +116,4 @@ function emptyCanvas(): DiagramSvg {
   const { width, height } = emptySize;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${lightThemeColors.background}"/></svg>`;
   return { svg, width, height };
-}
-
-/**
- * Resolves when the page has nothing better to do. A hidden page has nobody waiting for it, and
- * browsers slow its idle time and timers down, so there it is only the next task.
- */
-function waitForIdle(): Promise<void> {
-  return new Promise((resolve) => {
-    if (document.visibilityState === "hidden") {
-      const { port1, port2 } = new MessageChannel();
-      port1.onmessage = () => {
-        port1.close();
-        resolve();
-      };
-      port2.postMessage(null);
-    } else if ("requestIdleCallback" in globalThis) {
-      requestIdleCallback(() => resolve(), { timeout: 1000 });
-    } else {
-      setTimeout(resolve, 20);
-    }
-  });
 }
