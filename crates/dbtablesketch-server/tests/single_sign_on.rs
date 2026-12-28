@@ -66,7 +66,7 @@ async fn tm_08_3_a_connected_person_signs_in_and_opens_the_page_they_asked_for()
         .send(Method::GET, SESSION_PATH, None, Some(&token))
         .await;
     assert_eq!(session.status, StatusCode::OK);
-    assert_eq!(session.json()["email"], MEMBER_EMAIL);
+    assert_eq!(session.json()["user"]["email"], MEMBER_EMAIL);
 
     let token_requests = provider.token_requests();
     assert_eq!(token_requests.len(), 1);

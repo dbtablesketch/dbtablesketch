@@ -216,7 +216,7 @@ async fn tm_08_5_with_the_setting_on_a_first_sign_in_makes_a_member_without_a_pa
     let session = server
         .send(Method::GET, "/api/auth/session", None, Some(&token))
         .await;
-    assert_eq!(session.json()["email"], NEW_EMAIL);
+    assert_eq!(session.json()["user"]["email"], NEW_EMAIL);
     assert_eq!(user_count(&server).await, 3);
 }
 
