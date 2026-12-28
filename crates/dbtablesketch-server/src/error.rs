@@ -13,7 +13,12 @@
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
 //!   answer for both (SV-04.3).
-//! - `account_suspended` (403): sign-in with the right password to a suspended account (SV-10.3).
+//! - `account_suspended` (403): sign-in with the right password, or through the provider, to a suspended
+//!   account (SV-10.3, TM-08.7).
+//! - `sign_in_failed` (401): signing in at the provider came to nothing, whichever check refused it
+//!   (TM-08.3).
+//! - `no_account` (403): the provider vouched for somebody who has no account here, or may not have one,
+//!   the same answer for both (TM-08.4).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
 //! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
@@ -188,6 +193,16 @@ pub enum AppError {
     /// (SV-10.3).
     #[error("account suspended")]
     AccountSuspended,
+    /// Signing in at the provider came to nothing: 401, code `sign_in_failed` (TM-08.3). Which check
+    /// refused it is in the log at most.
+    #[error("sign-in at the provider failed")]
+    SignInFailed,
+    /// The provider vouched for somebody without an account here: 403, code `no_account` (TM-08.4).
+    #[error("no account for this sign-in")]
+    NoAccount {
+        /// What to do about it, with the provider's name.
+        message: String,
+    },
     /// No working session: 401, code `unauthenticated`.
     #[error("unauthenticated")]
     Unauthenticated,
@@ -487,6 +502,8 @@ impl AppError {
             Self::InvalidFields(_) => "invalid_fields",
             Self::InvalidCredentials => "invalid_credentials",
             Self::AccountSuspended => "account_suspended",
+            Self::SignInFailed => "sign_in_failed",
+            Self::NoAccount { .. } => "no_account",
             Self::Unauthenticated => "unauthenticated",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
@@ -582,9 +599,12 @@ impl AppError {
             | Self::IssuerMismatch
             | Self::PublicUrlRequired
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
+            Self::InvalidCredentials | Self::SignInFailed | Self::Unauthenticated => {
+                StatusCode::UNAUTHORIZED
+            }
             Self::Forbidden { .. }
             | Self::AccountSuspended
+            | Self::NoAccount { .. }
             | Self::CrossOrigin
             | Self::SignUpClosed
             | Self::InvitationEmailMismatch
@@ -681,6 +701,8 @@ impl AppError {
             Self::InvalidFields(_) => "Some fields need changes.",
             Self::InvalidCredentials => "Email or password is incorrect.",
             Self::AccountSuspended => "This account is suspended. Ask the admin of this instance.",
+            Self::SignInFailed => "Signing in did not work. Try again.",
+            Self::NoAccount { message } => message,
             Self::Unauthenticated => "Sign in to continue.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",

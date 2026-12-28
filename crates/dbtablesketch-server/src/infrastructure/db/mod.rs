@@ -89,6 +89,7 @@ mod invitation_sql;
 mod notification_sql;
 mod password_reset_sql;
 mod postgres;
+mod single_sign_on_sql;
 mod sqlite;
 mod team_sql;
 mod user_list_sql;
@@ -130,6 +131,7 @@ use crate::features::sharing::repository::{
     DiagramAccess, SharedVersion, SharedVersionListEntry, SharingRepository, Visibility,
 };
 use crate::features::sharing::share_id::ShareId;
+use crate::features::single_sign_on::repository::SingleSignOnRepository;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::teams::groups::repository::UserGroupRepository;
 use crate::features::teams::repository::TeamRepository;
@@ -151,6 +153,8 @@ pub struct AppDatabase {
     pub instance_users: Arc<dyn InstanceUserRepository>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
+    /// Where the sign-ins at the provider and the connected identities are stored.
+    pub single_sign_on: Arc<dyn SingleSignOnRepository>,
     /// Where a person's level on a diagram is read.
     pub access: Arc<dyn AccessRepository>,
     /// Where grants on diagrams are stored.
@@ -216,6 +220,7 @@ impl From<SqliteDatabase> for AppDatabase {
             users: ports.clone(),
             instance_users: ports.clone(),
             sessions: ports.clone(),
+            single_sign_on: ports.clone(),
             access: ports.clone(),
             grants: ports.clone(),
             teams: ports.clone(),
@@ -248,6 +253,7 @@ impl From<PostgresDatabase> for AppDatabase {
             users: ports.clone(),
             instance_users: ports.clone(),
             sessions: ports.clone(),
+            single_sign_on: ports.clone(),
             access: ports.clone(),
             grants: ports.clone(),
             teams: ports.clone(),

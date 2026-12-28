@@ -8,7 +8,8 @@ use std::time::Duration;
 use axum::http::StatusCode;
 use dbtablesketch_server::features::single_sign_on::provider::{OpenIdProvider, ProviderProblem};
 use dbtablesketch_server::infrastructure::openid_provider::{
-    DISCOVERY_KEPT_FOR, HttpOpenIdProvider, MAX_ANSWER_BYTES, UNKNOWN_KEY_PAUSE,
+    DISCOVERY_KEPT_FOR, DISCOVERY_USABLE_FOR, FAILURE_PAUSE, FAILURE_PAUSE_WHILE_USABLE,
+    HttpOpenIdProvider, MAX_ANSWER_BYTES, UNKNOWN_KEY_PAUSE,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -212,4 +213,63 @@ async fn tm_08_3_an_unknown_key_has_the_keys_read_again_at_most_once_a_minute() 
         .expect("what is kept is answered");
     assert_eq!(kept.jwks().keys().len(), 2);
     assert_eq!(provider.requested_paths().len(), 5);
+}
+
+// AC: TM-08.3
+#[tokio::test]
+async fn tm_08_3_everybody_who_waits_for_a_provider_that_hangs_gets_its_one_failure() {
+    let provider = FakeOpenIdProvider::start().await;
+    provider.answer_otherwise(DISCOVERY_PATH, Some(OtherProviderAnswer::Nothing));
+    let client = HttpOpenIdProvider::with_request_timeout(SHORT_REQUEST_TIMEOUT);
+    let asked_at = fixed_now();
+    let ask = |now| client.discovery(&provider.issuer, now);
+    let answers = tokio::join!(
+        ask(asked_at),
+        ask(asked_at),
+        ask(asked_at),
+        ask(asked_at),
+        ask(asked_at)
+    );
+    for answer in [answers.0, answers.1, answers.2, answers.3, answers.4] {
+        assert_eq!(answer.err(), Some(ProviderProblem::Unreachable));
+    }
+    assert_eq!(provider.requested_paths().len(), 1, "it is asked once");
+
+    // The pause begins when the failure is known, here the timeout after it was asked.
+    provider.answer_otherwise(DISCOVERY_PATH, None);
+    let still_paused = ask(asked_at + FAILURE_PAUSE).await;
+    assert_eq!(still_paused.err(), Some(ProviderProblem::Unreachable));
+    assert_eq!(provider.requested_paths().len(), 1);
+    let after_pause = asked_at + FAILURE_PAUSE + Duration::from_secs(60);
+    assert!(ask(after_pause).await.is_ok(), "it is asked again");
+}
+
+// AC: TM-08.3
+#[tokio::test]
+async fn tm_08_3_what_was_read_is_used_a_while_longer_when_the_provider_is_down() {
+    let provider = FakeOpenIdProvider::start().await;
+    let client = HttpOpenIdProvider::with_request_timeout(SHORT_REQUEST_TIMEOUT);
+    let read_at = fixed_now();
+    let ask = |now| client.discovery(&provider.issuer, now);
+    assert!(ask(read_at).await.is_ok());
+    let status = OtherProviderAnswer::Status(StatusCode::SERVICE_UNAVAILABLE);
+    provider.answer_otherwise(DISCOVERY_PATH, Some(status));
+
+    let due_at = read_at + DISCOVERY_KEPT_FOR;
+    assert!(ask(due_at).await.is_ok(), "what is kept is used");
+    assert_eq!(provider.requested_paths().len(), 3, "it was asked");
+    let in_pause = due_at + FAILURE_PAUSE_WHILE_USABLE - Duration::from_secs(1);
+    assert!(ask(in_pause).await.is_ok());
+    assert_eq!(provider.requested_paths().len(), 3, "nobody waits for it");
+    let too_old = ask(read_at + DISCOVERY_USABLE_FOR).await;
+    assert_eq!(too_old.err(), Some(ProviderProblem::Unreachable));
+
+    // Another issuer in the document is an answer, not a failure to wait out.
+    provider.answer_otherwise(DISCOVERY_PATH, None);
+    let client = HttpOpenIdProvider::with_request_timeout(SHORT_REQUEST_TIMEOUT);
+    let ask = |now| client.discovery(&provider.issuer, now);
+    assert!(ask(read_at).await.is_ok());
+    provider.change_discovery("issuer", json!("https://id.example.com"));
+    let mismatch = ask(due_at).await;
+    assert_eq!(mismatch.err(), Some(ProviderProblem::IssuerMismatch));
 }

@@ -146,7 +146,7 @@ pub(crate) fn signed_in_answer(
     started_session: StartedSession,
     session_cookies: SessionCookies,
 ) -> Response {
-    let cookie = session_cookies.set(started_session.token.as_str());
+    let cookie = session_cookies.set(started_session.token.as_str(), started_session.lifetime);
     let body: UserBody = started_session.user.into();
     (status, [(SET_COOKIE, cookie)], Json(body)).into_response()
 }

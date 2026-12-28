@@ -303,9 +303,10 @@ async fn tm_08_4_an_identity_belongs_to_one_account_and_goes_with_it() {
     }
     database
         .execute(
-            "INSERT INTO sign_in_attempts (state_hash, nonce, pkce_verifier, next, \
-             session_token_hash, expires_at) \
-             VALUES ('state', 'nonce', 'verifier', '/', 'session-of-ada', '2026-12-28T09:40:00Z')",
+            "INSERT INTO sign_in_attempts (state_hash, browser_token_hash, issuer, nonce, \
+             pkce_verifier, next, client_address, session_token_hash, expires_at) \
+             VALUES ('state', 'browser', 'https://id.example.com', 'nonce', 'verifier', '/', \
+             '127.0.0.1', 'session-of-ada', '2026-12-28T09:40:00Z')",
             &[],
         )
         .await;

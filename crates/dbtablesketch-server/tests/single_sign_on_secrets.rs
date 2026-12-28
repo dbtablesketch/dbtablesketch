@@ -1,6 +1,7 @@
-//! The provider's client secret stays secret (TM-08.1): it is saved, kept and refused over the real
-//! router and a real database, with every log line at `trace` captured from every thread. No answer,
-//! log line or table may hold it. No assertion message prints it.
+//! The secrets of single sign-on stay secret: the provider's client secret is saved, kept and refused
+//! (TM-08.1), and somebody signs in and is refused (TM-08.3), over the real router and a real database,
+//! with every log line at `trace` captured from every thread. No answer, log line or table may hold the
+//! client secret, and no answer or log line anything of a sign-in. No assertion message prints one.
 
 mod common;
 
@@ -13,9 +14,12 @@ use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
 use serde_json::{Value, json};
 
 use common::fake_openid_provider::{DISCOVERY_PATH, FakeOpenIdProvider, OtherProviderAnswer};
+use common::provider_sign_in::{CONNECTED_SUBJECT, PROVIDER_CODE};
+use common::sharing_server::session_token;
 use common::single_sign_on_server::{
     SINGLE_SIGN_ON_PATH, SingleSignOnServer, client_secret, working_single_sign_on_settings,
 };
+use common::team_server::MEMBER_USER_ID;
 use common::test_password;
 
 /// Every log line written while the test runs, from any thread.
@@ -34,9 +38,55 @@ impl Write for CapturedLogs {
     }
 }
 
-// AC: TM-08.1
+/// Signs the connected person in and has a second sign-in refused, and answers what no log line and no
+/// answer's body may hold, each with a name to print.
+async fn sign_in_secrets(
+    server: &SingleSignOnServer,
+    provider: &FakeOpenIdProvider,
+) -> Vec<(&'static str, String)> {
+    server.connect(&provider.issuer, MEMBER_USER_ID).await;
+    let mut secrets = vec![
+        ("the code", PROVIDER_CODE.to_owned()),
+        ("the subject", CONNECTED_SUBJECT.to_owned()),
+        ("the access token", "access-of-the-fake-provider".to_owned()),
+    ];
+    for is_good in [true, false] {
+        let browser = server.send_to_provider("%2F").await;
+        let verifiers = server
+            .people
+            .database
+            .text_rows("SELECT pkce_verifier FROM sign_in_attempts", &[])
+            .await;
+        secrets.push(("the verifier", verifiers[0][0].clone()));
+        let mut claims = server.good_claims(provider, &browser);
+        claims["email"] = json!("claimed@example.com");
+        if !is_good {
+            claims["aud"] = json!("audience-of-another-client");
+        }
+        let token = provider.signing_key.token(&claims);
+        provider.give_token(&token);
+        let answer = server.come_back(&browser).await;
+        if is_good {
+            assert_eq!(answer.status, StatusCode::SEE_OTHER);
+            secrets.push(("the session token", session_token(&answer)));
+        } else {
+            assert_eq!(answer.error_code(), "sign_in_failed");
+        }
+        secrets.extend([
+            ("the ID token", token),
+            ("the state", browser.state),
+            ("the nonce", browser.nonce),
+            ("the browser's token", browser.browser_token),
+        ]);
+    }
+    secrets.push(("a claimed email", "claimed@example.com".to_owned()));
+    secrets.push(("a claim", "audience-of-another-client".to_owned()));
+    secrets
+}
+
+// AC: TM-08.1, TM-08.3
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn tm_08_1_no_answer_log_line_or_table_holds_the_client_secret() {
+async fn tm_08_1_no_answer_log_line_or_table_holds_a_secret_of_single_sign_on() {
     let captured_logs = CapturedLogs::default();
     let log_writer = captured_logs.clone();
     // The only test in this binary, so it owns the process-wide subscriber.
@@ -55,6 +105,7 @@ async fn tm_08_1_no_answer_log_line_or_table_holds_the_client_secret() {
     server
         .save_accepted(working_single_sign_on_settings(&provider.issuer))
         .await;
+    let sign_in_secrets = sign_in_secrets(&server, &provider).await;
     server.read().await;
     server.save_accepted(json!({ "button_name": "Shop" })).await;
     let refused = server
@@ -107,6 +158,10 @@ async fn tm_08_1_no_answer_log_line_or_table_holds_the_client_secret() {
         logs.contains("the sign-in provider names another issuer"),
         "the provider's problems are captured"
     );
+    assert!(
+        logs.contains("the ID token is for another client"),
+        "why a sign-in is refused is captured"
+    );
     let rows = server.stored_rows().await;
     let stored: Value = serde_json::from_str(&rows[0][1]).expect("the row is JSON");
     assert!(stored["encrypted_client_secret"].is_string());
@@ -126,6 +181,11 @@ async fn tm_08_1_no_answer_log_line_or_table_holds_the_client_secret() {
             ("the client secret", secret.as_str()),
             ("the refused secret", refused_secret.trim_end()),
         ] {
+            assert!(!text.contains(hidden_text), "{place} holds {text_name}");
+        }
+    }
+    for (place, text) in [("an answer", &bodies), ("a log line", &logs)] {
+        for (text_name, hidden_text) in &sign_in_secrets {
             assert!(!text.contains(hidden_text), "{place} holds {text_name}");
         }
     }

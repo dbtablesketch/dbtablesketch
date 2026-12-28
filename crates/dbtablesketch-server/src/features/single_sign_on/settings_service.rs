@@ -103,7 +103,9 @@ impl SingleSignOnSettingsService {
                 .read_discovery(&settings_after.client.issuer, self.clock.now())
                 .await
                 .map_err(|problem| match problem {
-                    ProviderProblem::Unreachable => AppError::IssuerUnreachable,
+                    ProviderProblem::Unreachable | ProviderProblem::SignInRefused => {
+                        AppError::IssuerUnreachable
+                    }
                     ProviderProblem::IssuerMismatch => AppError::IssuerMismatch,
                 })?;
         }

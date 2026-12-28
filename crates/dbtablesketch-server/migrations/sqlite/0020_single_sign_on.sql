@@ -31,13 +31,17 @@ CREATE TABLE external_identities (
 CREATE UNIQUE INDEX external_identities_user_id ON external_identities (user_id, issuer);
 
 -- A sign-in at the provider that is under way (TM-08.3). `state_hash` is the SHA-256 of the `state` the
--- browser brings back. `next` is the page to open afterwards. `session_token_hash` is the session that
+-- browser brings back, `browser_token_hash` that of the cookie of the browser that started. `issuer` is
+-- the provider it was sent to, and `client_address` bounds how many one address can have. `next` is the page to open afterwards. `session_token_hash` is the session that
 -- connects an identity, NULL for signing in; the attempt ends with it.
 CREATE TABLE sign_in_attempts (
     state_hash TEXT PRIMARY KEY NOT NULL,
+    browser_token_hash TEXT NOT NULL,
+    issuer TEXT NOT NULL,
     nonce TEXT NOT NULL,
     pkce_verifier TEXT NOT NULL,
     next TEXT NOT NULL,
+    client_address TEXT NOT NULL,
     session_token_hash TEXT REFERENCES sessions(token_hash) ON DELETE CASCADE,
     expires_at TEXT NOT NULL
 );

@@ -36,6 +36,7 @@ use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::password_reset::requests::PasswordResetRequests;
 use crate::features::sharing::repository::SharingRepository;
 use crate::features::single_sign_on::provider::OpenIdProvider;
+use crate::features::single_sign_on::repository::SingleSignOnRepository;
 use crate::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::snapshots::snapshot_limit::SnapshotLimiter;
@@ -74,6 +75,8 @@ pub struct AppState {
     pub clock: Arc<dyn Clock>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
+    /// Where the sign-ins at the provider and the connected identities are stored (TM-08).
+    pub single_sign_on: Arc<dyn SingleSignOnRepository>,
     /// Where a person's level on a diagram is read (TM-03).
     pub access: Arc<dyn AccessRepository>,
     /// Where grants on diagrams are stored (TM-04).
@@ -185,6 +188,7 @@ impl AppState {
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
             sessions: database.sessions,
+            single_sign_on: database.single_sign_on,
             access: database.access,
             grants: database.grants,
             teams: database.teams,

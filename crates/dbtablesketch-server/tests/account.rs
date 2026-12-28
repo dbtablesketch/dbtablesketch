@@ -19,7 +19,7 @@ use dbtablesketch_server::features::accounts::repository::{
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
 use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
-use dbtablesketch_server::features::auth::repository::NewSession;
+use dbtablesketch_server::features::auth::repository::{NewSession, SignedInWith};
 use dbtablesketch_server::features::auth::sign_in_limit::{
     FAILED_SIGN_INS_PER_EMAIL, SignInLimiter,
 };
@@ -563,6 +563,7 @@ async fn ac_01_6_the_repository_deletes_every_other_session_of_the_user() {
         user_id: user_id.to_owned(),
         created_at: fixed_now(),
         expires_at: fixed_now() + time::Duration::days(30),
+        signed_in_with: SignedInWith::Password,
     };
     for (token_hash, user_id) in [
         ("kept-hash", admin_id.as_str()),

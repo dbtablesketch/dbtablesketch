@@ -1,6 +1,7 @@
 //! An OpenID Connect provider that runs inside a test (TM-08): a real HTTP server on a free local port
 //! with a discovery document and its keys, which a test can change to anything wrong. It signs any
-//! claims with ES256, also with a key it does not name, or not at all. Beside it a provider for the
+//! claims with ES256, also with a key it does not name, with the client secret, or not at all. It gives
+//! the token a test chose for every code, and keeps the requests for one. Beside it a provider for the
 //! tests that are not about one.
 
 use std::collections::HashMap;
@@ -12,11 +13,16 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::State;
-use axum::http::header::{CONTENT_TYPE, LOCATION};
-use axum::http::{Response, StatusCode, Uri};
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, LOCATION};
+use axum::http::{HeaderMap, Response, StatusCode, Uri};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use dbtablesketch_server::features::single_sign_on::provider::{OpenIdProvider, ProviderProblem};
+use dbtablesketch_server::features::single_sign_on::identity::ProviderIdentity;
+use dbtablesketch_server::features::single_sign_on::provider::{
+    AuthorizationRequest, CodeExchange, OpenIdProvider, ProviderProblem,
+};
+use openidconnect::url::Url;
+use ring::hmac;
 use ring::rand::SystemRandom;
 use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair};
 use serde_json::{Value, json};
@@ -29,6 +35,12 @@ pub const DISCOVERY_PATH: &str = "/.well-known/openid-configuration";
 /// The path of the keys.
 pub const KEYS_PATH: &str = "/keys";
 
+/// The path that changes a code into a token.
+pub const TOKEN_PATH: &str = "/token";
+
+/// The path a browser is sent to.
+pub const AUTHORIZE_PATH: &str = "/authorize";
+
 /// A provider whose discovery document can always be read.
 pub struct ReadableOpenIdProvider;
 
@@ -40,6 +52,22 @@ impl OpenIdProvider for ReadableOpenIdProvider {
         _now: OffsetDateTime,
     ) -> Result<(), ProviderProblem> {
         Ok(())
+    }
+
+    async fn authorization_address(
+        &self,
+        _request: &AuthorizationRequest<'_>,
+        _now: OffsetDateTime,
+    ) -> Result<String, ProviderProblem> {
+        Err(ProviderProblem::Unreachable)
+    }
+
+    async fn exchange_code(
+        &self,
+        _exchange: &CodeExchange<'_>,
+        _now: OffsetDateTime,
+    ) -> Result<ProviderIdentity, ProviderProblem> {
+        Err(ProviderProblem::SignInRefused)
     }
 }
 
@@ -97,6 +125,15 @@ pub fn unsigned_token(claims: &Value) -> String {
     format!("{}.{}.", encoded(&header), encoded(claims))
 }
 
+/// A token with these claims that the client secret signs, with `HS256`.
+pub fn token_signed_with_secret(claims: &Value, client_secret: &str) -> String {
+    let header = json!({ "alg": "HS256", "typ": "JWT" });
+    let signed_part = format!("{}.{}", encoded(&header), encoded(claims));
+    let key = hmac::Key::new(hmac::HMAC_SHA256, client_secret.as_bytes());
+    let signature = hmac::sign(&key, signed_part.as_bytes());
+    format!("{signed_part}.{}", URL_SAFE_NO_PAD.encode(signature))
+}
+
 fn encoded(value: &Value) -> String {
     URL_SAFE_NO_PAD.encode(value.to_string())
 }
@@ -118,6 +155,16 @@ struct ProviderState {
     documents: HashMap<String, Value>,
     other_answers: HashMap<String, OtherProviderAnswer>,
     requested_paths: Vec<String>,
+    token_requests: Vec<TokenRequest>,
+}
+
+/// A request for a token, as the server sent it.
+#[derive(Clone)]
+pub struct TokenRequest {
+    /// The `Authorization` header, empty without one.
+    pub authorization: String,
+    /// The form in its body.
+    pub form: HashMap<String, String>,
 }
 
 type SharedState = Arc<Mutex<ProviderState>>;
@@ -148,8 +195,8 @@ impl FakeOpenIdProvider {
             DISCOVERY_PATH,
             json!({
                 "issuer": provider.issuer,
-                "authorization_endpoint": provider.address("/authorize"),
-                "token_endpoint": provider.address("/token"),
+                "authorization_endpoint": provider.address(AUTHORIZE_PATH),
+                "token_endpoint": provider.address(TOKEN_PATH),
                 "jwks_uri": provider.address(KEYS_PATH),
                 "end_session_endpoint": provider.address("/sign-out"),
                 "response_types_supported": ["code"],
@@ -195,6 +242,23 @@ impl FakeOpenIdProvider {
         };
     }
 
+    /// Gives this ID token for every code from now on.
+    pub fn give_token(&self, id_token: &str) {
+        self.set_document(
+            TOKEN_PATH,
+            json!({
+                "access_token": "access-of-the-fake-provider",
+                "token_type": "Bearer",
+                "id_token": id_token,
+            }),
+        );
+    }
+
+    /// Every request for a token so far, in their order.
+    pub fn token_requests(&self) -> Vec<TokenRequest> {
+        self.locked_state().token_requests.clone()
+    }
+
     /// The path of every request so far, in their order.
     pub fn requested_paths(&self) -> Vec<String> {
         self.locked_state().requested_paths.clone()
@@ -211,11 +275,36 @@ impl FakeOpenIdProvider {
     }
 }
 
-async fn answer(State(state): State<SharedState>, uri: Uri) -> Response<Body> {
+/// The query of an address, or of a form after a `?`, by its names.
+pub fn query_of(address: &str) -> HashMap<String, String> {
+    Url::parse("http://localhost")
+        .and_then(|base| base.join(address))
+        .expect("an address")
+        .query_pairs()
+        .into_owned()
+        .collect()
+}
+
+async fn answer(
+    State(state): State<SharedState>,
+    uri: Uri,
+    headers: HeaderMap,
+    body: String,
+) -> Response<Body> {
     let path = uri.path().to_owned();
     let (document, other_answer) = {
         let mut state = state.lock().expect("the state lock is not poisoned");
         state.requested_paths.push(path.clone());
+        if path == TOKEN_PATH {
+            let authorization = headers
+                .get(AUTHORIZATION)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default();
+            state.token_requests.push(TokenRequest {
+                authorization: authorization.to_owned(),
+                form: query_of(&format!("?{body}")),
+            });
+        }
         (
             state.documents.get(&path).cloned(),
             state.other_answers.get(&path).cloned(),

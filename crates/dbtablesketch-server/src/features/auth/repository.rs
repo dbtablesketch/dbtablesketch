@@ -15,6 +15,40 @@ pub trait SetupState: Send + Sync {
     async fn has_any_user(&self) -> Result<bool, AppError>;
 }
 
+/// How a session started, as the `sessions` table names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignedInWith {
+    /// With a password, or by making an account.
+    Password,
+    /// At the organization's provider (TM-08).
+    Provider,
+}
+
+impl SignedInWith {
+    /// The value the table holds.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Password => "password",
+            Self::Provider => "provider",
+        }
+    }
+
+    /// The way behind a stored value, `None` for any other text.
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Password, Self::Provider]
+            .into_iter()
+            .find(|way| way.as_str() == text)
+    }
+
+    /// The same way in the audit log.
+    pub fn account_way(self) -> AccountWay {
+        match self {
+            Self::Password => AccountWay::Password,
+            Self::Provider => AccountWay::Provider,
+        }
+    }
+}
+
 /// A session to store. Only the token's hash, never the token (SV-04.5).
 pub struct NewSession {
     /// The SHA-256 of the cookie's token, as lowercase hex.
@@ -25,6 +59,8 @@ pub struct NewSession {
     pub created_at: OffsetDateTime,
     /// When the session stops working unless it is renewed.
     pub expires_at: OffsetDateTime,
+    /// How it starts.
+    pub signed_in_with: SignedInWith,
 }
 
 /// A stored session with its user.
@@ -36,6 +72,8 @@ pub struct StoredSession {
     pub last_used_at: OffsetDateTime,
     /// When the session stops working unless it is renewed.
     pub expires_at: OffsetDateTime,
+    /// How it started. One from the provider is never renewed (TM-08.7).
+    pub signed_in_with: SignedInWith,
 }
 
 /// A sign-in for the audit log, done or failed (SV-12.2).

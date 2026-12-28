@@ -4,6 +4,9 @@
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
+use super::identity::ProviderIdentity;
+use crate::config::SecretSetting;
+
 /// Why the provider cannot be used. No kind holds anything the provider said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ProviderProblem {
@@ -13,6 +16,45 @@ pub enum ProviderProblem {
     /// The discovery document names another issuer than the one it was asked for.
     #[error("the provider's discovery document names another issuer")]
     IssuerMismatch,
+    /// The provider gave no token for the code, or one that fails a check (TM-08.3).
+    #[error("the provider's answer to a sign-in is refused")]
+    SignInRefused,
+}
+
+/// This server as the provider knows it, for one sign-in.
+pub struct ClientAtProvider<'a> {
+    /// The provider's issuer.
+    pub issuer: &'a str,
+    /// The client id.
+    pub client_id: &'a str,
+    /// Where the provider sends the browser back to.
+    pub redirect_address: &'a str,
+}
+
+/// What a browser is sent to the provider with. Not `Debug`: it holds secrets of the attempt.
+pub struct AuthorizationRequest<'a> {
+    /// This server there.
+    pub client: ClientAtProvider<'a>,
+    /// Comes back with the browser.
+    pub state: &'a str,
+    /// Comes back inside the ID token.
+    pub nonce: &'a str,
+    /// Only its SHA-256 goes along (PKCE `S256`).
+    pub pkce_verifier: &'a str,
+}
+
+/// What a code is changed into an identity with. Not `Debug`: it holds secrets.
+pub struct CodeExchange<'a> {
+    /// This server there, with the same redirect address as the request had.
+    pub client: ClientAtProvider<'a>,
+    /// The client secret.
+    pub client_secret: &'a SecretSetting,
+    /// The code the browser brought back.
+    pub code: &'a str,
+    /// The nonce the ID token must have.
+    pub nonce: &'a str,
+    /// The verifier behind the request's challenge.
+    pub pkce_verifier: &'a str,
 }
 
 /// The organization's OpenID Connect provider.
@@ -25,4 +67,19 @@ pub trait OpenIdProvider: Send + Sync {
         issuer: &str,
         now: OffsetDateTime,
     ) -> Result<(), ProviderProblem>;
+
+    /// The address at the provider where the person signs in, for the authorization code flow.
+    async fn authorization_address(
+        &self,
+        request: &AuthorizationRequest<'_>,
+        now: OffsetDateTime,
+    ) -> Result<String, ProviderProblem>;
+
+    /// Changes the code into the ID token and checks it: signature, algorithm, issuer, audience,
+    /// authorized party, nonce and expiry (TM-08.3).
+    async fn exchange_code(
+        &self,
+        exchange: &CodeExchange<'_>,
+        now: OffsetDateTime,
+    ) -> Result<ProviderIdentity, ProviderProblem>;
 }

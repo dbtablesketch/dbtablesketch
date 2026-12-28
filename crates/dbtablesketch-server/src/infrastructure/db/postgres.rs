@@ -16,6 +16,7 @@ mod invitations;
 mod notifications;
 mod password_resets;
 mod place_locks;
+mod single_sign_on;
 mod teams;
 mod users;
 
@@ -55,7 +56,7 @@ use crate::features::audit::event::{
 };
 use crate::features::audit::kind::AuditKind;
 use crate::features::auth::repository::{
-    NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
+    NewSession, SessionRepository, SetupState, SignInAttempt, SignedInWith, StoredSession,
 };
 use crate::features::diagrams::place::{MoveCheck, MoveOutlook};
 use crate::features::diagrams::repository::{
@@ -610,7 +611,7 @@ impl SessionRepository for PostgresDatabase {
         }
         sqlx::query(
             "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at, \
-             signed_in_at) VALUES ($1, $2, $3, $4, $5, $6)",
+             signed_in_at, signed_in_with) VALUES ($1, $2, $3, $4, $5, $6, $7)",
         )
         .bind(&new_session.token_hash)
         .bind(&new_session.user_id)
@@ -618,6 +619,7 @@ impl SessionRepository for PostgresDatabase {
         .bind(&created_at)
         .bind(&expires_at)
         .bind(&created_at)
+        .bind(new_session.signed_in_with.as_str())
         .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;
@@ -642,9 +644,9 @@ impl SessionRepository for PostgresDatabase {
     }
 
     async fn find_session(&self, token_hash: &str) -> Result<Option<StoredSession>, AppError> {
-        let row = sqlx::query_as::<_, (String, String, String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, String, String, String)>(
             "SELECT users.id, users.name, users.email, users.role, \
-             sessions.last_used_at, sessions.expires_at \
+             sessions.last_used_at, sessions.expires_at, sessions.signed_in_with \
              FROM sessions JOIN users ON users.id = sessions.user_id \
              WHERE sessions.token_hash = $1",
         )
@@ -652,7 +654,7 @@ impl SessionRepository for PostgresDatabase {
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
-        let Some((id, name, email, role, last_used_at, expires_at)) = row else {
+        let Some((id, name, email, role, last_used_at, expires_at, signed_in_with)) = row else {
             return Ok(None);
         };
         Ok(Some(StoredSession {
@@ -664,6 +666,8 @@ impl SessionRepository for PostgresDatabase {
             },
             last_used_at: read_time(&last_used_at)?,
             expires_at: read_time(&expires_at)?,
+            signed_in_with: SignedInWith::parse(&signed_in_with)
+                .ok_or_else(|| AppError::internal("a stored session has a known way"))?,
         }))
     }
 

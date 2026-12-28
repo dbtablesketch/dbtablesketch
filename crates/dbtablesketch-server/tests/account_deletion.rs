@@ -9,7 +9,7 @@ use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::accounts::repository::{MEMBER_ROLE, NewUser};
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource};
 use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
-use dbtablesketch_server::features::auth::repository::NewSession;
+use dbtablesketch_server::features::auth::repository::{NewSession, SignedInWith};
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramListFields, NewDiagram, ThumbnailOutcome,
 };
@@ -107,6 +107,7 @@ async fn database_with_two_accounts(test_name: &str) -> TestDatabase {
                     user_id: user_id.to_owned(),
                     created_at: fixed_now(),
                     expires_at: fixed_now() + time::Duration::days(30),
+                    signed_in_with: SignedInWith::Password,
                 },
                 None,
             )

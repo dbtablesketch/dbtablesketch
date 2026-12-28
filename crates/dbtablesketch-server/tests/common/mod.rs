@@ -18,6 +18,7 @@ pub mod keeping_sender;
 pub mod live_client;
 pub mod mailing_server;
 pub mod notification_steps;
+pub mod provider_sign_in;
 mod running_server;
 pub mod sharing_server;
 pub mod signed_in_routes;
@@ -57,7 +58,7 @@ use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::auth::cookie::SESSION_COOKIE_NAME;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::repository::{
-    NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
+    NewSession, SessionRepository, SetupState, SignInAttempt, SignedInWith, StoredSession,
 };
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
@@ -108,7 +109,9 @@ use dbtablesketch_server::features::sharing::repository::{
     SharedVersionListEntry, SharingRepository,
 };
 use dbtablesketch_server::features::sharing::share_id::ShareId;
+use dbtablesketch_server::features::single_sign_on::repository::SingleSignOnRepository;
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
+use dbtablesketch_server::features::single_sign_on::sign_in_attempt::SignInAtProvider;
 use dbtablesketch_server::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository,
 };
@@ -1525,6 +1528,7 @@ impl SessionRepository for SignedInSessionRepository {
             user: fixture_user(),
             last_used_at: fixed_now(),
             expires_at: fixed_now() + time::Duration::days(30),
+            signed_in_with: SignedInWith::Password,
         }))
     }
 
@@ -1547,6 +1551,32 @@ impl SessionRepository for SignedInSessionRepository {
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
+    }
+}
+
+/// Single sign-on for tests without a database: no attempt is kept and nobody is connected.
+pub struct NoSingleSignOnRepository;
+
+#[async_trait]
+impl SingleSignOnRepository for NoSingleSignOnRepository {
+    async fn store_attempt(
+        &self,
+        _attempt: SignInAtProvider,
+        _now: OffsetDateTime,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn take_attempt(&self, _state_hash: &str) -> Result<Option<SignInAtProvider>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_user_by_identity(
+        &self,
+        _issuer: &str,
+        _subject: &str,
+    ) -> Result<Option<User>, AppError> {
+        Ok(None)
     }
 }
 
@@ -1596,6 +1626,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),
+        single_sign_on: Arc::new(NoSingleSignOnRepository),
         access: Arc::new(NoAccessRepository),
         grants: Arc::new(NoGrantRepository),
         teams: Arc::new(NoTeamRepository),

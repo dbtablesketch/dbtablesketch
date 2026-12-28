@@ -113,6 +113,8 @@ impl<'a> AuditEvent<'a> {
 pub enum AccountWay {
     /// With the account's password.
     Password,
+    /// At the organization's sign-in provider.
+    Provider,
     /// The first account of the instance, on `/setup`.
     Setup,
     /// By public sign-up.
@@ -131,7 +133,8 @@ pub enum AccountWay {
 pub enum SignInFailure {
     /// The password was wrong.
     WrongPassword,
-    /// The password was right and the account is suspended (SV-10.3).
+    /// The password was right, or the provider vouched for them, and the account is suspended
+    /// (SV-10.3, TM-08.7).
     AccountSuspended,
 }
 
