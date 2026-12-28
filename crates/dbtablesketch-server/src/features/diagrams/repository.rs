@@ -1,5 +1,7 @@
 //! The port diagrams are stored behind.
 
+use std::collections::HashSet;
+
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
@@ -7,6 +9,7 @@ use super::place::{MoveCheck, MoveOutlook};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::audit::event::AuditSource;
+use crate::features::discussions::anchor::Anchor;
 use crate::features::sharing::repository::DiagramAccess;
 
 /// The fields the list shows, read from the document at each save (decision D6).
@@ -46,6 +49,9 @@ pub struct DiagramChange {
     pub document: String,
     /// The fields the list shows, read from the document.
     pub list_fields: DiagramListFields,
+    /// The tables, groups and notes the document has. The threads of those that the stored one has
+    /// beside them keep their names (DS-05.1).
+    pub objects: HashSet<Anchor>,
     /// When the diagram was saved.
     pub updated_at: OffsetDateTime,
 }

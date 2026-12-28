@@ -5,6 +5,8 @@
 
 mod common;
 
+use std::collections::HashSet;
+
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::audit::event::AuditSource;
@@ -108,6 +110,7 @@ fn renaming_change(name: &str, updated_at: OffsetDateTime) -> DiagramChange {
     DiagramChange {
         document: document_text(DIAGRAM_ID, name),
         list_fields: list_fields(name, 2),
+        objects: HashSet::new(),
         updated_at,
     }
 }

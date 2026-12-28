@@ -74,7 +74,8 @@ pub async fn add_message(
 
 /// `GET /api/diagrams/{diagram_id}/discussions?status=open|resolved&cursor=` (DS-02.6): 200 with 50
 /// threads, the one with the newest message first; open ones without a status. 404 `not_found`, 422
-/// `invalid_fields`.
+/// `invalid_fields`. With `anchor_kind=table|group|note` and `anchor_id` it has only the threads about
+/// that object, also when the document lacks it.
 ///
 /// A thread that gets a message between two pages goes to the front. No later page has it: when it was
 /// on an earlier one it is not there twice, and when it was not, it is on the first page now. The

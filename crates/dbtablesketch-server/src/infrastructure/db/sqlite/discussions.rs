@@ -1,5 +1,7 @@
 //! The discussions in SQLite.
 
+use std::collections::HashSet;
+
 use async_trait::async_trait;
 use sqlx::SqliteConnection;
 use time::OffsetDateTime;
@@ -8,9 +10,10 @@ use super::{SqliteDatabase, check_level_for_write};
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::service::diagram_not_found;
+use crate::features::discussions::anchor::{Anchor, NamedObject};
 use crate::features::discussions::repository::{
     AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
-    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
+    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadFilter, ThreadStatus,
 };
 use crate::features::discussions::service::{
     level_to_delete, message_not_found, not_the_author, thread_not_found,
@@ -18,7 +21,7 @@ use crate::features::discussions::service::{
 use crate::infrastructure::db::discussion_sql::{
     self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MessageRow,
     ThreadRow, anchor_numbers, insert_error, is_by, is_message_sent_again, is_thread_sent_again,
-    list_threads_statement, listed_thread, stored_message, stored_thread,
+    list_threads_statement, listed_thread, stored_anchor, stored_message, stored_thread,
 };
 use crate::infrastructure::db::stored_time;
 
@@ -168,6 +171,7 @@ impl DiscussionRepository for SqliteDatabase {
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(StoredThread {
             anchor: new_anchor.anchor,
+            last_anchor_name: None,
             ..thread_before
         })
     }
@@ -314,16 +318,19 @@ impl DiscussionRepository for SqliteDatabase {
         &self,
         diagram_id: &str,
         reader: Reader<'_>,
-        status: ThreadStatus,
+        filter: &ThreadFilter,
         place: PagePlace,
     ) -> Result<Vec<ListedThread>, AppError> {
-        sqlx::query_as::<_, ListedThreadRow>(list_threads_statement(status))
+        let mut list = sqlx::query_as::<_, ListedThreadRow>(list_threads_statement(filter))
             .bind(diagram_id)
             .bind(reader.user_id)
             .bind(reader.read_before)
             .bind(place.before)
-            .bind(place.most)
-            .fetch_all(&self.readers)
+            .bind(place.most);
+        if let Some(object) = &filter.object {
+            list = list.bind(object.kind()).bind(object.object_id());
+        }
+        list.fetch_all(&self.readers)
             .await
             .map_err(AppError::internal)?
             .into_iter()
@@ -562,4 +569,46 @@ async fn read_message(
         .await
         .map_err(AppError::internal)?;
     stored_message(row)
+}
+
+/// The objects of the diagram that have a thread, also those that the document lacks.
+pub(super) async fn read_discussed_objects(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+) -> Result<HashSet<Anchor>, AppError> {
+    sqlx::query_as::<_, (String, Option<String>)>(discussion_sql::SELECT_DISCUSSED_OBJECTS)
+        .bind(diagram_id)
+        .fetch_all(connection)
+        .await
+        .map_err(AppError::internal)?
+        .into_iter()
+        .map(|(anchor_kind, anchor_id)| stored_anchor(&anchor_kind, anchor_id))
+        .collect()
+}
+
+/// Keeps the names of the objects that the transaction takes out of the diagram, for their threads
+/// (DS-05.1). Most changes take nothing out and ask nothing.
+pub(super) async fn keep_last_names(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    removed_objects: &[NamedObject],
+) -> Result<(), AppError> {
+    if removed_objects.is_empty() {
+        return Ok(());
+    }
+    let discussed_objects = read_discussed_objects(connection, diagram_id).await?;
+    for removed in removed_objects {
+        if !discussed_objects.contains(&removed.anchor) {
+            continue;
+        }
+        sqlx::query(discussion_sql::KEEP_LAST_NAME)
+            .bind(diagram_id)
+            .bind(removed.anchor.kind())
+            .bind(removed.anchor.object_id())
+            .bind(&removed.name)
+            .execute(&mut *connection)
+            .await
+            .map_err(AppError::internal)?;
+    }
+    Ok(())
 }

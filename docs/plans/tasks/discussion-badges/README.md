@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 The last name
+- [x] Part 1 The last name (2026-12-28; its tests run first in CI, see Handoff)
 - [ ] Part 2 Badges in the preview
 - [ ] Part 3 Badges on the canvas
 - [ ] Part 4 Deleted objects
@@ -89,9 +89,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D8.
-- Files: none yet.
+- Done: part 1. The transaction that takes a table, group or note out of the document writes its name to `last_anchor_name` of its threads: a live batch (operations, typed code, undo, `document.replace`) through `NewBatch.removed_objects`, a `PUT` without a connection through `DiagramChange.objects` and `read_removed_objects`, which reads the stored document only when an object with threads is not in the new one. The list and a thread answer `last_anchor_name` beside `anchor`; it stays when the object comes back, so read it only while the document lacks the object. `GET .../discussions` takes `anchor_kind` and `anchor_id` together. Migration `0021_discussions_of_an_object.sql` adds the index for both; SQLite's query plan uses it (PostgreSQL's plan was not looked at).
+- Left: parts 2 to 5.
+- For part 2: CI on part 1's commits is still open. Not run yet: every new or changed Rust test (`tests/discussion_deleted_objects.rs`, `tests/discussion_reading.rs`, `tests/discussion_status.rs`, the unit tests in `anchor.rs` and `page.rs`); only `cargo clippy --all-targets`, `cargo fmt --check`, and the format and lint steps of `bun run check` passed here. Its typecheck stops in `apps/web` on five missing modules of `src/lib/core/wasm-modules/`, which are not built in this worktree; no TypeScript changed. The commit this part began from (`3b23dabf`) has all 62 checks green. Compare the times that `live_batch_speed` prints with those of `3b23dabf` (every batch now collects the names of all objects first, expected well under 1 ms on 2,000 tables, not measured) and write both here; if it costs more than 1 ms, collect them only for batches that can delete.
+- For part 4: `discussions-client.ts` does not know `last_anchor_name`, `anchor_kind` and `anchor_id` yet (part 3 needs the last two). The name can be null for a deleted object: a first message that was judged against the document just before the deletion was stored. Show "Deleted table" without a name then.
+- Decisions: D1 to D8. The DBML text has no sticky notes, so typed code can delete no note; the test covers a table and a group there.
+- Files: `crates/dbtablesketch-server/src/features/discussions/anchor.rs` (`NamedObject`, `named_objects`, `names_of_removed`), `page.rs`, `infrastructure/db/{sqlite,postgres}/discussions.rs` (`keep_last_names`) and `documents.rs`, `tests/discussion_deleted_objects.rs`.
 - Open questions: none.

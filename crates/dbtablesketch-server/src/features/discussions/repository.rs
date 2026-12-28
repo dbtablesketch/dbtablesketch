@@ -94,6 +94,9 @@ pub struct StoredThread {
     pub resolved_at: Option<OffsetDateTime>,
     /// Who resolved it, `None` while it is open and when the account is deleted.
     pub resolved_by: Option<Participant>,
+    /// The name its object had when it was last deleted, `None` for never. It stays when the object
+    /// comes back, so it says nothing while the document has the object.
+    pub last_anchor_name: Option<String>,
     /// Messages of it in their order.
     pub messages: Vec<StoredMessage>,
 }
@@ -117,6 +120,15 @@ impl ThreadStatus {
             _ => None,
         }
     }
+}
+
+/// Which threads of a diagram the list has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThreadFilter {
+    /// Only those with this status.
+    pub status: ThreadStatus,
+    /// Only those about this object, which the document may lack; `None` for every thread.
+    pub object: Option<Anchor>,
 }
 
 /// How far a person has read the discussions of a diagram.
@@ -153,6 +165,8 @@ pub struct ListedThread {
     pub id: String,
     /// What it is about.
     pub anchor: Anchor,
+    /// As [`StoredThread::last_anchor_name`].
+    pub last_anchor_name: Option<String>,
     /// The beginning of its first message, `None` when that one is deleted.
     pub first_message_beginning: Option<String>,
     /// How many messages came after the first.
@@ -277,13 +291,13 @@ pub trait DiscussionRepository: Send + Sync {
         diagram_id: &str,
     ) -> Result<ReadingPosition, AppError>;
 
-    /// The diagram's threads with this status by their newest message, the newest first. A thread's
+    /// The diagram's threads of this filter by their newest message, the newest first. A thread's
     /// place is its `newest_stored_at_count`.
     async fn list_threads(
         &self,
         diagram_id: &str,
         reader: Reader<'_>,
-        status: ThreadStatus,
+        filter: &ThreadFilter,
         place: PagePlace,
     ) -> Result<Vec<ListedThread>, AppError>;
 

@@ -4,6 +4,7 @@
 //! back to an older revision, and a favorite is each user's own.
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use axum::body::Bytes;
@@ -24,6 +25,7 @@ use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
+use crate::features::discussions::anchor::{Anchor, objects_of};
 use crate::features::live::service::LiveService;
 use crate::features::sharing::repository::DiagramAccess;
 use crate::features::teams::service::TeamService;
@@ -85,6 +87,8 @@ pub(crate) struct CheckedDocument {
     pub(crate) text: String,
     /// The fields the list shows.
     pub(crate) list_fields: DiagramListFields,
+    /// The tables, groups and notes it has.
+    pub(crate) objects: HashSet<Anchor>,
 }
 
 /// Creates, reads, saves, deletes, lists and stars diagrams for the signed-in user, with the ports
@@ -196,6 +200,7 @@ impl DiagramService {
                 DiagramChange {
                     document: checked_document.text,
                     list_fields: checked_document.list_fields,
+                    objects: checked_document.objects,
                     updated_at: self.clock.now(),
                 },
             )
@@ -394,6 +399,7 @@ pub(crate) fn read_diagram_document(document: &[u8]) -> Result<CheckedDocument, 
             .unwrap_or(text)
             .to_owned(),
         list_fields: list_fields_of(&diagram)?,
+        objects: objects_of(&diagram),
         id: diagram.id,
     })
 }

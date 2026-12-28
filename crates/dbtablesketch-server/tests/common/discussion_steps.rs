@@ -6,6 +6,9 @@ use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::live::{LiveBatch, LiveDocument};
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::diagrams::service::list_fields_of;
+use dbtablesketch_server::features::discussions::anchor::{
+    named_objects, names_of_removed, objects_of,
+};
 use dbtablesketch_server::features::live::repository::{AppendOutcome, BatchContent, NewBatch};
 use serde_json::value::RawValue;
 use serde_json::{Value, json};
@@ -90,6 +93,7 @@ pub async fn change_library(server: &SharingServer, owner_user_id: &str, operati
         .expect("the library is there");
     let read = read_document(stored.document.as_bytes()).expect("the library is readable");
     let revision = u64::try_from(stored.revision).expect("a small number");
+    let objects_before = named_objects(&read.diagram);
     let mut live_document = LiveDocument::new(read.diagram, revision);
     let run = live_document
         .run(
@@ -121,6 +125,7 @@ pub async fn change_library(server: &SharingServer, owner_user_id: &str, operati
         },
         written: run.written,
         list_fields: list_fields_of(live_document.diagram()).expect("the list fields"),
+        removed_objects: names_of_removed(objects_before, &objects_of(live_document.diagram())),
         created_at: fixed_now(),
     };
     let appended = state

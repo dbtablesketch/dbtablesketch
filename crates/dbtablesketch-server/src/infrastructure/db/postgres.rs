@@ -33,6 +33,8 @@ use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 
 use self::audit_events::{insert_audit_event, insert_diagram_event};
+use self::discussions::keep_last_names;
+use self::documents::read_removed_objects;
 use self::invitations::find_by_token_hash;
 use self::place_locks::PlaceLock;
 use self::users::lock_admin_changes;
@@ -891,6 +893,8 @@ impl DiagramRepository for PostgresDatabase {
     ) -> Result<SaveOutcome, AppError> {
         let list_fields = &change.list_fields;
         let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let removed_objects =
+            read_removed_objects(&mut transaction, diagram_id, &change.objects).await?;
         // One conditional statement: of two saves from the same base revision only the first
         // finds it (decision D5).
         let saved = sqlx::query_as::<_, (i64, String, Option<String>)>(
@@ -925,6 +929,7 @@ impl DiagramRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        keep_last_names(&mut transaction, diagram_id, &removed_objects).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(SaveOutcome::Saved {
             revision,

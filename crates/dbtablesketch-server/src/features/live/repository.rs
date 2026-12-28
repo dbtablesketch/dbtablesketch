@@ -11,6 +11,7 @@ use time::{Duration, OffsetDateTime};
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::repository::DiagramListFields;
+use crate::features::discussions::anchor::NamedObject;
 use crate::features::sharing::repository::DiagramAccess;
 
 /// How long a batch stays once it is in the stored document, for editors that come back.
@@ -71,6 +72,9 @@ pub struct NewBatch {
     pub written: WrittenFields,
     /// The fields the list shows, read from the document after it.
     pub list_fields: DiagramListFields,
+    /// The tables, groups and notes it took out of the document, with the names they had before it.
+    /// Their threads keep these (DS-05.1).
+    pub removed_objects: Vec<NamedObject>,
     /// When it was confirmed, the diagram's `updated_at` from then on.
     pub created_at: OffsetDateTime,
 }
@@ -129,7 +133,7 @@ pub enum BatchesAfter {
 pub trait BatchRepository: Send + Sync {
     /// Stores a batch of the person who asks and moves the diagram on to its revision, in one
     /// transaction: a refusal is the error of [`LevelCheck::judge`]. Of two batches for one revision
-    /// one is stored.
+    /// one is stored. The threads of what it removed keep the names, in the same transaction.
     async fn append_batch(
         &self,
         level_check: LevelCheck<'_>,

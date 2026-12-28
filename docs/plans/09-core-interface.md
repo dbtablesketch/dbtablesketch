@@ -1413,6 +1413,11 @@ without passing them to the worker.
   transaction, to everybody connected, the sender too
 - `joined` carries `discussion_count` as well. When a number is not the next
   one, the editor reads the summary and the open thread again
+- `GET .../discussions` takes `status`, `cursor`, and `anchor_kind` (`table`,
+  `group`, `note`) with `anchor_id` for the threads of one object, also one that
+  the document lacks; one without the other is 422 `invalid_fields`. The list
+  and a thread have `last_anchor_name` beside `anchor`, null until the object
+  was deleted once; it counts only while the document lacks the object
 - Mark all as read is `PUT .../discussions/read` with the `discussion_count`
   of the list or the summary the person has seen: 204, and what was stored
   after that count stays unread. A count above the diagram's marks what is

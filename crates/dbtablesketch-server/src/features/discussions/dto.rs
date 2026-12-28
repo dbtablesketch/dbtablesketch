@@ -131,6 +131,9 @@ pub struct ThreadStateBody {
     pub id: String,
     /// What it is about.
     pub anchor: Anchor,
+    /// The name its object had when it was last deleted, `null` for never. It stays when the object
+    /// comes back, so it is only for an object that the document lacks.
+    pub last_anchor_name: Option<String>,
     /// Whether it is open.
     pub status: ThreadStatus,
     /// Who started it, `null` when the account was deleted.
@@ -154,6 +157,7 @@ impl ThreadStateBody {
         Ok(Self {
             id: thread.id,
             anchor: thread.anchor,
+            last_anchor_name: thread.last_anchor_name,
             status,
             started_by: thread.started_by.map(ParticipantBody::from),
             started_at: wire_time(thread.started_at)?,
@@ -223,6 +227,9 @@ pub struct ListedThreadBody {
     pub id: String,
     /// What it is about.
     pub anchor: Anchor,
+    /// The name its object had when it was last deleted, `null` for never. It stays when the object
+    /// comes back, so it is only for an object that the document lacks.
+    pub last_anchor_name: Option<String>,
     /// The beginning of its first message as typed, `null` when that one was deleted.
     pub first_message_beginning: Option<String>,
     /// How many answers it has.
@@ -238,6 +245,7 @@ impl ListedThreadBody {
         Ok(Self {
             id: thread.id,
             anchor: thread.anchor,
+            last_anchor_name: thread.last_anchor_name,
             first_message_beginning: thread.first_message_beginning,
             answer_count: thread.answer_count,
             newest_message: NewestMessageBody {
