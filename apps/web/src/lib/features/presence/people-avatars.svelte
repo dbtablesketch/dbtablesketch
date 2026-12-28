@@ -48,15 +48,19 @@
 {#snippet peopleMenu(listedPeople: readonly PresentPerson[])}
   <DropdownMenu.Content align="end" class="w-60" aria-label={presenceMessages.peopleHere}>
     {#each listedPeople as person (person.userId)}
-      <DropdownMenu.Item
-        aria-label={[accessibleName(person), detailsOf(person)].filter(Boolean).join(", ")}
-        onSelect={() => onShowPerson(person)}
-      >
+      <!-- Named by its content, not a label, which would have to hold the initials it shows. The name
+           comes first, for typing its first letters. -->
+      <DropdownMenu.Item onSelect={() => onShowPerson(person)}>
+        <span class="sr-only"
+          >{[accessibleName(person), detailsOf(person)].filter(Boolean).join(", ")}</span
+        >
         <span aria-hidden="true" class={avatarShape} style={personSurfaceStyle(person.colorNumber)}
           >{person.initials}</span
         >
-        <span class="min-w-0 flex-1 truncate">{person.name}</span>
-        <span class="shrink-0 text-xs text-muted-foreground">{detailsOf(person)}</span>
+        <span aria-hidden="true" class="min-w-0 flex-1 truncate">{person.name}</span>
+        <span aria-hidden="true" class="shrink-0 text-xs text-muted-foreground"
+          >{detailsOf(person)}</span
+        >
       </DropdownMenu.Item>
     {/each}
   </DropdownMenu.Content>
@@ -72,13 +76,13 @@
         {#each peopleWithAvatar as person (person.userId)}
           <Tooltip.Root>
             <Tooltip.Trigger
-              class="{avatarShape} {focusOutline}"
+              class="relative {avatarShape} {focusOutline}"
               style={personSurfaceStyle(person.colorNumber)}
-              aria-label={accessibleName(person)}
               data-person-avatar={person.userId}
               onclick={() => onShowPerson(person)}
             >
-              {person.initials}
+              <span aria-hidden="true" data-person-initials>{person.initials}</span>
+              <span class="sr-only">{accessibleName(person)}</span>
             </Tooltip.Trigger>
             <!-- In the header, not at the end of the page, so it stays inside a landmark. -->
             <Tooltip.Content side="bottom" sideOffset={4} portalProps={{ disabled: true }}>

@@ -16,6 +16,8 @@ async function open(page: Page, state: "people" | "many-people", isStill = true)
 
 const peopleGroup = (page: Page) => page.getByRole("group", { name: "People here" });
 const avatars = (page: Page) => page.locator("[data-person-avatar]");
+/** Without the name in the avatar that only a screen reader reads. */
+const initialsShown = (page: Page) => page.locator("[data-person-initials]");
 const pointerOf = (page: Page, userId: string) => page.locator(`[data-other-pointer="${userId}"]`);
 const outlinesOf = (page: Page, objectId: string) =>
   page.locator(`[data-other-selection="${objectId}"]`);
@@ -27,7 +29,7 @@ test.describe("on a wide screen", () => {
     page,
   }) => {
     await open(page, "people");
-    await expect(avatars(page)).toHaveText(["SE", "OS", "LG"]);
+    await expect(initialsShown(page)).toHaveText(["SE", "OS", "LG"]);
     await expect(page.getByRole("button", { name: "Sara Example, editing" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Omar Sample, viewing" })).toBeVisible();
     await page.getByRole("button", { name: "Lina Guest, viewing" }).hover();
@@ -38,7 +40,7 @@ test.describe("on a wide screen", () => {
     page,
   }) => {
     await open(page, "many-people");
-    await expect(avatars(page)).toHaveText(["SE", "OS", "LG", "F", "?"]);
+    await expect(initialsShown(page)).toHaveText(["SE", "OS", "LG", "F", "?"]);
     await expect(page.getByRole("button", { name: "Somebody, viewing" })).toBeVisible();
     await page.getByRole("button", { name: "+3 more people here" }).click();
     await expect(page.getByRole("menuitem")).toHaveCount(3);

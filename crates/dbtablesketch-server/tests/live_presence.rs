@@ -294,14 +294,15 @@ async fn rt_02_6_everybody_is_told_names_and_levels_and_never_an_email_or_a_team
     all_heard.push(guest.heard);
     for heard in all_heard {
         let heard = json!(heard).to_string();
-        for secret in [
+        let never_told = [
             OWNER_EMAIL,
             MEMBER_EMAIL,
             VIEWER_EMAIL,
             GUEST_EMAIL,
             TEAM_NAME,
-        ] {
-            assert!(!heard.contains(secret), "{secret} was told");
+        ];
+        for (place, text) in never_told.into_iter().enumerate() {
+            assert!(!heard.contains(text), "text {place} of the list was told");
         }
     }
 }
