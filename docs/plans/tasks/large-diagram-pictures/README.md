@@ -85,7 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Under way: part 2. Its code, unit tests and strict speed test are written and pass `bun run check`; no test has run yet (CI).
+- Under way: part 2. On `2cee5a48` the longest task of the pictures fell from about 2,600 ms to under 60 ms in most rounds; the private diagram passes, the public one still has tasks of 56 to 119 ms, some of them the editor's own dragging. A traced round for the log is to name the rest.
 - Done: part 1. `apps/web/tests/performance/pictures-speed.spec.ts` types alone in the 2,000-table text on the server build until the thumbnail is sent, and in a public diagram until the share image is sent too. It prints the long tasks, their causes and their scripts, and fails on no number. With `budget.longestTaskMilliseconds` (50) it would fail today: the longest task was **2,563 ms** (private) and **2,612 ms** (public).
 - The numbers are from the `performance` job of `b915f7ae` (run 52308140748), one run each. The temporary worker probe of that commit is removed again; it made the `js` job fail there.
 - Causes of the thumbnail, the largest first (private / public). They come in two tasks: the first (694 / 651 ms) is the answer, the planning and the writing, the second (2,563 / 2,612 ms) the rest.

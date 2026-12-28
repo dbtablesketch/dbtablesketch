@@ -4,6 +4,7 @@
 // the planning, and the SVG file ends the writing.
 import type { Page } from "@playwright/test";
 
+import { type TraceEvent, workInTask } from "./canvas-speed-pages";
 import type { TypingRound } from "./code-typing-pages";
 
 /** Something the page did; one that is waited for does not hold the page all the time. */
@@ -29,7 +30,8 @@ export function installPictureRecorder(): void {
   let writingSince: number | null = null;
   const endPlanning = () => {
     if (planningSince !== null) {
-      keep("planning", planningSince);
+      // The first step of the drawing waits for a pause meanwhile.
+      keep("planning", planningSince, true);
       planningSince = null;
     }
   };
@@ -172,4 +174,44 @@ export function describeTasks({ longTasks }: TypingRound, spans: readonly Pictur
     });
     return `${task.milliseconds} ms at ${task.startedAt}: ${parts.join(", ") || "nothing of the pictures"}`;
   });
+}
+
+/**
+ * Every task over 40 ms of the page's main thread in the traced round, with what the browser did in it
+ * that takes the most time. It names what the page's own timings cannot see, such as the browser
+ * taking apart what nobody needs any more.
+ */
+export function describeTracedTasks(events: readonly TraceEvent[]): string[] {
+  const start = events.find(({ name }) => name === "round starts");
+  const end = events.find(({ name }) => name === "round ends");
+  if (!start || !end) {
+    return ["the trace has no whole round"];
+  }
+  const onPage = events.filter(
+    ({ ph, pid, tid, ts, dur }) =>
+      ph === "X" &&
+      dur !== undefined &&
+      pid === start.pid &&
+      tid === start.tid &&
+      ts >= start.ts &&
+      ts <= end.ts,
+  );
+  return onPage
+    .filter(({ name, dur }) => name === "RunTask" && dur! > 40_000)
+    .map((task) => {
+      const scripts = onPage
+        .filter(
+          ({ name, ts, dur, args }) =>
+            args?.data?.url !== undefined &&
+            name === "FunctionCall" &&
+            dur! > 5000 &&
+            ts >= task.ts &&
+            ts < task.ts + task.dur!,
+        )
+        .map(
+          ({ dur, args }) =>
+            `${args!.data!.functionName} ${args!.data!.url!.split("/").at(-1)}:${args!.data!.columnNumber} ${(dur! / 1000).toFixed(0)} ms`,
+        );
+      return `${((task.ts - start.ts) / 1_000_000).toFixed(1)} s: ${workInTask(onPage, task).join(", ")}; scripts: ${scripts.join(", ") || "none"}`;
+    });
 }

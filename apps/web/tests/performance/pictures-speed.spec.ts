@@ -9,7 +9,7 @@ import { codeText, putCursorBehind, showView } from "../e2e/code-mode-pages";
 import { setUpThroughApi } from "../server/account-steps";
 import { expect, test } from "../server/server-fixture";
 import { setVisibility } from "../server/sharing-steps";
-import { saveViewAt, strokeAlong } from "./canvas-speed-pages";
+import { saveViewAt, strokeAlong, type TraceEvent } from "./canvas-speed-pages";
 import {
   describeRound,
   longestTaskOf,
@@ -22,6 +22,7 @@ import { budget, openLargeText } from "./live-speed-pages";
 import {
   describeCauses,
   describeTasks,
+  describeTracedTasks,
   installPictureRecorder,
   type PictureSpan,
   readPictureSpans,
@@ -72,13 +73,14 @@ async function dragTable(page: Page, distance: number): Promise<void> {
 }
 
 /**
- * Types and moves a table for a minute, and longer until the server has the thumbnail, and then waits
+ * Types and moves a table for this long, and longer until the server has the thumbnail, and then waits
  * for the share image of a public diagram, which is not sent while somebody goes on. Answers the long
  * tasks from the first letter until then, and what was done for the pictures.
  */
 async function measurePictures(
   page: Page,
   pictures: readonly PictureName[],
+  milliseconds = workingMilliseconds,
 ): Promise<{ round: TypingRound; spans: PictureSpan[] }> {
   const sent = new Set<string>();
   const keepSent = (response: Response) => {
@@ -96,7 +98,7 @@ async function measurePictures(
   const startedAt = Date.now();
   let distance = 96;
   while (
-    Date.now() - startedAt < workingMilliseconds ||
+    Date.now() - startedAt < milliseconds ||
     (!sent.has("thumbnail") && Date.now() - startedAt < sendingTimeoutMilliseconds)
   ) {
     await typeInNote(page);
@@ -117,6 +119,25 @@ async function measurePictures(
   return { round, spans: spans.filter((span) => span.startedAt >= firstStepAt) };
 }
 
+/** Opens the large text in a diagram that nobody else has open, with its first change still to come. */
+async function openForPictures(page: Page, visibility: "private" | "public"): Promise<void> {
+  await page.addInitScript(installPictureRecorder);
+  await setUpThroughApi(page.request);
+  const { id, text } = generateDiagram(1, {});
+  const created = await page.request.post("/api/diagrams", {
+    data: text,
+    headers: { "Content-Type": "application/json" },
+  });
+  expect(created.status()).toBe(201);
+  await openLargeText(page, id, budget.manyTablesCount);
+  if (visibility === "public") {
+    await setVisibility(page.request, "public", id);
+  }
+  // At a zoom where the table can be taken by its header.
+  await saveViewAt(page, id, budget.manyTablesCount, 1);
+  await openAgain(page, id, budget.manyTablesCount);
+}
+
 const measurements: { visibility: "private" | "public"; pictures: PictureName[] }[] = [
   { visibility: "private", pictures: ["thumbnail"] },
   { visibility: "public", pictures: ["thumbnail", "share-image"] },
@@ -127,21 +148,7 @@ for (const { visibility, pictures } of measurements) {
     page,
   }, testInfo) => {
     test.setTimeout(600_000);
-    await page.addInitScript(installPictureRecorder);
-    await setUpThroughApi(page.request);
-    const { id, text } = generateDiagram(1, {});
-    const created = await page.request.post("/api/diagrams", {
-      data: text,
-      headers: { "Content-Type": "application/json" },
-    });
-    expect(created.status()).toBe(201);
-    await openLargeText(page, id, budget.manyTablesCount);
-    if (visibility === "public") {
-      await setVisibility(page.request, "public", id);
-    }
-    // At a zoom where the table can be taken by its header.
-    await saveViewAt(page, id, budget.manyTablesCount, 1);
-    await openAgain(page, id, budget.manyTablesCount);
+    await openForPictures(page, visibility);
     const attempts: Awaited<ReturnType<typeof measurePictures>>[] = [];
     const isWithinBudget = ({ round }: (typeof attempts)[number]) =>
       longestTaskOf(round) <= budget.longestTaskMilliseconds;
@@ -167,3 +174,28 @@ for (const { visibility, pictures } of measurements) {
     ).toBe(true);
   });
 }
+
+// Fails nothing: a trace slows the page down, and names what its own timings cannot see.
+test("what the browser does in the long tasks while the pictures are drawn, for the log", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  await openForPictures(page, "public");
+  await browser.startTracing(page, {
+    categories: [
+      "blink.user_timing",
+      "devtools.timeline",
+      "disabled-by-default-devtools.timeline",
+      "disabled-by-default-v8.gc",
+      "blink_gc",
+    ],
+  });
+  await measurePictures(page, ["thumbnail", "share-image"], 20_000);
+  const { traceEvents } = JSON.parse((await browser.stopTracing()).toString("utf8")) as {
+    traceEvents: TraceEvent[];
+  };
+  console.log(
+    `Traced tasks over 40 ms with the pictures:\n  ${describeTracedTasks(traceEvents).join("\n  ")}`,
+  );
+});
