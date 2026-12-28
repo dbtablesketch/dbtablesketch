@@ -184,7 +184,12 @@ export class CoreSession {
 
   /** Whether the core has answered everything that changes the document, and nothing is unsaved. */
   get isSettled(): boolean {
-    return !this.isDirty && !this.hasPendingEdits() && this.#turnsOnTheirWay === 0;
+    return !this.isDirty && !this.isOwnChangePending;
+  }
+
+  /** Whether a change of the person's own, an undo and a redo too, was not answered by the core. */
+  get isOwnChangePending(): boolean {
+    return this.hasPendingEdits() || this.#turnsOnTheirWay > 0;
   }
 
   /** Whether the core supports a request, operation (`op:...`) or format (`open:sql`). */

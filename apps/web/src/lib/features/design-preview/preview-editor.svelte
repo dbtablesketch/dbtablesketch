@@ -94,6 +94,7 @@
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
   import { documentBytes } from "#lib/storage/diagram-document.ts";
@@ -268,7 +269,8 @@
    * with Share (SH-02), `?show=sharing-team` is one in a team, with its people and groups in Manage
    * access (TM-04), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
    * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
-   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5). Read once, when the preview opens.
+   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5), and
+   * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -322,6 +324,11 @@
     saving.folderName = null;
   }
   onMount(() => {
+    if (shownOnOpen === "deleted-by-others") {
+      showRemovalNotice({ person: "Omar", kind: "table", count: 1, typedText: null });
+      const typedText = "Every address a customer had";
+      showRemovalNotice({ person: "Omar", kind: "column", count: 1, typedText });
+    }
     saving.tellFileChanged("opening");
     return dismissFileChangedNotice;
   });

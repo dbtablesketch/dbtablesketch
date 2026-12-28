@@ -140,6 +140,7 @@
   import { issueFix, type IssueFixContext } from "#lib/features/issues/issue-fixes.ts";
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
   import { orderPanelIssues } from "#lib/features/issues/order-panel-issues.ts";
+  import type { LiveSaving } from "#lib/features/live/live-saving.svelte.ts";
   import { loadLiveSaving } from "#lib/features/live/load-live-saving.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
@@ -321,6 +322,8 @@
       }
     }
   }
+  /** Live editing of the open diagram, for what the port of the controller does not have. */
+  let liveSaving: LiveSaving | null = null;
   const controller = provideDiagramStorageController(
     new DiagramStorageController({
       session,
@@ -340,10 +343,12 @@
         serverStorage && loadLive
           ? async (events) => {
               const { LiveSaving } = await loadLive();
-              return new LiveSaving(
-                { session, storage: serverStorage, appVersion, onAdopted: readCodeAgain },
+              const editor = { session, index, selection, expandedTables };
+              liveSaving = new LiveSaving(
+                { session, storage: serverStorage, appVersion, onAdopted: readCodeAgain, editor },
                 events,
               );
+              return liveSaving;
             }
           : undefined,
     }),
@@ -1273,6 +1278,9 @@
 
   // The core's events keep the light index, the render cache, the panels and the selection current.
   const stopListening = session.onChange((change) => {
+    if (isServerMode) {
+      liveSaving?.noteChange(change);
+    }
     index.applyChange(change);
     renderCache.applyChange(change);
     details.applyChange(change);
@@ -1293,6 +1301,8 @@
       dialectActions.switchReport = null;
       takeAccess();
       void namedEnums.load();
+      // A live diagram that was loaded again keeps the selection that is still there (RT-01.8).
+      const keptIds = isServerMode && controller.isLive ? selection.selectedIds : [];
       selection.clear();
       // A diagram with Table comments collapsed opens with comments hidden (DM-05.5).
       layout.showCommentsAsDiagramSays(session.areCommentsCollapsed);
@@ -1301,7 +1311,13 @@
         .setCommentsShown(layout.areCommentsShown)
         .catch(() => {})
         .then(() => index.load(session))
-        .then(() => (documentVersion = openCount));
+        .then(() => {
+          documentVersion = openCount;
+          const idsStillThere = keptIds.filter((id) => index.get(id));
+          if (idsStillThere.length > 0 && selection.selectedIds.length === 0) {
+            selection.selectMany(idsStillThere);
+          }
+        });
     });
   });
 

@@ -24,6 +24,7 @@
     type NoteFontSize,
     type NoteResizeHandle,
   } from "./note-styles.ts";
+  import { shownText } from "./shown-text.svelte.ts";
 
   type Props = {
     id: string;
@@ -128,7 +129,7 @@
     bind:this={textField}
     aria-label={messages.noteText}
     class="nodrag nopan nowheel h-full w-full flex-1 resize-none bg-transparent outline-none"
-    value={text}
+    {@attach shownText(() => text)}
     onpointerdown={(event) => event.stopPropagation()}
     onkeydown={(event) => {
       event.stopPropagation();

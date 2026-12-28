@@ -11,6 +11,7 @@
 
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   import { valuesWithMove, valuesWithTyped } from "./enum-values.ts";
@@ -139,7 +140,7 @@
       <span class="text-[11px] font-medium text-muted-foreground">{messages.enumTypeName}</span>
       <input
         class="h-6 min-w-0 flex-1 rounded border bg-background px-1.5 font-mono text-[12px] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
-        value={namedEnum.name}
+        {@attach shownText(() => namedEnum.name)}
         spellcheck="false"
         aria-label={messages.enumTypeNameOf(columnName)}
         disabled={isDisabled}

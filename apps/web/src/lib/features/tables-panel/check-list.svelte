@@ -8,6 +8,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import { tick } from "svelte";
 
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { checkMessages } from "#lib/i18n/check-messages.ts";
 
   import {
@@ -144,7 +145,7 @@
         <li class="flex items-center gap-1" data-check={check.id}>
           <input
             class="{fieldClass} flex-3"
-            value={ownExpression}
+            {@attach shownText(() => ownExpression)}
             title={check.expression}
             aria-label={checkMessages.expressionOf(checkLabel)}
             spellcheck="false"
@@ -158,7 +159,7 @@
           />
           <input
             class="{fieldClass} flex-2"
-            value={check.name ?? ""}
+            {@attach shownText(() => check.name ?? "")}
             placeholder={checkMessages.namePlaceholder}
             aria-label={checkMessages.nameOf(checkLabel)}
             spellcheck="false"

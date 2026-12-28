@@ -1,12 +1,16 @@
 // Saving a diagram of a server as it is changed (RT-07.1): one LiveSession for the diagram that is
 // open, the revision it leaves for whoever saves or tags it, and what waits for its confirmations.
+import type { EventPayload } from "@dbtablesketch/core-protocol";
+
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { ServerStorage } from "#lib/storage/server-storage.ts";
 
+import { editorOpenObjects, type EditorStates } from "./editor-open-objects.ts";
 import type { LiveConnection } from "./live-connection.ts";
 import type { LiveSavingEvents, LiveSavingPort } from "./live-saving-port.ts";
 import { LiveSession, type LiveReceived, type LiveSessionOptions } from "./live-session.svelte.ts";
+import { RemovedObjects } from "./removed-objects.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
 export type LiveSavingOptions = {
@@ -19,6 +23,8 @@ export type LiveSavingOptions = {
   appVersion: string;
   /** The open document became live, so an editor that shows its code reads it again. */
   onAdopted?: () => void;
+  /** The editor's states, for the notice that somebody else deleted what is open (RT-01.8). */
+  editor?: EditorStates;
   /** Replaced in tests. */
   connection?: LiveConnection;
   timer?: LiveSessionOptions["timer"];
@@ -28,6 +34,7 @@ export class LiveSaving implements LiveSavingPort {
   readonly #options: LiveSavingOptions;
   readonly #events: LiveSavingEvents;
   readonly #connection: LiveConnection;
+  readonly #removedObjects: RemovedObjects | null;
   /** The live diagram; null before there is one, and after it was left. */
   #live = $state.raw<LiveSession | null>(null);
   #diagramId = "";
@@ -44,6 +51,16 @@ export class LiveSaving implements LiveSavingPort {
     this.#options = options;
     this.#events = events;
     this.#connection = options.connection ?? new WebSocketConnection();
+    this.#removedObjects = options.editor
+      ? new RemovedObjects(editorOpenObjects(options.editor))
+      : null;
+  }
+
+  /** The core changed the document; called before the editor's state follows the change. */
+  noteChange(change: Pick<EventPayload<"changed">, "removed">): void {
+    if (this.#live !== null) {
+      this.#removedObjects?.note(change);
+    }
   }
 
   get isInUse(): boolean {
@@ -156,6 +173,9 @@ export class LiveSaving implements LiveSavingPort {
 
   #received({ message }: LiveReceived): void {
     if (message.type === "batch") {
+      const connectionId = this.#live?.connectionId ?? null;
+      const isOwn = connectionId !== null && message.connection_id === connectionId;
+      this.#removedObjects?.tell(message, isOwn);
       const { revision, updated_at: savedAt } = message;
       this.#options.storage.followLive(this.#diagramId, revision, savedAt);
       this.#events.stored(savedAt);

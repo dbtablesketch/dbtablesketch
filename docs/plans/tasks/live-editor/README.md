@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 A core that is live (2026-12-28)
 - [x] Part 2 The connection (2026-12-28; its tests have not run yet)
 - [x] Part 3 Changes are saved as they are made (2026-12-28; its tests have not run yet)
-- [ ] Part 4 Nobody's work is disturbed
+- [x] Part 4 Nobody's work is disturbed (2026-12-28; its tests have not run yet)
 - [ ] Part 5 Conflicts have a notice
 - [ ] Part 6 Levels and sessions
 - [ ] Part 7 Offline and back
@@ -109,32 +109,31 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D16 (2026-12-28, part 3): the storage controller knows live editing by a port, `LiveSavingPort`, that is loaded with the first diagram. While it is in use (every state but `unavailable`) the controller sends no `PUT`, in `offline` and `ended` too. Reason: in those two a `PUT` would fail as well, or store what waits a second time.
 - D17 (2026-12-28, part 3): a diagram that was stored whole (new from a file, or a restored draft) becomes live without being loaded, by `live.start` on the open document, and only when nothing changed since the save; else after the next one. Reason: loading it would drop the undo steps, and a change in between would never be sent.
 - D18 (2026-12-28, part 3): after a crash of the core a live diagram is loaded from the server, unless changes waited: then the recovery draft is opened and saved whole over the revision it was made of. Reason: the bytes opened at first are older than the server's, and an older revision asks instead of overwriting others.
+- D19 (2026-12-28, part 4): a field of the panels and the canvas shows its value by `shownText` and not by `value=`: what is typed stays, and a field nobody typed in follows, also with the focus. Reason: Svelte writes a new value over what is typed, and a field that saves on leaving put the older value back.
+- D20 (2026-12-28, part 4): the notice about a deleted object comes only when it was selected, open in the Tables list or held, one for a change, and names the kind; several selected ones are counted. What was typed about it is in the notice with Copy text, and the notice stays until it is closed. Reason: nothing typed goes in silence, and a big delete must not fill the screen.
+- D21 (2026-12-28, part 4): when the core's change came while an own one was on its way, the notice comes only if the message names the object. Reason: the core's `changed` does not say whose it is, and naming the wrong person is worse than no notice.
 
 ## Handoff
 
-- Done: part 3. A diagram on a server is live in the editor.
-  - `features/live/live-saving.svelte.ts` (`LiveSaving`) has one `LiveSession` for the open diagram and is behind `live-saving-port.ts`; `load-live-saving.ts` loads it, in the server's build alone. The controller has `isLive`, `closeLive()` and the events `stored`, `confirmed` and `unavailable`.
-  - `LiveSession` has `startWithOpen()` (D17), `revision` and the option `onChanged` (its state or what waits changed). The race of `#loadAgain` is mended in a commit of its own, with tests.
-  - `ServerStorage` knows which diagram is live (`isLive`, `setLive`) and follows the revision of each batch (`followLive`); `ServerVersions` sends no `revision` for a live one.
-  - The save status is "saving..." while something waits and the connection is there or on its way, "unsaved changes" in `offline` and `ended`, else "saved" with the time of the last batch. Leaving, switching, opening a file and tagging wait for the confirmation. Making a copy, sharing, moving and the docs needed nothing: a copy is made of the open document, and the others read what the server has.
-  - The design preview shows autosave as it is while live, with `?show=sharing`, for the owner's look.
+- Done: part 4. Somebody else's change disturbs nobody.
+  - `features/canvas-ui/shown-text.svelte.ts` has `shownText` (D19), `takeTypedText` (what is typed about deleted objects, found by the `data-` names around the field) and `keepFocusInside` (a row that moves while one types in it). A new field that shows a value of the diagram uses `shownText`. The type picker has rules of its own: it saves only a type that was typed or picked.
+  - `features/live/removed-objects.ts` finds what was open (`note`, called by the editor before its states follow a change) and names who deleted it (`tell`, called by `LiveSaving` for each batch); `removal-notice.ts` shows it (D20, D21).
+  - In `canvas-view.svelte` a held object that is gone leaves the drag; when the pointer held it, the drag ends and what moved with it is saved where it is. Rows and folders of the Tables list land beside the same neighbour when the list changed during the drag.
+  - A live diagram that is loaded again keeps the selection that is still there; Restore, an import and a `PUT` of others never took it.
+  - The design preview has the notices with `?show=deleted-by-others`, for the owner's look. New words: the sentences for each kind, "You were typing: ..." and "Copy text".
 - CI on part 3 (`91b45e2c`), read to its end before this part's first push: all `e2e` shards, `performance` and `rust` on Linux passed, and so did every test of `live-saving.spec.ts`. `js` had one failed test and `server e2e` 11. Mended in a commit of its own, with tests:
   - Typed code changed no diagram in the app of a server, live or in the playground: `dbml.wasm`, which both cores share, did not write the `created_ids` that a core with `live` needs, and the reading was dropped. It always writes them now; `core.wasm` leaves them out.
   - Without a live connection the second whole save was refused with 409: each change put the revision back to the one of before the first save.
   - A file of a newer version, which is only looked at, opened a connection.
   - `access-read-only` waits for the stored change in place of a `PUT`. The test of `sharing-whole` with two tabs runs without a live connection: **while live, a diagram made public or private in another tab is not noticed until it is loaded again** (badge, link and share image), since that came with the answer of a `PUT`. For part 6, with a live test.
-- CI on this part's commit is open. Not run yet: every Vitest test of parts 1 to 3 (new here: `live-saving.svelte.test.ts`, "while the diagram is live" in the controller's tests, one more in `core/live-session.test.ts`, one in `server-versions.test.ts`) and every server spec (new: `live-saving.spec.ts`, 8 tests, with `live-steps.ts`). Run here: `bun run check` and the static build with its sizes.
-- Changed expectations of server specs, for whoever reads a failure:
-  - Without a live connection, with their expectations as before (`refuseLiveConnections`, which closes the socket with 1008 so that no test waits for three tries): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging` and NV-08.3 of `diagrams-switching`. Parts 5 to 7 give their cases a live test of their own.
-  - Live, with the `PUT` taken out: `dashboard-thumbnails` (the change is stored without a `PUT` and the upload has its revision) and the import in `diagrams-launchpad` (the status and the stored document instead of the answer of the `PUT`).
-  - Live as they were: `code-mode-whole`, `sharing-image`, `sharing-whole`, `diagrams-round-trip` and all others. `code-mode-whole` types code over the connection before part 8 has looked at it, so it is the first to look at.
-- For part 5: a refused change is still told to nobody: `onReceived` of `LiveSession` ends in `LiveSaving.#received`, which looks only at batches.
-- For part 6: `access` of the session is not read by the editor yet. A person who is lowered while live can still type, and the core refuses it.
+- CI on this part's commit is open. Not run yet: `shown-text.svelte.test.ts`, `removed-objects.test.ts`, the new tests of `row-reorder-drag.test.ts`, `live_undo_tests.rs` (RT-05.6 on two live editors with 40 seeds, and over a lost connection), `live-nobody-disturbed.spec.ts` (9 tests) and `live-undo.spec.ts` (4 tests, with Restore for one person and for two). Not measured here: the WebAssembly modules with the mended reader (`dbml.wasm` was 401,357 of 406,600 bytes; `wasm-bindgen` is not on this laptop). Run here: `bun run check`, clippy with each set of features, the static build with its sizes (all JavaScript 1,002,319 of 1,010,000 bytes; the first load 176,381 of 190,000) and the server build.
+- For part 5: a refused change is still told to nobody (`not_applied` of `onReceived` ends in `LiveSaving.#received`). `personOf` in `removed-objects.ts` gives the name for a notice. A line or a new relationship that is dragged while its table is deleted ends with the core's refusal, or with nothing, and not with a sentence of its own.
+- For part 6: who can look at the diagram has to be told while live (see CI on part 3). `access` of the session is not read by the editor yet. A person who is lowered while live can still type, and the core refuses it.
 - For part 7: the restored draft goes the way of before (saved whole, with the conflict question). A draft written while live is dropped once everything is confirmed. Save without a network answers with the `offline` problem and its toast.
-- For part 8: typed code that was not sent when the diagram is loaded again is not counted as waiting (`#loadAgain` asks the core only).
+- For part 8: typed code reached no diagram before this part, so `code-mode-whole.spec.ts` has never passed over the connection; look at it first. Typed code that was not sent when the diagram is loaded again is not counted as waiting (`#loadAgain` asks the core only).
 - For part 9: thumbnail and share image go out after each confirmation of one's own changes, as after a save before; the share image has no wait of its own.
-- Checked by the adviser on its code is read and nothing was found; the reload race is mended; no Vitest or server spec of parts 1 to 3 has run yet
-- Left: parts 4 to 10.
-- Decisions: D15 to D18.
-- Files: `apps/web/src/lib/features/live/`, `diagram-storage-controller.svelte.ts`, `core-session.svelte.ts` (`liveCore`, `isSettled`), `server-storage.ts`, `server-versions.ts`, the settings dialog and its view, `diagram-editor.svelte`, `i18n/live-messages.ts`, `performance-budgets.json`, `CHANGELOG.md`, the specs above.
+- Server specs without a live connection (`refuseLiveConnections`): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging` and NV-08.3 of `diagrams-switching`. Parts 5 to 7 give their cases a live test of their own; Restore has it in `live-undo.spec.ts`.
+- Left: parts 5 to 10.
+- Decisions: D19 to D21.
+- Files: the ones above, the fields in `features/tables-panel/`, `features/inspector/` and `features/canvas-ui/`, `diagram-editor.svelte`, `core-session.svelte.ts` (`isOwnChangePending`), `i18n/live-messages.ts`, `CHANGELOG.md`.
 - Open questions: none.

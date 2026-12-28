@@ -8,6 +8,7 @@ import { indexLabel, indexMoveTarget, listedIndexes } from "./index-section.ts";
 import {
   clampedOffset,
   openSlot,
+  placeAmongChanged,
   rowShifts,
   targetIndexFor,
   type RowBounds,
@@ -127,5 +128,23 @@ describe("the index section", () => {
     ];
     expect(targetIndexFor(sectionRows, 1, clampedOffset(sectionRows, 1, -100))).toBe(0);
     expect(rowShifts(sectionRows, 1, 0)).toEqual([66, 0]);
+  });
+});
+
+describe("RT-01.8 a drop in a list that somebody else changed during the drag", () => {
+  const atStart = ["id", "email", "name", "phone"];
+
+  test("an unchanged list keeps the place", () => {
+    expect(placeAmongChanged("id", 2, atStart, atStart)).toBe(2);
+    expect(placeAmongChanged("phone", 0, atStart, atStart)).toBe(0);
+  });
+
+  test("the row lands behind the same row when one was added before it", () => {
+    expect(placeAmongChanged("id", 2, atStart, ["id", "city", "email", "name", "phone"])).toBe(3);
+  });
+
+  test("without the row before it, it lands behind the nearest one that is left", () => {
+    expect(placeAmongChanged("id", 2, atStart, ["id", "email", "phone"])).toBe(1);
+    expect(placeAmongChanged("id", 2, atStart, ["id", "phone"])).toBe(0);
   });
 });

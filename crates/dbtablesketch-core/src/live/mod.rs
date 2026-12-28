@@ -46,6 +46,8 @@ mod live_code_tests;
 mod live_document_tests;
 #[cfg(test)]
 mod live_session_tests;
+#[cfg(all(test, feature = "dbml-import"))]
+mod live_undo_tests;
 #[cfg(test)]
 mod same_moment_tests;
 #[cfg(test)]
