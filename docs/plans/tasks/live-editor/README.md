@@ -135,6 +135,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 9: thumbnail and share image go out after each confirmation of one's own changes, as after a save before; the share image has no wait of its own.
 - Known and left: when somebody deletes a table that is open here and was changed at the same moment, both notices come (RT-01.8's and RT-01.5's). A line that is dragged while its table is deleted ends with the core's refusal, or with nothing.
 - Server specs without a live connection (`refuseLiveConnections`): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging` and NV-08.3 of `diagrams-switching`. Parts 6 and 7 give their cases a live test of their own.
+- Checked by the adviser on its code is read and nothing was found; its tests have not run yet
 - Left: parts 6 to 10.
 - Decisions: D22 to D25.
 - Files: the ones above, `live-session.svelte.ts`, `live-saving.svelte.ts`, `live_session.rs`, `core-session.svelte.ts`, `packages/core-protocol/src/live.ts`, `i18n/live-messages.ts`, `preview-editor.svelte`, `CHANGELOG.md`.

@@ -17,6 +17,10 @@ Whoever loses access or their session hears it at once and loses nothing they ma
 - The places that change a level: grants to people and groups, groups and their members, team members and roles, moving a diagram, its deletion; those that end a session: sign out, sign out everywhere, a password change or reset, suspending, deleting an account.
 - `endedAccess` of the storage controller and `access-lowered.spec.ts` are what the editor does today after a refused save.
 - The docs ask every 30 seconds with `If-None-Match` (DC-01.4).
+- `develop` has `discussions-server` (#1202) now, with more places that judge a level: merge it in with your first push, not before the run of part 5's commit is read to its end.
+- `single-sign-on` (#1223) works in `features/auth/`, `features/accounts/` and `features/teams/` at the same time and adds ways for a session to end and for a membership to change. Keep the port that tells the connections small, with one call in each of today's places after its transaction, and write into Handoff what its author has to call.
+- `performance` missed PF-01.5 by 1 ms on `79241d03`. When it misses again on part 5's commit it is no flake: compare with `develop` (`907348a8`) and find what each change of the canvas costs now.
+- Begin with the check runs of `da80d214`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
