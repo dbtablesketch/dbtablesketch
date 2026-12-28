@@ -167,6 +167,9 @@ atomic (all or nothing) and is one undo step.
   operation rules below)
 - The core sends `changed`, `history` and `dirty` before the response, so
   the UI holds the change when the request's promise resolves
+- On a document with `settings.locked` every batch fails with `locked` but the
+  one that is only `diagram.lock { locked }`, which is no undo step; so do
+  `undo`, `redo`, `import.apply` and `dbml.edit` (DM-12, Phase 4b, D33)
 - An empty `ops` list fails with `invalid_request`. A failing operation
   rolls the whole batch back and its error carries `details.op_index`
   (settled 2026-11-30)
@@ -672,6 +675,8 @@ from the canvas, which only holds what is on screen
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
 | `patch.apply` | `{ ops, label, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing) |
+| `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
+| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
 | `patch.review` | `{ ops, first_changes?, gives_ids? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops? }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4; below) |
 

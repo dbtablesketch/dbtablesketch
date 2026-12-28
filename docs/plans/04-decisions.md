@@ -732,7 +732,7 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   Browser, asks this window or a new window when there are unsaved
   changes, and Shift+drop opens a file in a new tab (PG-09.10)
 
-Phase 4b, before 1.0.0
+Phase 4b, before 1.0.0 (criteria and details: D33)
 - Install the app (PG-18): a progressive web app with a service worker
   that caches the app, so it starts and works with no network; browser
   storage and linked files keep working offline
@@ -880,8 +880,8 @@ VH-08 in `acceptance/02-diagrams-and-storage.md`, NV-04 and NV-08 in
 - The right panel holds Issues and History as tabs, one at a time;
   Discussions, Proposals and AI chat join it in Phases 3 and 4 (NV-04).
   NV-08 in Phase 2 is switching between diagrams (File > Switch diagram
-  and the command palette); its help docs search waits for the user docs
-  of 1.0.0 (Phase 4b)
+  and the command palette); its help docs search is NV-12
+  (Phase 4b, D33)
 
 ## D24. Teams and access
 
@@ -932,7 +932,7 @@ and `/api/embedded-diagrams/` with its own token (SH-05.5).
 | --- | --- | --- | --- | --- | --- | --- |
 | A1 | Open the diagram, its docs, thumbnail and versions; star it; export it; copy it into a place of one's own; read its discussions and mark them as read; read and review its proposals (PR-07, D30); connect to it live (RT-04.1); get a token for its private embed (SH-05.4); as a guest, leave it (TM-06.4; anybody else 403) | 404 | yes | yes | yes | yes |
 | A2 | Start a thread, reply, resolve and reopen, attach a thread elsewhere, change and delete one's own messages, see who can be mentioned (DS-06, D27); send a proposal, by a token only (T5), and delete one's own (D30) | 404 | 403 | yes | yes | yes |
-| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06); apply, decline and reopen a proposal and delete anybody's (PR-07, D30); ask the assistant (AI-01.5, D32) | 404 | 403 | 403 | yes | yes |
+| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06); lock and unlock (DM-12, D33); apply, decline and reopen a proposal and delete anybody's (PR-07, D30); ask the assistant (AI-01.5, D32) | 404 | 403 | 403 | yes | yes |
 | A4 | Read and change who has access, invite guests, public or private, new link, delete another person's version, move a personal diagram to a team, delete the diagram | 404 | 403 | 403 | 403 | yes |
 | A5 | Move a team's diagram out of the team | 404 | 403 | 403 | 403 | only an owner or admin of the team, else 403 |
 
@@ -1857,10 +1857,11 @@ number of answers at once always are on, for the server's sake.
 
 **What the tests prove, and what they do not.** With a fake provider they prove
 the request, the reading of an answer, the checks, the review and the apply.
-They cannot prove that a real model gives good schemas. So the first release
-with the assistant, and each one that changes the instructions, the tools or
-the contract, waits until a person has run
-`scripts/assistant/try-real-provider.ts` with their own key: ten fixed requests
+They cannot prove that a real model gives good schemas. So before the first
+release with the assistant, and each one that changes the instructions, the
+tools or the contract, a person should run
+`scripts/assistant/try-real-provider.ts` with their own key (no release waits
+for it, since the assistant is off until an admin sets it up; D33): ten fixed requests
 (two of each: generate, add, review, explain, refactor) against one provider of
 each kind and one local model. It writes the answers and the documents they
 make to a folder, and counts parts refused at the first try. The person reads
@@ -1884,3 +1885,114 @@ Sources (read 2026-12-28)
   github.com/vllm-project/vllm, `docs/features/tool_calling.md`
 - READMEs of `anthropic-sdk-typescript` and `openai-node`:
   `dangerouslyAllowBrowser`
+
+## D33. Before the stable release
+
+Decided 2026-12-28 (phase-4-criteria part 5), on top of D20. Criteria: NV-10 and
+NV-12 in `acceptance/01-canvas-editor.md`, DM-12, PG-18 and PG-19 in
+`acceptance/02-diagrams-and-storage.md`, EX-13 and EX-14 in
+`acceptance/03-import-export.md`, WS-04 and DR-08 in
+`acceptance/08-distribution-website.md`.
+
+**The installed app** (PG-18) is static mode only.
+- A server's app gets no service worker. Reason: its diagrams are on the server,
+  so an app that starts without it has nothing to open, and an old copy of the
+  app would meet a newer server. A lost connection is RT-04.5's matter
+- Every visitor of static mode gets the worker, installed or not. Reason:
+  Firefox does not install apps from a manifest, and starting offline helps
+  there too
+- SvelteKit's own service worker, no further library. Its documentation's
+  example deletes every cache but its own; caches belong to the origin, which
+  the stable app, the beta and other project pages share, so ours touches only
+  names with its own path
+- A new version waits until the person says Reload, and old files stay while a
+  tab runs them. Reason: code is loaded on demand, so a tab whose files were
+  taken away breaks at the first export
+- A worker outlives a bad release, so a build that removes it exists from the
+  start
+- Files: `.dbts.json` only. Chrome's advice is not to take over `.json`. Whether
+  each system matches an ending of two parts: (verify) when built; if one does
+  not, opening from the app stays the way there
+
+**Merging** (PG-19) is static mode and `/draw`.
+- Three documents, compared by id with `diff`'s rules and by field, as live
+  editing does (RT-01.3). D20 asked about every object changed on both sides;
+  a name and a type of one column do not contradict each other, so only the
+  same field, a delete against a change and a broken rule ask
+- Without the base it cannot be told who changed what, so it is stored. Price:
+  the size of the linked diagram once more in browser storage
+- A place moved on both sides is mine, without a question, as D26 tells nobody
+  about layout
+- Only a click merges, never autosave. Reason: the file may have changed because
+  somebody switched a branch in git, and the person should be there to see it
+- On a server the changes meet live; Reload or Save as a copy stay for the rest
+  until after 1.0.0
+
+**The lock** (DM-12) is `settings.locked` in the document, so it goes with the
+file, as D20 decided.
+- It guards against slips, not against people. So edit locks and unlocks, not
+  admin: whoever must not change a diagram gets a lower level, which is what
+  levels are for, and in a file nothing could stop anybody
+- The core refuses, not only the interface, so the server, a link's operations,
+  an applied proposal and the assistant are covered by one check
+- No undo step: Ctrl/Cmd+Z pressed once too often would unlock
+- Sending a proposal stays possible, since it changes nothing
+- View > Read-only is a state of the tab and is stored nowhere
+
+**Files that hold the diagram** (EX-13, EX-14)
+- PNG: an `iTXt` chunk, which the standard has for UTF-8 text and lets be
+  compressed; D20 said text chunk. SVG: an element in `<metadata>`
+- "On by default" (D20, owner) holds where the diagram is the person's own or
+  public already. For a private diagram on a server it is off, since a picture
+  is posted where a file would not be, and the diagram has comments and sample
+  rows that nobody sees in it. The dialog says so in every case
+- Thumbnails and share images never hold it: they come from the same writer
+- Opening an image makes a new diagram, not linked to it. Reason: Save would
+  have to draw the picture again, and would write over somebody's image
+- The HTML file goes to the static app with a snapshot link (D22), not with a
+  message between two windows. Reason: that needs a click, and an app that takes
+  a document from any window that opens it. Above a link's 64,000 characters the
+  file offers the `.dbts.json` instead
+- On a server it opens the website's app, not the server: the one who gets the
+  file may not reach the server, and what is behind the `#` stays in their
+  browser. The dialog names the address
+- Some mail programs hold back HTML attachments; the image and the `.dbts.json`
+  are the other ways
+
+**The tour** (NV-10) is a page of its own, `/tour`, on a copy that is never
+stored, so it cannot touch a diagram. It is offered by a card and not by a
+window over the page: the first visit already asks where to save (PG-11.4). The
+choice is kept in the browser, by account on a server.
+
+**Docs in the palette** (NV-12) has an ID of its own, since NV-08 is accepted.
+The app brings its own small file of the docs. Reason: the website's search
+index is another site for a server, which would then ask it with every search,
+and its form belongs to the docs library.
+
+**The site** (WS-04) moves from Phase 5 to Phase 4b, without the older versions.
+Reason: `website.yml` builds `/app/` and `/docs/` from every merge into
+`develop`. That is right while there are only betas; from 1.0.0 on people would
+have unreleased code under the stable address, and the installed app would load
+it by itself.
+
+**The release** (DR-08). The upgrade from every beta, the backup page's own
+commands and the refusals run in CI. What only a person can do stands apart in
+`08-releases.md`, Before 1.0.0, and holds nothing back: a look at a real
+provider's answers needs a key that only the owner has, and the assistant is off
+until an admin sets it up.
+
+Open, (verify) when built: what the merge adds to `core.wasm` (CR-04.10's
+budget), the size of the docs file (the pages are 138 KB of text today), and how
+Safari treats a `file://` page that goes to the app.
+
+Sources (read 2026-12-28)
+- github.com/sveltejs/kit, `documentation/docs/30-advanced/40-service-workers.md`:
+  the example worker, when browsers look for a new one, no worker while
+  developing
+- developer.mozilla.org: Making PWAs installable (required members, 192 and 512
+  pixel icons, HTTPS or localhost, Firefox does not install from a manifest),
+  the manifest's `id` and `file_handlers`, `LaunchQueue`, `<metadata>` of SVG
+- developer.chrome.com/docs/capabilities/web-apis/file-handling: desktop only, a
+  question before the first file, better an ending of one's own than `.json`
+- www.w3.org/TR/png-3/: 11.3.3.4 `iTXt`, 12.10.1 (text for people belongs in
+  `iTXt`, not in a private chunk)

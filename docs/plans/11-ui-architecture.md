@@ -89,6 +89,7 @@ website's 404 page. So:
 | `/#snapshot=` | opens a new local diagram from a snapshot link (PG-07, Phase 2) | none |
 | `/snapshot/[snapshotId]` | none | a playground snapshot: read-only view of a frozen copy with Open a copy, signed out (PG-07, PG-05, Phase 2) |
 | `/tools`, `/tools/sql-to-diagram`, `/tools/dbml-to-diagram`, `/tools/sql-formatter`, `/tools/ai-prompts` (Phase 4, AL-01) | the tools list and the quick tools pages, read and formatted in the browser by the core; Create diagram makes a local diagram (IM-12, TL-01, Phase 2) | same, without signing in; Create diagram makes a draft until saved |
+| `/tour` | the guided tour on a copy of the Online shop that is never stored (NV-10, Phase 4b, D33) | same, signed in |
 | `/login`, `/sign-up`, `/setup` | none | sign in; sign up while the instance allows it; first-run admin setup (SV-03, SV-04, AC-01; Phase 1b) |
 | `/settings/...` | app settings (theme, memory panel) | plus account, team and instance settings; Phase 3: `/settings/teams`, `/settings/teams/[teamId]` (TM-01, TM-02), its groups at `/settings/teams/[teamId]/groups` (TM-05.6), `/settings/users` (SV-10), `/settings/notifications` (AC-06), `/settings/audit` and `/settings/teams/[teamId]/audit` (SV-12); Phase 4: `/settings/tokens`, one's API tokens with New token and Revoke, and `/settings/teams/[teamId]/tokens`, those that open the team, for its owners and admins (AP-01.8, D29); Connect an agent on `/settings/tokens` (MC-05.3, D31); the Assistant section of `/settings/instance` (AI-01, AI-11, D32) |
 
@@ -665,6 +666,10 @@ images are not taken from it (EX-07, EX-08):
   autosave for browser and linked files (PG-17) are planned in D20; Save
   asks for a linked file's write permission on the click, before
   serializing (PG-09.9)
+- Phase 4b (D33): a linked file and a tab's saved diagram keep the bytes last
+  read or written as the base of a merge (PG-19); a locked diagram and View >
+  Read-only show an icon beside the save status (DM-12); the static build
+  registers a service worker once the page is idle (PG-18)
 - A recovery draft of 1 MB or more is stored by a worker
   (`storage/draft-worker.ts`), since storing it holds its thread up for
   about 35 ms with 2,000 tables (CM-03.6); a hidden page stores it itself

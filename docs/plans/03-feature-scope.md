@@ -241,8 +241,11 @@ feature before 1.0 exists.
 - User docs: every feature written in `docs/wiki/` for 1.0.0 (WS-03.4,
   owner 2026-12-03); before it, feature pull requests leave the docs as
   they are
-- Help docs search over those docs in the command palette (NV-08's
-  Later line, D23)
+- Docs in the command palette (NV-12, from NV-08, D23)
+- Site: WS-04 the stable release at `/` and the beta at `/next/` (moved from
+  Phase 5, D33: without it every merge into `develop` changes the stable app)
+- Release: DR-08 upgrades from every beta, a restored backup and the checks
+  that hold a stable back (`08-releases.md`, Before 1.0.0)
 
 ## Phase 5: beyond the basics
 
@@ -253,7 +256,8 @@ feature before 1.0 exists.
 - Views (DB-13), Oracle (DB-12)
 - Localization (TH-02) and touch support (TH-03)
 - AI chat history sync (AI-12)
-- Versioned docs (WS-04) if not done earlier
+- The site of older stable versions at `/vX.Y/` (a Later line of the stable
+  and beta site)
 - Credential-free import via one query on the user's database (IM-15)
 - More dialects: Oracle; more framework exports: Prisma, Django, Rails,
   TypeORM, Drizzle

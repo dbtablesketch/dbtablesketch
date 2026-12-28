@@ -98,9 +98,9 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 321 features, 1037 / 1325 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 330 features, 1037 / 1385 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
-Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, and the REST API, proposals, MCP, links, reference pages and the assistant of Phase 4; later phases get theirs before they start.
+Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages and the assistant of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
 | Feature | Name | Phase | Criteria | Status |
 | --- | --- | --- | --- | --- |
@@ -229,7 +229,9 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [NV-07](01-canvas-editor.md#nv-07-search) | Search | Phase 1 | 2 | Accepted 2026-12-24 |
 | [NV-08](01-canvas-editor.md#nv-08-switch-between-diagrams) | Switch between diagrams | Phase 2 | 4 | Accepted 2026-12-26 |
 | [NV-09](01-canvas-editor.md#nv-09-shortcut-scopes) | Shortcut scopes | Phase 1 | 2 | Accepted 2026-12-24 |
+| [NV-10](01-canvas-editor.md#nv-10-guided-tour) | Guided tour | Phase 4b | 6 | Not started |
 | [NV-11](01-canvas-editor.md#nv-11-keyboard-shortcuts-sheet) | Keyboard shortcuts sheet | Phase 1 | 1 | Accepted 2026-12-24 |
+| [NV-12](01-canvas-editor.md#nv-12-docs-in-the-command-palette) | Docs in the command palette | Phase 4b | 5 | Not started |
 | [DM-01](02-diagrams-and-storage.md#dm-01-dashboard-listing-diagrams) | Dashboard listing diagrams | Phase 1b | 8 | Accepted 2026-12-24 |
 | [DM-02](02-diagrams-and-storage.md#dm-02-folders) | Folders | Phase 3 | 6 | In progress |
 | [DM-03](02-diagrams-and-storage.md#dm-03-save-button-and-autosave) | Save button and autosave | Phase 1b | 7 | Accepted 2026-12-24 |
@@ -241,6 +243,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DM-09](02-diagrams-and-storage.md#dm-09-visibility-badge) | Visibility badge | Phase 2 | 4 | Accepted 2026-12-26 |
 | [DM-10](02-diagrams-and-storage.md#dm-10-favorite-diagrams) | Favorite diagrams | Phase 1b | 4 | Accepted 2026-12-24 |
 | [DM-11](02-diagrams-and-storage.md#dm-11-diagram-cards) | Diagram cards | Phase 1b | 6 | Accepted 2026-12-24 |
+| [DM-12](02-diagrams-and-storage.md#dm-12-lock-a-diagram) | Lock a diagram | Phase 4b | 9 | Not started |
 | [PG-01](02-diagrams-and-storage.md#pg-01-server-playground-without-an-account) | Server playground without an account | Phase 2 | 5 | Accepted 2026-12-26 |
 | [PG-02](02-diagrams-and-storage.md#pg-02-optional-table-cap-in-the-playground) | Optional table cap in the playground | Phase 2 | 4 | Accepted 2026-12-26 |
 | [PG-03](02-diagrams-and-storage.md#pg-03-save-a-playground-diagram-to-an-account) | Save a playground diagram to an account | Phase 2 | 4 | Accepted 2026-12-26 |
@@ -253,6 +256,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [PG-10](02-diagrams-and-storage.md#pg-10-static-mode-on-github-pages) | Static mode on GitHub Pages | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PG-11](02-diagrams-and-storage.md#pg-11-save-as-dialog) | Save as dialog | Phase 1 | 4 | Accepted 2026-12-24 |
 | [PG-17](02-diagrams-and-storage.md#pg-17-autosave-for-browser-and-linked-files) | Autosave for browser and linked files | Phase 1 | 4 | Accepted 2026-12-24 |
+| [PG-18](02-diagrams-and-storage.md#pg-18-install-the-app-and-use-it-offline) | Install the app and use it offline | Phase 4b | 8 | Not started |
+| [PG-19](02-diagrams-and-storage.md#pg-19-merge-changes-made-elsewhere) | Merge changes made elsewhere | Phase 4b | 9 | Not started |
 | [VH-01](02-diagrams-and-storage.md#vh-01-tag-a-version) | Tag a version | Phase 2 | 5 | Accepted 2026-12-24 |
 | [VH-02](02-diagrams-and-storage.md#vh-02-history-panel) | History panel | Phase 2 | 4 | Accepted 2026-12-26 |
 | [VH-03](02-diagrams-and-storage.md#vh-03-preview-a-version) | Preview a version | Phase 2 | 3 | Accepted 2026-12-26 |
@@ -293,6 +298,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [EX-10](03-import-export.md#ex-10-markdown-for-ai) | Markdown for AI | Phase 2 | 5 | Accepted 2026-12-24 |
 | [EX-11](03-import-export.md#ex-11-export-dialog-formats) | Export dialog formats | Phase 2 | 4 | Accepted 2026-12-26 |
 | [EX-12](03-import-export.md#ex-12-schema-issue-detection) | Schema issue detection | Phase 1 | 5 | Accepted 2026-12-24 |
+| [EX-13](03-import-export.md#ex-13-images-that-hold-the-diagram) | Images that hold the diagram | Phase 4b | 7 | Not started |
+| [EX-14](03-import-export.md#ex-14-diagram-html-file) | Diagram HTML file | Phase 4b | 6 | Not started |
 | [DC-01](03-import-export.md#dc-01-docs-view-per-diagram) | Docs view per diagram | Phase 2 | 6 | Accepted 2026-12-26 |
 | [DC-02](03-import-export.md#dc-02-one-page-per-table) | One page per table | Phase 2 | 5 | Accepted 2026-12-26 |
 | [DC-03](03-import-export.md#dc-03-search-and-follow-foreign-keys) | Search and follow foreign keys | Phase 2 | 3 | Accepted 2026-12-26 |
@@ -417,9 +424,11 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DR-05](08-distribution-website.md#dr-05-release-build) | Release build | Phase 1b | 9 | Accepted 2026-12-24 |
 | [DR-06](08-distribution-website.md#dr-06-acceptance-check) | Acceptance check | Phase 0 | 2 | Accepted 2026-12-24 |
 | [DR-07](08-distribution-website.md#dr-07-roadmap-sync) | Roadmap sync | Phase 0 | 4 | Accepted 2026-12-24 |
+| [DR-08](08-distribution-website.md#dr-08-first-stable-release) | First stable release | Phase 4b | 6 | Not started |
 | [WS-01](08-distribution-website.md#ws-01-website-skeleton-and-pages-deploy) | Website skeleton and Pages deploy | Phase 0 | 3 | Accepted 2026-12-24 |
 | [WS-02](08-distribution-website.md#ws-02-landing-page) | Landing page | Phase 1 | 3 | Accepted 2026-12-24 |
 | [WS-03](08-distribution-website.md#ws-03-docs-pages-with-search) | Docs pages with search | Phase 1 | 4 | In progress |
+| [WS-04](08-distribution-website.md#ws-04-stable-and-beta-site) | Stable and beta site | Phase 4b | 4 | Not started |
 | [WS-05](08-distribution-website.md#ws-05-llmstxt-and-install-with-ai) | llms.txt and Install with AI | Phase 1 | 2 | Accepted 2026-12-24 |
 | [WS-06](08-distribution-website.md#ws-06-changelog-page) | Changelog page | Phase 1 | 1 | Accepted 2026-12-24 |
 | [WS-07](08-distribution-website.md#ws-07-download-page) | Download page | Phase 1b | 9 | Accepted 2026-12-24 |

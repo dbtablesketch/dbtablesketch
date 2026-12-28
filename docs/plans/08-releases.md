@@ -147,6 +147,41 @@ Conventional prefixes drive the version bump and changelog review: `feat:`,
 Release commits are `chore:[REL-N] release X.Y.Z[-beta.N]`. Pull request test
 plans are plain bullet lists. Full rules are in `AGENTS.md`.
 
+## Before 1.0.0
+
+What the first stable release needs (D33). Everything in the first list is a
+check that runs by itself and holds the release back; the second list needs a
+person and holds nothing back.
+
+Checked in CI
+- Every feature of Phase 0 to Phase 4b is Accepted or Dropped, else Prepare
+  release refuses `stable` (DR-08.4), and each has been in at least one beta
+  (Definition of Done, 9)
+- Every check on `develop` and on `main` passes, and no code scanning alert is
+  open (DR-04.4)
+- The Rust tests pass on macOS, and both macOS binaries are built and tested
+  (DR-08.5). When GitHub has no Mac free, the release waits
+- A server of every published release upgrades with all its data, on SQLite and
+  PostgreSQL (DR-08.1), and files saved by each one open (DR-08.3)
+- A backup is made and restored with the commands of the docs (DR-08.2)
+- The user docs cover every feature (WS-03.4)
+- The site has the stable release at `/` and the beta at `/next/` (WS-04)
+- The design preview is in no build but `bun run dev` (DR-08.6)
+
+Only a person can check these. The release does not wait for them, and what was
+not looked at is said in the adviser's report of the release
+- The owner, with a key of their own: `scripts/assistant/try-real-provider.ts`
+  and a look at its answers (D32). If nobody does, the assistant ships as it is,
+  off until an admin sets it up, and the look is made up for later
+- Installing the app on a real Windows, macOS and Linux desktop and opening a
+  `.dbts.json` with a double-click (PG-18): the tests stand in for the system
+
+Order: the last beta of milestone 1.0.0, Prepare release with `stable`, then
+Promote and Publish stable, all by the adviser (owner, 2026-12-24); then `main`
+becomes the default branch. No install channels besides Docker and the binaries
+(owner, 2026-12-24). Dependabot's security updates (#513) are the owner's
+afterwards.
+
 ## Roadmap placement
 
 - Phase 0 (repository setup, before the UI work): `develop` and `main`,
@@ -160,7 +195,7 @@ plans are plain bullet lists. Full rules are in `AGENTS.md`.
 - Phases 2 to 4: a beta per phase or more often
 - A beta after each milestone, `0.1.0-beta.1` first, run by the adviser
   after a dry run (owner, 2026-12-24)
-- Before 1.0: macOS passes, its Rust tests and both binaries (owner,
+- Before 1.0 (the whole list: Before 1.0.0, above): macOS passes, its Rust tests and both binaries (owner,
   2026-12-24); no extra install channels for 1.0.0 (owner, 2026-12-24);
   first stable `1.0.0` promoted
   to `main`, which then becomes the default branch

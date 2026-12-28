@@ -215,7 +215,7 @@ Legend
   search, delete, Take to your AI), Share
 - NV-06 Tooltips open on click
 - NV-07 Search tables and columns
-- NV-08 Help docs search; quick switching between diagrams
+- NV-08 Quick switching between diagrams (help docs search is NV-12)
 - NV-09 Canvas shortcuts are disabled while typing in panels (e.g. AI chat)
 - NV-10 Optional guided tour for new users: offered once on first visit,
   skippable at any step, can be finished or dismissed, and restarted from
@@ -223,6 +223,8 @@ Legend
   never changes the user's own diagrams (owner request 2026-11-30, built
   last so it shows the finished UI)
 - NV-11 Keyboard shortcuts sheet (Help menu, Ctrl/Cmd+/)
+- NV-12 Docs in the command palette: find a page of the user docs from the
+  editor (from NV-08, D33)
 
 ## 11. Keyboard shortcuts
 
@@ -732,12 +734,15 @@ Distribution and releases (`08-releases.md`)
 - DR-05 Release build: server binaries, checksums, Docker images
 - DR-06 Acceptance check script
 - DR-07 Roadmap sync scripts (issues, milestones, project board)
+- DR-08 First stable release: upgrades from every beta, a restored backup and
+  the checks that hold a stable back (D33)
 
 Website (`07-site.md`)
 - WS-01 Website skeleton (SvelteKit static) and Pages deploy workflow
 - WS-02 Landing page
 - WS-03 Docs pages synced from `docs/wiki/`, with search
-- WS-04 Versioned docs (`/`, `/next/`, `/vX.Y/`)
+- WS-04 Stable and beta site (`/`, `/next/`; older versions at `/vX.Y/`
+  later, D33)
 - WS-05 `llms.txt` and Install with AI prompt
 - WS-06 Changelog page
 - WS-07 Download page
