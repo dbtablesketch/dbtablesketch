@@ -48,9 +48,15 @@ pub(super) const DELETE_OWN_ROWS: [&str; 4] = [
     "DELETE FROM sessions WHERE user_id = $1",
 ];
 
+/// Takes the id of the person `$1` out of the messages that mention them, which say then that the
+/// account is deleted. It is no change of the message, so nothing else of it moves.
+pub(super) const FORGET_MENTIONS: &str = "UPDATE discussion_messages \
+     SET text = REPLACE(text, '@{' || CAST($1 AS TEXT) || '}', '@{deleted}') \
+     WHERE id IN (SELECT message_id FROM discussion_mentions WHERE user_id = $1)";
+
 /// Deletes the person `$1`. The rest goes by `ON DELETE CASCADE`: their favorites on other diagrams
-/// and discussions' read marks, and the invitations they made. Their versions, batches, threads and
-/// messages on other diagrams stay without a person, by `ON DELETE SET NULL`.
+/// and discussions' read marks, what mentions them, and the invitations they made. Their versions,
+/// batches, threads and messages on other diagrams stay without a person, by `ON DELETE SET NULL`.
 pub(super) const DELETE_USER: &str = "DELETE FROM users WHERE id = $1";
 
 /// A diagram's id, its team's id and the guest's level.

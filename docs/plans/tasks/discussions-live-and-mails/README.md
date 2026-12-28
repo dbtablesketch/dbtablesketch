@@ -76,7 +76,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 Told by the server (2026-12-29; its Rust tests have not run yet, CI on the commit is open)
 - [x] Part 2 Live panel and badges (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [x] Part 3 Writing undisturbed (2026-12-29; its tests have not run yet, CI on the commit is open)
-- [ ] Part 4 Mentions on the server
+- [x] Part 4 Mentions on the server (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [ ] Part 5 Mentions in the field
 - [ ] Part 6 Mails
 - [ ] Part 7 Settings, and ready
@@ -105,23 +105,32 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D20 (2026-12-29, part 3): others' messages in the open thread are gathered for 1.5 seconds and told to a screen reader as one sentence: the author and the beginning for one, "3 new messages" for several. An own one is told at once. Reason: each event has one message, so without waiting each would be a sentence of its own.
 - D21 (2026-12-29, part 3): a thread that was open here and is found deleted by a reading, without an event, says "This discussion was deleted."; a link to none says "This discussion does not exist anymore." as before. Reason: nobody knows the name then, but that it was there is known.
 - D22 (2026-12-29, part 3): the list does not follow its end while a message in it is being changed. Reason: the field would move away from under the person's hands.
+- D23 (2026-12-29, part 4): a deleted account's id is replaced by `@{deleted}` in the texts that mention it, in the transaction of the deletion, without a count or `edited_at`. Reason: DS-01.7 leaves nothing of the person, and DS-09.1 can still show "Deleted account".
+- D24 (2026-12-29, part 4): a mention has its own read mark, `is_read`, and the count of the write that made it, `stored_at_count`. Reason: it can be older than the person's first look (DS-03.6), or come with a change of a message they have read; neither the thread's mark nor `read_before` can say that.
+- D25 (2026-12-29, part 4): the person themself and a suspended account are not offered, so a mention of either is refused as any other; a guest is offered those who have written and can still open the diagram. Reason: one query decides what is offered and what is refused, so they cannot differ.
+- D26 (2026-12-29, part 4): the list has `first_message_mentions` beside the beginning, with only the people in it, and the beginning ends before a mention that the cut goes through. Reason: the list shows names too, and half an id is nothing to read.
 
 ## Handoff
 
-- Done: parts 1 to 3. Part 3:
-  - `message-places.ts` holds the place of the messages in view, `thread-view.svelte` uses it before and after each change of the thread, and at the end follows new messages; elsewhere there is the button "New messages".
-  - The view `gone` of a thread has `deletedBy` and `isAnswerKept`. `MessageField` with `isEnded` keeps its text, cursor and input method, with Copy text (`copy-text-button.svelte`) in place of Send. The field is one and the same before and after, so part 5 must not put it into two branches.
-  - `discussion-polling.ts` has the timer, `LiveDiscussions.look()` the reading; `live-discussions.ts` is `live-discussions.svelte.ts` now, since `isFollowing` is a rune. `DiscussionSummary.read()` resolves once nothing is being read any more.
-  - The preview shows it with `/d/online-shop?show=live-discussions`: Cleo answers the open discussion three times, and Ana deletes it once something is typed (`preview-others-writing.ts`).
-- Checked on the laptop: format, lint and types, `cargo check`, `clippy` and `fmt`. Sizes, built here before develop was merged in: the panel 42,282 of 45,000 bytes, all JavaScript 1,041,444 of 1,046,000.
-- Part 2's commit (`0ac27b61`), every job ended: all new Rust tests of part 1 and every new test of part 2 passed. Mended in a commit of its own: the test of RT-04.1, whose `joined` lacked `discussion_count` (so the Rust jobs on Linux, Windows and PostgreSQL failed); the budget of the Docker image (D18); `zoomTo` of the badges' tests, which pressed while the zoom was still gliding and went past 50% (DS-03.7). The traces of DS-03.7 have one request for the numbers in both tries. TM-08.9 was flaky and is mended on develop (#1268), which is merged in.
-- Not run yet, CI on the part's commit is open: `discussion-polling.test.ts`, the new tests in `live-discussions.svelte.test.ts`, `thread-state.svelte.test.ts` and `message-announcer.test.ts`, `tests/server/discussions-live-writing.spec.ts` (8 tests), `discussions-without-live.spec.ts` (3), `discussions-preview-live.spec.ts` (1), and the changed sentences in `discussions-live.spec.ts` and `discussions-live-gaps.spec.ts`. The size of the Docker image with `write_and_tell` is not measured yet either.
-- Still open from part 1's Done when: `live_batch_speed` on 2,000 tables has no numbers yet, since its step comes after the Rust tests, which failed on RT-04.1. Part 4 reads them in the run of part 3's commit (the step "Batches and typed code on 2,000 tables" in rust (ubuntu-latest) and server tests (PostgreSQL 15)) and writes them here.
-  - Before (from `docs/plans/archive/live-editor/README.md`, the slowest of 100 beside storing it, SQLite and PostgreSQL): moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20; storing one 2.8 ms at most.
+- Done: parts 1 to 4. Part 4:
+  - `mentions.rs`: `mentioned_ids(text)`, each `@{<id>}` once and at most 50, and `without_cut_mention` for the list's beginning. The service puts the ids into `NewMessage` and `NewText` (`mentioned_user_ids`).
+  - Migration 0022, `discussion_mentions` with `stored_at_count` and `is_read` (D24). `is_unread_sql` looks at the person's unread mentions beside the old rule; both ways of reading set `is_read`, and answer that the mark moved when only a mention was read, so the other tabs are told.
+  - `SELECT_MENTIONABLE_PEOPLE` in `discussion_sql.rs` is the one query for what is offered (`GET .../discussions/people`, a bare list of `id` and `name`) and for what a write refuses (422 `mention_not_allowed`, in the write's transaction, only for whom the text newly mentions). Everybody with a level comes from `people_with_level_sql` in `infrastructure/db/mod.rs`, which the count of who loses access by a move uses too.
+  - Every message has `mentions`, in answers and events; a thread in the list has `first_message_mentions` (D26). A message sent again is not judged again.
+  - Deleting an account writes `@{deleted}` in the place of its id (D23). On PostgreSQL the deletion locks the diagrams that mention the person too, and a changed message stores its mentions before its text, so the two do not wait for each other.
+  - The type `LiveDiscussionMessageBody` and the shared examples in `live-messages.json` have `mentions`; the app does not read them yet.
+- Checked on the laptop: `bun run check`, `cargo clippy` for the server with its tests, `cargo fmt --check`.
+- Part 3's commit (`a96b491a`): every job passed, server e2e with part 3's new tests, both Rust jobs and the Docker image among them; `acceptance` was still running when part 4 pushed. Nothing had to be mended.
+- `live_batch_speed` on 2,000 tables there, the slowest of 100 beside storing it, SQLite and PostgreSQL: moving a table 4.7 and 7.7 ms, renaming a column 0.5 and 0.7, adding a table 3.8 and 2.5, of 20; storing one 7.4 ms at most. Before (`docs/plans/archive/live-editor/README.md`): 4.5 and 6.6, 0.4 and 0.7, 4.1 and 4.8; 2.8 at most. So part 1's Done when holds.
+- The Docker image there: 21,556,734 bytes of 23,750,000. The summary of 500 threads with 20 messages on PostgreSQL: 14.8 ms, all unread; part 4 adds the mentions to it, so compare in its run (`ds_03_7_the_summary_of_500_threads`).
+- Not run yet, CI on the part's commit is open: `tests/discussion_mentions.rs` (9 tests), two new tests in `tests/discussion_marks.rs`, the unit tests of `mentions.rs`, the shared examples (Rust and `live.test.ts`), and the mentions in `discuss_library` (DS-07.1), `tests/discussion_deleting.rs` (DS-01.7) and `tests/live_discussions.rs` (RT-03.2).
+- For part 5, first: read the check runs of part 4's commit and fix what failed. Then:
+  - A mention added by a change makes a read thread unread again on the server, and the app does not follow it yet: `live-discussions.svelte.ts` reads no numbers after `message_changed`, and `threads-after-event.ts` leaves `isUnread` as it was. Both have to look whether `mentions` has the person's own id. The rows' names are in `first_message_mentions`.
+  - In the text `@{deleted}` is "Deleted account". An id that is not in `mentions` is plain text.
+  - `telling-server-under-test.ts` sends `mentions: []`, and `fake-discussions.ts` knows no mentions. `CHANGELOG.md` has no line about mentions yet, since nobody can write one.
+- For part 6: whom a change newly mentions is `new_mentions` in `discussion_sql.rs`, inside the transaction; the service is not told yet.
 - How long an event takes until it shows is written nowhere: the tests of RT-03.1 and RT-03.5 passed with their limit of one second, and a passed test keeps no trace.
-- For part 4, first: read the check runs of part 3's commit and fix what failed.
-- Checked by the adviser on Status, D18 to D22, Handoff and the list of changed files; the diff is read while part 4 runs, and what is found goes into its tab. Its new tests had not run yet
-- Left: parts 4 to 7.
-- Decisions: D1 to D22; D18 to D22 are new.
-- Files: `apps/web/src/lib/features/discussions/`, `apps/web/src/lib/features/design-preview/`, `crates/dbtablesketch-server/src/features/live/service.rs` and `discussion_listeners.rs`, `docs/plans/09-core-interface.md`, `CHANGELOG.md`.
+- Left: parts 5 to 7.
+- Decisions: D1 to D26; D23 to D26 are new.
+- Files: `crates/dbtablesketch-server/migrations/` (0022), `crates/dbtablesketch-server/src/features/discussions/`, `crates/dbtablesketch-server/src/infrastructure/db/`, `crates/dbtablesketch-server/tests/`, `packages/core-protocol/`, `docs/plans/06-data-model.md`, `docs/plans/09-core-interface.md`.
 - Open questions: none.

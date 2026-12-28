@@ -1,8 +1,11 @@
 //! The statements of the discussions, the same on both databases, and their rows.
 
+use std::collections::HashMap;
+
 use super::{is_unique_violation, read_time};
 use crate::error::AppError;
 use crate::features::discussions::anchor::Anchor;
+use crate::features::discussions::mentions::{mentioned_ids, without_cut_mention};
 use crate::features::discussions::repository::{
     AnchorNumbers, ListedThread, Participant, StoredMessage, StoredThread, ThreadFilter,
     ThreadStatus,
@@ -94,6 +97,69 @@ pub(super) const COUNT_MESSAGES_OF_OTHERS: &str = "SELECT COUNT(*) FROM discussi
 /// Deletes the thread `$1`; its messages and read marks go by `ON DELETE CASCADE`.
 pub(super) const DELETE_THREAD: &str = "DELETE FROM discussion_threads WHERE id = $1";
 
+/// The id and the name of everybody the person `$2` may mention in the diagram `$1` (DS-09.2): whoever
+/// can open it, but not themself and nobody who is suspended. A guest, who is neither its owner nor in
+/// its team, may mention only those who have written in its discussions.
+pub(super) const SELECT_MENTIONABLE_PEOPLE: &str = concat!(
+    "SELECT users.id, users.name FROM users WHERE users.id IN (",
+    people_with_level_sql!(),
+    ") AND users.id <> $2 AND users.suspended_at IS NULL \
+     AND (EXISTS (SELECT 1 FROM diagrams \
+     LEFT JOIN team_members ON team_members.team_id = diagrams.team_id \
+     AND team_members.user_id = $2 \
+     WHERE diagrams.id = $1 \
+     AND (diagrams.owner_user_id = $2 OR team_members.user_id IS NOT NULL)) \
+     OR users.id IN (SELECT discussion_messages.author_user_id FROM discussion_messages \
+     JOIN discussion_threads ON discussion_threads.id = discussion_messages.thread_id \
+     WHERE discussion_threads.diagram_id = $1 \
+     AND discussion_messages.author_user_id IS NOT NULL))"
+);
+
+/// Stores that the message `$1` mentions the person `$2` since the count `$3`.
+pub(super) const INSERT_MENTION: &str = "INSERT INTO discussion_mentions \
+     (message_id, user_id, stored_at_count) VALUES ($1, $2, $3)";
+
+/// The message `$1` mentions the person `$2` no more.
+pub(super) const DELETE_MENTION: &str =
+    "DELETE FROM discussion_mentions WHERE message_id = $1 AND user_id = $2";
+
+/// The message `$1`, whose text goes, mentions nobody any more.
+pub(super) const DELETE_MENTIONS: &str = "DELETE FROM discussion_mentions WHERE message_id = $1";
+
+/// The [`MentionRow`]s of the message `$1`, by the message's id.
+pub(super) const SELECT_MENTIONS: &str = "SELECT discussion_mentions.message_id, users.id, users.name \
+     FROM discussion_mentions JOIN users ON users.id = discussion_mentions.user_id \
+     WHERE discussion_mentions.message_id = $1 ORDER BY users.id";
+
+/// The [`MentionRow`]s of the messages of [`SELECT_MESSAGE_PAGE`], which takes the same values, by the
+/// messages' ids.
+pub(super) const SELECT_MENTIONS_OF_PAGE: &str = "SELECT discussion_mentions.message_id, users.id, \
+     users.name FROM discussion_mentions JOIN users ON users.id = discussion_mentions.user_id \
+     WHERE discussion_mentions.message_id IN (SELECT id FROM discussion_messages \
+     WHERE thread_id = $1 AND number < $2 ORDER BY number DESC LIMIT $3) ORDER BY users.id";
+
+/// The [`MentionRow`]s of the first messages of the diagram `$1`, by their threads' ids, for the
+/// threads whose place in the list is from `$2` to `$3`.
+pub(super) const SELECT_MENTIONS_OF_LIST: &str = "SELECT discussion_threads.id, users.id, users.name \
+     FROM discussion_threads JOIN discussion_messages \
+     ON discussion_messages.thread_id = discussion_threads.id AND discussion_messages.number = 1 \
+     JOIN discussion_mentions ON discussion_mentions.message_id = discussion_messages.id \
+     JOIN users ON users.id = discussion_mentions.user_id \
+     WHERE discussion_threads.diagram_id = $1 \
+     AND discussion_threads.newest_stored_at_count BETWEEN $2 AND $3 ORDER BY users.id";
+
+/// The person `$2` has read what mentions them in the thread `$1` up to the message with the number `$3`.
+pub(super) const MARK_MENTIONS_READ: &str = "UPDATE discussion_mentions SET is_read = TRUE \
+     WHERE user_id = $2 AND NOT is_read AND message_id IN (SELECT id FROM discussion_messages \
+     WHERE thread_id = $1 AND number <= $3)";
+
+/// The person `$2` has read what mentioned them in the diagram `$1` up to the count `$3`.
+pub(super) const MARK_ALL_MENTIONS_READ: &str = "UPDATE discussion_mentions SET is_read = TRUE \
+     WHERE user_id = $2 AND NOT is_read AND stored_at_count <= $3 \
+     AND message_id IN (SELECT discussion_messages.id FROM discussion_messages \
+     JOIN discussion_threads ON discussion_threads.id = discussion_messages.thread_id \
+     WHERE discussion_threads.diagram_id = $1)";
+
 /// The [`ThreadRow`] of the thread `$1`.
 pub(super) const SELECT_THREAD: &str = "SELECT discussion_threads.id, \
      discussion_threads.anchor_kind, discussion_threads.anchor_id, \
@@ -158,10 +224,11 @@ pub(super) const MARK_THREAD_READ: &str = "INSERT INTO discussion_reads \
 
 /// Whether the thread of the row has a message that the person `$2`, whose `read_before` is `$3`, has
 /// not read: by somebody else, whose account may be deleted, and not deleted itself. The thread's
-/// newest message is looked at first, which settles most threads without reading any other.
+/// newest message is looked at first, which settles most threads without reading any other. What mentions
+/// the person has a mark of its own: it can be older than their first look or come with a change.
 macro_rules! is_unread_sql {
     () => {
-        "(discussion_threads.newest_stored_at_count > $3 AND EXISTS ( \
+        "((discussion_threads.newest_stored_at_count > $3 AND EXISTS ( \
          SELECT 1 FROM discussion_messages \
          WHERE discussion_messages.thread_id = discussion_threads.id \
          AND discussion_messages.number > COALESCE(( \
@@ -171,13 +238,17 @@ macro_rules! is_unread_sql {
          AND discussion_messages.stored_at_count > $3 \
          AND discussion_messages.text IS NOT NULL \
          AND (discussion_messages.author_user_id IS NULL \
-         OR discussion_messages.author_user_id <> $2)))"
+         OR discussion_messages.author_user_id <> $2))) \
+         OR discussion_threads.id IN (SELECT mentioning_messages.thread_id \
+         FROM discussion_mentions JOIN discussion_messages AS mentioning_messages \
+         ON mentioning_messages.id = discussion_mentions.message_id \
+         WHERE discussion_mentions.user_id = $2 AND NOT discussion_mentions.is_read))"
     };
 }
 
 /// The [`ListedThreadRow`]s of the diagram `$1` for the person of [`is_unread_sql`], whose newest
 /// message was stored at a count below `$4`, the newest first and at most `$5`. The beginning is 300
-/// characters, which both databases count as code points. The first message is number 1 as long as the
+/// characters (`BEGINNING_CHARACTER_COUNT`), which both databases count as code points. The first message is number 1 as long as the
 /// thread is there. With `of one object` only those about the object `$7` of the kind `$6`.
 macro_rules! list_threads_sql {
     ($status:literal) => {
@@ -274,6 +345,9 @@ pub(super) type MessageRow = (
     Option<String>,
 );
 
+/// Somebody who is mentioned: the id of the message or the thread it is in, their id and their name.
+pub(super) type MentionRow = (String, String, String);
+
 /// A thread as [`list_threads_statement`] reads it: `id`, `anchor_kind`, `anchor_id`, the beginning of
 /// its first message, the number of answers, the newest message's author's id and name and its
 /// `created_at`, whether it is unread, `newest_stored_at_count` and `last_anchor_name`.
@@ -351,6 +425,108 @@ pub(super) fn insert_error(error: sqlx::Error) -> AppError {
     }
 }
 
+/// The error of storing a mention: `MentionNotAllowed` when the account was deleted a moment before.
+pub(super) fn mention_error(error: sqlx::Error) -> AppError {
+    let is_person_gone = error
+        .as_database_error()
+        .is_some_and(|database_error| database_error.is_foreign_key_violation());
+    if is_person_gone {
+        AppError::MentionNotAllowed
+    } else {
+        AppError::internal(error)
+    }
+}
+
+/// The mentioned people who are not among those the message mentioned already.
+pub(super) fn new_mentions<'a>(
+    mentioned_user_ids: &'a [String],
+    known: &[Participant],
+) -> Vec<&'a str> {
+    mentioned_user_ids
+        .iter()
+        .map(String::as_str)
+        .filter(|user_id| !known.iter().any(|person| person.id == *user_id))
+        .collect()
+}
+
+/// Refuses with `MentionNotAllowed` when somebody is mentioned who is not among these people. It says
+/// nothing of who it is or why.
+pub(super) fn check_mentions(
+    mentioned_user_ids: &[&str],
+    mentionable_people: &[(String, String)],
+) -> Result<(), AppError> {
+    let is_allowed = mentioned_user_ids
+        .iter()
+        .all(|user_id| mentionable_people.iter().any(|(id, _)| id == user_id));
+    if is_allowed {
+        Ok(())
+    } else {
+        Err(AppError::MentionNotAllowed)
+    }
+}
+
+/// The people of rows of [`SELECT_MENTIONABLE_PEOPLE`] by their names.
+pub(super) fn people_by_name(rows: Vec<(String, String)>) -> Vec<Participant> {
+    let mut people: Vec<_> = rows
+        .into_iter()
+        .map(|(id, name)| Participant { id, name })
+        .collect();
+    people.sort_by_cached_key(|person| (person.name.to_lowercase(), person.id.clone()));
+    people
+}
+
+/// The mentioned people of the rows, by the id each row begins with.
+fn mentions_by_id(rows: Vec<MentionRow>) -> HashMap<String, Vec<Participant>> {
+    let mut mentions: HashMap<String, Vec<Participant>> = HashMap::new();
+    for (place_id, id, name) in rows {
+        let people = mentions.entry(place_id).or_default();
+        people.push(Participant { id, name });
+    }
+    mentions
+}
+
+/// The messages with the people they mention.
+pub(super) fn with_mentions(
+    mut messages: Vec<StoredMessage>,
+    rows: Vec<MentionRow>,
+) -> Vec<StoredMessage> {
+    let mut mentions = mentions_by_id(rows);
+    for message in &mut messages {
+        message.mentions = mentions.remove(&message.id).unwrap_or_default();
+    }
+    messages
+}
+
+/// The lowest and the highest place of the threads in the list, `None` when the beginning of no first
+/// message mentions anybody.
+pub(super) fn places_with_mentions(threads: &[ListedThread]) -> Option<(i64, i64)> {
+    let has_mention = threads.iter().any(|thread| {
+        let beginning = thread.first_message_beginning.as_deref();
+        beginning.is_some_and(|text| !mentioned_ids(text).is_empty())
+    });
+    if !has_mention {
+        return None;
+    }
+    let places = threads.iter().map(|thread| thread.newest_stored_at_count);
+    Some((places.clone().min()?, places.max()?))
+}
+
+/// The threads of the list with the people whom the beginnings of their first messages mention.
+pub(super) fn with_first_mentions(
+    mut threads: Vec<ListedThread>,
+    rows: Vec<MentionRow>,
+) -> Vec<ListedThread> {
+    let mut mentions = mentions_by_id(rows);
+    for thread in &mut threads {
+        let beginning = thread.first_message_beginning.as_deref();
+        let shown_ids = mentioned_ids(beginning.unwrap_or_default());
+        let mut people = mentions.remove(&thread.id).unwrap_or_default();
+        people.retain(|person| shown_ids.contains(&person.id));
+        thread.first_message_mentions = people;
+    }
+    threads
+}
+
 /// The thread of a row with these messages.
 pub(super) fn stored_thread(
     row: ThreadRow,
@@ -380,7 +556,7 @@ pub(super) fn stored_thread(
     })
 }
 
-/// The message of a row.
+/// The message of a row, without the people it mentions.
 pub(super) fn stored_message(
     (id, number, author_id, author_name, text, created_at, edited_at): MessageRow,
 ) -> Result<StoredMessage, AppError> {
@@ -391,10 +567,11 @@ pub(super) fn stored_message(
         text,
         created_at: read_time(&created_at)?,
         edited_at: edited_at.as_deref().map(read_time).transpose()?,
+        mentions: Vec::new(),
     })
 }
 
-/// The thread of a row of the list.
+/// The thread of a row of the list, without the people its first message mentions.
 pub(super) fn listed_thread(row: ListedThreadRow) -> Result<ListedThread, AppError> {
     let (
         id,
@@ -413,7 +590,8 @@ pub(super) fn listed_thread(row: ListedThreadRow) -> Result<ListedThread, AppErr
         id,
         anchor: stored_anchor(&anchor_kind, anchor_id)?,
         last_anchor_name,
-        first_message_beginning,
+        first_message_beginning: first_message_beginning.map(without_cut_mention),
+        first_message_mentions: Vec::new(),
         answer_count,
         newest_author: participant(author_id, author_name),
         newest_created_at: read_time(&newest_created_at)?,

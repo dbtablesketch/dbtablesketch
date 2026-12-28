@@ -164,6 +164,7 @@ const fromServer: LiveServerMessage[] = [
           text: "Is this complete?",
           created_at: "2026-12-28T09:30:00Z",
           edited_at: null,
+          mentions: [],
         },
       ],
     },
@@ -182,6 +183,7 @@ const fromServer: LiveServerMessage[] = [
       text: "Not yet.",
       created_at: "2026-12-28T09:30:00Z",
       edited_at: null,
+      mentions: [],
     },
   },
   {
@@ -195,9 +197,10 @@ const fromServer: LiveServerMessage[] = [
       id: "0193b8a0-0000-7000-8000-0000000000f2",
       number: 2,
       author: { id: "0193b8a0-0000-7000-8000-0000000000d2", name: "Grace Hopper" },
-      text: "Yes.",
+      text: "Yes. @{0193b8a0-0000-7000-8000-0000000000d1}",
       created_at: "2026-12-28T09:30:00Z",
       edited_at: "2026-12-28T09:31:00Z",
+      mentions: [{ id: "0193b8a0-0000-7000-8000-0000000000d1", name: "Ada Lovelace" }],
     },
   },
   {
@@ -215,6 +218,7 @@ const fromServer: LiveServerMessage[] = [
       text: null,
       created_at: "2026-12-28T09:30:00Z",
       edited_at: null,
+      mentions: [],
     },
   },
   {

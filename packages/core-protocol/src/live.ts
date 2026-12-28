@@ -199,6 +199,8 @@ export type LiveDiscussionMessageBody = {
   text: string | null;
   created_at: string;
   edited_at: string | null;
+  /** The people whose ids stand in the text as `@{<id>}`, `@{deleted}` for a deleted account. */
+  mentions: LiveDiscussionParticipant[];
 };
 
 /** A discussion without its messages, as the REST answers have it. */

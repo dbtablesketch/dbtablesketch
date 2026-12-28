@@ -108,6 +108,9 @@ pub struct MessageBody {
     pub created_at: String,
     /// When its text was last changed, `null` for never.
     pub edited_at: Option<String>,
+    /// The people whose ids stand in the text as `@{<id>}`. A deleted account's id is not in the text
+    /// any more: `@{deleted}` is in its place.
+    pub mentions: Vec<ParticipantBody>,
 }
 
 impl MessageBody {
@@ -120,6 +123,7 @@ impl MessageBody {
             text: message.text,
             created_at: wire_time(message.created_at)?,
             edited_at: optional_wire_time(message.edited_at)?,
+            mentions: participant_bodies(message.mentions),
         })
     }
 }
@@ -232,6 +236,8 @@ pub struct ListedThreadBody {
     pub last_anchor_name: Option<String>,
     /// The beginning of its first message as typed, `null` when that one was deleted.
     pub first_message_beginning: Option<String>,
+    /// The people that beginning mentions, as a message's `mentions`.
+    pub first_message_mentions: Vec<ParticipantBody>,
     /// How many answers it has.
     pub answer_count: i64,
     /// Its newest message.
@@ -247,6 +253,7 @@ impl ListedThreadBody {
             anchor: thread.anchor,
             last_anchor_name: thread.last_anchor_name,
             first_message_beginning: thread.first_message_beginning,
+            first_message_mentions: participant_bodies(thread.first_message_mentions),
             answer_count: thread.answer_count,
             newest_message: NewestMessageBody {
                 author: thread.newest_author.map(ParticipantBody::from),
@@ -329,6 +336,11 @@ impl From<DiscussionSummary> for DiscussionSummaryBody {
             discussion_count: summary.discussion_count,
         }
     }
+}
+
+/// The people in the order they are given.
+pub fn participant_bodies(people: Vec<Participant>) -> Vec<ParticipantBody> {
+    people.into_iter().map(ParticipantBody::from).collect()
 }
 
 fn optional_wire_time(time: Option<OffsetDateTime>) -> Result<Option<String>, AppError> {

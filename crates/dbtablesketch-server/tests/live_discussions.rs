@@ -12,8 +12,8 @@ use futures_util::future::join_all;
 use serde_json::{Value, json};
 
 use common::discussion_steps::{
-    discussion_count, discussions_path, has_answered, has_started, message_body, message_path,
-    messages_path, numbered_id, thread_body,
+    discussion_count, discussions_path, has_answered, has_started, mention_of, message_body,
+    message_path, messages_path, numbered_id, thread_body,
 };
 use common::live_client::{LiveClient, LiveServer, batch_message, rename_diagram};
 use common::sharing_server::{Answer, LIBRARY_ID, OWNER_EMAIL, OWNER_NAME};
@@ -96,7 +96,8 @@ async fn rt_03_2_each_event_has_what_the_rest_answer_has() {
     let start = thread_body(&thread_id, &first_id, &table, "Is this complete?");
     let second = message_body(&second_id, "Not yet.");
     let third = message_body(&third_id, "Now it is.");
-    let new_text = json!({ "text": "Nearly." }).to_string();
+    let new_text = format!("Nearly, {}.", mention_of(MEMBER_USER_ID));
+    let new_text = json!({ "text": new_text }).to_string();
     let resolve = json!({ "status": "resolved" }).to_string();
     let attach = json!({ "anchor": whole_diagram() }).to_string();
     let requests = [

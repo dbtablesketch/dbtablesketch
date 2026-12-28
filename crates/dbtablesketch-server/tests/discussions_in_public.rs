@@ -173,8 +173,7 @@ async fn ds_07_1_discussions_change_no_byte_of_any_public_answer() {
     let library = PublicLibrary::start("unchanged").await;
     let answers_before = library.signed_out_answers().await;
 
-    // Five threads, a reply and a resolve. The mention of DS-07.1 joins them in `discuss_library`
-    // once people can be mentioned (discussions-live-and-mails).
+    // Five threads, a reply, a mention and a resolve.
     discuss_library(&library.server).await;
 
     let answers_after = library.signed_out_answers().await;

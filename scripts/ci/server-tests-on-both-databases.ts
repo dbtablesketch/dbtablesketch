@@ -60,6 +60,7 @@ export const databaseTestFiles = [
   "discussion_deleted_objects",
   "discussion_deleting",
   "discussion_marks",
+  "discussion_mentions",
   "discussion_reading",
   "discussion_rights",
   "discussion_status",

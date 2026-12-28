@@ -27,6 +27,8 @@ const messageBodyOf = (message: DiscussionMessage): LiveDiscussionMessageBody =>
   text: message.text,
   created_at: message.createdAt,
   edited_at: message.editedAt,
+  // The pretend server knows no mentions yet.
+  mentions: [],
 });
 
 const threadBodyOf = (thread: DiscussionThread): LiveDiscussionThreadBody => ({

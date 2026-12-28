@@ -13,16 +13,18 @@ use crate::features::diagrams::service::diagram_not_found;
 use crate::features::discussions::anchor::{Anchor, NamedObject};
 use crate::features::discussions::repository::{
     AnchorNumbers, DeletedMessage, DiscussionRepository, ListedThread, NewAnchor, NewMessage,
-    NewText, NewThread, PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread,
-    StoredWrite, ThreadFilter, ThreadStatus,
+    NewText, NewThread, PagePlace, Participant, Reader, ReadingPosition, StoredMessage,
+    StoredThread, StoredWrite, ThreadFilter, ThreadStatus,
 };
 use crate::features::discussions::service::{
     level_to_delete, message_not_found, not_the_author, thread_not_found,
 };
 use crate::infrastructure::db::discussion_sql::{
-    self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MessageRow,
-    ThreadRow, anchor_numbers, insert_error, is_by, is_message_sent_again, is_thread_sent_again,
-    list_threads_statement, listed_thread, stored_anchor, stored_message, stored_thread,
+    self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MentionRow,
+    MessageRow, ThreadRow, anchor_numbers, check_mentions, insert_error, is_by,
+    is_message_sent_again, is_thread_sent_again, list_threads_statement, listed_thread,
+    mention_error, new_mentions, people_by_name, places_with_mentions, stored_anchor,
+    stored_message, stored_thread, with_first_mentions, with_mentions,
 };
 use crate::infrastructure::db::stored_time;
 
@@ -52,6 +54,8 @@ impl DiscussionRepository for SqliteDatabase {
             if !new_thread.is_anchor_in_diagram {
                 return Err(AppError::AnchorNotFound);
             }
+            let mentioned_user_ids = new_mentions(&first_message.mentioned_user_ids, &[]);
+            judge_mentions(&mut transaction, diagram_id, user_id, &mentioned_user_ids).await?;
             let stored_at_count = raise_count(&mut transaction, diagram_id).await?;
             discussion_count = Some(stored_at_count);
             sqlx::query(discussion_sql::INSERT_THREAD)
@@ -98,6 +102,8 @@ impl DiscussionRepository for SqliteDatabase {
         let known_message = find_known_message(&mut transaction, &new_message.id).await?;
         let mut discussion_count = None;
         if !is_message_sent_again(known_message, thread_id, user_id)? {
+            let mentioned_user_ids = new_mentions(&new_message.mentioned_user_ids, &[]);
+            judge_mentions(&mut transaction, diagram_id, user_id, &mentioned_user_ids).await?;
             let stored_at_count = raise_count(&mut transaction, diagram_id).await?;
             discussion_count = Some(stored_at_count);
             let number = sqlx::query_scalar::<_, i64>(discussion_sql::TAKE_NEXT_NUMBER)
@@ -218,6 +224,28 @@ impl DiscussionRepository for SqliteDatabase {
                 discussion_count: None,
             });
         }
+        let mentioned_user_ids = new_mentions(&new_text.mentioned_user_ids, &message.mentions);
+        judge_mentions(&mut transaction, diagram_id, user_id, &mentioned_user_ids).await?;
+        let discussion_count = raise_count(&mut transaction, diagram_id).await?;
+        // Before the text: storing a mention waits for a deletion of that account, which may itself
+        // want to change the text.
+        insert_mentions(
+            &mut transaction,
+            message_id,
+            &mentioned_user_ids,
+            discussion_count,
+        )
+        .await?;
+        for person in &message.mentions {
+            if !new_text.mentioned_user_ids.contains(&person.id) {
+                sqlx::query(discussion_sql::DELETE_MENTION)
+                    .bind(message_id)
+                    .bind(&person.id)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            }
+        }
         sqlx::query(discussion_sql::CHANGE_TEXT)
             .bind(message_id)
             .bind(&new_text.text)
@@ -225,7 +253,6 @@ impl DiscussionRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        let discussion_count = raise_count(&mut transaction, diagram_id).await?;
         let message = read_message(&mut transaction, message_id).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(StoredWrite {
@@ -262,10 +289,17 @@ impl DiscussionRepository for SqliteDatabase {
             change_row(&mut transaction, discussion_sql::DELETE_THREAD, thread_id).await?;
             DeletedMessage::GoneWithThread
         } else if message.number == 1 {
+            change_row(
+                &mut transaction,
+                discussion_sql::DELETE_MENTIONS,
+                message_id,
+            )
+            .await?;
             change_row(&mut transaction, discussion_sql::CLEAR_TEXT, message_id).await?;
             DeletedMessage::Emptied(StoredMessage {
                 text: None,
                 edited_at: None,
+                mentions: Vec::new(),
                 ..message
             })
         } else {
@@ -322,6 +356,16 @@ impl DiscussionRepository for SqliteDatabase {
         })
     }
 
+    async fn list_mentionable_people(
+        &self,
+        diagram_id: &str,
+        user_id: &str,
+    ) -> Result<Vec<Participant>, AppError> {
+        let mut connection = self.readers.acquire().await.map_err(AppError::internal)?;
+        let rows = read_mentionable_people(&mut connection, diagram_id, user_id).await?;
+        Ok(people_by_name(rows))
+    }
+
     async fn find_discussion_count(&self, diagram_id: &str) -> Result<i64, AppError> {
         sqlx::query_scalar::<_, i64>(discussion_sql::SELECT_COUNT)
             .bind(diagram_id)
@@ -372,6 +416,8 @@ impl DiscussionRepository for SqliteDatabase {
         filter: &ThreadFilter,
         place: PagePlace,
     ) -> Result<Vec<ListedThread>, AppError> {
+        // One snapshot, so the texts and the people they mention belong together.
+        let mut transaction = self.readers.begin().await.map_err(AppError::internal)?;
         let mut list = sqlx::query_as::<_, ListedThreadRow>(list_threads_statement(filter))
             .bind(diagram_id)
             .bind(reader.user_id)
@@ -381,12 +427,25 @@ impl DiscussionRepository for SqliteDatabase {
         if let Some(object) = &filter.object {
             list = list.bind(object.kind()).bind(object.object_id());
         }
-        list.fetch_all(&self.readers)
+        let mut threads = list
+            .fetch_all(&mut *transaction)
             .await
             .map_err(AppError::internal)?
             .into_iter()
             .map(listed_thread)
-            .collect()
+            .collect::<Result<Vec<_>, AppError>>()?;
+        if let Some((lowest_place, highest_place)) = places_with_mentions(&threads) {
+            let rows = sqlx::query_as::<_, MentionRow>(discussion_sql::SELECT_MENTIONS_OF_LIST)
+                .bind(diagram_id)
+                .bind(lowest_place)
+                .bind(highest_place)
+                .fetch_all(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+            threads = with_first_mentions(threads, rows);
+        }
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(threads)
     }
 
     async fn find_thread(
@@ -410,6 +469,14 @@ impl DiscussionRepository for SqliteDatabase {
             .into_iter()
             .map(stored_message)
             .collect::<Result<Vec<_>, AppError>>()?;
+        let mention_rows = sqlx::query_as::<_, MentionRow>(discussion_sql::SELECT_MENTIONS_OF_PAGE)
+            .bind(thread_id)
+            .bind(place.before)
+            .bind(place.most)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let messages = with_mentions(messages, mention_rows);
         let thread = read_thread(&mut transaction, thread_id, messages).await?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(Some(thread))
@@ -453,8 +520,16 @@ impl DiscussionRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let marked_mentions = sqlx::query(discussion_sql::MARK_MENTIONS_READ)
+            .bind(thread_id)
+            .bind(user_id)
+            .bind(number)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok((marked.rows_affected() > 0).then_some(number))
+        let has_moved = marked.rows_affected() > 0 || marked_mentions.rows_affected() > 0;
+        Ok(has_moved.then_some(number))
     }
 
     async fn mark_all_read(
@@ -472,8 +547,15 @@ impl DiscussionRepository for SqliteDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let marked_mentions = sqlx::query(discussion_sql::MARK_ALL_MENTIONS_READ)
+            .bind(diagram_id)
+            .bind(user_id)
+            .bind(seen_count)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(marked.rows_affected() > 0)
+        Ok(marked.rows_affected() > 0 || marked_mentions.rows_affected() > 0)
     }
 }
 
@@ -592,9 +674,62 @@ async fn insert_message(
         .bind(&new_message.text)
         .bind(stored_time(new_message.created_at)?)
         .bind(stored_at_count)
-        .execute(connection)
+        .execute(&mut *connection)
         .await
         .map_err(insert_error)?;
+    let mentioned_user_ids = new_mentions(&new_message.mentioned_user_ids, &[]);
+    insert_mentions(
+        connection,
+        &new_message.id,
+        &mentioned_user_ids,
+        stored_at_count,
+    )
+    .await
+}
+
+/// Refuses with `MentionNotAllowed` when the person may not mention one of these. Whoever it is and
+/// whyever, it reads the same (DS-09.3).
+async fn judge_mentions(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    user_id: &str,
+    mentioned_user_ids: &[&str],
+) -> Result<(), AppError> {
+    if mentioned_user_ids.is_empty() {
+        return Ok(());
+    }
+    let people = read_mentionable_people(connection, diagram_id, user_id).await?;
+    check_mentions(mentioned_user_ids, &people)
+}
+
+async fn read_mentionable_people(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    user_id: &str,
+) -> Result<Vec<(String, String)>, AppError> {
+    sqlx::query_as::<_, (String, String)>(discussion_sql::SELECT_MENTIONABLE_PEOPLE)
+        .bind(diagram_id)
+        .bind(user_id)
+        .fetch_all(connection)
+        .await
+        .map_err(AppError::internal)
+}
+
+async fn insert_mentions(
+    connection: &mut SqliteConnection,
+    message_id: &str,
+    mentioned_user_ids: &[&str],
+    stored_at_count: i64,
+) -> Result<(), AppError> {
+    for user_id in mentioned_user_ids {
+        sqlx::query(discussion_sql::INSERT_MENTION)
+            .bind(message_id)
+            .bind(*user_id)
+            .bind(stored_at_count)
+            .execute(&mut *connection)
+            .await
+            .map_err(mention_error)?;
+    }
     Ok(())
 }
 
@@ -618,10 +753,22 @@ async fn read_message(
 ) -> Result<StoredMessage, AppError> {
     let row = sqlx::query_as::<_, MessageRow>(discussion_sql::SELECT_MESSAGE)
         .bind(message_id)
-        .fetch_one(connection)
+        .fetch_one(&mut *connection)
         .await
         .map_err(AppError::internal)?;
-    stored_message(row)
+    let mention_rows = sqlx::query_as::<_, MentionRow>(discussion_sql::SELECT_MENTIONS)
+        .bind(message_id)
+        .fetch_all(connection)
+        .await
+        .map_err(AppError::internal)?;
+    let mentions = mention_rows
+        .into_iter()
+        .map(|(_, id, name)| Participant { id, name })
+        .collect();
+    Ok(StoredMessage {
+        mentions,
+        ..stored_message(row)?
+    })
 }
 
 /// The objects of the diagram that have a thread, also those that the document lacks.

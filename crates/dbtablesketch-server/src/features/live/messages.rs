@@ -614,6 +614,7 @@ mod tests {
             text: text.map(str::to_owned),
             created_at: sent_at,
             edited_at: None,
+            mentions: Vec::new(),
         };
         let written = |message| MessageBody::from_stored(message).expect("a message");
         let open_thread = StoredThread {
@@ -656,7 +657,12 @@ mod tests {
                 DiscussionChange::MessageChanged {
                     message: written(StoredMessage {
                         edited_at: Some(later),
-                        ..message(2, &grace, Some("Yes."))
+                        mentions: vec![ada.clone()],
+                        ..message(
+                            2,
+                            &grace,
+                            Some("Yes. @{0193b8a0-0000-7000-8000-0000000000d1}"),
+                        )
                     }),
                 },
             ),

@@ -37,24 +37,13 @@ pub(super) const UPDATE_PLACE: &str =
     "UPDATE diagrams SET team_id = $2, owner_user_id = $3, folder_id = NULL WHERE id = $1";
 
 /// How many people beside `$2` have a level on the diagram `$1` and would have none in the team `$3`,
-/// or among the diagrams of `$2` when that is `NULL`. First every source of a level that
-/// `diagram_levels_sql` knows, then what a diagram that comes into the team gives: a role, and the
-/// default level of a group.
-pub(super) const COUNT_LOSING_ACCESS: &str = "SELECT COUNT(*) FROM (\
-     SELECT owner_user_id AS user_id FROM diagrams \
-     WHERE id = $1 AND owner_user_id IS NOT NULL \
-     UNION SELECT team_members.user_id FROM diagrams \
-     JOIN team_members ON team_members.team_id = diagrams.team_id \
-     WHERE diagrams.id = $1 AND team_members.role IN ('owner', 'admin') \
-     UNION SELECT user_id FROM diagram_user_grants WHERE diagram_id = $1 \
-     UNION SELECT user_group_members.user_id FROM diagram_group_grants \
-     JOIN user_group_members ON user_group_members.group_id = diagram_group_grants.group_id \
-     WHERE diagram_group_grants.diagram_id = $1 \
-     UNION SELECT team_members.user_id FROM diagram_group_grants \
-     JOIN user_groups ON user_groups.id = diagram_group_grants.group_id \
-     JOIN team_members ON team_members.team_id = user_groups.team_id \
-     WHERE diagram_group_grants.diagram_id = $1 AND user_groups.is_everyone \
-     EXCEPT SELECT user_id FROM team_members \
+/// or among the diagrams of `$2` when that is `NULL`. First everybody
+/// with a level now, then what a diagram that comes into the team gives: a role, and the default
+/// level of a group.
+pub(super) const COUNT_LOSING_ACCESS: &str = concat!(
+    "SELECT COUNT(*) FROM (",
+    people_with_level_sql!(),
+    " EXCEPT SELECT user_id FROM team_members \
      WHERE team_id = $3 AND role IN ('owner', 'admin') \
      EXCEPT SELECT user_group_members.user_id FROM user_groups \
      JOIN user_group_members ON user_group_members.group_id = user_groups.id \
@@ -63,7 +52,8 @@ pub(super) const COUNT_LOSING_ACCESS: &str = "SELECT COUNT(*) FROM (\
      JOIN team_members ON team_members.team_id = user_groups.team_id \
      WHERE user_groups.team_id = $3 AND user_groups.is_everyone \
      AND user_groups.default_level IS NOT NULL\
-     ) AS people WHERE user_id <> $2";
+     ) AS people WHERE user_id <> $2"
+);
 
 /// How many discussions the diagram `$1` has, open and resolved. `diagrams.discussion_count` counts
 /// their events instead.

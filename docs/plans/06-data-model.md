@@ -446,13 +446,18 @@ Discussions (Phase 3, D27):
 | --- | --- | --- |
 | `discussion_threads` | `id` (a UUIDv7 made by the browser), `diagram_id`, `anchor_kind` (`table`, `group`, `note`, `diagram`), `anchor_id` (null for the diagram), `last_anchor_name` (the name its object had when it was last deleted), `started_by` (null when the account is deleted), `created_at`, `resolved_at` and `resolved_by` (null while open), `last_message_number` (the highest one ever given), `newest_stored_at_count` (its newest message's `stored_at_count`, the order of the list) | the diagram |
 | `discussion_messages` | `id` (a UUIDv7 made by the browser), `thread_id`, `number` (its place in the thread, never used again), `author_user_id` (null when the account is deleted), `text` as typed (null for a deleted first message), `created_at`, `edited_at`, `stored_at_count` (the diagram's `discussion_count` it was stored at) | the thread |
-| `discussion_mentions` | `message_id`, `user_id` | the message, the user |
+| `discussion_mentions` | `message_id`, `user_id`, `stored_at_count` (the diagram's `discussion_count` of the write that mentioned the person), `is_read` | the message, the user |
 | `discussion_reads` | `thread_id`, `user_id`, `last_read_number`; with the mails also `reply_mailed_at` (null once read again) | the thread, the user |
 | `diagram_discussion_reads` | `diagram_id`, `user_id`, `read_before`: the `discussion_count` when the person first opened the diagram, or the one they had read at Mark all as read, never one above the diagram's and never lowered; every message stored up to it counts as read | the diagram, the user |
 
-- A mention stands in the text as `@[<user id>]` and is shown with the
-  account's name now. Deleting an account replaces the id in those texts, so
-  none is left
+- A mention stands in the text as `@{<user id>}` and is shown with the
+  account's name now. At most 50 people for a message; an id after them is
+  text. Deleting an account puts `@{deleted}` in the place of its id in those
+  texts, so none is left
+- A mention has a read mark of its own, since it can be older than the
+  person's first look or come with a change of a message they have read. It
+  is unread until the thread is read up to its message, or everything up to
+  its `stored_at_count` by Mark all as read
 - `diagrams` gains `discussion_count`, raised by one with each event (RT-03)
   while the diagram's row is locked, and no route under the share id or of an
   embed reads it (DS-07.1; those routes are the table `PUBLIC_ROUTES`).
@@ -460,7 +465,7 @@ Discussions (Phase 3, D27):
   transaction, so a message could be stored after a mark and still be older
 - A thread's numbers come from `last_message_number`, so the number of a
   deleted newest message is not given again
-- `discussion_mentions` and `reply_mailed_at` come with the mentions and mails
+- `reply_mailed_at` comes with the mails
 - Whether an object is deleted is not stored: it is read from the document.
   `last_anchor_name` is written in the transaction that stores the change which
   takes the object away, a batch or a whole document, from the document before

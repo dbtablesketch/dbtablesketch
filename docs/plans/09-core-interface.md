@@ -1438,6 +1438,18 @@ without passing them to the worker.
   the document lacks; one without the other is 422 `invalid_fields`. The list
   and a thread have `last_anchor_name` beside `anchor`, null until the object
   was deleted once; it counts only while the document lacks the object
+- A message has `mentions`, a list of `id` and `name` for the ids that stand in
+  its text as `@{<id>}`; the id of a deleted account is `@{deleted}` in the text.
+  A thread in the list has `first_message_mentions` for its
+  `first_message_beginning`, which never ends inside a mention, so it can be a
+  little shorter than 300 characters
+- `GET .../discussions/people` answers whom the person may mention, a list of
+  `id` and `name` by name (DS-09.2); it needs comment. A new or changed message
+  that newly mentions anybody else is 422 `mention_not_allowed`, the person
+  themself and a suspended account too, and never says whom or why
+- A changed text can mention somebody who has read the message: the thread is
+  unread for them again, so `message_changed` with their id in `mentions` may
+  change their numbers
 - Mark all as read is `PUT .../discussions/read` with the `discussion_count`
   of the list or the summary the person has seen: 204, and what was stored
   after that count stays unread. A count above the diagram's marks what is

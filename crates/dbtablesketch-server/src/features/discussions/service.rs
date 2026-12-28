@@ -3,7 +3,8 @@
 //! attaches them to something else, and a request sent again changes nothing. They change and delete
 //! what they wrote themselves, and whoever has edit deletes anybody's (DS-06).
 //! Whoever can open the diagram reads them (DS-02.6, DS-03.7) and has marks of their own for what they
-//! have read (DS-03.5, DS-03.6). What is stored is told to everybody who has the diagram open (RT-03).
+//! have read (DS-03.5, DS-03.6). A message mentions people who can open the diagram (DS-09.3). What is
+//! stored is told to everybody who has the diagram open (RT-03).
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -14,11 +15,12 @@ use uuid::Uuid;
 
 use super::anchor::Anchor;
 use super::dto::{MessageBody, ThreadBody, ThreadStateBody};
+use super::mentions::mentioned_ids;
 use super::message_text::text_field_error;
 use super::page::{ThreadListQuery, ThreadQuery, end_page};
 use super::repository::{
     AnchorNumbers, DeletedMessage, DiscussionRepository, ListedThread, NewAnchor, NewMessage,
-    NewText, NewThread, Reader, StoredMessage, StoredThread, ThreadStatus,
+    NewText, NewThread, Participant, Reader, StoredMessage, StoredThread, ThreadStatus,
 };
 use super::told_event::{DiscussionChange, DiscussionNews, ToldDiscussionEvent, ToldReadMark};
 use crate::error::{AppError, FieldError};
@@ -342,6 +344,7 @@ impl DiscussionService {
             .await?;
         check_fields([text_field_error(&text)])?;
         let new_text = NewText {
+            mentioned_user_ids: mentioned_ids(&text),
             text,
             changed_at: self.clock.now(),
         };
@@ -439,6 +442,20 @@ impl DiscussionService {
             Ok(((), news))
         };
         self.live.write_discussion(diagram_id, write).await
+    }
+
+    /// Whom the person may mention in the diagram, by name (DS-09.2), which needs comment.
+    pub async fn list_mentionable_people(
+        &self,
+        user: &User,
+        diagram_id: &str,
+    ) -> Result<Vec<Participant>, AppError> {
+        self.access
+            .require_level(user, diagram_id, AccessLevel::Comment)
+            .await?;
+        self.discussions
+            .list_mentionable_people(diagram_id, &user.id)
+            .await
     }
 
     /// One page of the diagram's threads (DS-02.6), which needs view. The first look at them makes
@@ -642,6 +659,7 @@ impl DiscussionService {
     fn new_message(&self, input: MessageInput) -> NewMessage {
         NewMessage {
             id: input.message_id,
+            mentioned_user_ids: mentioned_ids(&input.text),
             text: input.text,
             created_at: self.clock.now(),
         }
@@ -704,7 +722,7 @@ fn id_field_error(field: &'static str, id: &str) -> Option<FieldError> {
 }
 
 /// Whether the text is a UUID v7 in its one usual spelling, so that no id has two.
-fn is_uuid_v7(text: &str) -> bool {
+pub(super) fn is_uuid_v7(text: &str) -> bool {
     Uuid::try_parse(text)
         .is_ok_and(|uuid| uuid.get_version_num() == 7 && uuid.hyphenated().to_string() == text)
 }

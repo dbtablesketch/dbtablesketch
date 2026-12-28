@@ -10,8 +10,8 @@ use serde_json::{Value, json};
 
 use common::discussion_steps::{
     change_message, delete_message, delete_thread, discussion_count, discussions_path,
-    has_answered, has_started, is_stored_anywhere, mark_read, numbered_id, read_discussions,
-    start_discussing,
+    has_answered, has_started, is_stored_anywhere, mark_read, mention_of, numbered_id,
+    read_discussions, start_discussing,
 };
 use common::sharing_server::{LIBRARY_ID, MEMBER_EMAIL, SharingServer, diagram_path};
 use common::team_server::MEMBER_USER_ID;
@@ -21,8 +21,9 @@ use common::valid_password;
 const MEMBER_NAME: &str = "Grace Hopper";
 
 /// Every table of the discussions.
-const DISCUSSION_TABLES: [&str; 4] = [
+const DISCUSSION_TABLES: [&str; 5] = [
     "diagram_discussion_reads",
+    "discussion_mentions",
     "discussion_messages",
     "discussion_reads",
     "discussion_threads",
@@ -190,8 +191,9 @@ async fn ds_01_7_a_deleted_diagram_takes_its_discussions_along() {
     let server = start_discussing("diagram-deleted", AccessLevel::Comment).await;
     let (owner_token, member_token) = (&server.owner_token, &server.member_token);
     let (thread_id, message_id) = (numbered_id(1), numbered_id(2));
-    has_started(&server, member_token, &thread_id, &message_id, "First").await;
-    let marked = mark_read(&server, owner_token, &thread_id, &message_id).await;
+    let text = mention_of(MEMBER_USER_ID);
+    has_started(&server, owner_token, &thread_id, &message_id, &text).await;
+    let marked = mark_read(&server, member_token, &thread_id, &message_id).await;
     assert_eq!(marked.status, StatusCode::NO_CONTENT);
     let contents = server.database.contents().await;
     for table_name in DISCUSSION_TABLES {
@@ -228,7 +230,7 @@ async fn ds_01_7_a_deleted_account_leaves_its_messages_and_nothing_of_the_person
             owner_token,
             &owners_thread_id,
             &numbered_id(4),
-            "First",
+            &mention_of(MEMBER_USER_ID),
         )
         .await;
         has_answered(
