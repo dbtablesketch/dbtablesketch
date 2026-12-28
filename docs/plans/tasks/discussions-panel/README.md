@@ -84,7 +84,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 6 Finding a discussion (2026-12-28; its tests have only CI to run them)
 - [x] Part 7 Settling and reading (2026-12-28; its tests have only CI to run them)
 - [x] Part 8 Moves and documents (2026-12-28; its tests have only CI to run them)
-- [ ] Part 9 Keyboard, attacks, and ready (written; waits for `presence` and CI)
+- [x] Part 9 Keyboard, attacks, and ready (2026-12-28; the pull request is marked ready once every check on the head commit has passed)
 
 ## Decisions
 
@@ -117,14 +117,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 9, under way: the code, its tests, the changelog and `11-ui-architecture.md` are written, and the local checks
-  pass. Left: `presence` (#1243) merged into develop and develop merged in here, all JavaScript measured, every check
-  green, the pull request's description and `gh pr ready`.
-  - `message-announcer.ts` says what came into the open thread. The author names of the attack test are put into the
-    server's answers, the table names and messages are stored.
-  - Tests that CI has not run yet: `discussions-keyboard`, `discussions-attacks`, `discussions-nowhere-in-public`,
-    `discussions-whole` (`.spec.ts`), `message-announcer.test.ts`; `discussions-many.spec.ts` takes its long tasks from
-    `long-task-steps.ts` now. The panel is 38,847 of 40,000.
+- Done: part 9, and with it the plan. By keyboard (D23 to D25), attack, slow and wide texts, nothing in public, the
+  whole way of a guest and the owner, the changelog and `11-ui-architecture.md`.
+  - `message-announcer.ts` says what came into the open thread. In the attack test the messages and table names are
+    stored, and the author names are put into the server's answers.
+  - `discussions-nowhere-in-public.spec.ts` has the marked place for the badges in `expectNoDiscussions`.
+  - `presence` (#1243) is merged in, both sides kept. `makeGuest` comes from its `guest-steps.ts`, and the double in
+    `access-steps.ts` is gone. In the preview at 1,024 pixels the avatars and the Discussions tab stand side by side.
+- Sizes, built here after that merge: all JavaScript 1,040,574 of 1,046,000 (D26). The panel was 38,847 of 40,000 before it.
+- CI of `97574683`, before that merge: every job passed, `acceptance` still waited. All tests of part 9 passed at the
+  first run. Flaky: DS-02.6, the list of 500, had one task of 51 ms of the 50 allowed and passed on the retry.
+- CI is open on the head commit, which has the merge. Its checks decide about `gh pr ready` and the merge.
 - Done: parts 1 to 8. Part 8, moves and documents:
   - `GET .../place` answers `thread_count` too, open and resolved, counted by rows in the snapshot that counts who
     loses access (`COUNT_THREADS` in `diagram_move_sql.rs`), also for the place the diagram is in. The dialog
@@ -173,15 +176,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
   toast of Ctrl/Cmd+Shift+; says "Ask for comment access" also when the access ended. A link to a resolved
   discussion opens it, and Back leads to the Open tab. The design preview does not follow `?discussion=`: its
   discussions have new ids after every load.
-- For part 9: Resolve, Undo and Mark all as read are disabled while their request runs, which may take the focus
-  from the keyboard; Esc in the field, announcing new messages, the focus after every step, axe on
-  the leave question, the time to draw a message in the browser (DS-10.5). The number on the tab comes with
-  `discussion-badges`.
 - To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion; the menu, the palette
   and the panel's button do it. `discussions-many` starts 500 discussions through the API, one after another.
 - Checked by the adviser on the number of threads, the dialog and the preview read, nothing to change; 36 checks had passed and 7 still ran
-- Left: part 9.
-- Decisions: D1 to D22.
+- Left: nothing in this plan. DS-07.4 is ticked after `discussion-badges`.
+- Decisions: D1 to D26.
 - Files: those above, `tests/server/discussion-steps.ts` (discussions through the API, `storedStatus`, `listTab`,
   `resolveThroughApi`).
 - Open questions: none.
