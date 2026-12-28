@@ -2,6 +2,7 @@
 // and for nothing else of discussions before the panel is opened. The 500 on 2,000 tables, and how fast
 // the canvas stays with them, are in tests/performance/discussion-badges-speed.spec.ts: the debug binary
 // here reads the whole diagram for each discussion that is started, which takes minutes for those.
+import { emptyCanvasPoint } from "../e2e/canvas-behavior-pages";
 import { generateDiagram, waitForCanvas } from "../e2e/canvas-diagrams";
 import { setUpThroughApi } from "./account-steps";
 import { badges, zoomTo } from "./discussion-badge-steps";
@@ -37,10 +38,13 @@ test(`DS-03.7 with ${discussionCount} discussions on ${tableCount} tables one re
   await waitForCanvas(page);
   await expect(badges(page).first()).toBeVisible();
   // It opens with nearly every table in view.
-  await zoomTo(page, 100);
+  await zoomTo(page, 50);
   // Panning to other tables asks for nothing more, and only the badges in view are in the page.
-  await page.mouse.move(700, 500);
-  await page.mouse.wheel(0, 1500);
+  const place = await emptyCanvasPoint(page);
+  await page.mouse.move(place.x, place.y);
+  await page.mouse.down();
+  await page.mouse.move(place.x + 300, place.y + 200, { steps: 5 });
+  await page.mouse.up();
   await page.waitForLoadState("networkidle");
   await expect(badges(page).first()).toBeVisible();
   expect(await badges(page).count()).toBeLessThan(discussionCount / 2);
