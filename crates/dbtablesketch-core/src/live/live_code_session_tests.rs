@@ -215,6 +215,33 @@ fn code_with_errors_stays_here_while_both_go_on() {
     assert!(room.text().contains("ref: > parts.id"));
 }
 
+// AC: RT-06.2
+#[test]
+fn a_draft_gets_the_typed_code_with_the_text_it_was_typed_in() {
+    let mut room = Room::shop();
+    let read = |room: &mut Room| {
+        let answer = room.sara.send("live.read_waiting", json!({}));
+        answer.expect("it reads")["unsent_code"].clone()
+    };
+    assert_eq!(read(&mut room), Value::Null);
+    let broken = format!("{ITEMS_LINE}    é😀 int [\n");
+    room.sara.type_over(ITEMS_LINE, &broken);
+    let rename = room.rename("customers", "clients");
+    room.omar.step(rename);
+    room.exchange();
+    let unsent = read(&mut room);
+    // The text of everybody, and only what is here alone beside it.
+    assert_eq!(unsent["text"], room.text());
+    let changes: Vec<crate::protocol::TextChange> =
+        serde_json::from_value(unsent["changes"].clone()).expect("changes");
+    let edit = crate::code_mode::TextEdit::from_changes(&room.text(), &changes);
+    let code = edit.expect("an edit").apply(&room.text());
+    assert_eq!(code, room.sara.code());
+    room.sara.type_over("    é😀 int [\n", "    total int\n");
+    room.settle();
+    assert_eq!(read(&mut room), Value::Null);
+}
+
 // AC: RT-06.5
 #[test]
 fn each_change_on_the_canvas_reaches_the_code_of_who_is_typing() {

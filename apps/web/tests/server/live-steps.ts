@@ -189,8 +189,10 @@ export async function openShopForAdmin(browser: Browser, origin: string): Promis
   return page;
 }
 
-/** How many changes that the server had not confirmed the drafts in this browser have. */
-export function keptChangeCount(page: Page): Promise<number> {
+type KeptInBrowser = { changes: unknown[]; unsentCode: { changes: { insert: string }[] } | null };
+
+/** What the drafts in this browser have that the server had not confirmed. */
+function readKept(page: Page): Promise<KeptInBrowser[]> {
   return page.evaluate(
     async ({ databaseName, databaseVersion, storeName }) => {
       const answerOf = <Answer>(request: IDBRequest<Answer>) =>
@@ -201,9 +203,9 @@ export function keptChangeCount(page: Page): Promise<number> {
       const database = await answerOf(indexedDB.open(databaseName, databaseVersion));
       const drafts = (await answerOf(
         database.transaction(storeName).objectStore(storeName).getAll(),
-      )) as { kept?: { changes: unknown[] } }[];
+      )) as { kept?: KeptInBrowser }[];
       database.close();
-      return drafts.reduce((count, { kept }) => count + (kept?.changes.length ?? 0), 0);
+      return drafts.flatMap(({ kept }) => (kept === undefined ? [] : [kept]));
     },
     {
       databaseName: browserDatabaseName,
@@ -211,4 +213,17 @@ export function keptChangeCount(page: Page): Promise<number> {
       storeName: storeNames.recoveryDrafts,
     },
   );
+}
+
+/** How many changes that the server had not confirmed the drafts in this browser have. */
+export async function keptChangeCount(page: Page): Promise<number> {
+  const drafts = await readKept(page);
+  return drafts.reduce((count, { changes }) => count + changes.length, 0);
+}
+
+/** The typed code in those drafts that is in no change. */
+export async function keptCode(page: Page): Promise<string> {
+  const drafts = await readKept(page);
+  const changes = drafts.flatMap(({ unsentCode }) => unsentCode?.changes ?? []);
+  return changes.map(({ insert }) => insert).join("");
 }

@@ -245,8 +245,31 @@ export type LiveWaitingChange = {
   written_text?: string;
 };
 
-/** `live.read_waiting`: what waits, oldest first. */
-export type LiveReadWaitingResult = { changes: LiveWaitingChange[] };
+/** Typed code that no batch has, such as code with errors. */
+export type LiveUnsentCode = {
+  /** The text it was typed in. */
+  text: string;
+  /** What was typed, as changes of that text. */
+  changes: TextChange[];
+};
+
+/** `live.read_waiting`: what waits, oldest first, and the typed code that is in none of it. */
+export type LiveReadWaitingResult = {
+  changes: LiveWaitingChange[];
+  /** Left out when there is none. */
+  unsent_code?: LiveUnsentCode;
+};
+
+/** `details.object` of a `code_conflict`: what somebody else did to an object the code needs. */
+export type LiveConflictObject = {
+  id: Id;
+  /** `schema`, `enum`, `table`, `column` or `group`. */
+  kind: string;
+  name: string;
+  /** The name of the table that a column is in. */
+  table?: string;
+  change: "added" | "deleted" | "renamed";
+};
 
 /** `live.send`: a batch for the server. */
 export type LiveSendEvent = { message: LiveSentBatch };

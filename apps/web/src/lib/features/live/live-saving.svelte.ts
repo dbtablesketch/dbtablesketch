@@ -1,6 +1,6 @@
 // Saving a diagram of a server as it is changed (RT-07.1): one LiveSession for the diagram that is
 // open, the revision it leaves for whoever saves or tags it, and what waits for its confirmations.
-import type { EventPayload } from "@dbtablesketch/core-protocol";
+import type { EventPayload, LiveUnsentCode } from "@dbtablesketch/core-protocol";
 
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
@@ -34,7 +34,7 @@ import { RemovedObjects } from "./removed-objects.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
 export type LiveSavingOptions = {
-  session: Pick<CoreSession, "liveCore" | "whenEditsSettle" | "isReadOnly">;
+  session: Pick<CoreSession, "liveCore" | "whenEditsSettle" | "isOwnChangePending" | "isReadOnly">;
   storage: Pick<
     ServerStorage,
     "load" | "revisionOf" | "levelOf" | "setLevel" | "readLevel" | "followLive" | "setLive"
@@ -74,6 +74,12 @@ export class LiveSaving implements LiveSavingPort {
   #waiters: (() => void)[] = [];
   /** The draft of an earlier page whose changes the server has not answered. */
   #keptDraft: RecoveryDraft | null = null;
+  /** Whether the person wants what is in it, or never left. */
+  #isKeptWanted = false;
+  /** Whether its changes are too old to be sent, so its document has to be opened. */
+  #isKeptTooOld = false;
+  /** Typed code of an earlier page that is to go back into the code editor; null without any. */
+  keptCode = $state.raw<LiveUnsentCode | null>(null);
   /**
    * What became of changes since the editor came back with some that waited, until all are answered
    * (RT-04.5); null while nothing is collected.
@@ -135,6 +141,10 @@ export class LiveSaving implements LiveSavingPort {
     return (this.#live?.waitingCount ?? 0) + (this.#live?.keptWaitingCount ?? 0);
   }
 
+  get hasUnsentCode(): boolean {
+    return this.isInUse && (this.#live?.hasUnsentCode ?? false);
+  }
+
   get isSendingKept(): boolean {
     return (this.#live?.keptWaitingCount ?? 0) > 0;
   }
@@ -148,6 +158,7 @@ export class LiveSaving implements LiveSavingPort {
     const draft = keptDraft === undefined ? await this.#findKeptDraft(diagramId) : keptDraft;
     if (this.#live === live && draft?.kept !== undefined) {
       this.#keptDraft = draft;
+      this.#isKeptWanted = draft.kept.isSentByItself;
       if (draft.kept.changes.length > 0) {
         live.keep(draft.kept);
       }
@@ -165,8 +176,26 @@ export class LiveSaving implements LiveSavingPort {
       this.leave();
     }
     if (this.#live === live && draft?.kept?.changes.length === 0) {
-      // Typed code alone, which nobody can send for the person.
+      this.#followKeptCode(draft);
+    }
+  }
+
+  /** The server has every change of the draft, and typed code is left: it goes back, or is offered. */
+  #followKeptCode(draft: RecoveryDraft): void {
+    if (this.#isKeptWanted) {
+      this.keptCode = draft.kept?.unsentCode ?? null;
+    } else {
       this.#events.keptFound(draft);
+    }
+  }
+
+  /** The kept code is in the code editor again, or was shown where it has no place. */
+  keptCodeDone(): void {
+    const draft = this.#keptDraft;
+    this.keptCode = null;
+    this.#keptDraft = null;
+    if (draft !== null) {
+      this.#events.keptSettled(draft.diagramId);
     }
   }
 
@@ -217,7 +246,9 @@ export class LiveSaving implements LiveSavingPort {
     };
     const waiting = await this.#options.session.liveCore().request("live.read_waiting", {});
     const changes = [...live.keptChanges, ...waiting.changes];
-    if (changes.length === 0 && !live.hasUnsentCode) {
+    // What an earlier page left stays in the draft until it has its place.
+    const unsentCode = waiting.unsent_code ?? this.#keptDraft?.kept?.unsentCode ?? null;
+    if (changes.length === 0 && unsentCode === null) {
       return null;
     }
     return {
@@ -226,7 +257,7 @@ export class LiveSaving implements LiveSavingPort {
         userId,
         revision,
         changes,
-        hasUnsentCode: live.hasUnsentCode,
+        unsentCode,
         isSentByItself: this.isAppUpdated || this.isSendingKept,
       },
     };
@@ -234,9 +265,14 @@ export class LiveSaving implements LiveSavingPort {
 
   sendKept(): boolean {
     const live = this.#live;
-    if (live === null || !this.isInUse || live.keptChanges.length === 0) {
+    if (live === null || !this.isInUse || this.#isKeptTooOld) {
       return false;
     }
+    if (live.keptChanges.length === 0) {
+      this.keptCode = this.#keptDraft?.kept?.unsentCode ?? null;
+      return this.keptCode !== null;
+    }
+    this.#isKeptWanted = true;
     this.#collected ??= { conflicts: [], isAnyRefused: false };
     live.sendKept();
     return true;
@@ -244,6 +280,7 @@ export class LiveSaving implements LiveSavingPort {
 
   dropKept(): void {
     this.#keptDraft = null;
+    this.keptCode = null;
     this.#live?.dropKept();
   }
 
@@ -261,6 +298,9 @@ export class LiveSaving implements LiveSavingPort {
     this.#hadWaiting = false;
     this.#wasSending = false;
     this.#keptDraft = null;
+    this.#isKeptWanted = false;
+    this.#isKeptTooOld = false;
+    this.keptCode = null;
     this.#showCollected();
     live.close();
     this.#options.storage.setLive(this.#diagramId, false);
@@ -287,6 +327,10 @@ export class LiveSaving implements LiveSavingPort {
         };
       },
       readLevel: () => storage.readLevel(diagramId),
+      typing: {
+        whenSettled: () => session.whenEditsSettle(),
+        isSettled: () => !session.isOwnChangePending,
+      },
       appVersion,
       changeTooLargeText: liveMessages.changeTooLarge,
       onReceived: (received) => {
@@ -350,9 +394,12 @@ export class LiveSaving implements LiveSavingPort {
     if (draft === null) {
       return;
     }
-    if (outcome === "settled" && !draft.kept?.hasUnsentCode) {
+    this.#isKeptTooOld ||= outcome === "too_old";
+    if (outcome === "settled" && !draft.kept?.unsentCode) {
       this.#keptDraft = null;
       this.#events.keptSettled(draft.diagramId);
+    } else if (outcome === "settled") {
+      this.#followKeptCode(draft);
     } else {
       this.#events.keptFound(draft);
     }
@@ -425,7 +472,7 @@ export class LiveSaving implements LiveSavingPort {
       // The document has everything up to here, also when a later one was loaded and not opened.
       storage.followLive(this.#diagramId, live.revision);
       this.#events.unavailable();
-      if (this.#keptDraft !== null) {
+      if (this.#keptDraft !== null && this.keptCode === null) {
         // They can only come back with the whole document.
         this.#events.keptFound(this.#keptDraft);
       }

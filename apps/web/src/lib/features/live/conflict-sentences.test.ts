@@ -213,6 +213,42 @@ describe("RT-01.6 a change that breaks a rule beside another", () => {
   });
 });
 
+describe("RT-06.4 code that no longer fits", () => {
+  const refusedCode = (details: Record<string, unknown>) =>
+    notApplied({
+      code: "code_conflict",
+      is_code_kept: true,
+      message: "The code has errors",
+      details: { diagnostics: [], ...details },
+    })?.text;
+
+  test("says who did what to the object it needs", () => {
+    const object = { id: "users", kind: "table", name: "users", change: "deleted" };
+    expect(refusedCode({ user_id: "omar", object })).toBe(
+      "Your code no longer fits: Omar deleted the table users.",
+    );
+    expect(refusedCode({ user_id: "omar", object: { ...object, change: "renamed" } })).toBe(
+      "Your code no longer fits: Omar renamed the table users.",
+    );
+    const column = { id: "x", kind: "column", name: "email", table: "users", change: "added" };
+    expect(refusedCode({ user_id: "omar", object: column })).toBe(
+      "Your code no longer fits: Omar added the column users.email.",
+    );
+    expect(refusedCode({ object })).toBe(
+      "Your code no longer fits: Deleted account deleted the table users.",
+    );
+  });
+
+  test("says who changed the same place, and nobody when nobody did", () => {
+    expect(refusedCode({ user_id: "omar" })).toBe(
+      "Your code no longer fits: Omar changed the same code at the same moment.",
+    );
+    expect(refusedCode({})).toBe(
+      "Your code was not applied and stays in the editor: The code has errors.",
+    );
+  });
+});
+
 describe("RT-05.5 a change of the whole diagram", () => {
   test("an undo that is not applied is named as one", () => {
     const text = notApplied({

@@ -3,7 +3,7 @@
 // version, so a crash or a closed tab never loses work. Saving or discarding removes the draft;
 // opening a diagram that still has one offers to restore it. Server mode keeps its drafts in
 // the browser too, so this is not part of the StorageAdapter port.
-import type { LiveWaitingChange } from "@dbtablesketch/core-protocol";
+import type { LiveUnsentCode, LiveWaitingChange } from "@dbtablesketch/core-protocol";
 
 import {
   requestResult,
@@ -22,8 +22,8 @@ export type KeptChanges = {
   revision: number;
   /** Oldest first, each as it goes to the server, under the id it has. */
   changes: LiveWaitingChange[];
-  /** Whether the document has typed code that is in none of them. */
-  hasUnsentCode: boolean;
+  /** Typed code that is in none of them (RT-06.2); null without any. */
+  unsentCode: LiveUnsentCode | null;
   /** Whether the next page sends them without asking, since only the page had to be loaded again. */
   isSentByItself: boolean;
 };

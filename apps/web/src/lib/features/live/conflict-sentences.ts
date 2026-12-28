@@ -1,7 +1,12 @@
 // What became of changes that met somebody else's at the same moment, a sentence for each (RT-01.4 to
 // RT-01.6, RT-05.5; decision D26, Conflicts). The core has the names and the values; who did it is
 // told by name only.
-import type { Id, LiveNotApplied, LiveReplacedChange } from "@dbtablesketch/core-protocol";
+import type {
+  Id,
+  LiveConflictObject,
+  LiveNotApplied,
+  LiveReplacedChange,
+} from "@dbtablesketch/core-protocol";
 
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 
@@ -133,11 +138,26 @@ function notAppliedConflict(notApplied: LiveNotApplied, people: KnownPeople): Co
   const reason = reasonText(notApplied, people);
   const { label, turned, written_text: writtenText } = notApplied;
   if (notApplied.is_code_kept) {
-    return { text: texts.codeNotApplied(reason), lostText: null };
+    const cause = codeConflictCause(notApplied, people);
+    const text = cause === null ? texts.codeNotApplied(reason) : texts.codeNoLongerFits(cause);
+    return { text, lostText: null };
   }
   const nameStep = { undo: texts.undoOf, redo: texts.redoOf, step: texts.step }[turned ?? "step"];
   const text = texts.notApplied(nameStep(label), reason);
   return { text, lostText: writtenText ?? null, isLostTextUnsaid: true };
+}
+
+/** Who did what to the code that was refused (RT-06.4); null when it is nobody else's doing. */
+function codeConflictCause({ code, details }: LiveNotApplied, people: KnownPeople): string | null {
+  const object = details?.object as LiveConflictObject | undefined;
+  const userId = typeof details?.user_id === "string" ? details.user_id : null;
+  if (code !== "code_conflict" || (object === undefined && userId === null)) {
+    return null;
+  }
+  const person = personName(userId, userId === null ? null : people.nameOf(userId));
+  return object === undefined
+    ? texts.changedSameCode(person)
+    : texts.didToObject[object.change](person, objectText(object));
 }
 
 function reasonText(

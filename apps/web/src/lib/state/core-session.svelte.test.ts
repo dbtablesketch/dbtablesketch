@@ -119,6 +119,7 @@ describe("CoreSession", () => {
     const waits: string[] = [];
     session.codeWriter = {
       isAhead: true,
+      errorCount: 0,
       sendNow: () => {},
       whenSent: async () => void waits.push("waited"),
     };

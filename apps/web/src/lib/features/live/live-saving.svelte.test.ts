@@ -18,6 +18,7 @@ import {
   joinedAt,
   keptFrom,
   settle,
+  unfinishedCode,
 } from "./live-session-steps.ts";
 
 /** Saving with everything around it played by the test; the diagram is at revision 4. */
@@ -41,7 +42,12 @@ function liveSavingWith({
   const timer = fakeTimer();
   const live = new LiveSaving(
     {
-      session: { liveCore: () => core.client, whenEditsSettle: async () => {}, isReadOnly },
+      session: {
+        liveCore: () => core.client,
+        whenEditsSettle: async () => {},
+        isOwnChangePending: false,
+        isReadOnly,
+      },
       storage: {
         load: async (diagramId) => {
           loadCount += 1;
@@ -516,4 +522,81 @@ test("PG-08.3 what a closed tab left is offered, sent when the person says so, o
   other.live.dropKept();
   expect(other.live.sendKept()).toBe(false);
   expect(other.connection.sentMessages).toHaveLength(1);
+});
+
+/** What Sara typed in an earlier page and could not send. */
+function draftWithCode(changes: Parameters<typeof keptFrom>[1] = {}, revisions = {}) {
+  const kept = keptFrom(revisions, { revision: 4, unsentCode: unfinishedCode, ...changes });
+  const draft = {
+    diagramId: "shop/sara",
+    bytes: new ArrayBuffer(0),
+    writtenAt: "2026-12-28T09:30:00.000Z",
+    kept,
+  };
+  return new Map([["shop/sara", draft]]);
+}
+
+test("RT-06.2 the draft has typed code that is in no change, with the text it was typed in", async () => {
+  const { live, core, connection } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  expect(live.hasUnsentCode).toBe(false);
+  expect(await live.readKept()).toBeNull();
+  core.typeUnfinishedCode();
+  expect(live.hasUnsentCode).toBe(true);
+  expect((await live.readKept())?.kept).toMatchObject({ changes: [], unsentCode: unfinishedCode });
+});
+
+test("RT-06.2 code of a closed tab is offered, goes back on Restore, and is then forgotten", async () => {
+  const { live, connection, told } = liveSavingWith({ drafts: draftWithCode() });
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  expect(told).toEqual(["found shop/sara"]);
+  expect(live.keptCode).toBeNull();
+  // Until it has its place the draft goes on having it.
+  expect((await live.readKept())?.kept.unsentCode).toEqual(unfinishedCode);
+  expect(live.sendKept()).toBe(true);
+  expect(live.keptCode).toEqual(unfinishedCode);
+  live.keptCodeDone();
+  expect(live.keptCode).toBeNull();
+  expect(told).toEqual(["found shop/sara", "settled shop/sara"]);
+  expect(await live.readKept()).toBeNull();
+});
+
+test("RT-06.2 code goes back once the changes kept beside it are on the server", async () => {
+  const { live, connection, told } = liveSavingWith({ drafts: draftWithCode({}, { mine: 4 }) });
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  expect(live.sendKept()).toBe(true);
+  expect(live.keptCode).toBeNull();
+  connection.tell(batchAt(5, "mine", { user_id: "sara", user_name: "Sara" }));
+  await settle();
+  expect(live.keptCode).toEqual(unfinishedCode);
+  // It was asked for once.
+  expect(told.filter((event) => event.startsWith("found"))).toHaveLength(1);
+});
+
+test("RT-06.2 after an update or a crash code goes back without a question", async () => {
+  const { live, told } = liveSavingWith({ drafts: draftWithCode({ isSentByItself: true }) });
+  await live.open("shop");
+  await settle();
+  expect(live.keptCode).toEqual(unfinishedCode);
+  expect(told).toEqual([]);
+  live.leave();
+  expect(live.keptCode).toBeNull();
+});
+
+test("RT-06.2 code beside changes that are too old waits for the document of the draft", async () => {
+  const { live, connection, told } = liveSavingWith({ drafts: draftWithCode({}, { mine: 4 }) });
+  await live.open("shop");
+  await settle();
+  connection.accept();
+  connection.tell({ type: "reload_needed" });
+  await settle();
+  expect(told).toEqual(["found shop/sara"]);
+  expect(live.sendKept()).toBe(false);
+  expect(live.keptCode).toBeNull();
 });

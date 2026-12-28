@@ -188,6 +188,10 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       // So do those of a session that ended (RT-04.4) and of an update (RT-04.8).
       return;
     }
+    if (!result.ok && result.reason === "code_waits") {
+      toast.error(messages.saveStatus.codeWaits(result.hasErrors));
+      return;
+    }
     if (!result.ok && result.reason === "never_saved") {
       openSaveAsDialog();
       return;

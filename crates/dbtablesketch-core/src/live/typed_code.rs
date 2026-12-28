@@ -162,6 +162,9 @@ pub struct ConflictObject {
     pub kind: String,
     /// Its name, the one that the code names it by.
     pub name: String,
+    /// The name of the table that a column is in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table: Option<String>,
     /// What they did to it.
     pub change: NameChange,
 }
@@ -276,6 +279,7 @@ fn reason_of(earlier: &EarlierCode<'_>, name: Option<&WrittenName>) -> ConflictR
             id: name.id.clone(),
             kind: name.kind.clone(),
             name: name.name.clone(),
+            table: name.table.clone(),
             change: name.change,
         }),
     }

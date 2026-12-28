@@ -8,6 +8,7 @@ import type {
   LiveReplacedChange,
   LiveSentBatch,
   LiveServerMessage,
+  LiveUnsentCode,
   RequestPayload,
   RequestType,
 } from "@dbtablesketch/core-protocol";
@@ -22,6 +23,12 @@ import {
   type LiveSessionOptions,
   type LoadedDiagram,
 } from "./live-session.svelte.ts";
+
+/** A column that somebody has not finished typing. */
+export const unfinishedCode: LiveUnsentCode = {
+  text: "Table users {\n  id int\n}\n",
+  changes: [{ from: 23, to: 23, insert: "  email varchar(\n" }],
+};
 
 type FakeTimer = { runAt: number; run: () => void };
 
@@ -69,6 +76,8 @@ export async function settle(): Promise<void> {
 export class FakeCore {
   readonly requests: { type: RequestType; payload: unknown }[] = [];
   waiting: LiveSentBatch[] = [];
+  /** The typed code that is in no batch. */
+  unsentCode: LiveUnsentCode | null = null;
   /** Makes the next request of this type fail. */
   failingRequest: RequestType | null = null;
   /** A change that is on its way to the core, which has it before the next `live.stop`. */
@@ -108,12 +117,14 @@ export class FakeCore {
 
   /** The person types code that has errors. */
   typeUnfinishedCode(): void {
+    this.unsentCode = unfinishedCode;
     this.#tell("live.waiting", { count: this.waiting.length, has_unsent_code: true });
   }
 
   /** Another document is opened. */
   replaceDocument(): void {
     this.waiting = [];
+    this.unsentCode = null;
     this.#isConnected = false;
   }
 
@@ -141,7 +152,10 @@ export class FakeCore {
       return {};
     }
     if (type === "live.read_waiting") {
-      return { changes: this.waiting.map((message) => ({ message, label: "Rename diagram" })) };
+      return {
+        changes: this.waiting.map((message) => ({ message, label: "Rename diagram" })),
+        ...(this.unsentCode === null ? {} : { unsent_code: this.unsentCode }),
+      };
     }
     const { message } = payload as RequestPayload<"live.receive">;
     const own = this.waiting.find((batch) => batch.batch_id === message.batch_id);
@@ -165,7 +179,8 @@ export class FakeCore {
   }
 
   #tellWaiting(): void {
-    this.#tell("live.waiting", { count: this.waiting.length, has_unsent_code: false });
+    const hasUnsentCode = this.unsentCode !== null;
+    this.#tell("live.waiting", { count: this.waiting.length, has_unsent_code: hasUnsentCode });
   }
 
   #tell<Type extends EventType>(event: Type, payload: EventPayload<Type>): void {
@@ -224,7 +239,7 @@ export function keptFrom(
       },
       label: `Rename to ${batchId}`,
     })),
-    hasUnsentCode: false,
+    unsentCode: null,
     isSentByItself: false,
     ...changes,
   };

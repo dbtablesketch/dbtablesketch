@@ -20,6 +20,8 @@ export interface LiveSavingPort {
   readonly isAppUpdated: boolean;
   /** How many of the person's changes the server has not confirmed. */
   readonly waitingCount: number;
+  /** Whether typed code stays here, since it has errors or the server refused it (RT-06.2). */
+  readonly hasUnsentCode: boolean;
   /** Whether changes of an earlier page are to be sent and have no answer. */
   readonly isSendingKept: boolean;
   /**

@@ -189,6 +189,11 @@ export const messages = {
     /** Live on a server without a network (RT-04.5). */
     offline: (count: number) =>
       `Offline. ${count === 1 ? "1 change is" : `${count} changes are`} waiting.`,
+    /** Live on a server, with code that is only here (RT-06.2). */
+    codeWaits: (hasErrors: boolean) =>
+      hasErrors
+        ? "Fix the errors in the code to save it."
+        : "Your code is not saved. Change it to send it again.",
     /** A failed server save (SV-06.11); the reason is the status's hint. */
     notSaved: "not saved",
     inBrowser: "in this browser",

@@ -1091,7 +1091,7 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
 | `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
-| `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied` |
+| `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
 | event `live.send` | `{ message }`: a batch for the server |
 | event `live.waiting` | `{ count, has_unsent_code }`, when it changed: `count` batches the server has not confirmed; `has_unsent_code` when typed code stays here, since it has errors or the server refused it. The save status shows both |
 
@@ -1313,7 +1313,8 @@ connection with 1008.
 - **`code_conflict`** has `details.diagnostics`, the errors of the text with the code
   moved into it (empty when it could not be moved), and when a batch after
   `base_revision` is the reason `details.user_id` and, when a name tells which,
-  `details.object`: `{ id, kind, name, change }` with `change` `added`, `deleted` or
+  `details.object`: `{ id, kind, name, table, change }` with the `table` of a column and
+  `change` `added`, `deleted` or
   `renamed`. Code that had errors before it was moved has neither. With
   `details.can_be_sent_again` only its place could not be told: the editor moves it
   behind the batches it has got since and sends it again, when there are any or an

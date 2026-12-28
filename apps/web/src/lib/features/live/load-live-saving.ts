@@ -24,3 +24,14 @@ export const loadRefusedChangesDialog =
   __APP_MODE__ === "server" || __HAS_DESIGN_PREVIEW__
     ? async () => (await import("./refused-changes-dialog.svelte")).default
     : undefined;
+
+/** Puts typed code of an earlier page back (RT-06.2). */
+export const loadKeptCodeRestorer =
+  __APP_MODE__ === "server"
+    ? async () => (await import("./kept-code-restorer.svelte")).default
+    : undefined;
+
+/** The part of it that has no place any more; the static build has it for the design preview. */
+export const loadUnplacedCodeDialog = __HAS_DESIGN_PREVIEW__
+  ? async () => (await import("./unplaced-code-dialog.svelte")).default
+  : undefined;

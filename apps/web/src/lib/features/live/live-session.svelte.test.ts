@@ -654,3 +654,27 @@ describe("closing", () => {
     expect(live.received).toEqual([]);
   });
 });
+
+test("RT-06.2 what is typed while the diagram is loaded again is counted before it is opened", async () => {
+  let isTyped = false;
+  const live = await startLiveSession({
+    typing: {
+      whenSettled: async () => {
+        if (isTyped) {
+          isTyped = false;
+          live.core.typeUnfinishedCode();
+        }
+      },
+      isSettled: () => !isTyped,
+    },
+  });
+  live.connection.tell({ type: "reload_needed" });
+  isTyped = true;
+  await settle();
+  live.timer.advance(live.timer.nextDelay ?? 0);
+  await settle();
+  expect(live.server.loadCount).toBe(2);
+  expect(live.session.state).toBe("ended");
+  expect(live.session.endReason).toBe("diagram_changed");
+  expect(live.core.unsentCode).not.toBeNull();
+});

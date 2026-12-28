@@ -377,6 +377,7 @@ class FakeLiveSaving implements LiveSavingPort {
   isSignedOut = false;
   isOffline = false;
   isAppUpdated = false;
+  hasUnsentCode = false;
   waitingCount = 0;
   isSendingKept = false;
   /** What the draft has to say of the open document. */
@@ -2510,7 +2511,7 @@ describe("while the diagram is live", () => {
           label: "Rename diagram",
         },
       ],
-      hasUnsentCode: false,
+      unsentCode: null,
       isSentByItself: false,
       ...changes,
     },
@@ -2559,6 +2560,44 @@ describe("while the diagram is live", () => {
       "Offline. 1 change is waiting.",
     );
     expect(controller.hasUnsavedChanges).toBe(true);
+  });
+
+  test("RT-06.2 with code that stays here the status and Save say what to do", async () => {
+    const { live, session, controller } = await openLive();
+    let errorCount = 1;
+    session.codeWriter = {
+      isAhead: true,
+      get errorCount() {
+        return errorCount;
+      },
+      sendNow: () => {},
+      whenSent: async () => {},
+    };
+    live.hasUnsentCode = true;
+    live.waitingCount = 0;
+    const status = () => describeSaveStatus(controller.saveStatus, new Date());
+    expect(status()).toBe("Fix the errors in the code to save it.");
+    expect(controller.hasUnsavedChanges).toBe(true);
+    expect(await controller.save()).toEqual({ ok: false, reason: "code_waits", hasErrors: true });
+    errorCount = 0;
+    expect(await controller.save()).toMatchObject({ reason: "code_waits", hasErrors: false });
+    expect(status()).toBe("Your code is not saved. Change it to send it again.");
+  });
+
+  test("RT-06.2 a draft that came back is gone once the server has everything", async () => {
+    const { live, session, controller, thisBrowser } = await openLive();
+    const draftId = `${blogId}/sara`;
+    await thisBrowser.recoveryDrafts.write({
+      ...keptInDraft(),
+      bytes: new ArrayBuffer(0),
+      writtenAt: "2026-12-28T12:00:00.000Z",
+    });
+    await controller.rename("Company blog");
+    live.events!.keptSettled(draftId);
+    expect(await thisBrowser.recoveryDrafts.read(draftId)).not.toBeNull();
+    await session.serialize();
+    live.events!.confirmed();
+    await vi.waitFor(async () => expect(await thisBrowser.recoveryDrafts.read(draftId)).toBeNull());
   });
 
   test("RT-04.6 after too long away it asks, and Reload leaves out what waited", async () => {

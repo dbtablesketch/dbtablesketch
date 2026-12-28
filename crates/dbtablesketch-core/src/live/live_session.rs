@@ -469,6 +469,19 @@ pub(super) fn read_waiting(state: &CoreState) -> Vec<Value> {
     waiting.map(WaitingBatch::kept).collect()
 }
 
+/// The typed code that no batch has yet, for the recovery draft: the text it was typed in and its
+/// changes of that text. None without any.
+pub(super) fn read_unsent_code(state: &CoreState) -> Option<Value> {
+    let unsent = state.code.unsent_code();
+    if state.live.is_none() || unsent.is_empty() {
+        return None;
+    }
+    let shown = state.open.as_ref()?.diagram.dbml_text.as_ref()?;
+    let text = unsent.taken_back().apply(shown);
+    let changes = unsent.to_changes(&text);
+    Some(json!({ "text": text, "changes": changes }))
+}
+
 /// Lets nothing be read while the server is to tell how the text follows a change.
 fn note_who_follows(state: &mut CoreState) {
     let is_waiting = state.live.as_ref().is_some_and(|live| {

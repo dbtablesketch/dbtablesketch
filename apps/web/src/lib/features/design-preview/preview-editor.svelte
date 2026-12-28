@@ -101,6 +101,7 @@
     loadAppUpdatedBanner,
     loadRefusedChangesDialog,
     loadSignedOutBanner,
+    loadUnplacedCodeDialog,
   } from "#lib/features/live/load-live-saving.ts";
   import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
@@ -282,6 +283,8 @@
    * one whose person was signed out (RT-04.4), `?show=offline` is one whose changes wait for the network
    * (RT-04.5), `?show=refused-changes` lists what was refused after that, `?show=changed-while-away` asks
    * after more than a day (RT-04.6), `?show=app-updated` is one after an update of the server (RT-04.8), and
+   * `?show=code-errors` is one whose typed code has errors (RT-06.2), `?show=unplaced-code` shows code of
+   * an earlier page that has no place any more,
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5). Read once, when
    * the preview opens.
@@ -365,6 +368,11 @@
   let refusedChanges = $state.raw<readonly Conflict[]>(
     shownOnOpen === "refused-changes" ? previewConflicts() : [],
   );
+  let unplacedCode = $state.raw<readonly string[]>(
+    shownOnOpen === "unplaced-code"
+      ? ["  status order_status [not null, default: 'new'", "Ref: orders.coupon_id > coupons."]
+      : [],
+  );
   let isAwayQuestionOpen = $state(shownOnOpen === "changed-while-away");
   function closeAwayQuestion(notice: string) {
     isAwayQuestionOpen = false;
@@ -406,9 +414,11 @@
     describeSaveStatus(
       shownOnOpen === "offline"
         ? { kind: "offline", place: "server", fileName: null, waitingCount: 3 }
-        : endedAccess === null
-          ? saving.status
-          : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
+        : shownOnOpen === "code-errors"
+          ? { kind: "code_waits", hasErrors: true }
+          : endedAccess === null
+            ? saving.status
+            : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
       now,
     ),
   );
@@ -1400,6 +1410,11 @@
   {#if refusedChanges.length > 0 && loadRefusedChangesDialog}
     {#await loadRefusedChangesDialog() then RefusedChangesDialog}
       <RefusedChangesDialog changes={refusedChanges} onClose={() => (refusedChanges = [])} />
+    {/await}
+  {/if}
+  {#if unplacedCode.length > 0 && loadUnplacedCodeDialog}
+    {#await loadUnplacedCodeDialog() then UnplacedCodeDialog}
+      <UnplacedCodeDialog texts={unplacedCode} onClose={() => (unplacedCode = [])} />
     {/await}
   {/if}
   <RevisionConflictDialog

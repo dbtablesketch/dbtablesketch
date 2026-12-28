@@ -74,6 +74,8 @@ export type LiveSessionOptions = {
   loadDiagram: () => Promise<LoadedDiagram>;
   /** Asks the server what the person may do with the diagram; fails with a StorageError. */
   readLevel: () => Promise<unknown>;
+  /** What was typed and is not in the core yet, which only the editor knows. */
+  typing?: { whenSettled: () => Promise<void>; isSettled: () => boolean };
   /** The version of the app in the browser. */
   appVersion: string;
   /** Why a change that is too large for the server is not applied, one sentence for people. */
@@ -107,6 +109,9 @@ export const mostRefusedTries = 3;
 export function canChange(access: LiveAccess): boolean {
   return access === "edit" || access === "admin";
 }
+
+/** How often the core is stopped again since somebody typed meanwhile. */
+const mostTypingWaits = 10;
 
 const cannotBeLive = "The core cannot make the diagram live";
 
@@ -619,18 +624,34 @@ export class LiveSession {
     if (this.#isClosed) {
       return false;
     }
-    // Somebody may have gone on editing while it was loaded. The core tells of every change that is on
-    // its way to it before it answers this.
-    await this.#core.request("live.stop", {});
+    // Somebody may have gone on editing while it was loaded.
+    const isAllHere = await this.#takeTyped();
     if (this.#isClosed) {
       return false;
     }
-    if (this.hasWaitingChanges && !this.#isDroppingWaiting) {
+    if ((this.hasWaitingChanges || !isAllHere) && !this.#isDroppingWaiting) {
       this.#end("diagram_changed");
       return false;
     }
     await this.#openDiagram(loaded);
     return true;
+  }
+
+  /**
+   * Stops the core once it has everything that was typed, so what waits is counted. False when
+   * somebody typed on all the time.
+   */
+  async #takeTyped(): Promise<boolean> {
+    const { typing } = this.#options;
+    for (let attempt = 0; attempt < mostTypingWaits; attempt += 1) {
+      await typing?.whenSettled();
+      // The core tells of every change that is on its way to it before it answers this.
+      await this.#core.request("live.stop", {});
+      if (typing?.isSettled() ?? true) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

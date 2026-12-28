@@ -81,6 +81,8 @@ export type SaveResult =
   | { ok: false; reason: "signed_out" }
   /** The page has to be loaded again, which the editor's banner says too (RT-04.8). */
   | { ok: false; reason: "app_updated" }
+  /** Everything but the typed code is saved, which has errors or does not fit (RT-06.2). */
+  | { ok: false; reason: "code_waits"; hasErrors: boolean }
   /** The diagram was never saved: nothing is written and the editor opens Save as (PG-11.3). */
   | { ok: false; reason: "never_saved" }
   | { ok: false; reason: "file_changed"; fileName: string }
@@ -187,6 +189,8 @@ export class DiagramStorageController {
   #wasLiveAtCrash = false;
   /** When the draft was written that was dropped last, since the server had its changes. */
   #droppedDraftAt: string | null = null;
+  /** A draft whose changes came back while others wait: it goes once the server has those too. */
+  #answeredDraftId: string | null = null;
   /** The changed file the user was last told or asked about, by its stamp on disk. */
   #toldFileStamp: FileStamp | null = null;
   /** The `autosave_seconds` the timer was last set to follow (server mode, DM-05.6). */
@@ -365,7 +369,11 @@ export class DiagramStorageController {
     if (waitingCount > 0) {
       return { kind: "offline", place, fileName, waitingCount };
     }
-    if (this.isSaving || (this.#live?.isSending && this.hasUnsavedChanges)) {
+    const isCodeWaiting = this.#live?.hasUnsentCode ?? false;
+    const isSending =
+      this.#live?.isSending &&
+      (isCodeWaiting ? this.#live.waitingCount > 0 : this.hasUnsavedChanges);
+    if (this.isSaving || isSending) {
       return { kind: "saving", place, fileName };
     }
     // SV-06.11: static mode keeps its words (the save's toast says what went wrong).
@@ -374,10 +382,17 @@ export class DiagramStorageController {
     if (this.#isServerStorage && (reason !== null || isKeptHere)) {
       return { kind: "not_saved", place, fileName, reason: reason ?? "" };
     }
+    if (isCodeWaiting) {
+      return { kind: "code_waits", hasErrors: this.#hasCodeErrors };
+    }
     if (this.hasUnsavedChanges || this.savedAt === null) {
       return { kind: "unsaved", place, fileName };
     }
     return { kind: "saved", place, fileName, savedAt: this.savedAt };
+  }
+
+  get #hasCodeErrors(): boolean {
+    return (this.#session.codeWriter?.errorCount ?? 0) > 0;
   }
 
   /**
@@ -481,7 +496,7 @@ export class DiagramStorageController {
     const writtenAt = this.#draftWriter.lastWrittenAt;
     // One that is still offered has more than what this visit made.
     if (
-      writtenAt === this.#droppedDraftAt ||
+      (writtenAt === this.#droppedDraftAt && this.#answeredDraftId === null) ||
       this.hasUnsavedChanges ||
       this.recoveryDraft !== null
     ) {
@@ -489,6 +504,10 @@ export class DiagramStorageController {
     }
     this.#droppedDraftAt = writtenAt;
     await this.#removeDrafts(diagramId);
+    if (this.#answeredDraftId !== null) {
+      await this.#recoveryDrafts.remove(this.#answeredDraftId).catch(() => undefined);
+      this.#answeredDraftId = null;
+    }
   }
 
   /** The diagram's draft and the one that this visit wrote, which can have an id of its own. */
@@ -506,7 +525,8 @@ export class DiagramStorageController {
       this.recoveryDraft = null;
     }
     if (this.#session.isDirty) {
-      // Written again with what waits now.
+      // Written again with what waits now, unless the server has that before.
+      this.#answeredDraftId = draftId;
       this.noteChange();
       return;
     }
@@ -553,7 +573,9 @@ export class DiagramStorageController {
   /** Save while live sends nothing of its own; null when the diagram has to be saved whole. */
   async #saveLive(live: LiveSavingPort): Promise<SaveResult | null> {
     if (await live.whenConfirmed()) {
-      return { ok: true, fileProblem: null };
+      return live.hasUnsentCode
+        ? { ok: false, reason: "code_waits", hasErrors: this.#hasCodeErrors }
+        : { ok: true, fileProblem: null };
     }
     if (live.isSignedOut) {
       return { ok: false, reason: "signed_out" };
@@ -739,7 +761,8 @@ export class DiagramStorageController {
     }
     await this.#open(async () => {
       const kept = draft?.kept;
-      if (draft && kept && kept.userId !== null && kept.changes.length > 0 && diagramId) {
+      const isAnyKept = kept && (kept.changes.length > 0 || kept.unsentCode !== null);
+      if (draft && kept && isAnyKept && kept.userId !== null && diagramId) {
         // The server gets what it did not have, and nothing of others is replaced.
         await this.#openStored(diagramId, { ...draft, kept: { ...kept, isSentByItself: true } });
         return;

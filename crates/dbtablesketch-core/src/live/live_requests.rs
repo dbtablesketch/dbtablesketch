@@ -7,7 +7,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use super::live_session::{
-    read_waiting, receive_batch, receive_refusal, require_edit_access, start, stop,
+    read_unsent_code, read_waiting, receive_batch, receive_refusal, require_edit_access, start,
+    stop,
 };
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
@@ -95,7 +96,11 @@ fn read_waiting_request(
     state: &mut CoreState,
     _environment: &mut dyn CoreEnvironment,
 ) -> Result<Value, CoreFailure> {
-    Ok(json!({ "changes": read_waiting(state) }))
+    let mut answer = json!({ "changes": read_waiting(state) });
+    if let Some(unsent_code) = read_unsent_code(state) {
+        answer["unsent_code"] = unsent_code;
+    }
+    Ok(answer)
 }
 
 fn receive_request(

@@ -52,7 +52,7 @@
   import CodePane from "#lib/features/code-mode/code-pane.svelte";
   import { CodePaneState } from "#lib/features/code-mode/code-pane-state.svelte.ts";
   import { CodeActions, createCodeCommands } from "#lib/features/code-mode/code-actions.ts";
-  import { CodeJump } from "#lib/features/code-mode/code-jump.svelte.ts";
+  import { CodeJump, showCodeBesideCanvas } from "#lib/features/code-mode/code-jump.svelte.ts";
   import { sessionJumpCanvas } from "#lib/features/code-mode/session-jump-canvas.ts";
   import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
   import { sessionCodeSource } from "#lib/features/code-mode/session-code-source.ts";
@@ -143,6 +143,7 @@
   import type { LiveSaving } from "#lib/features/live/live-saving.svelte.ts";
   import {
     loadAppUpdatedBanner,
+    loadKeptCodeRestorer,
     loadLiveSaving,
     loadRefusedChangesDialog,
     loadSignedOutBanner,
@@ -1647,6 +1648,10 @@
   async function restoreRecoveredChanges() {
     const restored = await controller.restoreRecoveryDraft();
     if (isServerMode && restored === "sent") {
+      if (liveSaving?.keptCode) {
+        // The code says it itself, once it has its place.
+        return;
+      }
       toast(liveMessages.keptSent);
       return;
     }
@@ -2466,6 +2471,18 @@
         <RefusedChangesDialog
           changes={liveSaving.refusedChanges}
           onClose={() => liveSaving?.closeRefusedChanges()}
+        />
+      {/await}
+    {/if}
+    {#if liveSaving?.keptCode && loadKeptCodeRestorer && controller.status === "ready"}
+      {@const kept = liveSaving.keptCode}
+      {#await loadKeptCodeRestorer() then KeptCodeRestorer}
+        <KeptCodeRestorer
+          {kept}
+          code={codePaneState}
+          isEditable={isEditable()}
+          showCode={() => showCodeBesideCanvas(layout)}
+          onDone={() => liveSaving?.keptCodeDone()}
         />
       {/await}
     {/if}

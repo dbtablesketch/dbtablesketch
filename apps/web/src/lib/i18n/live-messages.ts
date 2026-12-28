@@ -28,6 +28,16 @@ export const liveMessages = {
   },
   /** The changes of an earlier page, when the person wants them back. */
   keptSent: "Your changes are added to the diagram.",
+  /** Typed code of an earlier page is in the code editor again (RT-06.2). */
+  keptCodeBack: "Your code is back in the editor.",
+  /** The part of it whose lines somebody else changed since. */
+  unplacedCode: {
+    title: "Some of your code has no place any more",
+    description: "Somebody else changed the same lines since you typed this. Copy what you need.",
+    code: "Your code",
+    copy: "Copy text",
+    close: "Close",
+  },
   /** Who made a change, when their account is gone and when they gave no name. */
   deletedAccount: "Deleted account",
   somebody: "Somebody",
@@ -64,6 +74,14 @@ export const liveMessages = {
     notApplied: (step: string, reason: string) => `${step} was not applied: ${reason}`,
     codeNotApplied: (reason: string) =>
       `Your code was not applied and stays in the editor: ${reason}`,
+    /** The code was right alone, and is not after somebody else's change (RT-06.4). */
+    codeNoLongerFits: (cause: string) => `Your code no longer fits: ${cause}`,
+    didToObject: {
+      added: (person: string, object: string) => `${person} added ${object}.`,
+      deleted: (person: string, object: string) => `${person} deleted ${object}.`,
+      renamed: (person: string, object: string) => `${person} renamed ${object}.`,
+    },
+    changedSameCode: (person: string) => `${person} changed the same code at the same moment.`,
     step: (label: string) => `"${label}"`,
     undoOf: (label: string) => `Undo of "${label}"`,
     redoOf: (label: string) => `Redo of "${label}"`,

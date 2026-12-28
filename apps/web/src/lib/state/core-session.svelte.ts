@@ -42,6 +42,8 @@ export type HistoryState = {
 /** What was typed in the code editor and is not in the core yet (CodeSync). */
 export type CodeWriter = {
   readonly isAhead: boolean;
+  /** How many errors the code has, as far as it was read. */
+  readonly errorCount: number;
   /** Sends it at once, without waiting for the answer. */
   sendNow: () => void;
   /** Resolves once the core has it. */
