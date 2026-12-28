@@ -14,9 +14,9 @@
   import { tabIndexAfterKey } from "#lib/components/tab-keys.ts";
   import { windowWithKeptRow } from "#lib/features/shell/window-with-kept-row.ts";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
-  import type { DiscussionAnchor, DiscussionStatus } from "#lib/server-api/discussions-client.ts";
+  import type { DiscussionStatus } from "#lib/server-api/discussions-client.ts";
 
-  import type { DiscussedObject } from "./discussion-object.ts";
+  import type { DescribeObject } from "./discussion-object.ts";
   import type { DiscussionsState } from "./discussions-state.svelte.ts";
   import ObjectLabel from "./object-label.svelte";
   import ProblemLine from "./problem-line.svelte";
@@ -30,7 +30,7 @@
     canWrite: boolean;
     /** What it says to somebody who may not write. */
     readOnlyReason: string;
-    describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
+    describeObject: DescribeObject;
     now: Date;
     /** The unread discussions of the whole diagram, also those that are not listed here. */
     unreadCount: number;
@@ -211,7 +211,13 @@
     </div>
     {#if discussions.listedObject !== null}
       <div class="flex items-center justify-between gap-2 text-xs font-medium">
-        <ObjectLabel discussedObject={describeObject(discussions.listedObject)} />
+        <ObjectLabel
+          discussedObject={describeObject(
+            discussions.listedObject,
+            // All of them are about it.
+            discussions.listedThreads[0]?.lastAnchorName,
+          )}
+        />
         <Button variant="ghost" size="xs" onclick={() => void discussions.listThreadsOf(null)}>
           {discussionMessages.allDiscussions}
         </Button>
@@ -287,7 +293,7 @@
             aria-setsize={hasMore ? -1 : threadIds.length}
             {@attach observed}
             {thread}
-            discussedObject={describeObject(thread.anchor)}
+            discussedObject={describeObject(thread.anchor, thread.lastAnchorName)}
             {now}
             onOpen={() => onOpenThread(thread.id)}
           />

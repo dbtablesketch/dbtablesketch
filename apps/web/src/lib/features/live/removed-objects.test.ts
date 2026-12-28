@@ -19,21 +19,25 @@ function openWith(changes: {
   columnId?: Id;
   relationshipId?: Id;
   listedId?: Id;
+  discussedId?: Id;
   typedText?: string;
   isOwnChangePending?: boolean;
 }) {
   const notices: RemovalNotice[] = [];
+  const toldDeleters: string[] = [];
   const removed = new RemovedObjects({
     kindOf: (id) => kinds.get(id),
     selectedIds: () => changes.selectedIds ?? [],
     selectedColumnId: () => changes.columnId ?? null,
     selectedRelationshipId: () => changes.relationshipId ?? null,
     isOpenInList: (id) => id === changes.listedId,
+    discussedId: () => changes.discussedId ?? null,
+    tellWhoDeleted: (discussedId, person) => toldDeleters.push(`${person}: ${discussedId}`),
     isOwnChangePending: () => changes.isOwnChangePending ?? false,
     takeTypedText: () => changes.typedText ?? null,
     show: (notice) => notices.push(notice),
   });
-  return { removed, notices };
+  return { removed, notices, toldDeleters };
 }
 
 function omarDeletes(...ids: Id[]): LiveBatchMessage {
@@ -92,6 +96,26 @@ test("another person's deletion is told while a change of one's own is on its wa
   removed.note({ removed: ["users"] });
   removed.tell(omarDeletes("users"), false);
   expect(sentences(notices)).toEqual(["Omar deleted this table."]);
+});
+
+test("DS-05.5 who deleted what a first message is about is told to its field, without a notice", () => {
+  const { removed, notices, toldDeleters } = openWith({ discussedId: "users" });
+  removed.note({ removed: ["orders"] });
+  removed.tell(omarDeletes("orders"), false);
+  expect(toldDeleters).toEqual([]);
+  removed.note({ removed: ["users"] });
+  removed.tell(omarDeletes("users"), false);
+  expect(toldDeleters).toEqual(["Omar: users"]);
+  expect(notices).toEqual([]);
+});
+
+test("DS-05.5 one's own deletion of it is nobody else's", () => {
+  const { removed, toldDeleters } = openWith({ discussedId: "users", isOwnChangePending: true });
+  removed.note({ removed: ["users"] });
+  removed.tell(omarDeletes("orders"), false);
+  removed.note({ removed: ["users"] });
+  removed.tell(omarDeletes("users"), true);
+  expect(toldDeleters).toEqual([]);
 });
 
 test("a deleted account and a person without a name have words of their own", () => {

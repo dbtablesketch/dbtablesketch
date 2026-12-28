@@ -112,6 +112,16 @@ export class FakeDiscussions {
     };
   }
 
+  /** Keeps the name of an object that was deleted, as the server does with the change that does it. */
+  keepLastName(objectId: string, name: string): void {
+    for (const stored of this.#threads.values()) {
+      const { anchor } = stored.thread;
+      if (anchor.kind !== "diagram" && anchor.id === objectId) {
+        stored.thread = { ...stored.thread, lastAnchorName: name };
+      }
+    }
+  }
+
   /** Leaves what a person wrote and did as that of a deleted account. */
   deleteAccount(personId: string): void {
     const withoutPerson = (participant: DiscussionParticipant | null) =>
@@ -158,6 +168,7 @@ export class FakeDiscussions {
       startedAt: message.createdAt,
       resolvedBy: null,
       resolvedAt: null,
+      lastAnchorName: null,
     };
     this.#threads.set(threadId, {
       thread,
@@ -270,7 +281,7 @@ export class FakeDiscussions {
       throw anchorNotFound();
     }
     if (anchorKey(stored.thread.anchor) !== anchorKey(anchor)) {
-      stored.thread = { ...stored.thread, anchor };
+      stored.thread = { ...stored.thread, anchor, lastAnchorName: null };
       this.#discussionCount += 1;
     }
     return stored.thread;
@@ -439,6 +450,7 @@ function listedThreadOf(
       createdAt: newestMessage?.createdAt ?? thread.startedAt,
     },
     isUnread: isUnread(stored, person, readBefore),
+    lastAnchorName: thread.lastAnchorName,
   };
 }
 

@@ -42,6 +42,7 @@ const threadBody = {
   started_at: time,
   resolved_by: { id: "bea", name: "Bea" },
   resolved_at: time,
+  last_anchor_name: "users",
 };
 const thread = {
   id: "thread",
@@ -51,6 +52,7 @@ const thread = {
   startedAt: time,
   resolvedBy: { id: "bea", name: "Bea" },
   resolvedAt: time,
+  lastAnchorName: "users",
 };
 const listedThreadBody = {
   id: "thread",
@@ -59,6 +61,7 @@ const listedThreadBody = {
   answer_count: 2,
   newest_message: { author: null, created_at: time },
   is_unread: true,
+  last_anchor_name: null,
 };
 const listBody = { threads: [listedThreadBody], next_cursor: "7", discussion_count: 9 };
 const summaryBody = {
@@ -121,6 +124,7 @@ describe("each request and its answer", () => {
           answerCount: 2,
           newestMessage: { author: null, createdAt: time },
           isUnread: true,
+          lastAnchorName: null,
         },
       ],
       nextCursor: "7",

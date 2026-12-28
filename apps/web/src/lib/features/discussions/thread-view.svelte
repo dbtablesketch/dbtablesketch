@@ -16,7 +16,7 @@
   import type { DiscussionAnchor, DiscussionMessage } from "#lib/server-api/discussions-client.ts";
 
   import DeleteDiscussionDialog from "./delete-discussion-dialog.svelte";
-  import type { DiscussedObject } from "./discussion-object.ts";
+  import type { DescribeObject } from "./discussion-object.ts";
   import {
     canChangeMessage,
     canDeleteMessage,
@@ -45,7 +45,7 @@
     isMarkingRead: boolean;
     /** What a thread says that is not there. */
     goneReason: string;
-    describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
+    describeObject: DescribeObject;
     now: Date;
     onBack: () => void;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
@@ -71,7 +71,9 @@
   const view = $derived(thread.view);
   const mayWrite = $derived(canWrite(reader));
   const discussedObject = $derived(
-    thread.thread === null ? null : describeObject(thread.thread.anchor),
+    thread.thread === null
+      ? null
+      : describeObject(thread.thread.anchor, thread.thread.lastAnchorName),
   );
 
   /** What was typed and has no field here any more. */
@@ -231,17 +233,27 @@
       {#if view.kind === "ready"}
         {@const { anchor } = view.thread}
         {#if anchor.kind !== "diagram"}
+          {@const reason = discussedObject?.notOnCanvasReason ?? null}
+          <!-- Never `disabled`: the keyboard reaches it too, to hear why it does nothing. -->
           <Button
             variant="ghost"
             size="icon-sm"
-            class="text-muted-foreground"
-            title={discussionMessages.showOnCanvas}
+            class="text-muted-foreground aria-disabled:opacity-50"
+            title={reason ?? discussionMessages.showOnCanvas}
             aria-label={discussionMessages.showOnCanvas}
-            disabled={!discussedObject?.isOnCanvas}
-            onclick={() => onShowOnCanvas(anchor)}
+            aria-disabled={reason !== null}
+            aria-describedby={reason === null ? undefined : "discussion-not-on-canvas"}
+            onclick={() => {
+              if (reason === null) {
+                onShowOnCanvas(anchor);
+              }
+            }}
           >
             <LocateIcon aria-hidden="true" />
           </Button>
+          {#if reason !== null}
+            <span id="discussion-not-on-canvas" class="sr-only">{reason}</span>
+          {/if}
         {/if}
         <Button
           variant="ghost"

@@ -174,7 +174,7 @@ export class DiscussionsState {
    */
   showNewThread(anchor: DiscussionAnchor): void {
     if (this.newThread.sending === null) {
-      this.newThread.anchor = anchor;
+      this.newThread.setAnchor(anchor);
     }
     this.#show({ kind: "new-thread" });
   }
@@ -218,6 +218,14 @@ export class DiscussionsState {
     }
     void this.#readList();
     return true;
+  }
+
+  /** Starts the thread about the whole diagram, whose object the server does not have (DS-05.5). */
+  startThreadOfDiagram(): Promise<boolean> {
+    if (this.newThread.sending === null) {
+      this.newThread.setAnchor({ kind: "diagram" });
+    }
+    return this.startThread();
   }
 
   /** Marks as read what the list has shown, and nothing that came in after it was read (DS-03.6). */

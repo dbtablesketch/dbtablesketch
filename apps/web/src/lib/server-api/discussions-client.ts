@@ -44,7 +44,14 @@ export type DiscussionThread = {
   resolvedBy: DiscussionParticipant | null;
   /** Null while it is open. */
   resolvedAt: string | null;
+  lastAnchorName: LastAnchorName;
 };
+
+/**
+ * The name an object had when it was deleted, to be read only while the diagram lacks it. Null when it
+ * was never deleted, and when the server did not learn it.
+ */
+export type LastAnchorName = string | null;
 
 export type StartedThread = { thread: DiscussionThread; messages: DiscussionMessage[] };
 
@@ -63,6 +70,7 @@ export type ListedThread = {
   newestMessage: { author: DiscussionParticipant | null; createdAt: string };
   /** Whether somebody else wrote in it what the person has not seen. */
   isUnread: boolean;
+  lastAnchorName: LastAnchorName;
 };
 
 export type ThreadListPage = {
@@ -340,6 +348,7 @@ const threadOf = (body: Body): DiscussionThread => ({
   startedAt: textIn(body, "started_at"),
   resolvedBy: participantIn(body, "resolved_by"),
   resolvedAt: optionalTextIn(body, "resolved_at"),
+  lastAnchorName: optionalTextIn(body, "last_anchor_name"),
 });
 
 const startedThreadOf = (body: Body): StartedThread => ({
@@ -364,6 +373,7 @@ function listedThreadOf(body: Body): ListedThread {
       createdAt: textIn(newestMessage, "created_at"),
     },
     isUnread: yesOrNoIn(body, "is_unread"),
+    lastAnchorName: optionalTextIn(body, "last_anchor_name"),
   };
 }
 

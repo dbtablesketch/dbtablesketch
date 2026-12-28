@@ -1,10 +1,13 @@
 // The discussions of the diagram open in the editor (DS-02): the commands that open them, their numbers
 // (DS-03), and the panel with its state once it was loaded, which outlives the tab. Nothing of the
 // panel is loaded before the tab is first shown (DS-10.6).
+import type { Id, IndexEntry } from "@dbtablesketch/core-protocol";
 import { untrack } from "svelte";
 import { on } from "svelte/events";
+import { SvelteMap } from "svelte/reactivity";
 
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
+import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
 import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
 import type {
   AnchorNumbers,
@@ -22,6 +25,7 @@ import {
   createDiscussMenuItems,
   type DiscussionCommandPorts,
 } from "./discussion-commands.ts";
+import type { FoundObject } from "./discussion-object.ts";
 import type { DiscussionsEnd } from "./discussion-rights.ts";
 import { DiscussionSummary } from "./discussion-summary.svelte.ts";
 import type { DiscussionsState } from "./discussions-state.svelte.ts";
@@ -31,6 +35,8 @@ export type EditorDiscussionsPorts = {
   layout: DiscussionCommandPorts["layout"];
   selection: Pick<SelectionState, "selectedIds">;
   index: Pick<DiagramIndex, "get">;
+  /** Whether the index is that of the open diagram, which it is not while one is being loaded. */
+  isIndexLoaded: () => boolean;
   /** The person's level on the diagram, null while the server does not have it. */
   level: () => AccessLevel | null;
   /** Whether the diagram was deleted or is out of the person's reach. */
@@ -54,6 +60,8 @@ export class EditorDiscussions {
   readonly findMenuItem: FindDiscussMenuItem;
 
   readonly #ports: EditorDiscussionsPorts;
+  /** What was deleted since the page was opened, by its id. One that came back is in the index again. */
+  readonly #deletedObjects = new SvelteMap<Id, { lastName: string; deletedBy: string | null }>();
   #isLoading = false;
   /** Whether another account signed in in this browser than the one whose diagram this is. */
   #isOtherAccount = $state(false);
@@ -154,10 +162,39 @@ export class EditorDiscussions {
     return anchorOfSelection(selection.selectedIds, (objectId) => index.get(objectId)?.kind);
   }
 
-  /** The name an object has now, null for one that is not in the diagram. */
-  nameOf(kind: "table" | "group" | "note", objectId: string): string | null {
+  /** An object with the name it has now, or the one it had when it was deleted here (DS-05.1). */
+  findObject(kind: DiscussedObjectId["kind"], objectId: string): FoundObject {
     const entry = this.#ports.index.get(objectId);
-    return entry?.kind === kind ? entry.name : null;
+    if (entry?.kind === kind) {
+      return { state: "there", name: entry.name };
+    }
+    if (!this.#ports.isIndexLoaded()) {
+      return { state: "unknown" };
+    }
+    const { lastName = null, deletedBy = null } = this.#deletedObjects.get(objectId) ?? {};
+    return { state: "deleted", lastName, deletedBy };
+  }
+
+  /** Remembers the names of objects that the diagram does not have any more. */
+  noteDeleted(entries: readonly IndexEntry[]): void {
+    for (const entry of entries) {
+      // With its schema, as the server keeps it.
+      this.#deletedObjects.set(entry.id, { lastName: shownNameOf(entry), deletedBy: null });
+    }
+  }
+
+  /** The object that a first message is being written about, null for none (DS-05.5). */
+  get newThreadObjectId(): Id | null {
+    const anchor = this.opened?.discussions.newThread.anchor;
+    return anchor === undefined || anchor.kind === "diagram" ? null : anchor.id;
+  }
+
+  /** Somebody else deleted it, which `noteDeleted` was told already. */
+  noteWhoDeleted(objectId: Id, person: string): void {
+    const deleted = this.#deletedObjects.get(objectId);
+    if (deleted !== undefined) {
+      this.#deletedObjects.set(objectId, { ...deleted, deletedBy: person });
+    }
   }
 
   /** Opens the tab with an empty field about this; nothing is stored before Send (DS-02.1). */

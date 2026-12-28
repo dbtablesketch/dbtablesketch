@@ -102,8 +102,9 @@ export function peopleNamesBox({ people, place }: PlacedSelection, zoom: number)
 }
 
 /**
- * Every badge at its place, in the order of the boxes, whatever the canvas shows: a pan moves none and
- * asks for none of this again. Each keeps clear of the obstacles and of the badges before it.
+ * Every badge at its place, in the order of the boxes, whatever the canvas shows, so a pan moves none.
+ * Each keeps clear of the obstacles and of the badges before it. While tables come into view it is asked
+ * again, which 500 badges on 2,000 tables do not feel (`discussion-badges-speed.spec.ts`).
  */
 export function placeBadges(
   discussedBoxes: readonly DiscussedBox[],

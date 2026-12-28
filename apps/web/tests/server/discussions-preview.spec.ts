@@ -46,7 +46,7 @@ test("DS-02.3 the preview lists open discussions by their newest message, and Ba
   await expect(newest).toContainText("Cleo Example");
   await expect(newest).toContainText("5 minutes ago");
   await expect(newest.getByText("Unread")).toBeAttached();
-  await expect(discussionRow(page, "Deleted table")).toHaveCount(1);
+  await expect(discussionRow(page, "Deleted table coupons")).toHaveCount(1);
   await expect(discussionRow(page, "Whole diagram")).toHaveCount(1);
   await expect(discussionRow(page, "Message deleted")).toHaveCount(1);
 

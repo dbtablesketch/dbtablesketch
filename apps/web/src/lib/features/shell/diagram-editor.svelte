@@ -5,7 +5,7 @@
   // and the selection follow its events, and every edit is a `session.apply` (D14). Its storage
   // controller opens and saves it (PG-08, PG-09); one tab edits a diagram at a time (PG-08.6),
   // and leaving with unsaved changes asks first (PG-08.4, PG-08.7).
-  import type { Diagram, Dialect } from "@dbtablesketch/core-protocol";
+  import type { Diagram, Dialect, IndexEntry } from "@dbtablesketch/core-protocol";
   import PresentationIcon from "@lucide/svelte/icons/presentation";
   import { onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
 
@@ -388,7 +388,7 @@
                   areOtherCursorsShown: () => layout.areOtherCursorsShown,
                 });
               }
-              const editor = { session, index, selection, expandedTables };
+              const editor = { session, index, selection, expandedTables, discussions };
               liveSaving = new LiveSaving(
                 {
                   session,
@@ -564,6 +564,7 @@
             layout,
             selection,
             index,
+            isIndexLoaded: () => documentVersion > 0 && documentVersion === session.openCount,
             level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
             isAccessEnded: () => access?.isEnded ?? false,
           },
@@ -1392,6 +1393,9 @@
     if (isServerMode) {
       liveSaving?.noteChange(change);
     }
+    if (discussionsInEditor) {
+      discussions?.noteDeleted(change.removed.flatMap((id) => index.get(id) ?? []));
+    }
     index.applyChange(change);
     renderCache.applyChange(change);
     details.applyChange(change);
@@ -1421,7 +1425,15 @@
       void session
         .setCommentsShown(layout.areCommentsShown)
         .catch(() => {})
-        .then(() => index.load(session))
+        .then(async () => {
+          const entriesBefore = index.entries;
+          await index.load(session);
+          if (discussionsInEditor) {
+            // What went while the diagram was not followed, as during a long absence.
+            const isGone = ({ id }: IndexEntry) => index.get(id) === undefined;
+            discussions?.noteDeleted([...entriesBefore.values()].filter(isGone));
+          }
+        })
         .then(() => {
           documentVersion = openCount;
           const idsStillThere = keptIds.filter((id) => index.get(id));

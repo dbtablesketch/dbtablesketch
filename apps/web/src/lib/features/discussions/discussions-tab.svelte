@@ -43,7 +43,7 @@
   <DiscussionsPanel
     discussions={panelState}
     reader={{ userId, level: discussions.level }}
-    findObjectName={(kind, objectId) => discussions.nameOf(kind, objectId)}
+    findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
     {now}
     unreadCount={discussions.summary.unreadCount}
     {openCount}

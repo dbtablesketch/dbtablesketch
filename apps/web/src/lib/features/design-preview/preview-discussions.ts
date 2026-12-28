@@ -1,7 +1,11 @@
 // The design preview's discussions: a pretend server with a few threads that show every state of the
 // panel. It keeps nothing after a reload.
 import { newObjectId } from "#lib/core";
-import { noteName, type FindObjectName } from "#lib/features/discussions/discussion-object.ts";
+import {
+  noteName,
+  type FindObject,
+  type FoundObject,
+} from "#lib/features/discussions/discussion-object.ts";
 import type { DiscussionReader } from "#lib/features/discussions/discussion-rights.ts";
 import { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
 import { DiscussionsState } from "#lib/features/discussions/discussions-state.svelte.ts";
@@ -71,7 +75,7 @@ export function previewDiscussionsOf(
 ): Promise<PreviewDiscussions> {
   let discussions = discussionsByDiagram.get(diagram);
   if (discussions === undefined) {
-    discussions = createPreviewDiscussions(level, hasBadges);
+    discussions = createPreviewDiscussions(diagram, level, hasBadges);
     discussionsByDiagram.set(diagram, discussions);
   }
   return discussions;
@@ -79,13 +83,22 @@ export function previewDiscussionsOf(
 
 /** The panel of somebody with this level: Ada's own diagram, or one that Bea was given access to. */
 async function createPreviewDiscussions(
+  diagram: PreviewDiagram,
   level: AccessLevel,
   hasBadges: boolean,
 ): Promise<PreviewDiscussions> {
   const viewer = level === "admin" ? ada : bea;
   // Set back while the samples are written, so each has a time of its own.
   let writtenBefore = 0;
-  const server = new FakeDiscussions({ now: () => new Date(Date.now() - writtenBefore) });
+  // Only the samples may be about a table that is not there.
+  let areSamplesWritten = false;
+  const server = new FakeDiscussions({
+    now: () => new Date(Date.now() - writtenBefore),
+    hasObject: (anchor) =>
+      !areSamplesWritten ||
+      anchor.kind === "diagram" ||
+      nameInPreview(diagram, anchor.kind, anchor.id) !== null,
+  });
   const requestsOf = (person: DiscussionParticipant) => server.requestsOf(person, "admin");
   const requests = server.requestsOf(viewer, level);
 
@@ -131,6 +144,7 @@ async function createPreviewDiscussions(
   );
   await answer(viewer, ofDeletedAccount.threadId, "No, it can go.", 11 * day);
   server.deleteAccount(finn.id);
+  server.keepLastName("removed-table", "coupons");
 
   const long = await start(
     ana,
@@ -198,6 +212,7 @@ async function createPreviewDiscussions(
   }
 
   writtenBefore = 0;
+  areSamplesWritten = true;
   const summary = new DiscussionSummary({
     readSummary: () => requests.readSummary(),
     canRead: () => true,
@@ -237,7 +252,7 @@ function slowed(requests: DiscussionRequests): DiscussionRequests {
 /** The name of one of the preview's objects, as it is at the moment. */
 export function nameInPreview(
   diagram: PreviewDiagram,
-  ...[kind, objectId]: Parameters<FindObjectName>
+  ...[kind, objectId]: Parameters<FindObject>
 ): string | null {
   switch (kind) {
     case "table":
@@ -249,4 +264,21 @@ export function nameInPreview(
       return note === undefined ? null : noteName(note.text);
     }
   }
+}
+
+/** The names that the panel has shown, by the objects' ids, for those that are deleted afterwards. */
+const shownNames = new WeakMap<PreviewDiagram, Map<string, string>>();
+
+export function findInPreview(
+  diagram: PreviewDiagram,
+  ...[kind, objectId]: Parameters<FindObject>
+): FoundObject {
+  const names = shownNames.get(diagram) ?? new Map<string, string>();
+  shownNames.set(diagram, names);
+  const name = nameInPreview(diagram, kind, objectId);
+  if (name === null) {
+    return { state: "deleted", lastName: names.get(objectId) ?? null, deletedBy: null };
+  }
+  names.set(objectId, name);
+  return { state: "there", name };
 }

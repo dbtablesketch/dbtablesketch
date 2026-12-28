@@ -4,7 +4,12 @@ import { describe, expect, test } from "vitest";
 import type { DiscussionMessage } from "#lib/server-api/discussions-client.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
-import { discussedObject, noteName } from "./discussion-object.ts";
+import {
+  discussedObject,
+  noteName,
+  objectGoneSentence,
+  type FoundObject,
+} from "./discussion-object.ts";
 import {
   canChangeMessage,
   canDeleteMessage,
@@ -37,6 +42,7 @@ function threadWith(messages: DiscussionMessage[], olderCursor: string | null = 
       startedAt: writtenAt,
       resolvedBy: null,
       resolvedAt: null,
+      lastAnchorName: null,
     },
     messages,
     olderCursor,
@@ -84,21 +90,55 @@ describe("rights", () => {
 });
 
 describe("what a discussion is about", () => {
-  const findObjectName = (_kind: string, objectId: string) =>
-    objectId === "orders" ? "orders" : null;
+  const find = (found: FoundObject) => () => found;
+  const there = find({ state: "there", name: "orders" });
+  const deleted = find({ state: "deleted", lastName: null, deletedBy: null });
+  const ordersTable = { kind: "table", id: "orders" } as const;
 
   test("DS-02.3 an object has its name, and one that is not in the diagram says so", () => {
-    expect(discussedObject({ kind: "table", id: "orders" }, findObjectName)).toEqual({
+    expect(discussedObject(ordersTable, there)).toEqual({
       kind: "table",
       name: "orders",
       isOnCanvas: true,
+      notOnCanvasReason: null,
     });
-    expect(discussedObject({ kind: "group", id: "gone" }, findObjectName)).toEqual({
+    expect(discussedObject({ kind: "group", id: "gone" }, deleted)).toEqual({
       kind: "group",
       name: "Deleted group",
       isOnCanvas: false,
+      notOnCanvasReason: "This group was deleted.",
     });
-    expect(discussedObject({ kind: "diagram" }, findObjectName).name).toBe("Whole diagram");
+    expect(discussedObject({ kind: "diagram" }, deleted).name).toBe("Whole diagram");
+  });
+
+  test("DS-05.1 a deleted object has its last name, the one seen here before the server's", () => {
+    expect(discussedObject(ordersTable, deleted, "orders").name).toBe("Deleted table orders");
+    const seen = find({ state: "deleted", lastName: "purchases", deletedBy: "Omar" });
+    expect(discussedObject(ordersTable, seen, "orders").name).toBe("Deleted table purchases");
+    // Once it is back the last name says nothing.
+    expect(discussedObject(ordersTable, there, "purchases").name).toBe("orders");
+  });
+
+  test("DS-05.1 while the diagram loads nothing is called deleted", () => {
+    const { name, isOnCanvas } = discussedObject(ordersTable, find({ state: "unknown" }), "orders");
+    expect(name).toBe("Table");
+    expect(isOnCanvas).toBe(false);
+  });
+
+  test("DS-05.5 the field says who deleted what, as far as that is known", () => {
+    const sentenceOf = (found: FoundObject) => objectGoneSentence(ordersTable, find(found));
+    expect(sentenceOf({ state: "deleted", lastName: "orders", deletedBy: "Omar" })).toBe(
+      "Omar deleted the table orders. Discuss the whole diagram?",
+    );
+    expect(sentenceOf({ state: "deleted", lastName: "orders", deletedBy: null })).toBe(
+      "The table orders was deleted. Discuss the whole diagram?",
+    );
+    expect(sentenceOf({ state: "deleted", lastName: null, deletedBy: null })).toBe(
+      "The table was deleted. Discuss the whole diagram?",
+    );
+    expect(sentenceOf({ state: "there", name: "orders" })).toBe(
+      "The saved diagram did not have the table orders. Discuss the whole diagram?",
+    );
   });
 
   test("DS-02.3 a note goes by its first line with text", () => {
