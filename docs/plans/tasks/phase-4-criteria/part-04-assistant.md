@@ -18,6 +18,10 @@ Somebody can ask for a schema or a review, sees what would change, and nothing l
 - Secrets of the instance are encrypted and never answered back (SV-11, TM-08); an endpoint set by the admin may be on the local network, which is wanted here and has to be the admin's choice alone.
 - For static mode the scope names the user's own key in the browser: decide whether 1.0.0 has it, by what the providers allow from a browser and by what a key in the browser risks.
 - Everybody with a diagram open sees changes at once (D26): applying is one undo step of the person who asked.
+- The assistant's answer is a patch of AL-03 and is seen in PR-03's drawing; it is no proposal: it belongs to the person who asked, and applying it is their own undo step. The operations a proposal refuses should be refused here too unless there is a reason, so that one contract holds everywhere.
+- The provider's key is the instance's secret, encrypted as the mail password is (SV-11); no page, log or error shows it, and no request to the provider names a person, an email or a team.
+- On a live diagram the answer comes to a document that others changed meanwhile: what the person saw is what is applied (D30's digest), or it says so.
+- Begin with the check runs of `edf2ee94`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
