@@ -337,13 +337,13 @@ Later: searching in discussions (Phase 5, DS-02).
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D27](../04-decisions.md#d27-discussions) (Unread). The design preview gets the badges first for the owner's look.
 
-- [ ] DS-03.1 A table, group or note with open threads has a badge with their number; it goes when the last is resolved, deleted or attached elsewhere, and threads on the whole diagram count only on the Discussions tab (Playwright).
-- [ ] DS-03.2 A click on a badge, or Enter on it, opens the panel with that object's threads and All discussions to go back; its accessible name says the numbers ("users, 3 open discussions, 1 unread").
-- [ ] DS-03.3 The badge changes no size or place of the table, covers no name, key icon, handle or warning badge (CV-23.1), and is not drawn where a table is drawn without its columns' names (a pixel comparison with badges hidden, and a test over each level of detail).
-- [ ] DS-03.4 A message by somebody else that the person has not seen makes the thread unread: a dot with a text for screen readers on the thread and on its badge, and the number of unread threads on the Discussions tab. One's own message never does, and neither does resolving, reopening or attaching elsewhere.
+- [x] DS-03.1 A table, group or note with open threads has a badge with their number; it goes when the last is resolved, deleted or attached elsewhere, and threads on the whole diagram count only on the Discussions tab (Playwright). (#1261)
+- [x] DS-03.2 A click on a badge, or Enter on it, opens the panel with that object's threads and All discussions to go back; its accessible name says the numbers ("users, 3 open discussions, 1 unread"). (#1261)
+- [x] DS-03.3 The badge changes no size or place of the table, covers no name, key icon, handle or warning badge (CV-23.1), and is not drawn where a table is drawn without its columns' names (a pixel comparison with badges hidden, and a test over each level of detail). (#1261)
+- [x] DS-03.4 A message by somebody else that the person has not seen makes the thread unread: a dot with a text for screen readers on the thread and on its badge, and the number of unread threads on the Discussions tab. One's own message never does, and neither does resolving, reopening or attaching elsewhere. (#1261)
 - [x] DS-03.5 A thread is read once it is open in the panel, its newest message is in view and the page is visible: `PUT .../discussions/{thread_id}/read` with the last message seen answers 204 from view on, an older one than stored changes nothing, and the mark holds in the person's other browsers and for nobody else (a Rust test with two people). (#1237)
 - [ ] DS-03.6 The first time a person opens a diagram everything already there is read, except messages that mention them (DS-09); Mark all as read in the panel clears every mark of that diagram for that person (a Rust test).
-- [ ] DS-03.7 `GET /api/diagrams/{diagram_id}/discussions/summary` answers the open and unread numbers for each object in one request; with 500 threads on the 2,000-table diagram the editor makes no other discussion request before the panel is opened, and pan and zoom stay in PF-01.4's budgets.
+- [x] DS-03.7 `GET /api/diagrams/{diagram_id}/discussions/summary` answers the open and unread numbers for each object in one request; with 500 threads on the 2,000-table diagram the editor makes no other discussion request before the panel is opened, and pan and zoom stay in PF-01.4's budgets. (#1261)
 
 Later: unread discussions on the dashboard's cards (Phase 5, DM-11).
 
@@ -360,11 +360,11 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D27](../04-decisions.md#d27-discussions) (Where a thread hangs).
 
-- [ ] DS-05.1 Deleting a table, group or note keeps its threads, open and resolved, with every message; the panel shows "Deleted table users" with the last name it had, Show on canvas is disabled, and one can still reply and resolve (Playwright, and a Rust test for each kind).
-- [ ] DS-05.2 The threads are back on the object, badge and unread marks included, after each way the object returns with its id: Undo and Redo (RT-05.4), a restored version (VH-04) and a save by `PUT`; a restored version without the object shows the chip (a Rust test for each way; nothing about it is stored but the last name).
-- [ ] DS-05.3 Attach to another object lets the person select one table, group or note on the canvas or in the Tables list, and Detach puts the thread on the whole diagram; both work for a thread whose object still exists too, Esc cancels, and `PUT .../discussions/{thread_id}/anchor` checks the object as DS-01.1.
+- [x] DS-05.1 Deleting a table, group or note keeps its threads, open and resolved, with every message; the panel shows "Deleted table users" with the last name it had, Show on canvas is disabled, and one can still reply and resolve (Playwright, and a Rust test for each kind). (#1261)
+- [x] DS-05.2 The threads are back on the object, badge and unread marks included, after each way the object returns with its id: Undo and Redo (RT-05.4), a restored version (VH-04) and a save by `PUT`; a restored version without the object shows the chip (a Rust test for each way; nothing about it is stored but the last name). (#1261)
+- [x] DS-05.3 Attach to another object lets the person select one table, group or note on the canvas or in the Tables list, and Detach puts the thread on the whole diagram; both work for a thread whose object still exists too, Esc cancels, and `PUT .../discussions/{thread_id}/anchor` checks the object as DS-01.1. (#1261)
 - [x] DS-05.4 Attaching elsewhere keeps the messages, the status and everybody's read marks, and the thread then stays with the new object when the old one comes back (a Rust test). (#1202)
-- [ ] DS-05.5 When the object is deleted by somebody else while a first message is being written, Send answers 422 `anchor_not_found`, the text stays, and the field offers the whole diagram instead ("Omar deleted the table users. Discuss the whole diagram?") (Playwright).
+- [x] DS-05.5 When the object is deleted by somebody else while a first message is being written, Send answers 422 `anchor_not_found`, the text stays, and the field offers the whole diagram instead ("Omar deleted the table users. Discuss the whole diagram?") (Playwright). (#1261)
 
 ## DS-06 Who may write, resolve and delete
 
@@ -385,7 +385,7 @@ Phase 3, server mode; DS-07.6 is for static mode. Plan: [02-feature-inventory.md
 - [ ] DS-07.1 Threads change nothing in any shared answer: a Rust test requests every route under `/api/shared/` and `/s/`, `/embed/` and `/api/embedded-diagrams/`, read from the router's own table, before and after 5 threads, a reply, a resolve and a mention, and finds status, headers (`ETag` and `Content-Length` included, `Date` left out) and body equal byte for byte. A route added later without being in the test fails it.
 - [x] DS-07.2 The same answers come to a signed-out visitor, a signed-in stranger, a guest and the diagram's owner: a Rust test sends each request of DS-07.1 with each of the four sessions and compares the bodies. (#1202)
 - [x] DS-07.3 For a public diagram the discussion routes under its diagram id answer 401 without a session and 404 `not_found` to a signed-in stranger, with threads and without, in one body; the share id in place of the diagram id answers the same 404 (a Rust test). (#1202)
-- [ ] DS-07.4 The shared view, its docs and versions, and both embeds show no Discussions tab, badge, menu item or command, their shortcuts do nothing, and the page requests no discussion route and no file of the panel, signed out and signed in as the owner (Playwright reads every request).
+- [x] DS-07.4 The shared view, its docs and versions, and both embeds show no Discussions tab, badge, menu item or command, their shortcuts do nothing, and the page requests no discussion route and no file of the panel, signed out and signed in as the owner (Playwright reads every request). (#1261)
 - [x] DS-07.5 `GET /api/shared/{share_id}` with `If-None-Match` still answers 304 after a thread is started (SH-03.6), so nobody sees from a changed answer that people are talking (a Rust test). (#1202)
 - [x] DS-07.6 The static build has no Discussions in the panel, menus, command palette and shortcuts sheet, does not mention them, and holds no file of the panel (Playwright, and the build's file list). (#1237)
 
@@ -393,9 +393,9 @@ Phase 3, server mode; DS-07.6 is for static mode. Plan: [02-feature-inventory.md
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions).
 
-- [ ] DS-08.1 View > Show discussion badges and Ctrl/Cmd+Alt/Option+; hide and show the badges on the canvas; they are shown at first, and the choice is remembered in this browser for every diagram and is nobody else's (Playwright with a reload).
-- [ ] DS-08.2 With badges hidden the Discussions panel, its unread number and Discuss work as before, and Show on canvas still selects the object.
-- [ ] DS-08.3 Image export, the thumbnail, the share image, presentation mode, a version's preview and the comparison of versions show no badges, whatever the choice is (a pixel comparison for the export, Playwright for the others).
+- [x] DS-08.1 View > Show discussion badges and Ctrl/Cmd+Alt/Option+; hide and show the badges on the canvas; they are shown at first, and the choice is remembered in this browser for every diagram and is nobody else's (Playwright with a reload). (#1261)
+- [x] DS-08.2 With badges hidden the Discussions panel, its unread number and Discuss work as before, and Show on canvas still selects the object. (#1261)
+- [x] DS-08.3 Image export, the thumbnail, the share image, presentation mode, a version's preview and the comparison of versions show no badges, whatever the choice is (a pixel comparison for the export, Playwright for the others). (#1261)
 
 ## DS-09 Mentions and mails
 
