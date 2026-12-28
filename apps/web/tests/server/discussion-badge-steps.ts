@@ -15,17 +15,21 @@ export const badgesShortcut = "ControlOrMeta+Alt+;";
 const canvas = (page: Page): Locator => page.locator('[data-editor-region="canvas"]');
 const zoomLevel = (page: Page): Locator => page.locator("[data-zoom-level]");
 
-/** Sets the zoom with the buttons, whose steps are 100, 90, 75, 67, 50, 33, 25 and 10%. */
+/** The steps of the button from 100% down. */
+const zoomSteps = [100, 90, 75, 67, 50, 33, 25, 10];
+
+/**
+ * Sets the zoom with the button. Each step glides to its level, so the next press waits for it: one in
+ * between would go on from the level the glide leads to.
+ */
 export async function zoomTo(page: Page, percent: number): Promise<void> {
   await page.keyboard.press("ControlOrMeta+0");
   await expect(zoomLevel(page)).toContainText("100%");
-  for (let press = 0; press < 12; press += 1) {
-    if ((await zoomLevel(page).textContent())?.trim().startsWith(`${percent}%`)) {
-      break;
-    }
+  expect(zoomSteps).toContain(percent);
+  for (const step of zoomSteps.slice(1, zoomSteps.indexOf(percent) + 1)) {
     await page.getByRole("button", { name: "Zoom out" }).click();
+    await expect(zoomLevel(page)).toHaveText(new RegExp(`^\\s*${step}%`));
   }
-  await expect(zoomLevel(page)).toContainText(`${percent}%`);
   await waitUntilStill(page.locator("[data-table-node]").first());
 }
 

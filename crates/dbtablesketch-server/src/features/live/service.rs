@@ -5,9 +5,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::FromRef;
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 use tokio::task::JoinSet;
 
+use super::discussion_listeners::DiscussionWrite;
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveStorage};
 use super::messages::{PersonPosition, PresentPerson};
 use super::open_connections::ConnectionPlace;
@@ -172,20 +173,36 @@ impl LiveService {
         diagram_id: &str,
         write: impl Future<Output = Result<(Answer, Option<DiscussionNews>), AppError>> + Send + 'static,
     ) -> Result<Answer, AppError> {
+        let (answer_sender, answer) = oneshot::channel();
+        let write_news = Box::pin(async move {
+            let (answer, news) = write.await?;
+            // Nobody takes it once the caller has stopped waiting.
+            let _ = answer_sender.send(answer);
+            Ok(news)
+        });
+        self.write_and_tell(diagram_id, write_news).await?;
+        answer.await.map_err(AppError::internal)
+    }
+
+    /// What is the same for every kind of write, apart so that it is compiled once.
+    async fn write_and_tell(
+        &self,
+        diagram_id: &str,
+        write: DiscussionWrite,
+    ) -> Result<(), AppError> {
         let open_diagrams = self.open_diagrams.clone();
         let diagram_id = diagram_id.to_owned();
         tokio::spawn(async move {
             if let Some(diagram) = open_diagrams.find(&diagram_id) {
                 return diagram.discussion_listeners.write(write).await;
             }
-            let (answer, news) = write.await?;
             // Who joined while it ran may have read the count from before it.
-            if let Some(news) = news
+            if let Some(news) = write.await?
                 && let Some(diagram) = open_diagrams.find(&diagram_id)
             {
                 diagram.discussion_listeners.tell(&news);
             }
-            Ok(answer)
+            Ok(())
         })
         .await
         .map_err(AppError::internal)?

@@ -4,6 +4,7 @@
 //! for a batch. Each write and its telling hold a lock of their own, so the counts arrive in order, and
 //! whoever finds a gap has missed something and reads again.
 
+use std::pin::Pin;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use time::OffsetDateTime;
@@ -13,6 +14,11 @@ use super::live_diagram::{LOOK_INTERVAL, LiveEvent, LiveStorage};
 use super::messages::{ServerMessage, ToldText};
 use crate::error::AppError;
 use crate::features::discussions::told_event::DiscussionNews;
+
+/// A write in the discussions, which answers what is new when it stored something. It is boxed, so what
+/// runs it is compiled once and not for each kind of write (SV-02.9).
+pub(super) type DiscussionWrite =
+    Pin<Box<dyn Future<Output = Result<Option<DiscussionNews>, AppError>> + Send>>;
 
 /// The listeners of one open diagram.
 #[derive(Default)]
@@ -93,16 +99,12 @@ impl DiscussionListeners {
 
     /// Runs a write behind the ones before it, and tells what it answers before the next one runs. Must
     /// run to its end even when its sender is gone, so that a stored write is always told.
-    pub(super) async fn write<Answer>(
-        &self,
-        write: impl Future<Output = Result<(Answer, Option<DiscussionNews>), AppError>>,
-    ) -> Result<Answer, AppError> {
+    pub(super) async fn write(&self, write: DiscussionWrite) -> Result<(), AppError> {
         let _order = self.order.lock().await;
-        let (answer, news) = write.await?;
-        if let Some(news) = news {
+        if let Some(news) = write.await? {
             self.tell(&news);
         }
-        Ok(answer)
+        Ok(())
     }
 
     /// Tells what is stored. One that cannot be written as a message is found by the next look.
