@@ -1,0 +1,565 @@
+//! The discussions in SQLite.
+
+use async_trait::async_trait;
+use sqlx::SqliteConnection;
+use time::OffsetDateTime;
+
+use super::{SqliteDatabase, check_level_for_write};
+use crate::error::AppError;
+use crate::features::access::level::LevelCheck;
+use crate::features::diagrams::service::diagram_not_found;
+use crate::features::discussions::repository::{
+    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
+    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
+};
+use crate::features::discussions::service::{
+    level_to_delete, message_not_found, not_the_author, thread_not_found,
+};
+use crate::infrastructure::db::discussion_sql::{
+    self, AnchorNumbersRow, KnownMessageRow, KnownThreadRow, ListedThreadRow, MessageRow,
+    ThreadRow, anchor_numbers, insert_error, is_by, is_message_sent_again, is_thread_sent_again,
+    list_threads_statement, listed_thread, stored_message, stored_thread,
+};
+use crate::infrastructure::db::stored_time;
+
+#[async_trait]
+impl DiscussionRepository for SqliteDatabase {
+    async fn start_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        new_thread: NewThread,
+    ) -> Result<StoredThread, AppError> {
+        let user_id = level_check.user_id;
+        let diagram_id = &new_thread.diagram_id;
+        let first_message = &new_thread.first_message;
+        // From here until the end writes on this diagram wait, so what is read below stays true.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let known_thread = find_known_thread(&mut transaction, &new_thread.id).await?;
+        let known_message = find_known_message(&mut transaction, &first_message.id).await?;
+        let is_sent_again = is_thread_sent_again(
+            known_thread,
+            known_message,
+            diagram_id,
+            &new_thread.id,
+            user_id,
+        )?;
+        if !is_sent_again {
+            if !new_thread.is_anchor_in_diagram {
+                return Err(AppError::AnchorNotFound);
+            }
+            let stored_at_count = raise_count(&mut transaction, diagram_id).await?;
+            sqlx::query(discussion_sql::INSERT_THREAD)
+                .bind(&new_thread.id)
+                .bind(diagram_id)
+                .bind(new_thread.anchor.kind())
+                .bind(new_thread.anchor.object_id())
+                .bind(user_id)
+                .bind(stored_time(first_message.created_at)?)
+                .bind(stored_at_count)
+                .execute(&mut *transaction)
+                .await
+                .map_err(insert_error)?;
+            insert_message(
+                &mut transaction,
+                &new_thread.id,
+                1,
+                user_id,
+                first_message,
+                stored_at_count,
+            )
+            .await?;
+        }
+        let message = read_message(&mut transaction, &first_message.id).await?;
+        let thread = read_thread(&mut transaction, &new_thread.id, vec![message]).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(thread)
+    }
+
+    async fn add_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        new_message: NewMessage,
+    ) -> Result<StoredMessage, AppError> {
+        let user_id = level_check.user_id;
+        // From here until the end writes on this diagram wait, so what is read below stays true.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let known_message = find_known_message(&mut transaction, &new_message.id).await?;
+        if !is_message_sent_again(known_message, thread_id, user_id)? {
+            let stored_at_count = raise_count(&mut transaction, diagram_id).await?;
+            let number = sqlx::query_scalar::<_, i64>(discussion_sql::TAKE_NEXT_NUMBER)
+                .bind(thread_id)
+                .bind(stored_at_count)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+            insert_message(
+                &mut transaction,
+                thread_id,
+                number,
+                user_id,
+                &new_message,
+                stored_at_count,
+            )
+            .await?;
+        }
+        let message = read_message(&mut transaction, &new_message.id).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(message)
+    }
+
+    async fn set_thread_status(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        status: ThreadStatus,
+        changed_at: OffsetDateTime,
+    ) -> Result<StoredThread, AppError> {
+        let user_id = level_check.user_id;
+        // An answer at the same moment is stored before this write or after it, so the later one
+        // decides whether the thread is open.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let change = match status {
+            ThreadStatus::Resolved => sqlx::query(discussion_sql::RESOLVE_THREAD)
+                .bind(thread_id)
+                .bind(stored_time(changed_at)?)
+                .bind(user_id),
+            ThreadStatus::Open => sqlx::query(discussion_sql::REOPEN_THREAD).bind(thread_id),
+        };
+        let changed = change
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if changed.rows_affected() > 0 {
+            raise_count(&mut transaction, diagram_id).await?;
+        }
+        let thread = read_thread(&mut transaction, thread_id, Vec::new()).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(thread)
+    }
+
+    async fn attach_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        new_anchor: NewAnchor,
+    ) -> Result<StoredThread, AppError> {
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        if !new_anchor.is_in_diagram {
+            return Err(AppError::AnchorNotFound);
+        }
+        let thread_before = read_thread(&mut transaction, thread_id, Vec::new()).await?;
+        sqlx::query(discussion_sql::ATTACH_THREAD)
+            .bind(thread_id)
+            .bind(new_anchor.anchor.kind())
+            .bind(new_anchor.anchor.object_id())
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if thread_before.anchor != new_anchor.anchor {
+            raise_count(&mut transaction, diagram_id).await?;
+        }
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(StoredThread {
+            anchor: new_anchor.anchor,
+            ..thread_before
+        })
+    }
+
+    async fn change_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+        new_text: NewText,
+    ) -> Result<StoredMessage, AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let message = require_message(&mut transaction, thread_id, message_id).await?;
+        if !is_by(message.author.as_ref(), user_id) {
+            return Err(not_the_author());
+        }
+        if message.text.as_ref() == Some(&new_text.text) {
+            return Ok(message);
+        }
+        sqlx::query(discussion_sql::CHANGE_TEXT)
+            .bind(message_id)
+            .bind(&new_text.text)
+            .bind(stored_time(new_text.changed_at)?)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        raise_count(&mut transaction, diagram_id).await?;
+        let message = read_message(&mut transaction, message_id).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(message)
+    }
+
+    async fn delete_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let message = require_message(&mut transaction, thread_id, message_id).await?;
+        let needed_level = level_to_delete(is_by(message.author.as_ref(), user_id));
+        check_level_for_write(
+            &mut transaction,
+            LevelCheck::new(user_id, needed_level),
+            diagram_id,
+        )
+        .await?;
+        let other_text_count = sqlx::query_scalar::<_, i64>(discussion_sql::COUNT_OTHER_TEXTS)
+            .bind(thread_id)
+            .bind(message_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if other_text_count == 0 {
+            change_row(&mut transaction, discussion_sql::DELETE_THREAD, thread_id).await?;
+        } else if message.number == 1 {
+            change_row(&mut transaction, discussion_sql::CLEAR_TEXT, message_id).await?;
+        } else {
+            sqlx::query(discussion_sql::PLACE_WITHOUT_MESSAGE)
+                .bind(thread_id)
+                .bind(message_id)
+                .execute(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+            change_row(&mut transaction, discussion_sql::DELETE_MESSAGE, message_id).await?;
+        }
+        raise_count(&mut transaction, diagram_id).await?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn delete_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        // From here until the end an answer waits, so none comes in after the count below.
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        let (_, started_by) = find_known_thread(&mut transaction, thread_id)
+            .await?
+            .filter(|(known_diagram_id, _)| known_diagram_id == diagram_id)
+            .ok_or_else(thread_not_found)?;
+        let count_of_others =
+            sqlx::query_scalar::<_, i64>(discussion_sql::COUNT_MESSAGES_OF_OTHERS)
+                .bind(thread_id)
+                .bind(user_id)
+                .fetch_one(&mut *transaction)
+                .await
+                .map_err(AppError::internal)?;
+        let is_own = started_by.as_deref() == Some(user_id) && count_of_others == 0;
+        check_level_for_write(
+            &mut transaction,
+            LevelCheck::new(user_id, level_to_delete(is_own)),
+            diagram_id,
+        )
+        .await?;
+        change_row(&mut transaction, discussion_sql::DELETE_THREAD, thread_id).await?;
+        raise_count(&mut transaction, diagram_id).await?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn find_reading_position(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<ReadingPosition, AppError> {
+        let user_id = level_check.user_id;
+        let mut reader = self.readers.acquire().await.map_err(AppError::internal)?;
+        let (discussion_count, read_before) =
+            read_position(&mut reader, diagram_id, user_id).await?;
+        drop(reader);
+        if let Some(read_before) = read_before {
+            return Ok(ReadingPosition {
+                discussion_count,
+                read_before,
+            });
+        }
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query(discussion_sql::INSERT_FIRST_LOOK)
+            .bind(diagram_id)
+            .bind(user_id)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        // Another first look may have been a moment faster, and then its mark is the one.
+        let (discussion_count, read_before) =
+            read_position(&mut transaction, diagram_id, user_id).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ReadingPosition {
+            discussion_count,
+            read_before: read_before
+                .ok_or_else(|| AppError::internal("the first look has just been stored"))?,
+        })
+    }
+
+    async fn list_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+        status: ThreadStatus,
+        place: PagePlace,
+    ) -> Result<Vec<ListedThread>, AppError> {
+        sqlx::query_as::<_, ListedThreadRow>(list_threads_statement(status))
+            .bind(diagram_id)
+            .bind(reader.user_id)
+            .bind(reader.read_before)
+            .bind(place.before)
+            .bind(place.most)
+            .fetch_all(&self.readers)
+            .await
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(listed_thread)
+            .collect()
+    }
+
+    async fn find_thread(
+        &self,
+        diagram_id: &str,
+        thread_id: &str,
+        place: PagePlace,
+    ) -> Result<Option<StoredThread>, AppError> {
+        // One snapshot, so the status and the messages belong together.
+        let mut transaction = self.readers.begin().await.map_err(AppError::internal)?;
+        if !has_thread(&mut transaction, diagram_id, thread_id).await? {
+            return Ok(None);
+        }
+        let messages = sqlx::query_as::<_, MessageRow>(discussion_sql::SELECT_MESSAGE_PAGE)
+            .bind(thread_id)
+            .bind(place.before)
+            .bind(place.most)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(stored_message)
+            .collect::<Result<Vec<_>, AppError>>()?;
+        let thread = read_thread(&mut transaction, thread_id, messages).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(Some(thread))
+    }
+
+    async fn count_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+    ) -> Result<Vec<AnchorNumbers>, AppError> {
+        sqlx::query_as::<_, AnchorNumbersRow>(discussion_sql::COUNT_THREADS)
+            .bind(diagram_id)
+            .bind(reader.user_id)
+            .bind(reader.read_before)
+            .fetch_all(&self.readers)
+            .await
+            .map_err(AppError::internal)?
+            .into_iter()
+            .map(anchor_numbers)
+            .collect()
+    }
+
+    async fn mark_thread_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        require_thread(&mut transaction, diagram_id, thread_id).await?;
+        let (_, _, number) = find_known_message(&mut transaction, message_id)
+            .await?
+            .filter(|(known_thread_id, _, _)| known_thread_id == thread_id)
+            .ok_or_else(message_not_found)?;
+        sqlx::query(discussion_sql::MARK_THREAD_READ)
+            .bind(thread_id)
+            .bind(user_id)
+            .bind(number)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn mark_all_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        seen_count: i64,
+    ) -> Result<(), AppError> {
+        let user_id = level_check.user_id;
+        let mut transaction = self.begin_checked_write(level_check, diagram_id).await?;
+        sqlx::query(discussion_sql::MARK_ALL_READ)
+            .bind(diagram_id)
+            .bind(user_id)
+            .bind(seen_count)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+}
+
+/// The diagram's count and the person's `read_before`, `None` before their first look.
+async fn read_position(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    user_id: &str,
+) -> Result<(i64, Option<i64>), AppError> {
+    sqlx::query_as::<_, (i64, Option<i64>)>(discussion_sql::SELECT_READING_POSITION)
+        .bind(diagram_id)
+        .bind(user_id)
+        .fetch_optional(connection)
+        .await
+        .map_err(AppError::internal)?
+        .ok_or_else(diagram_not_found)
+}
+
+async fn has_thread(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    thread_id: &str,
+) -> Result<bool, AppError> {
+    let known_thread = find_known_thread(connection, thread_id).await?;
+    Ok(known_thread.is_some_and(|(known_diagram_id, _)| known_diagram_id == diagram_id))
+}
+
+/// Refuses with `NotFound` when the diagram has no such thread.
+async fn require_thread(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    thread_id: &str,
+) -> Result<(), AppError> {
+    if has_thread(connection, diagram_id, thread_id).await? {
+        Ok(())
+    } else {
+        Err(thread_not_found())
+    }
+}
+
+async fn find_known_thread(
+    connection: &mut SqliteConnection,
+    thread_id: &str,
+) -> Result<Option<KnownThreadRow>, AppError> {
+    sqlx::query_as::<_, KnownThreadRow>(discussion_sql::SELECT_KNOWN_THREAD)
+        .bind(thread_id)
+        .fetch_optional(connection)
+        .await
+        .map_err(AppError::internal)
+}
+
+async fn find_known_message(
+    connection: &mut SqliteConnection,
+    message_id: &str,
+) -> Result<Option<KnownMessageRow>, AppError> {
+    sqlx::query_as::<_, KnownMessageRow>(discussion_sql::SELECT_KNOWN_MESSAGE)
+        .bind(message_id)
+        .fetch_optional(connection)
+        .await
+        .map_err(AppError::internal)
+}
+
+/// The message of the thread, `NotFound` when it has none with this id or a deleted one.
+async fn require_message(
+    connection: &mut SqliteConnection,
+    thread_id: &str,
+    message_id: &str,
+) -> Result<StoredMessage, AppError> {
+    find_known_message(connection, message_id)
+        .await?
+        .filter(|(known_thread_id, _, _)| known_thread_id == thread_id)
+        .ok_or_else(message_not_found)?;
+    let message = read_message(connection, message_id).await?;
+    if message.text.is_none() {
+        return Err(message_not_found());
+    }
+    Ok(message)
+}
+
+/// Runs a statement whose one value is the id of the thread or the message it is about.
+async fn change_row(
+    connection: &mut SqliteConnection,
+    statement: &'static str,
+    id: &str,
+) -> Result<(), AppError> {
+    sqlx::query(statement)
+        .bind(id)
+        .execute(connection)
+        .await
+        .map_err(AppError::internal)?;
+    Ok(())
+}
+
+/// Counts one more write in the diagram's discussions and answers the new count.
+async fn raise_count(connection: &mut SqliteConnection, diagram_id: &str) -> Result<i64, AppError> {
+    sqlx::query_scalar::<_, i64>(discussion_sql::RAISE_COUNT)
+        .bind(diagram_id)
+        .fetch_one(connection)
+        .await
+        .map_err(AppError::internal)
+}
+
+async fn insert_message(
+    connection: &mut SqliteConnection,
+    thread_id: &str,
+    number: i64,
+    author_user_id: &str,
+    new_message: &NewMessage,
+    stored_at_count: i64,
+) -> Result<(), AppError> {
+    sqlx::query(discussion_sql::INSERT_MESSAGE)
+        .bind(&new_message.id)
+        .bind(thread_id)
+        .bind(number)
+        .bind(author_user_id)
+        .bind(&new_message.text)
+        .bind(stored_time(new_message.created_at)?)
+        .bind(stored_at_count)
+        .execute(connection)
+        .await
+        .map_err(insert_error)?;
+    Ok(())
+}
+
+/// The thread, which is there, with these messages of it.
+async fn read_thread(
+    connection: &mut SqliteConnection,
+    thread_id: &str,
+    messages: Vec<StoredMessage>,
+) -> Result<StoredThread, AppError> {
+    let row = sqlx::query_as::<_, ThreadRow>(discussion_sql::SELECT_THREAD)
+        .bind(thread_id)
+        .fetch_one(connection)
+        .await
+        .map_err(AppError::internal)?;
+    stored_thread(row, messages)
+}
+
+async fn read_message(
+    connection: &mut SqliteConnection,
+    message_id: &str,
+) -> Result<StoredMessage, AppError> {
+    let row = sqlx::query_as::<_, MessageRow>(discussion_sql::SELECT_MESSAGE)
+        .bind(message_id)
+        .fetch_one(connection)
+        .await
+        .map_err(AppError::internal)?;
+    stored_message(row)
+}

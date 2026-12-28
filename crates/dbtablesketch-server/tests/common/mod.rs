@@ -7,6 +7,7 @@ pub mod audit_log;
 pub mod audited_requests;
 pub mod clock_advancing_timer;
 pub mod diagram_requests;
+pub mod discussion_steps;
 pub mod email_server;
 pub mod embed_requests;
 pub mod fake_smtp_server;
@@ -65,6 +66,10 @@ use dbtablesketch_server::features::diagrams::repository::{
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
+use dbtablesketch_server::features::discussions::repository::{
+    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
+    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
+};
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::email_confirmation::mail_limit::ConfirmationMailLimit;
@@ -1118,6 +1123,135 @@ impl NotificationRepository for NoNotificationRepository {
     }
 }
 
+/// A discussion store that keeps nothing, for the router tests over fakes: every diagram is missing.
+pub struct NoDiscussionRepository;
+
+#[async_trait]
+impl DiscussionRepository for NoDiscussionRepository {
+    async fn start_thread(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _new_thread: NewThread,
+    ) -> Result<StoredThread, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn add_message(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _new_message: NewMessage,
+    ) -> Result<StoredMessage, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn set_thread_status(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _status: ThreadStatus,
+        _changed_at: OffsetDateTime,
+    ) -> Result<StoredThread, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn attach_thread(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _new_anchor: NewAnchor,
+    ) -> Result<StoredThread, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn change_message(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _message_id: &str,
+        _new_text: NewText,
+    ) -> Result<StoredMessage, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn delete_message(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _message_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn delete_thread(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn find_reading_position(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+    ) -> Result<ReadingPosition, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn list_threads(
+        &self,
+        _diagram_id: &str,
+        _reader: Reader<'_>,
+        _status: ThreadStatus,
+        _place: PagePlace,
+    ) -> Result<Vec<ListedThread>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn find_thread(
+        &self,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _place: PagePlace,
+    ) -> Result<Option<StoredThread>, AppError> {
+        Ok(None)
+    }
+
+    async fn count_threads(
+        &self,
+        _diagram_id: &str,
+        _reader: Reader<'_>,
+    ) -> Result<Vec<AnchorNumbers>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn mark_thread_read(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _thread_id: &str,
+        _message_id: &str,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn mark_all_read(
+        &self,
+        _level_check: LevelCheck<'_>,
+        _diagram_id: &str,
+        _seen_count: i64,
+    ) -> Result<(), AppError> {
+        Err(diagram_not_found())
+    }
+}
+
 /// A store of embed tokens that keeps nothing, for the router tests over fakes: no token works.
 pub struct NoEmbedTokenRepository;
 
@@ -1475,6 +1609,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         open_diagrams: Arc::new(OpenDiagrams::default()),
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),
+        discussions: Arc::new(NoDiscussionRepository),
         embed_tokens: Arc::new(NoEmbedTokenRepository),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),

@@ -17,6 +17,7 @@ use crate::features::auth::setup_service::SetupToken;
 use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
+use crate::features::discussions::repository::DiscussionRepository;
 use crate::features::email::mail_queue::MailQueue;
 use crate::features::email::mail_sender::MailSender;
 use crate::features::email::settings::GivenEmailSettings;
@@ -104,6 +105,8 @@ pub struct AppState {
     pub versions: Arc<dyn VersionRepository>,
     /// Where the diagrams' visibility and share ids are stored (SH-01).
     pub sharing: Arc<dyn SharingRepository>,
+    /// Where the diagrams' discussions are stored (DS-01).
+    pub discussions: Arc<dyn DiscussionRepository>,
     /// Where the tokens of private embeds are stored (SH-05).
     pub embed_tokens: Arc<dyn EmbedTokenRepository>,
     /// Where the playground's snapshots are stored (PG-07).
@@ -191,6 +194,7 @@ impl AppState {
             open_diagrams: Arc::new(OpenDiagrams::default()),
             versions: database.versions,
             sharing: database.sharing,
+            discussions: database.discussions,
             embed_tokens: database.embed_tokens,
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,

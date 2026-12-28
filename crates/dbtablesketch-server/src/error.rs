@@ -8,8 +8,9 @@
 //! - `invalid_fields` (422): some fields break their rules; the answer adds `fields`, one entry
 //!   per failing field with its own code (`name_required`, `name_too_long`, `email_invalid`,
 //!   `email_required`, `password_length`, `password_required`, `unknown_setting`,
-//!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, those of the audit
-//!   log's filter in `features/audit/filter.rs`) and message.
+//!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, a message's
+//!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
+//!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
 //!   answer for both (SV-04.3).
 //! - `account_suspended` (403): sign-in with the right password to a suspended account (SV-10.3).
@@ -45,6 +46,10 @@
 //!   (SV-06.7).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
+//! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
+//!   or that is of another kind (DS-01.1), or attached to one (DS-05.3).
+//! - `invalid_status` (422): a discussion's status is neither `open` nor `resolved` (DS-04.1).
+//! - `id_taken` (409): the id a browser made for a discussion or a message is another one's (DS-01.2).
 //! - `invalid_visibility` (422): a diagram's visibility is neither `private` nor `public`
 //!   (SH-01.1).
 //! - `diagram_private` (409): a new link or a share image for a diagram that is private, so has
@@ -248,6 +253,16 @@ pub enum AppError {
     /// field (VH-01.3).
     #[error("invalid version")]
     InvalidVersion(Vec<FieldError>),
+    /// A discussion is started about an object the diagram does not have, or that is of another kind,
+    /// or attached to one: 422, code `anchor_not_found` (DS-01.1, DS-05.3).
+    #[error("anchor not found")]
+    AnchorNotFound,
+    /// A discussion's status is neither `open` nor `resolved`: 422, code `invalid_status` (DS-04.1).
+    #[error("invalid status")]
+    InvalidStatus,
+    /// The id of a new discussion or message is another one's: 409, code `id_taken` (DS-01.2).
+    #[error("id taken")]
+    IdTaken,
     /// A diagram's visibility is neither `private` nor `public`: 422, code `invalid_visibility`
     /// (SH-01.1).
     #[error("invalid visibility")]
@@ -466,6 +481,9 @@ impl AppError {
             Self::InvalidDocument => "invalid_document",
             Self::FormatTooNew => "format_too_new",
             Self::InvalidVersion(_) => "invalid_version",
+            Self::AnchorNotFound => "anchor_not_found",
+            Self::InvalidStatus => "invalid_status",
+            Self::IdTaken => "id_taken",
             Self::InvalidVisibility => "invalid_visibility",
             Self::DiagramPrivate => "diagram_private",
             Self::InvalidRole { .. } => "invalid_role",
@@ -522,6 +540,8 @@ impl AppError {
             | Self::InvalidDocument
             | Self::FormatTooNew
             | Self::InvalidVersion(_)
+            | Self::AnchorNotFound
+            | Self::InvalidStatus
             | Self::InvalidVisibility
             | Self::InvalidRole { .. }
             | Self::InvalidLevel
@@ -551,6 +571,7 @@ impl AppError {
             | Self::FolderNameTaken
             | Self::BuiltInGroup
             | Self::DiagramExists
+            | Self::IdTaken
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
@@ -637,6 +658,9 @@ impl AppError {
             Self::InvalidDocument => "The body is not a DBTableSketch diagram document.",
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
+            Self::AnchorNotFound => "The diagram has no such object any more.",
+            Self::InvalidStatus => "A discussion is either open or resolved.",
+            Self::IdTaken => "This id is already in use.",
             Self::InvalidVisibility => "A diagram is either private or public.",
             Self::DiagramPrivate => "Make the diagram public to share it.",
             Self::InvalidRole { message } => message,
