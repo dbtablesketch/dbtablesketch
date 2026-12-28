@@ -1,5 +1,7 @@
 // When the share image is sent (SH-04.2, SH-04.5), with drawing and uploading under the test's hand.
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+
+import { drawingLimitMilliseconds } from "#lib/features/canvas-ui/image-export/drawing-limit.ts";
 
 import { ShareImageSender } from "./share-image-sender.ts";
 
@@ -7,7 +9,7 @@ const image = new Blob(["image"], { type: "image/png" });
 
 /** Lets every step that waits for nothing else run. */
 async function settle(): Promise<void> {
-  for (let turn = 0; turn < 20; turn += 1) {
+  for (let turn = 0; turn < 40; turn += 1) {
     await Promise.resolve();
   }
 }
@@ -81,7 +83,7 @@ describe("ShareImageSender", () => {
     let nextStep: () => void = () => undefined;
     const sender = new ShareImageSender({
       isPublic: () => true,
-      draw: async (pause) => {
+      draw: async ({ pause }) => {
         const drawnRevision = revision;
         for (let step = 0; step < 3; step += 1) {
           await new Promise<void>((resolve) => (nextStep = resolve));
@@ -174,5 +176,39 @@ describe("ShareImageSender", () => {
     await finishDrawing();
     expect(drawingCount()).toBe(1);
     expect(uploads).toEqual([]);
+  });
+
+  test("PF-04.4 a drawing that never ends is given up after 60 seconds, and the next save sends again", async () => {
+    vi.useFakeTimers();
+    try {
+      const uploads: number[] = [];
+      const signals: AbortSignal[] = [];
+      let finishLate: () => void = () => undefined;
+      const sender = new ShareImageSender({
+        isPublic: () => true,
+        draw: ({ signal }) => {
+          signals.push(signal);
+          return signals.length === 1
+            ? new Promise((resolve) => (finishLate = () => resolve({ revision: 1, image })))
+            : Promise.resolve({ revision: 2, image });
+        },
+        upload: async (revision) => void uploads.push(revision),
+        waitForIdle: async () => undefined,
+      });
+      sender.request();
+      await settle();
+      await vi.advanceTimersByTimeAsync(drawingLimitMilliseconds);
+      expect(signals[0]!.aborted).toBe(true);
+      finishLate();
+      await settle();
+      expect(uploads).toEqual([]);
+
+      sender.request();
+      await settle();
+      expect(uploads).toEqual([2]);
+      expect(signals[1]!.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

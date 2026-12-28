@@ -9,6 +9,7 @@ import {
   type DiagramSvg,
   type DiagramSvgOptions,
 } from "#lib/features/canvas-ui/image-export/diagram-svg.ts";
+import type { DrawingSteps } from "#lib/features/canvas-ui/image-export/drawing-limit.ts";
 import { waitForIdle } from "#lib/features/canvas-ui/image-export/drawing-pace.ts";
 import { lightThemeColors } from "#lib/features/canvas-ui/image-export/image-colors.ts";
 import {
@@ -43,12 +44,12 @@ export function createShareImageSender(options: {
   let lastImage: FittingImage | null = null;
   return new ShareImageSender({
     isPublic: () => storage.accessOf(diagramId)?.visibility === "public",
-    draw: async (pause) => {
+    draw: async (steps) => {
       const saved = await storage.readPublicDocument(diagramId);
       if (saved === null) {
         return null;
       }
-      const drawn = await drawShareImage(saved.bytes, canvasLook(), lastImage, pause);
+      const drawn = await drawShareImage(saved.bytes, canvasLook(), lastImage, steps);
       if (drawn === null) {
         return null;
       }
@@ -68,9 +69,9 @@ async function drawShareImage(
   bytes: ArrayBuffer,
   canvasLook: CanvasLook,
   lastImage: FittingImage | null,
-  pause: () => Promise<void>,
+  steps: DrawingSteps,
 ): Promise<{ image: Blob; fitting: FittingImage | null } | null> {
-  const { render, notation, dialect } = await readDrawing(bytes);
+  const { render, notation, dialect } = await readDrawing(bytes, steps.signal);
   const optionsAt = (scale: number): DiagramSvgOptions => ({
     style: "onlineDocs",
     background: "style",
@@ -82,17 +83,17 @@ async function drawShareImage(
     colors: lightThemeColors,
     measureText: canvasTextMeasurer(),
   });
-  await pause();
+  await steps.pause();
   const fullSize = diagramImageSize(render, 1);
   if (!fullSize) {
-    const image = await rasterizeSvgLayers([emptyCanvas()], pause, fileSettings);
+    const image = await rasterizeSvgLayers([emptyCanvas()], steps, fileSettings);
     return image && { image, fitting: null };
   }
   const drawing = { fullSize, objectCount: render.length };
   for (const longestSide of longestSidesFor(drawing, lastImage)) {
     const scale = shareImageScale(fullSize, longestSide);
     const layers = diagramSvgLayers(render, optionsAt(scale), layerTextLength);
-    const image = await rasterizeSvgLayers(layers, pause, fileSettings);
+    const image = await rasterizeSvgLayers(layers, steps, fileSettings);
     if (image !== null) {
       return { image, fitting: { ...drawing, longestSide } };
     }
@@ -101,14 +102,18 @@ async function drawShareImage(
 }
 
 /** What the image is drawn from; the session is closed again before anything is drawn. */
-async function readDrawing(bytes: ArrayBuffer) {
+async function readDrawing(bytes: ArrayBuffer, signal: AbortSignal) {
   const session = await startShortSession();
+  const closeSession = () => session.close();
+  signal.addEventListener("abort", closeSession, { once: true });
   try {
+    signal.throwIfAborted();
     await session.open(bytes);
     const render = await session.renderInParts();
     return { render, notation: session.relationshipStyle, dialect: session.dialect };
   } finally {
-    session.close();
+    signal.removeEventListener("abort", closeSession);
+    closeSession();
   }
 }
 

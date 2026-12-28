@@ -90,12 +90,18 @@ async function measurePictures(
     distance = -distance;
   }
   await startTypingStep(page, "after the work");
+  const workEndedAt = Date.now();
   await expect
     .poll(() => pictures.filter((name) => !sent.has(name)), {
       message: "pictures that were not sent",
       timeout: sendingTimeoutMilliseconds,
     })
     .toEqual([]);
+  if (pictures.includes("share-image")) {
+    // Of the 60 seconds that one picture may take (PF-04.4), with the 2 seconds of quiet before it.
+    const seconds = (Date.now() - workEndedAt) / 1000;
+    console.log(`The share image was sent ${seconds.toFixed(1)} s after the work.`);
+  }
   const round = await stopTypingRecorder(page);
   page.off("response", keepSent);
   const firstStepAt = round.steps[0]!.startedAt;

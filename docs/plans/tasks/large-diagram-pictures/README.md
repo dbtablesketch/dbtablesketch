@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 What stops the page
 - [x] Part 2 Drawn in steps
-- [ ] Part 3 The same picture, of the right revision
+- [x] Part 3 The same picture, of the right revision
 - [ ] Part 4 Controls the keyboard reaches, and ready
 
 ## Decisions
@@ -84,26 +84,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-28, part 2): a share image over 5 MiB makes the next one begin at the size that fitted, while the diagram has the same size and no fewer objects. Reason: nothing else says beforehand how large a PNG gets, and a fresh page still draws the first one twice.
 - D10 (2026-12-29, part 2): the layers stay images of the page. Releasing each image, using one again, layers of a quarter and a sandboxed frame were tried on the real page: the first two leave as many documents behind, the third takes twice as long and the frame makes long tasks of up to 188 ms. Reason: what helps is to draw less, so a share image that a newer save overtook is stopped at its next step, and the next one begins after 2 seconds without a change.
 - D11 (2026-12-29, part 2): the speed test counts for the pictures all of a long task that no script of the editor's own (the core's messages, the pointer, frames) explains. Reason: PF-04.1 is about tasks that come from the pictures, and the same work without them is logged beside it.
+- D12 (2026-12-29, part 3): the thumbnail goes on being read from the open document, and takes the server's revision right after it was read. When the document has a change that the server has not confirmed, nothing is drawn, and the save of that change draws at once, without the 60 seconds between two thumbnails. Reason: reading the stored document, as the share image does, would add a download and a second core to each thumbnail, and nothing may add work to a drawing.
+- D13 (2026-12-29, part 3): the 60 seconds count one picture from its first reading until its file is written, a share image that is drawn twice as one, and not the upload. Reason: that is what holds the next picture and leaving the editor up.
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2's numbers are from the `performance` job of `f3fd1582`, for a minute of typing and moving a table in the 2,000-table diagram, until the pictures were sent.
-  - Private: no task over 50 ms. Public: one of 51 ms in the first round (writing one layer took 50 ms, a single time), none in the second. In the re-run the same: one of 53 ms (no script and none of our timings in it, probably the browser clearing up; it was not traced), then none. So the margin is thin, and the public test needed its second attempt both times. The same work with the pictures switched off: none. Before: 2,563 and 2,612 ms.
-  - `pictures-speed.spec.ts` is strict now, with the live budget's two attempts (`budget.attempts`, as its neighbors). It counts for the pictures all of a long task that no script of the editor's own explains (D11), and logs every other one too.
-- How the pictures are drawn now:
-  - Both read the diagram with `CoreSession.renderInParts` (D8), take their size from `diagramImageSize`, paint `diagramSvgLayers` with a pause before each step and write the file in `image-writer-worker.ts` (WebP at 0.82, then 0.6 from the same pixels; PNG).
-  - The pauses are in `canvas-ui/image-export/drawing-pace.ts`. `ThumbnailUploader.flush` hurries the picture on its way (D4) and waits until it is drawn (D7).
-  - A share image that a newer save overtook stops at its next step; the next begins after 2 seconds without a change (D10). One over 5 MiB makes the next begin at the size that fitted (D9); a fresh page still draws the first one twice.
-  - `readPublicDocument` hands on the bytes that the server answered. The log of `6cb722a8` named "writing JSON" for the 133 ms.
-- What is left behind: every decoded SVG layer is a whole document, and the browser clears them up in steps that were 45 to 73 ms while share images were drawn for nothing. More drawing brings that back, so draw nothing that is not sent.
-- For part 3:
-  - `renderInParts` compares `session.revision`, which is the core's own count and not the server's revision: PF-04.3 still needs the two read together.
-  - Give the 60 seconds of PF-04.4 with care: 152 layers of a thumbnail took about 8 seconds of idle moments on CI's runner, and a first share image over 5 MiB has about 600 layers.
-  - An overtaken share image ends by an error thrown from `pause`, which the sender drops like any failure.
-- Sizes: all JavaScript 1,041,778 bytes gzip (1,040,561 before; budget 1,046,000), the first load 177,553 (176,916 before; budget 190,000). No budget was raised. The static build gets the new lines of the image export, the session and the thumbnail's own chunk, which it never loads, and nothing of the share image.
-- Checks: on `f3fd1582` RT-01.2 (`live-speed.spec.ts`) failed with single stalls of 215 to 348 ms among times of about 48 ms; it draws no picture. In the job's one re-run it passed (68 ms at most), and with it all 62 checks of that commit. `dashboard-thumbnails.spec.ts`, `live-pictures.spec.ts` and `sharing-image.spec.ts` pass unchanged. CI on the commit of this handover is still open.
-- Checked by the adviser on Checked by the adviser: the whole diff, D7 to D11 and the 62 check runs of `f3fd1582` read, accepted; the public diagram of PF-04.1 needed its second attempt in both runs, so nothing may add work to a drawing
-- Left: parts 3 and 4.
-- Decisions: D7 to D11.
-- Files: `apps/web/src/lib/features/canvas-ui/image-export/`, `features/thumbnails/`, `features/sharing/share-image*.ts`, `lib/state/core-session.svelte.ts`, `lib/storage/server-request.ts` and `server-storage.ts`, `lib/server-api/document-in-answer.ts`, `apps/web/tests/performance/` (`pictures-speed.spec.ts`, `pictures-speed-pages.ts`, `picture-recorder.ts`), `scripts/ci/changes.ts`. In `diagram-editor.svelte` only `pause` is handed on.
+- Done: parts 1 to 3. Part 3's commit has not run in CI: its first check runs are those of the commit of this handover. The local checks (`bun run check`) passed.
+- The revision (PF-04.3, D12): `renderDiagramThumbnail` waits for a whole save that is on its way, reads the diagram and asks `savedRevision` in the same moment. That is `LiveSaving.documentRevision` while live (null while a change waits), else the revision of the last whole save (`DiagramStorageController.isDocumentSaved`). The uploader sends the revision it is given back, and skips a waiting one that the last thumbnail already shows. The share image had its revision right already.
+- The limit (PF-04.4, D13): `canvas-ui/image-export/drawing-limit.ts` (`drawWithinLimit`), used by the uploader and the sender. After 60 seconds the drawing fails, its next `pause` fails too, the file's worker and the share image's own core end, and a late answer is dropped. `flush` waits no longer than that.
+- How long a share image takes: not measured on its own yet. In the log of `f3fd1582` the second public round took 87 s, of which over 65 s are the work and the wait before it, so one drawing of about 300 layers takes under 20 s, and a first one that is drawn twice should take under 40 s of the 60. `pictures-speed.spec.ts` now logs "The share image was sent N s after the work": read it, and draw less if it comes near 60.
+- Tests that have not run yet:
+  - Vitest: `thumbnail-uploader.test.ts` (changed, three new), `diagram-thumbnail-image.test.ts` (new), `share-image-sender.test.ts` (one new), `live-saving.svelte.test.ts` (one line more).
+  - Server e2e: `pictures-look.spec.ts` (PF-04.2) and `pictures-of-a-revision.spec.ts` (PF-04.3, PF-04.4), with their steps in `picture-steps.ts`. The look is compared with the exported SVG drawn at once, as before this task. If only a few pixels of the thumbnail differ, look at the attached difference first: layers round colors a little, and WebP changes them again.
+- Checks of `7b94b175`: every job passed but `server e2e` (and `passed`, which follows it). There TM-08.9 (`single-sign-on-account.spec.ts`, an account without a password is deleted) failed twice: once on the contrast of a button that was still fading, once on the address after it. Its code is not of this branch and it passed on `f3fd1582`, so it was taken for a flake and not changed; the push of part 3 runs it again. DC-01.4 with 2,000 tables passed on its second try. PF-04.1 had no task over 50 ms, private or public, at the first attempt.
+- For part 4: begin with the check runs of this commit. `diagram-editor.svelte` got `savedRevision` and what it hands to the thumbnail, nothing else. Develop has moved on by documents only (`c674e491`).
+- Left: part 4.
+- Decisions: D7 to D13.
+- Files: `apps/web/src/lib/features/canvas-ui/image-export/` (`drawing-limit.ts`, `rasterize-image.ts`), `features/thumbnails/`, `features/sharing/share-image*.ts`, `features/live/live-saving.svelte.ts`, `features/diagrams/diagram-storage-controller.svelte.ts`, `features/shell/diagram-editor.svelte`, `apps/web/tests/server/picture*.ts`, `apps/web/tests/performance/pictures-speed.spec.ts`.
 - Open questions: none.

@@ -2,16 +2,18 @@
 // New link, once the page is idle. One image is made at a time, and one that is no longer the
 // newest is not finished: the next one is begun when nothing changed for a moment, so nobody who goes
 // on typing has images drawn that are never sent (PF-04.1). Nothing here ever throws or touches the
-// save status: a failed image is dropped, and the next save sends another (SH-04.5).
+// save status: an image that fails or takes too long is dropped, and the next save sends another
+// (SH-04.5, PF-04.4).
+import {
+  drawWithinLimit,
+  type DrawingSteps,
+} from "#lib/features/canvas-ui/image-export/drawing-limit.ts";
 
 export type ShareImageSenderOptions = {
   /** Whether the diagram is public as far as this tab knows; a private one sends nothing. */
   isPublic: () => boolean;
-  /**
-   * The saved diagram as an image with its revision; null when it turns out to be private. `pause` is
-   * waited for before each step, and fails when the image is not wanted any more.
-   */
-  draw: (pause: () => Promise<void>) => Promise<{ revision: number; image: Blob } | null>;
+  /** The saved diagram as an image with its revision; null when it turns out to be private. */
+  draw: (steps: DrawingSteps) => Promise<{ revision: number; image: Blob } | null>;
   upload: (revision: number, image: Blob) => Promise<void>;
   /** Never fails. */
   waitForIdle: () => Promise<void>;
@@ -80,7 +82,7 @@ export class ShareImageSender {
     if (!isPublic()) {
       return;
     }
-    const drawn = await draw(this.#pause);
+    const drawn = await drawWithinLimit(draw, this.#pause);
     if (drawn !== null && !this.#isWanted && isPublic()) {
       await upload(drawn.revision, drawn.image);
     }

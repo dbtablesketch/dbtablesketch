@@ -3,6 +3,7 @@
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
 import type { DiagramSvg } from "./diagram-svg.ts";
+import type { DrawingSteps } from "./drawing-limit.ts";
 
 export type RasterMediaType = "image/webp" | "image/png" | "image/jpeg";
 
@@ -53,11 +54,12 @@ const pageBandHeight = 128;
 /**
  * SVGs of one size painted over each other (`diagramSvgLayers`), as a file. `pause` is waited for
  * before each step and the file is written in a worker, so the page stays quick while a large diagram
- * is drawn. Null for no layers, and when no quality makes the file small enough.
+ * is drawn. Null for no layers, and when no quality makes the file small enough. The worker ends when
+ * the picture is given up.
  */
 export async function rasterizeSvgLayers(
   layers: Iterable<DiagramSvg>,
-  pause: () => Promise<void>,
+  { pause, signal }: DrawingSteps,
   settings: ImageFileSettings,
 ): Promise<Blob | null> {
   let painting: ReturnType<typeof createCanvas> | null = null;
@@ -79,10 +81,8 @@ export async function rasterizeSvgLayers(
   if (painting === null) {
     return null;
   }
-  const file = await writeInWorker({
-    ...settings,
-    picture: painting.canvas.transferToImageBitmap(),
-  });
+  const picture = painting.canvas.transferToImageBitmap();
+  const file = await writeInWorker({ ...settings, picture }, signal);
   return file.size <= settings.maximumBytes ? file : null;
 }
 
@@ -127,12 +127,13 @@ function refuseOtherFormat(file: Blob, mediaType: RasterMediaType): void {
   }
 }
 
-async function writeInWorker(imageToWrite: ImageToWrite): Promise<Blob> {
+async function writeInWorker(imageToWrite: ImageToWrite, signal: AbortSignal): Promise<Blob> {
   const worker = new Worker(new URL("./image-writer-worker.ts", import.meta.url), {
     type: "module",
   });
   try {
-    const file = await new Promise<Blob | null>((resolve) => {
+    const file = await new Promise<Blob | null>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
       worker.onmessage = ({ data }: MessageEvent<Blob | null>) => resolve(data);
       worker.onerror = () => resolve(null);
       worker.postMessage(imageToWrite, [imageToWrite.picture]);

@@ -5,6 +5,7 @@ import {
   diagramImageSize,
   diagramSvgLayers,
 } from "#lib/features/canvas-ui/image-export/diagram-svg.ts";
+import type { DrawingSteps } from "#lib/features/canvas-ui/image-export/drawing-limit.ts";
 import { rasterizeSvgLayers } from "#lib/features/canvas-ui/image-export/rasterize-image.ts";
 import {
   drawingOptionsOf,
@@ -12,6 +13,8 @@ import {
 } from "#lib/features/import-export/editor-export-source.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
+
+import type { ThumbnailDrawing } from "./thumbnail-uploader.ts";
 
 /** The largest thumbnail, in pixels. */
 export const thumbnailMaximumWidth = 640;
@@ -27,8 +30,11 @@ export type DiagramThumbnailSource = {
   session: CoreSession;
   index: DiagramIndex;
   canvasLook: () => CanvasLook;
-  /** Waited for before each step of the drawing. */
-  pause: () => Promise<void>;
+  /** Resolves once no save of the whole diagram is on its way. */
+  whenSaved: () => Promise<void>;
+  /** The server's revision that the session's document is now; null while it has something else. */
+  savedRevision: () => number | null;
+  steps: DrawingSteps;
 };
 
 /** The scale that fits an image of this size at scale 1 into 640 by 400, never larger than 1. */
@@ -39,16 +45,25 @@ export function thumbnailScaleOf(width: number, height: number): number {
 }
 
 /**
- * The diagram as it is now as a WebP thumbnail, or null when there is nothing to draw (an empty
- * diagram keeps the thumbnail it had) or the image is too large to store. A failed render throws.
+ * The saved diagram as a WebP thumbnail with its revision, or null when there is nothing to draw (an
+ * empty diagram keeps the thumbnail it had) or the image is too large to store. "unsaved" when it was
+ * changed before it was read: the save of that change asks again. A failed render throws.
  * Everything is read from the session before the first step, so a change made meanwhile is not in it.
  */
-export async function renderDiagramThumbnail(source: DiagramThumbnailSource): Promise<Blob | null> {
-  const { session, index, pause } = source;
+export async function renderDiagramThumbnail(
+  source: DiagramThumbnailSource,
+): Promise<ThumbnailDrawing> {
+  const { session, index, steps } = source;
   if (index.entries.size === 0) {
     return null;
   }
+  await source.whenSaved();
   const render = await session.renderInParts();
+  // Nothing is waited for in between: the core tells of a change before it answers a later request.
+  const revision = source.savedRevision();
+  if (revision === null) {
+    return "unsaved";
+  }
   const fullSize = diagramImageSize(render, 1);
   if (!fullSize) {
     return null;
@@ -60,10 +75,12 @@ export async function renderDiagramThumbnail(source: DiagramThumbnailSource): Pr
     background: "style",
     scale: thumbnailScaleOf(fullSize.width, fullSize.height),
   });
-  await pause();
-  return rasterizeSvgLayers(diagramSvgLayers(render, options, layerTextLength), pause, {
+  await steps.pause();
+  const layers = diagramSvgLayers(render, options, layerTextLength);
+  const image = await rasterizeSvgLayers(layers, steps, {
     mediaType: "image/webp",
     qualities: thumbnailQualities,
     maximumBytes: thumbnailMaximumBytes,
   });
+  return image && { revision, image };
 }
