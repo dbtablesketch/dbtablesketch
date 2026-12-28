@@ -18,6 +18,12 @@ The owner can look at three people at work at `/d/online-shop?show=people`.
 - `packages/ui/src/theme.css` has the tokens of both themes (`--table-*`, `--change-*`). The name stands on the color, so a pair is needed: the color and the text on it, at least 4.5 to 1 in both themes.
 - The own selection is drawn in `--blueprint`: no person gets a color near it.
 - `preview-editor.svelte` reads `?show=`; `preview-people-access.ts` has the sample people.
+- None of part 1's Rust tests had a result at the handover; `live_presence.rs` runs on SQLite and PostgreSQL there for the first time.
+- `joined.people` has oneself as the last one (D8): the preview's sample list is shaped like that too, so that colors are given the same way.
+- The static build had 753 bytes of JavaScript left of 1,030,000 at the merge of `live-editor`: this part's look is in the preview, which is in that build. Load it as the other `?show=` states are (`__HAS_DESIGN_PREVIEW__`), and raise the budget only once for the whole plan, with the measured number. `discussions-panel` (#1237) may raise it too: whoever merges second adds the two up.
+- `discussions-panel` changes `preview-editor.svelte`, `diagram-editor.svelte` and `right-panel.svelte` at the same time: keep the changes in the first two small and in one place each.
+- The eight colors have to differ from `--blueprint` and from the change colors of compare mode, and be told apart by people who see red and green alike: the name beside the color carries the meaning, so say in Handoff which pairs are close.
+- Begin with the check runs of `45db93ad`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
