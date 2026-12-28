@@ -18,6 +18,12 @@ One types while another draws or types, and nobody loses a character.
 - The first change after a diagram was opened on the server reads its whole text (0.26 to 0.44 s on 2,000 tables), and so does code that changes an enum: the answer to such a batch comes late, and nothing may look stuck or be sent twice.
 - While connected the text edits of a canvas change come from the server only (D17 of `live-code`).
 - `simulated-code-core.ts` stands in for the core in Vitest.
+- Wait for the whole run of `51fa46bd` before your first push and read it to its end, the Windows job too (it has had no result since part 5). The seven mended server e2e tests have to pass there; the selection fault is only shown to be gone by that run.
+- Typed code in no batch (`kept.hasUnsentCode`) comes back only with the draft's whole document, which ends in the conflict question when others changed anything (Handoff). RT-06.2 wants more: keep the typed text itself with the revision it was typed over, open the diagram of now, and put the text back into the code editor as typed changes over that, with its errors marked. Where it no longer fits, show it beside with Copy text. Nothing of others is replaced.
+- Tests of typing send single keys with a delay, in both editors at once, at the start, the middle and the end of a line that the other one is changing, and with an emoji and a letter outside ASCII before the cursor: positions in the core, in JavaScript and on the server count differently.
+- Look at the time of a key press with incoming edits on the generated text of 2,000 tables: CM-03.6's 50 ms for the longest task hold here too (part 10 measures RT-01.2 and RT-01.9; say in Handoff what you saw).
+- The static build has about 1.5 kB of JavaScript left in its budget: what only a server needs is loaded through `load-live-saving.ts` or a neighbour of it.
+- Begin with the check runs of `51fa46bd`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
