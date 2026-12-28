@@ -10,7 +10,7 @@
   import FolderPlusIcon from "@lucide/svelte/icons/folder-plus";
   import StickyNoteIcon from "@lucide/svelte/icons/sticky-note";
   import Table2Icon from "@lucide/svelte/icons/table-2";
-  import { flushSync, onDestroy, onMount, tick, untrack } from "svelte";
+  import { flushSync, onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
 
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
@@ -97,6 +97,7 @@
     tableHeight,
     tableMinimumWidthFor,
   } from "./table-geometry.ts";
+  import type { PreviewCanvasView } from "../preview-canvas-view.ts";
   import { searchedNameOf } from "../searched-name.ts";
   import RelationshipPopup from "./relationship-popup.svelte";
   import { shownColumnDisplay } from "./shown-column-display.ts";
@@ -105,7 +106,10 @@
     canvasTabOrder,
     canvasTabRowTolerance,
   } from "#lib/features/canvas-ui/canvas-tab-order.ts";
-  import { tableKeyStep } from "#lib/features/canvas-ui/canvas-table-keys.ts";
+  import {
+    tableKeyStep,
+    type CanvasTableStops,
+  } from "#lib/features/canvas-ui/canvas-table-keys.ts";
 
   type Point = { x: number; y: number };
   type Gesture =
@@ -194,6 +198,8 @@
     /** Where the others point and what they have selected (RT-02.2, RT-02.3). */
     otherPointers?: readonly OtherPointer[];
     otherSelections?: readonly OtherSelection[];
+    /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
+    layerOverObjects?: Snippet<[PreviewCanvasView]>;
   };
 
   let {
@@ -202,6 +208,7 @@
     findDiscussMenuItem,
     otherPointers = [],
     otherSelections = [],
+    layerOverObjects,
   }: Props = $props();
 
   const editor = useEditorPreviewState();
@@ -2034,6 +2041,12 @@
 
   // --- Tab between tables (TH-04.2): reading order, as on the real canvas ---
 
+  const tableStops: CanvasTableStops = {
+    tableStopOf: (element) => element.closest<HTMLElement>("[data-table-node]"),
+    tableIdOf: (tableStop) => tableStop.dataset.tableNode ?? "",
+    tabOrder: () => canvasTabOrder(diagram.tables, canvasTabRowTolerance),
+  };
+
   /**
    * The page's keydown (capture), so Tab into the tables from any stop before or after them
    * starts at the first (or last) table in reading order. A region itself keeps its own Tab
@@ -2047,11 +2060,7 @@
     if (event.target instanceof Element && event.target.matches("[data-editor-region]")) {
       return;
     }
-    const step = tableKeyStep(event, {
-      tableStopOf: (element) => element.closest<HTMLElement>("[data-table-node]"),
-      tableIdOf: (tableStop) => tableStop.dataset.tableNode ?? "",
-      tabOrder: () => canvasTabOrder(diagram.tables, canvasTabRowTolerance),
-    });
+    const step = tableKeyStep(event, tableStops);
     if (step?.kind === "focus-table") {
       event.preventDefault();
       focusTableCard(step.tableId);
@@ -2081,6 +2090,31 @@
     }
     tableCard.focus({ preventScroll: true });
   }
+
+  const viewForLayer = $derived.by((): PreviewCanvasView => {
+    return {
+      zoom: renderZoom,
+      viewRectangle,
+      areColumnNamesDrawn: columnDisplay !== "names",
+      tables: displayedTables.map((table) => ({
+        id: table.id,
+        name: table.name,
+        isCollapsed: Boolean(table.isCollapsed),
+        isDimmed: dimmedTableIds.has(table.id),
+        box: {
+          x: table.x,
+          y: table.y,
+          width: table.width,
+          height: tableHeight(table, editor.areCommentsShown),
+        },
+      })),
+      groups: groupRegions.map(({ id, group, region }) => ({ id, name: group.name, box: region })),
+      placedSelections,
+      tableStops,
+      focusTable: focusTableCard,
+      centerOn: (diagramX, diagramY) => centerOn(diagramX, diagramY, true),
+    };
+  });
 
   const toolbarButton =
     "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40";
@@ -2347,6 +2381,8 @@
               onSelectWithKeyboard={(noteId) => editor.select({ kind: "note", id: noteId })}
             />
           {/each}
+
+          {@render layerOverObjects?.(viewForLayer)}
 
           {#if editor.isPresenting}
             <PresentationLayer

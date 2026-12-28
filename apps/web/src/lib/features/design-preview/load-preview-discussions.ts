@@ -19,6 +19,7 @@ import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 export type PreviewDiscussionsAccess = {
   label: string;
   loadTab: () => Promise<typeof import("./preview-discussions-tab.svelte")>;
+  loadBadges: () => Promise<typeof import("./preview-discussion-badges.svelte")>;
   commands: EditorCommand[];
   findMenuItem: FindDiscussMenuItem;
   shortcutSection: ShortcutSection;
@@ -41,6 +42,7 @@ function createAccess(
   editor: EditorPreviewState,
   diagram: PreviewDiagram,
   level: AccessLevel,
+  hasBadges: boolean,
 ): PreviewDiscussionsAccess {
   const ports: DiscussionCommandPorts = {
     layout: editor,
@@ -50,7 +52,7 @@ function createAccess(
     startNew: (anchor) => {
       editor.showRightPanelTab("discussions");
       void import("./preview-discussions.ts").then(async ({ previewDiscussionsOf }) => {
-        const { discussions } = await previewDiscussionsOf(diagram, level);
+        const { discussions } = await previewDiscussionsOf(diagram, level, hasBadges);
         discussions.askForNewThread(anchor);
       });
     },
@@ -58,6 +60,7 @@ function createAccess(
   return {
     label: discussionCommandMessages.discussions,
     loadTab: () => import("./preview-discussions-tab.svelte"),
+    loadBadges: () => import("./preview-discussion-badges.svelte"),
     commands: createDiscussionCommands(ports),
     findMenuItem: createDiscussMenuItems(ports),
     shortcutSection: createDiscussionShortcutSection(),

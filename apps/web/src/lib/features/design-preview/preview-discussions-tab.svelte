@@ -12,7 +12,15 @@
   import { usePreviewDiagram } from "./preview-diagram.svelte.ts";
   import { nameInPreview, previewDiscussionsOf } from "./preview-discussions.ts";
 
-  let { diagramId, level, now }: { diagramId: string; level: AccessLevel; now: Date } = $props();
+  type Props = {
+    diagramId: string;
+    level: AccessLevel;
+    now: Date;
+    /** Whether the canvas has badges, which have more discussions. */
+    hasBadges: boolean;
+  };
+
+  let { diagramId, level, now, hasBadges }: Props = $props();
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
@@ -32,7 +40,7 @@
   }
 </script>
 
-{#await previewDiscussionsOf(diagram, level) then { discussions, reader }}
+{#await previewDiscussionsOf(diagram, level, hasBadges) then { discussions, reader }}
   <DiscussionsPanel
     {discussions}
     {reader}

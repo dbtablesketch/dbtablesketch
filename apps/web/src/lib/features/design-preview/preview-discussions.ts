@@ -7,6 +7,7 @@ import { DiscussionsState } from "#lib/features/discussions/discussions-state.sv
 import { FakeDiscussions } from "#lib/features/discussions/fake-discussions.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 import type {
+  AnchorNumbers,
   DiscussionAnchor,
   DiscussionParticipant,
   DiscussionRequests,
@@ -52,7 +53,14 @@ const longDiscussionLength = 130;
 export type PreviewDiscussions = {
   discussions: DiscussionsState;
   reader: DiscussionReader;
+  /** The numbers of the badges on the canvas (DS-03.1). */
+  readNumbers: () => Promise<readonly AnchorNumbers[]>;
+  /** Calls after everything the person changes or reads, until the returned function is called. */
+  listenForChanges: (onChange: () => void) => () => void;
 };
+
+/** How many discussions the badge with the highest number has: more than it writes out. */
+const mostDiscussionsOfTable = 104;
 
 /** One for each open preview, so the panel is as it was left when its tab opens again. */
 const discussionsByDiagram = new WeakMap<PreviewDiagram, Promise<PreviewDiscussions>>();
@@ -60,17 +68,21 @@ const discussionsByDiagram = new WeakMap<PreviewDiagram, Promise<PreviewDiscussi
 export function previewDiscussionsOf(
   diagram: PreviewDiagram,
   level: AccessLevel,
+  hasBadges: boolean,
 ): Promise<PreviewDiscussions> {
   let discussions = discussionsByDiagram.get(diagram);
   if (discussions === undefined) {
-    discussions = createPreviewDiscussions(level);
+    discussions = createPreviewDiscussions(level, hasBadges);
     discussionsByDiagram.set(diagram, discussions);
   }
   return discussions;
 }
 
 /** The panel of somebody with this level: Ada's own diagram, or one that Bea was given access to. */
-async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDiscussions> {
+async function createPreviewDiscussions(
+  level: AccessLevel,
+  hasBadges: boolean,
+): Promise<PreviewDiscussions> {
   const viewer = level === "admin" ? ada : bea;
   // Set back while the samples are written, so each has a time of its own.
   let writtenBefore = 0;
@@ -148,6 +160,19 @@ async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDisc
   );
   await requestsOf(cleo).deleteMessage(withDeletedMessage.threadId, withDeletedMessage.messageId);
 
+  // One, several and very many on an object, some of them unread below (`?show=discussion-badges`).
+  if (hasBadges) {
+    const twoLines: DiscussionAnchor = { kind: "note", id: "note-two-lines" };
+    await start(cleo, { kind: "table", id: "orders" }, "Do we keep cancelled orders?", 4 * day);
+    await start(ana, { kind: "table", id: "orders" }, "Which time zone is placed_at in?", 4 * day);
+    await start(ana, { kind: "note", id: "note-review-key" }, "Who decides this?", 4 * day);
+    await start(cleo, twoLines, "One of the two may go.", 4 * day);
+    for (let question = 1; question <= mostDiscussionsOfTable; question += 1) {
+      const before = 4 * day + question * minute;
+      await start(ana, { kind: "table", id: "shipments" }, `Question ${question}`, before);
+    }
+  }
+
   // What is there at the first look counts as read, and what comes after it is unread.
   await requests.readSummary();
 
@@ -166,14 +191,50 @@ async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDisc
   // Half a minute more, since the page's clock is a little behind.
   await answer(cleo, formatted.threadId, "Finance answers by Friday.", 5.5 * minute);
 
+  if (hasBadges) {
+    const sales: DiscussionAnchor = { kind: "group", id: "sales" };
+    await start(ana, sales, "Should payments be in this group?", 3 * hour);
+    await start(cleo, sales, "Is there a table for refunds?", 3 * hour);
+    await start(ana, { kind: "note", id: "note-two-lines" }, "Which one is the origin?", 3 * hour);
+  }
+
   writtenBefore = 0;
+  const listeners = new Set<() => void>();
+  const tellListeners = () => listeners.forEach((onChange) => onChange());
   return {
     discussions: new DiscussionsState({
-      requests: slowed(requests),
+      requests: tellingOfChanges(slowed(requests), tellListeners),
       makeId: newObjectId,
       unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
     }),
     reader: { userId: viewer.id, level },
+    readNumbers: async () => (await requests.readSummary()).anchors,
+    listenForChanges: (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+  };
+}
+
+/** The same requests, and a call after each that may have changed a number. */
+function tellingOfChanges(requests: DiscussionRequests, onChange: () => void): DiscussionRequests {
+  const andTell =
+    <Values extends unknown[], Answer>(request: (...values: Values) => Promise<Answer>) =>
+    async (...values: Values): Promise<Answer> => {
+      const answer = await request(...values);
+      onChange();
+      return answer;
+    };
+  return {
+    ...requests,
+    startThread: andTell(requests.startThread),
+    addMessage: andTell(requests.addMessage),
+    deleteMessage: andTell(requests.deleteMessage),
+    deleteThread: andTell(requests.deleteThread),
+    markAllRead: andTell(requests.markAllRead),
+    markThreadRead: andTell(requests.markThreadRead),
+    setThreadStatus: andTell(requests.setThreadStatus),
+    attachThread: andTell(requests.attachThread),
   };
 }
 

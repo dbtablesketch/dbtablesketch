@@ -48,8 +48,17 @@ export function tableKeyStep(event: KeyboardEvent, stops: CanvasTableStops): Tab
   if (event.key !== "Tab") {
     return null;
   }
-  const direction = event.shiftKey ? -1 : 1;
-  const tabbables = pageTabbables();
+  return tableTabStep(target, event.shiftKey ? -1 : 1, pageTabbables(), stops);
+}
+
+/** The step of Tab (`direction` 1) or Shift+Tab (-1) from `target`, or null for the browser's own. */
+export function tableTabStep(
+  target: HTMLElement,
+  direction: 1 | -1,
+  tabbables: readonly HTMLElement[],
+  stops: CanvasTableStops,
+): TableKeyStep | null {
+  const tableStop = stops.tableStopOf(target);
   if (tableStop) {
     return tabFromTable(target, tableStop, direction, tabbables, stops);
   }
