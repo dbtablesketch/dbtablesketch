@@ -115,6 +115,15 @@ export function installPictureRecorder(): void {
     }
   };
 
+  // The share image is drawn from the stored diagram, which is written as a file again.
+  const stringify = JSON.stringify;
+  JSON.stringify = ((...values: Parameters<typeof stringify>) => {
+    const startedAt = performance.now();
+    const text = stringify(...values);
+    keep("writing JSON", startedAt);
+    return text;
+  }) as typeof stringify;
+
   // The browser unpacks a worker's message when its data is first read.
   const messageData = Object.getOwnPropertyDescriptor(MessageEvent.prototype, "data")!;
   Object.defineProperty(MessageEvent.prototype, "data", {
