@@ -16,6 +16,11 @@ It works with a provider nobody here wrote.
 - On 2026-12-28 the newest version of `quay.io/keycloak/keycloak` was 26.8.4; `start-dev --import-realm` reads a realm file.
 - A job that is new has to go into the required checks (`scripts/ci/sync-required-checks.ts`); a step of `server e2e` does not. The adviser prefers the step.
 - The issuer is a loopback address there, which TM-08.1 allows without `https`.
+- Neither the server specs of part 6 nor any test of part 7 had a result at the handover: `settings-single-sign-on`, `single-sign-on-pages`, `single-sign-on-account` and the two preview specs run for the first time in the run of part 7's commit.
+- The name of the server's fake provider is in `tests/server/fake-openid-provider.ts`; Keycloak only has to show what no fake can: a real discovery document, real keys and tokens, its own pages and its sign-out.
+- `performance` has CV-25.4, which fails now and then on a slow runner: run it again once, never widen it.
+- `live-editor` (#1213) may be merged into `develop` before this one: then the pull request conflicts. Merge develop in, and do what Handoff says for `live-editor` (`access_changes.tell(...)`, `can_change_access`, the two JavaScript sizes added up), with a Rust test for each `tell`.
+- Begin with the check runs of `563f1c19`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
