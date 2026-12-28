@@ -34,6 +34,8 @@ export const discussionMessages = {
   unread: "Unread",
   olderMessages: "Show older messages",
   messages: "Messages",
+  /** The name of a block of code in a message, which can be scrolled. */
+  codeBlock: "Code",
   showOnCanvas: "Show on canvas",
   copyLink: "Copy link",
   linkCopy: {

@@ -3,6 +3,8 @@
   becomes one by itself (DS-10.2). Long words break, and a wide code block scrolls inside.
 -->
 <script lang="ts">
+  import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
+
   import MessageInline from "./message-inline.svelte";
   import type { MessageNode } from "./message-nodes.ts";
   import MessageText from "./message-text.svelte";
@@ -15,9 +17,14 @@
     {#if node.type === "paragraph"}
       <p dir="auto" class="whitespace-pre-wrap"><MessageInline nodes={node.children} /></p>
     {:else if node.type === "codeBlock"}
+      <!-- A wide one scrolls, so the keyboard has to reach it. -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <pre
         dir="auto"
-        class="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs wrap-normal"><code
+        role="group"
+        aria-label={discussionMessages.codeBlock}
+        tabindex="0"
+        class="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-xs wrap-normal focus-visible:outline-2 focus-visible:outline-ring"><code
           >{node.text}</code
         ></pre>
     {:else if node.type === "quote"}

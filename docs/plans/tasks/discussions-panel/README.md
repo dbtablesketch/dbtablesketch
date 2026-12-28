@@ -129,17 +129,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - State: format, lint and type checks and both builds pass here. No Rust changed. Nobody has looked at the
   windowed list in a browser; its rows should look as before.
 - Sizes, built here: static total 1,030,065 of 1,040,000 (D13), the panel 37,883 of 40,000.
-- CI of `81bfbe42`, where this part began: only `server e2e` failed, 23 tests of parts 3 to 5; every other check
-  passed. Two causes, fixed in a commit of their own: the tests of the design preview and of the playground did
-  not set the fresh server up, so every page led to its setup; and Ctrl/Cmd+Shift+; ran Ctrl/Cmd+; where the
-  key press still says ; with Shift held, as macOS can report it with Cmd (`shortcuts.ts`). So the preview tests
-  (`discussions-preview`, the preview half of `discussions-opening`) have still never run past their first step:
-  expect more from them. The other tests of `discussions-writing` and all of `discussions-levels` passed.
-- CI: open on the head commit. Never run yet: `tests/server/discussions-finding.spec.ts`,
-  `tests/server/discussions-many.spec.ts`, `discussion-address.test.ts`, `thread-list-window.test.ts`,
-  `thread-list-place.svelte.test.ts` and the new cases in `editor-discussions.svelte.test.ts` and
-  `thread-state.svelte.test.ts`. The long-task limit of 50 ms in `discussions-many` is unproven: its measured
-  numbers are in the log and attached to the test.
+- CI of `2cdb33d2`, where part 7 began: only `server e2e` failed, 3 tests of `discussions-preview`, the first run
+  past their first step (rust on Windows was still running). Fixed in a commit of its own: a wide code block in a
+  message could not be scrolled by keyboard (axe), so it takes the focus and is named "Code"; and a sample of
+  the preview that is 5 minutes old showed as 4, since the page's clock is a little behind. The axe test
+  stopped at that block, so what it looks at after it has not been checked yet. The list of 500 had no task
+  over 50 ms and at most 22 rows.
 - Known gaps: without a live connection nobody notices that another account signed in, so the panel keeps the
   first person's id until the page is loaded again, and a lowered level shows only as the server's refusal. The
   toast of Ctrl/Cmd+Shift+; says "Ask for comment access" also when the access ended. A link to a resolved

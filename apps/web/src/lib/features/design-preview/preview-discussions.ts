@@ -163,7 +163,8 @@ async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDisc
     changedId,
     "I will count them **today**.",
   );
-  await answer(cleo, formatted.threadId, "Finance answers by Friday.", 5 * minute);
+  // Half a minute more, since the page's clock is a little behind.
+  await answer(cleo, formatted.threadId, "Finance answers by Friday.", 5.5 * minute);
 
   writtenBefore = 0;
   return {

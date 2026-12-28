@@ -7,7 +7,9 @@ import MessageText from "./message-text.svelte";
 import { readMessage } from "./read-message.ts";
 
 const knownElements = new Set("div p br strong em code pre blockquote ol ul li a".split(" "));
-const knownAttributes = new Set(["class", "dir", "start", "href", "title", "target", "rel"]);
+const knownAttributes = new Set(
+  "class dir start href title target rel role aria-label tabindex".split(" "),
+);
 
 /** The HTML between the comments Svelte leaves for the browser. No other comment may be in it. */
 function messageHtml(text: string): string {
@@ -41,7 +43,11 @@ describe("the elements of a message", () => {
     ["italic", "*a*", "<em>a</em>"],
     ["code", "`a`", "<code>a</code>"],
     ["a line break", "a\nb", "a<br/>b"],
-    ["a code block", "```\na\n  b\n```", '<pre dir="auto"><code>a\n  b</code></pre>'],
+    [
+      "a code block, which the keyboard can scroll",
+      "```\na\n  b\n```",
+      '<pre dir="auto" role="group" aria-label="Code" tabindex="0"><code>a\n  b</code></pre>',
+    ],
     ["HTML", "<b>a</b>", "&lt;b>a&lt;/b>"],
   ])("DS-10.1 %s", (_kind, typed, expected) => {
     expect(messageElements(typed)).toContain(expected);
