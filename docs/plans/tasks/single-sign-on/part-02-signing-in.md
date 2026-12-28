@@ -18,6 +18,12 @@ Somebody with a connected identity gets a session, and nobody else does.
 - `AccountWay` (`features/audit/event.rs`) has no provider yet; SV-12.2 wants the way in the event.
 - `auth/guards.rs` leads a visitor without a session to `/login`, but for a list of open paths, and refuses writes from other origins: the way back is a top-level `GET`.
 - The rule for `next` is in the app (`server-api/page-after-sign-in.ts`), and the server needs it now too.
+- `HttpOpenIdProvider` holds the lock of `kept` while it asks. With nothing kept, or after an hour, and a provider that hangs, each sign-in waits its own 10 seconds behind all before it, so twenty people wait minutes. Remember a failure for a few seconds and answer those who waited with it, or let them share the one request; when what is kept is older than an hour and the provider cannot be asked, decide whether it may still be used for a while, and record it. Test it with several sign-ins at once and the fake clock.
+- The algorithms a token may be signed with are a list of this server's own (RS256 and stronger, PS256, ES256 and the like), never what the discovery document offers alone: the crate takes the provider's list, and with a client secret set it can accept `HS256` and so a token signed with the secret. TM-08.3's tests get one for `HS256` signed with the client secret beside the one for `none`.
+- Test `state`, the browser's cookie, `nonce`, issuer, audience with a second one and without the right `azp`, expiry and signature each alone, everything else right, so that no test passes because of another check.
+- The way back carries the code and the state in the address: neither may reach the request log (`logging.rs`), the `Referer` of the page after it, or the browser's history longer than the redirect.
+- `live-editor` (#1213) changes `features/live/` at the same time; `SessionService::is_working` stays as it is for it.
+- Begin with the check runs of `68d1aa8a`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
