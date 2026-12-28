@@ -20,6 +20,9 @@ A mention names an account and tells nobody more than they may know.
 - The list of threads cuts the beginning of the first message at a length: it must not cut an id in two, and it needs the names too.
 - `PUBLIC_ROUTES`, the table of rights and the audit's list each need a line for a new route or fail their tests.
 - The mention of DS-07.1 goes into `discuss_library` of `tests/common/discussion_steps.rs`, which counts its events.
+- For part 4, from the adviser: `a96b491a` is the first commit whose Rust jobs can pass, so its run gives the numbers of `live_batch_speed` that part 1's Done when asks for. Hold your first push until rust (ubuntu-latest), server tests (PostgreSQL 15), server e2e and docker image have ended on it; read each by its own line, and write the numbers and the image's size here.
+- The other branch at work (`patch-contract-and-prompts`) has no migration, so 0022 is free.
+- Begin with the check runs of `a96b491a`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

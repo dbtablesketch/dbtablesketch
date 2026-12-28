@@ -120,6 +120,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - Before (from `docs/plans/archive/live-editor/README.md`, the slowest of 100 beside storing it, SQLite and PostgreSQL): moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20; storing one 2.8 ms at most.
 - How long an event takes until it shows is written nowhere: the tests of RT-03.1 and RT-03.5 passed with their limit of one second, and a passed test keeps no trace.
 - For part 4, first: read the check runs of part 3's commit and fix what failed.
+- Checked by the adviser on Status, D18 to D22, Handoff and the list of changed files; the diff is read while part 4 runs, and what is found goes into its tab. Its new tests had not run yet
 - Left: parts 4 to 7.
 - Decisions: D1 to D22; D18 to D22 are new.
 - Files: `apps/web/src/lib/features/discussions/`, `apps/web/src/lib/features/design-preview/`, `crates/dbtablesketch-server/src/features/live/service.rs` and `discussion_listeners.rs`, `docs/plans/09-core-interface.md`, `CHANGELOG.md`.
