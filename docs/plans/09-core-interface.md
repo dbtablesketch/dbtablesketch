@@ -1369,6 +1369,12 @@ connection with 1008.
   not count. Joining again while those still wait closes with 4408 too
 - **When the server stops** each connection gets the answer to the batch it is at,
   then 1001. Batches behind that one are not taken and get no answer
+- **How fast**: `live` in `performance-budgets.json` holds the way of one change to the
+  other's screen (RT-01.2) and the main thread's tasks while somebody else makes ten
+  changes a second (RT-01.9), measured by `apps/web/tests/performance/live-speed.spec.ts`
+  against an optimized server. `live_batch_speed.rs` holds a batch to 20 ms on the server
+  beside the time that the database takes to store it, which it tells apart, and
+  `live_document_memory.rs` an open diagram to 10 times its JSON in memory
 - `operations` are the operations of `apply`, except that a list position past
   the end is the end
 - The TypeScript core answers `unsupported`, `core.wasm` knows no such request,

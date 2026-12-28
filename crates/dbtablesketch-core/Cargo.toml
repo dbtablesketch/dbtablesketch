@@ -45,6 +45,10 @@ required-features = ["live"]
 name = "live_code_speed"
 required-features = ["live", "dbml-import"]
 
+[[test]]
+name = "live_document_memory"
+required-features = ["live"]
+
 [dependencies]
 # Pinned exactly (D15): the lexer of the DBML parser. An upgrade can change what a text reads as,
 # so it is a deliberate change checked by `scripts/ci/exact-crate-pins.ts` and the DBML fixtures.
@@ -67,5 +71,6 @@ serde_json = "1"
 [dev-dependencies]
 # Reads the zips in the shared `export-files` fixtures.
 base64 = "0.22"
-# Counts the memory in the `live_speed` and `live_code_speed` examples (RT-01.9, RT-06.8).
+# Counts the memory in the `live_document_memory` test and in the `live_speed` and `live_code_speed`
+# examples (RT-01.9, RT-06.8).
 peak_alloc = "=0.3.0"

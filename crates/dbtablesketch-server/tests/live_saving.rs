@@ -298,7 +298,7 @@ async fn a_document_saved_while_nobody_is_connected_is_stored_as_it_was_sent() {
     assert_eq!(owner.receive().await["revision"], revision + 1);
 }
 
-// The server half of RT-07.5.
+// AC: RT-07.5
 #[tokio::test]
 async fn a_version_without_a_revision_holds_everything_confirmed_before() {
     let live = LiveServer::start("tagged").await;
@@ -329,7 +329,7 @@ async fn a_version_without_a_revision_holds_everything_confirmed_before() {
     assert_eq!(with_an_older_revision.status, StatusCode::CONFLICT);
 }
 
-// The server half of RT-07.5.
+// AC: RT-07.5
 #[tokio::test]
 async fn tagging_beside_many_changes_never_conflicts() {
     let live = LiveServer::start("tagged-beside").await;
