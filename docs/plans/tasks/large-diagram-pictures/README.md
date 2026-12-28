@@ -81,9 +81,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1 is under way: `pictures-speed.spec.ts` with `picture-recorder.ts`, and a temporary `worker-drawing-probe.spec.ts`, both waiting for their first `performance` job.
+- Left: the numbers of part 1, removing the probe, then parts 2 to 4.
 - Decisions: D1 to D5.
-- Files: none yet.
+- Files: `apps/web/tests/performance/` (`pictures-speed.spec.ts`, `picture-recorder.ts`, `code-typing-pages.ts`, `live-speed-pages.ts`).
 - Open questions: none.

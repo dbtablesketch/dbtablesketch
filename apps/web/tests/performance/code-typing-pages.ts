@@ -23,8 +23,8 @@ export type TypingRound = {
 type TypingRecorder = TypingRound & { stop: () => void };
 type RecorderWindow = { typingRecorder: TypingRecorder };
 
-/** Keeps the tasks over 50 ms and, for their causes, the scripts of the long frames. */
-function startRecorder(): void {
+/** Keeps the tasks over 50 ms and, for their causes, the scripts of the long frames. Runs in the page. */
+export function startTypingRecorder(): void {
   performance.mark("round starts");
   type FrameEntry = PerformanceEntry & {
     scripts: (PerformanceEntry & {
@@ -74,22 +74,32 @@ function startRecorder(): void {
   };
 }
 
+/** Names what begins now, for the long tasks that come. */
+export const startTypingStep = (page: Page, name: string): Promise<void> =>
+  page.evaluate((stepName) => {
+    const startedAt = Math.round(performance.now());
+    (window as unknown as RecorderWindow).typingRecorder.steps.push({ name: stepName, startedAt });
+    performance.mark(`step ${stepName}`);
+  }, name);
+
+/** Ends what `startTypingRecorder` began, and answers what it kept. */
+export const stopTypingRecorder = (page: Page): Promise<TypingRound> =>
+  page.evaluate(() => {
+    const { typingRecorder } = window as unknown as RecorderWindow;
+    typingRecorder.stop();
+    performance.mark("round ends");
+    const { steps, longTasks, longFrames } = typingRecorder;
+    return { steps, longTasks, longFrames };
+  });
+
 /** Types in the middle of the text and returns the long tasks with what they ran. */
 export async function typeAndMeasure(page: Page, attempt: number): Promise<TypingRound> {
-  const startStep = (name: string) =>
-    page.evaluate((stepName) => {
-      const startedAt = Math.round(performance.now());
-      (window as unknown as RecorderWindow).typingRecorder.steps.push({
-        name: stepName,
-        startedAt,
-      });
-      performance.mark(`step ${stepName}`);
-    }, name);
+  const startStep = (name: string) => startTypingStep(page, name);
   const table = 1000 + attempt;
   await putCursorBehind(page, `// Records of kind ${table}`);
   // Until the cursor's lines are drawn.
   await page.waitForTimeout(1000);
-  await page.evaluate(startRecorder);
+  await page.evaluate(startTypingRecorder);
   for (const word of [" one", " two"]) {
     await startStep(`typing${word}`);
     await page.keyboard.type(word, { delay: 40 });
@@ -110,13 +120,7 @@ export async function typeAndMeasure(page: Page, attempt: number): Promise<Typin
   // The canvas goes to the table and draws around it, a few tables a frame, for a few seconds on a
   // slow computer; all of it counts.
   await page.waitForTimeout(5000);
-  return page.evaluate(() => {
-    const { typingRecorder } = window as unknown as RecorderWindow;
-    typingRecorder.stop();
-    performance.mark("round ends");
-    const { steps, longTasks, longFrames } = typingRecorder;
-    return { steps, longTasks, longFrames };
-  });
+  return stopTypingRecorder(page);
 }
 
 export const longestTaskOf = ({ longTasks }: TypingRound) =>
