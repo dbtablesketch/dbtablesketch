@@ -1,0 +1,227 @@
+// The client of the discussions on a fake `fetch` (DS-01 to DS-06).
+import { describe, expect, test } from "vitest";
+
+import { DiscussionsClient, type DiscussionRequests } from "./discussions-client.ts";
+import { AuthRequestError, unexpectedAnswerCode } from "./server-api-request.ts";
+
+function clientAnswering(body: unknown, status = 200) {
+  const requests: { method: string | undefined; path: string; body: unknown }[] = [];
+  const fetchFunction = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const sentBody = init?.body === undefined ? undefined : JSON.parse(String(init.body));
+    requests.push({ method: init?.method, path: String(input), body: sentBody });
+    return new Response(status === 204 ? null : JSON.stringify(body), { status });
+  }) as typeof fetch;
+  const messages = { unreachable: "No connection.", unexpectedAnswer: "Odd answer." };
+  return { requests, client: new DiscussionsClient("shop/1", messages, fetchFunction) };
+}
+
+const discussionsPath = "/api/diagrams/shop%2F1/discussions";
+const time = "2026-12-28T09:30:00Z";
+
+const messageBody = {
+  id: "message",
+  number: 1,
+  author: { id: "ada", name: "Ada" },
+  text: "Why?",
+  created_at: time,
+  edited_at: null,
+};
+const message = {
+  id: "message",
+  number: 1,
+  author: { id: "ada", name: "Ada" },
+  text: "Why?",
+  createdAt: time,
+  editedAt: null,
+};
+const threadBody = {
+  id: "thread",
+  anchor: { kind: "table", id: "users" },
+  status: "resolved",
+  started_by: null,
+  started_at: time,
+  resolved_by: { id: "bea", name: "Bea" },
+  resolved_at: time,
+};
+const thread = {
+  id: "thread",
+  anchor: { kind: "table", id: "users" },
+  status: "resolved",
+  startedBy: null,
+  startedAt: time,
+  resolvedBy: { id: "bea", name: "Bea" },
+  resolvedAt: time,
+};
+const listedThreadBody = {
+  id: "thread",
+  anchor: { kind: "diagram" },
+  first_message_beginning: null,
+  answer_count: 2,
+  newest_message: { author: null, created_at: time },
+  is_unread: true,
+};
+const listBody = { threads: [listedThreadBody], next_cursor: "7", discussion_count: 9 };
+const summaryBody = {
+  anchors: [{ anchor: { kind: "note", id: "todo" }, open_count: 3, unread_count: 1 }],
+  unread_count: 2,
+  discussion_count: 9,
+};
+
+describe("each request and its answer", () => {
+  test("DS-01.1 a thread is started with both ids", async () => {
+    const { client, requests } = clientAnswering({ ...threadBody, messages: [messageBody] }, 201);
+    const started = await client.startThread({
+      threadId: "thread",
+      messageId: "message",
+      anchor: { kind: "table", id: "users" },
+      text: "Why?",
+    });
+    expect(started).toEqual({ thread, messages: [message] });
+    expect(requests).toEqual([
+      {
+        method: "POST",
+        path: discussionsPath,
+        body: {
+          thread_id: "thread",
+          message_id: "message",
+          anchor: { kind: "table", id: "users" },
+          text: "Why?",
+        },
+      },
+    ]);
+  });
+
+  test("DS-01.2 DS-01.6 a message is added and changed", async () => {
+    const { client, requests } = clientAnswering({ ...messageBody, author: null, edited_at: time });
+    const changed = { ...message, author: null, editedAt: time };
+    expect(await client.addMessage("a/b", { messageId: "message", text: "Why?" })).toEqual(changed);
+    expect(await client.changeMessage("a/b", "c/d", "Why not?")).toEqual(changed);
+    expect(requests).toEqual([
+      {
+        method: "POST",
+        path: `${discussionsPath}/a%2Fb/messages`,
+        body: { message_id: "message", text: "Why?" },
+      },
+      {
+        method: "PUT",
+        path: `${discussionsPath}/a%2Fb/messages/c%2Fd`,
+        body: { text: "Why not?" },
+      },
+    ]);
+  });
+
+  test("DS-02.6 the list is read by its status and cursor", async () => {
+    const { client, requests } = clientAnswering(listBody);
+    expect(await client.listThreads("open", null)).toEqual({
+      threads: [
+        {
+          id: "thread",
+          anchor: { kind: "diagram" },
+          firstMessageBeginning: null,
+          answerCount: 2,
+          newestMessage: { author: null, createdAt: time },
+          isUnread: true,
+        },
+      ],
+      nextCursor: "7",
+      discussionCount: 9,
+    });
+    await client.listThreads("resolved", "7");
+    expect(requests.map(({ path }) => path)).toEqual([
+      `${discussionsPath}?status=open`,
+      `${discussionsPath}?status=resolved&cursor=7`,
+    ]);
+  });
+
+  test("DS-02.6 a thread is read from its newest page backwards", async () => {
+    const { client, requests } = clientAnswering({
+      ...threadBody,
+      messages: [messageBody],
+      next_cursor: null,
+    });
+    expect(await client.readThread("thread", null)).toEqual({
+      thread,
+      messages: [message],
+      nextCursor: null,
+    });
+    await client.readThread("thread", "101");
+    expect(requests.map(({ path }) => path)).toEqual([
+      `${discussionsPath}/thread`,
+      `${discussionsPath}/thread?cursor=101`,
+    ]);
+  });
+
+  test("DS-03.7 the summary is read", async () => {
+    const { client, requests } = clientAnswering(summaryBody);
+    expect(await client.readSummary()).toEqual({
+      anchors: [{ anchor: { kind: "note", id: "todo" }, openCount: 3, unreadCount: 1 }],
+      unreadCount: 2,
+      discussionCount: 9,
+    });
+    expect(requests[0]?.path).toBe(`${discussionsPath}/summary`);
+  });
+
+  test("DS-04.1 DS-05.3 the status and the anchor are set", async () => {
+    const { client, requests } = clientAnswering(threadBody);
+    expect(await client.setThreadStatus("thread", "resolved")).toEqual(thread);
+    expect(await client.attachThread("thread", { kind: "diagram" })).toEqual(thread);
+    expect(requests).toEqual([
+      { method: "PUT", path: `${discussionsPath}/thread/status`, body: { status: "resolved" } },
+      {
+        method: "PUT",
+        path: `${discussionsPath}/thread/anchor`,
+        body: { anchor: { kind: "diagram" } },
+      },
+    ]);
+  });
+
+  test("DS-03.5 DS-03.6 DS-06.5 marks and deletions have no answer", async () => {
+    const { client, requests } = clientAnswering(null, 204);
+    await client.markThreadRead("thread", "message");
+    await client.markAllRead(9);
+    await client.deleteMessage("thread", "message");
+    await client.deleteThread("thread");
+    expect(requests).toEqual([
+      { method: "PUT", path: `${discussionsPath}/thread/read`, body: { message_id: "message" } },
+      { method: "PUT", path: `${discussionsPath}/read`, body: { discussion_count: 9 } },
+      { method: "DELETE", path: `${discussionsPath}/thread/messages/message`, body: undefined },
+      { method: "DELETE", path: `${discussionsPath}/thread`, body: undefined },
+    ]);
+  });
+});
+
+describe("an answer with another shape is refused", () => {
+  const readThread = (client: DiscussionRequests) => client.readThread("thread", null);
+  const listThreads = (client: DiscussionRequests) => client.listThreads("open", null);
+  const readSummary = (client: DiscussionRequests) => client.readSummary();
+  const threadPageBody = { ...threadBody, messages: [messageBody], next_cursor: null };
+  const withMessage = (changes: object) => ({
+    ...threadPageBody,
+    messages: [{ ...messageBody, ...changes }],
+  });
+
+  test.each([
+    ["no object", readThread, []],
+    ["no messages", readThread, threadBody],
+    ["a message that is none", readThread, { ...threadPageBody, messages: [null] }],
+    ["an unknown status", readThread, { ...threadPageBody, status: "closed" }],
+    ["an unknown anchor", readThread, { ...threadPageBody, anchor: { kind: "column", id: "a" } }],
+    ["a table without its id", readThread, { ...threadPageBody, anchor: { kind: "table" } }],
+    ["an author without a name", readThread, withMessage({ author: { id: "ada" } })],
+    ["a missing author", readThread, withMessage({ author: undefined })],
+    ["a number as text", readThread, withMessage({ number: "1" })],
+    ["a text that is none", readThread, withMessage({ text: 1 })],
+    ["a list without its count", listThreads, { ...listBody, discussion_count: undefined }],
+    [
+      "a thread without its newest message",
+      listThreads,
+      { ...listBody, threads: [{ ...listedThreadBody, newest_message: null }] },
+    ],
+    ["a summary without its anchors", readSummary, { ...summaryBody, anchors: null }],
+  ])("%s", async (_what, read, body) => {
+    const error = await read(clientAnswering(body).client).catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(AuthRequestError);
+    expect((error as AuthRequestError).code).toBe(unexpectedAnswerCode);
+    expect((error as AuthRequestError).message).toBe("Odd answer.");
+  });
+});

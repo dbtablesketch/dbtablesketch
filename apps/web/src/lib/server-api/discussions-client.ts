@@ -1,0 +1,371 @@
+// The discussions of one diagram (DS-01 to DS-06): the twelve requests of
+// crates/dbtablesketch-server/src/features/discussions/routes.rs. Every answer is checked field by
+// field, so what the panel gets has the shape its types say. Every failure is an `AuthRequestError`
+// (server-api-request.ts).
+import {
+  AuthRequestError,
+  ServerApiRequester,
+  unexpectedAnswerCode,
+  type AuthClientMessages,
+} from "#lib/server-api/server-api-request.ts";
+
+/** What a thread is about: an object of the diagram by its id, or the whole diagram. */
+export type DiscussionAnchor =
+  { kind: "table" | "group" | "note"; id: string } | { kind: "diagram" };
+
+export type DiscussionStatus = "open" | "resolved";
+
+/** Somebody who wrote, started or resolved; null in their place when the account was deleted. */
+export type DiscussionParticipant = { id: string; name: string };
+
+export type DiscussionMessage = {
+  id: string;
+  /** Its place in the thread. Numbers of deleted messages are missing. */
+  number: number;
+  author: DiscussionParticipant | null;
+  /** As typed, null for a deleted first message. */
+  text: string | null;
+  /** RFC 3339 text, as every time here. */
+  createdAt: string;
+  /** When the text was last changed, null for never. */
+  editedAt: string | null;
+};
+
+/** A thread without its messages. */
+export type DiscussionThread = {
+  id: string;
+  anchor: DiscussionAnchor;
+  status: DiscussionStatus;
+  startedBy: DiscussionParticipant | null;
+  startedAt: string;
+  /** Null while it is open, and when the account was deleted. */
+  resolvedBy: DiscussionParticipant | null;
+  /** Null while it is open. */
+  resolvedAt: string | null;
+};
+
+export type StartedThread = { thread: DiscussionThread; messages: DiscussionMessage[] };
+
+export type ThreadPage = StartedThread & {
+  /** What the messages before these are read with, null when there are none. */
+  nextCursor: string | null;
+};
+
+/** A thread in the list. */
+export type ListedThread = {
+  id: string;
+  anchor: DiscussionAnchor;
+  /** The first 300 characters of the first message as typed, null when that one was deleted. */
+  firstMessageBeginning: string | null;
+  answerCount: number;
+  newestMessage: { author: DiscussionParticipant | null; createdAt: string };
+  /** Whether somebody else wrote in it what the person has not seen. */
+  isUnread: boolean;
+};
+
+export type ThreadListPage = {
+  /** The one with the newest message first, 50 at most. */
+  threads: ListedThread[];
+  /** What the next page is read with, null on the last one. */
+  nextCursor: string | null;
+  /** How much has happened in the diagram's discussions, from before the threads were read. */
+  discussionCount: number;
+};
+
+export type AnchorNumbers = { anchor: DiscussionAnchor; openCount: number; unreadCount: number };
+
+export type DiscussionSummary = {
+  /** Every anchor with an open thread. */
+  anchors: AnchorNumbers[];
+  /** All unread threads, resolved ones too. */
+  unreadCount: number;
+  discussionCount: number;
+};
+
+/** What a new thread is made of. Both ids are UUID v7: sent again, they make nothing new. */
+export type NewThread = {
+  threadId: string;
+  messageId: string;
+  anchor: DiscussionAnchor;
+  text: string;
+};
+
+export type NewMessage = { messageId: string; text: string };
+
+/** The requests about one diagram's discussions, which the panel's state is given. */
+export interface DiscussionRequests {
+  /** 422 `anchor_not_found` for an object that the stored diagram does not have, 409 `id_taken`. */
+  startThread(newThread: NewThread): Promise<StartedThread>;
+  /** Opens a resolved thread again; 409 `id_taken`. */
+  addMessage(threadId: string, newMessage: NewMessage): Promise<DiscussionMessage>;
+  /** 403 `forbidden` for everybody but the author, 404 `not_found` for a deleted message. */
+  changeMessage(threadId: string, messageId: string, text: string): Promise<DiscussionMessage>;
+  /** Takes the thread along when no other message has a text. */
+  deleteMessage(threadId: string, messageId: string): Promise<void>;
+  deleteThread(threadId: string): Promise<void>;
+  listThreads(status: DiscussionStatus, cursor: string | null): Promise<ThreadListPage>;
+  readSummary(): Promise<DiscussionSummary>;
+  /** With the count of the list or the summary that the person has seen. */
+  markAllRead(discussionCount: number): Promise<void>;
+  /** The newest 100 messages, or the 100 before the cursor, in their order. */
+  readThread(threadId: string, cursor: string | null): Promise<ThreadPage>;
+  markThreadRead(threadId: string, messageId: string): Promise<void>;
+  setThreadStatus(threadId: string, status: DiscussionStatus): Promise<DiscussionThread>;
+  attachThread(threadId: string, anchor: DiscussionAnchor): Promise<DiscussionThread>;
+}
+
+/** The requests to the server, on a `fetch` that tests can replace. */
+export class DiscussionsClient implements DiscussionRequests {
+  readonly #requester: ServerApiRequester;
+  readonly #messages: AuthClientMessages;
+  readonly #discussionsPath: string;
+
+  constructor(diagramId: string, messages: AuthClientMessages, fetchFunction?: typeof fetch) {
+    this.#discussionsPath = `/api/diagrams/${encodeURIComponent(diagramId)}/discussions`;
+    this.#messages = messages;
+    this.#requester = new ServerApiRequester(messages, fetchFunction);
+  }
+
+  async startThread(newThread: NewThread): Promise<StartedThread> {
+    const answer = await this.#requester.send<unknown>("POST", this.#discussionsPath, {
+      thread_id: newThread.threadId,
+      message_id: newThread.messageId,
+      anchor: newThread.anchor,
+      text: newThread.text,
+    });
+    return this.#read(answer, startedThreadOf);
+  }
+
+  async addMessage(threadId: string, newMessage: NewMessage): Promise<DiscussionMessage> {
+    const answer = await this.#requester.send<unknown>(
+      "POST",
+      `${this.#threadPath(threadId)}/messages`,
+      { message_id: newMessage.messageId, text: newMessage.text },
+    );
+    return this.#read(answer, messageOf);
+  }
+
+  async changeMessage(
+    threadId: string,
+    messageId: string,
+    text: string,
+  ): Promise<DiscussionMessage> {
+    const path = this.#messagePath(threadId, messageId);
+    return this.#read(await this.#requester.send<unknown>("PUT", path, { text }), messageOf);
+  }
+
+  async deleteMessage(threadId: string, messageId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", this.#messagePath(threadId, messageId));
+  }
+
+  async deleteThread(threadId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("DELETE", this.#threadPath(threadId));
+  }
+
+  async listThreads(status: DiscussionStatus, cursor: string | null): Promise<ThreadListPage> {
+    const search = new URLSearchParams({ status });
+    if (cursor !== null) {
+      search.set("cursor", cursor);
+    }
+    const path = `${this.#discussionsPath}?${search}`;
+    return this.#read(await this.#requester.send<unknown>("GET", path), threadListPageOf);
+  }
+
+  async readSummary(): Promise<DiscussionSummary> {
+    const path = `${this.#discussionsPath}/summary`;
+    return this.#read(await this.#requester.send<unknown>("GET", path), summaryOf);
+  }
+
+  async markAllRead(discussionCount: number): Promise<void> {
+    await this.#requester.sendWithoutAnswer("PUT", `${this.#discussionsPath}/read`, {
+      discussion_count: discussionCount,
+    });
+  }
+
+  async readThread(threadId: string, cursor: string | null): Promise<ThreadPage> {
+    const search = cursor === null ? "" : `?${new URLSearchParams({ cursor })}`;
+    const path = `${this.#threadPath(threadId)}${search}`;
+    return this.#read(await this.#requester.send<unknown>("GET", path), threadPageOf);
+  }
+
+  async markThreadRead(threadId: string, messageId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer("PUT", `${this.#threadPath(threadId)}/read`, {
+      message_id: messageId,
+    });
+  }
+
+  async setThreadStatus(threadId: string, status: DiscussionStatus): Promise<DiscussionThread> {
+    const path = `${this.#threadPath(threadId)}/status`;
+    return this.#read(await this.#requester.send<unknown>("PUT", path, { status }), threadOf);
+  }
+
+  async attachThread(threadId: string, anchor: DiscussionAnchor): Promise<DiscussionThread> {
+    const path = `${this.#threadPath(threadId)}/anchor`;
+    return this.#read(await this.#requester.send<unknown>("PUT", path, { anchor }), threadOf);
+  }
+
+  #threadPath(threadId: string): string {
+    return `${this.#discussionsPath}/${encodeURIComponent(threadId)}`;
+  }
+
+  #messagePath(threadId: string, messageId: string): string {
+    return `${this.#threadPath(threadId)}/messages/${encodeURIComponent(messageId)}`;
+  }
+
+  /** The answer in the panel's words; an `unexpected_answer` when a field is not what it must be. */
+  #read<Answer>(answer: unknown, answerOf: (body: Body) => Answer): Answer {
+    try {
+      return answerOf(bodyOf(answer));
+    } catch (error) {
+      if (!(error instanceof WrongShapeError)) {
+        throw error;
+      }
+      throw new AuthRequestError({
+        code: unexpectedAnswerCode,
+        message: this.#messages.unexpectedAnswer,
+        status: 200,
+      });
+    }
+  }
+}
+
+/** A JSON object whose fields nobody has looked at. */
+type Body = Record<string, unknown>;
+
+/** Names the field that is not what it must be, never what was in it. */
+class WrongShapeError extends Error {}
+
+function bodyOf(value: unknown): Body {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new WrongShapeError("not an object");
+  }
+  return value as Body;
+}
+
+function textIn(body: Body, field: string): string {
+  const value = body[field];
+  if (typeof value !== "string") {
+    throw new WrongShapeError(field);
+  }
+  return value;
+}
+
+function numberIn(body: Body, field: string): number {
+  const value = body[field];
+  if (typeof value !== "number") {
+    throw new WrongShapeError(field);
+  }
+  return value;
+}
+
+function yesOrNoIn(body: Body, field: string): boolean {
+  const value = body[field];
+  if (typeof value !== "boolean") {
+    throw new WrongShapeError(field);
+  }
+  return value;
+}
+
+function listIn<Entry>(body: Body, field: string, entryOf: (body: Body) => Entry): Entry[] {
+  const value = body[field];
+  if (!Array.isArray(value)) {
+    throw new WrongShapeError(field);
+  }
+  return value.map((entry) => entryOf(bodyOf(entry)));
+}
+
+const optionalTextIn = (body: Body, field: string): string | null =>
+  body[field] === null ? null : textIn(body, field);
+
+function participantIn(body: Body, field: string): DiscussionParticipant | null {
+  if (body[field] === null) {
+    return null;
+  }
+  const participant = bodyOf(body[field]);
+  return { id: textIn(participant, "id"), name: textIn(participant, "name") };
+}
+
+function anchorIn(body: Body): DiscussionAnchor {
+  const anchor = bodyOf(body.anchor);
+  const kind = textIn(anchor, "kind");
+  switch (kind) {
+    case "diagram":
+      return { kind };
+    case "table":
+    case "group":
+    case "note":
+      return { kind, id: textIn(anchor, "id") };
+    default:
+      throw new WrongShapeError("kind");
+  }
+}
+
+function statusIn(body: Body): DiscussionStatus {
+  const status = textIn(body, "status");
+  if (status !== "open" && status !== "resolved") {
+    throw new WrongShapeError("status");
+  }
+  return status;
+}
+
+const messageOf = (body: Body): DiscussionMessage => ({
+  id: textIn(body, "id"),
+  number: numberIn(body, "number"),
+  author: participantIn(body, "author"),
+  text: optionalTextIn(body, "text"),
+  createdAt: textIn(body, "created_at"),
+  editedAt: optionalTextIn(body, "edited_at"),
+});
+
+const threadOf = (body: Body): DiscussionThread => ({
+  id: textIn(body, "id"),
+  anchor: anchorIn(body),
+  status: statusIn(body),
+  startedBy: participantIn(body, "started_by"),
+  startedAt: textIn(body, "started_at"),
+  resolvedBy: participantIn(body, "resolved_by"),
+  resolvedAt: optionalTextIn(body, "resolved_at"),
+});
+
+const startedThreadOf = (body: Body): StartedThread => ({
+  thread: threadOf(body),
+  messages: listIn(body, "messages", messageOf),
+});
+
+const threadPageOf = (body: Body): ThreadPage => ({
+  ...startedThreadOf(body),
+  nextCursor: optionalTextIn(body, "next_cursor"),
+});
+
+function listedThreadOf(body: Body): ListedThread {
+  const newestMessage = bodyOf(body.newest_message);
+  return {
+    id: textIn(body, "id"),
+    anchor: anchorIn(body),
+    firstMessageBeginning: optionalTextIn(body, "first_message_beginning"),
+    answerCount: numberIn(body, "answer_count"),
+    newestMessage: {
+      author: participantIn(newestMessage, "author"),
+      createdAt: textIn(newestMessage, "created_at"),
+    },
+    isUnread: yesOrNoIn(body, "is_unread"),
+  };
+}
+
+const threadListPageOf = (body: Body): ThreadListPage => ({
+  threads: listIn(body, "threads", listedThreadOf),
+  nextCursor: optionalTextIn(body, "next_cursor"),
+  discussionCount: numberIn(body, "discussion_count"),
+});
+
+const anchorNumbersOf = (body: Body): AnchorNumbers => ({
+  anchor: anchorIn(body),
+  openCount: numberIn(body, "open_count"),
+  unreadCount: numberIn(body, "unread_count"),
+});
+
+const summaryOf = (body: Body): DiscussionSummary => ({
+  anchors: listIn(body, "anchors", anchorNumbersOf),
+  unreadCount: numberIn(body, "unread_count"),
+  discussionCount: numberIn(body, "discussion_count"),
+});
