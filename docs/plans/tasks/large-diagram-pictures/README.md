@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/large-diagram-pictures` | 2026-12-28 |
 | Branch | `feat/large-diagram-pictures` from `origin/develop` at `87ba901b`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#1245] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2026-12-28 |
+| Pull request | #1268 (draft; part 4 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #1245 (PF-04) and #1097; part sub-issues #1264 to #1267 (label `part`) | 2026-12-28 |
 | Criteria | PF-04.1 to PF-04.4; DM-01.6, SH-04.2, SH-04.4, RT-07.8 and TH-04 stay true (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
