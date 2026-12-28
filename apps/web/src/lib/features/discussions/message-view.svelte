@@ -49,7 +49,10 @@
     if (isFieldWanted) {
       isFieldWanted = false;
       event.preventDefault();
-      document.getElementById(fieldId)?.focus();
+      const field = document.getElementById(fieldId);
+      field?.focus();
+      // With its buttons, which the focus alone leaves below the edge.
+      field?.closest("form")?.scrollIntoView({ block: "nearest" });
     }
   }
 </script>
@@ -104,6 +107,7 @@
       {fieldId}
       label={discussionMessages.fields.change}
       sendLabel={discussionMessages.save}
+      hint={change.text.trim() === "" ? discussionMessages.emptyMessage : null}
       onSend={onSaveChange}
       onCancel={() => {
         onCancelChange();

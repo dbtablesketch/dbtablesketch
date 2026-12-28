@@ -190,6 +190,24 @@ describe("a new thread", () => {
     expect(panel.newThread.text).toBe("");
   });
 
+  test("DS-02.1 a thread about an object waits until the server has it, one about the diagram does not", async () => {
+    const { released, release } = heldBack();
+    const { panel, requests } = startPanel("edit", { whenDiagramStored: () => released });
+    panel.showNewThread(wholeDiagram);
+    panel.newThread.text = "What is this for?";
+    expect(await panel.startThread()).toBe(true);
+
+    panel.showNewThread(usersTable);
+    panel.newThread.text = "Why?";
+    const isStarted = panel.startThread();
+    await settle();
+    expect(requests.startThread).toHaveBeenCalledTimes(1);
+    expect(panel.newThread.sending?.text).toBe("Why?");
+    release();
+    expect(await isStarted).toBe(true);
+    expect(panel.openThread?.thread?.anchor).toEqual(usersTable);
+  });
+
   test("DS-02.1 text that is not sent stays when the thread is to be about something else", async () => {
     const { panel, requests } = startPanel();
     panel.showNewThread(usersTable);

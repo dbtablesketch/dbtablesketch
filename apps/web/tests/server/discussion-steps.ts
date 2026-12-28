@@ -1,6 +1,9 @@
 // Steps in the Discussions tab of the right panel, for the design preview and the real editor.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+
+import { newObjectId } from "../../src/lib/core/object-ids";
+import { onlineShopId } from "./diagram-steps";
 
 export const rightPanel = (page: Page): Locator =>
   page.getByRole("complementary", { name: "Right panel" });
@@ -58,4 +61,71 @@ export async function expectNoAxeViolationsInPanel(page: Page, where: string): P
     .include('[data-editor-region="right-panel"]')
     .analyze();
   expect(violations, `${where}: ${JSON.stringify(violations, null, 2)}`).toEqual([]);
+}
+
+/** Text that was typed and has no field any more, with Copy text. */
+export const unsentText = (page: Page): Locator =>
+  discussionsPanel(page).locator("[data-unsent-text]");
+
+export const discussionsAddress = `/api/diagrams/${onlineShopId}/discussions`;
+
+type ApiAnchor = { kind: "diagram" } | { kind: "table" | "group" | "note"; id: string };
+
+/** Starts a discussion of the online shop through the API and answers its id. */
+export async function startDiscussionThroughApi(
+  request: APIRequestContext,
+  text: string,
+  anchor: ApiAnchor = { kind: "diagram" },
+): Promise<string> {
+  const threadId = newObjectId();
+  const started = await request.post(discussionsAddress, {
+    data: { thread_id: threadId, message_id: newObjectId(), anchor, text },
+  });
+  expect(started.status()).toBe(201);
+  return threadId;
+}
+
+export async function answerThroughApi(
+  request: APIRequestContext,
+  threadId: string,
+  text: string,
+): Promise<void> {
+  const answered = await request.post(`${discussionsAddress}/${threadId}/messages`, {
+    data: { message_id: newObjectId(), text },
+  });
+  expect(answered.status()).toBe(201);
+}
+
+/** The texts of a discussion as the server has them, null for a deleted first message. */
+export async function storedTexts(
+  request: APIRequestContext,
+  threadId: string,
+): Promise<(string | null)[]> {
+  const answer = await request.get(`${discussionsAddress}/${threadId}`);
+  expect(answer.status()).toBe(200);
+  const { messages } = (await answer.json()) as { messages: { text: string | null }[] };
+  return messages.map(({ text }) => text);
+}
+
+/** The ids of the open discussions as the server has them. */
+export async function storedDiscussionIds(request: APIRequestContext): Promise<string[]> {
+  const answer = await request.get(`${discussionsAddress}?status=open`);
+  expect(answer.status()).toBe(200);
+  const { threads } = (await answer.json()) as { threads: { id: string }[] };
+  return threads.map(({ id }) => id);
+}
+
+/** Opens the tab in the editor and waits for the list. */
+export async function openDiscussionsTab(page: Page): Promise<void> {
+  await discussionsTab(page).click();
+  await expect(discussionsPanel(page).locator("[data-discussion-list]")).toBeVisible();
+  await expect(discussionsPanel(page)).not.toContainText("Loading discussions...");
+}
+
+/** Answers yes to the question before something is deleted. */
+export async function confirmDeleting(page: Page, what: "message" | "discussion"): Promise<void> {
+  const dialog = page.getByRole("dialog", { name: `Delete this ${what}?` });
+  await expect(dialog).toContainText("This cannot be undone.");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(dialog).toHaveCount(0);
 }

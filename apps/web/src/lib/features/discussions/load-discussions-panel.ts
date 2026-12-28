@@ -5,9 +5,15 @@ import { discussionCommandMessages } from "#lib/i18n/discussion-command-messages
 
 import { createDiscussionShortcutSection } from "./discussion-commands.ts";
 import DiscussionsTab from "./discussions-tab.svelte";
+import LeaveUnsentTextDialog from "./leave-unsent-text-dialog.svelte";
 import { EditorDiscussions, type EditorDiscussionsPorts } from "./editor-discussions.svelte.ts";
 
-type DiagramPage = { diagramId: string; diagramPath: string };
+type OpenDiagram = {
+  diagramId: string;
+  diagramPath: string;
+  /** Resolves once the server has the changes made so far, or cannot have them now. */
+  whenStored: () => Promise<void>;
+};
 
 export const discussionsInEditor =
   __APP_MODE__ === "server"
@@ -15,14 +21,19 @@ export const discussionsInEditor =
         label: discussionCommandMessages.discussions,
         shortcutSection: createDiscussionShortcutSection(),
         DiscussionsTab,
+        LeaveUnsentTextDialog,
         create: (
-          { diagramId, diagramPath }: DiagramPage,
+          { diagramId, diagramPath, whenStored }: OpenDiagram,
           ports: Omit<EditorDiscussionsPorts, "open">,
         ) =>
           new EditorDiscussions({
             ...ports,
             open: async () =>
-              (await import("./open-discussions.ts")).openDiscussions(diagramId, diagramPath),
+              (await import("./open-discussions.ts")).openDiscussions(
+                diagramId,
+                diagramPath,
+                whenStored,
+              ),
           }),
       }
     : undefined;

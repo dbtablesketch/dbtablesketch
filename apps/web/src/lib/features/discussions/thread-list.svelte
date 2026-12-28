@@ -16,10 +16,13 @@
   import ObjectLabel from "./object-label.svelte";
   import ProblemLine from "./problem-line.svelte";
   import ThreadListRow from "./thread-list-row.svelte";
+  import UnsentText from "./unsent-text.svelte";
 
   type Props = {
     discussions: DiscussionsState;
     canWrite: boolean;
+    /** What it says to somebody who may not write. */
+    readOnlyReason: string;
     describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
     now: Date;
     /** How far the list was scrolled, which outlives it (DS-02.3). */
@@ -33,6 +36,7 @@
   let {
     discussions,
     canWrite,
+    readOnlyReason,
     describeObject,
     now,
     scrollPlace = $bindable(),
@@ -129,7 +133,11 @@
       </div>
     {/if}
     {#if !canWrite}
-      <p class="text-xs text-muted-foreground">{discussionMessages.viewOnly}</p>
+      <p class="text-xs text-muted-foreground">{readOnlyReason}</p>
+      {#if discussions.newThread.isUnsent}
+        <!-- Its field can no longer be opened. -->
+        <UnsentText text={discussions.newThread.text} />
+      {/if}
     {/if}
     <div class="flex flex-wrap items-center justify-between gap-1">
       {#if canWrite}

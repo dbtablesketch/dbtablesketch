@@ -30,6 +30,11 @@ export type DiscussionsPorts = {
   makeId(): string;
   /** What is said about an answer that is none of the API's. */
   unexpectedAnswer: string;
+  /**
+   * Resolves once the server has the person's changes of the diagram, or cannot have them now: a
+   * thread about a table that was just drawn would find no table there.
+   */
+  whenDiagramStored?: () => Promise<void>;
   /** What ends the offer to undo a Resolve, a timer without it. */
   runLater?: RunLater;
 };
@@ -62,6 +67,7 @@ export class DiscussionsState {
 
   readonly #requests: DiscussionRequests;
   readonly #unexpectedAnswer: string;
+  readonly #whenDiagramStored: (() => Promise<void>) | undefined;
   readonly #threadTools: ThreadTools;
   /** Counts the lists asked for, since only the answer to the last one counts. */
   #readCount = 0;
@@ -70,6 +76,7 @@ export class DiscussionsState {
     const { requests, unexpectedAnswer } = ports;
     this.#requests = requests;
     this.#unexpectedAnswer = unexpectedAnswer;
+    this.#whenDiagramStored = ports.whenDiagramStored;
     this.drafts = new MessageDrafts({ makeId: () => ports.makeId(), unexpectedAnswer });
     this.#threadTools = {
       requests,
@@ -186,7 +193,12 @@ export class DiscussionsState {
   async startThread(): Promise<boolean> {
     const { anchor } = this.newThread;
     const started = await this.newThread.send(
-      (sentText) => this.#requests.startThread({ ...sentText, anchor }),
+      async (sentText) => {
+        if (anchor.kind !== "diagram" && this.#whenDiagramStored !== undefined) {
+          await this.#whenDiagramStored();
+        }
+        return this.#requests.startThread({ ...sentText, anchor });
+      },
       anchor.kind === "diagram" ? anchor.kind : `${anchor.kind} ${anchor.id}`,
     );
     if (started === null) {

@@ -11,7 +11,7 @@ import type {
 import { AuthRequestError, unreachableCode } from "#lib/server-api/server-api-request.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
-import { DiscussionsState } from "./discussions-state.svelte.ts";
+import { DiscussionsState, type DiscussionsPorts } from "./discussions-state.svelte.ts";
 import { FakeDiscussions } from "./fake-discussions.ts";
 import type { ThreadState } from "./thread-state.svelte.ts";
 import type { RunLater } from "./undo-offer.svelte.ts";
@@ -29,7 +29,10 @@ export const noConnection = () =>
  * Ada's panel and Omar's requests. Every request of Ada's is a spy that goes on to the server;
  * `serverRequests` are the same ones without it, for an answer that comes late or gets lost.
  */
-export function startPanel(level: AccessLevel = "comment") {
+export function startPanel(
+  level: AccessLevel = "comment",
+  ports: Pick<DiscussionsPorts, "whenDiagramStored"> = {},
+) {
   const server = new FakeDiscussions();
   const requests = server.requestsOf(ada, level);
   for (const name of Object.keys(requests) as (keyof DiscussionRequests)[]) {
@@ -41,6 +44,7 @@ export function startPanel(level: AccessLevel = "comment") {
     makeId: newObjectId,
     unexpectedAnswer: "Odd answer.",
     runLater: clock.runLater,
+    ...ports,
   });
   return {
     server,

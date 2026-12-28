@@ -37,6 +37,10 @@
   type Props = {
     thread: ThreadState;
     reader: DiscussionReader;
+    /** What stands in place of the field for somebody who may not write. */
+    readOnlyReason: string;
+    /** What a thread says that is not there. */
+    goneReason: string;
     describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
     now: Date;
     onBack: () => void;
@@ -49,6 +53,8 @@
   let {
     thread,
     reader,
+    readOnlyReason,
+    goneReason,
     describeObject,
     now,
     onBack,
@@ -304,7 +310,7 @@
       {:else if view.kind === "failed"}
         <ProblemLine problem={view.problem} onTryAgain={() => void thread.load()} />
       {:else}
-        <p role="status" class="text-sm text-muted-foreground">{discussionMessages.gone}</p>
+        <p role="status" class="text-sm text-muted-foreground">{goneReason}</p>
       {/if}
     </div>
   {/if}
@@ -328,7 +334,7 @@
           onSend={() => void thread.send()}
         />
       {:else}
-        <p class="text-xs text-muted-foreground">{discussionMessages.viewOnly}</p>
+        <p class="text-xs text-muted-foreground">{readOnlyReason}</p>
       {/if}
     </div>
   {/if}

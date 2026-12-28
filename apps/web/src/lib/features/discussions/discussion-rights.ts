@@ -8,6 +8,12 @@ import type { ThreadView } from "./thread-state.svelte.ts";
 /** Who looks at the panel, and with which level on the diagram. */
 export type DiscussionReader = { userId: string; level: AccessLevel };
 
+/**
+ * Why nobody writes here any more, whatever the level was: the diagram is out of reach, or another
+ * account signed in in this browser, whose words these are not.
+ */
+export type DiscussionsEnd = "access_ended" | "other_account";
+
 /** Start, answer, resolve and reopen. */
 export const canWrite = ({ level }: DiscussionReader): boolean => level !== "view";
 

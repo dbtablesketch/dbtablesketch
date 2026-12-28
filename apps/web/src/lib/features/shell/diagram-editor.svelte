@@ -519,15 +519,31 @@
     discussionsInEditor && serverStorage !== null
       ? discussionsInEditor.create(
           // svelte-ignore state_referenced_locally
-          { diagramId, diagramPath: place.diagramPath(diagramId) },
+          {
+            diagramId,
+            diagramPath: place.diagramPath(diagramId),
+            // With autosave off only Save saves, and the server says that it has no such object.
+            whenStored: async () => {
+              if (controller.savesBeforeLeaving) {
+                await controller.saveBeforeLeaving();
+              }
+            },
+          },
           {
             layout,
             selection,
             index,
             level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
+            isAccessEnded: () => access?.isEnded ?? false,
           },
         )
       : null;
+  if (discussionsInEditor) {
+    $effect(() => {
+      const isOtherAccount = liveSaving?.signedOut === "other_account";
+      untrack(() => discussions?.followAccount(isOtherAccount));
+    });
+  }
   const canvas = provideCanvasState(
     new CanvasState({
       findDiscussMenuItem: discussions?.findMenuItem,
@@ -1720,11 +1736,52 @@
   let isLeaveConfirmed = false;
   /** Server mode: the save before leaving runs; another way back waits for it. */
   let isSavingBeforeLeaving = false;
+  /** What goes on once text that was not sent in Discussions is given up; null without the question. */
+  let afterUnsentText = $state.raw<(() => void) | null>(null);
+  let isUnsentTextGivenUp = false;
+
+  /** Asks first when text that was typed in Discussions would be lost. */
+  function withoutUnsentText(goOn: () => void) {
+    if (discussions?.hasUnsentText) {
+      afterUnsentText = goOn;
+    } else {
+      goOn();
+    }
+  }
+
+  function giveUpUnsentText() {
+    const goOn = afterUnsentText;
+    afterUnsentText = null;
+    goOn?.();
+  }
+
+  function stayInEditor() {
+    pendingLeaveUrl = null;
+    isUnsentTextGivenUp = false;
+  }
 
   beforeNavigate((navigation) => {
     // The editor stays open behind the diagram's docs, so nothing is left (DC-01.3).
-    const isStayingOpen = !navigation.willUnload && host.keepsEditorOnWayTo(navigation.to);
-    if (isLeaveConfirmed || isStayingOpen) {
+    if (!navigation.willUnload && host.keepsEditorOnWayTo(navigation.to)) {
+      return;
+    }
+    // Text in Discussions is no change of the diagram: no save keeps it, so it is asked about first.
+    if (discussionsInEditor && discussions?.hasUnsentText && !isUnsentTextGivenUp) {
+      navigation.cancel();
+      if (!navigation.willUnload && navigation.to) {
+        const { url } = navigation.to;
+        const wasLeaveConfirmed = isLeaveConfirmed;
+        isLeaveConfirmed = false;
+        withoutUnsentText(() => {
+          isUnsentTextGivenUp = true;
+          isLeaveConfirmed = wasLeaveConfirmed;
+          // eslint-disable-next-line svelte/no-navigation-without-resolve -- SvelteKit's own navigation target, already resolved
+          void goto(url);
+        });
+      }
+      return;
+    }
+    if (isLeaveConfirmed) {
       return;
     }
     const isInAppNavigation = !navigation.willUnload && navigation.to !== null;
@@ -1835,7 +1892,7 @@
     if (!controller.hasUnsavedChanges) {
       await leave();
     } else {
-      pendingLeaveUrl = null;
+      stayInEditor();
     }
   }
 
@@ -2319,7 +2376,8 @@
           {signedOut}
           hasUnsavedChanges={controller.hasUnsavedChanges}
           isBusy={isAnsweringConflict}
-          onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
+          onReload={() =>
+            withoutUnsentText(() => void answerConflict(diagramCommands.reloadStoredVersion))}
           onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
         />
       {/await}
@@ -2632,11 +2690,19 @@
       onDiscardAndOpen={discardAndOpen}
       onSaveAndOpen={() => void saveAndOpen()}
     />
+    {#if discussionsInEditor}
+      <discussionsInEditor.LeaveUnsentTextDialog
+        isOpen={afterUnsentText !== null}
+        onStay={() => (afterUnsentText = null)}
+        onLeave={giveUpUnsentText}
+      />
+    {/if}
+
     <LeaveWithoutSavingDialog
       isOpen={pendingLeaveUrl !== null}
       {diagramName}
       canSave={diagramCommands.canSave()}
-      onStay={() => (pendingLeaveUrl = null)}
+      onStay={stayInEditor}
       onLeave={leave}
       onSaveAndLeave={saveAndLeave}
       {isOnServer}

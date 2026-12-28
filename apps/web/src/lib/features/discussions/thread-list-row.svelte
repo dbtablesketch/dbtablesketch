@@ -23,6 +23,10 @@
   const beginning = $derived(
     thread.firstMessageBeginning === null ? null : plainBeginning(thread.firstMessageBeginning),
   );
+  /** With its space, which the markup would lose at the end of a block. */
+  const answersBefore = $derived(
+    thread.answerCount > 0 ? `${discussionMessages.answers(thread.answerCount)} · ` : "",
+  );
 </script>
 
 <li data-discussion-row={thread.id}>
@@ -50,8 +54,9 @@
       >
     {/if}
     <span class="w-full text-xs wrap-anywhere text-muted-foreground">
-      {#if thread.answerCount > 0}{discussionMessages.answers(thread.answerCount)} ·
-      {/if}<bdi>{thread.newestMessage.author?.name ?? discussionMessages.deletedAccount}</bdi>
+      {answersBefore}<bdi
+        >{thread.newestMessage.author?.name ?? discussionMessages.deletedAccount}</bdi
+      >
       · <MessageTime at={thread.newestMessage.createdAt} {now} />
     </span>
   </button>

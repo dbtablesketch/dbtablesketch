@@ -80,7 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Requests and state (2026-12-28; its tests have only CI to run them)
 - [x] Part 3 The panel in the preview (2026-12-28; its tests have only CI to run them, and nobody has looked at it in a browser)
 - [x] Part 4 Opening the panel (2026-12-28; its tests have only CI to run them)
-- [ ] Part 5 Writing
+- [x] Part 5 Writing (2026-12-28; its tests have only CI to run them)
 - [ ] Part 6 Finding a discussion
 - [ ] Part 7 Settling and reading
 - [ ] Part 8 Moves and documents
@@ -101,53 +101,50 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D11 (2026-12-28, part 4): Discuss the diagram on the empty canvas is about the diagram also while an object is selected; Ctrl/Cmd+Shift+; then stays about the object, so the item shows the key only when both do the same. Reason: the menu says what it does.
 - D12 (2026-12-28, part 4): with several objects selected New discussion in the panel is disabled too, with the sentence below it. Reason: it names what is selected, and there is no one object to name.
 - D13 (2026-12-28, part 5): the budget of all JavaScript is 1,040,000. Reason: CI measured 1,030,142 of 1,030,000 on `1be647b1`, and part 5 stays at 1,030,153; `presence` raised it to the same number for its own growth, and whoever merges second adds both up.
+- D14 (2026-12-28, part 5): before a thread about an object goes out, the panel waits for what leaving the editor waits for: every change confirmed while live, else a save when autosave is on. With autosave off nothing is saved for it, and the server's reason shows. Reason: Send must not save what the person did not want saved.
+- D15 (2026-12-28, part 5): once the access ended or another account signed in, the panel reads and writes nothing by itself, says why, and offers unsent text to be copied. After Reload another person gets a panel of their own; the same person who signs in again keeps theirs. Reason: nothing typed by one person may go out in another's name.
+- D16 (2026-12-28, part 5): unsent text is asked about before unsaved changes, in a question of its own (Cancel, Leave). Reason: no save keeps it.
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4: `discussion-commands.ts` (both commands, the menu's Discuss, the lines of the
-  shortcuts sheet, what the selection means), `editor-discussions.svelte.ts` (the editor's side, kept while
-  the tab is closed: `opened`, `hasFailed`, `load`, `startNew`, `level`, `selectedAnchor`, `nameOf`),
-  `discussions-tab.svelte` (loading, Try again, then the panel), `open-discussions.ts` (panel, parser,
-  client, state and the person's id in one import), `discussion-address.ts` (Copy link). The words before the
-  panel is loaded are in `i18n/discussion-command-messages.ts`.
+- Done: parts 1 to 5. Part 5, writing in the editor: `DiscussionsPorts.whenDiagramStored` (D14);
+  `EditorDiscussions` has `end` (`access_ended`, `other_account`), `followAccount` and `hasUnsentText`;
+  `leave-unsent-text-dialog.svelte` with `withoutUnsentText` and `beforeNavigate` in
+  `diagram-editor.svelte` (D16). A refused deletion reads the thread again. An empty changed message says why it
+  cannot be saved. With a lost level the list too offers the unsent text of a new discussion.
+- Looked at in a browser, the design preview only: list, thread, changing, deleting and the new field, light and
+  dark, 288 pixels wide and on a 320 pixel screen. Fixed there: a missing space after "2 replies ·", and Save
+  below the edge when a message is changed. The leave question and the sentences of `end` were not looked at,
+  and the preview does not show them.
 - How it hangs together: `discussionsInEditor` in `load-discussions-panel.ts` is undefined in the static
   build, and everything of the editor goes through it; the preview has `createPreviewDiscussionsAccess`.
-  A plain `isServerMode &&` in `diagram-editor.svelte` did not keep the words out, so do not import from
-  `features/discussions/` there directly. The canvas menu gets its item through
-  `canvas.callbacks.findDiscussMenuItem`, words and all, and runs it once the menu is gone, since the menu
-  takes the focus back until then.
-- `DiscussionsState.askForNewThread(anchor)` opens the field from outside; the panel gives it the focus.
-  The panel reads again when `openCount` changes (the diagram was opened anew).
-- State: `prettier`, `eslint` and the app's type check pass, with CI's WebAssembly modules copied into
-  `core/wasm-modules/` (ignored by git). No Rust changed.
-- Sizes, built here: static total 1,029,931 of 1,030,000 (1,029,394 before), so it fits with 69 bytes
-  left and was not raised. The next part that adds to the static build, or `presence`, needs the raise: once,
-  to 1,040,000, with the measured number. The panel: 36,210 of 40,000.
-- CI: open on the head commit. Never run yet: `discussion-commands.test.ts`,
-  `editor-discussions.svelte.test.ts`, the new cases in `shortcuts.test.ts` and `bundle-size.test.ts`,
-  `tests/server/discussions-opening.spec.ts`, `tests/e2e/discussions-static.spec.ts`, and
-  `navigation-keyboard-layouts.spec.ts` with its helper moved to `keyboard-layout-events.ts`.
-- CI of `6f7c63bd`, where this part began: `performance` (eleven tests had failed before), `js` and every e2e
-  shard passed. Only `server e2e`, with `discussions-preview.spec.ts`, and `rust (ubuntu-latest)` still ran when
-  this part was pushed, which may have cancelled them, so read both in the new run.
-- For part 5: `level` is `view` once the access ended, and null (no tab, no commands) for a diagram that was
-  never saved. The new thread's field opens for an object that may not be on the server yet: wait for the
-  confirmation before the first message goes out. After a sign-in as somebody else the panel keeps the
-  first person's id until the page is loaded again. Leaving the page with unsent text does not ask yet.
+  Do not import from `features/discussions/` in `diagram-editor.svelte` directly. The canvas menu gets its item
+  through `canvas.callbacks.findDiscussMenuItem`. `DiscussionsState.askForNewThread(anchor)` opens the field from
+  outside. The panel reads again when `openCount` changes.
+- State: format, lint and type checks pass here. No Rust changed.
+- Sizes, built here: static total 1,030,153 of 1,040,000 (D13), first load 176,900 of 190,000, the panel 36,531
+  of 40,000.
+- CI: open on the head commit. Never run yet: `tests/server/discussions-writing.spec.ts`,
+  `tests/server/discussions-levels.spec.ts`, the new cases in `discussions-state.svelte.test.ts`,
+  `thread-state.svelte.test.ts` and `editor-discussions.svelte.test.ts`; `makeGuest` moved from
+  `guests.spec.ts` to `access-steps.ts`.
+- CI of `1be647b1`, where this part began: `js` failed on the total size alone (D13). Every e2e shard passed.
+  `server e2e` and two `rust` jobs still ran when this part was pushed, so `discussions-preview.spec.ts` and
+  `discussions-opening.spec.ts` have no result yet: read them in the new run.
+- Known gaps: without a live connection nobody notices that another account signed in, so the panel keeps the
+  first person's id until the page is loaded again, and a lowered level shows only as the server's refusal. The
+  toast of Ctrl/Cmd+Shift+; says "Ask for comment access" also when the access ended.
 - For part 6: Show on canvas in the editor selects the object and zooms to it, untested, also from the view
   Code; a collapsed group is not looked at. Copy link gives the address, which opens nothing yet. All rows of
-  the list are drawn.
-- For part 7: nothing calls `markRead`, so opening a thread keeps its dot. For part 9: Esc in the field,
-  announcing new messages, the focus after every step, the time to draw a message in the browser (DS-10.5).
-  The number on the tab comes with `discussion-badges`.
-- To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion: Shift+; types a
-  dot there and the key at the US place of ; is M. The menu, the palette and the panel's button do it. Undo
-  stands in the place of Reopen while it is offered. The server cannot list one object's threads, so
-  `listThreadsOf(anchor)` reads on until one comes. A 404 shows a thread as gone also when the person lost
-  the diagram (part 5).
-- Checked by the adviser on the wiring in the editor and the loading read, nothing to change; its CI still ran
-- Left: parts 5 to 9.
-- Decisions: D1 to D12.
-- Files: those above, `canvas-ui/discuss-menu-item.ts`, `scripts/bundle-size.ts` (`--server`),
-  `tests/server/discussion-steps.ts`.
+  the list are drawn. The server cannot list one object's threads, so `listThreadsOf(anchor)` reads on until one
+  comes.
+- For part 7: nothing calls `markRead`, so opening a thread keeps its dot. Undo stands in the place of Reopen
+  while it is offered. For part 9: Esc in the field, announcing new messages, the focus after every step, axe on
+  the leave question, the time to draw a message in the browser (DS-10.5). The number on the tab comes with
+  `discussion-badges`.
+- To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion; the menu, the palette
+  and the panel's button do it.
+- Left: parts 6 to 9.
+- Decisions: D1 to D16.
+- Files: those above, `tests/server/discussion-steps.ts` (discussions through the API, `confirmDeleting`).
 - Open questions: none.

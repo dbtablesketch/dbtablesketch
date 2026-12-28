@@ -15,7 +15,7 @@
   import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
 
   import { discussedObject, type FindObjectName } from "./discussion-object.ts";
-  import { canWrite, type DiscussionReader } from "./discussion-rights.ts";
+  import { canWrite, type DiscussionReader, type DiscussionsEnd } from "./discussion-rights.ts";
   import type { DiscussionsState } from "./discussions-state.svelte.ts";
   import MessageField from "./message-field.svelte";
   import ObjectLabel from "./object-label.svelte";
@@ -30,6 +30,8 @@
     now: Date;
     /** Another number reads everything again: the diagram was opened anew, as after a long absence. */
     openCount?: number;
+    /** Why nothing is read or written here any more. What shows stays. */
+    end?: DiscussionsEnd | null;
     /** What a new discussion is about: the one selected object, else the diagram; null for several. */
     newThreadAnchor: () => DiscussionAnchor | null;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
@@ -42,6 +44,7 @@
     findObjectName,
     now,
     openCount = 0,
+    end = null,
     newThreadAnchor,
     onShowOnCanvas,
     onCopyLink,
@@ -49,6 +52,9 @@
 
   const newThreadFieldId = "discussion-new-message";
   const mayWrite = $derived(canWrite(reader));
+  const readOnlyReason = $derived(
+    end === null ? discussionMessages.viewOnly : discussionMessages.ended[end],
+  );
   const describeObject = (anchor: DiscussionAnchor) => discussedObject(anchor, findObjectName);
 
   let panel = $state<HTMLElement | null>(null);
@@ -58,7 +64,9 @@
 
   $effect(() => {
     void openCount;
-    untrack(() => void discussions.load());
+    if (end === null) {
+      untrack(() => void discussions.load());
+    }
   });
 
   // Asked for by a shortcut or a menu (DS-02.1).
@@ -70,7 +78,7 @@
   });
 
   function readWhenVisible() {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState === "visible" && end === null) {
       void discussions.load();
     }
   }
@@ -127,6 +135,7 @@
     <ThreadList
       {discussions}
       canWrite={mayWrite}
+      {readOnlyReason}
       {describeObject}
       {now}
       bind:scrollPlace={listScrollPlace}
@@ -140,6 +149,8 @@
       <ThreadView
         {thread}
         {reader}
+        {readOnlyReason}
+        goneReason={end === "access_ended" ? readOnlyReason : discussionMessages.gone}
         {describeObject}
         {now}
         onBack={() => void goBack()}
@@ -169,7 +180,7 @@
             onSend={() => void startThread()}
           />
         {:else}
-          <p class="text-xs text-muted-foreground">{discussionMessages.viewOnly}</p>
+          <p class="text-xs text-muted-foreground">{readOnlyReason}</p>
           {#if discussions.newThread.isUnsent}
             <UnsentText text={discussions.newThread.text} />
           {/if}

@@ -208,6 +208,17 @@ describe("changing and deleting", () => {
     expect(textsOf(thread)).toEqual([null, "Because"]);
   });
 
+  test("DS-06.4 a refused deletion shows the answer that somebody else gave meanwhile", async () => {
+    const { panel, requests, omarsRequests } = startPanel();
+    const threadId = await startThread(requests, "Why?");
+    const thread = await openThread(panel, threadId);
+    await answer(omarsRequests, threadId, "Because");
+    expect(await thread.deleteThread()).toBe(false);
+    expect(thread.deleteProblem?.code).toBe("forbidden");
+    await settle();
+    expect(textsOf(thread)).toEqual(["Why?", "Because"]);
+  });
+
   test("DS-06.5 the last message takes the thread along and leads back to the list", async () => {
     const { panel, requests } = startPanel();
     const thread = await openThread(panel, await startThread(requests, "Why?"));

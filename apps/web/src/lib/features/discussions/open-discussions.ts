@@ -22,6 +22,7 @@ export type OpenedDiscussions = {
 export async function openDiscussions(
   diagramId: string,
   diagramPath: string,
+  whenDiagramStored: () => Promise<void>,
 ): Promise<OpenedDiscussions> {
   const user = await new AuthClient(messages.accountPages).currentUser();
   if (user === null) {
@@ -33,6 +34,7 @@ export async function openDiscussions(
       requests: new DiscussionsClient(diagramId, discussionMessages.requests),
       makeId: newObjectId,
       unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
+      whenDiagramStored,
     }),
     userId: user.id,
     copyLink: (threadId) => copyDiscussionLink(new URL(diagramPath, location.origin), threadId),

@@ -3,7 +3,7 @@
   meanwhile, and offers to try again when it did not come.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
@@ -24,6 +24,13 @@
   /** The times in the panel are told from here, to the minute. */
   let now = $state.raw(new Date());
 
+  // Also when it has to be opened anew, after another account was signed in.
+  $effect(() => {
+    if (discussions.opened === null && !discussions.hasFailed) {
+      untrack(() => void discussions.load());
+    }
+  });
+
   onMount(() => {
     void discussions.load();
     const minuteTimer = setInterval(() => (now = new Date()), 60_000);
@@ -39,6 +46,7 @@
     findObjectName={(kind, objectId) => discussions.nameOf(kind, objectId)}
     {now}
     {openCount}
+    end={discussions.end}
     newThreadAnchor={() => discussions.selectedAnchor}
     {onShowOnCanvas}
     onCopyLink={(threadId) => void copyLink(threadId)}

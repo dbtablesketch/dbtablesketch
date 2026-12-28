@@ -302,7 +302,7 @@ export class ThreadState {
       return !this.#isLeft;
     } catch (error) {
       this.statusProblem = this.#problemOf(error);
-      this.#readAfterMissing(error);
+      this.#readAfterRefusal(error);
       return false;
     } finally {
       this.isChangingStatus = false;
@@ -320,7 +320,7 @@ export class ThreadState {
       return true;
     } catch (error) {
       this.deleteProblem = this.#problemOf(error);
-      this.#readAfterMissing(error);
+      this.#readAfterRefusal(error);
       return false;
     } finally {
       this.isDeleting = false;
@@ -346,9 +346,12 @@ export class ThreadState {
     return this.load();
   }
 
-  /** Somebody else deleted the message or the thread: reading shows which. */
-  #readAfterMissing(error: unknown): void {
-    if (isRefusal(error, "not_found")) {
+  /**
+   * Somebody else deleted the message or the thread, or answered in one that was the person's own:
+   * reading shows which.
+   */
+  #readAfterRefusal(error: unknown): void {
+    if (isRefusal(error, "not_found") || isRefusal(error, "forbidden")) {
       void this.load();
     }
   }

@@ -14,6 +14,7 @@ import {
   createDiscussMenuItems,
   type DiscussionCommandPorts,
 } from "./discussion-commands.ts";
+import type { DiscussionsEnd } from "./discussion-rights.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
 export type EditorDiscussionsPorts = {
@@ -22,6 +23,8 @@ export type EditorDiscussionsPorts = {
   index: Pick<DiagramIndex, "get">;
   /** The person's level on the diagram, null while the server does not have it. */
   level: () => AccessLevel | null;
+  /** Whether the diagram was deleted or is out of the person's reach. */
+  isAccessEnded: () => boolean;
   /** Loads the panel and who reads it. */
   open: () => Promise<OpenedDiscussions>;
 };
@@ -36,6 +39,10 @@ export class EditorDiscussions {
 
   readonly #ports: EditorDiscussionsPorts;
   #isLoading = false;
+  /** Whether another account signed in in this browser than the one whose diagram this is. */
+  #isOtherAccount = $state(false);
+  /** The panel from before that, for the same person when they are back. */
+  #earlier = $state.raw<OpenedDiscussions | null>(null);
   /** What a new discussion was asked for before the panel was there. */
   #askedAnchor: DiscussionAnchor | null = null;
 
@@ -57,7 +64,35 @@ export class EditorDiscussions {
   }
 
   get level(): AccessLevel {
-    return this.#ports.level() ?? "view";
+    return this.end === null ? (this.#ports.level() ?? "view") : "view";
+  }
+
+  /** Why nothing is read or written here any more, null while it is. */
+  get end(): DiscussionsEnd | null {
+    if (this.#isOtherAccount) {
+      return "other_account";
+    }
+    return this.#ports.isAccessEnded() ? "access_ended" : null;
+  }
+
+  /** Whether leaving the editor would lose something that was typed and not sent. */
+  get hasUnsentText(): boolean {
+    const opened = this.opened ?? this.#earlier;
+    return opened?.discussions.drafts.hasUnsentText ?? false;
+  }
+
+  /**
+   * Follows who is signed in. While it is somebody else nothing goes out in their name. Afterwards it
+   * is asked who it is now, and only the same person gets back what they had typed.
+   */
+  followAccount(isOtherAccount: boolean): void {
+    const wasOtherAccount = this.#isOtherAccount;
+    this.#isOtherAccount = isOtherAccount;
+    if (wasOtherAccount && !isOtherAccount && this.opened !== null) {
+      this.#earlier = this.opened;
+      this.opened = null;
+      void this.load();
+    }
   }
 
   /** What a new discussion is about, null with several objects selected (DS-02.1). */
@@ -91,7 +126,9 @@ export class EditorDiscussions {
     this.#isLoading = true;
     this.hasFailed = false;
     try {
-      const opened = await this.#ports.open();
+      const newlyOpened = await this.#ports.open();
+      const opened = this.#earlier?.userId === newlyOpened.userId ? this.#earlier : newlyOpened;
+      this.#earlier = null;
       if (this.#askedAnchor !== null) {
         opened.discussions.askForNewThread(this.#askedAnchor);
         this.#askedAnchor = null;

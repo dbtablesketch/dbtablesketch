@@ -13,4 +13,11 @@ export const discussionCommandMessages = {
   loading: "Loading discussions...",
   notLoaded: "The discussions could not be loaded.",
   tryAgain: "Try again",
+  /** Before the editor is left with text that was typed and not sent. */
+  leaveDialog: {
+    title: "Leave without sending?",
+    text: "What you wrote in Discussions was not sent. It is lost when you leave.",
+    stay: "Cancel",
+    leave: "Leave",
+  },
 };

@@ -81,5 +81,12 @@ export const discussionMessages = {
   answerReopens: "Your reply opens this discussion again.",
   /** For somebody whose access is view (DS-06.6). */
   viewOnly: "You can read discussions here. Ask for comment access to write.",
+  /** In place of it, when nothing can be read or written any more. */
+  ended: {
+    access_ended: "These discussions can no longer be reached.",
+    other_account: "You are signed in with another account now. Reload to take part here.",
+  },
+  /** In a message that is being changed: deleting one is something else. */
+  emptyMessage: "A message cannot be empty.",
   gone: "This discussion does not exist anymore.",
 };
