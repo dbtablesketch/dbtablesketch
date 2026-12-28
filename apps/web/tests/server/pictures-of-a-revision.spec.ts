@@ -64,9 +64,10 @@ async function expectNextChangeIsDrawn(page: Page, sent: readonly SentPicture[])
   expect(sent).toEqual([]);
   await setDrawingMode(page, "draw");
   const revision = await renameAndSave(page, "Village shop");
+  // The share image waits for no minute, and the clock's jump over one would give it up.
+  await expect.poll(() => revisionsOf(sent, "share-image")).toEqual([revision]);
   await page.clock.runFor(minuteMilliseconds);
   await expect.poll(() => revisionsOf(sent, "thumbnail")).toEqual([revision]);
-  await expect.poll(() => revisionsOf(sent, "share-image")).toEqual([revision]);
 }
 
 test("PF-04.3 a table added while the pictures are drawn is not in them, and is in the next", async ({
@@ -103,10 +104,11 @@ test("PF-04.3 a table added while the pictures are drawn is not in them, and is 
 
   const svgAfter = await exportedSvg(page);
   const { revision } = await storedDiagram(page);
+  // The share image without the table was overtaken, so only the one with it is sent. It waits for no
+  // minute, and the clock's jump over one would give it up.
+  await expect.poll(() => revisionsOf(sent, "share-image")).toEqual([revision]);
   await page.clock.runFor(minuteMilliseconds);
   await expect.poll(() => revisionsOf(sent, "thumbnail")).toEqual([revisionBefore, revision]);
-  // The share image without the table was overtaken, so only the one with it is sent.
-  await expect.poll(() => revisionsOf(sent, "share-image")).toEqual([revision]);
   const later = [
     { label: "thumbnail", address: thumbnailAddress, kind: thumbnailKind },
     { label: "share-image", address: `/api/shared/${shareId}/image.png`, kind: shareImageKind },

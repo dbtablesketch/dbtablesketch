@@ -17,8 +17,10 @@ import { makeTeamOfThree } from "./team-steps";
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 const quietMilliseconds = 10_000;
-/** Longer than any wait for a picture. */
-const everyWaitMilliseconds = 70_000;
+/** So many quiet times are longer than any wait for a picture. */
+const quietTimesOfEveryWait = 7;
+/** Longer than the shop's pictures take to be drawn, in the time of the machine. */
+const drawingMilliseconds = 500;
 
 type Picture = "thumbnail" | "share-image";
 type Upload = { picture: Picture; revision: number };
@@ -96,9 +98,21 @@ async function openForTwo(
   return { memberEditor, adminEditor };
 }
 
+/**
+ * Lets every wait for a picture pass, in steps: a picture is given up 60 seconds after it was begun
+ * (PF-04.4), so one jump of the clock over all of it would give up each picture it begins, also one
+ * that nobody should have begun.
+ */
+async function letEveryWaitPass(page: Page): Promise<void> {
+  for (let step = 0; step < quietTimesOfEveryWait; step += 1) {
+    await page.clock.runFor(quietMilliseconds);
+    await page.waitForTimeout(drawingMilliseconds);
+  }
+}
+
 /** Lets every picture that waits go out, and forgets those. */
 async function sendEverything({ page, uploads }: Editor): Promise<void> {
-  await page.clock.runFor(everyWaitMilliseconds);
+  await letEveryWaitPass(page);
   await expect.poll(() => countOf(uploads, "thumbnail")).toBeGreaterThan(0);
   await expect.poll(() => countOf(uploads, "share-image")).toBeGreaterThan(0);
   uploads.length = 0;
@@ -132,14 +146,14 @@ test("RT-07.8 for changes by three people the last one sends one thumbnail and o
   await addTable(first, everybody, 20);
   await addTable(second, everybody, 21);
   await addTable(third, everybody, 22);
-  await first.page.clock.runFor(everyWaitMilliseconds);
-  await second.page.clock.runFor(everyWaitMilliseconds);
+  await letEveryWaitPass(first.page);
+  await letEveryWaitPass(second.page);
   await third.page.clock.runFor(quietMilliseconds);
   const { revision } = await storedDiagram(page);
   await expect.poll(() => third.uploads.length).toBe(2);
   expect(third.uploads).toContainEqual({ picture: "thumbnail", revision });
   expect(third.uploads).toContainEqual({ picture: "share-image", revision });
-  await third.page.clock.runFor(everyWaitMilliseconds);
+  await letEveryWaitPass(third.page);
   expect(third.uploads).toHaveLength(2);
   expect(first.uploads).toEqual([]);
   expect(second.uploads).toEqual([]);
@@ -178,7 +192,7 @@ test("RT-07.8 after somebody closed the tab too soon, the next change sends the 
   await adminEditor.page.context().close();
   expect(adminEditor.uploads).toEqual([]);
   // Nobody takes the turn of somebody who is gone.
-  await page.clock.runFor(everyWaitMilliseconds);
+  await letEveryWaitPass(page);
   expect(memberEditor.uploads).toEqual([]);
 
   await addTable(memberEditor, [memberEditor], 21);
@@ -201,13 +215,8 @@ test("RT-07.8 a diagram that becomes private within the 10 seconds has no share 
   await setVisibility(request, "private");
   await expect(publicBadge(adminEditor.page)).toHaveCount(0);
   // The thumbnail's own wait of 60 seconds since the last one comes on top (DM-01.6).
-  await expect
-    .poll(async () => {
-      await adminEditor.page.clock.runFor(everyWaitMilliseconds);
-      return countOf(adminEditor.uploads, "thumbnail");
-    })
-    .toBe(1);
-  await adminEditor.page.clock.runFor(everyWaitMilliseconds);
+  await letEveryWaitPass(adminEditor.page);
+  await expect.poll(() => countOf(adminEditor.uploads, "thumbnail")).toBe(1);
   expect(countOf(adminEditor.uploads, "share-image")).toBe(0);
   await adminEditor.page.context().close();
 });

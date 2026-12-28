@@ -233,6 +233,12 @@ test("TM-08.9 an account without a password is deleted after signing in again", 
   await expect(deleteButton).toBeDisabled();
   await dialog.getByLabel("Type your email to confirm").fill(maryEmail);
   await deleteButton.click();
+  await expect(signInAgain(page)).toBeVisible();
+  // The button was off while the server answered, and fades back in.
+  await expect(deleteButton).toBeEnabled();
+  await deleteButton.evaluate((button) =>
+    Promise.all(button.getAnimations().map((animation) => animation.finished)),
+  );
   await expectNoAxeViolationsInBothThemes(page, "the dialog that asks to sign in again");
   await signInAgain(page).click();
 
