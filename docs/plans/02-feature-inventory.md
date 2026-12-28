@@ -518,9 +518,10 @@ Anthropic, local).
 
 ## 24. AI link generation
 
-- AL-01 AI prompt page: copyable prompts for any AI chat that return an
-  `/app/#ddl=` or `#patch=` link opening the diagram
-- AL-02 Published `/llms.txt`, `/llms-full.txt`, `/agents.md`
+- AL-01 AI prompts among the app's tools: copyable prompts for any AI chat that
+  return a `#ddl=` or `#patch=` link opening the diagram in the app they were
+  copied from (D31)
+- AL-02 Published `/llms.txt`, `/llms-full.txt` (WS-05) and `/agents.md`
 - AL-03 Published schema patch contract (`/schema-patch-contract.json`), one
   for links, API, MCP, proposals and the assistant (D30)
 
@@ -554,20 +555,24 @@ Changed 2026-12-28 to fit what was built since (D29).
 
 ## 26. MCP server
 
-- MC-01 Hosted at `/mcp`, streamable HTTP, JSON-RPC over POST
-- MC-02 Anonymous tool: `visualize_schema` (SQL or patch to playground link)
+Changed 2026-12-28 to fit the protocol of today and what was built since (D31).
+
+- MC-01 Hosted at `/mcp`: Streamable HTTP without sessions, one JSON answer per
+  request, the newest revision and the two before it
+- MC-02 `visualize_schema` (SQL, DBML or patch to a link that opens it), also
+  without a token when the admin turns that on (off by default)
 - MC-03 Read tools: `list_diagrams` (limit, cursor), `get_schema` (diagram,
-  level simple/detailed, Markdown), `get_diagram_link` (canvas and embed
-  URLs), `get_driver_rules` (types, patch format, limits),
+  level, some tables, ids), `get_diagram_link` (editor, shared and embed
+  addresses), `get_dialect_rules` (types, or patch format and limits),
   `get_proposal_status` (state, applied version, decline reason, expiry)
-- MC-04 Write tools: `create_diagram` (ddl or schema, name, driver;
-  answers within 15 s or reports importing), `propose_diagram_changes`
-  (diagram, schema, title, message; returns review URL)
-- MC-07 Tool list depends on token scope; every tool returns Markdown;
-  errors as `isError` with a code
-- MC-05 Bearer token auth; setup snippets for Claude Code, Codex, Cursor,
-  VS Code
-- MC-06 Rate limits per IP and per token
+- MC-04 Write tools: `create_diagram` (ddl, dbml or patch, name, dialect;
+  answers once it is stored), `propose_diagram_changes` (diagram, patch, title,
+  message; returns the review's address); safe to send twice
+- MC-07 Tool list depends on token scope; every tool returns Markdown with a
+  length limit and a diagram's text marked as data; errors as `isError` with a
+  code
+- MC-05 The API's tokens; setup texts for Claude Code, Codex, Cursor, VS Code
+- MC-06 The API's optional rate limit, counted together with it
 
 ## 27. Templates
 
@@ -730,7 +735,7 @@ Website (`07-site.md`)
 - WS-05 `llms.txt` and Install with AI prompt
 - WS-06 Changelog page
 - WS-07 Download page
-- WS-08 REST API and MCP reference pages
+- WS-08 REST API and MCP reference pages, made from the shown release's files
 - WS-09 Dropped (owner, 2026-12-27): template pages on the website; the
   templates are on the app's start page (TP-01)
 - WS-10 Website tests: Playwright, axe, Lighthouse

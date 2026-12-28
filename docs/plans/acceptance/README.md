@@ -98,9 +98,9 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 300 features, 1037 / 1205 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 310 features, 1037 / 1261 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
-Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, and the REST API and proposals of Phase 4; later phases get theirs before they start.
+Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, and the REST API, proposals, MCP, links and reference pages of Phase 4; later phases get theirs before they start.
 
 | Feature | Name | Phase | Criteria | Status |
 | --- | --- | --- | --- | --- |
@@ -365,6 +365,15 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AP-09](06-ai-api.md#ap-09-answers-and-errors) | Answers and errors | Phase 4 | 5 | Not started |
 | [AP-10](06-ai-api.md#ap-10-entity-tags-and-limits) | Entity tags and limits | Phase 4 | 8 | Not started |
 | [AP-11](06-ai-api.md#ap-11-openapi-document-and-versions) | OpenAPI document and versions | Phase 4 | 4 | Not started |
+| [MC-01](06-ai-api.md#mc-01-the-endpoint) | The endpoint | Phase 4 | 6 | Not started |
+| [MC-02](06-ai-api.md#mc-02-a-link-without-an-account) | A link without an account | Phase 4 | 6 | Not started |
+| [MC-03](06-ai-api.md#mc-03-tools-that-read) | Tools that read | Phase 4 | 7 | Not started |
+| [MC-04](06-ai-api.md#mc-04-tools-that-write) | Tools that write | Phase 4 | 6 | Not started |
+| [MC-05](06-ai-api.md#mc-05-connecting-an-agent) | Connecting an agent | Phase 4 | 5 | Not started |
+| [MC-06](06-ai-api.md#mc-06-limits) | Limits | Phase 4 | 3 | Not started |
+| [MC-07](06-ai-api.md#mc-07-the-tool-list-and-its-answers) | The tool list and its answers | Phase 4 | 6 | Not started |
+| [AL-01](06-ai-api.md#al-01-prompts-for-any-ai-chat) | Prompts for any AI chat | Phase 4 | 6 | Not started |
+| [AL-02](06-ai-api.md#al-02-files-for-agents) | Files for agents | Phase 4 | 4 | Not started |
 | [AL-03](06-ai-api.md#al-03-the-published-patch-format) | The published patch format | Phase 4 | 5 | Not started |
 | [CR-01](07-platform.md#cr-01-core-protocol-package) | Core protocol package | Phase 0 | 2 | Accepted 2026-12-24 |
 | [CR-02](07-platform.md#cr-02-temporary-typescript-core) | Temporary TypeScript core | Phase 1 | 4 | Accepted 2026-12-24 |
@@ -403,4 +412,5 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [WS-05](08-distribution-website.md#ws-05-llmstxt-and-install-with-ai) | llms.txt and Install with AI | Phase 1 | 2 | Accepted 2026-12-24 |
 | [WS-06](08-distribution-website.md#ws-06-changelog-page) | Changelog page | Phase 1 | 1 | Accepted 2026-12-24 |
 | [WS-07](08-distribution-website.md#ws-07-download-page) | Download page | Phase 1b | 9 | Accepted 2026-12-24 |
+| [WS-08](08-distribution-website.md#ws-08-rest-api-and-mcp-reference) | REST API and MCP reference | Phase 4 | 7 | Not started |
 | [WS-10](08-distribution-website.md#ws-10-website-tests) | Website tests | Phase 1 | 3 | Accepted 2026-12-24 |

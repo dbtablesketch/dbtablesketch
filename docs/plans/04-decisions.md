@@ -971,6 +971,12 @@ may. The rows A to C are for sessions and answer 401 to a token.
 
 No row lets a token apply, decline, reopen or delete a proposal (PR-07.2).
 
+The tools of `/mcp` (D31) follow the same rows with the same tokens:
+`list_diagrams` T1, `get_schema` and `get_diagram_link` T2, `create_diagram`
+T3, `get_dialect_rules` T4, `propose_diagram_changes` T5, `get_proposal_status`
+T6. `visualize_schema` stores nothing and needs any token, or none while the
+admin has `mcp_anonymous` on.
+
 - Every team starts with a user group **Everyone** that always holds all
   its members and gives edit on each new diagram. Reason: a new team can
   work together at once, and a team that wants less lowers one setting
@@ -1653,3 +1659,117 @@ Sources (read 2026-12-28)
   (developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto)
 - JSON Schema draft 2020-12, `$defs`: draft-bhutton-json-schema-01, 8.2.4
   (www.ietf.org/archive/id/draft-bhutton-json-schema-01.txt)
+
+## D31. MCP, links from a chat and the reference pages
+
+Decided 2026-12-28 (phase-4-criteria part 3). Criteria: MC-01 to MC-07, AL-01
+and AL-02 in `acceptance/06-ai-api.md`, WS-08 in
+`acceptance/08-distribution-website.md`. MCP is in server mode only; links and
+prompts are in both. Rights: the rows T1 to T6 of D24.
+
+**The transport**
+- The newest revision, 2026-07-28, has no sessions and no `initialize`: each
+  request stands alone. That fits a server that answers and forgets, so nothing
+  here needs a session, a stream or a message from the server. Every answer is
+  one JSON object
+- The two revisions before it are spoken too, without sessions, since clients
+  move slowly. The older transport with a stream of its own (HTTP+SSE) is
+  deprecated and left out
+- **`rmcp`**, the official Rust SDK (3.17.0, Apache-2.0, which fits AGPL-3.0),
+  as a service in the Axum router. It serves both eras and checks the headers.
+  Writing it by hand was turned down: the protocol had a large change this year
+  and will have more. What it adds to the image (budget: SV-02.9): (verify)
+  when MC-01 is built, with only the server features on. By itself it answers
+  only the hosts `localhost`, `127.0.0.1` and `::1`, and checks `Origin` only
+  with a list; both are set to what SV-04.13 does
+- **`Origin` is checked here and not on `/v1`.** The specification demands it,
+  and the tool without sign-in has no token that would vouch for a request
+- CI runs real clients. A test of our own would share our own misreading
+
+**Sign-in**: the tokens of D29, as `Authorization: Bearer`.
+- Claude Code, Codex, Cursor and VS Code all send a header of one's own, and
+  Claude's custom connectors take a fixed bearer token too
+- **No OAuth before 1.0.0.** The specification makes sign-in optional and
+  describes OAuth for it; the server would have to be an authorization server
+  with client registration, consent and refresh tokens, a door of its own to
+  guard. ChatGPT describes only OAuth or no sign-in, so it waits for Phase 5
+  with AP-01's. A chat app also has to reach the server from the internet,
+  which many instances are not meant to be
+- What is not offered has to look so: a client that finds a web page under
+  `/.well-known/` in place of a 404 fails with an error nobody understands
+- The setup texts name an environment variable or a prompt, never the token.
+  Reason: `.mcp.json` and `.vscode/mcp.json` are files people commit
+
+**The tools**: eight, few enough for an agent to choose well.
+- They call the services of `/v1`, so rights, rules and codes are the same
+- `get_driver_rules` is `get_dialect_rules`, and `driver` is `dialect` (D6 of
+  the plan, D29)
+- **Text only.** The specification wants structured data repeated as text, and
+  a model would then read a schema twice
+- Ids are asked for (`with_ids`), since only a patch needs them and they cost
+  much of the answer
+- **Never cut.** Half a schema looks whole to a model. A long one is answered
+  with its table names and how to ask for some of them. 48,000 characters,
+  since Claude Code puts a text above 50,000 into a file. The types and the
+  patch contract are asked for one at a time; that the contract fits: (verify)
+  when AL-03 is built
+- `propose_diagram_changes` takes a patch, not a whole schema (D30)
+- `document` is only in the API: nobody writes one in a chat
+- **Sent twice**: a tool call has no header a model could set, and an answer
+  that got lost is asked again with equal arguments. So here equal arguments
+  within 24 hours are one call, unlike in the API, where a script may mean two.
+  The row is `api_idempotency_keys` with a key the server makes
+- **Text of a diagram is marked as data** with a random value in the marks, so
+  that no comment can close them. This helps a model and does not bind it: what
+  protects is that no tool applies, shares or deletes anything (D30)
+
+**The tool without sign-in**: `visualize_schema`, off by default.
+- Off, a forgotten token fails at once with 401; on, the same mistake shows one
+  tool and looks as if the others were gone. And parsing for strangers is work
+  the admin should offer knowingly
+- It is worth having beside the prompts since a model encodes a long link
+  badly and the server does it right, and tells the agent what is wrong first
+- The link's part after `#` reaches no server, but the call does: so nothing of
+  it is stored or logged
+
+**Limits**: one setting and one count for `/v1` and `/mcp`, or a script would
+use the other door. `api_open` closes both, for the same reason.
+
+**Links from a chat**
+- The prompts are a page of the app's tools, not of the website. Reason: the
+  link has to open the app one is using, and only the app knows its address
+- 64,000 characters for a link that a program writes, as D22's snapshot links.
+  8,000 for one a chat writes: a model makes mistakes in long encoded text, and
+  chat apps cut long links at lengths they do not publish (verify)
+- Two prompts: SQL is what a model writes best, and a patch has what SQL cannot
+  say, groups and notes
+
+**Files for agents**: `/agents.md` says what an agent can do here, `/llms.txt`
+what there is to read. It names the API and MCP only while the site has their
+pages.
+
+**The reference pages**: `/api/` and `/mcp/`, by Bun from the server's files.
+- From the **files of the shown release**, not of `develop`. Reason: the site is
+  built from `develop`, where a route exists weeks before anybody can run it,
+  and the site describes only what works today
+- The release carries both files as assets, as the site reads the rest of a
+  release from there (D1 of the download-page plan)
+- No form that tries a request: it would need CORS (D29) and a token typed into
+  a public web page
+
+Sources (read 2026-12-28)
+- modelcontextprotocol.io/specification/2026-07-28: Key Changes, Versioning
+  and Compatibility, Streamable HTTP, Tools, Authorization
+- github.com/modelcontextprotocol/rust-sdk (README, `tower.rs`) and crates.io:
+  `rmcp` 3.17.0 of 2026-12-22, Rust 1.88 or newer
+- npm: `@modelcontextprotocol/client` 2.6.0 (Apache-2.0),
+  `@modelcontextprotocol/sdk` 1.32.3 (MIT), `@modelcontextprotocol/conformance`
+  0.2.0 (MIT)
+- code.claude.com/docs/en/mcp: headers, `${VAR}` in `.mcp.json`, output limits
+- developers.openai.com/codex/mcp: `bearer_token_env_var`, 60 seconds for a
+  tool; developers.openai.com/apps-sdk/build/auth: OAuth and `noauth`
+- cursor.com/docs/mcp: `headers` with `${env:NAME}`. The page now calls the
+  program Grok Build, so its tab's name: (verify) when MC-05 is built
+- code.visualstudio.com/docs/copilot/reference/mcp-configuration: `inputs` with
+  `promptString` and `password`
+- claude.com/docs/connectors/building/authentication: `static_headers`

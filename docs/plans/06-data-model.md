@@ -467,8 +467,12 @@ The REST API (Phase 4, D29):
 - An expired token keeps its row for 30 days, so its page can say so
 - Suspending a person deletes their tokens in the same transaction as their
   sessions. A key's row is written in the transaction that stores its diagram
-- The instance settings gain `api_open` (on) and `api_requests_per_minute`
-  (null: no limit)
+- The instance settings gain `api_open` (on), `api_requests_per_minute`
+  (null: no limit) and `mcp_anonymous` (off), each for `/v1` and `/mcp` as D31
+  says
+- MCP (D31) has no table of its own. A tool that writes makes its key itself,
+  `mcp`, a space and the SHA-256 of the tool's name and its arguments with
+  sorted keys; no header can hold that space (AP-06.6)
 
 Proposals (Phase 4, D30):
 

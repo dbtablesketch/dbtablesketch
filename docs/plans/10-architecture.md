@@ -235,13 +235,15 @@ src/
 │   ├── discussions/        threads, messages, read marks, Phase 3 (D27)
 │   ├── proposals/          sending, reviewing and applying proposed changes, Phase 4 (D30)
 │   ├── api_tokens/         making, checking and revoking tokens, Phase 4 (D29)
-│   └── api/                `/v1`: its routes, answers and entity tags over the services above; MCP, Phase 4
+│   ├── api/                `/v1`: its routes, answers and entity tags over the services above, Phase 4 (D29)
+│   └── mcp/                `/mcp`: the tools over the same services, with `rmcp`, Phase 4 (D31)
 └── infrastructure/         adapters that implement the ports
     ├── db/                 sqlx pool, migrations, SQLite and PostgreSQL repositories
     ├── mailer/             SMTP
     ├── openid_provider.rs  the organization's provider: discovery document, keys, tokens
     └── ai/                 OpenAI-compatible and Anthropic providers, Phase 4
 openapi/v1.json             the REST API's description, written by hand (AP-11, D29)
+mcp/tools.json              the MCP tools' names, inputs and texts, written by hand (MC-07, D31)
 migrations/
 ├── sqlite/
 └── postgres/

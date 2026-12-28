@@ -127,6 +127,20 @@ Phase 1b. Plan: [07-site.md](../07-site.md#site-map) (`/download/`, Download pag
 
 Later: the beta's own download page on `/next/download/` (with versioned docs, WS-04). Later: a link to the self-hosting docs page (first stable release, WS-03.4). Later: more install channels, Homebrew, Scoop, `.deb` and `.rpm` (before 1.0, `08-releases.md`).
 
+## WS-08 REST API and MCP reference
+
+Phase 4. Plan: [07-site.md](../07-site.md#site-map) (`/api/`, `/mcp/`, Reference pages), decision: [D31](../04-decisions.md#d31-mcp-links-from-a-chat-and-the-reference-pages) (The reference pages). Made at build time from the files the server itself answers with, so the pages and the server cannot differ.
+
+- [ ] WS-08.1 A release carries `openapi-v1.json` and `mcp-tools.json`, the bytes of AP-11.1's and MC-07.1's files at its tag, listed in its `SHA256SUMS`. The site build reads them from the release `/download/` shows (WS-07.2) and fails when a hash differs or a file is not what it should be (unit tests with a fixture release).
+- [ ] WS-08.2 `/api/` shows every route of the file with its method, path, scope, parameters, request, answers by status and error codes, and how to send a token; `/mcp/` every tool in the file's order with its description, scope, arguments and error codes. A test compares the built pages with the files, both ways, so nothing is missing and nothing is written by hand.
+- [ ] WS-08.3 While the shown release has no such file, the build makes no such page, and nothing links to it or names it: not the navigation, the docs, `/sitemap.xml`, `/llms.txt` or `/agents.md`. Each page depends on its own file (a test builds the site with neither, one and both).
+- [ ] WS-08.4 Each page names the release it describes and says that the API or MCP runs on one's own server, with `https://your-server.example` in every example, no working token, and no form that sends a request.
+- [ ] WS-08.5 `/mcp/` has the setup texts of MC-05.3 from the same source, with the example address; a test compares them with the app's.
+- [ ] WS-08.6 A release that is published brings its reference with WS-07.6's run, with no new commit. A description's text shows as text: a fixture with HTML in one leaves no element of its own.
+- [ ] WS-08.7 Every route and tool has a heading with a link to it, the pages load nothing from other sites, axe finds no violations on either, and WS-10.1's link check covers both.
+
+Later: the reference of an older version and of the beta beside a stable release (with versioned docs, WS-04). Later: finding routes and tools with the docs search (after 1.0.0, WS-08).
+
 ## WS-10 Website tests
 
 Phase 1.
