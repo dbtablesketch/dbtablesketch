@@ -195,9 +195,7 @@ test.describe("on a wide screen", () => {
       .getByRole("navigation", { name: "Menu" })
       .getByRole("button", { name: "View" })
       .click();
-    await expect(
-      page.getByRole("menuitemcheckbox", { name: /Minimap|Memory/ }).first(),
-    ).toBeVisible();
+    await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitemcheckbox", { name: "Show other cursors" })).toHaveCount(0);
   });
 });

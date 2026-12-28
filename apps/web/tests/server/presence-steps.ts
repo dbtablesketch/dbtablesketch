@@ -2,7 +2,7 @@
 // several people, what a page shows of the others, and places in the diagram.
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 
-import { boxOf, card } from "../e2e/canvas-behavior-pages";
+import { boxOf, card, header } from "../e2e/canvas-behavior-pages";
 import { codeText } from "../e2e/code-mode-pages";
 import { shareShopWithMember, type Level } from "./access-steps";
 import { onlineShopId, openOnlineShop } from "./diagram-steps";
@@ -59,6 +59,13 @@ export const lineWithCursor = (page: Page) =>
   codeText(page)
     .locator(".cm-line")
     .filter({ has: page.locator("[data-code-cursor]") });
+
+/**
+ * Selects a table and none of its columns. The whole shop is in view at 45%, where `clickHeader` is on
+ * the last pixel of the header and may select the first column, whose row then has the outline.
+ */
+export const selectTable = (page: Page, tableId: string): Promise<void> =>
+  header(page, tableId).click({ position: { x: 40, y: 2 } });
 
 /** The corner of `users` in the shop, and its width, in diagram units. */
 const usersTable = { x: 40, y: 70, width: 240 };

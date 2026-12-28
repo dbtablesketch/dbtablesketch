@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 People in the preview (2026-12-28; its tests have only run in CI, see Handoff)
 - [x] Part 3 On the canvas (2026-12-28; its tests have only run in CI, see Handoff)
 - [x] Part 4 In the code, and Restore (2026-12-28; its tests have only run in CI, see Handoff)
-- [ ] Part 5 Twenty people, and ready
+- [ ] Part 5 Twenty people, and ready (under way)
 
 ## Decisions
 
@@ -106,7 +106,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Done: part 4. The others' cursors and selections are in the code, View > Show other cursors turns these and the pointers off, Restore says who is editing and always tags first then, the others read "Ada restored the version ...", and a restore that cannot be undone names the version tagged before it. An editor whose presence chunk does not load is live all the same.
 - Not run yet: `bun run check`, clippy and both builds pass here, no test ran, and nobody looked at it in a browser. New tests: `moved-code-place.test.ts`, `other-code-places.test.ts`, `code-presence.test.ts`, `restore-steps.test.ts`, cases in `people-here`, `present-people-list`, `typed-changes`, `conflict-sentences` and `version-history-state`, `a_place_in_the_code_is_found_in_the_servers_text` in `live_code_session_tests.rs`, a case in `presence-preview.spec.ts`, and `tests/server/presence-code.spec.ts` and `presence-restore.spec.ts` (7 tests, on CI's `server e2e`).
 - Changed test: `restore` in `live-undo.spec.ts` leaves the box alone when somebody else is here, since it cannot be turned off then. The tests of VH-04.1 in the browser are as they were.
-- CI: on part 3's commit `bd73982e` nothing had failed when this was pushed, the end-to-end shards that were done and the server tests on PostgreSQL included. `server e2e` was still queued, and `rust` on Linux and Windows still running, so they have no result there and this push cancels them: part 5 reads all three on part 4's commit first, for the server tests of parts 3 and 4 together.
+- CI: part 4's commit `6f80bbc3` ran to its end but for `rust (windows-latest)`, still open when this was written. 7 tests of `server e2e` and one of `presence-preview.spec.ts` failed, each by a mistake in the test, and part 5 put them right first: `clickHeader` hit the first column's row at the shop's zoom of 45%, so the outline was at that row; the mouse was on the avatar already; a version's document is in the field `document`; and the preview's View menu has no box to tick. TM-08.9 and EX-03.6 passed the second time.
 - Checked by the adviser on the code cursors, the core's request and Restore read, nothing to change; its CI had only just begun
 - Left: part 5.
 - For part 5: `CodePresence` (`presence/code-presence.ts`) asks the core once for each pair of text revisions, never for a pointer. Its cost while many people type in a large text is not measured.

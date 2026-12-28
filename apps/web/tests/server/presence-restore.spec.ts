@@ -39,8 +39,10 @@ async function tablesOfVersion(page: Page, name: string): Promise<string[]> {
     name: string;
   }[];
   const version = versions.find((one) => one.name === name);
-  const document = (await (await page.request.get(`${address}/${version?.version_id}`)).json()) as {
-    schema: { tables: { id: string }[] };
+  const answer = await page.request.get(`${address}/${version?.version_id}`);
+  expect(answer.status()).toBe(200);
+  const { document } = (await answer.json()) as {
+    document: { schema: { tables: { id: string }[] } };
   };
   return document.schema.tables.map(({ id }) => id);
 }

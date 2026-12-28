@@ -10,7 +10,6 @@ import {
   showView,
   wholeCode,
 } from "../e2e/code-mode-pages";
-import { clickHeader } from "../e2e/canvas-behavior-pages";
 import { admin } from "./account-steps";
 import { addLines, openCodeForBoth, splitViewport, tableLine } from "./live-code-steps";
 import {
@@ -21,6 +20,7 @@ import {
   otherPointers,
   outlineOf,
   pointAt,
+  selectTable,
 } from "./presence-steps";
 import { expect, test } from "./server-fixture";
 
@@ -129,7 +129,7 @@ test("RT-02.9 Show other cursors hides pointers and cursors in this browser, not
   const { ada, bea } = await openCodeForBoth({ page, request, browser, origin: server.origin });
   const ordersLine = await tableLine(ada.page, "orders");
   await putCursorBehind(bea.page, ordersLine);
-  await clickHeader(ada.page, "users");
+  await selectTable(ada.page, "users");
   await putCursorBehind(ada.page, ordersLine);
   await pointAt(ada.page, { x: 150, y: 120 });
   await expect(otherPointers(bea.page)).toHaveCount(1);
@@ -144,7 +144,7 @@ test("RT-02.9 Show other cursors hides pointers and cursors in this browser, not
 
   await bea.page.reload();
   await expect(avatarNamed(bea.page, `${admin.name}, editing`)).toBeVisible();
-  await clickHeader(ada.page, "users");
+  await selectTable(ada.page, "users");
   await expect(outlineOf(bea.page, "users")).toHaveCount(1);
   await pointAt(ada.page, { x: 160, y: 130 });
   // Longer than a place takes to come.

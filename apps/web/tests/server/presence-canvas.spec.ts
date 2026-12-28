@@ -4,7 +4,6 @@ import type { Page } from "@playwright/test";
 
 import {
   card,
-  clickHeader,
   columnRowOnCanvas,
   exposedLinePoint,
   header,
@@ -25,6 +24,7 @@ import {
   pointAt,
   wideScreen,
   zoomOf,
+  selectTable,
 } from "./presence-steps";
 import { expect, test } from "./server-fixture";
 
@@ -97,7 +97,7 @@ test("RT-02.3 what somebody selects has their outline and name, and can be selec
   await uncoverLowerRightTables(adminPage);
   await uncoverLowerRightTables(page);
 
-  await clickHeader(adminPage, "users");
+  await selectTable(adminPage, "users");
   await expect(outlineOf(page, "users")).toHaveCount(1);
   await expect(namesAt(page, "users")).toHaveText(admin.name);
   // Nobody sees an outline of their own.
@@ -120,9 +120,9 @@ test("RT-02.3 what somebody selects has their outline and name, and can be selec
   await expect(outlineOf(page, lineId)).toHaveCount(1);
   await expect(outlineOf(page, "accounts")).toHaveCount(0);
 
-  await clickHeader(adminPage, "users");
+  await selectTable(adminPage, "users");
   await expect(outlineOf(page, "users")).toHaveCount(1);
-  await clickHeader(page, "users");
+  await selectTable(page, "users");
   await expect(card(page, "users").locator("[data-table-corner-mark]")).toHaveCount(4);
   await expect(namesAt(adminPage, "users")).toHaveText(member.name);
 });
@@ -134,7 +134,7 @@ test("RT-02.3 an outline follows a table that is dragged and goes with one that 
   server,
 }) => {
   const { adminPage } = await openForMemberAndAdmin({ page, request, browser, server });
-  await clickHeader(adminPage, "orders");
+  await selectTable(adminPage, "orders");
   await expect(outlineOf(page, "orders")).toHaveCount(1);
   const distance = async () => {
     const [outline, table] = await Promise.all([
@@ -153,7 +153,7 @@ test("RT-02.3 an outline follows a table that is dragged and goes with one that 
   await page.mouse.up();
   await expect.poll(distance).toEqual(before);
 
-  await clickHeader(page, "orders");
+  await selectTable(page, "orders");
   await page.keyboard.press("Delete");
   await expect(card(page, "orders")).toHaveCount(0);
   await expect(outlineOf(page, "orders")).toHaveCount(0);
@@ -173,7 +173,7 @@ test("RT-02.7 somebody alone tells nobody where they are, and whoever comes sees
   );
   await shareShopWithMember(page, request, "edit");
   await openOnlineShop(page);
-  await clickHeader(page, "users");
+  await selectTable(page, "users");
   await pointAt(page, placeInUsers);
   await expect.poll(() => sentTypes).toContain("join");
   // Several times as long as a place waits before it is sent.

@@ -1,7 +1,7 @@
 // Who else has the diagram open, in the top bar, against the real binary (RT-02.1, RT-02.5, RT-02.8).
 import type { Page } from "@playwright/test";
 
-import { boxOf, card, clickHeader, waitUntilStill } from "../e2e/canvas-behavior-pages";
+import { boxOf, card, waitUntilStill } from "../e2e/canvas-behavior-pages";
 import { viewSwitch } from "../e2e/code-mode-pages";
 import { admin, member } from "./account-steps";
 import { onlineShopId } from "./diagram-steps";
@@ -13,6 +13,7 @@ import {
   outlineOf,
   wideScreen,
   zoomOf,
+  selectTable,
 } from "./presence-steps";
 import { expect, test } from "./server-fixture";
 import { cleo } from "./team-steps";
@@ -57,7 +58,7 @@ test("RT-02.1 RT-02.8 somebody with two tabs is there once, and gone 2 seconds a
   await expect(avatars(secondTab)).toHaveText(["BM"]);
   await expect(avatars(page)).toHaveText(["AA"]);
 
-  await clickHeader(adminPage, "users");
+  await selectTable(adminPage, "users");
   await expect(outlineOf(page, "users")).toHaveCount(1);
   await adminPage.close();
   await expect(outlineOf(page, "users")).toHaveCount(0, { timeout: 2_000 });
@@ -138,6 +139,8 @@ test("RT-02.5 an avatar shows the canvas first in Code view, and says when its p
   await expect(avatar).toHaveAttribute("aria-disabled", "false");
   await showView(adminPage, "Code");
   await expect(avatar).toHaveAttribute("aria-disabled", "true");
+  // The click left the mouse on it, and a tooltip opens when the mouse comes.
+  await page.getByTestId("editor-title").hover();
   await avatar.hover();
   await expect(page.getByText("Not at the canvas now", { exact: true })).toBeVisible();
   await showView(adminPage, "Canvas");
