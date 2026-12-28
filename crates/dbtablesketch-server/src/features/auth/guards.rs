@@ -209,7 +209,7 @@ pub fn sign_in_page_location(path_and_query: &str) -> String {
 }
 
 /// Every byte but the unreserved characters of RFC 3986 as `%XX`.
-fn percent_encoded_query_value(value: &str) -> String {
+pub(crate) fn percent_encoded_query_value(value: &str) -> String {
     value
         .bytes()
         .map(|byte| {

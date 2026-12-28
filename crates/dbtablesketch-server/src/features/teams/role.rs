@@ -94,6 +94,17 @@ pub enum MemberChange {
     Leave,
 }
 
+/// A member as a change looks at them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DecidingMember {
+    /// The person's id.
+    pub user_id: String,
+    /// Their role.
+    pub role: TeamRole,
+    /// Whether the membership came from the sign-in provider (TM-10).
+    pub is_from_provider: bool,
+}
+
 /// Who changes which member of a team, and how.
 #[derive(Clone, Copy, Debug)]
 pub struct MemberChangeCheck<'a> {
@@ -103,27 +114,34 @@ pub struct MemberChangeCheck<'a> {
     pub member_user_id: &'a str,
     /// What happens to the member.
     pub change: MemberChange,
+    /// Whether teams take members from the sign-in provider now, which then decides about those it made
+    /// (TM-10.4). Without it nobody would, so they can be changed like any other.
+    pub is_provider_in_charge: bool,
 }
 
 impl MemberChangeCheck<'_> {
-    /// Whether the change may be made (rows B3, B5 and B6), and the role the member has. `roles`
-    /// holds the role of the person asking, of the member and of every owner, as far as they are in
-    /// the team. The refusals, in order: 404 outside the team, 403 for a role that is too low, 404
-    /// for nobody to change, 403 for what only an owner may do to an owner, and 409 `last_owner`.
-    pub fn judge(&self, roles: &[(String, TeamRole)]) -> Result<TeamRole, AppError> {
-        let role_of = |user_id: &str| {
-            roles
-                .iter()
-                .find(|(role_user_id, _)| role_user_id == user_id)
-                .map(|(_, role)| *role)
-        };
+    /// Whether the change may be made (rows B3, B5 and B6), and the role the member has. `members`
+    /// holds the person asking, the member and every owner, as far as they are in the team. The
+    /// refusals, in order: 404 outside the team, 403 for a role that is too low, 404 for nobody to
+    /// change, 409 `managed_by_provider` for a member the provider decides about, 403 for what only an
+    /// owner may do to an owner, and 409 `last_owner`.
+    pub fn judge(&self, members: &[DecidingMember]) -> Result<TeamRole, AppError> {
+        let find_member = |user_id: &str| members.iter().find(|member| member.user_id == user_id);
         let needed_role = match self.change {
             MemberChange::Leave => TeamRole::Member,
             MemberChange::SetRole(TeamRole::Owner) => TeamRole::Owner,
             MemberChange::SetRole(_) | MemberChange::Remove => TeamRole::Admin,
         };
-        let role = RoleCheck::new(self.user_id, needed_role).judge(role_of(self.user_id))?;
-        let member_role = role_of(self.member_user_id).ok_or_else(member_not_found)?;
+        let role = RoleCheck::new(self.user_id, needed_role)
+            .judge(find_member(self.user_id).map(|member| member.role))?;
+        let member = find_member(self.member_user_id).ok_or_else(member_not_found)?;
+        let member_role = member.role;
+        if member.is_from_provider
+            && self.is_provider_in_charge
+            && self.undoes_provider(member_role)
+        {
+            return Err(AppError::ManagedByProvider);
+        }
         if member_role != TeamRole::Owner {
             return Ok(member_role);
         }
@@ -131,14 +149,26 @@ impl MemberChangeCheck<'_> {
             return Err(role_too_low());
         }
         let stays_owner = self.change == MemberChange::SetRole(TeamRole::Owner);
-        let owner_count = roles
+        let owner_count = members
             .iter()
-            .filter(|(_, role)| *role == TeamRole::Owner)
+            .filter(|member| member.role == TeamRole::Owner)
             .count();
         if !stays_owner && owner_count == 1 {
             return Err(AppError::LastOwner);
         }
         Ok(member_role)
+    }
+
+    /// Whether the next sign-in would only take the change of a member from the provider back. Making them
+    /// an owner takes the membership out of its hands, and leaving is the member's own (TM-10.4).
+    fn undoes_provider(&self, member_role: TeamRole) -> bool {
+        match self.change {
+            MemberChange::SetRole(new_role) => {
+                new_role != TeamRole::Owner && new_role != member_role
+            }
+            MemberChange::Remove => true,
+            MemberChange::Leave => false,
+        }
     }
 }
 
@@ -173,16 +203,21 @@ mod tests {
         change: MemberChange,
         roles: &[(&str, TeamRole)],
     ) -> Result<(), &'static str> {
-        let roles: Vec<(String, TeamRole)> = roles
+        let members: Vec<DecidingMember> = roles
             .iter()
-            .map(|(role_user_id, role)| ((*role_user_id).to_owned(), *role))
+            .map(|(role_user_id, role)| DecidingMember {
+                user_id: (*role_user_id).to_owned(),
+                role: *role,
+                is_from_provider: false,
+            })
             .collect();
         MemberChangeCheck {
             user_id,
             member_user_id,
             change,
+            is_provider_in_charge: true,
         }
-        .judge(&roles)
+        .judge(&members)
         .map(|_| ())
         .map_err(|error| error.code())
     }
@@ -263,6 +298,58 @@ mod tests {
         }
         let stays_owner = MemberChange::SetRole(Owner);
         assert_eq!(judge("ada", "ada", stays_owner, &one_owner), Ok(()));
+    }
+
+    // AC: TM-10.4
+    #[test]
+    fn tm_10_4_the_provider_decides_about_its_members_until_they_are_owners() {
+        use TeamRole::{Admin, Member, Owner};
+        let judge_from_provider = |user_id: &str, change, is_provider_in_charge| {
+            let members = [
+                ("ada", Owner, false),
+                ("linus", Admin, false),
+                ("mary", Member, true),
+            ]
+            .map(|(user_id, role, is_from_provider)| DecidingMember {
+                user_id: user_id.to_owned(),
+                role,
+                is_from_provider,
+            });
+            MemberChangeCheck {
+                user_id,
+                member_user_id: "mary",
+                change,
+                is_provider_in_charge,
+            }
+            .judge(&members)
+            .map_err(|error| error.code())
+        };
+        for (user_id, change, expected) in [
+            (
+                "ada",
+                MemberChange::SetRole(Admin),
+                Err("managed_by_provider"),
+            ),
+            ("linus", MemberChange::Remove, Err("managed_by_provider")),
+            ("mary", MemberChange::Remove, Err("forbidden")),
+            ("ada", MemberChange::SetRole(Member), Ok(Member)),
+            ("ada", MemberChange::SetRole(Owner), Ok(Member)),
+            ("linus", MemberChange::SetRole(Owner), Err("forbidden")),
+            ("mary", MemberChange::Leave, Ok(Member)),
+        ] {
+            assert_eq!(
+                judge_from_provider(user_id, change, true),
+                expected,
+                "{change:?}"
+            );
+        }
+        for change in [MemberChange::SetRole(Admin), MemberChange::Remove] {
+            assert_eq!(
+                judge_from_provider("ada", change, false),
+                Ok(Member),
+                "{change:?}"
+            );
+        }
     }
 
     // AC: TM-02.1

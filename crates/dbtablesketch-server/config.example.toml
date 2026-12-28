@@ -84,6 +84,47 @@
 # Environment variable: DBTABLESKETCH_SMTP_SENDER_NAME. Default: not set.
 # smtp_sender_name = "Diagrams"
 
+# The issuer of the OpenID Connect provider people sign in at; setting it turns single sign-on on and needs a public URL.
+# The settings below win over the instance settings page, which then only shows them.
+# Environment variable: DBTABLESKETCH_SSO_ISSUER. Default: not set, so single sign-on is set up on the instance settings page.
+# sso_issuer = "https://id.example.com/realms/shop"
+
+# The client id the provider gave this server.
+# Environment variable: DBTABLESKETCH_SSO_CLIENT_ID. Default: not set.
+# sso_client_id = "dbtablesketch"
+
+# The client secret of that client; with it, issuer and client id are read from here only.
+# Environment variable: DBTABLESKETCH_SSO_CLIENT_SECRET. Default: not set.
+# sso_client_secret = "a-client-secret"
+
+# What the login page calls the provider: Continue with this name.
+# Environment variable: DBTABLESKETCH_SSO_BUTTON_NAME. Default: single sign-on.
+# sso_button_name = "Example"
+
+# Whether signing in at the provider makes an account for somebody who has none: true or false.
+# Environment variable: DBTABLESKETCH_SSO_CREATES_ACCOUNTS. Default: false.
+# sso_creates_accounts = true
+
+# A claim everybody needs to sign in, with the value below.
+# Environment variable: DBTABLESKETCH_SSO_REQUIRED_CLAIM. Default: not set, so everybody the provider lets in may try.
+# sso_required_claim = "groups"
+
+# The value the required claim must have.
+# Environment variable: DBTABLESKETCH_SSO_REQUIRED_CLAIM_VALUE. Default: not set.
+# sso_required_claim_value = "diagrams"
+
+# The claim whose values teams can take their members from.
+# Environment variable: DBTABLESKETCH_SSO_GROUPS_CLAIM. Default: not set, so teams take nobody from the provider.
+# sso_groups_claim = "groups"
+
+# How many hours somebody stays signed in after signing in at the provider (1 to 720).
+# Environment variable: DBTABLESKETCH_SSO_SESSION_HOURS. Default: 24.
+# sso_session_hours = 12
+
+# Whether people can also sign in with a password: true or false; instance admins always can.
+# Environment variable: DBTABLESKETCH_SSO_PASSWORD_SIGN_IN. Default: true.
+# sso_password_sign_in = true
+
 # How log lines are written: text or json (one JSON object per line).
 # Environment variable: DBTABLESKETCH_LOG_FORMAT. Default: text.
 # log_format = "text"

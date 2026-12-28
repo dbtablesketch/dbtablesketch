@@ -1,7 +1,7 @@
 //! Invitations in SQLite.
 
 use async_trait::async_trait;
-use sqlx::SqliteConnection;
+use sqlx::{Sqlite, SqliteConnection, Transaction};
 use time::OffsetDateTime;
 
 use super::SqliteDatabase;
@@ -94,6 +94,104 @@ pub(super) async fn read_diagram_invitations(
         .await
         .map_err(AppError::internal)?;
     read_invitations(connection, rows).await
+}
+
+/// Uses up the invitation to a team or a diagram, which this transaction has found open, and gives the
+/// person what it is for, as [`InvitationRepository::accept`] says. The caller commits.
+pub(super) async fn use_invitation(
+    transaction: &mut Transaction<'static, Sqlite>,
+    invitation: Invitation,
+    user_id: &str,
+    now: OffsetDateTime,
+) -> Result<UsedInvitation, AppError> {
+    let count_with_email = sqlx::query_scalar::<_, i64>(invitation_sql::COUNT_PERSON_WITH_EMAIL)
+        .bind(user_id)
+        .bind(&invitation.email)
+        .fetch_one(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    if count_with_email == 0 {
+        return Err(AppError::InvitationEmailMismatch);
+    }
+    let deleted = sqlx::query(invitation_sql::DELETE_USED)
+        .bind(&invitation.id)
+        .execute(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    if deleted.rows_affected() == 0 {
+        return Err(AppError::InvitationNotFound);
+    }
+    let audit_source = AuditSource::by_user(user_id, now);
+    let accepted = match invitation.target {
+        InvitationTarget::Team { team_id, role, .. } => {
+            let joined = sqlx::query(invitation_sql::INSERT_MEMBER)
+                .bind(&team_id)
+                .bind(user_id)
+                .bind(role.as_str())
+                .execute(&mut **transaction)
+                .await
+                .map_err(AppError::internal)?;
+            if joined.rows_affected() > 0 {
+                let event = AuditEvent::of_team(
+                    AuditKind::MemberJoined,
+                    &team_id,
+                    user_id,
+                    AuditDetails::role(None, Some(role)),
+                );
+                insert_audit_event(&mut *transaction, audit_source, event).await?;
+            }
+            let joined_team = sqlx::query_as::<_, TeamRow>(team_sql::SELECT_TEAM)
+                .bind(user_id)
+                .bind(&team_id)
+                .fetch_one(&mut **transaction)
+                .await
+                .map_err(AppError::internal)?;
+            AcceptedInvitation::Team(team(joined_team)?)
+        }
+        InvitationTarget::Diagram {
+            diagram_id,
+            diagram_name,
+            level,
+            ..
+        } => {
+            let grantee = Grantee::User(user_id);
+            let standing = read_standing(transaction, &diagram_id, grantee).await?;
+            let old_level = read_granted_level(transaction, &diagram_id, grantee).await?;
+            sqlx::query(invitation_sql::INSERT_INVITED_GRANT)
+                .bind(&diagram_id)
+                .bind(user_id)
+                .bind(level.as_str())
+                .execute(&mut **transaction)
+                .await
+                .map_err(AppError::internal)?;
+            // A lower grant was raised, any other stays as it was.
+            let new_level = read_granted_level(transaction, &diagram_id, grantee).await?;
+            if new_level != old_level {
+                insert_grant_event(
+                    transaction,
+                    audit_source,
+                    standing.accepting_kind(old_level),
+                    &diagram_id,
+                    grantee,
+                    [old_level, new_level],
+                )
+                .await?;
+            }
+            let level = read_level(&mut *transaction, &diagram_id, user_id)
+                .await?
+                .ok_or_else(|| AppError::internal("an accepted invitation gives a level"))?;
+            AcceptedInvitation::Diagram(AcceptedDiagram {
+                id: diagram_id,
+                name: diagram_name,
+                level,
+            })
+        }
+        InvitationTarget::Instance { .. } => return Err(AppError::InvitationNotFound),
+    };
+    Ok(UsedInvitation {
+        accepted,
+        inviter_user_id: invitation.inviter_user_id,
+    })
 }
 
 #[async_trait]
@@ -464,95 +562,8 @@ impl InvitationRepository for SqliteDatabase {
             .await?
             .filter(|invitation| invitation.is_open(now) && !invitation.target.is_instance())
             .ok_or(AppError::InvitationNotFound)?;
-        let count_with_email =
-            sqlx::query_scalar::<_, i64>(invitation_sql::COUNT_PERSON_WITH_EMAIL)
-                .bind(user_id)
-                .bind(&invitation.email)
-                .fetch_one(&mut *transaction)
-                .await
-                .map_err(AppError::internal)?;
-        if count_with_email == 0 {
-            return Err(AppError::InvitationEmailMismatch);
-        }
-        let deleted = sqlx::query(invitation_sql::DELETE_USED)
-            .bind(&invitation.id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        if deleted.rows_affected() == 0 {
-            return Err(AppError::InvitationNotFound);
-        }
-        let audit_source = AuditSource::by_user(user_id, now);
-        let accepted = match invitation.target {
-            InvitationTarget::Team { team_id, role, .. } => {
-                let joined = sqlx::query(invitation_sql::INSERT_MEMBER)
-                    .bind(&team_id)
-                    .bind(user_id)
-                    .bind(role.as_str())
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(AppError::internal)?;
-                if joined.rows_affected() > 0 {
-                    let event = AuditEvent::of_team(
-                        AuditKind::MemberJoined,
-                        &team_id,
-                        user_id,
-                        AuditDetails::role(None, Some(role)),
-                    );
-                    insert_audit_event(&mut transaction, audit_source, event).await?;
-                }
-                let joined_team = sqlx::query_as::<_, TeamRow>(team_sql::SELECT_TEAM)
-                    .bind(user_id)
-                    .bind(&team_id)
-                    .fetch_one(&mut *transaction)
-                    .await
-                    .map_err(AppError::internal)?;
-                AcceptedInvitation::Team(team(joined_team)?)
-            }
-            InvitationTarget::Diagram {
-                diagram_id,
-                diagram_name,
-                level,
-                ..
-            } => {
-                let grantee = Grantee::User(user_id);
-                let standing = read_standing(&mut transaction, &diagram_id, grantee).await?;
-                let old_level = read_granted_level(&mut transaction, &diagram_id, grantee).await?;
-                sqlx::query(invitation_sql::INSERT_INVITED_GRANT)
-                    .bind(&diagram_id)
-                    .bind(user_id)
-                    .bind(level.as_str())
-                    .execute(&mut *transaction)
-                    .await
-                    .map_err(AppError::internal)?;
-                // A lower grant was raised, any other stays as it was.
-                let new_level = read_granted_level(&mut transaction, &diagram_id, grantee).await?;
-                if new_level != old_level {
-                    insert_grant_event(
-                        &mut transaction,
-                        audit_source,
-                        standing.accepting_kind(old_level),
-                        &diagram_id,
-                        grantee,
-                        [old_level, new_level],
-                    )
-                    .await?;
-                }
-                let level = read_level(&mut transaction, &diagram_id, user_id)
-                    .await?
-                    .ok_or_else(|| AppError::internal("an accepted invitation gives a level"))?;
-                AcceptedInvitation::Diagram(AcceptedDiagram {
-                    id: diagram_id,
-                    name: diagram_name,
-                    level,
-                })
-            }
-            InvitationTarget::Instance { .. } => return Err(AppError::InvitationNotFound),
-        };
+        let used_invitation = use_invitation(&mut transaction, invitation, user_id, now).await?;
         transaction.commit().await.map_err(AppError::internal)?;
-        Ok(UsedInvitation {
-            accepted,
-            inviter_user_id: invitation.inviter_user_id,
-        })
+        Ok(used_invitation)
     }
 }

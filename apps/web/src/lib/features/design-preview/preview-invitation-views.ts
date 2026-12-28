@@ -38,6 +38,8 @@ export const previewSignedInEmails = {
   "instance-signed-out": null,
   "instance-signed-in": previewInvitation.email,
   "instance-other-account": "ada@example.com",
+  provider: null,
+  "provider-passwords-off": null,
 } satisfies Record<string, string | null>;
 
 export type PreviewInvitationName = keyof typeof previewSignedInEmails;
@@ -49,6 +51,6 @@ export function previewInvitationOf(viewName: PreviewInvitationName): OpenedInvi
   }
   return {
     ...(viewName.startsWith("diagram-") ? previewDiagramInvitation : previewInvitation),
-    canCreateAccount: viewName !== "sign-up-closed",
+    canCreateAccount: !["sign-up-closed", "provider-passwords-off"].includes(viewName),
   };
 }

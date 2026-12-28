@@ -78,7 +78,7 @@ export function buildLlmsText(site: LlmsSite): string {
     developmentNotice(site),
     "",
     `- App (runs in the browser): ${site.basePath}/app/`,
-    "- Source code (AGPL-3.0): https://github.com/shibbirweb/dbtablesketch",
+    "- Star on GitHub (AGPL-3.0): https://github.com/shibbirweb/dbtablesketch",
     "",
     "## Docs",
     "",

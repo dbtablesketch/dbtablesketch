@@ -85,6 +85,16 @@ export class ServerApiRequester {
     await this.#request(method, path, body);
   }
 
+  /** Sends one request whose success may have no body; null for one without. */
+  async sendForOptionalAnswer<Answer>(
+    method: ApiMethod,
+    path: string,
+    body?: RequestBody,
+  ): Promise<Answer | null> {
+    const { answerBody } = await this.#request(method, path, body);
+    return answerBody === undefined ? null : (answerBody as Answer);
+  }
+
   /** The successful answer and its JSON body (undefined when it has none). */
   async #request(
     method: ApiMethod,

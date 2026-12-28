@@ -14,6 +14,7 @@ export const messages = {
   editorComingSoon: "The diagram editor is coming soon.",
   editorTitle: (diagramId: string) => `Diagram ${diagramId}`,
   backToDiagrams: "Back to your diagrams",
+  starOnGitHub: "Star on GitHub",
   sourceCode: "Source code",
 
   // Diagram list (/)
@@ -912,7 +913,6 @@ export const messages = {
     channel: "Channel",
     license: "License",
     licenseName: "AGPL-3.0",
-    sourceCode: "Source code",
     docs: "Documentation",
   },
   clipboard: {

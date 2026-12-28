@@ -12,7 +12,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 
 use super::cookie::{SESSION_COOKIE_NAME, SessionCookies, session_token_from_headers};
-use super::session_service::{SessionService, session_token_hash};
+use super::session_service::{SESSION_LIFETIME, SessionService, session_token_hash};
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 
@@ -54,7 +54,7 @@ where
         if session.was_renewed
             && let Some(renewed_cookie) = parts.extensions.get::<RenewedSessionCookie>()
         {
-            renewed_cookie.store(SessionCookies::from_ref(state).set(&token));
+            renewed_cookie.store(SessionCookies::from_ref(state).set(&token, SESSION_LIFETIME));
         }
         Ok(Self {
             user: session.user,

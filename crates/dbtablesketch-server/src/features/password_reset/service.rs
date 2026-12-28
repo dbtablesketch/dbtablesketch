@@ -20,8 +20,9 @@ use crate::features::auth::session_service::{
 };
 use crate::features::email::mail_queue::MailQueueService;
 use crate::features::email::mail_sender::Mail;
-use crate::features::email::mail_text::{AccountChange, PasswordResetMail};
+use crate::features::email::mail_text::{AccountChange, NoPasswordMail, PasswordResetMail};
 use crate::features::email::service::EmailSettingsService;
+use crate::features::single_sign_on::settings_service::SingleSignOnSettingsService;
 use crate::state::AppState;
 
 /// How long a link works (AC-05.4). The mail says it too.
@@ -39,6 +40,7 @@ pub struct ResetByMailService {
     requests: Arc<PasswordResetRequests>,
     operator_reset: PasswordResetService,
     email_settings: EmailSettingsService,
+    single_sign_on_settings: SingleSignOnSettingsService,
     mail_queue: MailQueueService,
     security_notices: SecurityNoticeService,
     clock: Arc<dyn Clock>,
@@ -53,6 +55,7 @@ impl FromRef<AppState> for ResetByMailService {
             requests: state.password_reset_requests.clone(),
             operator_reset: PasswordResetService::from_ref(state),
             email_settings: EmailSettingsService::from_ref(state),
+            single_sign_on_settings: SingleSignOnSettingsService::from_ref(state),
             mail_queue: MailQueueService::from_ref(state),
             security_notices: SecurityNoticeService::from_ref(state),
             clock: state.clock.clone(),
@@ -93,7 +96,9 @@ impl ResetByMailService {
     }
 
     /// Stores a new link and puts its mail into the queue, unless the address has no account that may
-    /// get one or got enough mails (AC-05.3, AC-05.6).
+    /// get one or got enough mails (AC-05.3, AC-05.6). An account without a password, and one the
+    /// admin lets nobody sign in to with one (TM-08.8), gets a mail that names the provider instead, and
+    /// no link.
     async fn send_link(&self, email: &str) -> Result<(), AppError> {
         let Some(public_url) = &self.public_url else {
             return Ok(());
@@ -107,6 +112,16 @@ impl ResetByMailService {
             .mails_by_address
             .count(account.email.to_lowercase(), now);
         if counted.is_err() {
+            return Ok(());
+        }
+        let settings = self.single_sign_on_settings.current_settings().await?;
+        let takes_password = settings.takes_password_of(&account.role);
+        if !account.has_password || !takes_password {
+            let mail = NoPasswordMail {
+                provider_name: settings.provider_name().to_owned(),
+                takes_password,
+            };
+            self.mail_queue.enqueue(Mail::new(account.email, &mail));
             return Ok(());
         }
         let token = random_token_text()?;
@@ -130,7 +145,8 @@ impl ResetByMailService {
 
     /// Sets the password with a link's token and ends every session of the person (AC-05.4,
     /// AC-05.5). A password that breaks its rule leaves the link working. Every token that does not
-    /// work gets `reset_link_not_found`, before the slow hashing. The account gets a notice (AC-06.7).
+    /// work, and one of an account that no password signs in to (TM-08.8), gets `reset_link_not_found`,
+    /// before the slow hashing. The account gets a notice (AC-06.7).
     pub async fn set_new_password(
         &self,
         token: &str,
@@ -139,11 +155,13 @@ impl ResetByMailService {
     ) -> Result<(), AppError> {
         PasswordResetService::check_password(&new_password).map_err(app_error)?;
         let token_hash = session_token_hash(token);
-        let is_working = self
+        let account = self
             .password_resets
-            .is_reset_working(&token_hash, self.clock.now())
-            .await?;
-        if !is_working {
+            .find_account_of_reset(&token_hash, self.clock.now())
+            .await?
+            .ok_or(AppError::ResetLinkNotFound)?;
+        let settings = self.single_sign_on_settings.current_settings().await?;
+        if !settings.takes_password_of(&account.role) {
             return Err(AppError::ResetLinkNotFound);
         }
         let password_hash = self

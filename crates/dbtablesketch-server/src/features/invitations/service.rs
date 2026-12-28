@@ -16,7 +16,7 @@ use super::invitation::{
 use super::invitation_mail::{InvitationMail, InvitationMailOutcome};
 use super::mail_limits::InvitationMailLimits;
 use super::repository::{
-    AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
+    AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink, UsedInvitation,
 };
 use super::token::InvitationToken;
 use crate::error::AppError;
@@ -50,6 +50,8 @@ pub struct OpenedInvitation {
     pub invitation: Invitation,
     /// Whether an account can be made with it (TM-01.5).
     pub can_create_account: bool,
+    /// Whether that account can have a password (TM-08.8). Without one only the provider makes it.
+    pub takes_password: bool,
 }
 
 /// What the invited person enters to make an account. Not `Debug`, so neither the token nor the
@@ -386,13 +388,9 @@ impl InvitationService {
 
     /// What the link's page shows, signed in or not.
     pub async fn read(&self, token: &InvitationToken) -> Result<OpenedInvitation, AppError> {
-        let invitation = self.find_open(token).await?;
-        let settings = self.instance_settings_service.read().await?;
-        Ok(OpenedInvitation {
-            can_create_account: invitation.target.is_instance()
-                || settings.is_invited_sign_up_open(),
-            invitation,
-        })
+        self.find_open_by_hash(&token.hash())
+            .await?
+            .ok_or(AppError::InvitationNotFound)
     }
 
     /// Lets the user into the invitation's team or onto its diagram, which uses the invitation up, and
@@ -408,25 +406,54 @@ impl InvitationService {
             .await?;
         self.access_changes
             .tell(AccessChange::OfPerson(user.id.clone()));
+        self.tell_inviter(&used, &user.id).await;
+        Ok(used.accepted)
+    }
+
+    /// Tells whoever made the invitation that this person used it (AC-06.3).
+    pub async fn tell_inviter(&self, used: &UsedInvitation, invited_user_id: &str) {
         self.notification_service
             .notify(InvitationAccepted {
-                inviter_user_id: used.inviter_user_id,
-                invited_user_id: user.id.clone(),
+                inviter_user_id: used.inviter_user_id.clone(),
+                invited_user_id: invited_user_id.to_owned(),
                 place: (&used.accepted).into(),
             })
             .await;
-        Ok(used.accepted)
+    }
+
+    /// The invitation whose token has this hash while it works, and whether an account can be made with
+    /// it now (TM-01.5). `None` for every other.
+    pub async fn find_open_by_hash(
+        &self,
+        token_hash: &str,
+    ) -> Result<Option<OpenedInvitation>, AppError> {
+        let now = self.clock.now();
+        let found_invitation = self.invitations.find_invitation(token_hash).await?;
+        let Some(invitation) = found_invitation.filter(|invitation| invitation.is_open(now)) else {
+            return Ok(None);
+        };
+        let settings = self.instance_settings_service.read().await?;
+        Ok(Some(OpenedInvitation {
+            can_create_account: invitation.target.is_instance()
+                || settings.is_invited_sign_up_open(),
+            takes_password: self.sign_up_service.takes_password_of_members().await?,
+            invitation,
+        }))
     }
 
     /// Stores a new member with the invited email. An invitation to a team or a diagram stays, since
     /// accepting it is a step of its own (TM-01.5); one to the instance is used up by it, and works
     /// whatever the settings say about sign-up (SV-10.2). While they close it to everybody else, any
-    /// other request reads only that. `input` is the refusal of a body that cannot be read.
+    /// other request reads only that, and every one while nobody new can sign in with a password
+    /// (TM-08.8). `input` is the refusal of a body that cannot be read.
     pub async fn sign_up(
         &self,
         input: Result<InvitedSignUpInput, AppError>,
         client_address: IpAddr,
     ) -> Result<User, AppError> {
+        if !self.sign_up_service.takes_password_of_members().await? {
+            return Err(AppError::SignUpClosed);
+        }
         let settings = self.instance_settings_service.read().await?;
         let (input, invitation) = if settings.is_invited_sign_up_open() {
             self.sign_up_service.ensure_address_open(client_address)?;

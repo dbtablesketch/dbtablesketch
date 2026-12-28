@@ -25,6 +25,8 @@ export type RunningServer = {
   kill: () => Promise<void>;
   /** Starts it again where it was, on the same port with the same data folder. */
   startAgain: () => Promise<void>;
+  /** Every line the server has written until now: its log and what it says on stderr. */
+  outputLines: readonly string[];
 };
 
 /** How long the binary may take to open its database and listen. */
@@ -173,6 +175,7 @@ export const test = base.extend<{
       await use({
         origin,
         dataFolder,
+        outputLines,
         kill: () => stopServer(serverProcess, "SIGKILL"),
         startAgain: async () => {
           serverProcess = startProcess();

@@ -63,6 +63,14 @@
               level: invitation.level,
             };
       },
+      readSignInWays: async () => ({
+        providerName: openedView.startsWith("provider") ? "Example" : null,
+        isPasswordSignInOn: openedView !== "provider-passwords-off",
+      }),
+      startAtProvider: async () => signInHref,
+      // The state after signing in there.
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved preview
+      leaveTo: (address) => void goto(address),
       signOut: async () => {},
       forgetToken: () => {},
       onAccepted: ({ kind }) => {

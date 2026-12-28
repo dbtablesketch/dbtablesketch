@@ -9,9 +9,13 @@
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { singleSignOnMessages } from "#lib/i18n/single-sign-on-messages.ts";
   import { AuthClient } from "#lib/server-api/auth-client.ts";
+  import { SingleSignOnClient } from "#lib/server-api/single-sign-on-client.ts";
   import { TeamsClient } from "#lib/server-api/teams-client.ts";
 
+  import { ProviderMembersState } from "./provider-members-state.svelte.ts";
+  import ProviderMembers from "./provider-members.svelte";
   import { TeamSettingsState } from "./team-settings-state.svelte.ts";
   import TeamSettings from "./team-settings.svelte";
 
@@ -52,7 +56,37 @@
     },
     { ...labels, unexpectedAnswer: messages.accountPages.unexpectedAnswer },
   );
+  const singleSignOnClient = new SingleSignOnClient(messages.accountPages);
+  const providerMembersState = new ProviderMembersState(
+    {
+      readProviderName: async () => (await authClient.publicInstance()).providerName,
+      listClaimValues: () => singleSignOnClient.listClaimValues(openedTeamId),
+      addClaimValue: (claimValue) => singleSignOnClient.addClaimValue(openedTeamId, claimValue),
+      removeClaimValue: (value) => singleSignOnClient.removeClaimValue(openedTeamId, value),
+      // What else the page may show has changed too.
+      onForbidden: () => void teamState.load(),
+      onSignedOut: () => void goToSignIn(),
+    },
+    {
+      ...singleSignOnMessages.team,
+      roleNames: labels.roleNames,
+      unexpectedAnswer: messages.accountPages.unexpectedAnswer,
+    },
+  );
   void teamState.load();
+
+  // Only whoever runs the team may ask for them.
+  const canManage = $derived(teamState.view.kind === "ready" && teamState.canManage);
+  $effect(() => {
+    if (canManage) {
+      void providerMembersState.load();
+    }
+  });
+
+  // The server answers the values only while the claim that brings members is named.
+  $effect(() => {
+    teamState.isProviderInCharge = providerMembersState.view.kind !== "hidden";
+  });
 
   const pageName = $derived(
     teamState.view.kind === "ready" ? teamState.view.team.name : labels.teams,
@@ -68,4 +102,8 @@
   teamListHref={resolve("/settings/teams")}
   groupsHref={resolve("/settings/teams/[teamId]/groups", { teamId: openedTeamId })}
   auditHref={resolve("/settings/teams/[teamId]/audit", { teamId: openedTeamId })}
-/>
+>
+  {#snippet providerMembers()}
+    <ProviderMembers {providerMembersState} />
+  {/snippet}
+</TeamSettings>

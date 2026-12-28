@@ -4,6 +4,7 @@
   // plan) and which teams (TM-01.9), asks for the password and the email typed out, and keeps Delete disabled until the
   // typed email matches after trimming and without case, as the server compares it (D5). A wrong
   // password shows under its input; any other refusal above the form. Cancel clears the inputs.
+  // An account without a password signs in at the provider again instead (TM-08.9), once the server asks.
   // While a team with other members would have no owner, it names the team and cannot delete.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
@@ -16,25 +17,54 @@
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { readTeamsOfAccount, type TeamsOfAccount } from "#lib/features/teams/teams-of-account.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { providerSignInMessages } from "#lib/i18n/provider-sign-in-messages.ts";
   import { AccountClient } from "#lib/server-api/account-client.ts";
   import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
   import { TeamsClient } from "#lib/server-api/teams-client.ts";
+
+  import SignInAgain from "./sign-in-again.svelte";
 
   type Props = {
     isOpen: boolean;
     /** The signed-in user's email, which the confirmation must match. */
     email: string;
+    hasPassword: boolean;
+    /** What the provider is called, for an account without a password. */
+    providerName: string;
+    /** The email typed out, which is kept over signing in again. */
+    confirmation: string;
+    isSigningInAgain: boolean;
+    /** Why the way to the provider did not start. */
+    signInAgainProblem: string[] | null;
+    onSignInAgain: () => void;
+    /** The design preview's answers in place of a server's. */
+    fetchFunction?: typeof fetch;
     onOpenChange: (isOpen: boolean) => void;
     /** Called once the server deleted the account and cleared the cookie. */
     onDeleted: () => Promise<void> | void;
   };
 
-  let { isOpen, email, onOpenChange, onDeleted }: Props = $props();
+  let {
+    isOpen,
+    email,
+    hasPassword,
+    providerName,
+    confirmation = $bindable(),
+    isSigningInAgain,
+    signInAgainProblem,
+    onSignInAgain,
+    fetchFunction,
+    onOpenChange,
+    onDeleted,
+  }: Props = $props();
 
   const labels = messages.settingsPages;
   const accountLabels = messages.accountPages;
-  const accountClient = new AccountClient(accountLabels);
-  const teamsClient = new TeamsClient(accountLabels);
+  // The dialog never gets another one.
+  // svelte-ignore state_referenced_locally
+  const requestFetch = fetchFunction;
+  const accountClient = new AccountClient(accountLabels, requestFetch);
+  const teamsClient = new TeamsClient(accountLabels, requestFetch);
   const noTeams: TeamsOfAccount = { deletedTeamNames: [], ownerlessTeamNames: [] };
 
   /** How many diagrams go with the account; null while counting or when the count failed. */
@@ -43,15 +73,15 @@
   /** The teams the deletion is about; none when they could not be read, and the server decides. */
   let teamsOfAccount = $state.raw<TeamsOfAccount>(noTeams);
   let password = $state("");
-  let confirmation = $state("");
   let isDeleting = $state(false);
   let passwordError = $state<string | null>(null);
   let problem = $state<string[] | null>(null);
+  let isSignInAgainNeeded = $state(false);
   let passwordInput = $state<HTMLInputElement | null>(null);
 
   const canDelete = $derived(
     isEmailTypedOut(confirmation, email) &&
-      password !== "" &&
+      (!hasPassword || password !== "") &&
       !isCountingDiagrams &&
       !isDeleting &&
       teamsOfAccount.ownerlessTeamNames.length === 0,
@@ -84,6 +114,7 @@
     confirmation = "";
     passwordError = null;
     problem = null;
+    isSignInAgainNeeded = false;
   }
 
   function changeOpen(isOpenNow: boolean) {
@@ -104,8 +135,11 @@
     isDeleting = true;
     passwordError = null;
     problem = null;
+    isSignInAgainNeeded = false;
     try {
-      await accountClient.deleteAccount({ password, confirmation });
+      await accountClient.deleteAccount(
+        hasPassword ? { password, confirmation } : { confirmation },
+      );
     } catch (error) {
       isDeleting = false;
       showRefusal(error);
@@ -132,6 +166,10 @@
     }
     if (error.code === "wrong_password") {
       passwordError = error.fields.current_password?.message ?? error.message;
+      return;
+    }
+    if (error.code === "sign_in_again") {
+      isSignInAgainNeeded = true;
       return;
     }
     if (error.code === "too_many_sign_ins" && error.retryAfterSeconds !== null) {
@@ -167,16 +205,28 @@
       {:else if problem}
         <FormProblem lines={problem} />
       {/if}
-      <AccountFormField
-        id="delete-account-password"
-        type="password"
-        label={labels.deletePasswordLabel}
-        autocomplete="current-password"
-        bind:value={password}
-        bind:input={passwordInput}
-        error={passwordError}
-        isDisabled={isDeleting}
-      />
+      {#if isSignInAgainNeeded}
+        {#if signInAgainProblem}
+          <FormProblem lines={signInAgainProblem} />
+        {/if}
+        <SignInAgain {providerName} isBusy={isSigningInAgain} {onSignInAgain} />
+      {:else if !hasPassword}
+        <p class="text-sm wrap-anywhere text-muted-foreground">
+          {providerSignInMessages.account.deleteHint(providerName)}
+        </p>
+      {/if}
+      {#if hasPassword}
+        <AccountFormField
+          id="delete-account-password"
+          type="password"
+          label={labels.deletePasswordLabel}
+          autocomplete="current-password"
+          bind:value={password}
+          bind:input={passwordInput}
+          error={passwordError}
+          isDisabled={isDeleting}
+        />
+      {/if}
       <AccountFormField
         id="delete-account-confirmation"
         label={labels.deleteConfirmationLabel}

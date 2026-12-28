@@ -3,7 +3,7 @@
   // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
   // expiry of its snapshot links (PG-05.1), the update check mode (SV-08.1) and the days the audit
   // log keeps (SV-12.6), then Email
-  // (SV-11, email-section.svelte) and the Updates
+  // (SV-11, email-section.svelte), Single sign-on (TM-08, single-sign-on-section.svelte) and the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
   // Save sends only the changed settings and shows the values the server saved, or its error
   // under the refused setting (decision D6). Anyone but the admin is sent to /settings/account
@@ -19,6 +19,7 @@
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import EmailSection from "#lib/features/settings/email-section.svelte";
   import { EmailSettingsState } from "#lib/features/settings/email-settings-state.svelte.ts";
+  import { loadSingleSignOnSection } from "#lib/features/settings/load-single-sign-on.ts";
   import NumberSettingField from "#lib/features/settings/number-setting-field.svelte";
   import SettingSwitch from "#lib/features/settings/setting-switch.svelte";
   import { useSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
@@ -47,10 +48,14 @@
       readSettings: () => emailClient.readSettings(),
       saveSettings: (changes) => emailClient.saveSettings(changes),
       sendTestMail: () => emailClient.sendTestMail(),
-      onForbidden: () => void goto(resolve("/settings/account"), { replaceState: true }),
+      onForbidden: leaveToAccount,
     },
     messages.accountPages.unexpectedAnswer,
   );
+
+  function leaveToAccount() {
+    void goto(resolve("/settings/account"), { replaceState: true });
+  }
 
   // The navigation shows Notifications as soon as email is turned on here (AC-06).
   $effect(() => {
@@ -423,6 +428,11 @@
 
     {#if loadState === "ready"}
       <EmailSection {emailState} />
+      {#if loadSingleSignOnSection !== undefined}
+        {#await loadSingleSignOnSection() then SingleSignOnSection}
+          <SingleSignOnSection onForbidden={leaveToAccount} />
+        {/await}
+      {/if}
     {/if}
 
     {#if loadState === "ready" && updateStatusState !== "loading"}

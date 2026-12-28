@@ -1,19 +1,23 @@
 //! The rules of teams (TM-01.1, TM-01.7, TM-02): anybody makes one and owns it, its members see it
 //! and nobody else does, and it is run by role.
 
+use std::borrow::Cow;
 use std::net::IpAddr;
 use std::sync::Arc;
 
 use axum::extract::FromRef;
 
-use super::repository::{NewTeam, Team, TeamMember, TeamRepository};
+use super::repository::{ClaimValue, NewTeam, Team, TeamMember, TeamRepository};
 use super::role::{RoleCheck, TeamRole, team_not_found};
-use crate::error::AppError;
+use crate::error::{AppError, FieldError};
 use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::name_field_error;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
+use crate::features::invitations::invitation::invited_role;
+use crate::features::single_sign_on::settings::is_claim_text;
+use crate::features::single_sign_on::settings_service::SingleSignOnSettingsService;
 use crate::state::AppState;
 
 /// Makes and runs teams for the signed-in user, with the ports it needs.
@@ -21,6 +25,7 @@ use crate::state::AppState;
 pub struct TeamService {
     teams: Arc<dyn TeamRepository>,
     access_changes: Arc<dyn AccessChanges>,
+    single_sign_on_settings: SingleSignOnSettingsService,
     clock: Arc<dyn Clock>,
 }
 
@@ -29,6 +34,7 @@ impl FromRef<AppState> for TeamService {
         Self {
             teams: state.teams.clone(),
             access_changes: state.access_changes.clone(),
+            single_sign_on_settings: SingleSignOnSettingsService::from_ref(state),
             clock: state.clock.clone(),
         }
     }
@@ -142,6 +148,7 @@ impl TeamService {
                 team_id,
                 member_user_id,
                 new_role,
+                self.single_sign_on_settings.fills_teams().await?,
                 self.audit_source(user),
             )
             .await?;
@@ -157,7 +164,13 @@ impl TeamService {
         member_user_id: &str,
     ) -> Result<(), AppError> {
         self.teams
-            .remove_member(&user.id, team_id, member_user_id, self.audit_source(user))
+            .remove_member(
+                &user.id,
+                team_id,
+                member_user_id,
+                self.single_sign_on_settings.fills_teams().await?,
+                self.audit_source(user),
+            )
             .await?;
         self.tell_change(member_user_id);
         Ok(())
@@ -177,6 +190,87 @@ impl TeamService {
             .tell(AccessChange::OfPerson(user_id.to_owned()));
     }
 
+    /// The values of the provider's claim whose people the team takes, by value (TM-10.1), for its owners
+    /// and admins. 404 for everybody while the instance admin has named no claim.
+    pub async fn list_claim_values(
+        &self,
+        user: &User,
+        team_id: &str,
+    ) -> Result<Vec<ClaimValue>, AppError> {
+        self.ensure_fills_team(user, team_id).await?;
+        let mut claim_values = self.teams.list_claim_values(team_id).await?;
+        claim_values.sort_by(|one, other| one.value.cmp(&other.value));
+        Ok(claim_values)
+    }
+
+    /// Has the team take people with this value as members or admins, or gives a value it has the other
+    /// role. A role no value can have answers `invalid_role`.
+    pub async fn add_claim_value(
+        &self,
+        user: &User,
+        team_id: &str,
+        value: &str,
+        role_text: &str,
+    ) -> Result<ClaimValue, AppError> {
+        self.ensure_fills_team(user, team_id).await?;
+        let claim_value = ClaimValue {
+            value: checked_claim_value(value)?,
+            role: invited_role(role_text)?,
+        };
+        self.teams
+            .store_claim_value(
+                RoleCheck::new(&user.id, TeamRole::Admin),
+                team_id,
+                &claim_value,
+                self.audit_source(user),
+            )
+            .await?;
+        Ok(claim_value)
+    }
+
+    /// Has the team take nobody for this value any more (TM-10.6), 404 when it took none.
+    pub async fn remove_claim_value(
+        &self,
+        user: &User,
+        team_id: &str,
+        value: &str,
+    ) -> Result<(), AppError> {
+        self.ensure_fills_team(user, team_id).await?;
+        // One that breaks the rule is stored nowhere, and a database may refuse its characters.
+        let is_removed = match checked_claim_value(value) {
+            Ok(value) => {
+                self.teams
+                    .delete_claim_value(
+                        RoleCheck::new(&user.id, TeamRole::Admin),
+                        team_id,
+                        &value,
+                        self.audit_source(user),
+                    )
+                    .await?
+            }
+            Err(_) => false,
+        };
+        if !is_removed {
+            return Err(AppError::NotFound {
+                message: "The team takes nobody for this value.".to_owned(),
+            });
+        }
+        Ok(())
+    }
+
+    /// Whether the user runs the team, refused as [`RoleCheck::judge`] does, and the instance admin has
+    /// named the claim that fills it, 404 otherwise.
+    async fn ensure_fills_team(&self, user: &User, team_id: &str) -> Result<(), AppError> {
+        let team = self.teams.find(&user.id, team_id).await?;
+        RoleCheck::new(&user.id, TeamRole::Admin).judge(team.map(|team| team.role))?;
+        if !self.single_sign_on_settings.fills_teams().await? {
+            return Err(AppError::NotFound {
+                message: "Teams on this server take nobody from a sign-in provider.".to_owned(),
+            });
+        }
+        Ok(())
+    }
+
     /// Who the log says did it, and when.
     fn audit_source<'a>(&self, user: &'a User) -> AuditSource<'a> {
         AuditSource::by_user(&user.id, self.clock.now())
@@ -189,4 +283,18 @@ pub(crate) fn checked_name(name: &str) -> Result<String, AppError> {
         Some(field_error) => Err(AppError::InvalidFields(vec![field_error])),
         None => Ok(name.trim().to_owned()),
     }
+}
+
+/// A value of the provider's claim without the white space around it, which is compared letter for
+/// letter; `invalid_fields` when it is empty or too long.
+fn checked_claim_value(value: &str) -> Result<String, AppError> {
+    let value = value.trim();
+    if value.is_empty() || !is_claim_text(value) {
+        return Err(AppError::InvalidFields(vec![FieldError {
+            field: Cow::Borrowed("value"),
+            code: "claim_value_invalid",
+            message: "Enter 1 to 500 characters without line breaks.",
+        }]));
+    }
+    Ok(value.to_owned())
 }

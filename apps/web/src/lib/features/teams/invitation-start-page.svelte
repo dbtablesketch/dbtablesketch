@@ -11,6 +11,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { AccountClient } from "#lib/server-api/account-client.ts";
   import { AuthClient } from "#lib/server-api/auth-client.ts";
+  import { ProviderClient } from "#lib/server-api/provider-client.ts";
   import { TeamsClient } from "#lib/server-api/teams-client.ts";
 
   import InvitationPage from "./invitation-page.svelte";
@@ -20,6 +21,7 @@
   const authClient = new AuthClient(labels);
   const accountClient = new AccountClient(labels);
   const teamsClient = new TeamsClient(labels);
+  const providerClient = new ProviderClient(labels);
   const tokenKeeper = new LinkTokenKeeper("invitation");
 
   const invitationState = new InvitationState(
@@ -28,7 +30,12 @@
       currentUser: () => authClient.currentUser(),
       signUp: (details) => teamsClient.signUpWithInvitation(details),
       accept: (token) => teamsClient.acceptInvitation(token),
-      signOut: () => accountClient.signOut(),
+      readSignInWays: () => authClient.publicInstance(),
+      startAtProvider: (token) => providerClient.startWithInvitation(token, resolve("/invite")),
+      leaveTo: (address) => window.location.assign(address),
+      signOut: async () => {
+        await accountClient.signOut();
+      },
       forgetToken: () => tokenKeeper.forget(),
       onAccepted: (accepted) => {
         if (accepted.kind === "diagram") {

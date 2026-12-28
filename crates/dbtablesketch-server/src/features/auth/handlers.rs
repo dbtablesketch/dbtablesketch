@@ -10,11 +10,15 @@ use axum::response::{IntoResponse, Response};
 use super::client_address::ClientAddress;
 use super::cookie::{SessionCookies, cleared_cookie_answer, session_token_from_headers};
 use super::current_user::CurrentUser;
-use super::dto::{SetupRequest, SetupStatusBody, SignInRequest, SignUpRequest, UserBody};
+use super::dto::{
+    SetupRequest, SetupStatusBody, SignInRequest, SignUpRequest, SignedOutBody, UserBody,
+};
+use super::repository::SignedInWith;
 use super::session_service::{SessionService, SignInInput, StartedSession};
 use super::setup_service::{SetupInput, SetupService};
 use super::sign_up_service::{SignUpInput, SignUpService};
 use crate::error::AppError;
+use crate::features::single_sign_on::sign_out::ProviderSignOutService;
 
 /// `GET /api/setup` (SV-03.6): whether setup asks for the token, while no user exists; 409
 /// `already_set_up` after.
@@ -114,14 +118,24 @@ pub async fn current_session(current_user: CurrentUser) -> Json<UserBody> {
 }
 
 /// `POST /api/auth/sign-out` (SV-04.9): ends this browser's session when there is one and clears
-/// the cookie; 204 either way.
+/// the cookie; 204 either way. For a session from a provider that has an address to sign out at, 200
+/// with that address, which the page offers and nobody is sent to unasked (TM-08.9).
 pub async fn sign_out(
     State(session_service): State<SessionService>,
+    State(provider_sign_out): State<ProviderSignOutService>,
     State(session_cookies): State<SessionCookies>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    if let Some(token) = session_token_from_headers(&headers) {
-        session_service.sign_out(&token).await?;
+    let ended_session = match session_token_from_headers(&headers) {
+        Some(token) => session_service.sign_out(&token).await?,
+        None => None,
+    };
+    if ended_session == Some(SignedInWith::Provider)
+        && let Some(provider_sign_out) = provider_sign_out.find().await
+    {
+        let cookie = session_cookies.clear();
+        let body = SignedOutBody { provider_sign_out };
+        return Ok(([(SET_COOKIE, cookie)], Json(body)).into_response());
     }
     Ok(cleared_cookie_answer(session_cookies))
 }
@@ -146,7 +160,7 @@ pub(crate) fn signed_in_answer(
     started_session: StartedSession,
     session_cookies: SessionCookies,
 ) -> Response {
-    let cookie = session_cookies.set(started_session.token.as_str());
+    let cookie = session_cookies.set(started_session.token.as_str(), started_session.lifetime);
     let body: UserBody = started_session.user.into();
     (status, [(SET_COOKIE, cookie)], Json(body)).into_response()
 }

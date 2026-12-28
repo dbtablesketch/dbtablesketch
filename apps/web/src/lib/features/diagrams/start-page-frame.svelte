@@ -101,7 +101,7 @@
       <a
         class="hidden text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
         href={isServerMode ? sourceLink.url : sourceCodeUrl}
-        rel="external noopener">{messages.sourceCode}</a
+        rel="external noopener">{sourceLink.label}</a
       >
       {@render barButton()}
       <ThemeToggle label={messages.toggleTheme} />

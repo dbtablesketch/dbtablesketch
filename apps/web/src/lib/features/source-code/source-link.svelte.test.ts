@@ -30,17 +30,25 @@ describe("SourceLink", () => {
     const sourceLink = new SourceLink(buildSourceUrl, null);
     await sourceLink.askServer();
     expect(sourceLink.url).toBe(buildSourceUrl);
+    expect(sourceLink.label).toBe("Star on GitHub");
   });
 
   test("SV-09.3 server mode takes the server's link and asks only once", async () => {
     const { calls, readPublicInstance } = readerAnswering([
-      { isSignUpOpen: false, isEmailOn: false, sourceUrl: "https://git.example.com/fork" },
+      {
+        isSignUpOpen: false,
+        isEmailOn: false,
+        providerName: null,
+        isPasswordSignInOn: true,
+        sourceUrl: "https://git.example.com/fork",
+      },
     ]);
     const sourceLink = new SourceLink(buildSourceUrl, readPublicInstance);
     expect(sourceLink.url).toBe(buildSourceUrl);
     await Promise.all([sourceLink.askServer(), sourceLink.askServer()]);
     await sourceLink.askServer();
     expect(sourceLink.url).toBe("https://git.example.com/fork");
+    expect(sourceLink.label).toBe("Source code");
     expect(calls.count).toBe(1);
   });
 
@@ -54,8 +62,15 @@ describe("SourceLink", () => {
 
     const withoutLink = new SourceLink(
       buildSourceUrl,
-      readerAnswering([{ isSignUpOpen: true, isEmailOn: false, sourceUrl: null }])
-        .readPublicInstance,
+      readerAnswering([
+        {
+          isSignUpOpen: true,
+          isEmailOn: false,
+          providerName: null,
+          isPasswordSignInOn: true,
+          sourceUrl: null,
+        },
+      ]).readPublicInstance,
     );
     await withoutLink.askServer();
     expect(withoutLink.url).toBe(buildSourceUrl);

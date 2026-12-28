@@ -181,6 +181,32 @@ describe("the account client", () => {
     expect(requests[0]?.init.body).toBeUndefined();
   });
 
+  test("TM-08.9 sign out answers where to sign out of the provider, only as a web address", async () => {
+    const signedOut = (address: unknown) =>
+      jsonResponse(200, { provider_sign_out: { provider_name: "Example", address } });
+    const { client } = fakeFetch([
+      signedOut("https://login.example.com/logout?client_id=diagrams"),
+      signedOut("javascript:alert(1)"),
+      jsonResponse(200, {}),
+      noContentResponse(),
+    ]);
+    expect(await client.signOut()).toEqual({
+      providerName: "Example",
+      address: "https://login.example.com/logout?client_id=diagrams",
+    });
+    for (let answerNumber = 0; answerNumber < 3; answerNumber += 1) {
+      expect(await client.signOut()).toBeNull();
+    }
+  });
+
+  test("TM-08.9 an account without a password sends none", async () => {
+    const { client, requests } = fakeFetch([noContentResponse(), noContentResponse()]);
+    await client.changePassword({ newPassword });
+    await client.deleteAccount({ confirmation: member.email });
+    expect(sentBody(requests[0])).toEqual({ new_password: newPassword });
+    expect(sentBody(requests[1])).toEqual({ confirmation: member.email });
+  });
+
   test("AC-01.8 a sign-out refused without an API answer is unexpected", async () => {
     const { client } = fakeFetch([new Response("Bad gateway", { status: 502 })]);
 

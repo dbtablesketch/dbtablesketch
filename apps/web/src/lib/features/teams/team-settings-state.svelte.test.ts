@@ -289,3 +289,34 @@ test("TM-09.4 the status is read again, but not over a newer change and not with
   await withoutEmail.state.readMailStatusAgain();
   expect(listInvitations).toHaveBeenCalledOnce();
 });
+
+test("TM-10.4 whom the provider put into the team can only be made an owner, and only by one", async () => {
+  const fromProvider: TeamMember = { ...cleo, isFromProvider: true };
+  const members = [ada, bea, fromProvider];
+  const { state } = await openedBy(ada, {}, members);
+  // Without a claim named nobody decides about them, so they are like the others.
+  expect(state.rolesFor(fromProvider)).toEqual(["member", "admin", "owner"]);
+  expect(state.canRemove(fromProvider)).toBe(true);
+
+  state.isProviderInCharge = true;
+  expect(state.rolesFor(fromProvider)).toEqual(["admin", "owner"]);
+  expect(state.canRemove(fromProvider)).toBe(false);
+  expect(state.rolesFor(bea)).toEqual(["member", "admin", "owner"]);
+  expect(state.canRemove(bea)).toBe(true);
+
+  const adminPage = await openedBy(fromProvider, {}, [...members, { ...bea, userId: "dan" }]);
+  adminPage.state.isProviderInCharge = true;
+  // Their own role too: they can leave the team instead.
+  expect(adminPage.state.rolesFor(fromProvider)).toEqual([]);
+  expect(adminPage.state.canRemove(bea)).toBe(true);
+});
+
+test("TM-10.4 a member from the provider who is made an owner is one by hand", async () => {
+  const fromProvider: TeamMember = { ...bea, isFromProvider: true };
+  const { state } = await openedBy(ada, {}, [ada, fromProvider]);
+  state.isProviderInCharge = true;
+  await state.chooseRole(fromProvider, "owner");
+  const madeOwner = shownMembers(state).find(({ userId }) => userId === "bea");
+  expect(madeOwner).toEqual({ ...bea, role: "owner" });
+  expect(state.canRemove(madeOwner as TeamMember)).toBe(true);
+});

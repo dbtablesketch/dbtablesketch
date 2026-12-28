@@ -191,7 +191,7 @@ Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#routes) (`/sett
 - [x] SV-05.7 `GET /api/instance/public` needs no session and answers only what the signed-out pages need (`sign_up_open`, `email_on` for AC-05.1 and the source link of SV-09.3), never another setting. (#757)
 - [x] SV-05.8 A request body larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES` (default 64 MiB, a safety bound well above the largest supported diagram, not a feature limit) answers 413 with the code `diagram_too_large`; the editor shows that message and keeps the unsaved changes. (#757)
 
-Later: the name of the provider's button in SV-05.7's answer, which `/login` needs, and nothing more of it (Phase 3, TM-08.2). Later: SMTP settings and email: invites, notifications and password reset by email (Phase 3, SV-11, TM-09, AC-05, AC-06). Later: user management by the admin (Phase 3, SV-10).
+Later: the name of the provider's button (`provider_name`) in SV-05.7's answer, and `password_sign_in: false` while only instance admins can sign in with a password, both of which `/login` needs, each left out otherwise, and nothing more of single sign-on (Phase 3, TM-08.2, TM-08.8). Later: SMTP settings and email: invites, notifications and password reset by email (Phase 3, SV-11, TM-09, AC-05, AC-06). Later: user management by the admin (Phase 3, SV-10).
 
 ## SV-06 Server storage with autosave
 
@@ -242,7 +242,7 @@ Phase 1b. Plan: [08-releases.md](../08-releases.md#in-app-version-and-update-che
 
 ## SV-09 Source code link
 
-Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#editor-layout) (Help > About), [08-releases.md](../08-releases.md#in-app-version-and-update-check), decision D1 (AGPL-3.0) in [04-decisions.md](../04-decisions.md). The AGPL asks a server to offer its users the source of the version they use. Help > About already links the source (PG-10.3); SV-09 makes it the exact version and adds it where no editor is open.
+Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#editor-layout) (Help > About), [08-releases.md](../08-releases.md#in-app-version-and-update-check), decision D1 (AGPL-3.0) in [04-decisions.md](../04-decisions.md). The AGPL asks a server to offer its users the source of the version they use. Help > About already links the source (PG-10.3); SV-09 makes it the exact version and adds it where no editor is open. The link reads "Star on GitHub" (owner, 2026-12-28), and "Source code" on a modified build, where it leads to that build's own source (SV-09.3).
 
 - [x] SV-09.1 The source link points to the running version's source: `https://github.com/shibbirweb/dbtablesketch/tree/v<version>` for a release build and `https://github.com/shibbirweb/dbtablesketch/tree/<commit>` (the full commit hash the build was made from) for any other build; a unit test covers a stable, a beta and a development build. (#795)
 - [x] SV-09.2 Help > About shows the source link in static mode and in server mode, and in server mode the dashboard, `/login` and `/setup` show it in their footer, so a visitor who has not signed in sees it too (Playwright on both builds checks the link's `href`). (#795)

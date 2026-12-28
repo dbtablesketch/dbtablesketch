@@ -41,6 +41,17 @@ pub struct TeamMember {
     pub email: String,
     /// The person's role in the team.
     pub role: TeamRole,
+    /// Whether they are in it because of the sign-in provider (TM-10.4).
+    pub is_from_provider: bool,
+}
+
+/// A value of the provider's claim whose people a team takes (TM-10.1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClaimValue {
+    /// The value, letter for letter as the provider writes it.
+    pub value: String,
+    /// The role they get, member or admin.
+    pub role: TeamRole,
 }
 
 /// Where teams and their members are stored. A write judges who asks in its own transaction, with
@@ -83,14 +94,15 @@ pub trait TeamRepository: Send + Sync {
     /// The team's members, in no order. Whoever asks was checked before.
     async fn list_members(&self, team_id: &str) -> Result<Vec<TeamMember>, AppError>;
 
-    /// Gives a member a role and answers the member as they are now. This and the two below are
-    /// refused as [`super::role::MemberChangeCheck::judge`] does.
+    /// Gives a member a role and answers the member as they are now, in the team by hand from
+    /// then on. This and the two below are refused as [`super::role::MemberChangeCheck::judge`] does.
     async fn change_role(
         &self,
         user_id: &str,
         team_id: &str,
         member_user_id: &str,
         new_role: TeamRole,
+        is_provider_in_charge: bool,
         audit_source: AuditSource<'_>,
     ) -> Result<TeamMember, AppError>;
 
@@ -102,6 +114,7 @@ pub trait TeamRepository: Send + Sync {
         user_id: &str,
         team_id: &str,
         member_user_id: &str,
+        is_provider_in_charge: bool,
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
 
@@ -112,4 +125,27 @@ pub trait TeamRepository: Send + Sync {
         team_id: &str,
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
+
+    /// The values the team takes people of, in no order. Whoever asks was checked before.
+    async fn list_claim_values(&self, team_id: &str) -> Result<Vec<ClaimValue>, AppError>;
+
+    /// Has the team take people with this value from their next sign-in on, or with another role; refused
+    /// as [`RoleCheck::judge`] does.
+    async fn store_claim_value(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        claim_value: &ClaimValue,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError>;
+
+    /// Has the team take nobody for this value any more; `false` when it took none. Its people leave at
+    /// their next sign-in (TM-10.6). Refused as [`RoleCheck::judge`] does.
+    async fn delete_claim_value(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        value: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError>;
 }

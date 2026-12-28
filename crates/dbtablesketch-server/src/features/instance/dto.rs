@@ -18,6 +18,14 @@ pub struct PublicInstanceBody {
     /// Whether this instance sends email, so `/login` links to `/forgot-password` (AC-05.1). Off,
     /// and on with settings that cannot work, both answer `false`; no other email setting is here.
     pub email_on: bool,
+    /// The name of the sign-in provider, for "Continue with <name>" and the pages of the teams (TM-08.2,
+    /// TM-10.1). Left out without a provider that people can sign in at.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub provider_name: Option<String>,
+    /// `false` while only instance admins can sign in with a password, so `/login` keeps the form behind
+    /// "Sign in as admin" (TM-08.8), also when nobody can sign in at the provider. Left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password_sign_in: Option<bool>,
     /// Where the running version's source code is, for the footer of every server page
     /// (SV-09.3): `DBTABLESKETCH_SOURCE_URL` when it is set, else the build's own source.
     pub source_url: String,

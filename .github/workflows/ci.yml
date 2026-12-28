@@ -474,8 +474,9 @@ jobs:
   # Playwright against the real `dbtablesketch` binary serving the app's server build
   # (PUBLIC_APP_MODE=server, served from `/`; decision D2 of docs/plans/tasks/server-accounts/).
   # The debug binary reads apps/web/build from disk, so the app is built before the binary runs.
-  # Every test starts its own server on a free port with a fresh data folder. Runs when the
-  # server or the app changed.
+  # Every test starts its own server on a free port with a fresh data folder. The tests of the real
+  # sign-in provider share one Keycloak in a container (TM-08.2, TM-10). Runs when the server or the
+  # app changed.
   server-e2e:
     name: server e2e
     needs: [changes, wasm]
@@ -486,6 +487,23 @@ jobs:
         run: echo "No Rust, JavaScript or TypeScript changes, nothing to test against the server."
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Passwords for Keycloak, made for this run
+        run: |
+          for name in KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_PERSON_PASSWORD KEYCLOAK_CLIENT_SECRET; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Start Keycloak, the real sign-in provider (TM-08.2); it starts up during the builds
+        run: |
+          docker run --detach --name keycloak --publish 127.0.0.1:8080:8080 \
+            --env KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+            --env KC_BOOTSTRAP_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" \
+            --env KEYCLOAK_PERSON_PASSWORD --env KEYCLOAK_CLIENT_SECRET \
+            --volume "$PWD/apps/web/tests/server/real-provider/realm.json:/opt/keycloak/data/import/realm.json:ro" \
+            quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
@@ -522,9 +540,20 @@ jobs:
         working-directory: apps/web
         run: bunx playwright install --with-deps chromium
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Keycloak answers with its discovery document
+        run: |
+          curl --silent --show-error --fail --output /dev/null \
+            --retry 60 --retry-delay 2 --retry-all-errors \
+            "$KEYCLOAK_ADDRESS/realms/office/.well-known/openid-configuration" \
+            || { docker logs keycloak; exit 1; }
+        env:
+          KEYCLOAK_ADDRESS: http://127.0.0.1:8080
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: Playwright tests against the server
         working-directory: apps/web
         run: bun run test:server-e2e
+        env:
+          KEYCLOAK_ADDRESS: http://127.0.0.1:8080
       - if: failure() && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

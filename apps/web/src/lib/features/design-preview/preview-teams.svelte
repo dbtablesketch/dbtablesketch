@@ -5,6 +5,8 @@
   import { resolve } from "$app/paths";
 
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
+  import { ProviderMembersState } from "#lib/features/teams/provider-members-state.svelte.ts";
+  import ProviderMembers from "#lib/features/teams/provider-members.svelte";
   import { TeamGroupsState } from "#lib/features/teams/team-groups-state.svelte.ts";
   import TeamGroups from "#lib/features/teams/team-groups.svelte";
   import { TeamListState } from "#lib/features/teams/team-list-state.svelte.ts";
@@ -13,16 +15,26 @@
   import TeamSettings from "#lib/features/teams/team-settings.svelte";
   import { messages } from "#lib/i18n/en.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
+  import { singleSignOnMessages } from "#lib/i18n/single-sign-on-messages.ts";
   import type { TeamRole } from "#lib/server-api/teams-client.ts";
 
   import {
     previewGroupRequests,
+    previewProviderRequests,
     previewTeamRequests,
     previewTeams,
     previewUserIds,
   } from "./preview-team.ts";
 
-  type ViewName = "list" | "no-teams" | "groups" | "groups-member" | "owner-email" | TeamRole;
+  type ViewName =
+    | "list"
+    | "no-teams"
+    | "groups"
+    | "groups-member"
+    | "owner-email"
+    | "provider"
+    | "provider-empty"
+    | TeamRole;
 
   let { viewName }: { viewName: ViewName } = $props();
 
@@ -49,11 +61,15 @@
     return listState;
   }
 
-  function openTeam(viewerRole: TeamRole, isEmailOn = false): TeamSettingsState {
+  function openTeam(
+    viewerRole: TeamRole,
+    isEmailOn = false,
+    hasProviderMembers = false,
+  ): TeamSettingsState {
     const teamState = new TeamSettingsState(
       previewUserIds[viewerRole],
       {
-        ...previewTeamRequests(viewerRole, isEmailOn),
+        ...previewTeamRequests(viewerRole, isEmailOn, hasProviderMembers),
         onLeft: () => open("list"),
         onDeleted: () => open("list"),
         onSignedOut: () => {},
@@ -62,6 +78,23 @@
     );
     void teamState.load();
     return teamState;
+  }
+
+  function openProviderMembers(): ProviderMembersState {
+    const providerMembersState = new ProviderMembersState(
+      {
+        ...previewProviderRequests(openedView),
+        onForbidden: () => {},
+        onSignedOut: () => {},
+      },
+      {
+        ...singleSignOnMessages.team,
+        roleNames: messages.teamSettings.roleNames,
+        unexpectedAnswer,
+      },
+    );
+    void providerMembersState.load();
+    return providerMembersState;
   }
 
   function openGroups(viewerRole: TeamRole): TeamGroupsState {
@@ -84,6 +117,9 @@
         return { groupsState: openGroups("member"), teamHref: previewAddress("member") };
       case "owner-email":
         return { teamState: openTeam("owner", true), groupsHref: previewAddress("groups") };
+      case "provider":
+      case "provider-empty":
+        return { teamState: openTeam("owner", false, true), groupsHref: previewAddress("groups") };
       default:
         return {
           teamState: openTeam(openedView),
@@ -93,6 +129,13 @@
   }
 
   const shown = openView();
+  const providerMembersState = openProviderMembers();
+
+  $effect(() => {
+    if (shown.teamState !== undefined) {
+      shown.teamState.isProviderInCharge = providerMembersState.view.kind !== "hidden";
+    }
+  });
 
   const sections = [
     { href: previewAddress("list"), label: messages.teamSettings.teams, isCurrent: true },
@@ -108,7 +151,11 @@
       teamListHref={previewAddress("list")}
       groupsHref={shown.groupsHref}
       auditHref={resolve("/design-preview/audit/[[state]]", { state: "team" })}
-    />
+    >
+      {#snippet providerMembers()}
+        <ProviderMembers {providerMembersState} />
+      {/snippet}
+    </TeamSettings>
   {:else if shown.groupsState}
     <TeamGroups groupsState={shown.groupsState} teamHref={shown.teamHref} />
   {/if}

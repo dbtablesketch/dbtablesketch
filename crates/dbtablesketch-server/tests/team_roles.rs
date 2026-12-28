@@ -188,12 +188,14 @@ async fn the_members_are_listed_by_name_with_their_email_and_role() {
                 "name": OWNER_NAME,
                 "email": OWNER_EMAIL,
                 "role": "owner",
+                "is_from_provider": false,
             },
             {
                 "user_id": MEMBER_USER_ID,
                 "name": "Grace Hopper",
                 "email": "grace@example.com",
                 "role": "member",
+                "is_from_provider": false,
             },
         ])
     );

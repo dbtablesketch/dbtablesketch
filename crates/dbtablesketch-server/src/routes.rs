@@ -41,6 +41,7 @@ use crate::features::playground::routes::playground_routes;
 use crate::features::sharing::routes::{
     EMBED_PATH_PREFIX, SHARE_ID_PATH_PREFIXES, SHARED_VIEW_PATH_PREFIX, sharing_routes,
 };
+use crate::features::single_sign_on::routes::single_sign_on_routes;
 use crate::features::snapshots::routes::{
     SNAPSHOT_API_PATH_PREFIX, SNAPSHOT_ID_PATH_PREFIXES, SNAPSHOT_PAGE_PATH_PREFIX, snapshot_routes,
 };
@@ -158,6 +159,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(instance_user_routes())
         .merge(audit_routes())
         .merge(email_routes())
+        .merge(single_sign_on_routes())
         .merge(playground_routes())
         .merge(update_check_routes());
     #[cfg(debug_assertions)]

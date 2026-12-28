@@ -480,7 +480,8 @@ async fn ac_01_3_the_repository_stores_one_member_per_email_without_regard_to_ca
         id: user_id,
         name: "Ana Lima".to_owned(),
         email: email.to_owned(),
-        password_hash: "stored-hash".to_owned(),
+        password_hash: Some("stored-hash".to_owned()),
+        email_confirmed_at: None,
         role: MEMBER_ROLE.to_owned(),
         created_at: fixed_now(),
     };

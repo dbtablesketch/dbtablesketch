@@ -6,7 +6,9 @@
 // link and a page load asks the server once. The auth client loads only in server mode, so the
 // static build carries none of it.
 import { isServerMode, sourceCodeUrl } from "#lib/app-info.ts";
+import { messages } from "#lib/i18n/en.ts";
 import type { PublicInstance } from "#lib/server-api/auth-client.ts";
+import { repositoryUrl } from "#lib/source-code-link.ts";
 
 /** Reads the server's public answer; null in the static build, which has no server. */
 export type PublicInstanceReader = (() => Promise<PublicInstance>) | null;
@@ -14,6 +16,15 @@ export type PublicInstanceReader = (() => Promise<PublicInstance>) | null;
 export class SourceLink {
   /** The link to show now: the build's own until the server answers its link. */
   url = $state("");
+  /**
+   * What the link says: "Star on GitHub", or "Source code" on a modified build, whose link leads to
+   * its own source (SV-09.3).
+   */
+  readonly label = $derived(
+    this.url === repositoryUrl || this.url.startsWith(`${repositoryUrl}/`)
+      ? messages.starOnGitHub
+      : messages.sourceCode,
+  );
 
   readonly #readPublicInstance: PublicInstanceReader;
   #hasAskedServer = false;

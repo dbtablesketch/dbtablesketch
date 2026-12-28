@@ -16,6 +16,8 @@ mod invitations;
 mod notifications;
 mod password_resets;
 mod place_locks;
+mod provider_memberships;
+mod single_sign_on;
 mod teams;
 mod users;
 
@@ -55,7 +57,7 @@ use crate::features::audit::event::{
 };
 use crate::features::audit::kind::AuditKind;
 use crate::features::auth::repository::{
-    NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
+    NewSession, SessionRepository, SetupState, SignInAttempt, SignedInWith, StoredSession,
 };
 use crate::features::diagrams::place::{MoveCheck, MoveOutlook};
 use crate::features::diagrams::repository::{
@@ -70,6 +72,7 @@ use crate::features::sharing::repository::{
     SharedVersionListEntry, SharingRepository, Visibility,
 };
 use crate::features::sharing::share_id::ShareId;
+use crate::features::single_sign_on::team_memberships::ProviderVisit;
 use crate::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository, StoredSnapshot,
 };
@@ -313,11 +316,13 @@ async fn insert_member(
     client_address: IpAddr,
 ) -> Result<Option<User>, AppError> {
     let created_at = stored_time(new_user.created_at)?;
+    let email_confirmed_at = new_user.email_confirmed_at.map(stored_time).transpose()?;
     // `ON CONFLICT DO NOTHING` with no target covers the unique index on `lower(email)`, so an
     // email that differs only in case is skipped in the same statement as the insert (AC-01.3).
     let inserted = sqlx::query(
-        "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING",
+        "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at, \
+         email_confirmed_at) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING",
     )
     .bind(&new_user.id)
     .bind(&new_user.name)
@@ -326,6 +331,7 @@ async fn insert_member(
     .bind(&new_user.role)
     .bind(&created_at)
     .bind(&created_at)
+    .bind(&email_confirmed_at)
     .execute(&mut *connection)
     .await
     .map_err(AppError::internal)?;
@@ -436,7 +442,7 @@ impl UserRepository for PostgresDatabase {
 
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError> {
         // The unique index `users_email_lower` is on `lower(email)`.
-        let row = sqlx::query_as::<_, (String, String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             "SELECT id, name, email, role, password_hash FROM users WHERE lower(email) = lower($1)",
         )
         .bind(email.trim())
@@ -460,7 +466,7 @@ impl UserRepository for PostgresDatabase {
         &self,
         user_id: &str,
     ) -> Result<Option<UserWithPasswordHash>, AppError> {
-        let row = sqlx::query_as::<_, (String, String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             "SELECT id, name, email, role, password_hash FROM users WHERE id = $1",
         )
         .bind(user_id)
@@ -584,6 +590,49 @@ impl UserRepository for PostgresDatabase {
     }
 }
 
+/// Stores a session with the event of the sign-in that starts it, and locks its person until the
+/// transaction ends. A suspended account is refused (`account_suspended`).
+async fn insert_session(
+    connection: &mut PgConnection,
+    new_session: &NewSession,
+    sign_in: Option<SignInAttempt<'_>>,
+) -> Result<(), AppError> {
+    let created_at = stored_time(new_session.created_at)?;
+    let recorded = sqlx::query(user_list_sql::RECORD_SIGN_IN)
+        .bind(&created_at)
+        .bind(&new_session.user_id)
+        .execute(&mut *connection)
+        .await
+        .map_err(AppError::internal)?;
+    if recorded.rows_affected() == 0 {
+        let person_count = sqlx::query_scalar::<_, i64>(user_list_sql::COUNT_PERSON)
+            .bind(&new_session.user_id)
+            .fetch_one(connection)
+            .await
+            .map_err(AppError::internal)?;
+        return Err(user_list_sql::sign_in_refusal(person_count));
+    }
+    sqlx::query(
+        "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at, \
+         signed_in_with) VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(&new_session.token_hash)
+    .bind(&new_session.user_id)
+    .bind(&created_at)
+    .bind(&created_at)
+    .bind(stored_time(new_session.expires_at)?)
+    .bind(new_session.signed_in_with.as_str())
+    .execute(&mut *connection)
+    .await
+    .map_err(AppError::internal)?;
+    if let Some(sign_in) = sign_in {
+        let details = AuditDetails::way(sign_in.way);
+        let event = AuditEvent::of_instance(AuditKind::SignedIn, &new_session.user_id, details);
+        insert_audit_event(connection, sign_in.audit_source, event).await?;
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl SessionRepository for PostgresDatabase {
     async fn create_session(
@@ -591,41 +640,19 @@ impl SessionRepository for PostgresDatabase {
         new_session: NewSession,
         sign_in: Option<SignInAttempt<'_>>,
     ) -> Result<(), AppError> {
-        let created_at = stored_time(new_session.created_at)?;
-        let expires_at = stored_time(new_session.expires_at)?;
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        let recorded = sqlx::query(user_list_sql::RECORD_SIGN_IN)
-            .bind(&created_at)
-            .bind(&new_session.user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        if recorded.rows_affected() == 0 {
-            let person_count = sqlx::query_scalar::<_, i64>(user_list_sql::COUNT_PERSON)
-                .bind(&new_session.user_id)
-                .fetch_one(&mut *transaction)
-                .await
-                .map_err(AppError::internal)?;
-            return Err(user_list_sql::sign_in_refusal(person_count));
-        }
-        sqlx::query(
-            "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) \
-             VALUES ($1, $2, $3, $4, $5)",
-        )
-        .bind(&new_session.token_hash)
-        .bind(&new_session.user_id)
-        .bind(&created_at)
-        .bind(&created_at)
-        .bind(&expires_at)
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        if let Some(sign_in) = sign_in {
-            let details = AuditDetails::way(sign_in.way);
-            let event = AuditEvent::of_instance(AuditKind::SignedIn, &new_session.user_id, details);
-            insert_audit_event(&mut transaction, sign_in.audit_source, event).await?;
-        }
+        insert_session(&mut transaction, &new_session, sign_in).await?;
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn create_provider_session(
+        &self,
+        new_session: NewSession,
+        sign_in: Option<SignInAttempt<'_>>,
+        visit: ProviderVisit<'_>,
+    ) -> Result<bool, AppError> {
+        self.store_provider_session(&new_session, sign_in, visit)
+            .await
     }
 
     async fn record_failed_sign_in(
@@ -641,9 +668,21 @@ impl SessionRepository for PostgresDatabase {
     }
 
     async fn find_session(&self, token_hash: &str) -> Result<Option<StoredSession>, AppError> {
-        let row = sqlx::query_as::<_, (String, String, String, String, String, String)>(
-            "SELECT users.id, users.name, users.email, users.role, \
-             sessions.last_used_at, sessions.expires_at \
+        let row = sqlx::query_as::<
+            _,
+            (
+                String,
+                String,
+                String,
+                String,
+                String,
+                String,
+                String,
+                Option<String>,
+            ),
+        >(
+            "SELECT users.id, users.name, users.email, users.role, sessions.last_used_at, \
+             sessions.expires_at, sessions.signed_in_with, sessions.signed_in_again_at \
              FROM sessions JOIN users ON users.id = sessions.user_id \
              WHERE sessions.token_hash = $1",
         )
@@ -651,7 +690,17 @@ impl SessionRepository for PostgresDatabase {
         .fetch_optional(&self.pool)
         .await
         .map_err(AppError::internal)?;
-        let Some((id, name, email, role, last_used_at, expires_at)) = row else {
+        let Some((
+            id,
+            name,
+            email,
+            role,
+            last_used_at,
+            expires_at,
+            signed_in_with,
+            signed_in_again_at,
+        )) = row
+        else {
             return Ok(None);
         };
         Ok(Some(StoredSession {
@@ -663,6 +712,9 @@ impl SessionRepository for PostgresDatabase {
             },
             last_used_at: read_time(&last_used_at)?,
             expires_at: read_time(&expires_at)?,
+            signed_in_with: SignedInWith::parse(&signed_in_with)
+                .ok_or_else(|| AppError::internal("a stored session has a known way"))?,
+            signed_in_again_at: signed_in_again_at.as_deref().map(read_time).transpose()?,
         }))
     }
 

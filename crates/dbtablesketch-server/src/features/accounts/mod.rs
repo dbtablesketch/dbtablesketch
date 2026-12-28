@@ -4,6 +4,7 @@
 pub mod account_service;
 pub mod dto;
 mod handlers;
+pub mod person_check;
 pub mod repository;
 pub mod reset_password;
 mod routes;

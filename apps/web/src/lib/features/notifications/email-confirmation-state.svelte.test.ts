@@ -11,6 +11,9 @@ const account = {
   email: "bea@example.com",
   role: "member",
   email_confirmed: false,
+  has_password: true,
+  provider_connected: false,
+  teams_from_provider: [],
 };
 
 function refusal(code: string, status: number, retryAfterSeconds: number | null = null) {
