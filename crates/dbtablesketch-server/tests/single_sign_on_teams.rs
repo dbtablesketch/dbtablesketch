@@ -6,6 +6,7 @@ mod common;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
+use dbtablesketch_server::features::access::access_changes::AccessChange;
 use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::audit::kind::AuditKind;
 use dbtablesketch_server::features::auth::repository::{NewSession, SignInAttempt, SignedInWith};
@@ -749,4 +750,25 @@ async fn sv_12_4_a_sign_in_whose_team_event_fails_starts_nothing() {
     assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(team.membership().await, None);
     assert_eq!(team.server.session_count().await, sessions_before);
+}
+
+// AC: RT-04.3
+#[tokio::test]
+async fn rt_04_3_a_sign_in_that_changes_a_membership_tells_the_connections_of_the_person() {
+    let team = FilledTeam::start("tells").await;
+    team.take("designers", "member").await;
+    let access_changes = &team.server.people.access_changes;
+    for (groups, membership) in [
+        (&["designers"][..], Some("member by provider")),
+        (&[], None),
+    ] {
+        access_changes.take();
+        team.sign_in(groups).await;
+        assert_eq!(team.membership().await.as_deref(), membership);
+        assert_eq!(
+            access_changes.take(),
+            [AccessChange::OfPerson(MEMBER_USER_ID.to_owned())],
+            "{groups:?}"
+        );
+    }
 }

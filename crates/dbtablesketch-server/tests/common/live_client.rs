@@ -45,6 +45,14 @@ impl LiveServer {
         change_state: impl FnOnce(AppState) -> AppState,
     ) -> Self {
         let server = SharingServer::start(&format!("live-{test_name}")).await;
+        Self::over(server, change_state).await
+    }
+
+    /// The same over a server whose people have done something already.
+    pub async fn over(
+        server: SharingServer,
+        change_state: impl FnOnce(AppState) -> AppState,
+    ) -> Self {
         let owner_user_id = server
             .database
             .text("SELECT id FROM users WHERE email = ?", &[OWNER_EMAIL])

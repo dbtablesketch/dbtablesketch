@@ -22,6 +22,7 @@ use common::live_client::{LiveClient, LiveServer, batch_message, rename_diagram}
 use common::sharing_server::{
     Answer, LIBRARY_ID, MEMBER_EMAIL, SharingServer, diagram_path, session_token, visibility_path,
 };
+use common::single_sign_on_server::SingleSignOnServer;
 use common::team_requests::{member_sends, start_with_colleagues};
 use common::team_server::{MEMBER_USER_ID, grant_path, level_body, role_body};
 use common::user_requests::suspension_path;
@@ -52,7 +53,9 @@ fn can_change_access(kind: AuditKind) -> bool {
         | AuditKind::AccountSuspended
         | AuditKind::SignedOutEverywhere
         | AuditKind::PasswordChanged
-        | AuditKind::PasswordReset => true,
+        | AuditKind::PasswordReset
+        // It ends the other sessions from the provider, and the memberships from there.
+        | AuditKind::ProviderDisconnected => true,
         AuditKind::TeamRenamed
         | AuditKind::GroupCreated
         // A group's default level is for diagrams that come later (TM-05.4).
@@ -72,6 +75,10 @@ fn can_change_access(kind: AuditKind) -> bool {
         | AuditKind::SignedIn
         | AuditKind::SignInFailed
         | AuditKind::EmailChanged
+        | AuditKind::ProviderConnected
+        // A value fills the team at the next sign-in, which tells of it.
+        | AuditKind::ClaimValueAdded
+        | AuditKind::ClaimValueRemoved
         | AuditKind::TeamLogExported
         | AuditKind::InstanceLogExported => false,
     }
@@ -457,4 +464,31 @@ async fn rt_04_4_suspending_and_deleting_an_account_end_its_connections_at_once(
         assert_eq!(member.receive_close_code().await, 4401);
         owner.assert_was_told_nothing(1).await;
     }
+}
+
+// AC: RT-04.4
+#[tokio::test]
+async fn rt_04_4_a_session_from_the_provider_ends_by_its_time_with_4401() {
+    let (single_sign_on, provider) =
+        SingleSignOnServer::start_with_provider("live-session-time").await;
+    single_sign_on
+        .save_accepted(json!({ "sso_session_hours": 2 }))
+        .await;
+    single_sign_on
+        .connect(&provider.issuer, MEMBER_USER_ID)
+        .await;
+    let signed_in = single_sign_on.sign_in_at_provider(&provider, "%2F").await;
+    let provider_token = session_token(&signed_in);
+    let live = LiveServer::over(single_sign_on.people, |state| state).await;
+    live.grant(Some("edit")).await;
+    let mut from_provider = live.join(&provider_token, 1).await.0;
+    let mut with_password = live.member_joins(1).await;
+
+    let session_seconds = 2 * 60 * 60;
+    live.tend_at(session_seconds - 1).await;
+    from_provider.assert_was_told_nothing(1).await;
+    // Nobody asks for anything: the check that is due anyway finds that the time is over.
+    live.tend_at(session_seconds + 30).await;
+    assert_eq!(from_provider.receive_close_code().await, 4401);
+    with_password.assert_was_told_nothing(1).await;
 }

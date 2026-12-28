@@ -14,6 +14,7 @@ use axum::extract::FromRef;
 use axum::http::header::{CACHE_CONTROL, CONTENT_TYPE, COOKIE, LOCATION, ORIGIN};
 use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::error::AppError;
+use dbtablesketch_server::features::access::access_changes::AccessChange;
 use dbtablesketch_server::features::accounts::repository::User;
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
 use dbtablesketch_server::features::audit::event::AuditSource;
@@ -796,4 +797,27 @@ async fn tm_08_5_an_account_without_a_password_answers_as_a_wrong_one_does_until
         .expect("the password is stored");
     let answer = sign_in_with_password(&server, NEW_EMAIL, &new_password).await;
     assert_eq!(answer.status, StatusCode::OK);
+}
+
+// AC: RT-04.3
+#[tokio::test]
+async fn rt_04_3_an_account_made_with_an_invitation_tells_the_connections_of_the_person() {
+    for invited_to in EVERY_KIND {
+        let name = format!("tells-{invited_to:?}").to_lowercase();
+        let (server, provider) = start(&name).await;
+        let (token, _) = invite(&server, invited_to, NEW_EMAIL).await;
+        server.people.access_changes.take();
+        let answer = sign_in_with_invitation(&server, &provider, &token, &new_person()).await;
+        assert_eq!(answer.status, StatusCode::SEE_OTHER, "{invited_to:?}");
+        let user_id = server
+            .people
+            .database
+            .text("SELECT id FROM users WHERE email = ?", &[NEW_EMAIL])
+            .await;
+        assert_eq!(
+            server.people.access_changes.take(),
+            [AccessChange::OfPerson(user_id)],
+            "{invited_to:?}"
+        );
+    }
 }

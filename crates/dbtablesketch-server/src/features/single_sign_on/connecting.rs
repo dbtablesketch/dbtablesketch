@@ -16,6 +16,7 @@ use super::settings_service::SingleSignOnSettingsService;
 use super::sign_in_attempt::AttemptPurpose;
 use super::sign_in_service::{AcceptedAnswer, ProviderSignInService, StartedAttempt};
 use crate::error::AppError;
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::person_check::{PersonCheckService, SIGNED_IN_AGAIN_FOR};
 use crate::features::accounts::repository::User;
 use crate::features::accounts::security_notices::SecurityNoticeService;
@@ -40,6 +41,7 @@ pub struct ProviderConnectionService {
     settings: SingleSignOnSettingsService,
     single_sign_on: Arc<dyn SingleSignOnRepository>,
     sessions: Arc<dyn SessionRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     person_check: PersonCheckService,
     security_notices: SecurityNoticeService,
     clock: Arc<dyn Clock>,
@@ -52,6 +54,7 @@ impl FromRef<AppState> for ProviderConnectionService {
             settings: SingleSignOnSettingsService::from_ref(state),
             single_sign_on: state.single_sign_on.clone(),
             sessions: state.sessions.clone(),
+            access_changes: state.access_changes.clone(),
             person_check: PersonCheckService::from_ref(state),
             security_notices: SecurityNoticeService::from_ref(state),
             clock: state.clock.clone(),
@@ -248,6 +251,8 @@ impl ProviderConnectionService {
             .await?
         {
             DisconnectOutcome::Disconnected => {
+                self.access_changes
+                    .tell(AccessChange::OfPerson(user.id.clone()));
                 self.security_notices
                     .notify(user.email.clone(), AccountChange::ProviderDisconnected)
                     .await;
