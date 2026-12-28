@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 331 features, 1074 / 1389 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 331 features, 1087 / 1389 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
@@ -352,7 +352,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DS-05](05-sharing-teams.md#ds-05-deleted-objects-and-attaching-elsewhere) | Deleted objects and attaching elsewhere | Phase 3 | 5 | In progress |
 | [DS-06](05-sharing-teams.md#ds-06-who-may-write-resolve-and-delete) | Who may write, resolve and delete | Phase 3 | 7 | In progress |
 | [DS-07](05-sharing-teams.md#ds-07-nothing-about-discussions-in-public) | Nothing about discussions in public | Phase 3 | 6 | In progress |
-| [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | Not started |
+| [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | In progress |
 | [DS-09](05-sharing-teams.md#ds-09-mentions-and-mails) | Mentions and mails | Phase 3 | 7 | Not started |
 | [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | In progress |
 | [PR-01](05-sharing-teams.md#pr-01-sending-a-proposal) | Sending a proposal | Phase 4 | 5 | Not started |

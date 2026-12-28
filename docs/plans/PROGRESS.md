@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 
 ## Current position
 
@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 331 features accepted, 1074 / 1389 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 331 features accepted, 1087 / 1389 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -248,9 +248,10 @@ in [HISTORY.md](HISTORY.md).
   `own-undo`, `start-page-templates`, `canvas-pdf` and `email-sending` are
   merged, and `people-and-guests`, `audit-log`, `live-server`,
   `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code`,
-  `discussions-server`, `single-sign-on`, `live-editor`, `presence` and `discussions-panel` too.
-  Running: `discussion-badges` (#1261 for #178); next beside it
-  `large-diagram-pictures` (#1245), then in the order of `03-feature-scope.md`,
+  `discussions-server`, `single-sign-on`, `live-editor`, `presence`, `discussions-panel` and
+  `discussion-badges` too.
+  Running: `large-diagram-pictures` (#1268 for #1245) and
+  `discussions-live-and-mails` (for #175 and #1057), then in the order of `03-feature-scope.md`,
   Building order of Phase 4 and Phase 4b; several may run
   at once (owner, 2026-12-27).
 - The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
@@ -263,11 +264,15 @@ in [HISTORY.md](HISTORY.md).
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
   only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
   of `proposals-server` and `proposals-panel`.
+- Discussions on the canvas merged and folded (#1261 for #178, part issues
+  #1256 to #1260; plan in `archive/discussion-badges/`): badges, deleted
+  objects, attaching elsewhere, and hiding the badges. For the owner: a look at
+  `/d/online-shop?show=discussion-badges`, and whether a table collapsed by
+  hand should have a badge too (D9; today it has none).
 - Discussions in the editor merged and folded (#1237 for #177, part issues
   #1228 to #1236; plan in `archive/discussions-panel/`): a tab of the right
   panel, on a server only. `discussionsInEditor` is the one way in from the
-  editor, and is undefined in the static build. DS-07.4 is ticked after
-  `discussion-badges`. For the owner: a look at
+  editor, and is undefined in the static build. For the owner: a look at
   `/d/online-shop?show=discussions` (server build or dev server). On a French
   keyboard no key starts a new discussion; the menus do.
 - Who else is in a diagram merged and folded (#1243 for #174 and #1056, part
@@ -908,3 +913,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   criteria ticked, 1074 / 1105; archived.
 - 2026-12-28: Merged the criteria of 0.5.0 and 1.0.0 (#1254, six parts):
   1074 / 1389 criteria now; archived.
+- 2026-12-29: Merged discussions on the canvas (#1261, five parts): 13
+  criteria ticked, 1087 / 1389; archived.
