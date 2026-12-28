@@ -18,6 +18,11 @@ Three people in one diagram see each other at the right place, and are gone when
 - `apps/web/src/lib/features/canvas/canvas-view.svelte` draws `SelectionOverlays` in Svelte Flow's `ViewportPortal`; at low zoom tables are rectangles on one canvas (`table-rectangles-layer.svelte`) or names alone, and a table out of view is not in the DOM: outlines take their boxes from the light index, not from elements.
 - A table that somebody drags is told when it is dropped; until then only their pointer moves.
 - `apps/web/src/lib/state/viewport-state.svelte.ts` has `viewRect()` and moves the view; `apps/web/src/lib/features/shell/show-on-canvas.svelte.ts` is how a place is shown.
+- No test of part 1 or part 2 has a result: the push of part 2 cancelled part 1's run. Read the Rust jobs (`rust`, `server tests (PostgreSQL 15)`: `live_presence.rs`) as well as `js` and the e2e shards, and fix what failed first, in a commit of its own.
+- `placeOfObject` in the preview looks through lists for each object, which is fine for 17 tables. The real canvas has 2,000: take the boxes from the light index by id, and work a place out again only when that object, the people or the selections change, never for a pointer's move.
+- Somebody can select all 2,000 tables: draw only the outlines that touch the view, as the tables are, and send no more ids than the server takes (look at the limit in `features/live/messages.rs`; decide what is sent above it).
+- About 5,400 bytes of JavaScript are left of 1,040,000 for parts 3 to 5 (D11).
+- Begin with the check runs of `aaad9ef5`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
