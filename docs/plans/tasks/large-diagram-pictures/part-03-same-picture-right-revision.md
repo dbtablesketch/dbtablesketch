@@ -16,6 +16,11 @@ A picture that is drawn slowly is still the right one.
 - While live there is no `PUT` of the document, and `revisionOf` follows the confirmed batches (`apps/web/src/lib/features/live/`).
 - What the pictures looked like before is in the code of the merge base: draw it there once, or compare with the image export at the same settings, as SH-04.4's test does (`grep -rn SH-04.4 apps/web/tests`).
 - Pictures of a comparison are made on CI only, never on the laptop.
+- `renderInParts` answers tables of other parts as stubs beside the whole ones. The drawing leaves stubs out; anything that counts or compares objects has to do so too.
+- The 60 seconds of PF-04.4 are the criterion's and stay. A first share image over 5 MiB is drawn twice (about 600 layers): read in the log of the `performance` job how long it takes, and write the time in Handoff. If it comes near 60 seconds, draw less (for example judge the size earlier) instead of waiting longer.
+- A drawing that is given up has to stop at its next step as an overtaken share image does, and must not send its picture later. A `decode()` or a worker that never answers must not hold `flush` either: leaving the editor goes on after the limit, and the worker is ended.
+- After a share image was given up the size that fitted last stays known, and the sender is free for the next change.
+- Begin with the check runs of `7b94b175`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
