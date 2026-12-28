@@ -58,10 +58,10 @@ Candidates confirmed row by row (Status below); versions are pinned exactly when
 | SQL formatting (TL-01) | Our own formatter in the core, over sqlparser's tokenizer (already a dependency, keeps comments as tokens), built into `import.wasm` beside the importers (`sql_format/`, built 2026-12-24; the importer's own scan finds statements and comments, sqlparser reads the code between them); decided 2026-12-19 (phase-2-criteria part 2) | sqlparser's `Display` drops comments and rewrites the text; the `sqlformat` crate (0.5.1, MIT or Apache-2.0, checked 2026-12-19) has indent, keyword case and widths, but not data type, function and identifier case, AND and OR placement or semicolon placement, which TL-01 lists. Its layout rules may be reused with its license notice |
 | Auth | argon2 password hashing, session cookies, openidconnect crate for SSO | Standard, no external service |
 | Sessions | Our own `sessions` table through SQLx: the cookie holds an opaque random token (32 bytes from the OS), the table only its SHA-256 hash, with the user, created, last used and expiry times | Works the same on SQLite and PostgreSQL behind one repository port, no session crate with its own schema; a leaked database holds no usable token; sign out everywhere is one delete by user |
-| Sign-in rate limit | In memory in the auth service, keyed by client address and by email with client address | Needs the email as a key, which a per-route limiter does not give; no crate until the REST API's limits (AP-10, MC-06, Phase 4) need one |
+| Sign-in rate limit | In memory in the auth service, keyed by client address and by email with client address | Needs the email as a key, which a per-route limiter does not give; the REST API counts with the same code (AP-10, D29), without a crate |
 | Command line, settings and logs | clap (with environment variables), a TOML settings file read with serde, tracing with tracing-subscriber (text or JSON) | Standard in the Axum ecosystem; one settings struct gives the flags, the variables and the documented defaults |
 | Serving frontend | Embed built assets in the binary (rust-embed or similar) | One binary, one Docker image |
-| API docs | utoipa (OpenAPI generation) | Covers AP-11 |
+| API docs | An OpenAPI 3.1 file written by hand and checked against the router and the real answers by tests; not `utoipa` | Covers AP-11; the reasons are in D29 |
 | Image and PDF export | Frontend (browser) for images and the docs PDF (`09-core-interface.md`, `render.get`) | Rendering in the browser keeps static mode complete; the server renders nothing |
 
 Status: decided 2026-12-12: HTTP framework (Axum on Tokio, as D17),
@@ -73,8 +73,8 @@ the OWASP minimum `m=19456, t=2, p=1`; session cookies), sessions, the
 sign-in rate limit, command line, settings and logs, serving the frontend
 (rust-embed) and image and PDF export (browser only). Decided by their
 phase: real-time sync in Phase 3 (RT-01, D26, in place of SPIKE-05), SSO with
-`openidconnect` and mail with `lettre` in Phase 3 (TM-08, SV-11, D25), API docs with utoipa in Phase 4
-(AP-11). Every crate here is MIT or Apache-2.0, compatible with
+`openidconnect` and mail with `lettre` in Phase 3 (TM-08, SV-11, D25), API docs in Phase 4
+(AP-11, D29, in place of utoipa). Every crate here is MIT or Apache-2.0, compatible with
 AGPL-3.0.
 
 Checked by spike #306 (2026-12-12, branch `spike/sqlparser-coverage`, never
@@ -220,6 +220,7 @@ Yjs document beside it.
 Decided 2026-12-24 (owner): a provider trait in the backend with
 OpenAI-compatible and Anthropic implementations; the instance admin
 configures the endpoint and key. Off by default. Tests use a fake provider.
+How it works is D32.
 
 ## D9. Project name
 
@@ -731,7 +732,7 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   Browser, asks this window or a new window when there are unsaved
   changes, and Shift+drop opens a file in a new tab (PG-09.10)
 
-Phase 4b, before 1.0.0
+Phase 4b, before 1.0.0 (criteria and details: D33)
 - Install the app (PG-18): a progressive web app with a service worker
   that caches the app, so it starts and works with no network; browser
   storage and linked files keep working offline
@@ -879,8 +880,8 @@ VH-08 in `acceptance/02-diagrams-and-storage.md`, NV-04 and NV-08 in
 - The right panel holds Issues and History as tabs, one at a time;
   Discussions, Proposals and AI chat join it in Phases 3 and 4 (NV-04).
   NV-08 in Phase 2 is switching between diagrams (File > Switch diagram
-  and the command palette); its help docs search waits for the user docs
-  of 1.0.0 (Phase 4b)
+  and the command palette); its help docs search is NV-12
+  (Phase 4b, D33)
 
 ## D24. Teams and access
 
@@ -929,9 +930,9 @@ and `/api/embedded-diagrams/` with its own token (SH-05.5).
 
 | Row | Action | none | view | comment | edit | admin |
 | --- | --- | --- | --- | --- | --- | --- |
-| A1 | Open the diagram, its docs, thumbnail and versions; star it; export it; copy it into a place of one's own; read its discussions and mark them as read; connect to it live (RT-04.1); get a token for its private embed (SH-05.4); as a guest, leave it (TM-06.4; anybody else 403) | 404 | yes | yes | yes | yes |
-| A2 | Start a thread, reply, resolve and reopen, attach a thread elsewhere, change and delete one's own messages, see who can be mentioned (DS-06, D27) | 404 | 403 | yes | yes | yes |
-| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06) | 404 | 403 | 403 | yes | yes |
+| A1 | Open the diagram, its docs, thumbnail and versions; star it; export it; copy it into a place of one's own; read its discussions and mark them as read; read and review its proposals (PR-07, D30); connect to it live (RT-04.1); get a token for its private embed (SH-05.4); as a guest, leave it (TM-06.4; anybody else 403) | 404 | yes | yes | yes | yes |
+| A2 | Start a thread, reply, resolve and reopen, attach a thread elsewhere, change and delete one's own messages, see who can be mentioned (DS-06, D27); send a proposal, by a token only (T5), and delete one's own (D30) | 404 | 403 | yes | yes | yes |
+| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06); lock and unlock (DM-12, D33); apply, decline and reopen a proposal and delete anybody's (PR-07, D30); ask the assistant (AI-01.5, D32) | 404 | 403 | 403 | yes | yes |
 | A4 | Read and change who has access, invite guests, public or private, new link, delete another person's version, move a personal diagram to a team, delete the diagram | 404 | 403 | 403 | 403 | yes |
 | A5 | Move a team's diagram out of the team | 404 | 403 | 403 | 403 | only an owner or admin of the team, else 403 |
 
@@ -945,7 +946,7 @@ guest is not in the team and counts as "not a member" in every row.
 | B2 | Create diagrams in the team; create, rename and delete folders | 404 | yes | yes | yes |
 | B3 | Leave the team | 404 | yes | yes | yes, except the last owner (409 `last_owner`) |
 | B4 | Have the level admin on every diagram of the team | no | no | yes | yes |
-| B5 | Rename the team; invite, and revoke invitations; remove members; change a role between member and admin; manage user groups; choose the provider's values that belong to the team (TM-10.1); read and export the team's audit log (SV-12.5) | 404 | 403 | yes | yes |
+| B5 | Rename the team; invite, and revoke invitations; remove members; change a role between member and admin; manage user groups; choose the provider's values that belong to the team (TM-10.1); read and export the team's audit log (SV-12.5); see and revoke the team's API tokens (AP-01.7, D29) | 404 | 403 | yes | yes |
 | B6 | Make or unmake an owner, remove an owner, delete the team | 404 | 403 | 403 | yes |
 
 **The rights matrix, instance.**
@@ -953,7 +954,29 @@ guest is not in the team and counts as "not a member" in every row.
 | Row | Action | signed-in user | instance admin |
 | --- | --- | --- | --- |
 | C1 | Create a team | yes | yes |
-| C2 | List, invite, suspend and delete accounts, give and take the admin role (SV-10), change instance settings (SV-05), email (SV-11) and the provider (TM-08) included, read and export the instance's audit log (SV-12.5) | 403 | yes |
+| C2 | List, invite, suspend and delete accounts, give and take the admin role (SV-10), change instance settings (SV-05), email (SV-11), the provider (TM-08) and the assistant (AI-01, D32) included, read and export the instance's audit log (SV-12.5) | 403 | yes |
+| C3 | Make, see and revoke one's own API tokens (AP-01, D29) | yes | yes |
+
+**The rights matrix, API** (Phase 4, D29): `/v1` with a token. A token has a
+scope and one place, and a request may do what both the token and its person
+may. The rows A to C are for sessions and answer 401 to a token.
+
+| Row | Route | Scope | The person's right |
+| --- | --- | --- | --- |
+| T1 | `GET /v1/diagrams` | read | lists the diagrams of the token's place with at least the level view |
+| T2 | `GET /v1/diagrams/{diagram_id}`, `.../schema`, `.../schema-full` | read | A1: view, else 404; also 404 for a diagram outside the token's place |
+| T3 | `POST /v1/diagrams` | read and write, else 403 `insufficient_scope` | Personal, or B2 in the token's team |
+| T4 | `GET /v1/data-types`, `GET /v1/schema-patch-contract` | read | none |
+| T5 | `POST /v1/diagrams/{diagram_id}/proposals` | read and write, else 403 `insufficient_scope` | A2: comment, else 403, or 404 with none; also 404 for a diagram outside the token's place |
+| T6 | `GET /v1/proposals/{proposal_id}` | read | A1 on its diagram: view, else 404; also 404 for a diagram outside the token's place |
+
+No row lets a token apply, decline, reopen or delete a proposal (PR-07.2).
+
+The tools of `/mcp` (D31) follow the same rows with the same tokens:
+`list_diagrams` T1, `get_schema` and `get_diagram_link` T2, `create_diagram`
+T3, `get_dialect_rules` T4, `propose_diagram_changes` T5, `get_proposal_status`
+T6. `visualize_schema` stores nothing and needs any token, or none while the
+admin has `mcp_anonymous` on.
 
 - Every team starts with a user group **Everyone** that always holds all
   its members and gives edit on each new diagram. Reason: a new team can
@@ -1435,3 +1458,588 @@ storage. The details below are the adviser's (plan `start-page-templates`).
 - **The design preview's pages stay** at their addresses, since the parity
   tests compare the canvas with them (CV-19); only the links to them leave the
   start page, in every build
+
+## D29. The REST API
+
+Decided 2026-12-28 (phase-4-criteria part 1), server mode only. Criteria:
+AP-01 to AP-06 and AP-08 to AP-11 in `acceptance/06-ai-api.md`. The rights are
+the rows T1 to T4, C3 and B5 of D24, the tables are in `06-data-model.md`.
+Where the inventory of 2026-11 no longer fitted what was built, it was changed.
+
+**A second door, the same services.** `/v1` has its own routes and answers and
+calls the services `/api` calls. `/api` belongs to the app and may change with
+every release; `/v1` is a promise. A cookie opens only `/api` and a token only
+`/v1`. Reason: without a cookie `/v1` needs no origin check (SV-04.13), and a
+leaked token cannot change an account or make another token.
+
+**Tokens**
+- A token has a name, one place (Personal or one team), a scope and an expiry
+  of 30 days, 90 days, 1 year or 2 years; 90 days is chosen first and "never"
+  is not offered. One place each, so a leaked token for one team opens nothing
+  of another. Diagrams one is a guest on belong to no place of one's own, so no
+  token reaches them for now
+- It holds no rights of its own: each request reads the person's level now
+  (D24), so there is nothing to keep in step when a grant changes
+- `dbts_pat_` and 64 hexadecimal digits. A prefix of its own lets secret
+  scanners find a token in a repository, and the underscore lets a
+  double-click select all of it. No checksum: prefix, length and alphabet are
+  already a pattern that nothing else matches by chance
+- Only the SHA-256 is stored, as for sessions; 32 random bytes need no slow
+  hash
+- Making one asks for the password (or TM-08.9's sign-in) and sends a security
+  notice. Reason: a token outlives the session it was made in, so somebody at
+  an open browser must not get a key for two years
+- **Tokens end like the right they stand for.** Suspending deletes them, as it
+  ends sessions; leaving a team deletes that person's tokens for it, through
+  the membership's row, and joining again brings none back. A changed or reset
+  password keeps them, since they never came from it; the page shows them all
+- **People from a provider.** The server is not told when the provider takes a
+  person away (D25), and a token would outlive that by years. So a token of an
+  account that cannot sign in with a password rests while the last sign-in is
+  more than 30 days ago. 30 days is the longest a provider's session may last
+  there
+- A team's owners and admins see and revoke the tokens that open their team,
+  whoever made them, but never the secret part
+
+**Reading**
+- The list goes by when a diagram was made, not by its last change. Reason: a
+  cursor over the last change skips or repeats what is saved during the walk
+- No `status` and no `poll_after_seconds`: nothing is ever half ready (below)
+- `/schema` is made for programs and agents: names in place of ids, no layout,
+  no sample rows, which can be real data. The ids stand beside the names, since
+  a proposal (AP-07) has to say which table it means
+- Markdown is EX-10's, byte for byte, by `Accept` or `?format=markdown` (the
+  inventory's `format=ai` says less)
+- `dialect` with the document's own values, not the links' `driver` with
+  `pgsql` and `sqlsrv`. Reason: one word and one spelling within the API, the
+  same as in the document it answers
+- Names and comments in an answer are data somebody typed. What an agent does
+  with them is not the API's to decide, but nothing in them changes what the
+  API does
+
+**Creating**
+- **It answers when the diagram is there**, never 202. The core reads a 1 MiB
+  dump in 75 ms native (spike #306); jobs, a status to poll and their clean-up
+  would cost more than the wait
+- The server therefore gets the core's `import` and `file-exports` features.
+  The server-storage plan had left the SQL parser out of it as nothing used
+  it. What it adds to the image (budget: SV-02.9): (verify) when AP-06 is built
+- `ddl`, `dbml`, `document` or `patch`, the kinds the app opens from links and
+  files (D22), and no format of its own
+- The server always gives the new id. With the document's own, an answer could
+  tell that an id exists
+- **Sent twice**: an `Idempotency-Key` header, not a guess from two equal
+  bodies as in the inventory. Reason: a script may want two equal diagrams,
+  and only the client knows whether it is asking again. 422 for another body
+  and 409 while the first runs are the header's draft. Kept 24 hours
+- A token never saves over a diagram. Changes are proposals that a person
+  applies (PR-01)
+
+**The outside**
+- The envelope, the codes and the error type are `/api`'s. The inventory's
+  `diagram_not_ready` has no case, and `editor_required` is `forbidden`, the
+  word D24 has for it
+- Unknown, expired and revoked tokens get one answer, `invalid_token`; the page
+  tells the owner which it is
+- **Rate limits are off** until the admin sets `api_requests_per_minute`, since
+  limits are the admin's choice (D2a). Always on are the bounds that keep the
+  server up: sizes, how many imports run at once, and a parser that refuses
+  deep nesting. With the limit on, the headers are `X-RateLimit-*`, which
+  clients know; the standard's `RateLimit` fields are still a draft
+- The inventory's 200 KB for SQL and 500 KB for a patch are the import's 10 MB
+  instead. Reason: what the app imports, the API imports
+- **No CORS.** A token in the script of a web page can be read by everybody who
+  opens it. A server of one's own in between is the way for a web app
+- `api_open` lets the admin turn all of it off at once; it is on by default and
+  opens nothing by itself, as every request needs a token somebody made
+
+**OpenAPI**: the file `crates/dbtablesketch-server/openapi/v1.json`, written by
+hand, not made by `utoipa`.
+- `utoipa` 6 writes OpenAPI 3.2, while AP-11 promises 3.1, which more tools
+  read; it would add a derive to every answer and a crate to the binary
+- The website makes its reference page (WS-08) from the file, with Bun alone
+- What a generator would guarantee, tests do: the paths are compared with the
+  router's table and every answer of the API tests with its schema (by
+  `jsonschema`, only in the tests)
+- **Versions**: from 1.0.0 on nothing in `/v1` goes away or changes its
+  meaning, and a CI check compares the file with the last stable release's.
+  Adding a field, a code or a route is no break, and the document says so.
+  Before 1.0.0 a beta may still change it, with a line in the changelog
+
+Sources (read 2026-12-28)
+- RFC 6750: `invalid_token` with 401, `insufficient_scope` with 403 and the
+  scope, no error code when the request had no token at all
+- Token prefixes, the underscore and checksums:
+  github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/
+- `draft-ietf-httpapi-ratelimit-headers-12` (2026-11-20) and
+  `draft-ietf-httpapi-idempotency-key-header-09` (2026-11-21), both active
+  drafts and no RFC (datatracker.ietf.org). The second asks
+  for 422 with another body and 409 while the first request runs
+- OpenAPI versions, 3.2.1 and 3.1.2 the newest of each: spec.openapis.org/oas/
+- crates.io: `utoipa` 6.0.0 (MIT or Apache-2.0), `jsonschema` 0.68.0 (MIT);
+  docs.rs/utoipa: "Rust implementation of Openapi Spec V3.2"
+
+## D30. Proposals
+
+Decided 2026-12-28 (phase-4-criteria part 2), server mode only, but for the
+patch format. Criteria: PR-01 to PR-07 in `acceptance/05-sharing-teams.md`,
+VH-07 in `acceptance/02-diagrams-and-storage.md`, AP-07 and AL-03 in
+`acceptance/06-ai-api.md`. Rights: rows A1 to A3, T5 and T6 of D24. The table
+is in `06-data-model.md`, the core's part in `09-core-interface.md`.
+
+**One patch format** (AL-03): the core's own operations, as `#patch=` has them
+(D22), described by one JSON Schema.
+- **By id, not by name.** AP-04 gives the id beside each name. Reason: a name
+  can change between reading and applying, and then the patch would hit
+  another table or none; a rename by id is a rename, where a schema sent whole
+  would look like a removal and an addition
+- New objects have ids the writer chooses, short ones too. The server
+  replaces them once, when the proposal is sent, and keeps the result: so each
+  review and the applied diagram have the same ids
+- `version` is 1 and may be left out, since links without it exist already
+- A whole new schema in place of a patch is not taken. Reason: what it leaves
+  out by mistake would count as deleted
+
+**What it can hold**: what the review can show, and nothing else. The diff of
+VH-05 does not list the diagram's name, settings and dialect or sample rows, so
+a proposal cannot change them; named schemas, which it does not list either,
+are added to the review. Layout changes are allowed and always counted. Reason:
+a person can only answer for what they saw.
+
+**Who may**
+- view reads proposals, as it reads discussions
+- comment sends them, through a token. Reason: a proposal changes nothing; it
+  says what somebody thinks should change, which is what comment is for
+- edit applies, declines and reopens, in a session. The routes are only under
+  `/api`, which no token opens (D29), so an agent cannot apply its own
+- A person may apply what their own token sent. Reason: on a personal diagram
+  there is nobody else, and the review by a person is what counts, not that it
+  is a second one
+- The panel names the person and "through the API" or "through MCP", never the
+  token's name, which only its owner and the team's admins see (AP-01.7)
+
+**States**: `open`, then `applied`, `declined` or `expired` after 30 days.
+Expiry is worked out from the time and needs no job. Each closed one can be
+reopened, for 30 days from then (the inventory's "adds 30 days"). Closed ones
+stay as a record until somebody deletes them. At most 100 are open on one
+diagram, a bound against an agent in a loop, like the connections of D26.
+
+**Reading one**
+- The review is compare mode (VH-05), with the diagram now on one side and the
+  diagram with the proposal on the other, and follows changes while it is open
+- Title, message and names are plain text without links or Markdown. Reason:
+  an agent may have written them from a text somebody else controls
+- "Edited since" is on the changes whose old value is no longer what it was
+  when the proposal was sent. The inventory had it on the whole proposal once
+  the diagram had changed at all, which on a live diagram is always
+
+**Against a newer document**
+- The patch runs again on the diagram as it is now. All of it fits or it is
+  not applied. Applying what fits was turned down: half a change (the column
+  without its index, the table without its relationship) is something nobody
+  proposed or saw
+- The inventory's stale check refused every proposal once the diagram had
+  changed. With live editing somebody who only moves a table would block it
+  for ever. So Apply sends a `digest` of the listed changes, with their old and
+  new values and whole removed objects, and the server refuses it only when
+  that differs now. What was seen is what is applied
+
+**Applying**
+- One transaction: the version (VH-07), the batch and the state. It is a route
+  of its own, not a batch the editor sends over the socket. Reason: the server
+  takes the operations it stored, not those a browser says they are
+- The batch carries the `batch_id` the editor chose, by which that tab makes it
+  its own undo step. Undo is whole or not at all, as for Restore (RT-05.5)
+- The version is always tagged. Restore lets a person who is alone turn that
+  off; here the change was written by somebody else
+- Undoing does not reopen the proposal by itself, but offers to. Reason: the
+  server sees an undo as a change like any other (D26), and a state that
+  followed it would need a tie between the two
+
+**No mail and no audit event.** The agent has the address of the review in its
+answer and its person is the one who waits for it; the badge tells the others.
+Who applied or declined stands on the proposal itself, and edits are not in the
+audit log either (SV-12.1).
+
+Open: what the `digest` hash adds to `core.wasm` (budget: CR-04): (verify) when
+PR-05 is built. `crypto.subtle` cannot make it, as browsers have it only in
+secure contexts and an instance may run on plain `http`.
+
+Sources (read 2026-12-28)
+- `SubtleCrypto`: "available only in secure contexts"
+  (developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto)
+- JSON Schema draft 2020-12, `$defs`: draft-bhutton-json-schema-01, 8.2.4
+  (www.ietf.org/archive/id/draft-bhutton-json-schema-01.txt)
+
+## D31. MCP, links from a chat and the reference pages
+
+Decided 2026-12-28 (phase-4-criteria part 3). Criteria: MC-01 to MC-07, AL-01
+and AL-02 in `acceptance/06-ai-api.md`, WS-08 in
+`acceptance/08-distribution-website.md`. MCP is in server mode only; links and
+prompts are in both. Rights: the rows T1 to T6 of D24.
+
+**The transport**
+- The newest revision, 2026-07-28, has no sessions and no `initialize`: each
+  request stands alone. That fits a server that answers and forgets, so nothing
+  here needs a session, a stream or a message from the server. Every answer is
+  one JSON object
+- The two revisions before it are spoken too, without sessions, since clients
+  move slowly. The older transport with a stream of its own (HTTP+SSE) is
+  deprecated and left out
+- **`rmcp`**, the official Rust SDK (3.17.0, Apache-2.0, which fits AGPL-3.0),
+  as a service in the Axum router. It serves both eras and checks the headers.
+  Writing it by hand was turned down: the protocol had a large change this year
+  and will have more. What it adds to the image (budget: SV-02.9): (verify)
+  when MC-01 is built, with only the server features on. By itself it answers
+  only the hosts `localhost`, `127.0.0.1` and `::1`, and checks `Origin` only
+  with a list; both are set to what SV-04.13 does
+- **`Origin` is checked here and not on `/v1`.** The specification demands it,
+  and the tool without sign-in has no token that would vouch for a request
+- CI runs real clients. A test of our own would share our own misreading
+
+**Sign-in**: the tokens of D29, as `Authorization: Bearer`.
+- Claude Code, Codex, Cursor and VS Code all send a header of one's own, and
+  Claude's custom connectors take a fixed bearer token too
+- **No OAuth before 1.0.0.** The specification makes sign-in optional and
+  describes OAuth for it; the server would have to be an authorization server
+  with client registration, consent and refresh tokens, a door of its own to
+  guard. ChatGPT describes only OAuth or no sign-in, so it waits for Phase 5
+  with AP-01's. A chat app also has to reach the server from the internet,
+  which many instances are not meant to be
+- What is not offered has to look so: a client that finds a web page under
+  `/.well-known/` in place of a 404 fails with an error nobody understands
+- The setup texts name an environment variable or a prompt, never the token.
+  Reason: `.mcp.json` and `.vscode/mcp.json` are files people commit
+
+**The tools**: eight, few enough for an agent to choose well.
+- They call the services of `/v1`, so rights, rules and codes are the same
+- `get_driver_rules` is `get_dialect_rules`, and `driver` is `dialect` (D6 of
+  the plan, D29)
+- **Text only.** The specification wants structured data repeated as text, and
+  a model would then read a schema twice
+- Ids are asked for (`with_ids`), since only a patch needs them and they cost
+  much of the answer
+- **Never cut.** Half a schema looks whole to a model. A long one is answered
+  with its table names and how to ask for some of them. 48,000 characters,
+  since Claude Code puts a text above 50,000 into a file. The types and the
+  patch contract are asked for one at a time; that the contract fits: (verify)
+  when AL-03 is built
+- `propose_diagram_changes` takes a patch, not a whole schema (D30)
+- `document` is only in the API: nobody writes one in a chat
+- **Sent twice**: a tool call has no header a model could set, and an answer
+  that got lost is asked again with equal arguments. So here equal arguments
+  within 24 hours are one call, unlike in the API, where a script may mean two.
+  The row is `api_idempotency_keys` with a key the server makes
+- **Text of a diagram is marked as data** with a random value in the marks, so
+  that no comment can close them. This helps a model and does not bind it: what
+  protects is that no tool applies, shares or deletes anything (D30)
+
+**The tool without sign-in**: `visualize_schema`, off by default.
+- Off, a forgotten token fails at once with 401; on, the same mistake shows one
+  tool and looks as if the others were gone. And parsing for strangers is work
+  the admin should offer knowingly
+- It is worth having beside the prompts since a model encodes a long link
+  badly and the server does it right, and tells the agent what is wrong first
+- The link's part after `#` reaches no server, but the call does: so nothing of
+  it is stored or logged
+
+**Limits**: one setting and one count for `/v1` and `/mcp`, or a script would
+use the other door. `api_open` closes both, for the same reason.
+
+**Links from a chat**
+- The prompts are a page of the app's tools, not of the website. Reason: the
+  link has to open the app one is using, and only the app knows its address
+- 64,000 characters for a link that a program writes, as D22's snapshot links.
+  8,000 for one a chat writes: a model makes mistakes in long encoded text, and
+  chat apps cut long links at lengths they do not publish (verify)
+- Two prompts: SQL is what a model writes best, and a patch has what SQL cannot
+  say, groups and notes
+
+**Files for agents**: `/agents.md` says what an agent can do here, `/llms.txt`
+what there is to read. It names the API and MCP only while the site has their
+pages.
+
+**The reference pages**: `/api/` and `/mcp/`, by Bun from the server's files.
+- From the **files of the shown release**, not of `develop`. Reason: the site is
+  built from `develop`, where a route exists weeks before anybody can run it,
+  and the site describes only what works today
+- The release carries both files as assets, as the site reads the rest of a
+  release from there (D1 of the download-page plan)
+- No form that tries a request: it would need CORS (D29) and a token typed into
+  a public web page
+
+Sources (read 2026-12-28)
+- modelcontextprotocol.io/specification/2026-07-28: Key Changes, Versioning
+  and Compatibility, Streamable HTTP, Tools, Authorization
+- github.com/modelcontextprotocol/rust-sdk (README, `tower.rs`) and crates.io:
+  `rmcp` 3.17.0 of 2026-12-22, Rust 1.88 or newer
+- npm: `@modelcontextprotocol/client` 2.6.0 (Apache-2.0),
+  `@modelcontextprotocol/sdk` 1.32.3 (MIT), `@modelcontextprotocol/conformance`
+  0.2.0 (MIT)
+- code.claude.com/docs/en/mcp: headers, `${VAR}` in `.mcp.json`, output limits
+- developers.openai.com/codex/mcp: `bearer_token_env_var`, 60 seconds for a
+  tool; developers.openai.com/apps-sdk/build/auth: OAuth and `noauth`
+- cursor.com/docs/mcp: `headers` with `${env:NAME}`. The page now calls the
+  program Grok Build, so its tab's name: (verify) when MC-05 is built
+- code.visualstudio.com/docs/copilot/reference/mcp-configuration: `inputs` with
+  `promptString` and `password`
+- claude.com/docs/connectors/building/authentication: `static_headers`
+
+## D32. The assistant
+
+Decided 2026-12-28 (phase-4-criteria part 4), on top of D8. Criteria: AI-01 to
+AI-11 in `acceptance/06-ai-api.md`. Server mode only, but for AI-10. Rights: the
+rows A3 and C2 of D24.
+
+**Turning it on**
+- One provider for the instance, set by the admin, from the page or the
+  environment, its key kept as the mail password is (D25). Off, the interface
+  has no trace of it. Reason: an entry that leads to "ask your admin" is an
+  advertisement
+- The address is the admin's choice alone and may be on the local network,
+  since a local model is a main reason to host this oneself. So the server
+  follows no redirect and takes no address from anybody else
+- `http://` with a key is allowed with a warning, unlike for mail (SV-11.5).
+  Reason: between two containers there is often no certificate
+- **Each person is told once** which host gets what, and the server checks that
+  the host is still the one they agreed to. The admin's switch applies to all
+  teams: whoever may edit a diagram can export and paste it anywhere already
+
+**Static mode has no chat.** Both providers let a browser call them (checked
+with a preflight request each, 2026-12-28), but only after a switch their own
+libraries call dangerous, and a key there can spend its owner's money:
+- The app is on `shibbirweb.github.io`, and browser storage belongs to the
+  origin, so every other project page there could read the key
+- Browser extensions and any script flaw in the app could read it too, and some
+  organizations' settings refuse requests from browsers
+- AI-10 and the prompts (AL-01) do the same work with the chat a person already
+  has. Looked at again after 1.0.0, with a domain of our own
+
+**The provider port**: one trait, `AssistantProvider`, that takes the
+instructions, messages and tools and gives a stream of text, tool calls and
+the end's reason. Two adapters, on the HTTP client the server has:
+- `openai_compatible` speaks **Chat Completions**, not the newer Responses API.
+  Reason: it is what Ollama, llama.cpp, vLLM and most others speak. OpenAI's
+  models from GPT-5.4 on take tools there only with reasoning effort `none`, so
+  that is a setting, empty by default since not every server knows the field
+- `anthropic` speaks the Messages API, with `cache_control` after the
+  instructions and the contract, which are the same in every request
+- **Tools, not structured output**, since tool calls are what both kinds and
+  local servers share. Neither `strict` nor `tool_choice` is relied on: Ollama
+  does not have the second. The core checks what comes instead
+- vLLM needs `--enable-auto-tool-choice`, and a local server may silently drop
+  the beginning of a long request. So the test request has a real one's size
+  and looks for both
+
+**An answer is a patch** of AL-03, with the operations a proposal may hold and
+no others, so one contract holds for links, API, MCP and here.
+- The server runs it on a copy of the document and gives new objects their ids,
+  by the function the proposals use; a pasted answer (AI-10) gets the same from
+  the browser's core. A model that made a mistake gets the core's message and
+  up to 3 tries
+- Large schemas come in several calls, each whole or not at all, put together
+  as one suggestion
+- It is **no proposal**: it is not stored on the server, only the person who
+  asked sees it, and nobody else has to decide
+
+**What is sent**: what `get_schema` gives, no more. No sample rows, since they
+can be real data, and nobody's name, email or team. The texts of a diagram are
+marked as data (D31). That does not bind a model, so what protects is that no
+tool of it does anything: it can read this diagram and suggest.
+- Answers have no links and no images. Reason: an address with a piece of the
+  schema in it would carry it out as soon as it is loaded or clicked
+
+**Applying**
+- Only by a person, only where every change is listed, and only what they saw
+  (D30's `digest`, checked by the core of the tab). Then it is a batch like any
+  other of that person, with the rights checked as for any other (RT-04.2)
+- One undo step, whole or not at all, as an import. No version is tagged,
+  unlike for a proposal: the person asked for it and has the undo
+- The model gives no coordinates. Reason: models place badly, and the app has
+  a layout. "Organize" is a card that runs that layout
+
+**The chat** is kept in the browser. The server keeps numbers only, so a backup
+or an admin has nobody's questions. AI-12 may change that in Phase 5.
+
+**Limits**: messages in a day, not tokens, since a person can count them and not
+every server reports tokens. Off by default. The bounds on time, size and
+number of answers at once always are on, for the server's sake.
+
+**What the tests prove, and what they do not.** With a fake provider they prove
+the request, the reading of an answer, the checks, the review and the apply.
+They cannot prove that a real model gives good schemas. So before the first
+release with the assistant, and each one that changes the instructions, the
+tools or the contract, a person should run
+`scripts/assistant/try-real-provider.ts` with their own key (no release waits
+for it, since the assistant is off until an admin sets it up; D33): ten fixed requests
+(two of each: generate, add, review, explain, refactor) against one provider of
+each kind and one local model. It writes the answers and the documents they
+make to a folder, and counts parts refused at the first try. The person reads
+them and looks for wrong keys, missing relationships and invented tables. CI
+never runs it.
+
+Open, (verify) when built: how long the instructions with the contract are
+(D31 expects the contract below 48,000 characters), and whether local models of
+a usual size manage the patch format.
+
+Sources (read 2026-12-28)
+- platform.claude.com/docs: Streaming (events, `input_json_delta`, errors after
+  a 200), Errors (400 and 402 for spending, 529; a 401 for browser requests in
+  some organizations), Stop reasons, Prompt caching
+- developers.openai.com/api/docs: Migrate to Responses (Chat Completions stays
+  supported; tools and `reasoning_effort`; the default of `store`), Error codes
+  (spend codes under 429), Chat Completions reference (`max_completion_tokens`
+  in place of `max_tokens`)
+- docs.ollama.com/api/openai-compatibility: supported fields, no `tool_choice`
+- github.com/ggml-org/llama.cpp, `tools/server/README.md`;
+  github.com/vllm-project/vllm, `docs/features/tool_calling.md`
+- READMEs of `anthropic-sdk-typescript` and `openai-node`:
+  `dangerouslyAllowBrowser`
+
+## D33. Before the stable release
+
+Decided 2026-12-28 (phase-4-criteria part 5), on top of D20. Criteria: NV-10 and
+NV-12 in `acceptance/01-canvas-editor.md`, DM-12, PG-18 and PG-19 in
+`acceptance/02-diagrams-and-storage.md`, EX-13 and EX-14 in
+`acceptance/03-import-export.md`, WS-04 and DR-08 in
+`acceptance/08-distribution-website.md`.
+
+**The installed app** (PG-18) is static mode only.
+- A server's app gets no service worker. Reason: its diagrams are on the server,
+  so an app that starts without it has nothing to open, and an old copy of the
+  app would meet a newer server. A lost connection is RT-04.5's matter
+- Every visitor of static mode gets the worker, installed or not. Reason:
+  Firefox does not install apps from a manifest, and starting offline helps
+  there too
+- SvelteKit's own service worker, no further library. Its documentation's
+  example deletes every cache but its own; caches belong to the origin, which
+  the stable app, the beta and other project pages share, so ours touches only
+  names with its own path
+- A new version waits until the person says Reload, and old files stay while a
+  tab runs them. Reason: code is loaded on demand, so a tab whose files were
+  taken away breaks at the first export
+- A worker outlives a bad release, so a build that removes it exists from the
+  start
+- Files: `.dbts.json` only. Chrome's advice is not to take over `.json`. Whether
+  each system matches an ending of two parts: (verify) when built; if one does
+  not, opening from the app stays the way there
+
+**Merging** (PG-19) is static mode and `/draw`.
+- Three documents, compared by id with `diff`'s rules and by field, as live
+  editing does (RT-01.3). D20 asked about every object changed on both sides;
+  a name and a type of one column do not contradict each other, so only the
+  same field, a delete against a change and a broken rule ask
+- Without the base it cannot be told who changed what, so it is stored. Price:
+  the size of the linked diagram once more in browser storage
+- A place moved on both sides is mine, without a question, as D26 tells nobody
+  about layout
+- Only a click merges, never autosave. Reason: the file may have changed because
+  somebody switched a branch in git, and the person should be there to see it
+- On a server the changes meet live; Reload or Save as a copy stay for the rest
+  until after 1.0.0
+
+**The lock** (DM-12) is `settings.locked` in the document, so it goes with the
+file, as D20 decided.
+- It guards against slips, not against people. So edit locks and unlocks, not
+  admin: whoever must not change a diagram gets a lower level, which is what
+  levels are for, and in a file nothing could stop anybody
+- The core refuses, not only the interface, so the server, a link's operations,
+  an applied proposal and the assistant are covered by one check
+- No undo step: Ctrl/Cmd+Z pressed once too often would unlock
+- Sending a proposal stays possible, since it changes nothing
+- View > Read-only is a state of the tab and is stored nowhere
+
+**Files that hold the diagram** (EX-13, EX-14)
+- PNG: an `iTXt` chunk, which the standard has for UTF-8 text and lets be
+  compressed; D20 said text chunk. SVG: an element in `<metadata>`
+- "On by default" (D20, owner) holds where the diagram is the person's own or
+  public already. For a private diagram on a server it is off, since a picture
+  is posted where a file would not be, and the diagram has comments and sample
+  rows that nobody sees in it. The dialog says so in every case
+- Thumbnails and share images never hold it: they come from the same writer
+- Opening an image makes a new diagram, not linked to it. Reason: Save would
+  have to draw the picture again, and would write over somebody's image
+- The HTML file goes to the static app with a snapshot link (D22), not with a
+  message between two windows. Reason: that needs a click, and an app that takes
+  a document from any window that opens it. Above a link's 64,000 characters the
+  file offers the `.dbts.json` instead
+- On a server it opens the website's app, not the server: the one who gets the
+  file may not reach the server, and what is behind the `#` stays in their
+  browser. The dialog names the address
+- Some mail programs hold back HTML attachments; the image and the `.dbts.json`
+  are the other ways
+
+**The tour** (NV-10) is a page of its own, `/tour`, on a copy that is never
+stored, so it cannot touch a diagram. It is offered by a card and not by a
+window over the page: the first visit already asks where to save (PG-11.4). The
+choice is kept in the browser, by account on a server.
+
+**Docs in the palette** (NV-12) has an ID of its own, since NV-08 is accepted.
+The app brings its own small file of the docs. Reason: the website's search
+index is another site for a server, which would then ask it with every search,
+and its form belongs to the docs library.
+
+**The site** (WS-04) moves from Phase 5 to Phase 4b, without the older versions.
+Reason: `website.yml` builds `/app/` and `/docs/` from every merge into
+`develop`. That is right while there are only betas; from 1.0.0 on people would
+have unreleased code under the stable address, and the installed app would load
+it by itself.
+
+**The release** (DR-08). The upgrade from every beta, the backup page's own
+commands and the refusals run in CI. What only a person can do stands apart in
+`08-releases.md`, Before 1.0.0, and holds nothing back: a look at a real
+provider's answers needs a key that only the owner has, and the assistant is off
+until an admin sets it up.
+
+Open, (verify) when built: what the merge adds to `core.wasm` (CR-04.10's
+budget), the size of the docs file (the pages are 138 KB of text today), and how
+Safari treats a `file://` page that goes to the app.
+
+Sources (read 2026-12-28)
+- github.com/sveltejs/kit, `documentation/docs/30-advanced/40-service-workers.md`:
+  the example worker, when browsers look for a new one, no worker while
+  developing
+- developer.mozilla.org: Making PWAs installable (required members, 192 and 512
+  pixel icons, HTTPS or localhost, Firefox does not install from a manifest),
+  the manifest's `id` and `file_handlers`, `LaunchQueue`, `<metadata>` of SVG
+- developer.chrome.com/docs/capabilities/web-apis/file-handling: desktop only, a
+  question before the first file, better an ending of one's own than `.json`
+- www.w3.org/TR/png-3/: 11.3.3.4 `iTXt`, 12.10.1 (text for people belongs in
+  `iTXt`, not in a private chunk)
+
+## D34. Building Phase 4 and the stable release
+
+Decided 2026-12-28 (phase-4-criteria part 6). The order itself is in
+`03-feature-scope.md`, Building order of Phase 4 and Phase 4b.
+
+**Two lanes**, as in Phase 3: the API, proposals on the server, MCP and the site
+in one; the canvas, the right panel and saving in the other.
+- **The review comes before both of its users.** A patch drawn on the canvas is
+  what a proposal, the assistant and a pasted answer have in common, so it is a
+  task of its own and reaches people first through AI-10, which needs no server
+- **The assistant does not wait for the API or MCP**, though their criteria were
+  written first. Reason: it needs only the patch format, the review and the text
+  with ids. So neither lane stands still while the other builds the API
+- The task for the pictures comes first in its lane. Reason: people meet the
+  stop of 2.7 seconds today, and PR-03.7 could not be proved on a server
+- The checks of upgrades and backups come early, not at the end: each beta is
+  then checked as it appears
+
+**PF-04 is a feature of its own** (#1245), not a criterion under DM-01. Reason:
+DM-01 is accepted, and CI refuses an accepted feature with an open criterion;
+the share image (SH-04) has the same fault. The criteria say what a person
+notices and not how it is drawn, since whether a worker can do it has to be
+measured.
+
+**Changed while reading the criteria as one**
+- The Definition of Done asked that every schema operation can be reached
+  through the API and MCP. D29 and D30 decided otherwise: a token reads and
+  proposes, and what a review cannot show is not proposed. It says that now
+- No patch may lock or unlock a diagram (DM-12.7)
+- A file or docs link made by a beta up to 1.0.0 leads to `/app/` and `/docs/`,
+  since `/next/` exists only once there is a stable release (EX-14.3, WS-04.3)
+- An `Idempotency-Key` whose diagram was deleted makes a new one (AP-06.6), as
+  the same call through MCP does
+- Locking a diagram whose file changed elsewhere merges first (PG-19.8)
+- Prepare release writes the sample file of its version (DR-08.3), or every
+  release would turn the checks on `develop` red

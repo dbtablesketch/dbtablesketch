@@ -12,7 +12,8 @@ and has none of this (SH-01.9). Phase 3 adds teams (TM), private embeds
 mode shows none of it and does not mention it. Who may do what is one set
 of tables, the rights matrix in
 [D24](../04-decisions.md#d24-teams-and-access); criteria name its rows (A1
-to A5, B1 to B6, C1 and C2). Proposals (PR) get their criteria in Phase 4.
+to A5, B1 to B6, C1 and C2). Phase 4 adds proposals (PR), changes an agent
+or a script sends and a person applies, in server mode only as well.
 
 ## SH-01 Visibility
 
@@ -311,9 +312,9 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] DS-01.1 `POST /api/diagrams/{diagram_id}/discussions` with `thread_id`, `message_id`, `anchor` (`kind` `table`, `group` or `note` with its `id`, or `diagram`) and `text` answers 201 with the thread; an id that is not in the document as last confirmed, or is of another kind, answers 422 `anchor_not_found` and stores nothing (a Rust test for each kind). (#1202)
 - [x] DS-01.2 `POST .../discussions/{thread_id}/messages` with `message_id` and `text` answers 201. Sending either request again with the same ids answers as the first time and makes nothing new, so a lost answer never doubles a message; an id that somebody else's message or another thread has answers 409 `id_taken` (a Rust test). (#1202)
 - [x] DS-01.3 Messages stand in the order the server stored them, the same for everybody, each with its author's name and time; two replies sent at once both stay (a Rust test with 20 at once on SQLite and PostgreSQL). (#1202)
-- [ ] DS-01.4 A renamed table, group or note keeps its threads, whether renamed on the canvas or in code (CM-03.7), and the panel shows the new name; a thread id of another diagram answers 404 `not_found` as an unknown one.
-- [ ] DS-01.5 Threads are in nothing made from the document: with 5 threads on a diagram, its `GET`, a tagged version, Make a copy, every export format, the thumbnail and the share image are the same as without them (a Rust test, and Playwright for the exports).
-- [ ] DS-01.6 A changed message shows "edited", and its earlier text is in no answer and no table; a failed send leaves the text in the field with the reason and Try again (Playwright with the request failing).
+- [x] DS-01.4 A renamed table, group or note keeps its threads, whether renamed on the canvas or in code (CM-03.7), and the panel shows the new name; a thread id of another diagram answers 404 `not_found` as an unknown one. (#1237)
+- [x] DS-01.5 Threads are in nothing made from the document: with 5 threads on a diagram, its `GET`, a tagged version, Make a copy, every export format, the thumbnail and the share image are the same as without them (a Rust test, and Playwright for the exports). (#1237)
+- [x] DS-01.6 A changed message shows "edited", and its earlier text is in no answer and no table; a failed send leaves the text in the field with the reason and Try again (Playwright with the request failing). (#1237)
 - [x] DS-01.7 Deleting the diagram deletes its threads, messages and read marks; deleting an account keeps its messages with "Deleted account" for the name and leaves its name, email and id in no discussion table (a Rust test). (#1202)
 
 Later: threads on a column or a relationship (Phase 5, DS-01). Later: discussions in the docs view (Phase 5, DC-01).
@@ -322,13 +323,13 @@ Later: threads on a column or a relationship (Phase 5, DS-01). Later: discussion
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D27](../04-decisions.md#d27-discussions). The right panel (NV-04) gains Discussions with the tabs Open and Resolved. The design preview gets the panel, a thread and the menu items first for the owner's look.
 
-- [ ] DS-02.1 Discuss in the right-click menu of a table, a group and a note, Discuss the diagram in the empty canvas's, New discussion in the panel and Ctrl/Cmd+Shift+; open the panel with an empty message field, which names what the thread will hang on: the one selected object, else the whole diagram. With several objects selected, Discuss and the shortcut are disabled with "Select one table, group or note to discuss it." Nothing is stored before Send (Playwright for each way).
-- [ ] DS-02.2 Ctrl/Cmd+; and View > Discussions open and close the panel; both shortcuts, and DS-08's, are commands of the registry with their place in the shortcuts sheet and the command palette, and tests cover a US layout and the German one, where `;` is typed with Shift.
-- [ ] DS-02.3 The Open tab lists threads by their newest message with the object's name, the first message's beginning as plain text, the number of replies, and the newest one's author and time; a click opens the thread, and Back returns to the list at the same place.
-- [ ] DS-02.4 Show on canvas in a thread selects its object and moves the canvas to it, also when it was far outside the view or in a collapsed group.
-- [ ] DS-02.5 Copy link gives `<app url>/d/<diagram id>?discussion=<thread id>`, which opens the editor with that thread, also after signing in first; a deleted or unknown one opens the diagram with "This discussion does not exist anymore." (Playwright).
-- [ ] DS-02.6 `GET /api/diagrams/{diagram_id}/discussions` answers 50 threads at a time with a cursor, for `status` `open` or `resolved`, and 100 messages of one thread at a time from the newest; with 500 threads the list keeps fewer than 60 rows in the DOM and makes no main-thread task over 50 ms.
-- [ ] DS-02.7 The panel works by keyboard: F6 reaches it, Ctrl/Cmd+Enter sends, Esc in an empty field goes back, and in one with text keeps the text; a new message in the open thread is announced; axe finds no violations in the list, a thread and the field, in both themes.
+- [x] DS-02.1 Discuss in the right-click menu of a table, a group and a note, Discuss the diagram in the empty canvas's, New discussion in the panel and Ctrl/Cmd+Shift+; open the panel with an empty message field, which names what the thread will hang on: the one selected object, else the whole diagram. With several objects selected, Discuss and the shortcut are disabled with "Select one table, group or note to discuss it." Nothing is stored before Send (Playwright for each way). (#1237)
+- [x] DS-02.2 Ctrl/Cmd+; and View > Discussions open and close the panel; both shortcuts, and DS-08's, are commands of the registry with their place in the shortcuts sheet and the command palette, and tests cover a US layout and the German one, where `;` is typed with Shift. (#1237)
+- [x] DS-02.3 The Open tab lists threads by their newest message with the object's name, the first message's beginning as plain text, the number of replies, and the newest one's author and time; a click opens the thread, and Back returns to the list at the same place. (#1237)
+- [x] DS-02.4 Show on canvas in a thread selects its object and moves the canvas to it, also when it was far outside the view or in a collapsed group. (#1237)
+- [x] DS-02.5 Copy link gives `<app url>/d/<diagram id>?discussion=<thread id>`, which opens the editor with that thread, also after signing in first; a deleted or unknown one opens the diagram with "This discussion does not exist anymore." (Playwright). (#1237)
+- [x] DS-02.6 `GET /api/diagrams/{diagram_id}/discussions` answers 50 threads at a time with a cursor, for `status` `open` or `resolved`, and 100 messages of one thread at a time from the newest; with 500 threads the list keeps fewer than 60 rows in the DOM and makes no main-thread task over 50 ms. (#1237)
+- [x] DS-02.7 The panel works by keyboard: F6 reaches it, Ctrl/Cmd+Enter sends, Esc in an empty field goes back, and in one with text keeps the text; a new message in the open thread is announced; axe finds no violations in the list, a thread and the field, in both themes. (#1237)
 
 Later: searching in discussions (Phase 5, DS-02).
 
@@ -340,7 +341,7 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [ ] DS-03.2 A click on a badge, or Enter on it, opens the panel with that object's threads and All discussions to go back; its accessible name says the numbers ("users, 3 open discussions, 1 unread").
 - [ ] DS-03.3 The badge changes no size or place of the table, covers no name, key icon, handle or warning badge (CV-23.1), and is not drawn where a table is drawn without its columns' names (a pixel comparison with badges hidden, and a test over each level of detail).
 - [ ] DS-03.4 A message by somebody else that the person has not seen makes the thread unread: a dot with a text for screen readers on the thread and on its badge, and the number of unread threads on the Discussions tab. One's own message never does, and neither does resolving, reopening or attaching elsewhere.
-- [ ] DS-03.5 A thread is read once it is open in the panel, its newest message is in view and the page is visible: `PUT .../discussions/{thread_id}/read` with the last message seen answers 204 from view on, an older one than stored changes nothing, and the mark holds in the person's other browsers and for nobody else (a Rust test with two people).
+- [x] DS-03.5 A thread is read once it is open in the panel, its newest message is in view and the page is visible: `PUT .../discussions/{thread_id}/read` with the last message seen answers 204 from view on, an older one than stored changes nothing, and the mark holds in the person's other browsers and for nobody else (a Rust test with two people). (#1237)
 - [ ] DS-03.6 The first time a person opens a diagram everything already there is read, except messages that mention them (DS-09); Mark all as read in the panel clears every mark of that diagram for that person (a Rust test).
 - [ ] DS-03.7 `GET /api/diagrams/{diagram_id}/discussions/summary` answers the open and unread numbers for each object in one request; with 500 threads on the 2,000-table diagram the editor makes no other discussion request before the panel is opened, and pan and zoom stay in PF-01.4's budgets.
 
@@ -350,10 +351,10 @@ Later: unread discussions on the dashboard's cards (Phase 5, DM-11).
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D27](../04-decisions.md#d27-discussions).
 
-- [ ] DS-04.1 Resolve moves the thread to the Resolved tab with who resolved it and when, takes it off its badge's number, and keeps every message; Reopen moves it back (`PUT .../discussions/{thread_id}/status` with `open` or `resolved`, 200; another value 422 `invalid_status`).
-- [ ] DS-04.2 A reply to a resolved thread reopens it in the same transaction, and the field says so before sending ("Your reply opens this discussion again."); changing or deleting a message, and marking as read, do not (a Rust test).
+- [x] DS-04.1 Resolve moves the thread to the Resolved tab with who resolved it and when, takes it off its badge's number, and keeps every message; Reopen moves it back (`PUT .../discussions/{thread_id}/status` with `open` or `resolved`, 200; another value 422 `invalid_status`). (#1237)
+- [x] DS-04.2 A reply to a resolved thread reopens it in the same transaction, and the field says so before sending ("Your reply opens this discussion again."); changing or deleting a message, and marking as read, do not (a Rust test). (#1237)
 - [x] DS-04.3 Resolving a resolved thread answers 200 and keeps the first person and time; when a reply and a resolve come at the same moment the thread ends as the one stored last left it, and everybody sees the same (a Rust test with both orders). (#1202)
-- [ ] DS-04.4 After Resolve in an open thread the panel stays on it and offers Undo for 10 seconds, which reopens it; Ctrl/Cmd+Z never touches a discussion (Playwright).
+- [x] DS-04.4 After Resolve in an open thread the panel stays on it and offers Undo for 10 seconds, which reopens it; Ctrl/Cmd+Z never touches a discussion (Playwright). (#1237)
 
 ## DS-05 Deleted objects and attaching elsewhere
 
@@ -370,12 +371,12 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D24](../04-decisions.md#d24-teams-and-access) (rows A1 to A3), [D27](../04-decisions.md#d27-discussions) (Who may do what). Every discussion route is in the table of TM-03.1's test.
 
 - [x] DS-06.1 With view a person reads threads and marks them as read, and gets 403 `forbidden` on starting, replying, changing, deleting, resolving, reopening and attaching, with nothing stored; with none every discussion route answers 404 `not_found`, the same body as for an unknown diagram, and 401 without a session (a Rust test over every route). (#1202)
-- [ ] DS-06.2 With comment, a member and a guest alike, a person starts, replies, resolves and reopens anybody's thread, attaches it elsewhere, and changes and deletes their own messages, while every request that changes the document still answers 403 (a Rust test, and Playwright with a guest).
+- [x] DS-06.2 With comment, a member and a guest alike, a person starts, replies, resolves and reopens anybody's thread, attaches it elsewhere, and changes and deletes their own messages, while every request that changes the document still answers 403 (a Rust test, and Playwright with a guest). (#1237)
 - [x] DS-06.3 With comment, changing or deleting somebody else's message answers 403; with edit or admin, deleting it answers 204 and changing it 403: nobody changes what another person wrote. (#1202)
 - [x] DS-06.4 `DELETE .../discussions/{thread_id}` answers 204 with edit or admin, and to the thread's starter with comment while every message in it is theirs, 403 otherwise; a reply by somebody else that comes in at the same moment is never deleted by the starter's request (a Rust test). (#1202)
-- [ ] DS-06.5 Deleting asks first, takes the text out of the database, and cannot be undone. A deleted first message with answers after it shows "Message deleted"; a deleted later one is gone; deleting the last one that is left deletes the thread.
-- [ ] DS-06.6 The editor offers only what the level allows: with view the panel has no New discussion, field, Resolve or Discuss, and says "You can read discussions here. Ask for comment access to write." (Playwright for view, comment and edit).
-- [ ] DS-06.7 Moving a diagram to another place (DM-06.4) takes its threads along, and the dialog says so ("Its 4 discussions go with it, and the people there can read them."); afterwards a person who lost access gets 404 on them (a Rust test, Playwright for the dialog).
+- [x] DS-06.5 Deleting asks first, takes the text out of the database, and cannot be undone. A deleted first message with answers after it shows "Message deleted"; a deleted later one is gone; deleting the last one that is left deletes the thread. (#1237)
+- [x] DS-06.6 The editor offers only what the level allows: with view the panel has no New discussion, field, Resolve or Discuss, and says "You can read discussions here. Ask for comment access to write." (Playwright for view, comment and edit). (#1237)
+- [x] DS-06.7 Moving a diagram to another place (DM-06.4) takes its threads along, and the dialog says so ("Its 4 discussions go with it, and the people there can read them."); afterwards a person who lost access gets 404 on them (a Rust test, Playwright for the dialog). (#1237)
 
 ## DS-07 Nothing about discussions in public
 
@@ -386,7 +387,7 @@ Phase 3, server mode; DS-07.6 is for static mode. Plan: [02-feature-inventory.md
 - [x] DS-07.3 For a public diagram the discussion routes under its diagram id answer 401 without a session and 404 `not_found` to a signed-in stranger, with threads and without, in one body; the share id in place of the diagram id answers the same 404 (a Rust test). (#1202)
 - [ ] DS-07.4 The shared view, its docs and versions, and both embeds show no Discussions tab, badge, menu item or command, their shortcuts do nothing, and the page requests no discussion route and no file of the panel, signed out and signed in as the owner (Playwright reads every request).
 - [x] DS-07.5 `GET /api/shared/{share_id}` with `If-None-Match` still answers 304 after a thread is started (SH-03.6), so nobody sees from a changed answer that people are talking (a Rust test). (#1202)
-- [ ] DS-07.6 The static build has no Discussions in the panel, menus, command palette and shortcuts sheet, does not mention them, and holds no file of the panel (Playwright, and the build's file list).
+- [x] DS-07.6 The static build has no Discussions in the panel, menus, command palette and shortcuts sheet, does not mention them, and holds no file of the panel (Playwright, and the build's file list). (#1237)
 
 ## DS-08 Hiding the badges
 
@@ -414,9 +415,87 @@ Later: mentioning a user group (Phase 5, DS-09).
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D27](../04-decisions.md#d27-discussions) (Text). The design preview gets the message field and a message with every format first for the owner's look.
 
-- [ ] DS-10.1 A message shows bold, italic, `code`, code blocks, quotes, numbered and bulleted lists, links and line breaks from Markdown; headings, tables, images and HTML show as the characters typed, and changing a message shows exactly what was typed (Vitest for each).
-- [ ] DS-10.2 Nothing in a message runs or loads: a fixed list of attack texts (`<script>`, `<img src=x onerror=...>`, `[a](javascript:alert(1))`, the same with mixed case, a tab or an entity in it, `data:` and `vbscript:` links, `![a](https://other.example/a.png)`, an SVG, an unclosed tag) as message, author name and table name leaves no element but the known ones, no attribute that starts with `on`, no dialog, and no request to another origin (Playwright in the panel).
-- [ ] DS-10.3 Only `http`, `https` and `mailto` addresses become links; each opens in a new tab with `rel="noopener noreferrer nofollow"` and shows its address in a tooltip, so a text that says another address is seen. A lint rule or test finds no `{@html}` in the discussions code.
-- [ ] DS-10.4 A text that is empty after trimming, or over 10,000 characters, answers 422 with the field error and stores nothing; the field shows the count from 9,000 on. Text in any script, right to left and emoji come back as sent, on SQLite and PostgreSQL (a Rust test).
-- [ ] DS-10.5 A message of 10,000 characters made to be slow (`[` or `*` or `>` repeated) shows without a main-thread task over 50 ms, and a long word or a wide code block scrolls or wraps inside the panel (Playwright at the panel's smallest width).
-- [ ] DS-10.6 The Markdown parser is in no file the editor loads before the panel is opened, and the panel's own files stay within a budget set from the first build plus about 10% (the size check in CI).
+- [x] DS-10.1 A message shows bold, italic, `code`, code blocks, quotes, numbered and bulleted lists, links and line breaks from Markdown; headings, tables, images and HTML show as the characters typed, and changing a message shows exactly what was typed (Vitest for each). (#1237)
+- [x] DS-10.2 Nothing in a message runs or loads: a fixed list of attack texts (`<script>`, `<img src=x onerror=...>`, `[a](javascript:alert(1))`, the same with mixed case, a tab or an entity in it, `data:` and `vbscript:` links, `![a](https://other.example/a.png)`, an SVG, an unclosed tag) as message, author name and table name leaves no element but the known ones, no attribute that starts with `on`, no dialog, and no request to another origin (Playwright in the panel). (#1237)
+- [x] DS-10.3 Only `http`, `https` and `mailto` addresses become links; each opens in a new tab with `rel="noopener noreferrer nofollow"` and shows its address in a tooltip, so a text that says another address is seen. A lint rule or test finds no `{@html}` in the discussions code. (#1237)
+- [x] DS-10.4 A text that is empty after trimming, or over 10,000 characters, answers 422 with the field error and stores nothing; the field shows the count from 9,000 on. Text in any script, right to left and emoji come back as sent, on SQLite and PostgreSQL (a Rust test). (#1237)
+- [x] DS-10.5 A message of 10,000 characters made to be slow (`[` or `*` or `>` repeated) shows without a main-thread task over 50 ms, and a long word or a wide code block scrolls or wraps inside the panel (Playwright at the panel's smallest width). (#1237)
+- [x] DS-10.6 The Markdown parser is in no file the editor loads before the panel is opened, and the panel's own files stay within a budget set from the first build plus about 10% (the size check in CI). (#1237)
+
+## PR-01 Sending a proposal
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (What it can hold). A proposal is a patch (AL-03), a title and a message, kept beside the diagram until a person applies or declines it. It is sent through the API (AP-07) or MCP (MC-04).
+
+- [ ] PR-01.1 A sent proposal changes nothing of the diagram: the stored document, `revision`, `updated_at`, versions, thumbnail and everybody's undo steps are the same before and after, and no live batch goes out (a Rust test compares the rows and listens on a live connection).
+- [ ] PR-01.2 The server runs the patch on a copy of the current document before it stores anything. A patch that fails answers 422 `invalid_schema` with `op_index` and the core's message, one that changes nothing 422 `no_changes`, and neither is stored. The checks are those of `apply`: a second primary key, an enum in use and a relationship to a missing column are refused as in RT-01.6 (a Rust test for each).
+- [ ] PR-01.3 An id in the patch that the document has means that object; every other id has to be made by an earlier operation of the patch, else the answer is `invalid_schema`. Each made object gets a new id from the server once, stored with the proposal, so every later run gives the same ids; an operation that makes an id the document already has is refused (a Rust test).
+- [ ] PR-01.4 `title` has 1 to 80 characters after trimming and `message` at most 2,000, else 422 `invalid_fields`. A diagram has at most 100 open proposals; the next one, or reopening one, answers 409 `too_many_proposals` (a Rust test).
+- [ ] PR-01.5 Proposals are in no exported file, copy, version or `schema-full` answer, and the answers of every route under a share id, of the embeds and of the private embed's token are the same bytes before and after one is sent (a Rust test over `PUBLIC_ROUTES`). When the diagram moves to another place they go with it, and the move dialog names them beside the discussions.
+
+Later: proposing a change from the editor with the level comment (after 1.0.0, PR-01). Later: changing the dialect, the diagram's name or settings, or sample rows by a proposal (after 1.0.0, PR-01).
+
+## PR-02 The Proposals panel
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (Reading one). The Proposals tab of the right panel (NV-04). The design preview gets the panel first for the owner's look.
+
+- [ ] PR-02.1 The panel has the tabs Open and Closed, newest first, 50 at a time: each row has the title, who sent it and through what ("Sara, through the API"), when, its state, and the days left while it is open. Without any it says "No proposals yet." (Playwright on the server build).
+- [ ] PR-02.2 The tab has a badge with the number of open proposals, and none at zero. A proposal that is sent, applied, declined, reopened or deleted changes the badge and the list of everybody who has the diagram open without a reload, and a connection that was lost reads them again on return (Playwright with two people).
+- [ ] PR-02.3 `/d/<diagram id>?proposal=<proposal id>` opens the diagram with that proposal's review, also after signing in first; a deleted or unknown one opens the diagram with "This proposal does not exist anymore." (Playwright).
+- [ ] PR-02.4 Title, message, decline reason and every name from the patch show as the characters sent, with line breaks and nothing else: the attack texts of DS-10.2 in each of them, and a message in Markdown, leave no link, no element of theirs, no dialog and no request (Playwright).
+- [ ] PR-02.5 View > Proposals opens and closes the panel and is a command of the registry; the panel's code is in no file the editor loads before that. It works by keyboard as VH-02.4, and axe finds no violations in the list and a review, in both themes.
+
+Later: a mail about a new proposal (after 1.0.0, PR-02 and AC-06). Later: open proposals on the dashboard's cards (after 1.0.0, DM-11).
+
+## PR-03 A proposal on the canvas
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (Reading one), core: `patch.review` in [09-core-interface.md](../09-core-interface.md#planned-requests-phase-4-and-phase-4b). Compare mode (VH-05) with the current diagram on one side and the same diagram with the proposal applied on the other. The design preview gets the review first for the owner's look.
+
+- [ ] PR-03.1 Opening a proposal draws the diagram with it applied: added tables, columns and lines in green with a dashed outline, changed ones in amber, removed ones at their place in red with their names struck through, untouched ones faded; each state also has a sign or a text, so color is never the only one (a pixel comparison on the online shop fixture in both themes).
+- [ ] PR-03.2 The panel lists every change with its old and new value ("price: decimal(8,2) to decimal(10,2)") and the counts, from the same answer the canvas is drawn from; Left and Right, or Previous and Next, step through them and locate each as VH-05.3 does (Playwright).
+- [ ] PR-03.3 Hide unchanged leaves only changed objects and the tables their lines end at, and turning it off brings all back; neither moves anything (Playwright).
+- [ ] PR-03.4 Changes of place, size, color and collapsed state are counted at all times ("and 3 layout changes") and are listed with Show layout changes.
+- [ ] PR-03.5 No operation a proposal can hold stays unseen: a Rust test applies each one that AL-03's contract allows in a proposal, alone, and finds at least one listed change or layout change, those of a named schema included.
+- [ ] PR-03.6 The review edits and saves nothing; Esc or Exit returns to the editor with the selection, undo history and save state as they were. While it is open it follows other people's changes, and says "The diagram has changed. This is the proposal on the diagram as it is now." when they alter what it lists (Playwright with two people).
+- [ ] PR-03.7 On the 2,000-table diagram a proposal that touches 200 tables opens without a main-thread task over 50 ms, and with a review open 10 changes a second from another person make none either (the CI performance job).
+
+## PR-04 Apply, decline, undo and reopen
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (Applying). Rights: row A3.
+
+- [ ] PR-04.1 Apply sends `POST /api/diagrams/{diagram_id}/proposals/{proposal_id}/apply` and answers 200 with `revision` and `version_id`: in one transaction the version of VH-07 is tagged, the patch is stored as one batch that raises `revision` by one, and the proposal becomes `applied` with who, when and that revision. With a failure at any of the three nothing of it is stored (a Rust test with a failing database port, on SQLite and PostgreSQL).
+- [ ] PR-04.2 The applied document is the one the review showed: a test compares it with the review's document, apart from `meta.updated_at` and what others changed in the layout meanwhile. The whole proposal is applied or nothing of it.
+- [ ] PR-04.3 Everybody who has the diagram open gets it as one change, with "Omar applied the proposal <title>." for the others; changes they had waiting run after it or are refused with a notice, as RT-01.7 (Playwright with two people).
+- [ ] PR-04.4 In the tab that applied it, Apply is one own undo step "Apply proposal <title>", and Ctrl/Cmd+Z takes all of it back or nothing: when somebody else has changed something it touched, it is refused with who did and the name of VH-07's version. The undo offers Reopen proposal, since the proposal stays `applied` (Rust and Playwright).
+- [ ] PR-04.5 Decline takes a reason of at most 500 characters or none, closes the proposal as `declined` with who and when, and changes nothing of the diagram; AP-07.4 answers the reason. A longer one answers 422 `invalid_fields` (a Rust test).
+- [ ] PR-04.6 Reopen makes a declined, expired or applied proposal open again; its closing person, time and reason are cleared. One that was applied and not undone then shows what PR-05 says: it does not fit, or has nothing left to change, and Apply is disabled in both cases (a Rust test for each).
+- [ ] PR-04.7 Two people who decide at the same moment make one decision: the second gets 409 `proposal_closed` with the state, their panel shows it with who did it, and the diagram has the patch at most once. Applying or declining one that is closed or expired answers the same (a Rust test with both orders).
+- [ ] PR-04.8 Without a live connection (RT-07.7) Apply saves the editor's changes first, then loads the diagram again; the way back is VH-07's version, and the confirmation says so (Playwright through a proxy that refuses `Upgrade`).
+
+Later: applying only some changes of a proposal (after 1.0.0, PR-04).
+
+## PR-05 A diagram that changed meanwhile
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (Against a newer document).
+
+- [ ] PR-05.1 A proposal is always reviewed and applied on the diagram as it is now: with other tables added, moved and renamed since, and a table of the proposal renamed, it applies and all of those changes stay (a Rust test).
+- [ ] PR-05.2 When an operation cannot run any more (its table was deleted, or the table it gives a primary key has one by now), the review says which and why in names ("Add column discount: the table orders was deleted."), Apply is disabled, and the route answers 409 `proposal_does_not_fit` with `op_index`; nothing is applied. Once the reason is gone, as after an undo of the delete, it fits again (a Rust test and Playwright).
+- [ ] PR-05.3 Where a value the proposal replaces or removes is not the one it had when the proposal was sent, that change and the proposal's review have the label "Edited since" with the value then, now and proposed; changes anywhere else, and in the layout, give no label (a Rust test on fixtures).
+- [ ] PR-05.4 Apply sends the `digest` of what the review listed. When the server finds another one on the current document, it answers 409 `review_outdated`, applies nothing, and the panel shows the new review with PR-03.6's notice. A change to objects the proposal does not touch, or to the layout only, does not cause it; a column added to a table the proposal deletes, or changed in it, does (a Rust test for each).
+
+## PR-06 How long a proposal lives
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (States).
+
+- [ ] PR-06.1 An open proposal expires 30 days after it was sent: from that second on it is `expired` in the panel and in AP-07.4, is in Closed, no longer counts for the badge or PR-01.4's 100, and cannot be applied or declined, without a job that has to run first (a Rust test with a fake clock).
+- [ ] PR-06.2 Reopening gives it 30 days from that moment, whatever was left (a Rust test with a fake clock).
+- [ ] PR-06.3 A closed proposal stays until somebody deletes it or the diagram is deleted; Delete asks first, answers 204 and after it 404, and leaves the diagram and VH-07's version as they are (a Rust test).
+
+## PR-07 Who may do what
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (Who may), rights: rows A1 to A3, T5 and T6 of [D24](../04-decisions.md#d24-teams-and-access).
+
+- [ ] PR-07.1 A Rust test asks every `/api` proposal route at every level: reading needs view, deleting one's own proposal comment, applying, declining, reopening and deleting anybody's edit; a lower level gets 403 `forbidden`, none 404 as an unknown id, and no session 401. A proposal id under another diagram's id answers 404.
+- [ ] PR-07.2 No token applies, declines, reopens or deletes: each of these routes answers 401 to a token of any scope, also one of a person with admin, the proposal and the diagram stay as they are, and the router's table has no route for them under `/v1` or `/mcp` (a Rust test over the table, so a new route fails it).
+- [ ] PR-07.3 A person with edit may apply what their own token sent, signed in and after the review: Apply is only in the review, and no setting, link or `?proposal=` address applies by itself (Playwright).
+- [ ] PR-07.4 With view or comment the panel and the review show no Apply, Decline or Reopen, and a level that changes while a review is open changes them without a reload (Playwright).
+- [ ] PR-07.5 A proposal stays when its sender loses access, is suspended or is deleted, then as sent by "Deleted account", and the people with edit decide about it (a Rust test).

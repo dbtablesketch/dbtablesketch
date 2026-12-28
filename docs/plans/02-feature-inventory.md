@@ -215,7 +215,7 @@ Legend
   search, delete, Take to your AI), Share
 - NV-06 Tooltips open on click
 - NV-07 Search tables and columns
-- NV-08 Help docs search; quick switching between diagrams
+- NV-08 Quick switching between diagrams (help docs search is NV-12)
 - NV-09 Canvas shortcuts are disabled while typing in panels (e.g. AI chat)
 - NV-10 Optional guided tour for new users: offered once on first visit,
   skippable at any step, can be finished or dismissed, and restarted from
@@ -223,6 +223,8 @@ Legend
   never changes the user's own diagrams (owner request 2026-11-30, built
   last so it shows the finished UI)
 - NV-11 Keyboard shortcuts sheet (Help menu, Ctrl/Cmd+/)
+- NV-12 Docs in the command palette: find a page of the user docs from the
+  editor (from NV-08, D33)
 
 ## 11. Keyboard shortcuts
 
@@ -474,90 +476,111 @@ Decision: D27 in `04-decisions.md`.
 
 ## 22. Proposed changes (review flow)
 
+Changed 2026-12-28 to fit live editing (D30).
+
 - PR-01 Agents and scripts propose changes via API or MCP; diagram unchanged
   until an editor applies
-- PR-02 Proposals pane with badge; "Edited since" label
+- PR-02 Proposals panel with badge, tabs Open and Closed
 - PR-03 Canvas diff: added dashed green, changed amber, removed red,
   untouched faded; arrow keys step through; Hide unchanged; Show layout
   changes
 - PR-04 Apply (auto version first), Decline with reason (500 chars), Undo
   after apply, Reopen
-- PR-05 Stale check: apply refused if the diagram changed just before
-- PR-06 Proposals expire after 30 days; reopen adds 30 days
+- PR-05 Applied on the diagram as it is now, whole or not at all; "Edited
+  since" on what others changed meanwhile; refused when it is no longer what
+  the person saw
+- PR-06 Proposals expire after 30 days; reopen gives 30 days again
 - PR-07 Only editors apply or decline; agents cannot apply their own
 
 ## 23. AI assistant
 
-- AI-01 Chat panel (sparkle icon), needs edit access; enable once
+Changed 2026-12-28 to fit what was built since (D32). Server mode only, but for
+AI-10.
+
+- AI-01 Chat panel (sparkle icon), needs edit access; off until the admin sets
+  a provider up; says once to whom what is sent
 - AI-02 Quick actions: Generate schema, Review schema, Explain schema, Add
   tables
 - AI-03 Generate full schemas incl. groups and sticky notes with open
-  questions; large schemas in batches with progress
+  questions; large schemas in parts with progress; each part checked by the
+  core before it is offered
 - AI-04 Review: missing indexes, naming drift, normalization issues; detects
   the schema's naming convention; suggestion cards pinned to tables; apply
   one, batch apply, dismiss
 - AI-05 Refactor: rename, add FKs, split wide tables, junction tables
-- AI-06 Q&A about the schema; organize layout
-- AI-07 Diff summary per response, "View changes", "Undo all", stop and
-  regenerate
+- AI-06 Q&A about the schema; organize layout (by the app's own layout)
+- AI-07 Diff summary per response, "View changes", Apply only by a person,
+  "Undo all", stop and ask again
 - AI-08 Layout-aware placement of new tables
 - AI-09 Chat history stored in browser only; `/new` resets
 - AI-10 "Take to your AI" (Alt/Option+K): copy the diagram or selected
   tables and notes as Markdown with instructions, shows table count and a
   token estimate; paste the AI's reply back and the changes are extracted
   for review before applying
-- AI-11 Optional per-user usage limits (admin setting, off by default);
-  clear error when the AI provider fails
+- AI-11 Optional limit of messages per user and day (admin setting, off by
+  default); a test request; clear error when the AI provider fails
 
-Self-host note: bring your own LLM endpoint and key (OpenAI compatible,
-Anthropic, local).
+Self-host note: the admin brings the endpoint and key (OpenAI compatible,
+Anthropic, local). Static mode has AI-10 and the prompts of AL-01, no key in
+the browser (D32).
 
 ## 24. AI link generation
 
-- AL-01 AI prompt page: copyable prompts for any AI chat that return an
-  `/app/#ddl=` or `#patch=` link opening the diagram
-- AL-02 Published `/llms.txt`, `/llms-full.txt`, `/agents.md`
-- AL-03 Published schema patch contract (`/schema-patch-contract.json`)
+- AL-01 AI prompts among the app's tools: copyable prompts for any AI chat that
+  return a `#ddl=` or `#patch=` link opening the diagram in the app they were
+  copied from (D31)
+- AL-02 Published `/llms.txt`, `/llms-full.txt` (WS-05) and `/agents.md`
+- AL-03 Published schema patch contract (`/schema-patch-contract.json`), one
+  for links, API, MCP, proposals and the assistant (D30)
 
 ## 25. REST API
 
-- AP-01 Base `/v1`; personal access tokens (Account > API tokens), one team
-  per token, expiry 30d / 90d / 1y / 2y, revocable, shown once, scopes Read
-  or Read and write
+Changed 2026-12-28 to fit what was built since (D29).
+
+- AP-01 Base `/v1`; personal access tokens (Settings > API tokens), one place
+  per token (Personal or a team), expiry 30d / 90d / 1y / 2y, revocable, shown
+  once, scopes Read or Read and write
 - AP-02 `GET /diagrams` (cursor pagination, limit 1-100)
-- AP-03 `GET /diagrams/{uuid}` (status ready or failed, poll_after_seconds)
-- AP-04 `GET /diagrams/{uuid}/schema` (JSON, or Markdown with
-  `Accept: text/markdown` / `?format=ai`; `?level=simple`)
-- AP-05 `GET /diagrams/{uuid}/schema-full` (positions, colors, groups,
+- AP-03 `GET /diagrams/{id}` (name, dialect, revision, access, links; always
+  ready, so no status)
+- AP-04 `GET /diagrams/{id}/schema` (JSON, or Markdown with
+  `Accept: text/markdown` / `?format=markdown`; `?level=simple`)
+- AP-05 `GET /diagrams/{id}/schema-full` (positions, colors, groups,
   notes; re-importable)
-- AP-06 `POST /diagrams` (ddl or patch, name, driver; 201 or 202 while
-  importing; idempotent for 2 minutes)
-- AP-07 `POST /diagrams/{uuid}/proposals`; `GET /proposals/{uuid}`
-- AP-08 `GET /data-types?driver=`, `GET /schema-patch-contract`
+- AP-06 `POST /diagrams` (ddl, dbml, document or patch, name, dialect; 201
+  once it is stored; safe to send again with an `Idempotency-Key`)
+- AP-07 `POST /diagrams/{id}/proposals` (title, message, patch);
+  `GET /proposals/{id}` (state, decline reason, review address)
+- AP-08 `GET /data-types?dialect=`, `GET /schema-patch-contract`
 - AP-09 Responses `data` / `error` with stable codes (unauthenticated,
-  invalid_token, not_found, diagram_not_ready,
-  insufficient_scope, editor_required, invalid_schema, rate_limited)
-- AP-10 ETags and 304s; rate limits with X-RateLimit headers and Retry-After;
-  size limits (DDL 200 KB, patch 500 KB)
-- AP-11 OpenAPI 3.1 spec published; versioning policy (no breaking change
-  within v1)
+  invalid_token, insufficient_scope, forbidden, not_found, invalid_schema,
+  rate_limited and more); no CORS
+- AP-10 ETags and 304s; optional rate limit (admin setting, off by default)
+  with X-RateLimit headers and Retry-After; size limits as the import's; the
+  admin can turn the API off
+- AP-11 OpenAPI 3.1 document published; versioning policy (no breaking change
+  within v1 from 1.0.0 on)
 
 ## 26. MCP server
 
-- MC-01 Hosted at `/mcp`, streamable HTTP, JSON-RPC over POST
-- MC-02 Anonymous tool: `visualize_schema` (SQL or patch to playground link)
+Changed 2026-12-28 to fit the protocol of today and what was built since (D31).
+
+- MC-01 Hosted at `/mcp`: Streamable HTTP without sessions, one JSON answer per
+  request, the newest revision and the two before it
+- MC-02 `visualize_schema` (SQL, DBML or patch to a link that opens it), also
+  without a token when the admin turns that on (off by default)
 - MC-03 Read tools: `list_diagrams` (limit, cursor), `get_schema` (diagram,
-  level simple/detailed, Markdown), `get_diagram_link` (canvas and embed
-  URLs), `get_driver_rules` (types, patch format, limits),
+  level, some tables, ids), `get_diagram_link` (editor, shared and embed
+  addresses), `get_dialect_rules` (types, or patch format and limits),
   `get_proposal_status` (state, applied version, decline reason, expiry)
-- MC-04 Write tools: `create_diagram` (ddl or schema, name, driver;
-  answers within 15 s or reports importing), `propose_diagram_changes`
-  (diagram, schema, title, message; returns review URL)
-- MC-07 Tool list depends on token scope; every tool returns Markdown;
-  errors as `isError` with a code
-- MC-05 Bearer token auth; setup snippets for Claude Code, Codex, Cursor,
-  VS Code
-- MC-06 Rate limits per IP and per token
+- MC-04 Write tools: `create_diagram` (ddl, dbml or patch, name, dialect;
+  answers once it is stored), `propose_diagram_changes` (diagram, patch, title,
+  message; returns the review's address); safe to send twice
+- MC-07 Tool list depends on token scope; every tool returns Markdown with a
+  length limit and a diagram's text marked as data; errors as `isError` with a
+  code
+- MC-05 The API's tokens; setup texts for Claude Code, Codex, Cursor, VS Code
+- MC-06 The API's optional rate limit, counted together with it
 
 ## 27. Templates
 
@@ -678,6 +701,8 @@ Performance
 - PF-02 Memory and performance panel, opt-in (D12)
 - PF-03 Performance budgets checked in CI (frame rate, import time, WASM
   size)
+- PF-04 The thumbnail and share image of a very large diagram are drawn
+  without stopping the page (#1245, D34)
 
 Theme and access
 - TH-01 Light and dark theme, following the system setting by default
@@ -711,16 +736,19 @@ Distribution and releases (`08-releases.md`)
 - DR-05 Release build: server binaries, checksums, Docker images
 - DR-06 Acceptance check script
 - DR-07 Roadmap sync scripts (issues, milestones, project board)
+- DR-08 First stable release: upgrades from every beta, a restored backup and
+  the checks that hold a stable back (D33)
 
 Website (`07-site.md`)
 - WS-01 Website skeleton (SvelteKit static) and Pages deploy workflow
 - WS-02 Landing page
 - WS-03 Docs pages synced from `docs/wiki/`, with search
-- WS-04 Versioned docs (`/`, `/next/`, `/vX.Y/`)
+- WS-04 Stable and beta site (`/`, `/next/`; older versions at `/vX.Y/`
+  later, D33)
 - WS-05 `llms.txt` and Install with AI prompt
 - WS-06 Changelog page
 - WS-07 Download page
-- WS-08 REST API and MCP reference pages
+- WS-08 REST API and MCP reference pages, made from the shown release's files
 - WS-09 Dropped (owner, 2026-12-27): template pages on the website; the
   templates are on the app's start page (TP-01)
 - WS-10 Website tests: Playwright, axe, Lighthouse

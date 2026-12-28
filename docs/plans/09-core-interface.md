@@ -167,6 +167,9 @@ atomic (all or nothing) and is one undo step.
   operation rules below)
 - The core sends `changed`, `history` and `dirty` before the response, so
   the UI holds the change when the request's promise resolves
+- On a document with `settings.locked` every batch fails with `locked` but the
+  one that is only `diagram.lock { locked }`, which is no undo step; so do
+  `undo`, `redo`, `import.apply` and `dbml.edit` (DM-12, Phase 4b, D33)
 - An empty `ops` list fails with `invalid_request`. A failing operation
   rolls the whole batch back and its error carries `details.op_index`
   (settled 2026-11-30)
@@ -1194,6 +1197,7 @@ connection with 1008.
 | `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_read` | `thread_id`, `last_read_number`: only to the same person's other tabs |
+| `proposal` | `proposal_id`, `change` (`sent`, `applied`, `declined`, `reopened`, `deleted`), `user_name`, `open_count` (Phase 4, PR-02.2). It is not kept: the editor reads the list again after `joined` |
 
 - **Undo** is a batch with one operation, `changes.revert { changes, mode }`.
   A change is `{ kind, id, field, before, after }`, an object that came or went
@@ -1425,6 +1429,49 @@ without passing them to the worker.
   `invalid_fields`
 - Nothing about discussions is a `batch`: it raises no `revision` and is not
   among the batches kept for 24 hours
+
+## Planned requests (Phase 4 and Phase 4b)
+
+Not built yet. The tables above name only what the core answers today, which a
+test compares with `packages/core-protocol` (CR-01.1). The task that builds one
+of these moves its row to the table it belongs to: `live.expect_own` to Live
+editing, the others to Tools.
+
+| Request | Payload | Result |
+| --- | --- | --- |
+| `patch.review` | `{ ops, first_changes?, gives_ids? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops? }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4) |
+| `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
+| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
+| `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
+| `live.expect_own` | `{ batch_id, label }` | the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
+
+`patch.review` (D30) runs the operations on a copy of the open document, waiting
+batches included:
+- `bytes` is the document with them applied, for the canvas. `added`, `changed`
+  and `removed` are those of `diff` from the document to `bytes`, `schemas` the
+  same three lists for named schemas, and `layout_changes` lists what `diff`
+  leaves out: place, size, color, collapsed and locked state, line shapes
+- Tables without a position are placed as `patch.apply` does. Ids stay as they
+  are, since the server has given them; the operations a proposal may not hold
+  fail with `invalid_request` (AL-03.2)
+- An operation that cannot run fails the request with its code and
+  `details.op_index`, and `message` has names in the place of ids
+- `first_changes` are the listed changes when the proposal was sent;
+  `edited_since` names those whose `before` is another one now, with both values
+- `digest` is a hash of `added`, `changed` with its values, `removed` with the
+  whole objects, and `schemas`, never of the layout. The server makes the same
+  one with the same core and compares them (PR-05.4)
+- `new_issues` and `solved_issues` are the issues (EX-12) that the operations
+  would add and take away (AI-05.3)
+- `gives_ids: true` is for an answer pasted from a chat (AI-10): made objects
+  get new ids as PR-01.3 has them, and `ops` answers the operations with them.
+  The server does it with the same function for proposals and for the assistant
+
+Applying a suggestion of the assistant or a pasted answer (Phase 4, D32) is
+`patch.apply` with `digest`, on a diagram that has objects. It takes the ids as
+they are, fails with `conflict` when the digest is another one by
+then, places what has no position as above, and is one undo step that goes back
+whole. In a live diagram it is sent as a batch like any other.
 
 ## Temporary TypeScript core
 

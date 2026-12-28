@@ -74,7 +74,7 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] DM-06.2 `GET /api/diagrams` answers the person's own diagrams as before (SV-06.6), with `?team_id=<id>` the team's diagrams they can open and with `?shared=true` those they are a guest on; a team they are not in answers 404, and no list holds a diagram whose level is none (a Rust test with three users and two teams). (#1110)
 - [x] DM-06.3 New diagram (DM-07.1), Make a copy (DM-11.4) and Save to account (PG-03.1) ask where to save, with the place shown on the dashboard chosen first, and no question while the person is in no team; `POST /api/diagrams?team_id=<id>` for a team they are not in answers 404 and stores nothing. (#1110)
 - [x] DM-06.4 Move to in a card's menu and in Diagram settings sends `PUT /api/diagrams/{diagram_id}/place` with a `team_id`, or null for the mover's own Personal: a personal diagram needs its owner, one in a team an owner or admin of that team (rows A4 and A5, 403 otherwise), and a target team the person is not in answers 404; nothing moves on a refusal. (#1181)
-- [ ] DM-06.5 A moved diagram keeps its id, document, revision, versions, discussions (DS-06.7), visibility and share id, and loses its folder, grants, guests and pending invitations; in a team it then has the groups' default grants (TM-05.4) and an admin grant for the mover. The dialog says first how many people lose access ("4 people lose access."), and the public link when there is one (a Rust test, Playwright for the dialog).
+- [x] DM-06.5 A moved diagram keeps its id, document, revision, versions, discussions (DS-06.7), visibility and share id, and loses its folder, grants, guests and pending invitations; in a team it then has the groups' default grants (TM-05.4) and an admin grant for the mover. The dialog says first how many people lose access ("4 people lose access."), and the public link when there is one (a Rust test, Playwright for the dialog). (#1237)
 - [x] DM-06.6 A move is all or nothing: a transaction made to fail halfway leaves the place, folder and every grant as they were, and somebody saving at that moment gets either their save stored or a 404 or 403, never a save into the wrong place (a Rust test). (#1181)
 - [x] DM-06.7 In static mode, and on `/draw`, the diagram list shows no places, teams, folders, invitations or sharing of access, and the static build requests none of their routes (Playwright on the static build). (#1181)
 
@@ -131,6 +131,22 @@ Phase 1b (server mode). Plan: [02-feature-inventory.md](../02-feature-inventory.
 - [x] DM-11.6 On the server build, Make a copy can instead append the content into another of the user's server diagrams, chosen from a list of their diagrams; name clashes follow IM-03 (keep both or override), and the target diagram is saved through SV-06 as one new revision, as DM-04.2 does for local diagrams. (#813)
 
 Later: the Public or Private badge (Phase 2, DM-09 and SH-01). Later: a read-only state when access lapses (Phase 3, TM-03).
+
+## DM-12 Lock a diagram
+
+Phase 4b, static and server mode, `/draw` included. Plan: [02-feature-inventory.md](../02-feature-inventory.md#30-our-additions), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The lock), rights: row A3 of [D24](../04-decisions.md#d24-teams-and-access). The lock keeps a finished diagram from being changed by mistake. It is no protection from a person: whoever may edit may unlock. The design preview gets the menu items and the icon first for the owner's look.
+
+- [ ] DM-12.1 File > Lock diagram writes `settings.locked: true` into the document and saves at once, with the changes that were not saved yet; File > Unlock diagram writes `false` the same way. The field comes with the next `format_version`, whose upgrade step gives every older file `false` (core tests on the upgrade fixtures).
+- [ ] DM-12.2 On a locked document the core refuses every operation but the one that unlocks, undo, redo, Restore, an import and a change of the code text included, with the error `locked`, and the document stays equal byte for byte (a Rust test over every operation of `apply`'s list, so that a new one is covered).
+- [ ] DM-12.3 A locked diagram opens read-only wherever it is opened, in another browser from its file too, as SH-01.5 checks it and with the code read-only; a lock beside the save status says "Locked" and unlocks with one click for a person who may edit. View, search, docs, compare, export, Tag a version and Make a copy work, and the copy is not locked (Playwright on both builds).
+- [ ] DM-12.4 Locking and unlocking is no undo step. The undo history from before works again after unlocking in the same tab; restoring a version that was tagged while the diagram was locked gives an unlocked diagram (a Rust test).
+- [ ] DM-12.5 On a server, locking and unlocking need edit: with view or comment the menu items are not there and the lock is no button, and a batch or `PUT` that tries answers 403 `forbidden`. Whoever has the diagram open gets the change within 1 second with "Omar locked this diagram." or "Omar unlocked this diagram." (a Rust test at every level, Playwright with two people).
+- [ ] DM-12.6 The server refuses to change a locked document itself: a live batch is refused with `diagram_locked`, and a `PUT` that differs in anything but the lock and `meta` answers 409 `diagram_locked`; nothing is stored. Changes made at the same moment as the lock, or offline before it was known, stay on screen in RT-04.5's list with Save as a copy (a Rust test with both orders, and Playwright).
+- [ ] DM-12.7 A proposal can be sent to a locked diagram, read and declined. Applying it answers 409 `diagram_locked`, stores no version, and Apply is disabled with "This diagram is locked."; the same stands in the review of the assistant's changes (AI-07.2), and the part for an answer in Take to your AI (AI-10.4) is not there. Reading through the API and MCP is as before. No patch may hold `diagram.lock`, neither for a new diagram nor as a proposal or an answer of the assistant: the contract names it as refused (AL-03.3) (a Rust test and Playwright).
+- [ ] DM-12.8 What stands beside the document goes on: discussions, stars, folders, visibility, access and deleting. Renaming is a change of the document: the diagram list and the dashboard disable it for a locked diagram, and the request answers 409 `diagram_locked`.
+- [ ] DM-12.9 View > Read-only makes only this tab read-only, with an icon beside the save status that ends it; nothing is written into the document, other tabs and people go on, their changes still arrive, and a reload ends it (Playwright on both builds).
+
+Later: showing who locked a diagram and when (after 1.0.0, DM-12).
 
 ## PG-01 Server playground without an account
 
@@ -259,6 +275,37 @@ Phase 1.
 - [x] PG-10.2 Static mode never calls a server other than its own static files (but GitHub when the user imports from a GitHub address, IM-16.3), until the user connects a cloud storage provider (PG-12 to PG-15, after the stable release) or installs the app (PG-18). The app prefetches its on-demand code after start, so with the network blocked once the app has loaded, every Phase 1 feature still works. (#496)
 - [x] PG-10.3 Help > About shows the version and channel and links the source code and docs. (#489)
 
+## PG-18 Install the app and use it offline
+
+Phase 4b, static mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#30-our-additions), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The installed app). PG-10.2 works without a network once the page has loaded; this makes it start without one. A server's app has neither manifest nor service worker: its diagrams are on the server, and an open editor bridges a lost connection by itself (RT-04.5). Tests use two builds with different versions under the Pages base path, in Chromium.
+
+- [ ] PG-18.1 The static build has a web app manifest with an `id`, `start_url` and `scope` within the app's own path, icons of 192 and 512 pixels and `display: standalone`; Chromium's DevTools protocol reports no installability error. The beta under `/next/app/` is an app of its own, named "DBTableSketch Beta". The website and the server build have no manifest and register no service worker (a test on each).
+- [ ] PG-18.2 After one visit that lasted until the page was idle, the app starts with no network at `/app/`, at `/app/d/<id>` and at a tools page, installed or in a tab, and creates, edits and saves a diagram, imports SQL, exports PNG and PDF for the first time, and finds a docs page (NV-12). What needs a network says so (IM-16.5).
+- [ ] PG-18.3 The service worker keeps the files of its build and nothing else: no diagram, no answer of another host. Its cache's name has the app's path, and it deletes only caches with that name: a test puts another page's cache and `/next/app/`'s on the same origin and finds both after an update.
+- [ ] PG-18.4 A new version is looked for at the start and when the window is shown again, at most once an hour, and loaded whole in the background. Then "A new version is ready." offers Reload; nothing reloads by itself, and changes that were not saved are offered again afterwards (PG-08.3). When one file cannot be loaded, the old version stays, whole (a test that fails one file).
+- [ ] PG-18.5 No tab mixes two versions: after one tab has gone to the new version, another that still runs the old one exports a PDF for the first time with the old version's own code.
+- [ ] PG-18.6 Where the browser offers to install, Help > Install app and the command palette open its prompt; elsewhere, and in the installed app, the entry is not there. The app never asks by itself (Playwright with a made-up `beforeinstallprompt`).
+- [ ] PG-18.7 The manifest registers the installed app for `.dbts.json` and never for `.json`. A file the system hands over (`launchQueue`) opens as a linked file, as PG-09.5 says, and two files open in two windows (Playwright with a made-up `launchQueue`).
+- [ ] PG-18.8 The worker is registered once the page is idle and adds nothing to `firstLoadGzipBytes`. A build with `PUBLIC_OFFLINE_APP=false` serves in its place a worker that deletes the app's caches and removes itself, so a broken worker can be taken back by a release; diagrams stay (a test goes from one build to the other and starts twice).
+
+Later: installing a server's app (after 1.0.0, PG-18).
+
+## PG-19 Merge changes made elsewhere
+
+Phase 4b, static mode and `/draw`. Plan: [02-feature-inventory.md](../02-feature-inventory.md#30-our-additions), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (Merging). Takes the place of PG-09.7's question where both sides can be put together, so its task rewords PG-09.7 and that criterion's test with it. Three documents: the base, which this tab last read or wrote; mine, the open one; and the other, found in the file or in browser storage. The design preview gets the dialog first for the owner's look.
+
+- [ ] PG-19.1 The app keeps the bytes it last read from or wrote to a linked file beside the link, and those of the saved diagram a tab opened, also after a reload; they go with Unlink file and with the diagram. A link made before this feature has none until its next save, and until then PG-09.7's question stands.
+- [ ] PG-19.2 Save on a file that changed on disk merges: what only one side added, changed or removed is in the result, two different fields of one column, places, colors, groups, notes, sample data, name and settings included. When nothing conflicts there is no question: the result is saved, and "Merged 3 changes from orders.dbts.json." offers View (VH-05's compare) and Undo.
+- [ ] PG-19.3 A conflict is the same field changed to two values, an object changed on one side and deleted on the other, or two changes that together break a rule of the core (RT-01.6). Each is listed by name with the value before, mine and the other, and Mine or Theirs for each and for all, Mine being chosen; nothing is written before Merge, and Cancel leaves the document, the file and the unsaved state as they were (Playwright). A place, size or color changed on both sides is no question: mine stays.
+- [ ] PG-19.4 A Rust test makes 1,000 random pairs of changes with printed seeds: with nothing changed on one side the result equals the other; with changes that do not meet it is the same whichever side is mine; it always passes the format's reader, and every change of either side is in it or was listed as a conflict.
+- [ ] PG-19.5 The merge is one undo step "Merge changes from orders.dbts.json", and Ctrl/Cmd+Z gives back my document as it was before; the file keeps the merged one until the next save.
+- [ ] PG-19.6 The same holds for the browser's own copy: a tab that takes editing back with Edit here (PG-08.6) and finds that the other tab has saved merges at its next Save, and neither tab's changes are lost (Playwright with two pages).
+- [ ] PG-19.7 Autosave never merges: it leaves the file alone as PG-17.4 says, and the save status says "The file changed elsewhere." until a click on it or Save, which merges. When the file changes once more before the result is written, the merge starts again from it (a test that writes in between).
+- [ ] PG-19.8 The dialog keeps the old choice, Overwrite and Open the file's version. Only that choice is offered, with the reason, when the other document is another diagram (its `id` differs) or from a newer app or cannot be read; when it is locked and mine is not, Overwrite is not offered, but Save as a copy (DM-12). File > Lock diagram on a file that changed elsewhere merges first and locks the result; with Cancel nothing is locked.
+- [ ] PG-19.9 Code mode's text stays mine with the merged changes written into it; when both sides changed the text, the dialog says that comments added only in the other text are not taken over (a Rust test on fixtures). Merging two versions of the 2,000-table diagram makes no main-thread task over 50 ms, and `core.wasm` stays in its budget.
+
+Later: merging on a server where Reload or Save as a copy is offered today (SV-06.10, RT-04.6; after 1.0.0, PG-19).
+
 ## VH-01 Tag a version
 
 Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#17-version-history), decision: [D23](../04-decisions.md#d23-version-history), data model: [06-data-model.md](../06-data-model.md#meta-and-things-outside-the-document). A version is a named copy of a saved document with an optional note, kept until the user deletes it; it is not one of SV-06's revisions, not a snapshot link (PG-07) and not shared through `/snapshot/`. The app has no Save dropdown (the save status is a button, PG-11.3), so tagging lives in File and the History panel. The design preview gets the Tag a version dialog first for the owner's look.
@@ -313,6 +360,14 @@ Phase 2, server mode; static mode has no public diagrams (SH-01.9). Plan: [02-fe
 - [x] VH-06.1 The shared view `/s/<share id>` has History, which lists the versions' names and the dates they were tagged and nothing else: no author, no note, no Tag a version, Restore or Delete version (Playwright on the server build, signed out). (#1014)
 - [x] VH-06.2 `GET /api/shared/{share_id}/versions` answers `version_id`, `name` and `created_at` for each version and never `note`, `author` or `revision`, and `GET /api/shared/{share_id}/versions/{version_id}` answers the version's document; once the diagram is private or has a new link, both answer 404 `not_found` for the old share id, and both send `X-Robots-Tag: noindex` (Rust tests). (#1014)
 - [x] VH-06.3 A version opened from the shared view shows at `/s/<share id>/versions/<version id>` read-only as VH-03.1 with Compare with current (VH-05) and without Restore; the embed (SH-03) shows no history (Playwright on the server build, signed out). (#1014)
+
+## VH-07 A version before a proposal is applied
+
+Phase 4, server mode; static mode has no proposals. Plan: [02-feature-inventory.md](../02-feature-inventory.md#17-version-history), decision: [D30](../04-decisions.md#d30-proposals) (Applying).
+
+- [ ] VH-07.1 Applying a proposal tags the diagram first as "Before applying: <title>", without a choice to leave it out: the version holds the document of the revision just before, every confirmed change of others included, and its author is the person who applied (a Rust test compares the bytes).
+- [ ] VH-07.2 A refused or failed Apply leaves no version, and a proposal applied, undone, reopened and applied again leaves two (a Rust test).
+- [ ] VH-07.3 It is a version like any other: the History panel lists it, and Preview, Compare with current, Restore and Delete version work on it. The applied proposal in the Proposals panel links to its preview, and says "The version was deleted." after that (Playwright on the server build).
 
 ## VH-08 Compare two versions side by side
 

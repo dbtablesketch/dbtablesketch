@@ -78,6 +78,12 @@ schemas, check constraints).
 | `relationship_style` | enum | `crows_foot` | RL-10: `labels` (`1`, `0..*`) or `crows_foot`. A diagram setting, not a user preference, so exports and shared views look the same for everyone. New diagrams start with crow's foot, as the design preview draws every line (owner, 2026-12-02; it was `labels`) |
 | `code_relationships` | enum | `separate` | CM-13: where code mode writes a relationship, `separate` (a `Ref`) or `in_column` (a column's `ref` setting). A relationship a column cannot say in full stays a `Ref` (CM-13.3). From format version 8 (2026-12-25); its upgrade step gives every older file `separate` |
 
+Planned, not in the format yet: a boolean `locked`, false by default (DM-12,
+Phase 4b, D33). The diagram is read-only until it is unlocked. It comes with the
+next format version, whose upgrade step gives every older file `false`, and gets
+its row in the table then. A table's `locked` in the layout section is another
+thing (TB-14).
+
 ## Schema section
 
 ```json
@@ -384,7 +390,8 @@ Stored next to the document, not inside it (server mode):
 - Discussions: threads anchored by object id (DS-01), so they survive
   renames, and show "Deleted table" while the id is not in the document
   (DS-05); their tables are below
-- Proposals: a schema patch plus the base version (PR-01)
+- Proposals: a patch with a title and a message, kept until a person applies
+  or declines it (PR-01, D30); their table is below
 
 Teams and access (Phase 3, D24 in `04-decisions.md`), as tables of the
 server's database; ids are UUIDv7:
@@ -461,6 +468,43 @@ Discussions (Phase 3, D27):
   and of a note the first line with text, at most 80 characters ("Empty note"
   without any). It stays when the object comes back and is not read then, goes
   when the thread is attached elsewhere, and raises no `discussion_count`
+
+The REST API (Phase 4, D29):
+
+| Table | Holds | Goes with |
+| --- | --- | --- |
+| `api_tokens` | `id`, `token_hash` (SHA-256, unique), `last_characters` (4, to tell tokens apart), `name`, `user_id`, `team_id` (null for Personal), `scope` (`read`, `read_write`), `created_at`, `expires_at`, `last_used_at` (written at most every 5 minutes, null for never) | the user, and for a team's the membership (`team_id` and `user_id` in `team_members`) |
+| `api_idempotency_keys` | `token_id` and `key` (unique together), `body_hash`, either `diagram_id` or `proposal_id` (what the request made), `created_at` (kept 24 hours) | the token, the diagram, the proposal |
+
+- An expired token keeps its row for 30 days, so its page can say so
+- Suspending a person deletes their tokens in the same transaction as their
+  sessions. A key's row is written in the transaction that stores its diagram
+- The instance settings gain `api_open` (on), `api_requests_per_minute`
+  (null: no limit) and `mcp_anonymous` (off), each for `/v1` and `/mcp` as D31
+  says
+- MCP (D31) has no table of its own. A tool that writes makes its key itself,
+  `mcp`, a space and the SHA-256 of the tool's name and its arguments with
+  sorted keys; no header can hold that space (AP-06.6)
+
+Proposals (Phase 4, D30):
+
+| Table | Holds | Goes with |
+| --- | --- | --- |
+| `proposals` | `id`, `diagram_id`, `title`, `message` (null for none), `patch` (the operations with the ids the server gave), `first_changes` (JSON: the listed changes with their old values when it was sent, for "Edited since"), `sent_by` (null when the account is deleted), `sent_through` (`api`, `mcp`), `created_at`, `expires_at`, `state` (`open`, `applied`, `declined`), `closed_at` and `closed_by` (null while open), `decline_reason`, `applied_revision`, `applied_version_id` (null when that version is deleted) | the diagram |
+
+- `expired` is not stored: it is an open proposal whose `expires_at` is past
+- Applying locks the diagram's row, then the proposal's, so two decisions at
+  the same moment come one after the other
+
+The assistant (Phase 4, D32):
+
+| Table | Holds | Goes with |
+| --- | --- | --- |
+| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code` | nothing |
+| `assistant_usage` | `user_id` and `day` (UTC, unique together), `messages`, `input_tokens`, `output_tokens` (as the provider tells them); rows are kept 30 days | the user |
+
+- No table holds a message, an answer or a suggestion: a chat is in the
+  browser's IndexedDB under the account's and the diagram's id (AI-09)
 
 Static mode keeps versions in IndexedDB the same way, beside the diagram
 and without an author; a `.dbts.json` file never holds versions.
