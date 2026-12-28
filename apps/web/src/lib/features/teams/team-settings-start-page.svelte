@@ -83,6 +83,11 @@
     }
   });
 
+  // The server answers the values only while the claim that brings members is named.
+  $effect(() => {
+    teamState.isProviderInCharge = providerMembersState.view.kind !== "hidden";
+  });
+
   const pageName = $derived(
     teamState.view.kind === "ready" ? teamState.view.team.name : labels.teams,
   );

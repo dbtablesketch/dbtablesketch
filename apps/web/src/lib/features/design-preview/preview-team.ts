@@ -42,10 +42,15 @@ const invitationLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000;
 export function previewTeamRequests(
   viewerRole: TeamRole,
   isEmailOn: boolean,
+  hasProviderMembers = false,
 ): Omit<TeamSettingsPorts, "onLeft" | "onDeleted" | "onSignedOut"> {
   const viewerId = previewUserIds[viewerRole];
   const team = { id: "preview-team", name: previewTeamName };
-  let members = previewMembers;
+  let members = hasProviderMembers
+    ? previewMembers.map((member) =>
+        member.role === "owner" ? member : { ...member, isFromProvider: true as const },
+      )
+    : previewMembers;
   const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds).toISOString();
   const invitationOf = (
     email: string,
@@ -82,9 +87,14 @@ export function previewTeamRequests(
       return readTeam();
     },
     changeRole: async (changedUserId, role) => {
-      members = members.map((member) =>
-        member.userId === changedUserId ? { ...member, role } : member,
-      );
+      members = members.map((member) => {
+        if (member.userId !== changedUserId) {
+          return member;
+        }
+        // An owner is one by hand from then on (TM-10.4).
+        const { userId, name, email } = member;
+        return role === "owner" ? { userId, name, email, role } : { ...member, role };
+      });
       return members.find(({ userId }) => userId === changedUserId) as TeamMember;
     },
     removeMember: async (removedUserId) => {

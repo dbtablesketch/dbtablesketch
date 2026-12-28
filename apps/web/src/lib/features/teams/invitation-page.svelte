@@ -2,7 +2,8 @@
   // The invitation page (TM-01.3 to TM-01.5): what the invitation is about, then what the person can
   // do with it. Signed out: Sign in or Create account; signed in with the invited email: Join; with
   // another one: Sign out. An invitation to one diagram has Open the diagram in place of Join (TM-06.2),
-  // and names no team. One to the instance (SV-10.2) has only Create account, which uses it up. The app at /invite and the design preview both show it.
+  // and names no team. While people can sign in at a provider, Continue with <name> takes the invitation
+  // along (TM-08.5), and with passwords off it is the only way but for admins (TM-08.8). One to the instance (SV-10.2) has only Create account, which uses it up. The app at /invite and the design preview both show it.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
 
@@ -11,8 +12,10 @@
   import AccountFormField from "#lib/features/accounts/account-form-field.svelte";
   import AccountPageFrame from "#lib/features/accounts/account-page-frame.svelte";
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
+  import ProviderButton from "#lib/features/accounts/provider-button.svelte";
   import { messages } from "#lib/i18n/en.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
+  import { providerSignInMessages } from "#lib/i18n/provider-sign-in-messages.ts";
 
   import type { InvitationState } from "./invitation-state.svelte.ts";
 
@@ -33,6 +36,20 @@
   const view = $derived(invitationState.view);
   const invitation = $derived("invitation" in view ? view.invitation : null);
   const isBusy = $derived(invitationState.runningAction !== null);
+  const providerName = $derived(invitationState.signInWays.providerName);
+  const isPasswordSignInOn = $derived(invitationState.signInWays.isPasswordSignInOn);
+  /** What somebody who is signed out can do. */
+  const signedOutText = $derived.by(() => {
+    if (!isPasswordSignInOn) {
+      return providerName === null
+        ? providerSignInMessages.providerNotWorking
+        : providerSignInMessages.invitation.continueWithInvitedEmail(providerName);
+    }
+    if (invitation?.kind === "instance") {
+      return labels.createInvitedAccount;
+    }
+    return invitation?.canCreateAccount ? labels.signInOrCreate : labels.signInOnly;
+  });
   const isCreatingAccount = $derived(invitationState.runningAction === "create-account");
 
   let hasChosenCreateAccount = $state(false);
@@ -141,6 +158,18 @@
   >
 {/snippet}
 
+{#snippet providerButton()}
+  {#if providerName !== null}
+    <ProviderButton
+      variant={isPasswordSignInOn ? "outline" : "default"}
+      label={providerSignInMessages.continueWith(providerName)}
+      onclick={() => void runAndFollow(() => invitationState.continueAtProvider())}
+      isDisabled={isBusy}
+      isBusy={invitationState.runningAction === "continue-at-provider"}
+    />
+  {/if}
+{/snippet}
+
 <AccountPageFrame title={texts?.title ?? labels.title} description={texts?.description ?? ""}>
   <div class="grid grid-cols-[minmax(0,1fr)] gap-4" data-invitation-view={view.kind}>
     {#if invitation !== null}
@@ -218,20 +247,29 @@
       </form>
     {:else if view.kind === "signed-out" && view.invitation.kind === "instance"}
       <p bind:this={currentStep} tabindex="-1" class="text-sm outline-none">
-        {labels.createInvitedAccount}
+        {signedOutText}
       </p>
       <div class="grid gap-2">
-        <Button class="w-full" onclick={() => void openForm()}>{accountLabels.signUp}</Button>
+        {#if isPasswordSignInOn}
+          <Button class="w-full" disabled={isBusy} onclick={() => void openForm()}
+            >{accountLabels.signUp}</Button
+          >
+        {/if}
+        {@render providerButton()}
         {@render notNowButton()}
       </div>
     {:else if view.kind === "signed-out"}
       <p bind:this={currentStep} tabindex="-1" class="text-sm outline-none">
-        {view.invitation.canCreateAccount ? labels.signInOrCreate : labels.signInOnly}
+        {signedOutText}
       </p>
       <div class="grid gap-2">
-        <Button class="w-full" href={signInHref}>{accountLabels.signIn}</Button>
+        <!-- With passwords off only an admin signs in there, who finds the way at /login. -->
+        {#if isPasswordSignInOn || providerName === null}
+          <Button class="w-full" href={signInHref}>{accountLabels.signIn}</Button>
+        {/if}
+        {@render providerButton()}
         {#if view.invitation.canCreateAccount}
-          <Button variant="outline" class="w-full" onclick={() => void openForm()}
+          <Button variant="outline" class="w-full" disabled={isBusy} onclick={() => void openForm()}
             >{accountLabels.signUp}</Button
           >
         {/if}

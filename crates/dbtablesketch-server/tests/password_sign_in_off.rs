@@ -128,6 +128,33 @@ async fn tm_08_8_an_admin_signs_in_with_a_password_while_the_provider_is_down() 
     assert_eq!(signed_in.status, StatusCode::OK);
 }
 
+// AC: TM-08.8
+#[tokio::test]
+async fn tm_08_8_the_public_answer_says_passwords_are_off_also_with_a_broken_provider() {
+    let (mut server, _provider) = start("public-answer").await;
+    async fn read_public(server: &SingleSignOnServer) -> Value {
+        server
+            .send(Method::GET, PUBLIC_PATH, None, None)
+            .await
+            .json()
+    }
+    let public = read_public(&server).await;
+    assert_eq!(public["password_sign_in"], false);
+    assert_eq!(public["provider_name"], "Example");
+
+    // Nobody can sign in at the provider now, and an admin still has to find the form.
+    let public_url = server.public_url.take();
+    let public = read_public(&server).await;
+    assert_eq!(public["password_sign_in"], false);
+    assert_eq!(public.get("provider_name"), None);
+
+    server.public_url = public_url;
+    server
+        .save_accepted(json!({ "password_sign_in": true }))
+        .await;
+    assert_eq!(read_public(&server).await.get("password_sign_in"), None);
+}
+
 // AC: TM-08.8, TM-08.5
 #[tokio::test]
 async fn tm_08_8_nobody_makes_an_account_with_a_password() {

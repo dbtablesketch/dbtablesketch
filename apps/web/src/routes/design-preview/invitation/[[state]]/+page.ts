@@ -18,6 +18,8 @@ const viewNames = [
   "instance-signed-out",
   "instance-signed-in",
   "instance-other-account",
+  "provider",
+  "provider-passwords-off",
 ] as const;
 
 export const load: PageLoad = ({ params }) => {

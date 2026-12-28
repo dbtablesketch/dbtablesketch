@@ -1,6 +1,6 @@
 // The invitation page's state (TM-01.3 to TM-01.5, TM-06.2, SV-10.2): what the link is about and who is looking at
 // it. The requests come in as functions, so the page on the server and the design preview share it.
-import type { AuthUser } from "#lib/server-api/auth-client.ts";
+import type { AuthUser, PublicInstance } from "#lib/server-api/auth-client.ts";
 import { AuthRequestError, type FieldError } from "#lib/server-api/server-api-request.ts";
 import type {
   AcceptedInvitation,
@@ -20,6 +20,9 @@ export type InvitationView =
   /** Signed in with another email (TM-01.4). */
   | { kind: "other-account"; invitation: OpenedInvitation; email: string };
 
+/** The sign-in provider's name, or null, and whether others than admins use passwords. */
+export type SignInWays = Pick<PublicInstance, "providerName" | "isPasswordSignInOn">;
+
 /** What the page asks for and tells. */
 export type InvitationPorts = {
   readInvitation(token: string): Promise<OpenedInvitation>;
@@ -27,6 +30,12 @@ export type InvitationPorts = {
   currentUser(): Promise<AuthUser | null>;
   signUp(details: InvitedSignUpDetails): Promise<AuthUser>;
   accept(token: string): Promise<AcceptedInvitation>;
+  /** How people sign in on this server (TM-08.2, TM-08.8). */
+  readSignInWays(): Promise<SignInWays>;
+  /** Answers the provider's address for this invitation (TM-08.5). */
+  startAtProvider(token: string): Promise<string>;
+  /** Opens the provider's address in place of the page; the token is still kept then. */
+  leaveTo(address: string): void;
   signOut(): Promise<void>;
   /** The token is of no more use, so nothing may keep it. */
   forgetToken(): void;
@@ -42,10 +51,13 @@ export type InvitationProblemTexts = {
   signInAgainIn(seconds: number): string;
 };
 
+type InvitationAction = "accept" | "create-account" | "sign-out" | "continue-at-provider";
+
 export class InvitationState {
   view = $state.raw<InvitationView>({ kind: "loading" });
   /** The request that runs, for the button that started it. */
-  runningAction = $state<"accept" | "create-account" | "sign-out" | null>(null);
+  runningAction = $state<InvitationAction | null>(null);
+  signInWays = $state.raw<SignInWays>({ providerName: null, isPasswordSignInOn: true });
   /** The last action's failure, above the buttons. */
   problem = $state.raw<string[] | null>(null);
   fieldErrors = $state.raw<Record<string, FieldError>>({});
@@ -73,10 +85,13 @@ export class InvitationState {
     this.view = { kind: "loading" };
     let nextView: InvitationView;
     try {
-      const [invitation, user] = await Promise.all([
+      const [invitation, user, signInWays] = await Promise.all([
         this.#ports.readInvitation(token),
         this.#ports.currentUser(),
+        // A server that cannot say leaves the ways every server has.
+        this.#ports.readSignInWays().catch(() => this.signInWays),
       ]);
+      this.signInWays = signInWays;
       nextView = viewFor(invitation, user);
     } catch (error) {
       nextView = isCode(error, "invitation_not_found")
@@ -121,6 +136,16 @@ export class InvitationState {
     });
   }
 
+  /**
+   * Leads to the provider, which makes the account there is none yet, or signs in (TM-08.5). The token
+   * stays: somebody with an account comes back here to join.
+   */
+  async continueAtProvider(): Promise<void> {
+    await this.#run("continue-at-provider", async (token) => {
+      this.#ports.leaveTo(await this.#ports.startAtProvider(token));
+    });
+  }
+
   async signOut(): Promise<void> {
     await this.#run("sign-out", async (_token, invitation) => {
       try {
@@ -149,7 +174,7 @@ export class InvitationState {
 
   /** Runs one action at a time and shows why it failed. */
   async #run(
-    action: "accept" | "create-account" | "sign-out",
+    action: InvitationAction,
     steps: (token: string, invitation: OpenedInvitation) => Promise<void>,
   ): Promise<void> {
     const token = this.#token;

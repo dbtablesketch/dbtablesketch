@@ -85,6 +85,8 @@ export class TeamSettingsState {
   isBusy = $state(false);
   /** Whether invitations go out by mail; nothing on the page speaks of email otherwise (TM-09.2). */
   isEmailOn = $state(false);
+  /** Whether teams take members from the sign-in provider now, which then decides about those (TM-10.4). */
+  isProviderInCharge = $state(false);
   /** What the last action did. */
   notice = $state("");
   /** Why the last action failed: in the open dialog, or on the page without one. */
@@ -147,12 +149,25 @@ export class TeamSettingsState {
     if (!this.#canChange(member)) {
       return [];
     }
+    if (this.isDecidedByProvider(member)) {
+      // An owner is made by hand, and the membership is one by hand from then on.
+      return this.isOwner ? [member.role, "owner"] : [];
+    }
     return this.isOwner ? rolesFromLowToHigh : ["member", "admin"];
   }
 
   /** Oneself leaves instead. */
   canRemove(member: TeamMember): boolean {
-    return member.userId !== this.ownUserId && this.#canChange(member);
+    return (
+      member.userId !== this.ownUserId &&
+      this.#canChange(member) &&
+      !this.isDecidedByProvider(member)
+    );
+  }
+
+  /** Whether the provider would take a change of this member back at their next sign-in (TM-10.4). */
+  isDecidedByProvider(member: TeamMember): boolean {
+    return this.isProviderInCharge && member.isFromProvider === true && member.role !== "owner";
   }
 
   openDialog(dialog: TeamDialog): void {

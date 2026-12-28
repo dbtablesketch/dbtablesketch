@@ -44,8 +44,8 @@ pub async fn save_instance_settings(
 }
 
 /// `GET /api/instance/public` (SV-05.7, SV-09.3): 200 with what the signed-out pages need
-/// (whether sign-up is open, whether email is on, the sign-in provider's name and the source link), with
-/// or without a session and before setup too.
+/// (whether sign-up is open, whether email is on, the sign-in provider's name, whether passwords are
+/// off and the source link), with or without a session and before setup too.
 pub async fn read_public_instance(
     State(sign_up_service): State<SignUpService>,
     State(email_settings_service): State<EmailSettingsService>,
@@ -53,10 +53,12 @@ pub async fn read_public_instance(
     State(app_state): State<AppState>,
 ) -> Result<Json<PublicInstanceBody>, AppError> {
     let provider_settings = single_sign_on_settings_service.working_settings().await?;
+    let is_password_sign_in_off = !sign_up_service.takes_password_of_members().await?;
     Ok(Json(PublicInstanceBody {
         sign_up_open: sign_up_service.is_sign_up_open().await?,
         email_on: email_settings_service.working_settings().await?.is_some(),
         provider_name: provider_settings.map(|settings| settings.provider_name().to_owned()),
+        password_sign_in: is_password_sign_in_off.then_some(false),
         source_url: app_state.source_link(),
     }))
 }

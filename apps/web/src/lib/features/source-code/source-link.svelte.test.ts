@@ -38,6 +38,7 @@ describe("SourceLink", () => {
         isSignUpOpen: false,
         isEmailOn: false,
         providerName: null,
+        isPasswordSignInOn: true,
         sourceUrl: "https://git.example.com/fork",
       },
     ]);
@@ -60,7 +61,13 @@ describe("SourceLink", () => {
     const withoutLink = new SourceLink(
       buildSourceUrl,
       readerAnswering([
-        { isSignUpOpen: true, isEmailOn: false, providerName: null, sourceUrl: null },
+        {
+          isSignUpOpen: true,
+          isEmailOn: false,
+          providerName: null,
+          isPasswordSignInOn: true,
+          sourceUrl: null,
+        },
       ]).readPublicInstance,
     );
     await withoutLink.askServer();

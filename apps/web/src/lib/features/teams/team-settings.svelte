@@ -15,6 +15,7 @@
   import { describeReleaseDate } from "#lib/features/settings/update-check-text.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
+  import { singleSignOnMessages } from "#lib/i18n/single-sign-on-messages.ts";
   import type { PendingInvitation, TeamMember, TeamRole } from "#lib/server-api/teams-client.ts";
 
   import InvitationActions, { invitationActionsId } from "./invitation-actions.svelte";
@@ -178,6 +179,11 @@
           >
         {/if}
       </div>
+      {#if teamState.canManage && view.members.some( (member) => teamState.isDecidedByProvider(member) )}
+        <p class="mt-3 text-sm text-muted-foreground" data-testid="from-provider-hint">
+          {singleSignOnMessages.team.fromProviderHint}
+        </p>
+      {/if}
       <ul class="mt-4 divide-y rounded-md border text-sm">
         {#each view.members as member (member.userId)}
           {@const roles = teamState.rolesFor(member)}
@@ -190,6 +196,11 @@
                 {/if}
               </p>
               <p class="break-words text-muted-foreground">{member.email}</p>
+              {#if member.isFromProvider}
+                <p class="text-xs text-muted-foreground">
+                  {singleSignOnMessages.team.fromProvider}
+                </p>
+              {/if}
             </div>
             <div class="flex items-center gap-2">
               {#if roles.length > 0}

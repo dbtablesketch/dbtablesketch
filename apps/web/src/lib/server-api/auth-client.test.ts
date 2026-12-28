@@ -289,6 +289,7 @@ describe("the auth client", () => {
       isSignUpOpen: false,
       isEmailOn: false,
       providerName: null,
+      isPasswordSignInOn: true,
       sourceUrl: "https://git.example.com/fork",
     });
     expect((await client.publicInstance()).sourceUrl).toBe("http://git.example.com/fork");
@@ -306,6 +307,7 @@ describe("the auth client", () => {
         isSignUpOpen: true,
         isEmailOn: false,
         providerName: null,
+        isPasswordSignInOn: true,
         sourceUrl: null,
       });
     }
@@ -331,6 +333,17 @@ describe("the auth client", () => {
     expect((await client.publicInstance()).providerName).toBe("Example");
     expect((await client.publicInstance()).providerName).toBeNull();
     expect((await client.publicInstance()).providerName).toBeNull();
+  });
+
+  test("TM-08.8 passwords count as off only when the public instance says so", async () => {
+    const { client } = fakeFetch([
+      jsonResponse(200, { password_sign_in: false }),
+      jsonResponse(200, {}),
+      jsonResponse(200, { password_sign_in: "no" }),
+    ]);
+    expect((await client.publicInstance()).isPasswordSignInOn).toBe(false);
+    expect((await client.publicInstance()).isPasswordSignInOn).toBe(true);
+    expect((await client.publicInstance()).isPasswordSignInOn).toBe(true);
   });
 
   test("Retry-After reads whole seconds only", () => {

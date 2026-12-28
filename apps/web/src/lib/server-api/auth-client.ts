@@ -51,11 +51,13 @@ export type PublicInstance = {
   isEmailOn: boolean;
   /** What the sign-in provider is called; null while people can sign in at none (TM-08.2). */
   providerName: string | null;
+  /** False while only instance admins can sign in with a password (TM-08.8). */
+  isPasswordSignInOn: boolean;
   sourceUrl: string | null;
 };
 
 /** Only an `http` or `https` address may become a link's `href`. */
-const webAddress = /^https?:\/\//;
+export const webAddress = /^https?:\/\//;
 
 /** The endpoints the setup, login and sign-up pages call, on a `fetch` that tests can replace. */
 export class AuthClient {
@@ -133,6 +135,7 @@ export class AuthClient {
       sign_up_open?: unknown;
       email_on?: unknown;
       provider_name?: unknown;
+      password_sign_in?: unknown;
       source_url?: unknown;
     }>("GET", "/api/instance/public");
     const { source_url: sourceUrl, provider_name: providerName } = answer;
@@ -140,6 +143,7 @@ export class AuthClient {
       isSignUpOpen: answer.sign_up_open === true,
       isEmailOn: answer.email_on === true,
       providerName: typeof providerName === "string" ? providerName : null,
+      isPasswordSignInOn: answer.password_sign_in !== false,
       sourceUrl: typeof sourceUrl === "string" && webAddress.test(sourceUrl) ? sourceUrl : null,
     };
   }

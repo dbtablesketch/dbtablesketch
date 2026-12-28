@@ -37,6 +37,9 @@ function stateWith(changes: Partial<InvitationPorts> = {}) {
     currentUser: vi.fn(async (): Promise<AuthUser | null> => null),
     signUp: vi.fn(async () => userWith("bea@example.com")),
     accept: vi.fn(async (): Promise<AcceptedInvitation> => team),
+    readSignInWays: vi.fn(async () => ({ providerName: "Example", isPasswordSignInOn: true })),
+    startAtProvider: vi.fn(async () => "https://login.example.com/authorize"),
+    leaveTo: vi.fn(),
     signOut: vi.fn(async () => {}),
     forgetToken: vi.fn(),
     onAccepted: vi.fn(),
@@ -244,4 +247,41 @@ test("TM-06.2 an invitation to a diagram is accepted into the diagram that is an
   await state.accept();
   expect(ports.onAccepted).toHaveBeenCalledWith(diagram);
   expect(ports.forgetToken).toHaveBeenCalledOnce();
+});
+
+test("TM-08.5 the way to the provider takes the invitation along and keeps its token", async () => {
+  const { state, ports } = stateWith();
+  await state.open("token");
+  expect(state.signInWays.providerName).toBe("Example");
+  await state.continueAtProvider();
+  expect(ports.startAtProvider).toHaveBeenCalledWith("token");
+  expect(ports.leaveTo).toHaveBeenCalledWith("https://login.example.com/authorize");
+  expect(ports.forgetToken).not.toHaveBeenCalled();
+  expect(state.runningAction).toBeNull();
+});
+
+test("TM-08.5 a refused way to the provider stays on the page and says why", async () => {
+  const startAtProvider = vi
+    .fn<() => Promise<string>>()
+    .mockRejectedValueOnce(refusal("sign_in_failed", 401))
+    .mockRejectedValueOnce(refusal("invitation_not_found", 404));
+  const { state, ports } = stateWith({ startAtProvider });
+  await state.open("token");
+  await state.continueAtProvider();
+  expect(state.problem).toEqual(["refused: sign_in_failed"]);
+  expect(state.view).toEqual({ kind: "signed-out", invitation });
+  await state.continueAtProvider();
+  expect(state.view).toEqual({ kind: "not-found" });
+  expect(ports.leaveTo).not.toHaveBeenCalled();
+});
+
+test("TM-08.2 a server that cannot say how people sign in shows the ways it always had", async () => {
+  const { state } = stateWith({
+    readSignInWays: async () => {
+      throw refusal("unreachable", 0);
+    },
+  });
+  await state.open("token");
+  expect(state.view.kind).toBe("signed-out");
+  expect(state.signInWays).toEqual({ providerName: null, isPasswordSignInOn: true });
 });

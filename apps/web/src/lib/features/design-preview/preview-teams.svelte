@@ -61,11 +61,15 @@
     return listState;
   }
 
-  function openTeam(viewerRole: TeamRole, isEmailOn = false): TeamSettingsState {
+  function openTeam(
+    viewerRole: TeamRole,
+    isEmailOn = false,
+    hasProviderMembers = false,
+  ): TeamSettingsState {
     const teamState = new TeamSettingsState(
       previewUserIds[viewerRole],
       {
-        ...previewTeamRequests(viewerRole, isEmailOn),
+        ...previewTeamRequests(viewerRole, isEmailOn, hasProviderMembers),
         onLeft: () => open("list"),
         onDeleted: () => open("list"),
         onSignedOut: () => {},
@@ -115,7 +119,7 @@
         return { teamState: openTeam("owner", true), groupsHref: previewAddress("groups") };
       case "provider":
       case "provider-empty":
-        return { teamState: openTeam("owner"), groupsHref: previewAddress("groups") };
+        return { teamState: openTeam("owner", false, true), groupsHref: previewAddress("groups") };
       default:
         return {
           teamState: openTeam(openedView),
@@ -126,6 +130,12 @@
 
   const shown = openView();
   const providerMembersState = openProviderMembers();
+
+  $effect(() => {
+    if (shown.teamState !== undefined) {
+      shown.teamState.isProviderInCharge = providerMembersState.view.kind !== "hidden";
+    }
+  });
 
   const sections = [
     { href: previewAddress("list"), label: messages.teamSettings.teams, isCurrent: true },

@@ -267,3 +267,16 @@ test("TM-09.4 sending an invitation again is a request below it, without a body"
     { path: "/api/teams/shop/invitations/one%2Ftwo/send-again", method: "POST", body: undefined },
   ]);
 });
+
+test("TM-10.4 a member from the provider is read as one, and nobody else", async () => {
+  const bea = { user_id: "bea", name: "Bea", email: "bea@example.com", role: "member" };
+  const { client } = clientAnswering(() =>
+    Response.json([
+      { ...bea, is_from_provider: true },
+      { ...bea, is_from_provider: false },
+    ]),
+  );
+  const [fromProvider, byHand] = await client.listMembers("shop");
+  expect(fromProvider?.isFromProvider).toBe(true);
+  expect(byHand).not.toHaveProperty("isFromProvider");
+});

@@ -93,6 +93,9 @@ export const singleSignOnMessages = {
   turnPasswordsOff: "Turn off passwords",
 
   team: {
+    fromProvider: "From the sign-in provider",
+    fromProviderHint:
+      "The sign-in provider decides who comes from it and with which role. Such a member can leave, and an owner can make them an owner, which the provider then leaves alone.",
     heading: (providerName: string) => `Members from ${providerName}`,
     description:
       "People whose groups at the sign-in provider have one of these values join the team when they sign in there. With more than one, they get the higher role.",
