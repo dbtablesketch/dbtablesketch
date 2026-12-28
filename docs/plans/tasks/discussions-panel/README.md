@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 The panel in the preview (2026-12-28; its tests have only CI to run them, and nobody has looked at it in a browser)
 - [x] Part 4 Opening the panel (2026-12-28; its tests have only CI to run them)
 - [x] Part 5 Writing (2026-12-28; its tests have only CI to run them)
-- [ ] Part 6 Finding a discussion
+- [x] Part 6 Finding a discussion (2026-12-28; its tests have only CI to run them)
 - [ ] Part 7 Settling and reading
 - [ ] Part 8 Moves and documents
 - [ ] Part 9 Keyboard, attacks, and ready
@@ -104,49 +104,47 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D14 (2026-12-28, part 5): before a thread about an object goes out, the panel waits for what leaving the editor waits for: every change confirmed while live, else a save when autosave is on. With autosave off nothing is saved for it, and the server's reason shows. Reason: Send must not save what the person did not want saved.
 - D15 (2026-12-28, part 5): once the access ended or another account signed in, the panel reads and writes nothing by itself, says why, and offers unsent text to be copied. After Reload another person gets a panel of their own; the same person who signs in again keeps theirs. Reason: nothing typed by one person may go out in another's name.
 - D16 (2026-12-28, part 5): unsent text is asked about before unsaved changes, in a question of its own (Cancel, Leave). Reason: no save keeps it.
+- D17 (2026-12-28, part 6): Show on canvas does what the design preview does: a table or a group comes to the middle at the zoom there is, and a note fills the view. Reason: CV-19; until now the editor zoomed to all three.
+- D18 (2026-12-28, part 6): "in a collapsed group" (DS-02.4) is a group that is closed in the Tables list, or that a file says is collapsed. Reason: the canvas draws no group collapsed (GR-03.2, GR-08 dropped), so nothing has to be opened there.
+- D19 (2026-12-28, part 6): `?discussion=` is taken off the address once it was read, as `?table=` is, so a reload opens the diagram alone. What is no UUID goes into no request and shows the sentence of a deleted one. Reason: the link says where to go once, and an address can hold anything.
 
 ## Handoff
 
-- Done: parts 1 to 5. Part 5, writing in the editor: `DiscussionsPorts.whenDiagramStored` (D14);
-  `EditorDiscussions` has `end` (`access_ended`, `other_account`), `followAccount` and `hasUnsentText`;
-  `leave-unsent-text-dialog.svelte` with `withoutUnsentText` and `beforeNavigate` in
-  `diagram-editor.svelte` (D16). A refused deletion reads the thread again. An empty changed message says why it
-  cannot be saved. With a lost level the list too offers the unsent text of a new discussion.
-- Looked at in a browser, the design preview only: list, thread, changing, deleting and the new field, light and
-  dark, 288 pixels wide and on a 320 pixel screen. Fixed there: a missing space after "2 replies ·", and Save
-  below the edge when a message is changed. The leave question and the sentences of `end` were not looked at,
-  and the preview does not show them.
+- Done: parts 1 to 6. Part 6, finding a discussion:
+  - The long list: `shell/window-with-kept-row.ts` (was `users/user-list-window.ts`, now used by both lists) says
+    which rows are drawn, `thread-list-window.ts` has the heights, and `ThreadListPlace` in
+    `thread-list-place.svelte.ts` the scroll place, the measured heights and the row with the focus. The panel
+    holds it, so Back returns to the same place. When rows are measured, the first one in view stays put.
+  - Show on canvas: `showDiscussedObject` in `diagram-editor.svelte` (D17, D18).
+  - The link: `discussion-address.ts` (no words, read before the panel is loaded), `copy-discussion-link.ts`,
+    `followAskedAddress` in `shell/asked-address.svelte.ts` (also under `followShowOnCanvas` now), and
+    `EditorDiscussions.showThread(threadId)`, which opens the tab with a thread from anywhere (D19).
+    `isNewThreadFocusWanted` is `isFocusWanted` now.
 - How it hangs together: `discussionsInEditor` in `load-discussions-panel.ts` is undefined in the static
   build, and everything of the editor goes through it; the preview has `createPreviewDiscussionsAccess`.
   Do not import from `features/discussions/` in `diagram-editor.svelte` directly. The canvas menu gets its item
-  through `canvas.callbacks.findDiscussMenuItem`. `DiscussionsState.askForNewThread(anchor)` opens the field from
-  outside. The panel reads again when `openCount` changes.
-- State: format, lint and type checks pass here. No Rust changed. `develop` was merged in at `ed0d3640`
-  (plan documents and the comment in `performance-budgets.json`, no code).
-- Sizes, built here: static total 1,030,153 of 1,040,000 (D13), first load 176,900 of 190,000, the panel 36,531
-  of 40,000.
-- CI: open on the head commit. Never run yet: `tests/server/discussions-writing.spec.ts`,
-  `tests/server/discussions-levels.spec.ts`, the new cases in `discussions-state.svelte.test.ts`,
-  `thread-state.svelte.test.ts` and `editor-discussions.svelte.test.ts`; `makeGuest` moved from
-  `guests.spec.ts` to `access-steps.ts`.
-- CI of `1be647b1`, where this part began: `js` failed on the total size alone (D13). Every e2e shard passed.
-  `server e2e` and two `rust` jobs still ran when this part was pushed, so `discussions-preview.spec.ts` and
-  `discussions-opening.spec.ts` have no result yet: read them in the new run.
+  through `canvas.callbacks.findDiscussMenuItem`. `DiscussionsState.askForNewThread(anchor)` and
+  `askForThread(threadId)` open something from outside. The panel reads again when `openCount` changes.
+- State: format, lint and type checks and both builds pass here. No Rust changed. Nobody has looked at the
+  windowed list in a browser; its rows should look as before.
+- Sizes, built here: static total 1,030,065 of 1,040,000 (D13), the panel 37,883 of 40,000.
+- CI: open on the head commit. Never run yet: `tests/server/discussions-finding.spec.ts`,
+  `tests/server/discussions-many.spec.ts`, `discussion-address.test.ts`, `thread-list-window.test.ts`,
+  `thread-list-place.svelte.test.ts` and the new cases in `editor-discussions.svelte.test.ts` and
+  `thread-state.svelte.test.ts`. The long-task limit of 50 ms in `discussions-many` is unproven: its measured
+  numbers are in the log and attached to the test.
 - Known gaps: without a live connection nobody notices that another account signed in, so the panel keeps the
   first person's id until the page is loaded again, and a lowered level shows only as the server's refusal. The
-  toast of Ctrl/Cmd+Shift+; says "Ask for comment access" also when the access ended.
-- For part 6: Show on canvas in the editor selects the object and zooms to it, untested, also from the view
-  Code; a collapsed group is not looked at. Copy link gives the address, which opens nothing yet. All rows of
-  the list are drawn. The server cannot list one object's threads, so `listThreadsOf(anchor)` reads on until one
-  comes.
+  toast of Ctrl/Cmd+Shift+; says "Ask for comment access" also when the access ended. A link to a resolved
+  discussion opens it, and Back leads to the Open tab. The design preview does not follow `?discussion=`: its
+  discussions have new ids after every load.
 - For part 7: nothing calls `markRead`, so opening a thread keeps its dot. Undo stands in the place of Reopen
   while it is offered. For part 9: Esc in the field, announcing new messages, the focus after every step, axe on
   the leave question, the time to draw a message in the browser (DS-10.5). The number on the tab comes with
   `discussion-badges`.
 - To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion; the menu, the palette
-  and the panel's button do it.
-- Checked by the adviser on writing, the levels, the change of account and the question before leaving read, nothing to change; its CI had only just begun
-- Left: parts 6 to 9.
-- Decisions: D1 to D16.
-- Files: those above, `tests/server/discussion-steps.ts` (discussions through the API, `confirmDeleting`).
+  and the panel's button do it. `discussions-many` starts 500 discussions through the API, one after another.
+- Left: parts 7 to 9.
+- Decisions: D1 to D19.
+- Files: those above, `tests/server/discussion-steps.ts` (discussions through the API).
 - Open questions: none.

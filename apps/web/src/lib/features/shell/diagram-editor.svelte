@@ -207,6 +207,7 @@
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
   import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
 
+  import { followAskedAddress } from "./asked-address.svelte.ts";
   import { CoreCrashRecovery } from "./core-crash-recovery.ts";
   import DialectMenu from "./dialect-menu.svelte";
   import { useEditorHost } from "./editor-host.svelte.ts";
@@ -1506,6 +1507,15 @@
     },
   });
 
+  // The link to a discussion (DS-02.5). An id of none opens the panel too, which says so.
+  if (discussionsInEditor && discussions) {
+    followAskedAddress({
+      isReady: () => controller.status === "ready" && discussions.isOffered && !host.isBehindDocs,
+      take: discussionsInEditor.takeAsked,
+      show: (threadId) => discussions.showThread(threadId),
+    });
+  }
+
   // The browser's Back can lead to the docs with a dialog open here, which would stay over them.
   $effect(() => {
     if (host.isBehindDocs) {
@@ -2103,15 +2113,25 @@
     }
   }
 
-  /** Show on canvas in a discussion (DS-02.4). */
+  /**
+   * Show on canvas in a discussion (DS-02.4), as in the design preview: a table or a group comes to the
+   * middle at the zoom there is, and a note fills the view.
+   */
   function showDiscussedObject(anchor: DiscussionAnchor) {
-    if (anchor.kind !== "diagram") {
-      const { id } = anchor;
-      void withCanvasShown(layout, () => {
-        selection.select(id);
+    void withCanvasShown(layout, () => {
+      if (anchor.kind === "table") {
+        locateTable(anchor.id);
+      } else if (anchor.kind === "group") {
+        selection.select(anchor.id);
+        const region = index.groupRegionOf(anchor.id);
+        if (region) {
+          viewport.centerOn(region);
+        }
+      } else if (anchor.kind === "note") {
+        selection.select(anchor.id);
         commands.run("view.zoomToSelection");
-      });
-    }
+      }
+    });
   }
 
   /** The view commands whose keys still work while presenting (CV-20.2). */

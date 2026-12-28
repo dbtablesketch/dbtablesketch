@@ -1,13 +1,18 @@
-<!-- The list of discussions (DS-02.3): Open and Resolved, New discussion and Mark all as read. -->
+<!--
+  The list of discussions (DS-02.3): Open and Resolved, New discussion and Mark all as read. Only the rows
+  in view and a few around them are in the page (DS-02.6), each at its own place in a list that has its
+  whole height.
+-->
 <script lang="ts">
   import CheckCheckIcon from "@lucide/svelte/icons/check-check";
   import MessageSquareIcon from "@lucide/svelte/icons/message-square";
   import MessageSquarePlusIcon from "@lucide/svelte/icons/message-square-plus";
-  import { onMount } from "svelte";
+  import { flushSync, onDestroy, onMount, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
   import { tabIndexAfterKey } from "#lib/components/tab-keys.ts";
+  import { windowWithKeptRow } from "#lib/features/shell/window-with-kept-row.ts";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
   import type { DiscussionAnchor, DiscussionStatus } from "#lib/server-api/discussions-client.ts";
 
@@ -15,7 +20,9 @@
   import type { DiscussionsState } from "./discussions-state.svelte.ts";
   import ObjectLabel from "./object-label.svelte";
   import ProblemLine from "./problem-line.svelte";
+  import type { ThreadListPlace } from "./thread-list-place.svelte.ts";
   import ThreadListRow from "./thread-list-row.svelte";
+  import { threadListHeight, threadListPadding } from "./thread-list-window.ts";
   import UnsentText from "./unsent-text.svelte";
 
   type Props = {
@@ -25,8 +32,8 @@
     readOnlyReason: string;
     describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
     now: Date;
-    /** How far the list was scrolled, which outlives it (DS-02.3). */
-    scrollPlace: number;
+    /** Where the list was scrolled to, which outlives it (DS-02.3). */
+    place: ThreadListPlace;
     onOpenThread: (threadId: string) => void;
     /** Why no new discussion can be started now, null when one can. */
     newThreadProblem: string | null;
@@ -39,7 +46,7 @@
     readOnlyReason,
     describeObject,
     now,
-    scrollPlace = $bindable(),
+    place,
     onOpenThread,
     newThreadProblem,
     onNewThread,
@@ -56,35 +63,99 @@
   const hasUnread = $derived(discussions.listedThreads.some((thread) => thread.isUnread));
 
   let scroller = $state<HTMLElement | null>(null);
-  /** The next page is read before the end comes into view. */
-  const readAheadHeight = 400;
+  let rowList = $state<HTMLUListElement | null>(null);
+
+  const threadIds = $derived(discussions.listedThreads.map((thread) => thread.id));
+  const offsets = $derived(place.offsetsOf(threadIds));
+  const listWindow = $derived(
+    windowWithKeptRow({
+      offsets,
+      viewTop: Math.max(0, place.scrollTop - threadListPadding),
+      viewHeight: place.viewHeight,
+      keptPosition: place.keptThreadId === null ? -1 : threadIds.indexOf(place.keptThreadId),
+    }),
+  );
+  const hasMore = $derived(
+    discussions.list.kind === "ready" && discussions.list.nextCursor !== null,
+  );
 
   onMount(() => {
     if (scroller) {
-      scroller.scrollTop = scrollPlace;
+      place.viewHeight = scroller.clientHeight;
+      scroller.scrollTop = place.scrollTop;
+      place.scrollTop = scroller.scrollTop;
     }
   });
 
-  function readMoreNearEnd() {
-    // A hidden panel has no height: it would read page after page.
+  // The next page is read before the end comes into view, also where the threads do not fill the
+  // panel, or none of a page is about the listed object. A hidden panel has no height: it would read
+  // page after page.
+  $effect(() => {
     if (
-      scroller &&
-      scroller.clientHeight > 0 &&
-      scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < readAheadHeight
+      hasMore &&
+      listWindow.isNearEnd &&
+      place.viewHeight > 0 &&
+      !discussions.isReading &&
+      !discussions.isReadingMore
     ) {
-      void discussions.showMore();
+      untrack(() => void discussions.showMore());
+    }
+  });
+
+  /** Measures the drawn rows. The first one in view stays where it is on the screen. */
+  function measureRows() {
+    if (!scroller || !rowList) {
+      return;
+    }
+    const width = rowList.clientWidth;
+    if (width === 0) {
+      return;
+    }
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity -- read at once, and never changed after
+    const heights = new Map<string, number>();
+    for (const row of rowList.children) {
+      const { discussionRow: threadId } = (row as HTMLElement).dataset;
+      if (threadId !== undefined) {
+        heights.set(threadId, row.getBoundingClientRect().height);
+      }
+    }
+    const moved = place.takeHeights(heights, threadIds, place.takeWidth(width));
+    if (moved !== 0) {
+      // The list has to have its new height before it can be scrolled there.
+      flushSync();
+      scroller.scrollTop += moved;
+      place.scrollTop = scroller.scrollTop;
     }
   }
 
-  // Also where the threads do not fill the panel, or none of a page is about the listed object.
-  $effect(() => {
-    if (discussions.list.kind === "ready" && !discussions.isReading) {
-      readMoreNearEnd();
+  const sizeObserver =
+    typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(() => {
+          place.viewHeight = scroller?.clientHeight ?? 0;
+          measureRows();
+        });
+  onDestroy(() => sizeObserver?.disconnect());
+
+  function observed(element: HTMLElement) {
+    sizeObserver?.observe(element);
+    return () => sizeObserver?.unobserve(element);
+  }
+
+  /** Remembers the row the keyboard is at, which then stays in the page when it is scrolled away. */
+  function keepFocusedRow(event: FocusEvent) {
+    const row =
+      event.target instanceof Element ? event.target.closest("[data-discussion-row]") : null;
+    if (row instanceof HTMLElement) {
+      place.keptThreadId = row.dataset.discussionRow ?? null;
     }
-  });
+  }
 
   function chooseStatus(status: DiscussionStatus) {
-    scrollPlace = 0;
+    if (scroller) {
+      scroller.scrollTop = 0;
+    }
+    place.scrollTop = 0;
     void discussions.showStatus(status);
   }
 
@@ -181,16 +252,26 @@
     id="discussions-list"
     aria-labelledby="discussions-{discussions.status}-tab"
     aria-busy={discussions.isReading || discussions.isReadingMore}
-    class="min-h-0 flex-1 overflow-y-auto"
-    onscroll={(event) => {
-      scrollPlace = event.currentTarget.scrollTop;
-      readMoreNearEnd();
-    }}
+    class="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
+    onscroll={(event) => (place.scrollTop = event.currentTarget.scrollTop)}
+    {@attach observed}
   >
     {#if discussions.listedThreads.length > 0}
-      <ul class="flex flex-col gap-0.5 p-2">
-        {#each discussions.listedThreads as thread (thread.id)}
+      <ul
+        bind:this={rowList}
+        class="relative"
+        style:height="{threadListHeight(offsets)}px"
+        onfocusin={keepFocusedRow}
+        {@attach observed}
+      >
+        {#each listWindow.positions as position (threadIds[position])}
+          {@const thread = discussions.listedThreads[position]!}
           <ThreadListRow
+            class="absolute inset-x-2"
+            style="top: {threadListPadding + offsets[position]!}px"
+            aria-posinset={position + 1}
+            aria-setsize={hasMore ? -1 : threadIds.length}
+            {@attach observed}
             {thread}
             discussedObject={describeObject(thread.anchor)}
             {now}

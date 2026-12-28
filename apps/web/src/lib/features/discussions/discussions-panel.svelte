@@ -19,6 +19,7 @@
   import type { DiscussionsState } from "./discussions-state.svelte.ts";
   import MessageField from "./message-field.svelte";
   import ObjectLabel from "./object-label.svelte";
+  import { ThreadListPlace } from "./thread-list-place.svelte.ts";
   import ThreadList from "./thread-list.svelte";
   import ThreadView from "./thread-view.svelte";
   import UnsentText from "./unsent-text.svelte";
@@ -58,9 +59,8 @@
   const describeObject = (anchor: DiscussionAnchor) => discussedObject(anchor, findObjectName);
 
   let panel = $state<HTMLElement | null>(null);
-  let listScrollPlace = $state(0);
-  /** The discussion that was opened last, whose row gets the focus back. */
-  let lastOpenedId: string | null = null;
+  /** Also which discussion was opened last, whose row gets the focus back. */
+  const listPlace = new ThreadListPlace();
 
   $effect(() => {
     void openCount;
@@ -69,11 +69,11 @@
     }
   });
 
-  // Asked for by a shortcut or a menu (DS-02.1).
+  // Asked for by a shortcut, a menu (DS-02.1) or a link (DS-02.5).
   $effect(() => {
-    if (discussions.isNewThreadFocusWanted) {
-      discussions.isNewThreadFocusWanted = false;
-      void focusNewThreadField();
+    if (discussions.isFocusWanted) {
+      discussions.isFocusWanted = false;
+      void (discussions.shown.kind === "new-thread" ? focusNewThreadField() : focusAfterShown());
     }
   });
 
@@ -85,19 +85,32 @@
 
   /** Moves the focus to what shows now, since what had it is gone from the page. */
   function focusShown() {
-    const target =
-      discussions.shown.kind === "list"
-        ? (document.getElementById(`discussion-row-${lastOpenedId}`) ??
-          document.getElementById(`discussions-${discussions.status}-tab`))
-        : panel?.querySelector<HTMLElement>("[data-discussions-focus]");
-    target?.focus();
+    if (discussions.shown.kind !== "list") {
+      panel?.querySelector<HTMLElement>("[data-discussions-focus]")?.focus();
+      return;
+    }
+    const row = document.getElementById(`discussion-row-${listPlace.keptThreadId}`);
+    if (row === null) {
+      document.getElementById(`discussions-${discussions.status}-tab`)?.focus();
+      return;
+    }
+    // The list is at its old place. Only a row that went elsewhere, as after an answer, moves it.
+    row.focus({ preventScroll: true });
+    const rowBox = row.getBoundingClientRect();
+    const listBox = document.getElementById("discussions-list")?.getBoundingClientRect();
+    if (listBox && (rowBox.bottom <= listBox.top || rowBox.top >= listBox.bottom)) {
+      row.scrollIntoView({ block: "nearest" });
+    }
   }
 
-  async function openThread(threadId: string) {
-    lastOpenedId = threadId;
-    void discussions.showThread(threadId);
+  async function focusAfterShown() {
     await tick();
     focusShown();
+  }
+
+  function openThread(threadId: string) {
+    void discussions.showThread(threadId);
+    void focusAfterShown();
   }
 
   async function focusNewThreadField() {
@@ -113,17 +126,15 @@
     }
   }
 
-  async function goBack() {
+  function goBack() {
+    listPlace.keptThreadId = discussions.openThread?.id ?? listPlace.keptThreadId;
     discussions.showList();
-    await tick();
-    focusShown();
+    void focusAfterShown();
   }
 
   async function startThread() {
     if ((await discussions.startThread()) && discussions.openThread !== null) {
-      lastOpenedId = discussions.openThread.id;
-      await tick();
-      focusShown();
+      await focusAfterShown();
     }
   }
 </script>
@@ -138,8 +149,8 @@
       {readOnlyReason}
       {describeObject}
       {now}
-      bind:scrollPlace={listScrollPlace}
-      onOpenThread={(threadId) => void openThread(threadId)}
+      place={listPlace}
+      onOpenThread={openThread}
       newThreadProblem={newThreadAnchor() === null ? discussionCommandMessages.selectOne : null}
       onNewThread={openNewThread}
     />
@@ -153,7 +164,7 @@
         goneReason={end === "access_ended" ? readOnlyReason : discussionMessages.gone}
         {describeObject}
         {now}
-        onBack={() => void goBack()}
+        onBack={goBack}
         {onShowOnCanvas}
         {onCopyLink}
         onFocusShown={focusShown}
@@ -162,7 +173,7 @@
   {:else}
     <div class="flex h-full flex-col overflow-y-auto" data-new-discussion>
       <div class="border-b p-2">
-        <Button variant="ghost" size="sm" onclick={() => void goBack()} data-discussions-focus>
+        <Button variant="ghost" size="sm" onclick={goBack} data-discussions-focus>
           <ArrowLeftIcon aria-hidden="true" />{discussionMessages.back}
         </Button>
       </div>

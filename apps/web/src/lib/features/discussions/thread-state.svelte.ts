@@ -10,6 +10,7 @@ import type {
   ThreadPage,
 } from "#lib/server-api/discussions-client.ts";
 
+import { isThreadId } from "./discussion-address.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import type { MessageDraft, MessageDrafts, SentText } from "./message-drafts.svelte.ts";
 import { UndoOffer, type RunLater } from "./undo-offer.svelte.ts";
@@ -113,6 +114,11 @@ export class ThreadState {
   /** Reads the thread, the first time and again; older messages that are here stay. */
   async load(): Promise<void> {
     if (this.#isLeft) {
+      return;
+    }
+    // From a link that somebody changed. No request is made from it.
+    if (!isThreadId(this.id)) {
+      this.view = { kind: "gone" };
       return;
     }
     this.#readCount += 1;

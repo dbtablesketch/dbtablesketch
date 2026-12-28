@@ -3,6 +3,8 @@
   wrote last and when. One that has something unread has a dot, which a screen reader hears as a word.
 -->
 <script lang="ts">
+  import type { HTMLLiAttributes } from "svelte/elements";
+
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
   import type { ListedThread } from "#lib/server-api/discussions-client.ts";
 
@@ -11,14 +13,15 @@
   import MessageTime from "./message-time.svelte";
   import ObjectLabel from "./object-label.svelte";
 
-  type Props = {
+  /** The list adds the attributes that place the row in it. */
+  type Props = HTMLLiAttributes & {
     thread: ListedThread;
     discussedObject: DiscussedObject;
     now: Date;
     onOpen: () => void;
   };
 
-  let { thread, discussedObject, now, onOpen }: Props = $props();
+  let { thread, discussedObject, now, onOpen, ...placeInList }: Props = $props();
 
   const beginning = $derived(
     thread.firstMessageBeginning === null ? null : plainBeginning(thread.firstMessageBeginning),
@@ -29,7 +32,7 @@
   );
 </script>
 
-<li data-discussion-row={thread.id}>
+<li {...placeInList} data-discussion-row={thread.id}>
   <button
     type="button"
     id="discussion-row-{thread.id}"

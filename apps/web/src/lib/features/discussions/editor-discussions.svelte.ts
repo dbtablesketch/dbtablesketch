@@ -15,6 +15,7 @@ import {
   type DiscussionCommandPorts,
 } from "./discussion-commands.ts";
 import type { DiscussionsEnd } from "./discussion-rights.ts";
+import type { DiscussionsState } from "./discussions-state.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
 export type EditorDiscussionsPorts = {
@@ -43,8 +44,8 @@ export class EditorDiscussions {
   #isOtherAccount = $state(false);
   /** The panel from before that, for the same person when they are back. */
   #earlier = $state.raw<OpenedDiscussions | null>(null);
-  /** What a new discussion was asked for before the panel was there. */
-  #askedAnchor: DiscussionAnchor | null = null;
+  /** What was asked for before the panel was there. */
+  #showAsked: ((discussions: DiscussionsState) => void) | null = null;
 
   constructor(ports: EditorDiscussionsPorts) {
     this.#ports = ports;
@@ -109,12 +110,21 @@ export class EditorDiscussions {
 
   /** Opens the tab with an empty field about this; nothing is stored before Send (DS-02.1). */
   startNew(anchor: DiscussionAnchor): void {
+    this.#showInPanel((discussions) => discussions.askForNewThread(anchor));
+  }
+
+  /** Opens the tab with this discussion, by the id that a link has (DS-02.5). */
+  showThread(threadId: string): void {
+    this.#showInPanel((discussions) => discussions.askForThread(threadId));
+  }
+
+  #showInPanel(show: (discussions: DiscussionsState) => void): void {
     this.#ports.layout.showRightPanelTab("discussions");
     if (this.opened !== null) {
-      this.opened.discussions.askForNewThread(anchor);
+      show(this.opened.discussions);
       return;
     }
-    this.#askedAnchor = anchor;
+    this.#showAsked = show;
     void this.load();
   }
 
@@ -129,10 +139,8 @@ export class EditorDiscussions {
       const newlyOpened = await this.#ports.open();
       const opened = this.#earlier?.userId === newlyOpened.userId ? this.#earlier : newlyOpened;
       this.#earlier = null;
-      if (this.#askedAnchor !== null) {
-        opened.discussions.askForNewThread(this.#askedAnchor);
-        this.#askedAnchor = null;
-      }
+      this.#showAsked?.(opened.discussions);
+      this.#showAsked = null;
       this.opened = opened;
     } catch {
       this.hasFailed = true;

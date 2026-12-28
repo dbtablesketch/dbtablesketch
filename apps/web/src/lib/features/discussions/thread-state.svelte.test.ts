@@ -1,6 +1,8 @@
 // One open thread on the pretend server (DS-01.6, DS-02.6, DS-03.5, DS-04, DS-06.5).
 import { describe, expect, test, vi } from "vitest";
 
+import { newObjectId } from "#lib/core";
+
 import {
   answer,
   heldBack,
@@ -54,8 +56,13 @@ describe("reading", () => {
 
   test("DS-02.5 a thread that does not exist is gone, and a failure can be tried again", async () => {
     const { panel, requests, omarsRequests } = startPanel();
-    await panel.showThread("unknown");
+    await panel.showThread(newObjectId());
     expect(panel.openThread?.view).toEqual({ kind: "gone" });
+    expect(requests.readThread).toHaveBeenCalledTimes(1);
+    // What cannot be an id is asked for nowhere.
+    await panel.showThread("../../auth/session");
+    expect(panel.openThread?.view).toEqual({ kind: "gone" });
+    expect(requests.readThread).toHaveBeenCalledTimes(1);
     const threadId = await startThread(omarsRequests, "Why?");
     vi.mocked(requests.readThread).mockRejectedValueOnce(noConnection());
     await panel.showThread(threadId);

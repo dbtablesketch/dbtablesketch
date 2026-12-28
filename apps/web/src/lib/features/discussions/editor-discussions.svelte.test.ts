@@ -1,6 +1,8 @@
 // The discussions of the open diagram before and after their panel is loaded (DS-02.1, DS-10.6).
 import { expect, test, vi } from "vitest";
 
+import { newObjectId } from "#lib/core";
+
 import { startPanel, usersTable, wholeDiagram } from "./discussions-under-test.ts";
 import { EditorDiscussions } from "./editor-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
@@ -44,7 +46,19 @@ test("DS-02.1 what was asked for while the panel loads is there once it is loade
   await vi.waitFor(() => expect(discussions.opened).not.toBeNull());
   expect(panel.shown.kind).toBe("new-thread");
   expect(panel.newThread.anchor).toEqual(usersTable);
-  expect(panel.isNewThreadFocusWanted).toBe(true);
+  expect(panel.isFocusWanted).toBe(true);
+});
+
+test("DS-02.5 a link opens its discussion once the panel is loaded, and at once after that", async () => {
+  const { discussions, panel, showRightPanelTab } = startEditor();
+  const [firstId, secondId] = [newObjectId(), newObjectId()];
+  discussions.showThread(firstId);
+  expect(showRightPanelTab).toHaveBeenCalledWith("discussions");
+  await vi.waitFor(() => expect(discussions.opened).not.toBeNull());
+  expect(panel.openThread?.id).toBe(firstId);
+  expect(panel.isFocusWanted).toBe(true);
+  discussions.showThread(secondId);
+  expect(panel.openThread?.id).toBe(secondId);
 });
 
 test("DS-02.1 after a failed load trying again still opens what was asked for", async () => {

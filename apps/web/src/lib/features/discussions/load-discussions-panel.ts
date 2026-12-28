@@ -3,6 +3,7 @@
 // shown (DS-10.6).
 import { discussionCommandMessages } from "#lib/i18n/discussion-command-messages.ts";
 
+import { takeAskedDiscussion } from "./discussion-address.ts";
 import { createDiscussionShortcutSection } from "./discussion-commands.ts";
 import DiscussionsTab from "./discussions-tab.svelte";
 import LeaveUnsentTextDialog from "./leave-unsent-text-dialog.svelte";
@@ -22,6 +23,8 @@ export const discussionsInEditor =
         shortcutSection: createDiscussionShortcutSection(),
         DiscussionsTab,
         LeaveUnsentTextDialog,
+        /** Reads the link to a discussion (DS-02.5). */
+        takeAsked: takeAskedDiscussion,
         create: (
           { diagramId, diagramPath, whenStored }: OpenDiagram,
           ports: Omit<EditorDiscussionsPorts, "open">,

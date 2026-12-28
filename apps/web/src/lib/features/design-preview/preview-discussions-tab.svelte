@@ -1,7 +1,7 @@
 <!-- The Discussions tab on the preview's diagram: `?show=view-only` and `?show=can-comment` give its level. -->
 <script lang="ts">
   import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
-  import { copyDiscussionLink } from "#lib/features/discussions/discussion-address.ts";
+  import { copyDiscussionLink } from "#lib/features/discussions/copy-discussion-link.ts";
   import DiscussionsPanel from "#lib/features/discussions/discussions-panel.svelte";
   import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
   import type { AccessLevel } from "#lib/storage/server-storage.ts";

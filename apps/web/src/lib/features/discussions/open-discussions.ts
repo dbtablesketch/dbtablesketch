@@ -6,7 +6,7 @@ import { messages } from "#lib/i18n/en.ts";
 import { AuthClient } from "#lib/server-api/auth-client.ts";
 import { DiscussionsClient } from "#lib/server-api/discussions-client.ts";
 
-import { copyDiscussionLink } from "./discussion-address.ts";
+import { copyDiscussionLink } from "./copy-discussion-link.ts";
 import DiscussionsPanel from "./discussions-panel.svelte";
 import { DiscussionsState } from "./discussions-state.svelte.ts";
 

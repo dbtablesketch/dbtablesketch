@@ -9,7 +9,7 @@ describe("the address of Show on canvas", () => {
     const address = new URL(showOnCanvasAddress("/app/d/shop", "table&1"), origin);
     expect(address.pathname).toBe("/app/d/shop");
     const taken = takeShownOnCanvas(address.href);
-    expect(taken?.shown).toEqual({ tableId: "table&1", columnId: null });
+    expect(taken?.asked).toEqual({ tableId: "table&1", columnId: null });
     expect(taken?.address.href).toBe(`${origin}/app/d/shop`);
   });
 
@@ -17,7 +17,7 @@ describe("the address of Show on canvas", () => {
     const address = new URL(showOnCanvasAddress("/d/shop", "orders", "user_id"), origin);
     address.searchParams.set("driver", "mysql");
     const taken = takeShownOnCanvas(address.href);
-    expect(taken?.shown).toEqual({ tableId: "orders", columnId: "user_id" });
+    expect(taken?.asked).toEqual({ tableId: "orders", columnId: "user_id" });
     expect(taken?.address.search).toBe("?driver=mysql");
   });
 

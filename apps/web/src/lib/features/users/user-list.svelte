@@ -1,14 +1,14 @@
 <script lang="ts">
   // The accounts of /settings/users (SV-10.6). The window scrolls and only the rows of
-  // user-list-window.ts are in the page, each at its own place, so the list has its whole height and the
+  // window-with-kept-row.ts are in the page, each at its own place, so the list has its whole height and the
   // next accounts are asked for as its end comes near.
   import { onDestroy, untrack } from "svelte";
 
   import { rowOffsets } from "#lib/features/shell/virtual-window.ts";
+  import { windowWithKeptRow } from "#lib/features/shell/window-with-kept-row.ts";
   import { usersMessages as labels } from "#lib/i18n/users-messages.ts";
   import type { ListedUser } from "#lib/server-api/users-client.ts";
 
-  import { userListWindow } from "./user-list-window.ts";
   import UserRow from "./user-row.svelte";
   import type { UsersState } from "./users-state.svelte.ts";
 
@@ -45,7 +45,7 @@
     return rowOffsets(users, (user) => measuredHeights.get(user.id) ?? typicalHeight);
   });
   const listWindow = $derived(
-    userListWindow({
+    windowWithKeptRow({
       offsets,
       viewTop,
       viewHeight,
