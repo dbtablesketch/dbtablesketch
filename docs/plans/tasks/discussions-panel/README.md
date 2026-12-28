@@ -84,7 +84,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 6 Finding a discussion (2026-12-28; its tests have only CI to run them)
 - [x] Part 7 Settling and reading (2026-12-28; its tests have only CI to run them)
 - [x] Part 8 Moves and documents (2026-12-28; its tests have only CI to run them)
-- [ ] Part 9 Keyboard, attacks, and ready
+- [ ] Part 9 Keyboard, attacks, and ready (written; waits for `presence` and CI)
 
 ## Decisions
 
@@ -110,9 +110,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D20 (2026-12-28, part 6): with Shift held, punctuation typed at its US position belongs to the shortcut that names Shift, elsewhere to the plain one. Reason: Playwright and macOS with Cmd say ; there, and a German Shift+, stays Mod+;.
 - D21 (2026-12-28, part 7): who resolved a discussion and when stands in the discussion, not in its row of the Resolved tab. Reason: the list's answer has no such field, and the row shows the newest message as DS-02.3 says.
 - D22 (2026-12-28, part 7): a message is seen when its end is in view, not all of it. Reason: one that is higher than the panel could never be read otherwise.
+- D23 (2026-12-28, part 9): a button whose request runs is `aria-disabled`, not `disabled`, and Send moves the focus into the field. Reason: a disabled button loses the focus, and the keyboard would begin anew at the top of the page.
+- D24 (2026-12-28, part 9): Esc in the field of a changed message gives the change up only when the field is empty. Reason: DS-02.7 keeps text on Esc, and Cancel is beside it.
+- D25 (2026-12-28, part 9): an own message is announced as "Message sent", one of somebody else with the name and its beginning. Reason: the person knows what they wrote, and only has to hear that it arrived.
 
 ## Handoff
 
+- Part 9, under way: the code, its tests, the changelog and `11-ui-architecture.md` are written, and the local checks
+  pass. Left: `presence` (#1243) merged into develop and develop merged in here, all JavaScript measured, every check
+  green, the pull request's description and `gh pr ready`.
+  - `message-announcer.ts` says what came into the open thread. The author names of the attack test are put into the
+    server's answers, the table names and messages are stored.
+  - Tests that CI has not run yet: `discussions-keyboard`, `discussions-attacks`, `discussions-nowhere-in-public`,
+    `discussions-whole` (`.spec.ts`), `message-announcer.test.ts`; `discussions-many.spec.ts` takes its long tasks from
+    `long-task-steps.ts` now. The panel is 38,847 of 40,000.
 - Done: parts 1 to 8. Part 8, moves and documents:
   - `GET .../place` answers `thread_count` too, open and resolved, counted by rows in the snapshot that counts who
     loses access (`COUNT_THREADS` in `diagram_move_sql.rs`), also for the place the diagram is in. The dialog

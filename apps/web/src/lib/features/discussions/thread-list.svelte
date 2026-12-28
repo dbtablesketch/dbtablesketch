@@ -62,6 +62,15 @@
   );
   const hasUnread = $derived(discussions.listedThreads.some((thread) => thread.isUnread));
 
+  /** The button is never `disabled`, which would take the focus from it (DS-02.7). */
+  const isMarkingOffered = $derived(hasUnread && !discussions.isMarkingAllRead);
+
+  function markAllRead() {
+    if (isMarkingOffered) {
+      void discussions.markAllRead();
+    }
+  }
+
   let scroller = $state<HTMLElement | null>(null);
   let rowList = $state<HTMLUListElement | null>(null);
 
@@ -184,6 +193,7 @@
           type="button"
           role="tab"
           id="discussions-{status}-tab"
+          data-discussions-focus={isActive ? "" : undefined}
           aria-selected={isActive}
           aria-controls="discussions-list"
           tabindex={isActive ? 0 : -1}
@@ -225,9 +235,9 @@
       <Button
         variant="ghost"
         size="sm"
-        class="text-muted-foreground"
-        disabled={!hasUnread || discussions.isMarkingAllRead}
-        onclick={() => void discussions.markAllRead()}
+        class="text-muted-foreground aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        aria-disabled={!isMarkingOffered}
+        onclick={markAllRead}
       >
         <CheckCheckIcon aria-hidden="true" />{discussionMessages.markAllRead}
       </Button>

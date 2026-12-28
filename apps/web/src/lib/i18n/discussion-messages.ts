@@ -44,6 +44,9 @@ export const discussionMessages = {
     copyByHand: "The browser did not allow it.",
   },
   threadActions: "Discussion actions",
+  /** What a screen reader hears when messages come in or an own one was stored. */
+  messageSent: "Message sent",
+  messageFrom: (author: string, beginning: string) => `${author}: ${beginning}`,
   messageActions: (author: string) => `Actions for the message of ${author}`,
   resolvedBy: (name: string) => `Resolved by ${name}`,
   /** The names of the message fields. */

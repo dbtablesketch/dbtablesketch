@@ -12,6 +12,7 @@ import {
   panelButton,
   startDiscussionThroughApi,
 } from "./discussion-steps";
+import { recordLongTasks, takeLongTasks } from "./long-task-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -28,19 +29,6 @@ const beginningOf = (number: number) =>
 const listOf = (page: Page) => discussionsPanel(page).locator("#discussions-list");
 const scrollPlace = (page: Page) => listOf(page).evaluate((list) => list.scrollTop);
 
-type PageWithLongTasks = { longTasks: number[] };
-
-/** Notes how long each long task of the page took, from its start on. */
-async function recordLongTasks(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    const report = window as unknown as PageWithLongTasks;
-    report.longTasks = [];
-    new PerformanceObserver((entries) => {
-      report.longTasks.push(...entries.getEntries().map(({ duration }) => Math.round(duration)));
-    }).observe({ type: "longtask" });
-  });
-}
-
 test("DS-02.6 DS-02.3 a list of 500 keeps fewer than 60 rows in the page and scrolls without a long task, and Back returns to its place", async ({
   page,
 }, testInfo) => {
@@ -54,11 +42,8 @@ test("DS-02.6 DS-02.3 a list of 500 keeps fewer than 60 rows in the page and scr
   await openDiscussionsTab(page);
   await expect(discussionRow(page, beginningOf(discussionCount))).toBeVisible();
   await page.waitForLoadState("networkidle");
-  // Tasks are told a moment after they end; those of opening the editor are not what is measured.
-  await page.waitForTimeout(300);
-  await page.evaluate(() => {
-    (window as unknown as PageWithLongTasks).longTasks = [];
-  });
+  // Those of opening the editor are not what is measured.
+  await takeLongTasks(page);
 
   await listOf(page).hover();
   const oldest = discussionRow(page, "Question 001");
@@ -75,8 +60,7 @@ test("DS-02.6 DS-02.3 a list of 500 keeps fewer than 60 rows in the page and scr
   expect(mostRows).toBeGreaterThan(0);
   expect(mostRows).toBeLessThan(60);
 
-  await page.waitForTimeout(300);
-  const longTasks = await page.evaluate(() => (window as unknown as PageWithLongTasks).longTasks);
+  const longTasks = await takeLongTasks(page);
   const summary = `Scrolling ${discussionCount} discussions, tasks over 50 ms: ${longTasks.join(", ") || "none"}; at most ${mostRows} rows`;
   console.log(summary);
   await testInfo.attach("discussions-scroll", { body: summary, contentType: "text/plain" });

@@ -1,6 +1,7 @@
 <!--
   The field for a message (DS-10.4): a new one, an answer or the new text of one. It writes into the
-  draft it is given, which keeps the text until the server has it. Ctrl/Cmd+Enter sends.
+  draft it is given, which keeps the text until the server has it. Ctrl/Cmd+Enter sends, and Escape
+  leaves the field while it is empty (DS-02.7).
 -->
 <script lang="ts">
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
@@ -23,6 +24,8 @@
     isSentTextShownElsewhere?: boolean;
     onSend: () => void;
     onCancel?: () => void;
+    /** Escape in the empty field. With text in it the key does nothing. */
+    onLeaveEmpty: () => void;
   };
 
   let {
@@ -34,8 +37,10 @@
     isSentTextShownElsewhere = false,
     onSend,
     onCancel,
+    onLeaveEmpty,
   }: Props = $props();
 
+  let field = $state<HTMLTextAreaElement | null>(null);
   const isSending = $derived(draft.sending !== null);
   const shownText = $derived(isSending && isSentTextShownElsewhere ? "" : draft.text);
   const characterCount = $derived(shownCharacterCount(shownText));
@@ -49,15 +54,25 @@
 
   function send() {
     if (isSendable) {
+      // Send and Try again cannot keep the focus: one is disabled now, the other goes away.
+      field?.focus();
       onSend();
     }
   }
 
-  function sendWithKeyboard(event: KeyboardEvent) {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !event.isComposing) {
+  function handleKey(event: KeyboardEvent) {
+    // Both keys also end a word of an input method, which is not meant for the field.
+    if (event.isComposing) {
+      return;
+    }
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       event.stopPropagation();
       send();
+    } else if (event.key === "Escape" && shownText.trim() === "") {
+      event.preventDefault();
+      event.stopPropagation();
+      onLeaveEmpty();
     }
   }
 </script>
@@ -71,6 +86,7 @@
 >
   <label for={fieldId} class="text-xs font-medium text-muted-foreground">{label}</label>
   <textarea
+    bind:this={field}
     id={fieldId}
     dir="auto"
     rows="3"
@@ -78,7 +94,7 @@
     aria-invalid={isTooLong}
     aria-describedby={descriptionIds === "" ? undefined : descriptionIds}
     class="field-sizing-content max-h-48 min-h-18 w-full resize-none rounded-md border bg-background px-2.5 py-2 text-sm wrap-anywhere focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none aria-invalid:border-destructive"
-    onkeydown={sendWithKeyboard}
+    onkeydown={handleKey}
     bind:value={
       () => shownText,
       (text) => {
@@ -91,7 +107,7 @@
     <p id="{fieldId}-hint" class="text-xs text-muted-foreground">{hint}</p>
   {/if}
   {#if draft.problem !== null}
-    <ProblemLine problem={draft.problem} onTryAgain={isSendable ? onSend : undefined} />
+    <ProblemLine problem={draft.problem} onTryAgain={isSendable ? send : undefined} />
   {/if}
   <div class="flex items-center justify-end gap-1.5">
     {#if characterCount !== null}

@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import { tick } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
@@ -26,7 +27,8 @@
     /** Each is left out where the person may not do it. */
     onStartChange?: () => void;
     onDelete?: () => void;
-    onSaveChange: () => void;
+    /** Answers whether the new text was stored. */
+    onSaveChange: () => Promise<boolean>;
     onCancelChange: () => void;
   };
 
@@ -36,6 +38,7 @@
   const authorName = $derived(message.author?.name ?? discussionMessages.deletedAccount);
   const nodes = $derived(message.text === null ? [] : readMessage(message.text));
   const fieldId = $derived(`discussion-change-${message.id}`);
+  let messageItem = $state<HTMLElement | null>(null);
   let menuButton = $state<HTMLElement | null>(null);
   /** The menu gives the focus to the field it opened. */
   let isFieldWanted = false;
@@ -44,6 +47,24 @@
     isFieldWanted = true;
     onStartChange?.();
   }
+
+  /** The field goes away with the change, and the focus back to the menu it came from. */
+  async function saveChange() {
+    const hadFocus = isFocusInMessage();
+    if (await onSaveChange()) {
+      await tick();
+      if (hadFocus && (document.activeElement === document.body || isFocusInMessage())) {
+        menuButton?.focus();
+      }
+    }
+  }
+
+  function cancelChange() {
+    onCancelChange();
+    menuButton?.focus();
+  }
+
+  const isFocusInMessage = () => messageItem?.contains(document.activeElement) ?? false;
 
   function focusAfterMenu(event: Event) {
     if (isFieldWanted) {
@@ -57,7 +78,11 @@
   }
 </script>
 
-<li class="flex flex-col gap-1 px-3 py-2.5" data-discussion-message={message.id}>
+<li
+  bind:this={messageItem}
+  class="flex flex-col gap-1 px-3 py-2.5"
+  data-discussion-message={message.id}
+>
   <div class="flex min-h-6 items-start gap-1">
     <p class="min-w-0 flex-1 text-xs leading-6 text-muted-foreground">
       <span dir="auto" class="font-medium wrap-anywhere text-foreground" data-message-author
@@ -80,6 +105,7 @@
               size="icon-xs"
               class="text-muted-foreground"
               aria-label={discussionMessages.messageActions(authorName)}
+              data-message-menu
             >
               <EllipsisIcon aria-hidden="true" />
             </Button>
@@ -108,11 +134,9 @@
       label={discussionMessages.fields.change}
       sendLabel={discussionMessages.save}
       hint={change.text.trim() === "" ? discussionMessages.emptyMessage : null}
-      onSend={onSaveChange}
-      onCancel={() => {
-        onCancelChange();
-        menuButton?.focus();
-      }}
+      onSend={() => void saveChange()}
+      onCancel={cancelChange}
+      onLeaveEmpty={cancelChange}
     />
   {:else}
     <MessageText {nodes} />

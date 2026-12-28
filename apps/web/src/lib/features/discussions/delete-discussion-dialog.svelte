@@ -47,12 +47,27 @@
     <Dialog.Footer>
       <Dialog.Close>
         {#snippet child({ props })}
-          <Button variant="outline" {...props} disabled={isDeleting}>
+          <Button
+            variant="outline"
+            {...props}
+            aria-disabled={isDeleting}
+            class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+          >
             {discussionMessages.cancel}
           </Button>
         {/snippet}
       </Dialog.Close>
-      <Button variant="destructive" disabled={isDeleting} onclick={onDelete}>
+      <!-- Not `disabled`, which would take the focus from it: after a failure it is pressed again. -->
+      <Button
+        variant="destructive"
+        aria-disabled={isDeleting}
+        class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+        onclick={() => {
+          if (!isDeleting) {
+            onDelete();
+          }
+        }}
+      >
         {discussionMessages.delete}
       </Button>
     </Dialog.Footer>

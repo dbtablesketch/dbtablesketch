@@ -190,6 +190,7 @@
             fieldId={newThreadFieldId}
             label={discussionMessages.fields.newThread}
             onSend={() => void startThread()}
+            onLeaveEmpty={goBack}
           />
         {:else}
           <p class="text-xs text-muted-foreground">{readOnlyReason}</p>

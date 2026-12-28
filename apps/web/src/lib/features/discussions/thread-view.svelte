@@ -31,6 +31,7 @@
   import MessageView from "./message-view.svelte";
   import ObjectLabel from "./object-label.svelte";
   import ProblemLine from "./problem-line.svelte";
+  import { MessageAnnouncer } from "./message-announcer.ts";
   import { whenSeen } from "./seen-messages.ts";
   import type { ThreadState } from "./thread-state.svelte.ts";
   import UnsentText from "./unsent-text.svelte";
@@ -122,8 +123,24 @@
   const markReadWhenSeen = (message: DiscussionMessage) =>
     whenSeen(() => void thread.markRead(message));
 
+  const announcer = new MessageAnnouncer();
+  /** What a screen reader hears of messages that came in while the thread is open (DS-02.7). */
+  let announcement = $state.raw({ text: "" });
+
+  $effect(() => {
+    if (view.kind === "ready") {
+      const news = announcer.newsIn(view.messages, reader.userId);
+      if (news !== null) {
+        announcement = { text: news };
+      }
+    }
+  });
+
   /** The messages in view stay where they are while older ones come in above them. */
   async function showOlder() {
+    if (thread.isReadingOlder) {
+      return;
+    }
     const heightBelow = scroller ? scroller.scrollHeight - scroller.scrollTop : 0;
     await thread.showOlder();
     await tick();
@@ -136,7 +153,11 @@
     }
   }
 
+  /** Resolve becomes Undo and then Reopen in one button, which keeps the focus meanwhile. */
   function changeStatus() {
+    if (thread.isChangingStatus) {
+      return;
+    }
     if (view.kind === "ready" && view.thread.status === "open") {
       void thread.resolve();
     } else {
@@ -177,9 +198,31 @@
       onFocusShown();
     }
   }
+
+  let threadMenuButton = $state<HTMLElement | null>(null);
+
+  /** Back to the menu the question came from, unless that is gone with what was deleted. */
+  function focusAfterQuestion() {
+    const menuButton =
+      messageToDelete === null
+        ? threadMenuButton
+        : scroller?.querySelector<HTMLElement>(
+            `[data-discussion-message="${messageToDelete.id}"] [data-message-menu]`,
+          );
+    if (menuButton?.isConnected) {
+      menuButton.focus();
+    } else {
+      onFocusShown();
+    }
+  }
 </script>
 
-<div class="flex h-full min-h-0 flex-col" data-discussion-thread={thread.id}>
+<div class="relative flex h-full min-h-0 flex-col" data-discussion-thread={thread.id}>
+  <!-- On the page from the start, since only a change of it is read out. -->
+  <div class="sr-only" role="status" data-thread-announcement>
+    <!-- Anew each time, or the same words a second time would not be read out. -->
+    {#key announcement}<p>{announcement.text}</p>{/key}
+  </div>
   <div class="flex shrink-0 flex-col gap-1.5 border-b p-2">
     <div class="flex items-center gap-0.5">
       <Button variant="ghost" size="sm" class="mr-auto" onclick={onBack} data-discussions-focus>
@@ -216,6 +259,7 @@
               {#snippet child({ props })}
                 <Button
                   {...props}
+                  bind:ref={threadMenuButton}
                   variant="ghost"
                   size="icon-sm"
                   class="text-muted-foreground"
@@ -241,7 +285,8 @@
           <Button
             variant="outline"
             size="sm"
-            disabled={thread.isChangingStatus}
+            class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            aria-disabled={thread.isChangingStatus}
             onclick={changeStatus}
           >
             {statusLabel}
@@ -282,7 +327,8 @@
           <Button
             variant="outline"
             size="xs"
-            disabled={thread.isReadingOlder}
+            class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            aria-disabled={thread.isReadingOlder}
             onclick={() => void showOlder()}
           >
             {discussionMessages.olderMessages}
@@ -302,7 +348,7 @@
               ? () => thread.startChange(message)
               : undefined}
             onDelete={canDeleteMessage(reader, message) ? () => askToDelete(message) : undefined}
-            onSaveChange={() => void thread.saveChange(message.id)}
+            onSaveChange={() => thread.saveChange(message.id)}
             onCancelChange={() => thread.cancelChange(message.id)}
           />
         {/each}
@@ -349,6 +395,7 @@
           hint={view.thread.status === "resolved" ? discussionMessages.answerReopens : null}
           isSentTextShownElsewhere
           onSend={() => void thread.send()}
+          onLeaveEmpty={onBack}
         />
       {:else}
         <p class="text-xs text-muted-foreground">{readOnlyReason}</p>
@@ -364,5 +411,5 @@
   problem={hasTriedToDelete ? thread.deleteProblem : null}
   onDelete={() => void deleteAsked()}
   onClose={() => (isDeleteOpen = false)}
-  onReturnFocus={onFocusShown}
+  onReturnFocus={focusAfterQuestion}
 />
