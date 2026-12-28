@@ -15,6 +15,7 @@
   import type { CodeActions } from "./code-actions.ts";
   import CodeActionButtons from "./code-action-buttons.svelte";
   import CodeErrorList from "./code-error-list.svelte";
+  import type { CodeEditorFollower } from "./code-editor-follower.ts";
   import type { CodePaneState } from "./code-pane-state.svelte.ts";
   import type { CodeJump } from "./code-jump.svelte.ts";
   import { loadCodeEditor } from "./load-code-editor.ts";
@@ -25,6 +26,8 @@
     jump?: CodeJump | null;
     /** Format, Download and Copy DBML link, where the page has them. */
     actions?: CodeActions | null;
+    /** What follows the editor from outside, such as the others' cursors (RT-02.4). */
+    follower?: CodeEditorFollower | null;
     /** Counts the opened documents; the text is read for each, and not before the first. */
     documentVersion: number;
     /** Whether the diagram cannot be changed here, which the header says. */
@@ -42,6 +45,7 @@
     code,
     jump = null,
     actions = null,
+    follower = null,
     documentVersion,
     isReadOnly,
     isResting = false,
@@ -166,6 +170,7 @@
         sync={code.sync}
         {jump}
         {isReadOnly}
+        {follower}
         onFormat={actions && (() => void actions.format())}
         place={code.place}
         onLeave={code.placeKeeper()}

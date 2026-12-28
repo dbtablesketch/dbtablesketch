@@ -24,6 +24,7 @@ import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { admin, openSignUpThroughApi, placesKeeping, setUpThroughApi } from "./account-steps";
 import { cardOf, storeDiagram } from "./dashboard-pages";
 import { onlineShopId, onlineShopText, openOnlineShop, storeOnlineShop } from "./diagram-steps";
+import { makeGuest, tokenOf } from "./guest-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage } from "./sharing-steps";
 import { invitationDetail, recordAddresses } from "./team-invitation-steps";
@@ -31,31 +32,12 @@ import { cleo, createTeam, signUpInPage } from "./team-steps";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-const tokenOf = (link: string) => new URL(link).hash.slice(1);
 const openDiagramButton = (page: Page) => page.getByRole("button", { name: "Open the diagram" });
 const notWorking = (page: Page) => page.getByText("This invitation does not work.");
 
 /** The status of the guest's next request for the diagram. */
 async function statusFor(request: APIRequestContext, diagramId = onlineShopId): Promise<number> {
   return (await request.get(`/api/diagrams/${diagramId}`)).status();
-}
-
-/** Makes Cleo a guest of the diagram through the API, in a browser of their own. */
-async function makeGuest(
-  owner: APIRequestContext,
-  guestPage: Page,
-  diagramId: string,
-  level: "view" | "comment",
-): Promise<void> {
-  const invited = await owner.post(`/api/diagrams/${diagramId}/invitations`, {
-    data: { email: cleo.email, level },
-  });
-  expect(invited.status()).toBe(201);
-  const { link } = (await invited.json()) as { link: string };
-  const accepted = await guestPage.request.post("/api/invitations/accept", {
-    data: { token: tokenOf(link) },
-  });
-  expect(accepted.status()).toBe(200);
 }
 
 /** The admin's Orders and Billing, with Cleo as a guest who may comment on one and view the other. */

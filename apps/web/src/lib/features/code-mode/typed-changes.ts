@@ -142,6 +142,12 @@ export class TypedChanges {
     return this.#waiting?.mapPos(withSent, side) ?? withSent;
   }
 
+  /** A position in the editor's text as one in the core's: in typed text, where that was typed. */
+  positionInCore(position: number): number {
+    const withSent = this.#waiting?.invertedDesc.mapPos(position, -1) ?? position;
+    return this.#sentAhead()?.invertedDesc.mapPos(withSent, -1) ?? withSent;
+  }
+
   #sentAhead(): ChangeSet | null {
     return this.#isSentKnown ? null : this.#sent;
   }

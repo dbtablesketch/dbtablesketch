@@ -40,6 +40,7 @@ export function fakeTimer() {
   const timers = new Set<FakeTimer>();
   return {
     onlineEvents: new EventTarget(),
+    now: () => currentTime,
     setTimer: (run: () => void, delayMilliseconds: number) => {
       const timer = { runAt: currentTime + delayMilliseconds, run };
       timers.add(timer);

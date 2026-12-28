@@ -44,7 +44,7 @@ use super::{
 use crate::config::Settings;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
-use crate::features::access::repository::AccessRepository;
+use crate::features::access::repository::{AccessRepository, PersonOnDiagram};
 use crate::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
@@ -759,6 +759,20 @@ impl AccessRepository for SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         highest_level(levels)
+    }
+
+    async fn find_person(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+    ) -> Result<Option<PersonOnDiagram>, AppError> {
+        let person = sqlx::query_as::<_, (String, bool)>(grant_sql::SELECT_PERSON_ON_DIAGRAM)
+            .bind(diagram_id)
+            .bind(user_id)
+            .fetch_optional(&self.readers)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(person.map(|(name, is_guest)| PersonOnDiagram { name, is_guest }))
     }
 
     async fn is_diagram_there(&self, diagram_id: &str) -> Result<bool, AppError> {

@@ -74,6 +74,16 @@ pub(super) const SELECT_GROUP_NAME: &str = "SELECT name FROM user_groups WHERE i
 /// The team of the diagram `$1`, `NULL` for a personal one.
 pub(super) const SELECT_DIAGRAM_TEAM: &str = "SELECT team_id FROM diagrams WHERE id = $1";
 
+/// The name of the user `$2`, and whether they are a guest on the diagram `$1`: neither its owner nor in
+/// its team.
+pub(super) const SELECT_PERSON_ON_DIAGRAM: &str = "SELECT users.name, \
+     NOT EXISTS (SELECT 1 FROM diagrams \
+     LEFT JOIN team_members ON team_members.team_id = diagrams.team_id \
+     AND team_members.user_id = users.id \
+     WHERE diagrams.id = $1 \
+     AND (diagrams.owner_user_id = users.id OR team_members.user_id IS NOT NULL)) \
+     FROM users WHERE users.id = $2";
+
 /// An [`AccessPersonRow`] for everybody the access list of the diagram `$1` names: its owner, the
 /// owners and admins of its team, and whoever has a direct grant.
 pub(super) const SELECT_ACCESS_PEOPLE: &str = "SELECT users.id, users.name, users.email, \

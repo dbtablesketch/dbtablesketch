@@ -105,6 +105,16 @@
     loadUnplacedCodeDialog,
   } from "#lib/features/live/load-live-saving.ts";
   import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
+  import { loadPresenceViews } from "#lib/features/presence/load-presence.ts";
+  import { presenceMessages } from "#lib/features/presence/presence-messages.ts";
+  import {
+    listOtherPointers,
+    listOtherSelections,
+    listPresentPeople,
+    namesOfEditors,
+    type PresentPerson,
+  } from "#lib/features/presence/present-people-list.ts";
+  import { otherCursorsCommand } from "#lib/features/presence/other-cursors-command.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
   import { documentBytes } from "#lib/storage/diagram-document.ts";
@@ -153,6 +163,12 @@
   import InspectorPanel from "./inspector/inspector-panel.svelte";
   import { providePreviewDiagram } from "./preview-diagram.svelte.ts";
   import { documentFromSample } from "./preview-document.ts";
+  import { PreviewCodeCursors } from "./preview-code-cursors.ts";
+  import {
+    previewEverybodyHere,
+    previewOwnUserId,
+    previewPeopleElsewhere,
+  } from "./preview-people-here.ts";
   import { choosePreviewFolder } from "./preview-folder.ts";
   import { PreviewSaving } from "./preview-saving.svelte.ts";
   import { previewPlaygroundLinkMaker } from "./preview-snapshots.ts";
@@ -288,10 +304,45 @@
    * an earlier page that has no place any more,
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
-   * `?show=live-unavailable` the one that there is no live editing (RT-07.7). Read once, when
+   * `?show=live-unavailable` the one that there is no live editing (RT-07.7), and `?show=people` has
+   * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02). Read once, when
    * the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
+
+  /** Who else is here (RT-02): only the pointers move. */
+  const hasManyPeople = shownOnOpen === "many-people";
+  const arePeopleShown = shownOnOpen === "people" || hasManyPeople;
+  const everybodyAtFirst = arePeopleShown ? previewEverybodyHere(0, hasManyPeople) : [];
+  const otherPeople = listPresentPeople(everybodyAtFirst, previewOwnUserId);
+  const otherSelections = listOtherSelections(everybodyAtFirst, otherPeople);
+  let otherPointers = $state.raw(listOtherPointers(everybodyAtFirst, otherPeople));
+  /** Their cursors in the code (RT-02.4). */
+  const codeCursors = arePeopleShown ? new PreviewCodeCursors(otherPeople) : null;
+  $effect(() => codeCursors?.setShown(editor.areOtherCursorsShown));
+  onMount(() => {
+    if (!arePeopleShown || page.url.searchParams.has("still")) {
+      return;
+    }
+    const startedAt = performance.now();
+    // As often as an editor sends where its pointer is (RT-02.7).
+    const pointerTimer = setInterval(() => {
+      const everybody = previewEverybodyHere(performance.now() - startedAt, hasManyPeople);
+      otherPointers = listOtherPointers(everybody, otherPeople);
+    }, 100);
+    return () => clearInterval(pointerTimer);
+  });
+
+  /** A click on an avatar (RT-02.5): the preview knows no view of theirs, so it shows their table. */
+  function showPerson({ userId }: PresentPerson) {
+    const selection = otherSelections.find(
+      ({ objectId, people }) =>
+        diagram.table(objectId) !== undefined && people.some((person) => person.userId === userId),
+    );
+    if (selection) {
+      editor.panToTable(selection.objectId);
+    }
+  }
 
   /** Save to account (PG-03.1): on /draw, and where `?show=playground` asks for it. */
   const canSaveToAccount =
@@ -966,6 +1017,9 @@
       }
     }
   }
+  if (arePeopleShown) {
+    commands.register(otherCursorsCommand(editor));
+  }
   commands.register(...withSchemaPause(previewCommands, () => diagram.schemaPauseReason));
 
   /** A file dropped on the open editor goes to the import dialog, read at once (IM-01.2, D15). */
@@ -1346,6 +1400,18 @@
             /><LevelBadge {access} />{/await}
         {/if}
       {/snippet}
+      {#snippet peopleHere()}
+        {#if arePeopleShown && loadPresenceViews}
+          {#await loadPresenceViews() then { PeopleAvatars }}
+            <PeopleAvatars
+              people={otherPeople}
+              onShowPerson={showPerson}
+              whyNotShown={({ userId }) =>
+                previewPeopleElsewhere.includes(userId) ? presenceMessages.notAtCanvas : null}
+            />
+          {/await}
+        {/if}
+      {/snippet}
       {#snippet afterViewSwitch()}
         <DocsLinkButton {docsAddress} />
         {#if canSaveToAccount}
@@ -1452,6 +1518,7 @@
             code={codePaneState}
             jump={codeJump}
             actions={codeActions}
+            follower={codeCursors}
             documentVersion={1}
             isReadOnly={diagram.isReadOnly}
             isResting={host.isBehindDocs}
@@ -1462,6 +1529,8 @@
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
+            otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
+            {otherSelections}
           />
         {/snippet}
       </CodeSplit>
@@ -1597,6 +1666,7 @@
         onTag={tagVersion}
         onRestore={restoreVersion}
         onDelete={deleteVersion}
+        otherEditors={namesOfEditors(otherPeople)}
       />
     {/await}
   {/if}

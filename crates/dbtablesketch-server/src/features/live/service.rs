@@ -9,14 +9,16 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveStorage};
+use super::messages::{PersonPosition, PresentPerson};
 use super::open_connections::ConnectionPlace;
 use super::open_diagrams::OpenDiagrams;
+use super::present_people::PresencePlace;
 use super::sent_batch::SentBatch;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
-use crate::features::access::repository::AccessRepository;
+use crate::features::access::repository::{AccessRepository, PersonOnDiagram};
 use crate::features::auth::current_user::CurrentUser;
-use crate::features::diagrams::service::SavedDiagram;
+use crate::features::diagrams::service::{SavedDiagram, diagram_not_found};
 use crate::state::AppState;
 
 /// Joins diagrams and takes batches for signed-in people, with the ports it needs.
@@ -58,6 +60,39 @@ impl LiveService {
         let level = self.require_view(user_id, diagram_id).await?;
         let diagram = self.open_diagrams.diagram(diagram_id);
         diagram.join(&self.storage, level, revision).await
+    }
+
+    /// Shows the person to everybody who has the diagram open, for as long as the place is held, and
+    /// answers who is there now, the person last. Only for a connection that has joined.
+    pub(super) async fn show_person(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+        connection_id: &str,
+        access: AccessLevel,
+    ) -> Result<(PresencePlace, Vec<Arc<PresentPerson>>), AppError> {
+        let person = self.find_person(user_id, diagram_id).await?;
+        let diagram = self.open_diagrams.diagram(diagram_id);
+        Ok(diagram.present_people.join(PresentPerson {
+            connection_id: connection_id.to_owned(),
+            user_id: user_id.to_owned(),
+            name: person.name,
+            access,
+            is_guest: person.is_guest,
+            position: PersonPosition::default(),
+        }))
+    }
+
+    /// What the others are told of the person.
+    pub(super) async fn find_person(
+        &self,
+        user_id: &str,
+        diagram_id: &str,
+    ) -> Result<PersonOnDiagram, AppError> {
+        self.access
+            .find_person(user_id, diagram_id)
+            .await?
+            .ok_or_else(diagram_not_found)
     }
 
     /// Gives the batch its place in the diagram's order, stores it and then tells everybody. Without a

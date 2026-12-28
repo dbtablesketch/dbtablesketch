@@ -9,7 +9,10 @@ import type {
   Id,
   LiveAccess,
   LiveBatchMessage,
+  LiveJoinedMessage,
   LiveNotApplied,
+  LivePeopleMessage,
+  LivePosition,
   LiveRefusedMessage,
   LiveReplacedChange,
   LiveServerMessage,
@@ -88,6 +91,11 @@ export type LiveSessionOptions = {
    */
   onAccess?: (access: LiveAccess) => void;
   /**
+   * Called when the server says who is here, and with null when the connection is gone (RT-02). It
+   * needs nothing of the document, so it does not wait for the core.
+   */
+  onPeople?: (message: LiveJoinedMessage | LivePeopleMessage | null) => void;
+  /**
    * What became of the changes of an earlier page (`keep`): the server has not got them all and the
    * person has to say what is to happen, it answered each of them, or they are too old to be sent.
    */
@@ -152,6 +160,8 @@ export class LiveSession {
   #connectionNumber = 0;
   /** Whether the core's batches go to the connection. */
   #isSending = false;
+  /** Whether the server has let the connection join, so it may hear where the person is. */
+  #hasJoined = false;
   readonly #sentBatches = new SentBatches();
   /** Whose change kept code from its place, for the batches that the core sends once more. */
   readonly #refusalCauses = new SvelteMap<Id, Record<string, unknown>>();
@@ -299,6 +309,13 @@ export class LiveSession {
     }
   }
 
+  /** Tells the others where the person is (RT-02). Without a connection that has joined it is dropped. */
+  sendPosition(position: LivePosition): void {
+    if (this.#hasJoined) {
+      this.#connection.send({ type: "presence", ...position });
+    }
+  }
+
   /** Does something with the core after everything before it. */
   #inOrder(task: () => Promise<void>): void {
     this.#work = this.#work
@@ -317,6 +334,10 @@ export class LiveSession {
     this.#connectionNumber += 1;
     this.#isSending = false;
     this.connectionId = null;
+    if (this.#hasJoined) {
+      this.#hasJoined = false;
+      this.#options.onPeople?.(null);
+    }
     this.#connection.close();
     this.#reconnecting.cancel();
   }
@@ -371,7 +392,15 @@ export class LiveSession {
         }
         if (message.type === "joined") {
           hasJoined = true;
+          this.#hasJoined = true;
           this.#refusedTries = 0;
+          this.#options.onPeople?.(message);
+        }
+        if (message.type === "presence") {
+          if (hasJoined) {
+            this.#options.onPeople?.(message);
+          }
+          return;
         }
         const isOwnConfirmed = this.#noteAnswer(message);
         this.#inOrder(async () => {

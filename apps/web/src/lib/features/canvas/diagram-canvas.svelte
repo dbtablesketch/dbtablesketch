@@ -30,6 +30,7 @@
   import { noteColorNames } from "#lib/features/canvas-ui/note-styles.ts";
   import { tableHeaderHeight } from "#lib/features/canvas-ui/table-geometry.ts";
   import { leaveRegionOnTab } from "#lib/features/shell/focus-outside-region.ts";
+  import type { DiagramPresence } from "#lib/features/presence/diagram-presence.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import type { CoreSession } from "#lib/state/core-session.svelte.ts";
   import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
@@ -52,10 +53,19 @@
     isOptimizedViewOn: boolean;
     /** Shown in place of the minimap and the controls, as in the embed (SH-03.2). */
     controls?: Snippet | undefined;
+    /** Who else is here (RT-02); null without a live connection. */
+    presence?: DiagramPresence | null;
   };
 
-  let { session, index, renderCache, documentVersion, isOptimizedViewOn, controls }: Props =
-    $props();
+  let {
+    session,
+    index,
+    renderCache,
+    documentVersion,
+    isOptimizedViewOn,
+    controls,
+    presence = null,
+  }: Props = $props();
 
   const commands = useCommandRegistry();
   const tableActions = useTableActions();
@@ -192,7 +202,14 @@
   <p id={helpId} class="sr-only">{messages.canvas.help}</p>
   <svelte:boundary>
     <SvelteFlowProvider>
-      <CanvasView {session} {index} {renderCache} {documentVersion} {isOptimizedViewOn} />
+      <CanvasView
+        {session}
+        {index}
+        {renderCache}
+        {documentVersion}
+        {isOptimizedViewOn}
+        {presence}
+      />
     </SvelteFlowProvider>
     {#snippet failed(error)}
       <p class="p-6 text-sm text-destructive" role="alert">{(error as Error).message}</p>

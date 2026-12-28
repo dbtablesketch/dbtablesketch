@@ -17,9 +17,12 @@
     onDelete: (version: VersionSummary) => Promise<string | null>;
     /** The versions known to be a newer app's, which cannot be restored (VH-04.4). */
     newerVersionIds?: readonly string[];
+    /** The names of the others who edit the diagram now (RT-07.6). */
+    otherEditors?: readonly string[];
   };
 
-  let { openDialog, onClose, onTag, onRestore, onDelete, newerVersionIds }: Props = $props();
+  let { openDialog, onClose, onTag, onRestore, onDelete, newerVersionIds, otherEditors }: Props =
+    $props();
 </script>
 
 <TagVersionDialog isOpen={openDialog?.kind === "tag"} {onClose} {onTag} />
@@ -27,6 +30,7 @@
   version={openDialog?.kind === "restore" ? openDialog.version : null}
   isFromNewerApp={openDialog?.kind === "restore" &&
     (newerVersionIds?.includes(openDialog.version.id) ?? false)}
+  {otherEditors}
   {onClose}
   {onRestore}
 />

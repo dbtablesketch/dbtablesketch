@@ -1,5 +1,6 @@
 <script lang="ts">
   // Restore's question (VH-04.1), with "Tag the current diagram first" checked each time it opens.
+  // With somebody else editing the diagram it says who, and that is always tagged first (RT-07.6).
   // Open while `version` is set; `onRestore` restores and closes, or resolves to why the diagram is
   // as it was, which the dialog says.
   import { untrack } from "svelte";
@@ -7,6 +8,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
+  import { presenceMessages } from "#lib/features/presence/presence-messages.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import type { VersionSummary } from "#lib/storage/version-storage.ts";
 
@@ -16,14 +18,20 @@
     version: VersionSummary | null;
     /** A version of a newer app cannot be restored (VH-04.4). */
     isFromNewerApp?: boolean;
+    /** The names of the others who edit the diagram now, also while the question is open. */
+    otherEditors?: readonly string[];
     onClose: () => void;
     onRestore: (version: VersionSummary, isCurrentTaggedFirst: boolean) => Promise<string | null>;
   };
 
-  let { version, isFromNewerApp = false, onClose, onRestore }: Props = $props();
+  let { version, isFromNewerApp = false, otherEditors = [], onClose, onRestore }: Props = $props();
   const labels = editorMessages.versionHistory;
 
-  let isCurrentTaggedFirst = $state(true);
+  const dialogId = $props.id();
+  const reasonId = `restore-tag-reason-${dialogId}`;
+  /** The person's own choice, which counts while nobody else edits the diagram. */
+  let isTaggingChosen = $state(true);
+  const isTaggingNeeded = $derived(otherEditors.length > 0);
   let isRestoring = $state(false);
   let problem = $state<string | null>(null);
   const shownProblem = $derived(isFromNewerApp ? labels.newerVersion : problem);
@@ -31,7 +39,7 @@
   $effect.pre(() => {
     if (version !== null) {
       untrack(() => {
-        isCurrentTaggedFirst = true;
+        isTaggingChosen = true;
         problem = null;
       });
     }
@@ -50,7 +58,7 @@
     isRestoring = true;
     problem = null;
     try {
-      problem = await onRestore(version, isCurrentTaggedFirst);
+      problem = await onRestore(version, isTaggingNeeded || isTaggingChosen);
     } finally {
       isRestoring = false;
     }
@@ -77,15 +85,25 @@
         {labels.restoreDescription}
       </Dialog.Description>
     </Dialog.Header>
+    <!-- Always there, so a screen reader hears of somebody who comes while the question is open. -->
+    <p aria-live="polite" class="text-sm font-medium wrap-anywhere empty:hidden">
+      {isTaggingNeeded ? presenceMessages.areEditing(otherEditors) : ""}
+    </p>
     <label class="flex items-center gap-2 text-sm">
       <input
         type="checkbox"
         class="size-4 shrink-0 accent-blueprint"
-        bind:checked={isCurrentTaggedFirst}
-        disabled={isRestoring}
+        bind:checked={
+          () => isTaggingNeeded || isTaggingChosen, (isChosen) => (isTaggingChosen = isChosen)
+        }
+        disabled={isRestoring || isTaggingNeeded}
+        aria-describedby={isTaggingNeeded ? reasonId : undefined}
       />
       {labels.tagCurrentFirst}
     </label>
+    {#if isTaggingNeeded}
+      <p id={reasonId} class="text-sm text-muted-foreground">{labels.tagNeeded}</p>
+    {/if}
     {#if shownProblem !== null}
       <p role="alert" class="text-sm wrap-anywhere text-destructive">{shownProblem}</p>
     {/if}

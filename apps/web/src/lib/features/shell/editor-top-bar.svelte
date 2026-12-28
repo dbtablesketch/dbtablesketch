@@ -33,6 +33,7 @@
     onSaveStatusClick,
     diagramSwitch,
     afterName,
+    peopleHere,
     afterViewSwitch,
   }: {
     diagramName: string;
@@ -55,6 +56,8 @@
     diagramSwitch?: DiagramSwitch;
     /** Rendered after the diagram's name (the Public badge, DM-09.1). */
     afterName?: Snippet;
+    /** Rendered before the Canvas / Code / Split switch: who else is here (RT-02.1). */
+    peopleHere?: Snippet;
     /** Rendered beside the Canvas / Code / Split switch (the design preview's Present toggle). */
     afterViewSwitch?: Snippet;
   } = $props();
@@ -139,6 +142,7 @@
   </div>
 
   <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+    {@render peopleHere?.()}
     <ViewSwitch layout={editor} />
     {@render afterViewSwitch?.()}
     <button

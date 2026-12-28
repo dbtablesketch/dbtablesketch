@@ -102,4 +102,17 @@ describe("a box in the middle of the view", () => {
     viewport.centerOn({ x: 300, y: 9000, w: 200, h: 100 });
     expect(durations).toEqual([0, 0]);
   });
+
+  test("RT-02.5 an area is shown whole, in the middle and as large as it fits", () => {
+    const viewport = new ViewportState(null);
+    const moves: Viewport[] = [];
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
+    viewport.attach({ setViewport: (move) => moves.push(move), isLargeDiagram: () => false });
+    viewport.resize(1000, 800);
+    // As wide as the canvas at 50%, and less high.
+    viewport.showArea({ x: 100, y: 200, w: 2000, h: 1000 });
+    expect(moves).toEqual([{ x: 500 - 1100 * 0.5, y: 400 - 700 * 0.5, zoom: 0.5 }]);
+    viewport.showArea({ x: 0, y: 0, w: 10, h: 10 });
+    expect(moves.at(-1)!.zoom).toBe(2);
+  });
 });

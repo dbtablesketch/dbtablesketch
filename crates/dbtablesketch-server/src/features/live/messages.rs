@@ -25,8 +25,8 @@ pub enum EditorMessage {
     Join(JoinMessage),
     /// A change.
     Batch(BatchMessage),
-    /// Where the person is, which nobody is told yet.
-    Presence(PresenceMessage),
+    /// Where the person is and what they have selected, for the others.
+    Presence(PersonPosition),
 }
 
 /// `join`.
@@ -106,20 +106,120 @@ impl From<CodeMessage> for BatchMessage {
     }
 }
 
-/// `presence`. Only its names are read until it is passed on.
-#[derive(Debug, Deserialize)]
+/// The most ids a `presence` may have.
+pub const MOST_SELECTED_IDS: usize = 1_000;
+
+/// A place on the canvas.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct PresenceMessage {
+pub struct CanvasPoint {
+    /// From the left.
+    pub x: f64,
+    /// From the top.
+    pub y: f64,
+}
+
+/// The part of the canvas that somebody sees.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CanvasView {
+    /// The left side.
+    pub x: f64,
+    /// The top.
+    pub y: f64,
+    /// How wide it is.
+    pub width: f64,
+    /// How high it is.
+    pub height: f64,
+}
+
+/// A selection in the DBML text, or the cursor when both are the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeSelection {
+    /// Where it starts.
+    pub from: u64,
+    /// Where it ends.
+    pub to: u64,
+}
+
+/// Where somebody is in a diagram and what they have selected.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct PersonPosition {
+    /// The pointer, while it is on the canvas.
+    pub cursor: Option<CanvasPoint>,
+    /// The ids of the selected objects.
+    pub selection: Vec<Id>,
+    /// The selection in the text, while the person is there.
+    pub code_selection: Option<CodeSelection>,
+    /// The revision of the text that `code_selection` is placed in.
+    pub code_revision: Option<i64>,
+    /// What the person sees of the canvas.
+    pub view: Option<CanvasView>,
+}
+
+/// The fields of a `presence` from the editor. One that can be null has to be there too.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PresenceMessage {
     #[serde(rename = "type")]
     _message_type: IgnoredAny,
-    #[serde(rename = "cursor")]
-    _cursor: Option<IgnoredAny>,
-    #[serde(rename = "selection")]
-    _selection: Option<IgnoredAny>,
-    #[serde(rename = "code_selection")]
-    _code_selection: Option<IgnoredAny>,
-    #[serde(rename = "view")]
-    _view: Option<IgnoredAny>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    cursor: Option<CanvasPoint>,
+    selection: Vec<Id>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    code_selection: Option<CodeSelection>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    code_revision: Option<i64>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    view: Option<CanvasView>,
+}
+
+impl TryFrom<PresenceMessage> for PersonPosition {
+    type Error = UnreadableMessage;
+
+    /// Holds the message to its bounds. A number that is not finite is no JSON.
+    fn try_from(message: PresenceMessage) -> Result<Self, UnreadableMessage> {
+        let has_good_ids = message.selection.len() <= MOST_SELECTED_IDS
+            && message.selection.iter().all(|id| !id.is_empty());
+        let has_good_code = match (message.code_selection, message.code_revision) {
+            (None, None) => true,
+            (Some(selection), Some(revision)) => selection.from <= selection.to && revision >= 0,
+            _ => false,
+        };
+        let has_good_view = message
+            .view
+            .is_none_or(|view| view.width >= 0.0 && view.height >= 0.0);
+        if !(has_good_ids && has_good_code && has_good_view) {
+            return Err(UnreadableMessage);
+        }
+        Ok(Self {
+            cursor: message.cursor,
+            selection: message.selection,
+            code_selection: message.code_selection,
+            code_revision: message.code_revision,
+            view: message.view,
+        })
+    }
+}
+
+/// Somebody who has the diagram open, as everybody else is told: never with their email or the name
+/// of a team (RT-02.6).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PresentPerson {
+    /// The connection; somebody with two tabs has two.
+    pub connection_id: String,
+    /// The person.
+    pub user_id: String,
+    /// Their name.
+    pub name: String,
+    /// What they may do.
+    pub access: AccessLevel,
+    /// Whether they are neither the diagram's owner nor in its team.
+    pub is_guest: bool,
+    /// What they do.
+    #[serde(flatten)]
+    pub position: PersonPosition,
 }
 
 /// A text that is none of the editor's messages. It says nothing of what the text holds, so that
@@ -160,7 +260,10 @@ impl EditorMessage {
                 }
                 Ok(Self::Batch(batch))
             }
-            "presence" => Ok(Self::Presence(serde_json::from_str(text)?)),
+            "presence" => {
+                let presence: PresenceMessage = serde_json::from_str(text)?;
+                Ok(Self::Presence(presence.try_into()?))
+            }
             _ => Err(UnreadableMessage),
         }
     }
@@ -187,8 +290,8 @@ pub enum ServerMessage<'message> {
         /// The person whose connection it is, so that the editor knows whether the same one signs in
         /// again (RT-04.4).
         user_id: &'message str,
-        /// Who is here; nobody is named yet.
-        people: [(); 0],
+        /// Everybody who is here, in the order of joining, this connection last.
+        people: Vec<&'message PresentPerson>,
     },
     /// The editor has to load the diagram again and then join.
     ReloadNeeded {
@@ -205,6 +308,14 @@ pub enum ServerMessage<'message> {
     Access {
         /// The new level.
         access: AccessLevel,
+    },
+    /// What is new of the others who are here. `left` goes first: a connection that is in both has
+    /// joined again.
+    Presence {
+        /// Those who came or changed, each whole, in the order of joining.
+        people: Vec<&'message PresentPerson>,
+        /// The connections that are gone.
+        left: &'message [String],
     },
 }
 
@@ -356,13 +467,41 @@ mod tests {
                 details: None,
             },
         ];
+        let ada = PresentPerson {
+            connection_id: "0193b8a0-0000-7000-8000-0000000000c1".to_owned(),
+            user_id: "0193b8a0-0000-7000-8000-0000000000d1".to_owned(),
+            name: "Ada Lovelace".to_owned(),
+            access: AccessLevel::Edit,
+            is_guest: false,
+            position: PersonPosition::default(),
+        };
+        let grace = PresentPerson {
+            connection_id: "0193b8a0-0000-7000-8000-0000000000c2".to_owned(),
+            user_id: "0193b8a0-0000-7000-8000-0000000000d2".to_owned(),
+            name: "Grace Hopper".to_owned(),
+            access: AccessLevel::Comment,
+            is_guest: true,
+            position: PersonPosition {
+                cursor: Some(CanvasPoint { x: 12.5, y: -40.5 }),
+                selection: vec!["0193b8a0-0000-7000-8000-0000000000a1".to_owned()],
+                code_selection: Some(CodeSelection { from: 3, to: 9 }),
+                code_revision: Some(4),
+                view: Some(CanvasView {
+                    x: 0.5,
+                    y: 0.5,
+                    width: 1280.5,
+                    height: 720.5,
+                }),
+            },
+        };
+        let left = ["0193b8a0-0000-7000-8000-0000000000c3".to_owned()];
         let from_server = [
             ServerMessage::Joined {
                 revision: 4,
                 access: AccessLevel::Edit,
                 connection_id: "0193b8a0-0000-7000-8000-0000000000c1",
                 user_id: "0193b8a0-0000-7000-8000-0000000000d1",
-                people: [],
+                people: vec![&ada],
             },
             ServerMessage::RELOAD_NEEDED,
             ServerMessage::ReloadNeeded {
@@ -374,6 +513,10 @@ mod tests {
             ServerMessage::Refused(&refusals[1]),
             ServerMessage::Access {
                 access: AccessLevel::View,
+            },
+            ServerMessage::Presence {
+                people: vec![&grace],
+                left: &left,
             },
         ];
         let written = serde_json::to_value(from_server).expect("the messages are written");
@@ -420,7 +563,8 @@ mod tests {
     fn a_message_that_is_not_exactly_one_of_the_protocols_is_unreadable() {
         let join = json!({ "type": "join", "revision": 1, "app_version": "0.3.0" });
         let presence = json!({ "type": "presence", "cursor": { "x": 1, "y": 2 },
-            "selection": [], "code_selection": null, "view": null });
+            "selection": ["a"], "code_selection": { "from": 2, "to": 2 }, "code_revision": 4,
+            "view": { "x": -1.5, "y": 0, "width": 0, "height": 9 } });
         for readable in [&join, &presence, &batch()] {
             let read = EditorMessage::read(&readable.to_string());
             assert!(read.is_ok(), "{readable}");
@@ -447,7 +591,38 @@ mod tests {
             with_field(join.clone(), "revision", Value::Null),
             with_field(join.clone(), "revision", json!("1")),
             with_field(join, "email", json!("ada@example.com")),
-            with_field(presence, "name", json!("Ada")),
+            with_field(presence.clone(), "name", json!("Ada")),
+            with_field(presence.clone(), "cursor", Value::Null),
+            with_field(presence.clone(), "cursor", json!({ "x": 1 })),
+            with_field(presence.clone(), "cursor", json!({ "x": 1, "y": "2" })),
+            presence.to_string().replace(r#""x":-1.5"#, r#""x":1e999"#),
+            with_field(presence.clone(), "selection", Value::Null),
+            with_field(presence.clone(), "selection", json!([1])),
+            with_field(presence.clone(), "selection", json!([""])),
+            with_field(
+                presence.clone(),
+                "selection",
+                json!(vec!["a"; MOST_SELECTED_IDS + 1]),
+            ),
+            with_field(
+                presence.clone(),
+                "code_selection",
+                json!({ "from": 3, "to": 2 }),
+            ),
+            with_field(
+                presence.clone(),
+                "code_selection",
+                json!({ "from": -1, "to": 2 }),
+            ),
+            with_field(presence.clone(), "code_revision", json!(-1)),
+            presence
+                .to_string()
+                .replace(r#""code_revision":4"#, r#""code_revision":null"#),
+            with_field(
+                presence,
+                "view",
+                json!({ "x": 0, "y": 0, "width": -1, "height": 9 }),
+            ),
             // Neither operations nor code, and both.
             with_field(batch(), "operations", Value::Null),
             with_field(batch(), "code_changes", json!([])),

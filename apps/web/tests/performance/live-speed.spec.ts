@@ -3,108 +3,33 @@
 // it. One person's change is timed from the operation in their core to the frame after the one that
 // has it on the other's canvas. Then somebody else changes a large diagram ten times a second while
 // the page is watched for long main-thread tasks. Either may be measured once more when it misses.
-import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
 
-import type { APIRequestContext, Browser, Page } from "@playwright/test";
-
-import { generateDiagram, waitForCanvas } from "../e2e/canvas-diagrams";
 import { codeText, putCursorBehind, showView } from "../e2e/code-mode-pages";
-import { member, openSignUpThroughApi, setUpThroughApi } from "../server/account-steps";
-import { pageInAnotherBrowser } from "../server/diagram-steps";
 import { tableLine } from "../server/live-code-steps";
 import { expect, test } from "../server/server-fixture";
-import { createTeam, joinTeam, signUpInPage } from "../server/team-steps";
 import {
-  cellHeight,
-  cellWidth,
-  describeLongFrameScripts,
   type FrameReport,
-  gridColumns,
   installFrameRecorder,
   measureRefresh,
   panInASquare,
   saveViewAt,
 } from "./canvas-speed-pages";
 import { installCoreRequests } from "./core-requests";
-
-type LiveBudget = {
-  tableCount: number;
-  milliseconds: number;
-  roundsPerAttempt: number;
-  manyTablesCount: number;
-  changesPerSecond: number;
-  longestTaskMilliseconds: number;
-  attempts: number;
-};
-
-const budget = (
-  JSON.parse(
-    readFileSync(new URL("../../../../performance-budgets.json", import.meta.url), "utf8"),
-  ) as { live: LiveBudget }
-).live;
-
-type GeneratedTable = { id: string; name: string; columns: { id: string; name: string }[] };
-type OpenDiagram = { id: string; tables: GeneratedTable[]; adaPage: Page };
-type Operation = { op: string } & Record<string, unknown>;
+import {
+  addedId,
+  budget,
+  describeReport,
+  makeChanges,
+  middleTable,
+  openLargeDiagram,
+  openLive,
+  type Operation,
+  placeOf,
+  recordWhile,
+} from "./live-speed-pages";
 
 const viewport = { width: 1600, height: 1000 };
-
-/** The id of an object that a test adds, by its kind and its number. */
-const addedId = (kind: "table" | "column", number: number) =>
-  `00000000-0000-7000-8${kind === "table" ? "0aa" : "0ab"}-${number.toString(16).padStart(12, "0")}`;
-
-/** Where the generated table with this number stands. */
-const placeOf = (tableNumber: number) => ({
-  x: (tableNumber % gridColumns) * cellWidth,
-  y: Math.floor(tableNumber / gridColumns) * cellHeight,
-});
-
-/** The number of a table in the middle of the diagram, which the view is saved at. */
-const middleTable = (tableCount: number) =>
-  Math.floor(Math.ceil(tableCount / gridColumns) / 2) * gridColumns + Math.floor(gridColumns / 2);
-
-/** Opens the diagram, and waits until the server tells the page every change. */
-async function openLive(page: Page, diagramId: string): Promise<void> {
-  const joined = new Promise<void>((resolve) => {
-    page.on("websocket", (socket) =>
-      socket.on("framereceived", ({ payload }) => {
-        if (String(payload).includes('"type":"joined"')) {
-          resolve();
-        }
-      }),
-    );
-  });
-  await page.goto(`/d/${diagramId}`);
-  await waitForCanvas(page);
-  await joined;
-}
-
-/**
- * Stores a diagram of this many tables in a team, whose member, Bea, has it open in the page at its
- * middle. Ada, who owns the team, is signed in on a page of her own.
- */
-async function openLargeDiagram(
-  { page, request, browser }: { page: Page; request: APIRequestContext; browser: Browser },
-  origin: string,
-  tableCount: number,
-): Promise<OpenDiagram> {
-  await setUpThroughApi(request);
-  await openSignUpThroughApi(request, true);
-  const teamId = await createTeam(request, "Speed team");
-  await signUpInPage(page, member);
-  await joinTeam(request, page.request, teamId, { email: member.email, role: "member" });
-  const { id, text } = generateDiagram(tableCount, {});
-  const created = await request.post(`/api/diagrams?team_id=${teamId}`, {
-    data: text,
-    headers: { "Content-Type": "application/json" },
-  });
-  expect(created.status()).toBe(201);
-  await saveViewAt(page, id, tableCount, 1);
-  await openLive(page, id);
-  const adaPage = await pageInAnotherBrowser(browser, origin);
-  const { schema } = JSON.parse(text) as { schema: { tables: GeneratedTable[] } };
-  return { id, tables: schema.tables, adaPage };
-}
 
 /** What a page has to show of one table before a change counts as seen. */
 type Look = { tableId: string; text?: string; place?: { x: number; y: number } };
@@ -247,44 +172,6 @@ test(`RT-01.2 a table added, a column renamed and a table moved are on the other
   await adaPage.context().close();
 });
 
-/** One change after the other, in the view and out of it: moves, renames and new tables. */
-function makeChanges(tables: GeneratedTable[], count: number, firstNumber: number): Operation[] {
-  const middle = middleTable(tables.length);
-  return Array.from({ length: count }, (_, position) => {
-    const number = firstNumber + position;
-    // Every other change is far from what the page shows.
-    const tableNumber =
-      position % 2 === 0 ? middle - (position % 6) / 2 : (number * 37) % tables.length;
-    const table = tables[tableNumber]!;
-    const place = placeOf(tableNumber);
-    switch (position % 5) {
-      case 0:
-      case 3:
-        return {
-          op: "layout.move",
-          moves: [{ id: table.id, x: place.x + (number % 40), y: place.y + (number % 30) }],
-        };
-      case 1:
-      case 4:
-        return {
-          op: "column.update",
-          id: table.columns.at(-1)!.id,
-          set: { name: `changed_${number}` },
-        };
-      default:
-        return {
-          op: "table.add",
-          position: { x: place.x + 60, y: place.y + 150 },
-          table: {
-            id: addedId("table", number),
-            name: `new_${number}`,
-            columns: [{ id: addedId("column", number), name: "id" }],
-          },
-        };
-    }
-  });
-}
-
 /**
  * Sends the changes over a live connection of the page's own, evenly spread, and resolves once the
  * server has confirmed all. The page needs an address of the server, but not the app, which would
@@ -363,18 +250,6 @@ async function openWithoutApp(adaPage: Page): Promise<string> {
   return ((await health!.json()) as { version: string }).version;
 }
 
-type RecorderWindow = { canvasFrameRecorder: { start: () => void; stop: () => FrameReport } };
-
-/** Records the page's frames and long tasks while something else happens. */
-async function recordWhile(page: Page, doSomething: () => Promise<void>): Promise<FrameReport> {
-  await page.evaluate(() => (window as unknown as RecorderWindow).canvasFrameRecorder.start());
-  await doSomething();
-  return page.evaluate(() => (window as unknown as RecorderWindow).canvasFrameRecorder.stop());
-}
-
-const describe = (name: string, report: FrameReport) =>
-  `${name}: longest task ${report.longestTaskMilliseconds.toFixed(0)} ms, longest frame ${report.longestFrameMilliseconds.toFixed(0)} ms, ${(report.droppedFrameShare * 100).toFixed(1)}% dropped, ${report.frameCount} frames${describeLongFrameScripts(report)}`;
-
 test(`RT-01.9 ${budget.changesPerSecond} changes a second from another person on ${budget.manyTablesCount} tables make no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   page,
   request,
@@ -394,7 +269,7 @@ test(`RT-01.9 ${budget.changesPerSecond} changes a second from another person on
   await measureRefresh(page);
   // The same pan with nobody else there, for the log.
   const alone = await panInASquare(page);
-  console.log(describe("Panning alone", alone));
+  console.log(describeReport("Panning alone", alone));
 
   // Longer than both measurements, so that changes come in until their end.
   const changeCount = 14 * budget.changesPerSecond;
@@ -418,8 +293,8 @@ test(`RT-01.9 ${budget.changesPerSecond} changes a second from another person on
     expect(isSending, "changes came in until the end").toBe(true);
     await sending;
     attempts.push({ still, panning });
-    console.log(describe("With changes, standing still", still));
-    console.log(describe("With changes, panning", panning));
+    console.log(describeReport("With changes, standing still", still));
+    console.log(describeReport("With changes, panning", panning));
   }
   // Every change is there.
   const addedCount =
@@ -435,7 +310,7 @@ test(`RT-01.9 ${budget.changesPerSecond} changes a second from another person on
   const last = attempts.at(-1)!;
   expect(
     isWithinBudget(last),
-    `${describe("standing still", last.still)}; ${describe("panning", last.panning)}`,
+    `${describeReport("standing still", last.still)}; ${describeReport("panning", last.panning)}`,
   ).toBe(true);
   await adaPage.context().close();
 });
@@ -465,7 +340,7 @@ test("the longest tasks of typing code while another person changes 2,000 tables
   const typeWords = () =>
     page.keyboard.type(" // some words that a person types here", { delay: 60 });
   const alone = await recordWhile(page, typeWords);
-  console.log(describe("Typing code alone", alone));
+  console.log(describeReport("Typing code alone", alone));
   const sending = sendChanges(
     adaPage,
     id,
@@ -475,7 +350,7 @@ test("the longest tasks of typing code while another person changes 2,000 tables
   );
   await page.waitForTimeout(1000);
   const withChanges = await recordWhile(page, typeWords);
-  console.log(describe("Typing code with changes", withChanges));
+  console.log(describeReport("Typing code with changes", withChanges));
   await sending;
   await adaPage.context().close();
 });

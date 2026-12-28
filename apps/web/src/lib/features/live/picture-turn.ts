@@ -2,8 +2,9 @@
 // 10 seconds after the last change, so that ten people do not send ten of each. Every editor knows
 // that from the changes that come in, and nobody has to be asked.
 //
-// Until somebody else's change comes in, the person counts as alone and each confirmed change is told
-// at once, as a save is. Nobody takes the turn of somebody who closes the tab within the 10 seconds:
+// Until somebody else is here or their change comes in, the person counts as alone and each confirmed
+// change is told at once, as a save is. Drawing a large diagram stops the page for a moment, which
+// nobody should meet while they type. Nobody takes the turn of somebody who closes the tab within the 10 seconds:
 // the next change sends the pictures, as after an upload that failed.
 import type { ReconnectTimerOptions } from "./reconnect-timer.ts";
 
@@ -33,7 +34,7 @@ export class PictureTurn {
   readonly #moment: () => PictureMoment;
   readonly #setTimer: NonNullable<PictureTurnOptions["setTimer"]>;
   readonly #clearTimer: NonNullable<PictureTurnOptions["clearTimer"]>;
-  /** Whether somebody else has changed the diagram since it was opened. */
+  /** Whether somebody else was here or has changed the diagram since it was opened. */
   #hasMetOthers = false;
   /** Runs once nobody has changed anything for a while. */
   #quietTimer: TimerHandle | null = null;
@@ -51,6 +52,11 @@ export class PictureTurn {
   /** Whether this person is to send pictures that are not sent yet. */
   get isWaiting(): boolean {
     return this.#quietTimer !== null;
+  }
+
+  /** Somebody else has the diagram open, or this person has it in another tab. */
+  meetOthers(): void {
+    this.#hasMetOthers = true;
   }
 
   /** The server stored a change of somebody else's, or of another tab's. */

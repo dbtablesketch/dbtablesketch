@@ -18,6 +18,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use super::code_readings::CodeReadingPlaces;
 use super::messages::ToldBatch;
+use super::present_people::PresentPeople;
 use super::recent_batches::RecentBatches;
 use super::repository::{
     AppendOutcome, BatchRepository, BatchesAfter, MOST_BATCH_BYTES, NewBatch, StoredBatch,
@@ -176,6 +177,8 @@ impl DiagramState {
 pub struct LiveDiagram {
     diagram_id: String,
     state: Mutex<DiagramState>,
+    /// Beside the state, whose lock a batch holds while the database writes.
+    pub(super) present_people: Arc<PresentPeople>,
 }
 
 impl LiveDiagram {
@@ -183,6 +186,7 @@ impl LiveDiagram {
         Self {
             diagram_id: diagram_id.to_owned(),
             state: Mutex::default(),
+            present_people: Arc::default(),
         }
     }
 

@@ -9,6 +9,7 @@ pub mod messages;
 pub mod open_connections;
 pub mod open_diagrams;
 pub mod outgoing_queue;
+mod present_people;
 pub mod recent_batches;
 pub mod repository;
 pub mod routes;

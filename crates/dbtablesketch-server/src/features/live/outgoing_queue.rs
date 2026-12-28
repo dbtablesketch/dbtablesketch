@@ -1,12 +1,19 @@
 //! What waits to be written to one editor. Nobody waits for an editor that reads slowly: once too
 //! much waits for it the connection ends, and it gets what it missed when it comes back (RT-04.10).
+//!
+//! What the other people do goes beside the queue (RT-02.7): it is written when nothing waits there, at
+//! most every [`PRESENCE_INTERVAL`] and as it is then, so it takes no place that a batch needs.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
 
 use axum::extract::ws::Utf8Bytes;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::watch;
+use tokio::time::Instant;
 
+use super::present_people::PresenceNews;
 use super::repository::StoredBatch;
 
 /// The most messages that may wait for one editor.
@@ -15,6 +22,9 @@ pub const MOST_WAITING_MESSAGES: usize = 1_000;
 /// The most bytes that may wait for one editor. One message alone may be longer, or a large change
 /// would reach nobody.
 pub const MOST_WAITING_BYTES: usize = 16 * 1024 * 1024;
+
+/// The shortest time between two messages about the other people: 20 a second.
+pub const PRESENCE_INTERVAL: Duration = Duration::from_millis(50);
 
 /// What is written to the editor, in order.
 #[derive(Debug)]
@@ -52,6 +62,7 @@ struct Waiting {
 pub(super) struct OutgoingQueue {
     sender: UnboundedSender<OutgoingMessage>,
     waiting: Arc<Waiting>,
+    presence: watch::Sender<Option<PresenceNews>>,
 }
 
 /// The end that the messages are written from.
@@ -59,16 +70,27 @@ pub(super) struct OutgoingQueue {
 pub(super) struct WaitingMessages {
     receiver: UnboundedReceiver<OutgoingMessage>,
     waiting: Arc<Waiting>,
+    presence: watch::Receiver<Option<PresenceNews>>,
+    /// When the last message about the other people was taken.
+    presence_taken_at: Option<Instant>,
 }
 
 pub(super) fn outgoing_queue() -> (OutgoingQueue, WaitingMessages) {
     let (sender, receiver) = unbounded_channel();
     let waiting = Arc::new(Waiting::default());
+    let (presence_sender, presence) = watch::channel(None);
     let queue = OutgoingQueue {
         sender,
         waiting: waiting.clone(),
+        presence: presence_sender,
     };
-    (queue, WaitingMessages { receiver, waiting })
+    let waiting_messages = WaitingMessages {
+        receiver,
+        waiting,
+        presence,
+        presence_taken_at: None,
+    };
+    (queue, waiting_messages)
 }
 
 impl OutgoingQueue {
@@ -94,6 +116,11 @@ impl OutgoingQueue {
             .map_err(|_| QueueFailure::WriterGone)
     }
 
+    /// Tells the editor from now on what these other people do, behind what waits already.
+    pub(super) fn follow_presence(&self, news: PresenceNews) {
+        self.presence.send_replace(Some(news));
+    }
+
     /// Whether batches from before the editor joined still wait. They do not count, so an editor that
     /// joins again before it has read them could let any number wait.
     pub(super) fn has_missing_batches(&self) -> bool {
@@ -102,9 +129,17 @@ impl OutgoingQueue {
 }
 
 impl WaitingMessages {
-    /// The next message, which does not wait any more; `None` when no more can come.
+    /// The next message, which does not wait any more; `None` when no more can come. Nothing is lost
+    /// when the wait is given up.
     pub(super) async fn next(&mut self) -> Option<OutgoingMessage> {
-        let message = self.receiver.recv().await?;
+        let message = tokio::select! {
+            biased;
+            message = self.receiver.recv() => message?,
+            text = next_presence(&mut self.presence, self.presence_taken_at) => {
+                self.presence_taken_at = Some(Instant::now());
+                return Some(OutgoingMessage::Text(text));
+            }
+        };
         match &message {
             OutgoingMessage::Text(_) | OutgoingMessage::Ping => {
                 let length = counted_bytes(&message);
@@ -117,6 +152,41 @@ impl WaitingMessages {
             OutgoingMessage::Close(_) => {}
         }
         Some(message)
+    }
+}
+
+/// The next message about the other people, once there is news and the last one is long enough ago.
+async fn next_presence(
+    presence: &mut watch::Receiver<Option<PresenceNews>>,
+    taken_at: Option<Instant>,
+) -> Utf8Bytes {
+    loop {
+        let news = presence.borrow_and_update().clone();
+        let next_text = async {
+            let Some(news) = news else {
+                return std::future::pending().await;
+            };
+            news.wait().await;
+            if let Some(taken_at) = taken_at {
+                tokio::time::sleep_until(taken_at + PRESENCE_INTERVAL).await;
+            }
+            // Only now, so it is the newest.
+            news.take_text()
+        };
+        tokio::select! {
+            biased;
+            // The editor joined again. Without a sender the connection ends.
+            changed = presence.changed() => {
+                if changed.is_err() {
+                    return std::future::pending().await;
+                }
+            }
+            text = next_text => {
+                if let Some(text) = text {
+                    return text;
+                }
+            }
+        }
     }
 }
 
@@ -133,7 +203,65 @@ mod tests {
     use serde_json::value::RawValue;
 
     use super::*;
+    use crate::features::access::level::AccessLevel;
+    use crate::features::live::messages::{CanvasPoint, PersonPosition, PresentPerson};
+    use crate::features::live::present_people::PresentPeople;
     use crate::features::live::repository::BatchContent;
+
+    fn person(name: &str) -> PresentPerson {
+        PresentPerson {
+            connection_id: name.to_owned(),
+            user_id: name.to_owned(),
+            name: name.to_owned(),
+            access: AccessLevel::Edit,
+            is_guest: false,
+            position: PersonPosition::default(),
+        }
+    }
+
+    fn at(x: f64) -> PersonPosition {
+        PersonPosition {
+            cursor: Some(CanvasPoint { x, y: 0.0 }),
+            ..PersonPosition::default()
+        }
+    }
+
+    async fn next_text(waiting: &mut WaitingMessages) -> String {
+        match waiting.next().await {
+            Some(OutgoingMessage::Text(text)) => text.to_string(),
+            message => panic!("no text but {message:?}"),
+        }
+    }
+
+    // AC: RT-02.7
+    #[tokio::test]
+    async fn rt_02_7_positions_go_behind_what_waits_at_most_every_50_ms_and_only_the_newest() {
+        let people = Arc::new(PresentPeople::default());
+        let (ada, _) = people.join(person("Ada"));
+        let (grace, _) = people.join(person("Grace"));
+        let (queue, mut waiting) = outgoing_queue();
+        queue.follow_presence(ada.news());
+        for _ in 0..MOST_WAITING_MESSAGES {
+            grace.set_position(at(1.5));
+            assert_eq!(queue.push(text(1)), Ok(()));
+        }
+        for _ in 0..MOST_WAITING_MESSAGES {
+            assert_eq!(next_text(&mut waiting).await, "a");
+        }
+        assert!(next_text(&mut waiting).await.contains(r#""x":1.5"#));
+
+        let first_taken_at = Instant::now();
+        grace.set_position(at(2.5));
+        // A batch does not wait for the time to pass, and giving the wait up for it loses nothing.
+        assert_eq!(queue.push(text(1)), Ok(()));
+        assert_eq!(next_text(&mut waiting).await, "a");
+        grace.set_position(at(3.5));
+        let second = next_text(&mut waiting).await;
+        assert!(second.contains(r#""x":3.5"#), "{second}");
+        // The clock was read a little after the first one was taken.
+        let passed = first_taken_at.elapsed() + Duration::from_millis(10);
+        assert!(passed >= PRESENCE_INTERVAL, "{passed:?}");
+    }
 
     fn text(length: usize) -> OutgoingMessage {
         OutgoingMessage::Text("a".repeat(length).into())

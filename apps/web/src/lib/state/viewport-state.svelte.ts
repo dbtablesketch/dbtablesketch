@@ -220,6 +220,21 @@ export class ViewportState {
       y: this.height / 2 - (box.y + box.h / 2) * zoom,
       zoom,
     };
+    this.#goTo(target);
+  }
+
+  /** Shows a whole box as large as it fits, such as what somebody else sees (RT-02.5). */
+  showArea(area: Rect): void {
+    const zoom = clampZoom(Math.min(this.width / area.w, this.height / area.h));
+    this.#goTo({
+      x: this.width / 2 - (area.x + area.w / 2) * zoom,
+      y: this.height / 2 - (area.y + area.h / 2) * zoom,
+      zoom,
+    });
+  }
+
+  /** Glides there, except far away in a large diagram. */
+  #goTo(target: Viewport): void {
     const isFar =
       Math.abs(target.x - this.x) > this.width * longestGlideInScreens ||
       Math.abs(target.y - this.y) > this.height * longestGlideInScreens;

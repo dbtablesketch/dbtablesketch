@@ -27,6 +27,7 @@ import type { MakeCopyChoice } from "./make-copy-dialog.svelte";
 import { copyIntoDiagram, makeDiagramCopy } from "./make-diagram-copy.ts";
 import { openFileInEditor, type OpenFilePlace } from "./open-file-command.ts";
 import type { OpenedFileHandOff } from "./opened-files.ts";
+import type { RestoreSteps } from "./restore-steps.ts";
 import { describeNotRestored, describeRefusedStep } from "./refused-step.ts";
 import { describeStorageProblem, linkedFilePath } from "./save-places.ts";
 
@@ -79,6 +80,8 @@ type CommandOptions = {
   openDiagram: (diagramId: string, openOptions?: { isLeavingChanges?: boolean }) => Promise<void>;
   /** The name of a person who edits the diagram too, for the notice of a refused undo (RT-05.2). */
   nameOfUser?: (userId: string) => string | null;
+  /** The restores among the steps, for the notice of one that stays (RT-05.5). */
+  restoreSteps?: RestoreSteps;
   /** The current time as ISO 8601. */
   now: () => string;
   /**
@@ -389,14 +392,18 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
     const label = kind === "undo" ? session.history.undoLabel : session.history.redoLabel;
     try {
       const notRestored = await (kind === "undo" ? session.undo() : session.redo());
+      options.restoreSteps?.turned(kind, label);
       if (label) {
         showUndoMessage(kind, label, () => void runOpposite(), describeNotRestored(notRestored));
       }
     } catch (error) {
-      const refusal = describeRefusedStep(kind, error, { nameOfUser: options.nameOfUser });
+      const { nameOfUser, restoreSteps } = options;
+      const versionBeforeRestore = restoreSteps?.versionBefore(kind, label);
+      const refusal = describeRefusedStep(kind, error, { nameOfUser, versionBeforeRestore });
       if (refusal === null) {
         throw error;
       }
+      restoreSteps?.refused(kind, label);
       showRefusedStepMessage(refusal);
     }
   };

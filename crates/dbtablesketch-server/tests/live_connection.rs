@@ -113,10 +113,16 @@ async fn rt_04_1_from_view_on_the_connection_opens_and_tells_the_level() {
         let (_client, joined) = live.join(&live.server.member_token, 1).await;
         let connection_id = joined["connection_id"].clone();
         assert!(!connection_ids.contains(&connection_id), "{joined}");
+        // The connection before may still be there.
+        let people = joined["people"].clone();
+        let own_entry = people.as_array().and_then(|people| people.last());
+        let own_entry = own_entry.expect("the person is among those who are there");
+        assert_eq!(own_entry["connection_id"], connection_id);
+        assert_eq!(own_entry["access"], level);
         assert_eq!(
             joined,
             json!({ "type": "joined", "revision": 1, "access": level,
-                "connection_id": connection_id, "user_id": MEMBER_USER_ID, "people": [] })
+                "connection_id": connection_id, "user_id": MEMBER_USER_ID, "people": people })
         );
         connection_ids.push(connection_id);
     }
@@ -332,10 +338,10 @@ async fn a_message_that_cannot_be_read_closes_the_connection_with_1008() {
         assert!(owner.next_frame().await.is_none(), "{frame:?}");
     }
 
-    // One that can is no reason, though nobody is told of it yet.
+    // One that can is no reason.
     let mut owner = live.owner_joins(1).await;
     let presence = json!({ "type": "presence", "cursor": { "x": 1, "y": 2 }, "selection": [],
-        "code_selection": null, "view": null });
+        "code_selection": null, "code_revision": null, "view": null });
     owner.send(presence).await;
     owner.assert_was_told_nothing(1).await;
 }

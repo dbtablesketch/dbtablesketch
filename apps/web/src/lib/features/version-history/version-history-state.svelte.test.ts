@@ -11,7 +11,7 @@ import { messages } from "#lib/i18n/en.ts";
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 import type { VersionInput, VersionStorage, VersionSummary } from "#lib/storage/version-storage.ts";
 
-import { VersionHistoryState } from "./version-history-state.svelte.ts";
+import { VersionHistoryState, type VersionHistoryOptions } from "./version-history-state.svelte.ts";
 
 const problems = editorMessages.versionHistory.storageProblems;
 
@@ -60,7 +60,7 @@ function setUp(options: SetUpOptions = {}) {
   };
   const reportConflict = vi.fn();
   const saveDiagram = vi.fn(options.saveDiagram ?? (async () => null));
-  const replaceDocument = vi.fn<(documentText: string) => Promise<void>>(async () => undefined);
+  const replaceDocument = vi.fn<VersionHistoryOptions["replaceDocument"]>(async () => undefined);
   let readOnlyReason = options.readOnlyReason ?? null;
   const becomeReadOnly = (reason: string) => (readOnlyReason = reason);
   const history = new VersionHistoryState({
@@ -228,10 +228,18 @@ describe("VersionHistoryState", () => {
     expect(storage.load).toHaveBeenCalledWith("blog", "id-First");
     expect(saveDiagram).not.toHaveBeenCalled();
     expect(storage.tag).not.toHaveBeenCalled();
-    expect(replaceDocument).toHaveBeenLastCalledWith(blogText);
+    expect(replaceDocument).toHaveBeenLastCalledWith(blogText, {
+      versionName: "First",
+      versionBefore: null,
+    });
 
     expect(await history.restore(versionNamed("First"), true)).toBeNull();
     expect(names()).toEqual(["Before restoring First", "Second", "First"]);
+    // RT-05.5: an undo that is refused names it.
+    expect(replaceDocument).toHaveBeenLastCalledWith(blogText, {
+      versionName: "First",
+      versionBefore: "Before restoring First",
+    });
     expect(saveDiagram).toHaveBeenCalledOnce();
     expect(storage.tag.mock.invocationCallOrder[0]).toBeLessThan(
       replaceDocument.mock.invocationCallOrder[1] ?? 0,
@@ -315,7 +323,7 @@ describe("VersionHistoryState", () => {
   test("VH-04.4 an older version goes to the core as it is stored; a broken one goes nowhere", async () => {
     const older = setUp({ documentText: olderBlogText });
     expect(await older.history.restore(versionNamed("First"), false)).toBeNull();
-    expect(older.replaceDocument).toHaveBeenCalledWith(olderBlogText);
+    expect(older.replaceDocument).toHaveBeenCalledWith(olderBlogText, expect.anything());
     const broken = setUp({ documentText: "{" });
     expect(await broken.history.restore(versionNamed("First"), true)).toBe(
       "The file is not valid JSON.",

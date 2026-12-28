@@ -89,6 +89,7 @@ export const databaseTestFiles = [
   "live_log_size",
   "live_old_diagrams",
   "live_order",
+  "live_presence",
   "live_restart",
   "live_saving",
   "migrations",

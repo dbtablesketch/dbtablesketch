@@ -46,7 +46,7 @@ use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::grants::access_list::StoredAccess;
 use dbtablesketch_server::features::access::grants::repository::{GrantRepository, Grantee};
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
-use dbtablesketch_server::features::access::repository::AccessRepository;
+use dbtablesketch_server::features::access::repository::{AccessRepository, PersonOnDiagram};
 use dbtablesketch_server::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
@@ -755,6 +755,14 @@ impl AccessRepository for NoAccessRepository {
         _user_id: &str,
         _diagram_id: &str,
     ) -> Result<Option<AccessLevel>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_person(
+        &self,
+        _user_id: &str,
+        _diagram_id: &str,
+    ) -> Result<Option<PersonOnDiagram>, AppError> {
         Ok(None)
     }
 

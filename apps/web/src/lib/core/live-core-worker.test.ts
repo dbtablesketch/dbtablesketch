@@ -8,7 +8,13 @@ import { CoreClient } from "./core-client";
 import { startLiveCoreWorkers, startStaticCoreWorkers } from "./cores-under-test";
 import type { WorkerTransport } from "./worker-transport";
 
-const liveRequests = ["live.start", "live.receive", "live.stop", "live.read_waiting"] as const;
+const liveRequests = [
+  "live.start",
+  "live.receive",
+  "live.stop",
+  "live.read_waiting",
+  "live.read_code_edits",
+] as const;
 const otherPerson = "0193b8a0-0000-7000-8000-0000000000d2";
 
 const openClients: CoreClient[] = [];

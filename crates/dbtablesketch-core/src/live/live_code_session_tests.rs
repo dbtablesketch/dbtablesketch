@@ -242,6 +242,45 @@ fn a_draft_gets_the_typed_code_with_the_text_it_was_typed_in() {
     assert_eq!(read(&mut room), Value::Null);
 }
 
+// AC: RT-02.4
+#[test]
+fn a_place_in_the_code_is_found_in_the_servers_text() {
+    let read = |editor: &mut Editor| {
+        let answer = editor.send("live.read_code_edits", json!({}));
+        answer.expect("it reads")
+    };
+    let is_edit_of = |answer: &Value, server_text: &str, code: &str| {
+        let changes: Vec<crate::protocol::TextChange> =
+            serde_json::from_value(answer["changes"].clone()).expect("changes");
+        let edit = crate::code_mode::TextEdit::from_changes(server_text, &changes);
+        assert_eq!(edit.expect("an edit").apply(server_text), code);
+    };
+    let mut room = Room::shop();
+    let nothing_typed = read(&mut room.sara);
+    assert_eq!(nothing_typed["changes"], json!([]));
+
+    // One batch that waits, and behind it code with an error, which no batch has.
+    let before = room.text();
+    room.sara
+        .type_over("", "\nTable parts {\n    id int [pk]\n}\n");
+    room.sara
+        .type_over(ITEMS_LINE, &format!("{ITEMS_LINE}    é😀 int [\n"));
+    let waiting = read(&mut room.sara);
+    assert_eq!(waiting["revision"], nothing_typed["revision"]);
+    assert_ne!(waiting["text_revision"], nothing_typed["text_revision"]);
+    is_edit_of(&waiting, &before, room.sara.code());
+    // Reading changes nothing.
+    assert_eq!(read(&mut room.sara), waiting);
+
+    // Omar's change comes in below, and the batch is confirmed.
+    let rename = room.rename("customers", "clients");
+    room.omar.step(rename);
+    room.exchange();
+    let confirmed = read(&mut room.sara);
+    assert_ne!(confirmed["revision"], waiting["revision"]);
+    is_edit_of(&confirmed, &room.text(), room.sara.code());
+}
+
 // AC: RT-06.5
 #[test]
 fn each_change_on_the_canvas_reaches_the_code_of_who_is_typing() {

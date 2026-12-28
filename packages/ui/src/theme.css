@@ -73,6 +73,25 @@
   --change-added: #146c38;
   --change-changed: #854d0e;
   --change-removed: #991b1b;
+  /* Who else has the diagram open (RT-02.9): a color for each person, with the text on it. The
+     ones that look alike to somebody who sees red and green alike come late, and a name always
+     stands beside the color. None is near --blueprint, which is one's own selection. */
+  --person-1: #0f766e;
+  --person-1-text: #ffffff;
+  --person-2: #be185d;
+  --person-2-text: #ffffff;
+  --person-3: #c2410c;
+  --person-3-text: #ffffff;
+  --person-4: #475569;
+  --person-4-text: #ffffff;
+  --person-5: #4d7c0f;
+  --person-5-text: #ffffff;
+  --person-6: #a21caf;
+  --person-6-text: #ffffff;
+  --person-7: #0e7490;
+  --person-7-text: #ffffff;
+  --person-8: #7e22ce;
+  --person-8-text: #ffffff;
   /* The code editor (CM-06.1): what each part of a DBML text is. */
   --code-keyword: #1d4ed8;
   --code-name: #0b1324;
@@ -142,6 +161,22 @@
   --change-added: #4ade80;
   --change-changed: #fbbf24;
   --change-removed: #fca5a5;
+  --person-1: #2dd4bf;
+  --person-1-text: #141518;
+  --person-2: #f472b6;
+  --person-2-text: #141518;
+  --person-3: #fb923c;
+  --person-3-text: #141518;
+  --person-4: #cbd5e1;
+  --person-4-text: #141518;
+  --person-5: #a3e635;
+  --person-5-text: #141518;
+  --person-6: #e879f9;
+  --person-6-text: #141518;
+  --person-7: #22d3ee;
+  --person-7-text: #141518;
+  --person-8: #c084fc;
+  --person-8-text: #141518;
   --code-keyword: #6ea8ff;
   --code-name: #e8e8eb;
   --code-type: #5cc8d8;

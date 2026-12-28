@@ -43,9 +43,17 @@ const fromEditor: LiveEditorMessage[] = [
     cursor: { x: 12.5, y: -40 },
     selection: [objectId(1)],
     code_selection: { from: 3, to: 9 },
+    code_revision: 4,
     view: { x: 0, y: 0, width: 1280, height: 720 },
   },
-  { type: "presence", cursor: null, selection: [], code_selection: null, view: null },
+  {
+    type: "presence",
+    cursor: null,
+    selection: [],
+    code_selection: null,
+    code_revision: null,
+    view: null,
+  },
 ];
 
 const fromServer: LiveServerMessage[] = [
@@ -55,7 +63,20 @@ const fromServer: LiveServerMessage[] = [
     access: "edit",
     connection_id: connectionId,
     user_id: "0193b8a0-0000-7000-8000-0000000000d1",
-    people: [],
+    people: [
+      {
+        connection_id: connectionId,
+        user_id: userId(1),
+        name: "Ada Lovelace",
+        access: "edit",
+        is_guest: false,
+        cursor: null,
+        selection: [],
+        code_selection: null,
+        code_revision: null,
+        view: null,
+      },
+    ],
   },
   { type: "reload_needed" },
   { type: "reload_needed", app_version: "0.3.1" },
@@ -100,6 +121,24 @@ const fromServer: LiveServerMessage[] = [
   },
   { type: "refused", batch_id: batchId(4), code: "not_found", message: "The table is gone" },
   { type: "access", access: "view" },
+  {
+    type: "presence",
+    people: [
+      {
+        connection_id: "0193b8a0-0000-7000-8000-0000000000c2",
+        user_id: userId(2),
+        name: "Grace Hopper",
+        access: "comment",
+        is_guest: true,
+        cursor: { x: 12.5, y: -40.5 },
+        selection: [objectId(1)],
+        code_selection: { from: 3, to: 9 },
+        code_revision: 4,
+        view: { x: 0.5, y: 0.5, width: 1280.5, height: 720.5 },
+      },
+    ],
+    left: ["0193b8a0-0000-7000-8000-0000000000c3"],
+  },
 ];
 
 describe("the messages of a live connection", () => {

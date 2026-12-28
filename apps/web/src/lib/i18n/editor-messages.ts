@@ -465,6 +465,8 @@ export const editorMessages = {
     restoreTitle: (versionName: string) => `Restore ${versionName}?`,
     restoreDescription: "The diagram is replaced by this version.",
     tagCurrentFirst: "Tag the current diagram first",
+    /** Why that cannot be turned off (RT-07.6). */
+    tagNeeded: "It is always tagged while others edit it, so their work is kept.",
     beforeRestoring: (versionName: string) => `Before restoring ${versionName}`,
     /** The undo step's name. */
     restoreStep: "Restore version",

@@ -499,6 +499,7 @@ does not wrap thousands of objects in proxies.
 | `RenderCache` | render data for objects in the view rectangle (and stubs) at the current level of detail | `viewport.set` results and `changed.upserted` |
 | `ViewportState` | x, y, zoom | canvas; saved per diagram in browser storage or the server user settings |
 | `SelectionState` | selected ids, primary selection | canvas, lasso and panels |
+| `DiagramPresence` | who else is here, in server mode: `PeopleHere`, the cursors in the code, and what is told of this person (see Who is here) | `joined`, `presence` and `batch` of the live connection; the canvas's pointer and view, the selection, the code editor |
 | `LayoutState` | panel widths, open panels, tabs, view mode | UI; saved in browser storage |
 | `AppSettings` | theme, memory panel on or off | settings screen; browser storage or server |
 
@@ -528,6 +529,34 @@ user action -> command -> CoreClient request -> core (worker)
 The UI never edits the document itself and never updates state ahead of the
 core, except the live position of a node during and right after a gesture
 (see Interaction rules).
+
+## Who is here (RT-02, server mode)
+
+- `features/presence/` has everything that shows the others: the avatars,
+  pointers, outlines and code cursors. These parts take props and know no
+  connection, so the design preview draws the same ones (`?show=people`,
+  `?show=many-people`). The static build has them for the preview alone
+- The editor makes one `DiagramPresence` with its live connection, from a
+  chunk of its own that only the server build has (`load-presence.ts`).
+  When the chunk does not load, the diagram is live all the same
+- What the server tells goes to `PeopleHere`, which keeps people, selections,
+  pointers and places in the code apart, each list the same one while it
+  says the same: a pointer that moves changes the `transform` of one element
+  and wakes nothing else. Nothing of it is stored in the browser
+- `PresenceSender` tells where this person is, at most every 100 ms, always
+  the newest place, and nothing while nobody else is here. The server passes
+  it on at most every 50 ms to each (`09-core-interface.md`, Live editing)
+- A person's color is one of the design tokens by the order of joining, the
+  same for everybody. Their name always stands beside it
+- `other-people-layer.svelte` draws on the canvas, in Svelte Flow's zoomed
+  layer. Outlines get their places from the nodes and lines that are drawn,
+  again only when these or the selections change
+- The code editor knows only a `CodeEditorFollower`. `CodePresence` asks the
+  core how the editor's text differs from the server's
+  (`live.read_code_edits`), once for each pair of revisions, and moves places
+  along with each batch
+- The shared view and the embeds open no live connection, so they show nobody
+  and nobody there is shown
 
 ## Commands, menus and shortcuts
 
@@ -763,6 +792,10 @@ it differs from the system.
   zoom changes (D11 open point); today it has 79 to 153 ms tasks
   headless. Compare dropped-frame share and long tasks, not single worst
   frames: the headless shell shows long frame gaps with no long task
+- With others here (RT-02.7, `presence-speed.spec.ts` in the same job): 19
+  people who move all the time on 500 tables, and somebody else in the code of
+  2,000 tables, make no main-thread task over 50 ms either. They are
+  connections made outside the browser, against the optimized server binary
 - Canvas adapter rules, proven by SPIKE-01 (`spike/svelte-flow-scale`):
   - every node gets `width`, `height` and `handles` from our own
     geometry (header 34 px, row 26 px). Without them Svelte Flow mounts
@@ -838,6 +871,8 @@ lib/
 │   ├── playground/             snapshot links, links that open a diagram, Save to account (Phase 2)
 │   ├── history/                History panel, Tag a version, Restore, compare mode (Phase 2)
 │   ├── code-mode/              CodeMirror editor (Phase 2)
+│   ├── live/                   the live connection and saving through it (server mode, Phase 3)
+│   ├── presence/               who else is here (server mode, Phase 3)
 │   ├── command-palette/        (Phase 2)
 │   └── memory-panel/
 └── components/                 app-wide components on top of packages/ui

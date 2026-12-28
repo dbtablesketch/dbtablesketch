@@ -209,6 +209,21 @@ export class CodeSync {
     };
   }
 
+  /** The revision of the core's text that the editor has; null without a text. */
+  get textRevision(): number | null {
+    return this.#typed?.revision ?? null;
+  }
+
+  /** A place in the text of the editor as one in the core's. */
+  placeInCore(position: number): number {
+    return this.#typed?.positionInCore(position) ?? position;
+  }
+
+  /** A place in the core's text as one in the text of the editor. */
+  placeFromCore(position: number, side: -1 | 1): number {
+    return this.#typed?.positionInEditor(position, side) ?? position;
+  }
+
   goTo(position: number): void {
     this.#editor?.goTo(position);
   }

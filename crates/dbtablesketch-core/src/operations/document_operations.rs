@@ -10,7 +10,8 @@ use crate::file_format::read_document;
 use crate::protocol::{CoreFailure, ErrorCode};
 
 /// `document.replace { json }`: everything of the open document but its id becomes what the
-/// `.dbts.json` text holds, read and upgraded as `open` reads a file.
+/// `.dbts.json` text holds, read and upgraded as `open` reads a file. Its `restored_version` is only
+/// for whoever is told of the change.
 pub struct DocumentReplace;
 
 impl Operation for DocumentReplace {

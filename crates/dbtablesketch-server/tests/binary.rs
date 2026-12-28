@@ -622,6 +622,10 @@ async fn read_confirmed(client: &mut LiveClient) -> (Vec<Value>, Option<u16>) {
         match frame {
             Message::Text(text) => {
                 let message: Value = serde_json::from_str(&text).expect("a message is JSON");
+                if message["type"] == "presence" {
+                    // Who else is here, such as an editor whose connection ended first.
+                    continue;
+                }
                 assert_eq!(message["type"], "batch", "{message}");
                 confirmed.push(message["batch_id"].clone());
             }
