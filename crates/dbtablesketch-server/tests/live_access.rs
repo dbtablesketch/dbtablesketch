@@ -182,7 +182,7 @@ async fn owner_sends(live: &LiveServer, method: Method, path: &str, body: Option
     let answer = live
         .send(method, path, body, &live.server.owner_token)
         .await;
-    assert!(answer.status.is_success(), "{path}: {}", answer.status);
+    assert!(answer.status.is_success(), "{}", answer.status);
     answer
 }
 

@@ -67,7 +67,7 @@ test("RT-04.5 a batch sent before the loss and one made offline are sent under t
   // The server had stored the first one before the connection was lost.
   connection.tell(batchAt(5, before!.batch_id));
   await becomes(() => expect(session.waitingCount).toBe(1));
-  connection.tell({ type: "refused", batch_id: offline!.batch_id, code: "forbidden", message: "" });
+  connection.tell({ type: "refused", batch_id: offline!.batch_id, code: "conflict", message: "" });
   await becomes(() => expect(session.waitingCount).toBe(0));
   expect((await core.request("diagram.summary", {})).name).toBe("Book shop");
   session.close();
