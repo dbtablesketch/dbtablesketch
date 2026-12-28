@@ -91,7 +91,7 @@ describe("the core of a server", () => {
         replaced: [],
       },
     });
-    expect(received).toEqual({ revision: 5, not_applied: [] });
+    expect(received).toEqual({ revision: 5, not_applied: [], is_own: true });
     expect(toldWaiting.at(-1)).toEqual({ count: 0, has_unsent_code: false });
   });
 
@@ -153,6 +153,7 @@ describe("the core of a server", () => {
         code: "forbidden",
         message: "You can no longer change this diagram",
         details: { user_id: otherPerson },
+        written_text: "Book shop",
       },
     ]);
     expect(await nameOf(client)).toBe("Shop");

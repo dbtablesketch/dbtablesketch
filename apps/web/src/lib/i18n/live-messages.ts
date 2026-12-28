@@ -17,4 +17,70 @@ export const liveMessages = {
     typedCopied: "Text copied",
     typedNotCopied: "The text could not be copied",
   },
+  /** Two people changed something at the same moment (RT-01.4 to RT-01.6, RT-05.5). */
+  conflicts: {
+    yoursReplaced: (person: string, field: string, theirs: string, yours: string) =>
+      `${person} set ${field} to ${theirs} at the same moment. Yours was ${yours}.`,
+    theirsReplaced: (person: string, field: string, theirs: string, yours: string) =>
+      `${person} set ${field} to ${theirs} at the same moment. Yours, ${yours}, took its place.`,
+    /** For values that no short text can say. */
+    yoursReplacedWhole: (person: string, field: string) =>
+      `${person} changed ${field} at the same moment, in place of your change.`,
+    theirsReplacedWhole: (person: string, field: string) =>
+      `${person} changed ${field} at the same moment. Your change took its place.`,
+    deletedWithYours: (person: string, object: string) =>
+      `${person} deleted ${object} at the same moment, with your change to it.`,
+    deletedWithTheirs: (person: string, object: string) =>
+      `${person} changed ${object} at the same moment. You deleted it with that change.`,
+    diagramReplacedWithYours: (person: string) =>
+      `${person} replaced the whole diagram at the same moment, with your changes.`,
+    diagramReplacedWithTheirs: (person: string) =>
+      `${person} changed the diagram at the same moment. Yours took the place of all of it.`,
+    notApplied: (step: string, reason: string) => `${step} was not applied: ${reason}`,
+    codeNotApplied: (reason: string) =>
+      `Your code was not applied and stays in the editor: ${reason}`,
+    step: (label: string) => `"${label}"`,
+    undoOf: (label: string) => `Undo of "${label}"`,
+    redoOf: (label: string) => `Redo of "${label}"`,
+    deleted: (person: string, object: string) => `${person} deleted ${object}.`,
+    diagramReplaced: (person: string) => `${person} replaced the whole diagram.`,
+    changedToo: (person: string) => `${person} changed it at the same moment.`,
+    isGone: "What it needs is not there any more.",
+    noLongerFits: "It does not fit the diagram any more.",
+    more: (count: number) => `And ${count} more.`,
+    written: (text: string) => `You wrote: ${text}`,
+    nothing: "nothing",
+    yes: "yes",
+    no: "no",
+    aDeletedOne: "a deleted one",
+    something: "something",
+    theDiagram: "the diagram",
+    /** With its kind, for something without a name or whose name is what was changed. */
+    unnamed: (kind: string, table: string | undefined) =>
+      `${/^[aeiou]/.test(kind) ? "an" : "a"} ${kind}${table === undefined ? "" : ` of ${table}`}`,
+    named: (kind: string, name: string) => `the ${kind} ${name}`,
+    fieldOf: (field: string, object: string) => `${field} of ${object}`,
+    cell: (column: string, row: number, table: string) =>
+      `the value of ${column} in row ${row} of ${table}`,
+    setting: (setting: string) => `the setting ${setting}`,
+    otherField: (field: string) => `the ${field}`,
+    /** What a field is called; one that is not here goes by its name in the file. */
+    fields: {
+      auto_increment: "Auto increment",
+      from: "the foreign key",
+      from_optional: "Optional at the foreign key",
+      group_id: "the group",
+      nullable: "Nullable",
+      parts: "the columns",
+      primary_key: "Primary key",
+      records: "the sample data",
+      schema_id: "the schema",
+      to: "the referenced column",
+      to_optional: "Optional at the referenced column",
+      unique: "Unique",
+      unsigned: "Unsigned",
+      content: "the text",
+      dialect: "the database",
+    } as Record<string, string>,
+  },
 };

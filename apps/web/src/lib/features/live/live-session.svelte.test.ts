@@ -292,6 +292,8 @@ describe("a change that is too long for the server", () => {
           message: changeTooLargeText,
         },
         notApplied: [expect.objectContaining({ batch_id: "long", code: "diagram_too_large" })],
+        isOwn: false,
+        replaced: [],
       },
     ]);
 

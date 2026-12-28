@@ -170,19 +170,64 @@ export type LiveStartPayload = { revision: number; access: LiveAccess };
 /** `live.receive`: a message of the server that is the core's to read. */
 export type LiveReceivePayload = { message: LiveBatchMessage | LiveRefusedMessage };
 
+/** An object as a sentence names it. */
+export type LiveNamedObject = {
+  /** `table`, `column`, ...; `diagram` for the diagram as a whole. */
+  kind: string;
+  /** Null when it has no name. A relationship without one is named by its ends. */
+  name: string | null;
+  /** The name of the table it is in. */
+  table?: string;
+};
+
+/** A value of somebody else's that a batch took the place of: `replaced` of its message, in words. */
+export type LiveReplacedChange = {
+  /** Who had set it; null once their account is deleted. */
+  user_id: Id | null;
+  /** The object; null when the diagram here does not have it. */
+  object: LiveNamedObject | null;
+  /** The field, or null for an object they had added. */
+  field: string | null;
+  /** The name of the column, when the field is `cell`. */
+  column?: string;
+  row?: number;
+  /** Their value, as the file has it; null when it is not known too. */
+  before: unknown;
+  /** The one in its place. */
+  after: unknown;
+  /** What went with their change: the object, the one it was in, or the diagram for a new document. */
+  deleted?: LiveNamedObject;
+  /** The names of the objects whose ids are in the values. */
+  names?: Record<Id, string>;
+};
+
 /** An own batch that is gone from the document. */
 export type LiveNotApplied = {
   batch_id: Id;
   /** The label of its undo step, which is gone too. */
   label: string;
   code: LiveRefusalCode;
+  /** With names in the place of ids, but for `not_found`. */
   message: string;
   details?: Record<string, unknown>;
   /** True for typed code, which stays in the text. Left out otherwise. */
   is_code_kept?: true;
+  /** When it was the undo or the redo of the step. */
+  turned?: "undo" | "redo";
+  /** What somebody else deleted that it needs. */
+  deleted?: LiveNamedObject;
+  /** The longest text the person wrote in it. */
+  written_text?: string;
 };
 
-export type LiveReceiveResult = { revision: number; not_applied: LiveNotApplied[] };
+export type LiveReceiveResult = {
+  revision: number;
+  not_applied: LiveNotApplied[];
+  /** True when the batch is an own one, which is confirmed with it. Left out otherwise. */
+  is_own?: true;
+  /** What the batch took the place of, whoever it was of. Left out when there is nothing. */
+  replaced?: LiveReplacedChange[];
+};
 
 /** `live.send`: a batch for the server. */
 export type LiveSendEvent = { message: LiveSentBatch };

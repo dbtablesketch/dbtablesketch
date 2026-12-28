@@ -1,0 +1,163 @@
+// What became of changes that met somebody else's at the same moment, a sentence for each (RT-01.4 to
+// RT-01.6, RT-05.5; decision D26, Conflicts). The core has the names and the values; who did it is
+// told by name only.
+import type { Id, LiveNotApplied, LiveReplacedChange } from "@dbtablesketch/core-protocol";
+
+import { liveMessages } from "#lib/i18n/live-messages.ts";
+
+import type { Conflict } from "./conflict-notice.ts";
+import { fieldText, objectText, valueText } from "./conflict-values.ts";
+import type { LiveReceived } from "./live-session.svelte.ts";
+
+/** Who edits the diagram, as far as the messages told. */
+export type KnownPeople = {
+  /** The person here; null before a change of theirs was confirmed. */
+  ownUserId: Id | null;
+  /** The name of somebody whose change came in; null for anybody else. */
+  nameOf: (userId: Id) => string | null;
+};
+
+const texts = liveMessages.conflicts;
+/** An id as the app makes them, which no sentence may show. */
+const idPattern = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+
+/** The name in a sentence: never an email, and never empty. */
+export function personName(userId: Id | null, name: string | null): string {
+  if (userId === null) {
+    return liveMessages.deletedAccount;
+  }
+  return name === null || name.trim() === "" ? liveMessages.somebody : name;
+}
+
+/** What the person has to be told of a message of the server's, each thing once. */
+export function conflictsOf(received: LiveReceived, people: KnownPeople): Conflict[] {
+  const conflicts = [
+    ...received.notApplied.map((notApplied) => notAppliedConflict(notApplied, people)),
+    ...replacedConflicts(received, people),
+  ];
+  const conflictByText = new Map<string, Conflict>();
+  for (const conflict of conflicts) {
+    const known = conflictByText.get(conflict.text);
+    // Several changes that went with one table are one sentence, and every text in them is kept.
+    const lostTexts = [known?.lostText, conflict.lostText].filter(
+      (text) => typeof text === "string",
+    );
+    const lostText = lostTexts.length === 0 ? null : lostTexts.join("\n\n");
+    conflictByText.set(conflict.text, { ...conflict, lostText });
+  }
+  return [...conflictByText.values()];
+}
+
+function replacedConflicts(received: LiveReceived, people: KnownPeople): Conflict[] {
+  const { message, isOwn, replaced } = received;
+  if (message.type !== "batch") {
+    return [];
+  }
+  if (isOwn) {
+    return replaced.flatMap((change) => {
+      const { user_id: userId } = change;
+      const person = personName(userId, userId === null ? null : people.nameOf(userId));
+      return replacedConflict(change, person, true);
+    });
+  }
+  const { ownUserId } = people;
+  if (ownUserId === null) {
+    return [];
+  }
+  const person = personName(message.user_id, message.user_name);
+  return replaced
+    .filter((change) => change.user_id === ownUserId)
+    .flatMap((change) => replacedConflict(change, person, false));
+}
+
+/** `isMineKept`: the person's own change took the place of the other's, and not the other way. */
+function replacedConflict(
+  change: LiveReplacedChange,
+  person: string,
+  isMineKept: boolean,
+): Conflict[] {
+  const { field, before, after, deleted, names } = change;
+  const isTextLost = !isMineKept && isWrittenText(field, before);
+  const lostText = isTextLost ? before : null;
+  if (deleted !== undefined) {
+    return [{ text: deletionText(change, person, isMineKept), lostText, isLostTextUnsaid: true }];
+  }
+  if (field === null || JSON.stringify(before) === JSON.stringify(after)) {
+    // Both wanted the same.
+    return [];
+  }
+  const what = fieldText(change);
+  const valueBefore = valueText(field, before, names);
+  const valueAfter = valueText(field, after, names);
+  if (valueBefore === null || valueAfter === null || valueBefore === valueAfter) {
+    const describe = isMineKept ? texts.theirsReplacedWhole : texts.yoursReplacedWhole;
+    return [{ text: describe(person, what), lostText, isLostTextUnsaid: true }];
+  }
+  const text = isMineKept
+    ? texts.theirsReplaced(person, what, valueBefore, valueAfter)
+    : texts.yoursReplaced(person, what, valueAfter, valueBefore);
+  return [{ text, lostText }];
+}
+
+function deletionText(
+  { object, deleted }: LiveReplacedChange,
+  person: string,
+  isMineKept: boolean,
+): string {
+  if (deleted?.kind === "diagram") {
+    return isMineKept
+      ? texts.diagramReplacedWithTheirs(person)
+      : texts.diagramReplacedWithYours(person);
+  }
+  const what = objectText(deleted ?? object);
+  return isMineKept ? texts.deletedWithTheirs(person, what) : texts.deletedWithYours(person, what);
+}
+
+/** Whether the value is a text that somebody wrote, and not a word of the app's or an id. */
+function isWrittenText(field: string | null, value: unknown): value is string {
+  const writtenFields = [
+    "name",
+    "alias",
+    "comment",
+    "content",
+    "description",
+    "expression",
+    "cell",
+  ];
+  return (
+    field !== null && writtenFields.includes(field) && typeof value === "string" && value !== ""
+  );
+}
+
+function notAppliedConflict(notApplied: LiveNotApplied, people: KnownPeople): Conflict {
+  const reason = reasonText(notApplied, people);
+  const { label, turned, written_text: writtenText } = notApplied;
+  if (notApplied.is_code_kept) {
+    return { text: texts.codeNotApplied(reason), lostText: null };
+  }
+  const nameStep = { undo: texts.undoOf, redo: texts.redoOf, step: texts.step }[turned ?? "step"];
+  const text = texts.notApplied(nameStep(label), reason);
+  return { text, lostText: writtenText ?? null, isLostTextUnsaid: true };
+}
+
+function reasonText(
+  { code, message, details, deleted, turned }: LiveNotApplied,
+  people: KnownPeople,
+): string {
+  const userId = typeof details?.user_id === "string" ? details.user_id : null;
+  const person = personName(userId, userId === null ? null : people.nameOf(userId));
+  if (deleted !== undefined) {
+    return deleted.kind === "diagram"
+      ? texts.diagramReplaced(person)
+      : texts.deleted(person, objectText(deleted));
+  }
+  if (code === "not_found") {
+    return texts.isGone;
+  }
+  if (turned !== undefined && code === "conflict" && userId !== null) {
+    return texts.changedToo(person);
+  }
+  const reason = idPattern.test(message) || message === "" ? texts.noLongerFits : message;
+  const sentence = /[.!?]$/.test(reason) ? reason : `${reason}.`;
+  return userId === null ? sentence : `${sentence} ${texts.changedToo(person)}`;
+}

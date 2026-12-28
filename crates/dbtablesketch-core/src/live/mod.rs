@@ -16,6 +16,7 @@ mod live_session;
 mod moved_code;
 mod own_code;
 mod same_moment;
+mod told_objects;
 mod typed_code;
 mod written_fields;
 
@@ -54,6 +55,8 @@ mod same_moment_tests;
 mod simulated_network;
 #[cfg(all(test, feature = "dbml-import"))]
 mod simulation_tests;
+#[cfg(test)]
+mod told_objects_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod typed_code_tests;
 #[cfg(test)]

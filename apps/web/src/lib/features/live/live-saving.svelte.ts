@@ -6,6 +6,8 @@ import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { ServerStorage } from "#lib/storage/server-storage.ts";
 
+import { showConflictNotice, type Conflict } from "./conflict-notice.ts";
+import { conflictsOf } from "./conflict-sentences.ts";
 import { editorOpenObjects, type EditorStates } from "./editor-open-objects.ts";
 import type { LiveConnection } from "./live-connection.ts";
 import type { LiveSavingEvents, LiveSavingPort } from "./live-saving-port.ts";
@@ -26,6 +28,7 @@ export type LiveSavingOptions = {
   /** The editor's states, for the notice that somebody else deleted what is open (RT-01.8). */
   editor?: EditorStates;
   /** Replaced in tests. */
+  showConflicts?: (conflicts: readonly Conflict[]) => void;
   connection?: LiveConnection;
   timer?: LiveSessionOptions["timer"];
 };
@@ -61,6 +64,11 @@ export class LiveSaving implements LiveSavingPort {
     if (this.#live !== null) {
       this.#removedObjects?.note(change);
     }
+  }
+
+  /** The name of somebody whose change came in; null when nobody knows it. */
+  nameOf(userId: string): string | null {
+    return this.#live?.nameOf(userId) ?? null;
   }
 
   get isInUse(): boolean {
@@ -171,7 +179,8 @@ export class LiveSaving implements LiveSavingPort {
     return live;
   }
 
-  #received({ message }: LiveReceived): void {
+  #received(received: LiveReceived): void {
+    const { message } = received;
     if (message.type === "batch") {
       const connectionId = this.#live?.connectionId ?? null;
       const isOwn = connectionId !== null && message.connection_id === connectionId;
@@ -180,6 +189,7 @@ export class LiveSaving implements LiveSavingPort {
       this.#options.storage.followLive(this.#diagramId, revision, savedAt);
       this.#events.stored(savedAt);
     }
+    this.#tellConflicts(received);
     if (this.#waitingCount > 0) {
       return;
     }
@@ -188,6 +198,21 @@ export class LiveSaving implements LiveSavingPort {
       this.#events.confirmed();
     }
     this.#releaseWaiters();
+  }
+
+  /** Tells what became of the changes that met somebody else's: one notice for a message. */
+  #tellConflicts(received: LiveReceived): void {
+    const live = this.#live;
+    if (live === null) {
+      return;
+    }
+    const conflicts = conflictsOf(received, {
+      ownUserId: live.ownUserId,
+      nameOf: (userId) => live.nameOf(userId),
+    });
+    if (conflicts.length > 0) {
+      (this.#options.showConflicts ?? showConflictNotice)(conflicts);
+    }
   }
 
   /** What waits, or what became of the connection, is something else than before. */

@@ -82,7 +82,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 The connection (2026-12-28; its tests have not run yet)
 - [x] Part 3 Changes are saved as they are made (2026-12-28; its tests have not run yet)
 - [x] Part 4 Nobody's work is disturbed (2026-12-28; its tests have not run yet)
-- [ ] Part 5 Conflicts have a notice
+- [x] Part 5 Conflicts have a notice (2026-12-28; its tests have not run yet)
 - [ ] Part 6 Levels and sessions
 - [ ] Part 7 Offline and back
 - [ ] Part 8 Code with several people
@@ -112,32 +112,30 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D19 (2026-12-28, part 4): a field of the panels and the canvas shows its value by `shownText` and not by `value=`: what is typed stays, and a field nobody typed in follows, also with the focus. Reason: Svelte writes a new value over what is typed, and a field that saves on leaving put the older value back.
 - D20 (2026-12-28, part 4): the notice about a deleted object comes only when it was selected, open in the Tables list or held, one for a change, and names the kind; several selected ones are counted. What was typed about it is in the notice with Copy text, and the notice stays until it is closed. Reason: nothing typed goes in silence, and a big delete must not fill the screen.
 - D21 (2026-12-28, part 4): when the core's change came while an own one was on its way, the notice comes only if the message names the object. Reason: the core's `changed` does not say whose it is, and naming the wrong person is worse than no notice.
+- D22 (2026-12-28, part 5): the core puts names and both values to the ids of `replaced`, and says what was deleted, in its answer to `live.receive` (`told_objects.rs`, only in `live-core`). Reason: the message has ids only, a deleted object has its name nowhere else, and the core runs the change anyway.
+- D23 (2026-12-28, part 5): a step in a notice is its label in quotes ("Column users.email changed" was not applied: ...), since labels are whole sentences and not "Rename column" as in RT-01.5's example. The person whose value stays reads "Yours, varchar(255), took its place.".
+- D24 (2026-12-28, part 5): whoever is replaced knows it by their own id, which the editor has from its first confirmed change. Reason: before that nothing of this tab's can have been replaced, so another tab of the same person that changed nothing shows no notice.
+- D25 (2026-12-28, part 5): a notice with a text that the person wrote stays until it is closed and has Copy text, every other one 12 seconds. A Restore that met changes is one sentence and not one for each field. Reason: the rule about typed text, and RT-05.5.
 
 ## Handoff
 
-- Done: part 4. Somebody else's change disturbs nobody.
-  - `features/canvas-ui/shown-text.svelte.ts` has `shownText` (D19), `takeTypedText` (what is typed about deleted objects, found by the `data-` names around the field) and `keepFocusInside` (a row that moves while one types in it). A new field that shows a value of the diagram uses `shownText`. The type picker has rules of its own: it saves only a type that was typed or picked.
-  - `features/live/removed-objects.ts` finds what was open (`note`, called by the editor before its states follow a change) and names who deleted it (`tell`, called by `LiveSaving` for each batch); `removal-notice.ts` shows it (D20, D21).
-  - In `canvas-view.svelte` a held object that is gone leaves the drag; when the pointer held it, the drag ends and what moved with it is saved where it is. Rows and folders of the Tables list land beside the same neighbour when the list changed during the drag.
-  - A live diagram that is loaded again keeps the selection that is still there; Restore, an import and a `PUT` of others never took it.
-  - The design preview has the notices with `?show=deleted-by-others`, for the owner's look. New words: the sentences for each kind, "You were typing: ..." and "Copy text".
-- CI on part 3 (`91b45e2c`), read to its end before this part's first push: all `e2e` shards, `performance` and `rust` on Linux passed, and so did every test of `live-saving.spec.ts`. `js` had one failed test and `server e2e` 11. Mended in a commit of its own, with tests:
-  - Typed code changed no diagram in the app of a server, live or in the playground: `dbml.wasm`, which both cores share, did not write the `created_ids` that a core with `live` needs, and the reading was dropped. It always writes them now; `core.wasm` leaves them out.
-  - Without a live connection the second whole save was refused with 409: each change put the revision back to the one of before the first save.
-  - A file of a newer version, which is only looked at, opened a connection.
-  - `access-read-only` waits for the stored change in place of a `PUT`. The test of `sharing-whole` with two tabs runs without a live connection: **while live, a diagram made public or private in another tab is not noticed until it is loaded again** (badge, link and share image), since that came with the answer of a `PUT`. For part 6, with a live test.
-- CI on this part's commit is open. Not run yet: `shown-text.svelte.test.ts`, `removed-objects.test.ts`, the new tests of `row-reorder-drag.test.ts`, `live_undo_tests.rs` (RT-05.6 on two live editors with 40 seeds, and over a lost connection), `live-nobody-disturbed.spec.ts` (9 tests) and `live-undo.spec.ts` (4 tests, with Restore for one person and for two). Not measured here: the WebAssembly modules with the mended reader (`dbml.wasm` was 401,357 of 406,600 bytes; `wasm-bindgen` is not on this laptop). Run here: `bun run check`, clippy with each set of features, the static build with its sizes (all JavaScript 1,002,319 of 1,010,000 bytes; the first load 176,381 of 190,000) and the server build.
+- Done: part 5. Both people know what became of changes made at the same moment.
+  - Core: `told_objects.rs` names what was replaced and deleted. `live.receive` also answers `is_own` and `replaced`, and `not_applied` has `turned`, `deleted` and `written_text` (`09-core-interface.md`).
+  - `features/live/`: `conflict-sentences.ts` (`conflictsOf` gives the sentences of one message), `conflict-values.ts` (fields and values in words), `conflict-notice.ts` (`showConflictNotice` takes any number of them as one notice, shared with the preview), `typed-text.ts`. The words are `liveMessages.conflicts`.
+  - A refused undo names the person (`nameOfUser` of the commands is `LiveSaving.nameOf`).
+  - `live-steps.ts` has `changeAtTheSameMoment` and `openFollowedShopForAdmin`: both changes are at the server before either page hears of the other's.
+  - The design preview has the notices with `?show=conflicts`, for the owner's look.
 - CI on part 4 (`79241d03`), read to its end before this part's first push. Passed: all `e2e` shards, `js`, `rust` on Linux and Windows, both databases, and `dbml.wasm` with 401,810 of 406,600 bytes (`live-core.wasm` 539,015 of 600,000). `acceptance` was skipped, since a job before it failed. `performance` failed once with PF-01.5 (51 ms in place of 50), the known flake of a slow runner. `server e2e` had 3 failed tests of 456, mended in a commit of its own:
   - Somebody else's new diagram name, database, line notation and comment setting did not show until one's own next change: `CoreSession` read them after own changes only.
   - Two tests looked for the selected tables without opening the Inspector.
-- For part 5: a refused change is still told to nobody (`not_applied` of `onReceived` ends in `LiveSaving.#received`). `personOf` in `removed-objects.ts` gives the name for a notice. A line or a new relationship that is dragged while its table is deleted ends with the core's refusal, or with nothing, and not with a sentence of its own.
-- For part 6: who can look at the diagram has to be told while live (see CI on part 3). `access` of the session is not read by the editor yet. A person who is lowered while live can still type, and the core refuses it.
-- For part 7: the restored draft goes the way of before (saved whole, with the conflict question). A draft written while live is dropped once everything is confirmed. Save without a network answers with the `offline` problem and its toast.
-- For part 8: typed code reached no diagram before this part, so `code-mode-whole.spec.ts` has never passed over the connection; look at it first. Typed code that was not sent when the diagram is loaded again is not counted as waiting (`#loadAgain` asks the core only).
+- CI on this part's commit is open. Not run yet: `told_objects_tests.rs`, `conflict-sentences.test.ts`, the new tests of `live-saving.svelte.test.ts` and `core-session.svelte.test.ts`, `live-conflicts.spec.ts` (9 tests), and the three mended tests. Not measured here: the bundle and `live-core.wasm` with this part. Run here: `bun run check`, clippy of the whole workspace, of the core without features and of the live module.
+- For part 6: a change refused with `forbidden` is told now with the server's sentence. Who can look at the diagram has to be told while live: made public or private in another tab, it is not noticed until it is loaded again (badge, link and share image). `access` of the session is not read by the editor yet, so a person who is lowered while live can still type, and the core refuses it.
+- For part 7: `LiveSaving.#tellConflicts` shows one notice for each message. Coming back, collect the conflicts of all messages and give them to `showConflictNotice` once, or show them as a list. The restored draft goes the way of before (saved whole, with the conflict question). A draft written while live is dropped once everything is confirmed. Save without a network answers with the `offline` problem and its toast.
+- For part 8: refused code has a first sentence ("Your code was not applied and stays in the editor: ..."); RT-06.4's own words are still to come. Typed code that was not sent when the diagram is loaded again is not counted as waiting (`#loadAgain` asks the core only).
 - For part 9: thumbnail and share image go out after each confirmation of one's own changes, as after a save before; the share image has no wait of its own.
-- Server specs without a live connection (`refuseLiveConnections`): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging` and NV-08.3 of `diagrams-switching`. Parts 5 to 7 give their cases a live test of their own; Restore has it in `live-undo.spec.ts`.
-- Checked by the adviser on its code is read and nothing was found; three real bugs of part 3 were found by the first whole CI run and mended
-- Left: parts 5 to 10.
-- Decisions: D19 to D21.
-- Files: the ones above, the fields in `features/tables-panel/`, `features/inspector/` and `features/canvas-ui/`, `diagram-editor.svelte`, `core-session.svelte.ts` (`isOwnChangePending`), `i18n/live-messages.ts`, `CHANGELOG.md`.
+- Known and left: when somebody deletes a table that is open here and was changed at the same moment, both notices come (RT-01.8's and RT-01.5's). A line that is dragged while its table is deleted ends with the core's refusal, or with nothing.
+- Server specs without a live connection (`refuseLiveConnections`): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging` and NV-08.3 of `diagrams-switching`. Parts 6 and 7 give their cases a live test of their own.
+- Left: parts 6 to 10.
+- Decisions: D22 to D25.
+- Files: the ones above, `live-session.svelte.ts`, `live-saving.svelte.ts`, `live_session.rs`, `core-session.svelte.ts`, `packages/core-protocol/src/live.ts`, `i18n/live-messages.ts`, `preview-editor.svelte`, `CHANGELOG.md`.
 - Open questions: none.

@@ -3,6 +3,7 @@
 import type { Browser, Page, Request } from "@playwright/test";
 
 import { isOnlineShopAddress, openOnlineShop, pageInAnotherBrowser } from "./diagram-steps";
+import { expect } from "./server-fixture";
 
 /** The address of a diagram's live connection. */
 const liveAddress = /\/api\/diagrams\/[^/]+\/live$/;
@@ -44,12 +45,15 @@ export type FollowedConnection = {
   holdAnswers: () => void;
   /** Gives the page what was kept, in order, and everything from then on. */
   releaseAnswers: () => void;
+  /** Whether the server has answered every change so far, kept from the page or not. */
+  hasEveryAnswer: () => boolean;
 };
 
 /** Follows the page's live connection. Call it before the diagram is opened. */
 export async function followLiveConnection(page: Page): Promise<FollowedConnection> {
   const sentBatches: Record<string, unknown>[] = [];
   let heldAnswers: (() => void)[] | null = null;
+  const answeredBatches = new Set<unknown>();
   await page.routeWebSocket(liveAddress, (socket) => {
     const server = socket.connectToServer();
     socket.onMessage((text) => {
@@ -60,6 +64,10 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
       server.send(text);
     });
     server.onMessage((text) => {
+      const { type, batch_id: batchId } = JSON.parse(String(text)) as Record<string, unknown>;
+      if (type === "batch" || type === "refused") {
+        answeredBatches.add(batchId);
+      }
       if (heldAnswers === null) {
         socket.send(text);
       } else {
@@ -69,6 +77,8 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
   });
   return {
     sentBatches,
+    hasEveryAnswer: () =>
+      sentBatches.every(({ batch_id: batchId }) => answeredBatches.has(batchId)),
     holdAnswers: () => {
       heldAnswers ??= [];
     },
@@ -80,6 +90,44 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
       }
     },
   };
+}
+
+/** `openShopForAdmin` with the connection followed. */
+export async function openFollowedShopForAdmin(
+  browser: Browser,
+  origin: string,
+): Promise<{ page: Page; connection: FollowedConnection }> {
+  const page = await pageInAnotherBrowser(browser, origin);
+  await page.setViewportSize({ width: 1600, height: 1000 });
+  const connection = await followLiveConnection(page);
+  await openOnlineShop(page);
+  return { page, connection };
+}
+
+export type FollowedEditor = {
+  connection: FollowedConnection;
+  change: () => Promise<void>;
+};
+
+/**
+ * Both change the diagram at the same moment: neither page hears of the other's change before the
+ * server has both, `first`'s before `second`'s.
+ */
+export async function changeAtTheSameMoment(
+  first: FollowedEditor,
+  second: FollowedEditor,
+): Promise<void> {
+  first.connection.holdAnswers();
+  second.connection.holdAnswers();
+  for (const { connection, change } of [first, second]) {
+    const sentBefore = connection.sentBatches.length;
+    await change();
+    await expect.poll(() => connection.sentBatches.length).toBeGreaterThan(sentBefore);
+    // Every batch has its answer, taken or refused, so the server has what was sent.
+    await expect.poll(() => connection.hasEveryAnswer()).toBe(true);
+  }
+  first.connection.releaseAnswers();
+  second.connection.releaseAnswers();
 }
 
 /** The online shop open for the admin in a browser of their own, beside the page's person. */

@@ -1089,7 +1089,7 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | Core request / event | Payload |
 | --- | --- |
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
-| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied }`, below |
+| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | event `live.send` | `{ message }`: a batch for the server |
 | event `live.waiting` | `{ count, has_unsent_code }`, when it changed: `count` batches the server has not confirmed; `has_unsent_code` when typed code stays here, since it has errors or the server refused it. The save status shows both |
@@ -1101,7 +1101,16 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
   which can be the person's own id when it was another tab. The `refused` that
   the server then sends for the same batch changes nothing and answers an empty
   list. When the server took such a batch after all, it comes back as a
-  `batch` like those of others
+  `batch` like those of others. For the notice it also has, each only when there is one:
+  `turned` (`undo` or `redo` of the step with the label), `deleted` (what somebody else
+  deleted that it needs, or the `diagram` when another document took its place) and
+  `written_text` (the longest text the person wrote in it). `message` has names in the place
+  of ids, but for `not_found`
+- **`is_own`** is true when the batch is an own one, and **`replaced`** is the `replaced` of the
+  message in words, left out when it is empty: `{ user_id, object, field, column, row, before,
+  after, deleted, names }`. `before` is the value that went and `after` the one in its place, as
+  the file has them, `names` those of the ids in them, and `deleted` what went with the change. An
+  object is `{ kind, name, table }`, named as before it went
 - **The code in the editor** is the server's text with the edits of the waiting
   batches on top, and above them the code that no batch has. A batch of somebody
   else's goes in at the bottom, and what stands above is moved by the rules below,

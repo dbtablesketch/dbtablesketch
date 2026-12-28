@@ -4,6 +4,8 @@ import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 
+import { copyTypedText, shortened } from "./typed-text.ts";
+
 export type RemovedKind = "table" | "column" | "relationship" | "group" | "note";
 
 export type RemovalNotice = {
@@ -16,28 +18,10 @@ export type RemovalNotice = {
 };
 
 const texts = liveMessages.deletedByOthers;
-/** The longest part of a typed text that the notice shows; Copy takes all of it. */
-const longestShownText = 80;
 
 /** The notice's sentence. */
 export function removalSentence({ person, kind, count }: Omit<RemovalNotice, "typedText">): string {
   return count > 1 ? texts.several(person, count) : texts.one(person, kind);
-}
-
-function shortened(text: string): string {
-  const characters = [...text];
-  return characters.length > longestShownText
-    ? `${characters.slice(0, longestShownText).join("")}...`
-    : text;
-}
-
-async function copyTypedText(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(texts.typedCopied);
-  } catch {
-    toast.error(texts.typedNotCopied);
-  }
 }
 
 export function showRemovalNotice(notice: RemovalNotice): void {

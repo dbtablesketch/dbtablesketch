@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 
+import type { Conflict } from "./conflict-notice.ts";
 import { FakeLiveConnection } from "./fake-live-connection.ts";
 import { closeCodes } from "./live-connection.ts";
 import { LiveSaving } from "./live-saving.svelte.ts";
@@ -23,6 +24,7 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
   const revisions = new Map<string, number>();
   const liveDiagrams = new Set<string>();
   const told: string[] = [];
+  const notices: string[][] = [];
   let loadCount = 0;
   const live = new LiveSaving(
     {
@@ -50,6 +52,8 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
       },
       appVersion,
       onAdopted: () => told.push("adopted"),
+      showConflicts: (conflicts: readonly Conflict[]) =>
+        notices.push(conflicts.map(({ text }) => text)),
       connection,
       timer: fakeTimer(),
     },
@@ -60,7 +64,16 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
       unavailable: () => told.push("unavailable"),
     },
   );
-  return { live, core, connection, revisions, liveDiagrams, told, loadCount: () => loadCount };
+  return {
+    live,
+    core,
+    connection,
+    revisions,
+    liveDiagrams,
+    told,
+    notices,
+    loadCount: () => loadCount,
+  };
 }
 
 async function join(connection: FakeLiveConnection, revision = 4): Promise<void> {
@@ -187,4 +200,64 @@ test("a draft that is opened again is saved over the revision it was made of", a
   expect(revisions.get("shop")).toBe(6);
   live.followDraft();
   expect(revisions.get("shop")).toBe(5);
+});
+
+const omarsName = {
+  user_id: "omar",
+  object: { kind: "diagram", name: "Book shop" },
+  field: "name",
+  before: "Corner shop",
+  after: "Book shop",
+};
+
+test("RT-01.4 both are told of a value that was replaced, once for a message", async () => {
+  const { live, core, connection, notices } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  core.change("mine");
+  connection.tell(batchAt(5, "theirs", { user_id: "omar", user_name: "Omar" }));
+  await settle();
+  expect(notices).toEqual([]);
+  expect(live.nameOf("omar")).toBe("Omar");
+
+  core.nextReplaced = [omarsName];
+  connection.tell(batchAt(6, "mine", { user_id: "sara", user_name: "Sara" }));
+  await settle();
+  expect(notices).toEqual([
+    [
+      "Omar set the name of the diagram to Corner shop at the same moment. Yours, Book shop, took its place.",
+    ],
+  ]);
+
+  // Now the other way round, and what a third person had set is not hers to know.
+  core.nextReplaced = [
+    { ...omarsName, user_id: "sara", before: "Book shop", after: "Store" },
+    { ...omarsName, user_id: "lea", before: "Kiosk", after: "Store" },
+  ];
+  connection.tell(batchAt(7, "theirs again", { user_id: "omar", user_name: "Omar" }));
+  await settle();
+  expect(notices.slice(1)).toEqual([
+    ["Omar set the name of the diagram to Store at the same moment. Yours was Book shop."],
+  ]);
+});
+
+test("RT-01.5 a refused change is told once, also when the refusal comes twice", async () => {
+  const { live, core, connection, notices } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  core.change("mine");
+  const refusal = {
+    type: "refused",
+    batch_id: "mine",
+    code: "forbidden",
+    message: "You can view this diagram but not change it",
+  } as const;
+  connection.tell(refusal);
+  connection.tell(refusal);
+  await settle();
+  expect(notices).toEqual([
+    ['"Rename diagram" was not applied: You can view this diagram but not change it.'],
+  ]);
 });

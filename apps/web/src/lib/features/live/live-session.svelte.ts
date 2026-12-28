@@ -11,6 +11,7 @@ import type {
   LiveBatchMessage,
   LiveNotApplied,
   LiveRefusedMessage,
+  LiveReplacedChange,
   LiveServerMessage,
 } from "@dbtablesketch/core-protocol";
 
@@ -54,6 +55,10 @@ export type LiveReceived = {
   message: LiveBatchMessage | LiveRefusedMessage;
   /** The own changes that are gone from the document. */
   notApplied: LiveNotApplied[];
+  /** Whether it is the confirmation of an own change. */
+  isOwn: boolean;
+  /** What the change took the place of, whoever it was of. */
+  replaced: LiveReplacedChange[];
 };
 
 export type LiveSessionOptions = {
@@ -103,6 +108,8 @@ export class LiveSession {
   readonly #stopListening: (() => void)[];
   /** The names of the people whose changes came in, by their id (D3 of the plan). */
   readonly #names = new SvelteMap<Id, string>();
+  /** The person's own id, as their first confirmed change has it. */
+  #ownUserId: Id | null = null;
   /** The last revision the core has. */
   #revision = 0;
   /** What still has to be done with the core, in order. */
@@ -150,6 +157,11 @@ export class LiveSession {
   /** Whether something of the person's is only here. */
   get hasWaitingChanges(): boolean {
     return this.waitingCount > 0 || this.hasUnsentCode;
+  }
+
+  /** The person's own id; null before a change of theirs was confirmed, so nobody can have met it. */
+  get ownUserId(): Id | null {
+    return this.#ownUserId;
   }
 
   /**
@@ -357,7 +369,16 @@ export class LiveSession {
         if (message.type === "batch" && message.user_id !== null && message.user_name !== null) {
           this.#names.set(message.user_id, message.user_name);
         }
-        this.#options.onReceived?.({ message, notApplied: received.not_applied });
+        const isOwn = received.is_own === true;
+        if (isOwn && message.type === "batch") {
+          this.#ownUserId = message.user_id;
+        }
+        this.#options.onReceived?.({
+          message,
+          notApplied: received.not_applied,
+          isOwn,
+          replaced: received.replaced ?? [],
+        });
         return;
       }
       case "access":
@@ -514,7 +535,8 @@ export class LiveSession {
       message: this.#options.changeTooLargeText,
     };
     const received = await this.#core.request("live.receive", { message });
-    this.#options.onReceived?.({ message, notApplied: received.not_applied });
+    const notApplied = received.not_applied;
+    this.#options.onReceived?.({ message, notApplied, isOwn: false, replaced: [] });
   }
 
   /**

@@ -94,6 +94,8 @@
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { liveMessages } from "#lib/i18n/live-messages.ts";
+  import { showConflictNotice } from "#lib/features/live/conflict-notice.ts";
   import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
@@ -270,7 +272,9 @@
    * access (TM-04), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
    * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
    * `?show=access-ended` are a diagram whose last save was refused (TM-03.5), and
-   * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8). Read once, when the preview opens.
+   * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
+   * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5). Read once, when
+   * the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -328,6 +332,19 @@
       showRemovalNotice({ person: "Omar", kind: "table", count: 1, typedText: null });
       const typedText = "Every address a customer had";
       showRemovalNotice({ person: "Omar", kind: "column", count: 1, typedText });
+    }
+    if (shownOnOpen === "conflicts") {
+      const { conflicts } = liveMessages;
+      const typeOfEmail = conflicts.fieldOf(conflicts.otherField("type"), "users.email");
+      const replaced = conflicts.yoursReplaced("Omar", typeOfEmail, "text", "varchar(255)");
+      showConflictNotice([{ text: replaced, lostText: null }]);
+      const reason = conflicts.deleted("Omar", conflicts.named("table", "users"));
+      const step = conflicts.step(messages.columnEditing.labels.comment("added to", "users.email"));
+      const lostText = "Every address a customer had";
+      showConflictNotice([
+        { text: conflicts.notApplied(step, reason), lostText, isLostTextUnsaid: true },
+        { text: replaced, lostText: null },
+      ]);
     }
     saving.tellFileChanged("opening");
     return dismissFileChangedNotice;

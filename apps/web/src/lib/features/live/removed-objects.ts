@@ -3,8 +3,7 @@
 // what is open just before the editor's state follows the change, and `tell` names the person.
 import type { EventPayload, Id, LiveBatchMessage } from "@dbtablesketch/core-protocol";
 
-import { liveMessages } from "#lib/i18n/live-messages.ts";
-
+import { personName } from "./conflict-sentences.ts";
 import type { RemovalNotice, RemovedKind } from "./removal-notice.ts";
 
 /** What is open in the editor. */
@@ -65,7 +64,12 @@ export class RemovedObjects {
       if (isMaybeOwn && !ids.some((id) => content.includes(JSON.stringify(id)))) {
         continue;
       }
-      this.#open.show({ person: personOf(message), kind, count: ids.length, typedText });
+      this.#open.show({
+        person: personName(message.user_id, message.user_name),
+        kind,
+        count: ids.length,
+        typedText,
+      });
     }
   }
 
@@ -94,12 +98,4 @@ export class RemovedObjects {
     }
     return null;
   }
-}
-
-/** The name in a notice: never an email, and never empty. */
-function personOf({ user_id: userId, user_name: userName }: LiveBatchMessage): string {
-  if (userId === null || userName === null) {
-    return liveMessages.deletedAccount;
-  }
-  return userName.trim() === "" ? liveMessages.somebody : userName;
 }

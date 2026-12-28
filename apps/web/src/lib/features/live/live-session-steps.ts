@@ -4,6 +4,7 @@ import type {
   EventPayload,
   EventType,
   LiveBatchMessage,
+  LiveReplacedChange,
   LiveSentBatch,
   LiveServerMessage,
   RequestPayload,
@@ -70,6 +71,8 @@ export class FakeCore {
   failingRequest: RequestType | null = null;
   /** A change that is on its way to the core, which has it before the next `live.stop`. */
   changeOnItsWay: string | null = null;
+  /** What the next batch takes the place of. */
+  nextReplaced: LiveReplacedChange[] = [];
   #isConnected = false;
   readonly #listeners = new Map<EventType, (payload: unknown) => void>();
 
@@ -142,7 +145,14 @@ export class FakeCore {
       this.#tellWaiting();
     }
     if (message.type === "batch") {
-      return { revision: message.revision, not_applied: [] };
+      const replaced = this.nextReplaced;
+      this.nextReplaced = [];
+      return {
+        revision: message.revision,
+        not_applied: [],
+        ...(own === undefined ? {} : { is_own: true }),
+        ...(replaced.length === 0 ? {} : { replaced }),
+      };
     }
     const { batch_id, code, message: reason } = message;
     const notApplied = { batch_id, label: "Rename diagram", code, message: reason };

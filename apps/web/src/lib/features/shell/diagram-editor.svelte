@@ -629,6 +629,7 @@
       return goto(place.diagramPath(copyId));
     },
     now: currentTimeIso,
+    nameOfUser: (userId) => liveSaving?.nameOf(userId) ?? null,
     place,
     isOnServer,
   });
