@@ -153,6 +153,8 @@ export class LiveSession {
   /** Whether the core's batches go to the connection. */
   #isSending = false;
   readonly #sentBatches = new SentBatches();
+  /** Whose change kept code from its place, for the batches that the core sends once more. */
+  readonly #refusalCauses = new SvelteMap<Id, Record<string, unknown>>();
   #refusedTries = 0;
   /** Whether the diagram has to be loaded before the next connection. */
   #isLoadNeeded = true;
@@ -432,7 +434,9 @@ export class LiveSession {
         if (message.type === "refused" && this.#keptRefused(message)) {
           return;
         }
+        const answer = message.type === "refused" ? this.#withCause(message) : message;
         if (message.type === "batch") {
+          this.#refusalCauses.delete(message.batch_id);
           this.#kept?.answered(message.batch_id);
           this.#kept?.received(message.revision);
           if (message.revision <= this.#revision) {
@@ -441,7 +445,9 @@ export class LiveSession {
             return;
           }
         }
-        const received = await this.#tryCore(() => this.#core.request("live.receive", { message }));
+        const received = await this.#tryCore(() =>
+          this.#core.request("live.receive", { message: answer }),
+        );
         if (received === null) {
           if (isCurrent()) {
             await this.#loadIsNeeded();
@@ -457,7 +463,7 @@ export class LiveSession {
           this.#ownUserId = message.user_id;
         }
         this.#options.onReceived?.({
-          message,
+          message: answer,
           notApplied: received.not_applied,
           isOwn,
           replaced: received.replaced ?? [],
@@ -556,6 +562,26 @@ export class LiveSession {
         this.#sentBatches.sent(message.batch_id, this.#connection.send(message));
       }
     }
+  }
+
+  /**
+   * Code whose place could not be told is sent again behind the changes of others, and when it is
+   * refused then, the server finds an error and nobody to name. The first refusal had said who.
+   */
+  #withCause(message: LiveRefusedMessage): LiveRefusedMessage {
+    const { batch_id: batchId, code, details } = message;
+    if (details?.can_be_sent_again === true) {
+      if (details.object !== undefined) {
+        const { object, user_id } = details;
+        this.#refusalCauses.set(batchId, { object, user_id });
+      }
+      return message;
+    }
+    const cause = this.#refusalCauses.get(batchId);
+    this.#refusalCauses.delete(batchId);
+    return cause === undefined || code !== "code_conflict" || details?.object !== undefined
+      ? message
+      : { ...message, details: { ...details, ...cause } };
   }
 
   /** Tells of a kept change that the server refused. False when it is none. */
@@ -667,6 +693,7 @@ export class LiveSession {
     this.hasUnsentCode = false;
     this.isHeld = false;
     this.#sentBatches.forget();
+    this.#refusalCauses.clear();
     await opening;
     if (!(await isWaitingStarted)) {
       throw new Error(cannotBeLive);

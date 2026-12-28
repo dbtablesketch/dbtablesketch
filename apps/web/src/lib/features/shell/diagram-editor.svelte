@@ -1616,8 +1616,10 @@
   // A recovery draft shortly after every change (PG-08.3), while this tab edits the diagram.
   $effect(() => {
     if (session.isDirty && tabLock.isEditingHere) {
-      // Reading the revision makes every change run this again.
+      // Reading the revision makes every change run this again, and code with errors, which leaves the
+      // diagram as it is, does by being typed and read.
       void session.revision;
+      void session.codeWriter?.isAhead;
       controller.noteChange();
       rememberChangedDiagram(diagramId, place);
     }

@@ -60,6 +60,9 @@ export function applyCoreEdit(view: EditorView, changes: ChangeSet): void {
     changes,
     annotations: [isCoreEdit.of(true), Transaction.addToHistory.of(false)],
   });
+  // Has the editor scroll by what came above, now: the marks of the errors follow in the same frame,
+  // and with that second update it would take the place from before for the one of now.
+  view.elementAtHeight(0);
 }
 
 /** Marks a formatting, which leaves the cursor in its block, so nothing is selected for it. */

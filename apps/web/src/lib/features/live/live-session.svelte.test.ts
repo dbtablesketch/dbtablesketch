@@ -678,3 +678,29 @@ test("RT-06.2 what is typed while the diagram is loaded again is counted before 
   expect(live.session.endReason).toBe("diagram_changed");
   expect(live.core.unsentCode).not.toBeNull();
 });
+
+test("RT-06.4 code that is refused after being sent again says who was the reason the first time", async () => {
+  const { core, connection } = await startLiveSession();
+  core.change("mine");
+  const object = { kind: "table", id: "products", name: "products", change: "deleted" };
+  const refusal = { type: "refused", batch_id: "mine", code: "code_conflict" } as const;
+  connection.tell({
+    ...refusal,
+    message: "The code was typed in a text that the server does not have",
+    details: { can_be_sent_again: true, diagnostics: [], object, user_id: "omar" },
+  });
+  const diagnostics = [{ from: 1, to: 2, severity: "error", message: "There is no table." }];
+  const again = { ...refusal, message: "The code has errors", details: { diagnostics } };
+  connection.tell(again);
+  // Said once: later code of the same kind is nobody's doing.
+  connection.tell(again);
+  await settle();
+  const readRefusals = core.requests
+    .filter(({ type }) => type === "live.receive")
+    .map(({ payload }) => (payload as { message: { details: unknown } }).message.details);
+  expect(readRefusals).toEqual([
+    { can_be_sent_again: true, diagnostics: [], object, user_id: "omar" },
+    { diagnostics, object, user_id: "omar" },
+    { diagnostics },
+  ]);
+});
