@@ -15,6 +15,7 @@
   import GroupSettings from "#lib/features/canvas-ui/group-settings.svelte";
   import SchemaPrefixedName from "#lib/features/canvas-ui/schema-prefixed-name.svelte";
   import SeveralTablesInspector from "#lib/features/canvas-ui/several-tables-inspector.svelte";
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import {
     tableColorName,
     tableColors,
@@ -152,7 +153,11 @@
   />
 {:else if table}
   <div class="flex h-full min-h-0 flex-col overflow-y-auto">
-    <section class="space-y-4 p-3" aria-label={messages.tableSettings}>
+    <section
+      class="space-y-4 p-3"
+      aria-label={messages.tableSettings}
+      data-table-settings={table.id}
+    >
       <div class="flex items-center gap-2">
         <span
           aria-hidden="true"
@@ -164,12 +169,12 @@
         </h2>
       </div>
 
-      {#key `${table.id}-${table.name}`}
+      {#key table.id}
         <label class="block space-y-1">
           <span class="text-xs font-medium text-muted-foreground">{messages.tableName}</span>
           <input
             class="{fieldClass} font-mono"
-            value={table.name}
+            {@attach shownText(() => table.name)}
             spellcheck="false"
             disabled={!actions.isEditable}
             onkeydown={(event) => {
@@ -257,13 +262,13 @@
         {messages.lockedInPlace}
       </label>
 
-      {#key `${table.id}-${table.comment}`}
+      {#key table.id}
         <label class="block space-y-1">
           <span class="text-xs font-medium text-muted-foreground">{messages.tableComment}</span>
           <textarea
             class="{fieldClass} h-auto min-h-16 py-1.5"
             rows="3"
-            value={table.comment}
+            {@attach shownText(() => table.comment)}
             disabled={!actions.isEditable}
             onchange={(event) => void actions.setTableComment(table.id, event.currentTarget.value)}
           ></textarea>

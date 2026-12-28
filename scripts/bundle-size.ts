@@ -12,7 +12,8 @@
 //
 // The WebAssembly modules are `core_bg.<hash>.wasm`, `import_bg.<hash>.wasm`,
 // `dbml_bg.<hash>.wasm` and `export_bg.<hash>.wasm` under `_app/immutable/assets/`, measured each,
-// and the first two together.
+// and the first two together. `live-core.wasm` is in the build for a server alone, so it is measured
+// where `bun run build:wasm` wrote it, and a static build with any trace of it fails.
 //
 //     (cd apps/web && bunx --bun vite build)
 //     bun scripts/bundle-size.ts   # measures apps/web/build, exits 1 over any budget
@@ -167,6 +168,37 @@ export type WasmSizes = {
 
 export type WasmBudget = WasmSizes;
 
+/** What only the build for a server has in its file names and its scripts. */
+const liveCoreMark = "live-core";
+
+/** The static build's files that are the core with live editing or name it (D26), sorted. */
+export function liveCoreTraces(buildFolder: string): string[] {
+  return readdirSync(buildFolder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(buildFolder, join(entry.parentPath, entry.name)))
+    .filter(
+      (filePath) =>
+        filePath.includes(liveCoreMark) ||
+        (/\.(js|html)$/.test(filePath) &&
+          readFileSync(join(buildFolder, filePath), "utf8").includes(liveCoreMark)),
+    )
+    .sort();
+}
+
+/** One line per file of a static build that has the core of a server; empty when none has. */
+export function liveCoreProblems(buildFolder: string): string[] {
+  return liveCoreTraces(buildFolder).map(
+    (filePath) => `${filePath}: the static build has the core with live editing`,
+  );
+}
+
+/** `live-core.wasm` over its budget as one line; empty within it. */
+export function liveCoreSizeProblems(liveCoreGzipBytes: number, budgetBytes: number): string[] {
+  return liveCoreGzipBytes > budgetBytes
+    ? [`live-core.wasm: ${liveCoreGzipBytes} bytes gzip, over its budget of ${budgetBytes} bytes`]
+    : [];
+}
+
 /** The one module of a build whose file name starts with `<moduleName>_bg.` and ends in `.wasm`. */
 function wasmModuleFile(buildFolder: string, moduleName: string): string {
   const assetsFolder = join(immutableFolder, "assets");
@@ -236,7 +268,7 @@ if (import.meta.main) {
   const repositoryFolder = join(import.meta.dir, "..");
   const budgets = JSON.parse(
     readFileSync(join(repositoryFolder, "performance-budgets.json"), "utf8"),
-  ) as { bundle: BundleBudget; wasm: WasmBudget };
+  ) as { bundle: BundleBudget; wasm: WasmBudget & { liveCoreGzipBytes: number } };
   const buildFolder = join(repositoryFolder, "apps", "web", "build");
   if (!existsSync(join(buildFolder, "index.html"))) {
     console.error(
@@ -271,9 +303,16 @@ if (import.meta.main) {
   console.log(
     `WebAssembly total: ${modules.totalGzipBytes} bytes gzip (budget ${budgets.wasm.totalGzipBytes})`,
   );
+  const liveCoreFolder = join(repositoryFolder, "apps/web/src/lib/core/wasm-modules/live-core");
+  const liveCoreGzipBytes = gzipBytes(liveCoreFolder, "live-core_bg.wasm");
+  console.log(
+    `live-core.wasm: ${liveCoreGzipBytes} bytes gzip (budget ${budgets.wasm.liveCoreGzipBytes})`,
+  );
   const problems = [
     ...bundleProblems(sizes, budgets.bundle),
     ...wasmProblems(modules, budgets.wasm),
+    ...liveCoreSizeProblems(liveCoreGzipBytes, budgets.wasm.liveCoreGzipBytes),
+    ...liveCoreProblems(buildFolder),
   ];
   if (problems.length > 0) {
     console.error(problems.join("\n"));

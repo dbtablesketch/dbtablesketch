@@ -230,7 +230,15 @@ test("SH-05.6 access taken away is said at the next check, and in the window", a
   const connectWindow = await openConnectWindow(page, reopenedFrame);
   await expect(connectWindow.getByRole("heading", { name: noAccessTitle })).toBeVisible();
   await expectFrameMessage(reopenedFrame, signInTitle);
-  await connectWindow.getByRole("button", { name: "Close window" }).click();
+  // The window may be gone before the click has its answer, which is what the click is for.
+  await connectWindow
+    .getByRole("button", { name: "Close window" })
+    .click()
+    .catch((error: unknown) => {
+      if (!connectWindow.isClosed()) {
+        throw error;
+      }
+    });
   await expectClosed(connectWindow);
 });
 

@@ -24,12 +24,15 @@ import {
   isOnlineShopSave,
   onlineShopId,
   openOnlineShopFromServer,
-  pageInAnotherBrowser,
   renameDiagram,
   storedDiagram,
   turnAutosaveOff,
 } from "./diagram-steps";
+import { pageInAnotherBrowserWithoutLive, refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
+
+// Saving whole diagrams, which is left where there is no live connection (RT-07.7).
+test.beforeEach(({ page }) => refuseLiveConnections(page));
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -104,7 +107,7 @@ test("VH-05.4 a revision conflict asks over it, and Reload closes it with a word
   await openOnlineShopFromServer(page);
   await tagVersion(page, "First draft");
   await openHistoryTab(page);
-  const otherPage = await pageInAnotherBrowser(browser, new URL(page.url()).origin);
+  const otherPage = await pageInAnotherBrowserWithoutLive(browser, new URL(page.url()).origin);
   await otherPage.goto(`/d/${onlineShopId}`);
   await expect(otherPage.getByTestId("editor-title")).toHaveText("Online shop");
   await renameDiagram(otherPage, "Saved elsewhere");

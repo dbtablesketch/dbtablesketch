@@ -47,6 +47,7 @@
   import { linkToSuggestedTarget, suggestedLinkLabel } from "#lib/features/issues/issue-fixes.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useCoreSession } from "#lib/state/core-session.svelte.ts";
   import { useDiagramEnums } from "#lib/state/diagram-enums.svelte.ts";
@@ -457,7 +458,7 @@
         !layout.areCommentFieldsShown
           ? 'pr-7'
           : ''} {keyType === 'primary' ? 'font-semibold' : ''}"
-        value={column.name}
+        {@attach shownText(() => column.name)}
         spellcheck="false"
         autocomplete="off"
         aria-label={messages.columnNameOf(column.name)}

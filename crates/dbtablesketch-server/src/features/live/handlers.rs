@@ -37,8 +37,7 @@ pub async fn open_live_connection(
         .require_level(&current_user.user, &diagram_id, AccessLevel::View)
         .await?;
     let upgrade = upgrade.map_err(|_| AppError::UpgradeRequired)?;
-    let place =
-        LiveService::from_ref(&state).take_connection_place(&current_user.user.id, &diagram_id)?;
+    let place = LiveService::from_ref(&state).take_connection_place(&current_user, &diagram_id)?;
     let longest_message = state.max_diagram_bytes.saturating_add(ENVELOPE_BYTES);
     let upgrade = upgrade
         .max_message_size(longest_message)

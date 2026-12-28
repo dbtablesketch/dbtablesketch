@@ -7,8 +7,14 @@ use crate::error::AppError;
 use crate::features::live::repository::{BATCH_LIFETIME, BatchesAfter, StoredBatch};
 
 /// The columns of [`BatchRow`] of the batch `$2` of the diagram `$1`.
-pub(super) const SELECT_KNOWN_BATCH: &str = "SELECT revision, batch_id, user_id, batch, \
-     written_fields FROM diagram_batches WHERE diagram_id = $1 AND batch_id = $2";
+pub(super) const SELECT_KNOWN_BATCH: &str = "SELECT diagram_batches.revision, \
+     diagram_batches.batch_id, diagram_batches.user_id, users.name, diagram_batches.batch, \
+     diagram_batches.written_fields \
+     FROM diagram_batches LEFT JOIN users ON users.id = diagram_batches.user_id \
+     WHERE diagram_batches.diagram_id = $1 AND diagram_batches.batch_id = $2";
+
+/// The name of the person `$1` who makes a batch.
+pub(super) const SELECT_SENDER_NAME: &str = "SELECT name FROM users WHERE id = $1";
 
 /// Moves the diagram `$7` on to the revision `$1` with the name `$2`, the description `$3`, the
 /// dialect `$4`, the table count `$5` and the time `$6`, while it has the revision before. Answers its
@@ -25,9 +31,10 @@ pub(super) const INSERT_BATCH: &str = "INSERT INTO diagram_batches \
 /// they belong together. One row without a batch when there is none.
 pub(super) const SELECT_BATCHES_AFTER: &str = "SELECT diagrams.revision, \
      diagram_batches.revision, diagram_batches.batch_id, diagram_batches.user_id, \
-     diagram_batches.batch, diagram_batches.written_fields \
+     users.name, diagram_batches.batch, diagram_batches.written_fields \
      FROM diagrams LEFT JOIN diagram_batches \
      ON diagram_batches.diagram_id = diagrams.id AND diagram_batches.revision > $2 \
+     LEFT JOIN users ON users.id = diagram_batches.user_id \
      WHERE diagrams.id = $1 ORDER BY diagram_batches.revision";
 
 /// Stores the document `$1` of the revision `$2` of the diagram `$3` unless the stored one is as new.
@@ -49,9 +56,21 @@ pub(super) const DELETE_SOME_OLD_BATCHES: &str = "DELETE FROM diagram_batches \
      WHERE old_batches.created_at < $1 AND old_batches.revision <= diagram_documents.revision \
      LIMIT $2)";
 
-/// A batch as [`SELECT_KNOWN_BATCH`] reads it: `revision`, `batch_id`, `user_id`, `batch` and
-/// `written_fields`.
-pub(super) type BatchRow = (i64, String, Option<String>, String, String);
+/// Deletes the batches of the diagram `$1` that are in its stored document and have `$2` bytes or more
+/// in the batches after them. Neither database reads the texts for their length.
+pub(super) const DELETE_BATCHES_OVER: &str = "DELETE FROM diagram_batches \
+     WHERE diagram_id = $1 \
+     AND revision <= (SELECT MAX(sized_batches.revision) FROM (SELECT revision, \
+     SUM(octet_length(batch) + octet_length(written_fields)) OVER (ORDER BY revision DESC \
+     ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS newer_bytes \
+     FROM diagram_batches WHERE diagram_id = $1) AS sized_batches \
+     WHERE sized_batches.newer_bytes >= $2) \
+     AND revision <= (SELECT diagram_documents.revision FROM diagram_documents \
+     WHERE diagram_documents.diagram_id = $1)";
+
+/// A batch as [`SELECT_KNOWN_BATCH`] reads it: `revision`, `batch_id`, `user_id`, the person's
+/// name, `batch` and `written_fields`.
+pub(super) type BatchRow = (i64, String, Option<String>, Option<String>, String, String);
 
 /// A row of [`SELECT_BATCHES_AFTER`].
 pub(super) type BatchAfterRow = (
@@ -61,16 +80,18 @@ pub(super) type BatchAfterRow = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 pub(super) fn stored_batch(
-    (revision, batch_id, user_id, batch, written_fields): BatchRow,
+    (revision, batch_id, user_id, user_name, batch, written_fields): BatchRow,
 ) -> Result<StoredBatch, AppError> {
     // The causes are left out, since they can hold a part of the batch and go to the log.
     Ok(StoredBatch {
         revision,
         batch_id,
         user_id,
+        user_name,
         content: serde_json::from_str(&batch)
             .map_err(|_| AppError::internal("a stored batch is not readable"))?,
         written: serde_json::from_str(&written_fields)
@@ -87,7 +108,7 @@ pub(super) fn batches_after(
         return Ok(BatchesAfter::Gone);
     };
     let mut batches = Vec::with_capacity(rows.len());
-    for (_, batch_revision, batch_id, user_id, batch, written_fields) in rows {
+    for (_, batch_revision, batch_id, user_id, user_name, batch, written_fields) in rows {
         if let (Some(batch_revision), Some(batch_id), Some(batch), Some(written_fields)) =
             (batch_revision, batch_id, batch, written_fields)
         {
@@ -95,6 +116,7 @@ pub(super) fn batches_after(
                 batch_revision,
                 batch_id,
                 user_id,
+                user_name,
                 batch,
                 written_fields,
             ))?);

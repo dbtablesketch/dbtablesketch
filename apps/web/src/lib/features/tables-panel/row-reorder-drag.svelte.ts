@@ -87,8 +87,25 @@ export function openSlot(
   return { top: rows[targetIndex]!.bottom - height, height };
 }
 
+/**
+ * The place a row lands at when somebody else added, deleted or moved rows while it was dragged: after
+ * the row it was dropped behind, or the nearest one before that which is still there.
+ */
+export function placeAmongChanged(
+  rowId: string,
+  targetIndex: number,
+  idsAtStart: readonly string[],
+  idsNow: readonly string[],
+): number {
+  const others = idsNow.filter((id) => id !== rowId);
+  const before = idsAtStart.filter((id) => id !== rowId).slice(0, targetIndex);
+  const previous = before.findLast((id) => others.includes(id));
+  return previous === undefined ? 0 : others.indexOf(previous) + 1;
+}
+
 type ActiveDrag = {
   rowId: string;
+  rowIdsAtStart: readonly string[];
   fromIndex: number;
   startY: number;
   rows: RowBounds[];
@@ -113,7 +130,16 @@ export class RowReorderDrag {
     /** Selects the list's rows inside the list element: `:scope > [data-column-editor]`. */
     private readonly rowSelector: string,
     private readonly onDrop: (rowId: string, toIndex: number) => void,
+    /** Every row's id in list order, where somebody else may change the list during a drag. */
+    private readonly readRowIds?: () => readonly string[],
   ) {}
+
+  /** Ends the drag of a row that is not there any more. */
+  endWhenGone(): void {
+    if (this.activeDrag && this.readRowIds?.().includes(this.activeDrag.rowId) === false) {
+      this.finish(false);
+    }
+  }
 
   /** How far the row at `index` is moved: the pointer's offset for the dragged row. */
   shiftOf(index: number, rowId: string): number {
@@ -135,7 +161,8 @@ export class RowReorderDrag {
       const bounds = row.getBoundingClientRect();
       return { top: bounds.top - listTop, bottom: bounds.bottom - listTop };
     });
-    this.activeDrag = { rowId, fromIndex, startY: event.clientY, rows };
+    const rowIdsAtStart = [...(this.readRowIds?.() ?? [])];
+    this.activeDrag = { rowId, rowIdsAtStart, fromIndex, startY: event.clientY, rows };
     this.rowId = rowId;
     this.offsetY = 0;
     this.targetIndex = fromIndex;
@@ -192,7 +219,13 @@ export class RowReorderDrag {
     this.offsetY = 0;
     this.shifts = [];
     if (shouldDrop && drag && this.targetIndex !== drag.fromIndex) {
-      this.onDrop(drag.rowId, this.targetIndex);
+      const { rowId, rowIdsAtStart } = drag;
+      this.onDrop(
+        rowId,
+        this.readRowIds
+          ? placeAmongChanged(rowId, this.targetIndex, rowIdsAtStart, this.readRowIds())
+          : this.targetIndex,
+      );
     }
   }
 }

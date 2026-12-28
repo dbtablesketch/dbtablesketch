@@ -8,6 +8,7 @@
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import { tick } from "svelte";
 
+  import { followTypedField } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useTypeCatalog } from "#lib/state/type-catalog.svelte.ts";
 
@@ -143,6 +144,14 @@
     close();
   }
 
+  /** Saves what was typed; a type nobody typed over may have been changed by somebody else. */
+  function leave() {
+    if (hasTyped) {
+      commit(draftText);
+    }
+    close();
+  }
+
   async function scrollActiveIntoView() {
     await tick();
     document
@@ -199,8 +208,7 @@
           scrolled !== field &&
           scrolled.contains(field));
       if (movesTheField) {
-        commit(draftText);
-        close();
+        leave();
       }
     };
     window.addEventListener("scroll", closeOnScroll, true);
@@ -216,6 +224,14 @@
   <input
     bind:this={field}
     bind:value={draftText}
+    {@attach (input) =>
+      followTypedField(input, {
+        isTyped: () => hasTyped,
+        letGo: () => {
+          draftText = value;
+          close();
+        },
+      })}
     data-column-type={columnId}
     role="combobox"
     aria-label={ariaLabel}
@@ -241,10 +257,7 @@
         open();
       }
     }}
-    onblur={() => {
-      commit(draftText);
-      close();
-    }}
+    onblur={leave}
     onkeydown={handleKeyDown}
   />
   <button

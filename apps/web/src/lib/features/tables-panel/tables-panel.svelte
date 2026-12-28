@@ -324,7 +324,13 @@
 
   const groupDrag = new GroupReorderDrag(
     (groupId, toIndex) => void notesAndGroups.placeGroup(groupId, toIndex),
+    () => index.groups.map((group) => group.id),
   );
+  // Somebody else may delete the dragged group (RT-01.8).
+  $effect(() => {
+    void index.groups;
+    untrack(() => groupDrag.endWhenGone());
+  });
 
   /** Each listed folder's place from the list's top: its header to its last table. */
   function folderBounds(): FolderBounds[] {

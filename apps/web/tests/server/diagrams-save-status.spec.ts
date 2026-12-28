@@ -17,7 +17,11 @@ import {
   storedDocument,
   turnAutosaveOff,
 } from "./diagram-steps";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
+
+// Saving whole diagrams, which is left where there is no live connection (RT-07.7).
+test.beforeEach(({ page }) => refuseLiveConnections(page));
 
 const conflictSentence = "This diagram was changed in another tab or browser.";
 const serverErrorMessage = "The database is busy.";

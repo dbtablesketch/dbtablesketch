@@ -67,10 +67,9 @@ export class DiagramAccess {
     }
   }
 
-  /** The person has no access any more: nothing is shared or managed from here. */
+  /** The person has no access any more: nothing is shared or managed from here, so Manage access closes. */
   end(): void {
     this.isEnded = true;
-    this.isDialogOpen = false;
     this.#stored = null;
   }
 

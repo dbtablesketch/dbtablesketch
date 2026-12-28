@@ -27,6 +27,7 @@
   import { tableColorStyle } from "#lib/features/canvas/table-colors.ts";
   import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
   import SchemaPrefixedName from "#lib/features/canvas-ui/schema-prefixed-name.svelte";
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { drawingMessages } from "#lib/i18n/drawing-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useCoreSession } from "#lib/state/core-session.svelte.ts";
@@ -223,7 +224,7 @@
           <input
             bind:this={nameField}
             aria-label={messages.tableName}
-            value={tableName}
+            {@attach shownText(() => tableName)}
             spellcheck="false"
             class="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 font-mono text-sm font-semibold focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
             onkeydown={(event) => {

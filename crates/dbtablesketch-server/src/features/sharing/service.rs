@@ -15,6 +15,7 @@ use super::repository::{
 };
 use super::share_id::ShareId;
 use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
@@ -43,6 +44,7 @@ pub struct SharingService {
     sharing: Arc<dyn SharingRepository>,
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
+    access_changes: Arc<dyn AccessChanges>,
     clock: Arc<dyn Clock>,
 }
 
@@ -52,6 +54,7 @@ impl FromRef<AppState> for SharingService {
             sharing: state.sharing.clone(),
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
+            access_changes: state.access_changes.clone(),
             clock: state.clock.clone(),
         }
     }
@@ -68,19 +71,21 @@ impl SharingService {
     ) -> Result<DiagramAccess, AppError> {
         let level_check = LevelCheck::new(&user.id, AccessLevel::Admin);
         let audit_source = AuditSource::by_user(&user.id, self.clock.now());
-        match visibility {
+        let access = match visibility {
             Visibility::Public => self
                 .sharing
                 .make_public(level_check, diagram_id, &ShareId::generate()?, audit_source)
                 .await
-                .map(DiagramAccess::public),
+                .map(DiagramAccess::public)?,
             Visibility::Private => {
                 self.sharing
                     .make_private(level_check, diagram_id, audit_source)
                     .await?;
-                Ok(DiagramAccess::private())
+                DiagramAccess::private()
             }
-        }
+        };
+        self.tell_change(diagram_id);
+        Ok(access)
     }
 
     /// Gives the public diagram a new share id, so the old link, its embeds and its image stop
@@ -101,9 +106,17 @@ impl SharingService {
             )
             .await?;
         match outcome {
-            NewShareIdOutcome::Replaced => Ok(DiagramAccess::public(new_share_id)),
+            NewShareIdOutcome::Replaced => {
+                self.tell_change(diagram_id);
+                Ok(DiagramAccess::public(new_share_id))
+            }
             NewShareIdOutcome::Private => Err(AppError::DiagramPrivate),
         }
+    }
+
+    fn tell_change(&self, diagram_id: &str) {
+        self.access_changes
+            .tell(AccessChange::OfVisibility(diagram_id.to_owned()));
     }
 
     /// The public diagram a share id opens (SH-01.2). `None`, a malformed, unknown or old share id

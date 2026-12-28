@@ -52,7 +52,7 @@
   import CodePane from "#lib/features/code-mode/code-pane.svelte";
   import { CodePaneState } from "#lib/features/code-mode/code-pane-state.svelte.ts";
   import { CodeActions, createCodeCommands } from "#lib/features/code-mode/code-actions.ts";
-  import { CodeJump } from "#lib/features/code-mode/code-jump.svelte.ts";
+  import { CodeJump, showCodeBesideCanvas } from "#lib/features/code-mode/code-jump.svelte.ts";
   import { sessionJumpCanvas } from "#lib/features/code-mode/session-jump-canvas.ts";
   import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
   import { sessionCodeSource } from "#lib/features/code-mode/session-code-source.ts";
@@ -140,6 +140,14 @@
   import { issueFix, type IssueFixContext } from "#lib/features/issues/issue-fixes.ts";
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
   import { orderPanelIssues } from "#lib/features/issues/order-panel-issues.ts";
+  import type { LiveSaving } from "#lib/features/live/live-saving.svelte.ts";
+  import {
+    loadAppUpdatedBanner,
+    loadKeptCodeRestorer,
+    loadLiveSaving,
+    loadRefusedChangesDialog,
+    loadSignedOutBanner,
+  } from "#lib/features/live/load-live-saving.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
@@ -172,6 +180,7 @@
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { liveMessages } from "#lib/i18n/live-messages.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { Announcer, setAnnouncerContext } from "#lib/state/announcer.svelte.ts";
   import { CoreSession, provideCoreSession } from "#lib/state/core-session.svelte.ts";
@@ -234,6 +243,8 @@
   // comes first, so the static build has none of ServerStorage.
   const serverStorage =
     isServerMode && storage.diagrams instanceof ServerStorage ? storage.diagrams : null;
+  /** Live editing (RT-07.1); a constant here for the same reason as the next one. */
+  const loadLive = loadLiveSaving;
   /** Manage access's people and groups (TM-04); a constant here, so its check holds in a function. */
   const loadPeopleRequests = loadServerPeopleAccess;
   /**
@@ -274,7 +285,7 @@
   };
   function takeAccess() {
     if (access !== null && serverStorage !== null) {
-      if (controller.endedAccess === "gone") {
+      if (controller.endedAccess !== null && controller.endedAccess !== "lowered") {
         access.end();
         return;
       }
@@ -285,8 +296,14 @@
   }
   /** After a refused save (TM-03.5): the badge and Share follow what the person may do now. */
   async function followEndedAccess(endedAccess: EndedAccess): Promise<void> {
-    if (endedAccess === "gone" || serverStorage === null) {
+    if (endedAccess !== "lowered") {
       takeAccess();
+      return;
+    }
+    await readAccessAgain();
+  }
+  async function readAccessAgain(): Promise<void> {
+    if (serverStorage === null) {
       return;
     }
     try {
@@ -301,7 +318,8 @@
   }
   /** Manage access was refused (TM-07.4): the editor turns to the level that is left. */
   async function followEndedManaging(): Promise<void> {
-    if (serverStorage === null) {
+    // The live connection may have told it first.
+    if (serverStorage === null || controller.endedAccess !== null) {
       return;
     }
     try {
@@ -318,6 +336,8 @@
       }
     }
   }
+  /** Live editing of the open diagram, for what the port of the controller does not have. */
+  let liveSaving = $state.raw<LiveSaving | null>(null);
   const controller = provideDiagramStorageController(
     new DiagramStorageController({
       session,
@@ -333,6 +353,32 @@
       onAccessEnded: (endedAccess) => void followEndedAccess(endedAccess),
       afterServerSave: (savedDiagramId) => noteServerSave(savedDiagramId),
       onFileChanged: (notice) => diagramCommands.tellFileChanged(notice),
+      loadLive:
+        serverStorage && loadLive
+          ? async (events) => {
+              const { LiveSaving } = await loadLive();
+              const editor = { session, index, selection, expandedTables };
+              liveSaving = new LiveSaving(
+                {
+                  session,
+                  storage: serverStorage,
+                  drafts: storage.recoveryDrafts,
+                  appVersion,
+                  onAdopted: readCodeAgain,
+                  editor,
+                  access: {
+                    mayChange: isChangeAllowed,
+                    endAccess: (endedAccess) => controller.endAccess(endedAccess),
+                    regainAccess: () => controller.regainAccess(),
+                    showLevel: takeAccess,
+                    readAccess: readAccessAgain,
+                  },
+                },
+                events,
+              );
+              return liveSaving;
+            }
+          : undefined,
     }),
   );
   crashRecovery.attach({
@@ -358,6 +404,12 @@
     { onRewritten: (message) => toast.warning(message) },
   );
   session.codeWriter = codePaneState.sync;
+  /** The core follows the text in another way once the diagram is live, so the editor asks again. */
+  function readCodeAgain() {
+    if (codePaneState.isTextReady) {
+      void codePaneState.show();
+    }
+  }
   /** While the code has errors the schema waits, so the two cannot drift apart (CM-04.7). */
   const schemaPause = () =>
     codePaneState.sync.errorCount > 0 ? codeModeMessages.schemaPaused : null;
@@ -605,6 +657,7 @@
       return goto(place.diagramPath(copyId));
     },
     now: currentTimeIso,
+    nameOfUser: (userId) => liveSaving?.nameOf(userId) ?? null,
     place,
     isOnServer,
   });
@@ -666,7 +719,10 @@
       .catch(() => (shareImageLoading = null));
   }
 
-  /** After each server save: its thumbnail, with the revision the server answered (DM-01.6). */
+  /**
+   * After each server save, and while live when it is this person's turn (RT-07.8): its thumbnail,
+   * with the revision the server answered (DM-01.6).
+   */
   function noteServerSave(savedDiagramId: string) {
     const revision = serverStorage?.revisionOf(savedDiagramId) ?? null;
     if (savedDiagramId !== diagramId || revision === null) {
@@ -682,11 +738,15 @@
 
   /** Whether a thumbnail waits or renders, so leaving inside the app finishes it first. */
   function hasThumbnailWork(): boolean {
-    return thumbnailUploaderLoading !== null && (thumbnailUploader?.hasPendingWork ?? true);
+    return (
+      liveSaving?.hasPicturesToSend ||
+      (thumbnailUploaderLoading !== null && (thumbnailUploader?.hasPendingWork ?? true))
+    );
   }
 
   /** Before leaving: the last save's thumbnail is rendered while the session is still open. */
   async function finishThumbnail() {
+    liveSaving?.finishPictures();
     if (!thumbnailUploaderLoading) {
       return;
     }
@@ -1254,6 +1314,9 @@
 
   // The core's events keep the light index, the render cache, the panels and the selection current.
   const stopListening = session.onChange((change) => {
+    if (isServerMode) {
+      liveSaving?.noteChange(change);
+    }
     index.applyChange(change);
     renderCache.applyChange(change);
     details.applyChange(change);
@@ -1274,6 +1337,8 @@
       dialectActions.switchReport = null;
       takeAccess();
       void namedEnums.load();
+      // A live diagram that was loaded again keeps the selection that is still there (RT-01.8).
+      const keptIds = isServerMode && controller.isLive ? selection.selectedIds : [];
       selection.clear();
       // A diagram with Table comments collapsed opens with comments hidden (DM-05.5).
       layout.showCommentsAsDiagramSays(session.areCommentsCollapsed);
@@ -1282,7 +1347,13 @@
         .setCommentsShown(layout.areCommentsShown)
         .catch(() => {})
         .then(() => index.load(session))
-        .then(() => (documentVersion = openCount));
+        .then(() => {
+          documentVersion = openCount;
+          const idsStillThere = keptIds.filter((id) => index.get(id));
+          if (idsStillThere.length > 0 && selection.selectedIds.length === 0) {
+            selection.selectMany(idsStillThere);
+          }
+        });
     });
   });
 
@@ -1544,6 +1615,7 @@
     stopListening();
     tabLock.close();
     controller.stopAutosave();
+    controller.closeLive();
     dismissFileChangedNotice();
     session.close();
   });
@@ -1551,8 +1623,10 @@
   // A recovery draft shortly after every change (PG-08.3), while this tab edits the diagram.
   $effect(() => {
     if (session.isDirty && tabLock.isEditingHere) {
-      // Reading the revision makes every change run this again.
+      // Reading the revision makes every change run this again, and code with errors, which leaves the
+      // diagram as it is, does by being typed and read.
       void session.revision;
+      void session.codeWriter?.isAhead;
       controller.noteChange();
       rememberChangedDiagram(diagramId, place);
     }
@@ -1581,7 +1655,15 @@
   }
 
   async function restoreRecoveredChanges() {
-    await controller.restoreRecoveryDraft();
+    const restored = await controller.restoreRecoveryDraft();
+    if (isServerMode && restored === "sent") {
+      if (liveSaving?.keptCode) {
+        // The code says it itself, once it has its place.
+        return;
+      }
+      toast(liveMessages.keptSent);
+      return;
+    }
     if (controller.status === "ready") {
       toast(messages.recovery.restored);
       await startTabLock();
@@ -1630,7 +1712,7 @@
     if (
       isInAppNavigation &&
       controller.savesBeforeLeaving &&
-      (controller.hasUnsavedChanges || controller.isSaving)
+      (controller.hasUnsavedChanges || controller.isSaving || session.hasPendingEdits())
     ) {
       navigation.cancel();
       if (navigation.to) {
@@ -1706,6 +1788,17 @@
     }
   }
 
+  /** Reload after an update of the server (RT-04.8), only once the browser has what waits. */
+  async function reloadUpdatedApp() {
+    if (await controller.keepForNextPage()) {
+      isLeaveConfirmed = true;
+      location.reload();
+      return;
+    }
+    const labels = liveMessages.appUpdated;
+    toast.error(labels.notKept, { description: labels.notKeptHint });
+  }
+
   async function leave() {
     const url = pendingLeaveUrl;
     pendingLeaveUrl = null;
@@ -1734,7 +1827,11 @@
   type PendingOpen = { openHere: () => Promise<unknown>; openInNewWindow: () => void };
   let pendingOpen = $state<PendingOpen | null>(null);
 
-  function whenSaved(openHere: PendingOpen["openHere"], openInNewWindow: () => void) {
+  async function whenSaved(openHere: PendingOpen["openHere"], openInNewWindow: () => void) {
+    if (controller.isLive && controller.hasUnsavedChanges) {
+      // On its way already, so there is nothing to ask (RT-07.1).
+      await controller.saveBeforeLeaving();
+    }
     if (!controller.hasUnsavedChanges) {
       void openHere();
       return;
@@ -1784,7 +1881,7 @@
    * unsaved changes, otherwise the question's button.
    */
   function openFromDevice() {
-    whenSaved(
+    void whenSaved(
       () => diagramCommands.open(),
       () => void diagramCommands.open({ where: "new_window" }),
     );
@@ -1867,7 +1964,7 @@
   function openSavedDiagram(savedDiagramId: string) {
     isSavedDiagramsDialogOpen = false;
     const diagramPath = place.diagramPath(savedDiagramId);
-    whenSaved(
+    void whenSaved(
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
       () => goto(diagramPath),
       () => void window.open(diagramPath, "_blank"),
@@ -2185,6 +2282,29 @@
       {/await}
     {/if}
 
+    {#if liveSaving?.signedOut && loadSignedOutBanner && !layout.isPresenting}
+      {@const signedOut = liveSaving.signedOut}
+      {#await loadSignedOutBanner() then SignedOutBanner}
+        <SignedOutBanner
+          {signedOut}
+          hasUnsavedChanges={controller.hasUnsavedChanges}
+          isBusy={isAnsweringConflict}
+          onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
+          onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
+        />
+      {/await}
+    {/if}
+
+    {#if liveSaving?.isAppUpdated && loadAppUpdatedBanner && !layout.isPresenting}
+      {#await loadAppUpdatedBanner() then AppUpdatedBanner}
+        <AppUpdatedBanner
+          hasUnsavedChanges={controller.hasUnsavedChanges}
+          isBusy={isAnsweringConflict}
+          onReload={() => void answerConflict(reloadUpdatedApp)}
+        />
+      {/await}
+    {/if}
+
     <div class="relative flex min-h-0 flex-1">
       {#if layout.isLeftPanelOpen && !layout.isPresenting}
         <LeftPanel>
@@ -2348,10 +2468,33 @@
     <RevisionConflictDialog
       isOpen={controller.isConflictDialogOpen}
       isBusy={isAnsweringConflict}
+      words={isServerMode && controller.conflictQuestion?.isAfterBeingAway
+        ? liveMessages.changedWhileAway
+        : undefined}
       onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
       onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
       onClose={() => diagramCommands.closeConflictQuestion()}
     />
+    {#if liveSaving && liveSaving.refusedChanges.length > 0 && loadRefusedChangesDialog}
+      {#await loadRefusedChangesDialog() then RefusedChangesDialog}
+        <RefusedChangesDialog
+          changes={liveSaving.refusedChanges}
+          onClose={() => liveSaving?.closeRefusedChanges()}
+        />
+      {/await}
+    {/if}
+    {#if liveSaving?.keptCode && loadKeptCodeRestorer && controller.status === "ready"}
+      {@const kept = liveSaving.keptCode}
+      {#await loadKeptCodeRestorer() then KeptCodeRestorer}
+        <KeptCodeRestorer
+          {kept}
+          code={codePaneState}
+          isEditable={isEditable()}
+          showCode={() => showCodeBesideCanvas(layout)}
+          onDone={() => liveSaving?.keptCodeDone()}
+        />
+      {/await}
+    {/if}
     <FileChangedDialog
       isOpen={controller.fileChangedQuestion !== null}
       fileName={controller.fileChangedQuestion?.fileName ?? ""}

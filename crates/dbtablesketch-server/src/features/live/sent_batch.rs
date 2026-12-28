@@ -154,6 +154,11 @@ pub struct RefusedBatch {
 }
 
 impl RefusedBatch {
+    /// Whether the person's level is the reason, and nothing about the batch.
+    pub(super) fn is_for_the_level(&self) -> bool {
+        matches!(self.code, RefusalCode::Server("forbidden"))
+    }
+
     /// The sender may not change the diagram.
     pub(super) fn level_too_low(batch_id: &str) -> Self {
         Self {

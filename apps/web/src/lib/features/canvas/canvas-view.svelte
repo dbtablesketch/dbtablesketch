@@ -785,7 +785,9 @@
     // (CV-01.4), as on the design preview, until the drop saves where it is.
     // Past that place the core sends the table only as a stub (for a line into the view), which
     // would swap the dragged card for a name-only box, so the shown card stays then too.
-    const isHeld = (node: CanvasNode) => node.dragging === true || localBoxes.has(node.id);
+    // One that somebody else deleted meanwhile is held no longer (RT-01.8).
+    const isHeld = (node: CanvasNode) =>
+      (node.dragging === true || localBoxes.has(node.id)) && index.get(node.id) !== undefined;
     const shownById = new Map(nodes.map((node) => [node.id, node]));
     const fromBuild = builtNodes.map((built) => {
       const shown = shownById.get(built.id);
@@ -961,6 +963,9 @@
 
   function rememberDraggedBoxes(draggedNodes: CanvasNode[]) {
     for (const node of draggedNodes) {
+      if (!index.get(node.id)) {
+        continue;
+      }
       localBoxes.set(node.id, {
         ...localBoxes.get(node.id),
         x: node.position.x,
@@ -1037,11 +1042,15 @@
     return "touches" in event ? (event.touches[0] ?? event.changedTouches[0] ?? null) : event;
   }
 
+  /** The table or note the pointer holds and all that move with it, while Svelte Flow drags them. */
+  let heldNodes: { grabbedId: Id | null; ids: Id[] } | null = null;
+
   const handleDragStart: NodeTargetEventWithPointer<MouseEvent | TouchEvent, CanvasNode> = ({
     targetNode,
     nodes: draggedNodes,
     event,
   }) => {
+    heldNodes = { grabbedId: targetNode?.id ?? null, ids: draggedNodes.map((node) => node.id) };
     rememberDraggedBoxes(draggedNodes);
     if (
       targetNode &&
@@ -1114,6 +1123,9 @@
     targetNode,
     event,
   }) => {
+    if (heldNodes === null) {
+      return;
+    }
     rememberDraggedBoxes(draggedNodes);
     if (targetNode && draggedNodes.length === 1) {
       guideSingleDrag(event, targetNode);
@@ -1125,6 +1137,11 @@
   const handleDragStop: NodeTargetEventWithPointer<MouseEvent | TouchEvent, CanvasNode> = async ({
     nodes: draggedNodes,
   }) => {
+    if (heldNodes === null) {
+      // It ended when somebody else deleted the table under the pointer.
+      return;
+    }
+    heldNodes = null;
     stopScrollAtEdge();
     alignmentGuides = [];
     const guidedDrag = singleDrag;
@@ -1139,27 +1156,66 @@
         const guided = guidedDrag?.id === node.id ? localBoxes.get(node.id) : undefined;
         const position = guided ?? internal?.internals.positionAbsolute ?? node.position;
         return { id: node.id, x: position.x, y: position.y };
-      })
-      .filter((move) => {
-        const entry = index.get(move.id);
-        return !entry || Math.round(move.x) !== entry.x || Math.round(move.y) !== entry.y;
       });
+    await saveDraggedPlaces(moves);
+  };
+
+  /** Saves where a drag ended, but for what somebody else deleted meanwhile. */
+  async function saveDraggedPlaces(places: { id: Id; x: number; y: number }[]): Promise<void> {
+    const moves = places.filter((move) => {
+      const entry = index.get(move.id);
+      return entry && (Math.round(move.x) !== entry.x || Math.round(move.y) !== entry.y);
+    });
     const [noteMove] = moves;
     const isMoved =
-      noteMove && draggedNodes.every((node) => node.type === "sticky-note")
+      noteMove && places.every((place) => index.get(place.id)?.kind === "note")
         ? await notesAndGroups.moveNote(noteMove.id, noteMove)
         : await actions.moveTables(moves, messages.tableEditing.labels.dragged(moves.length));
-    for (const node of draggedNodes) {
-      localBoxes.delete(node.id);
+    for (const place of places) {
+      localBoxes.delete(place.id);
     }
     if (!isMoved) {
       reusableNodes = new Map();
     }
     localBoxesVersion += 1;
-  };
+  }
+
+  // Somebody else deleted something that a gesture holds (RT-01.8): it goes, and when the pointer held
+  // it, the drag ends there and what moved with it stays where it is. Svelte Flow ends its part of
+  // the drag by itself.
+  $effect(() => {
+    const { entries } = index;
+    untrack(() => {
+      const goneIds = [...localBoxes.keys()].filter((id) => !entries.has(id));
+      if (goneIds.length === 0) {
+        return;
+      }
+      for (const id of goneIds) {
+        localBoxes.delete(id);
+      }
+      localBoxesVersion += 1;
+      const held = heldNodes;
+      if (!held?.grabbedId || !goneIds.includes(held.grabbedId)) {
+        return;
+      }
+      heldNodes = null;
+      singleDrag = null;
+      alignmentGuides = [];
+      stopScrollAtEdge();
+      void saveDraggedPlaces(
+        held.ids.flatMap((id) => {
+          const box = localBoxes.get(id);
+          return box ? [{ id, x: box.x, y: box.y }] : [];
+        }),
+      );
+    });
+  });
 
   /** A resize gesture moved (TB-11.3): Svelte Flow draws the new box until it ends. */
   function showTableBox(tableId: Id, x: number, width: number): void {
+    if (!index.get(tableId)) {
+      return;
+    }
     const internal = flow.getInternalNode(tableId);
     const y = internal?.internals.positionAbsolute.y ?? index.get(tableId)?.y ?? 0;
     localBoxes.set(tableId, { x, y, width });
@@ -1172,7 +1228,10 @@
   /** One `layout.resize` (and move) when the resize ends; the box stays until the core has it. */
   async function resizeTable(tableId: Id, x: number, width: number): Promise<void> {
     const entry = index.get(tableId);
-    localBoxes.set(tableId, { x, y: entry?.y ?? 0, width });
+    if (!entry) {
+      return;
+    }
+    localBoxes.set(tableId, { x, y: entry.y, width });
     const isResized = await actions.resizeTable(tableId, x, width);
     localBoxes.delete(tableId);
     if (!isResized) {
@@ -1307,6 +1366,9 @@
       const deltaX = pointerNow.x - pointerStart.x;
       const deltaY = pointerNow.y - pointerStart.y;
       for (const [tableId, start] of starts) {
+        if (!index.get(tableId)) {
+          continue;
+        }
         const position = { x: layout.snap(start.x + deltaX), y: layout.snap(start.y + deltaY) };
         localBoxes.set(tableId, { ...localBoxes.get(tableId), ...position });
         if (flow.getNode(tableId)) {
@@ -1414,6 +1476,9 @@
     let hasMoved = false;
     /** The dragged edges follow the pointer, in diagram units, so also after a scroll. */
     const resizeNoteTo = (pointer: ScreenPointer) => {
+      if (!index.get(noteId)) {
+        return;
+      }
       const pointerNow = flowPointOf(pointer);
       bounds = resizedNoteBounds(
         startBounds,
@@ -1449,7 +1514,7 @@
       },
       () => {
         stopScrollAtEdge();
-        if (hasMoved) {
+        if (hasMoved && index.get(noteId)) {
           void finishNoteResize(noteId, bounds);
         }
       },

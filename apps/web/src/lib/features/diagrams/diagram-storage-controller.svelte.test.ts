@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import blogFileText from "../../../../../../packages/file-format/fixtures/valid/blog.dbts.json?raw";
 import newerBlogFileText from "../../../../../../packages/file-format/fixtures/newer/blog-version-9.dbts.json?raw";
 import { startCoreWorker } from "#lib/core";
+import type { LiveSavingEvents, LiveSavingPort } from "#lib/features/live/live-saving-port.ts";
 import { messages } from "#lib/i18n/en.ts";
 import { CoreSession } from "#lib/state/core-session.svelte.ts";
 import { openBrowserDatabase, sharedDatabaseConnection } from "#lib/storage/browser-database.ts";
@@ -17,7 +18,12 @@ import {
   type FileSystemAccess,
   type OpenedFile,
 } from "#lib/storage/file-storage.ts";
-import { RecoveryDrafts } from "#lib/storage/recovery-drafts.ts";
+import {
+  RecoveryDrafts,
+  type KeptChanges,
+  type KeptInDraft,
+  type RecoveryDraft,
+} from "#lib/storage/recovery-drafts.ts";
 import { ServerStorage } from "#lib/storage/server-storage.ts";
 import { StorageError, type StorageAdapter } from "#lib/storage/storage-adapter.ts";
 import { StoragePersistence } from "#lib/storage/storage-persistence.svelte.ts";
@@ -216,6 +222,8 @@ function browser(
     onAccessEnded?: (endedAccess: EndedAccess) => void;
     /** Called when the linked file is found changed on disk. */
     onFileChanged?: (notice: FileChangedNotice) => void;
+    /** Server mode: what makes a diagram live (RT-07.1); without it all is saved whole. */
+    loadLive?: (events: LiveSavingEvents) => Promise<LiveSavingPort>;
   } = {},
 ) {
   const databaseFactory = new IDBFactory();
@@ -257,6 +265,7 @@ function browser(
         isSavingAllowed: options.isSavingAllowed,
         onAccessEnded: options.onAccessEnded,
         onFileChanged: options.onFileChanged,
+        loadLive: options.loadLive,
       });
       return { session, storage, controller };
     },
@@ -359,6 +368,84 @@ function fakeDiagramServer(documentText: string) {
     return json(500, { error: { code: "internal", message: "Not in this fake." } });
   }) as typeof fetch;
   return { stored, saves, created, failure, refusal, saveElsewhere, holdNextSave, fetchFunction };
+}
+
+/** Live editing that the test plays: it opens the server's diagram and says what it was asked. */
+class FakeLiveSaving implements LiveSavingPort {
+  isInUse = false;
+  isSending = false;
+  isSignedOut = false;
+  isOffline = false;
+  isAppUpdated = false;
+  hasUnsentCode = false;
+  waitingCount = 0;
+  isSendingKept = false;
+  /** What the draft has to say of the open document. */
+  kept: KeptInDraft | null | undefined = undefined;
+  /** Whether the changes of an earlier page can go over the connection. */
+  canSendKept = false;
+  readonly calls: string[] = [];
+  /** What `whenConfirmed` answers next. */
+  isConfirmed = true;
+  events: LiveSavingEvents | null = null;
+  readonly #documentText: string;
+
+  constructor(documentText: string) {
+    this.#documentText = documentText;
+  }
+
+  readonly load = async (events: LiveSavingEvents): Promise<LiveSavingPort> => {
+    this.events = events;
+    return this;
+  };
+
+  async open(diagramId: string, keptDraft?: RecoveryDraft | null): Promise<void> {
+    const sent = keptDraft?.kept?.isSentByItself ? " and sends what waited" : "";
+    this.calls.push(`open ${diagramId}${sent}`);
+    await this.events!.openBytes(bytesOf(this.#documentText));
+    this.isInUse = true;
+    this.isSending = true;
+  }
+
+  adopt(diagramId: string): void {
+    this.calls.push(`adopt ${diagramId}`);
+    this.isInUse = true;
+    this.isSending = true;
+  }
+
+  async whenConfirmed(): Promise<boolean> {
+    this.calls.push("whenConfirmed");
+    return this.isConfirmed;
+  }
+
+  async readKept(): Promise<KeptInDraft | null | undefined> {
+    return this.kept;
+  }
+
+  sendKept(): boolean {
+    this.calls.push("sendKept");
+    return this.canSendKept;
+  }
+
+  dropKept(): void {
+    this.calls.push("dropKept");
+  }
+
+  followDraft(kept: KeptChanges): void {
+    this.calls.push(`followDraft ${kept.revision}`);
+  }
+
+  leave(): void {
+    this.isInUse = false;
+    this.isSending = false;
+  }
+
+  /** There is no connection to be had any more (RT-07.7). */
+  becomeUnavailable(): void {
+    this.isInUse = false;
+    this.isSending = false;
+    this.events!.unavailable();
+  }
 }
 
 function openedFile(
@@ -2255,6 +2342,335 @@ describe("DiagramStorageController", () => {
     page.controller.reportCoreStopped();
     expect(page.controller.status).toBe("failed");
     expect(page.controller.loadProblem).toBe(messages.coreCrash.stoppedTooOften);
+  });
+});
+
+describe("while the diagram is live", () => {
+  async function openLive() {
+    const server = fakeDiagramServer(blogFileText);
+    const live = new FakeLiveSaving(blogFileText);
+    const thisBrowser = browser({ server, loadLive: live.load });
+    const page = await thisBrowser.openPage();
+    await page.controller.openSaved(blogId);
+    expect(page.controller.status).toBe("ready");
+    return { server, live, thisBrowser, ...page };
+  }
+
+  test("RT-07.1 no autosave runs, and Save sends nothing whole", async () => {
+    const { server, live, controller } = await openLive();
+    expect(live.calls).toEqual([`open ${blogId}`]);
+    expect(controller.isLive).toBe(true);
+    await controller.rename("Company blog");
+    controller.noteChange();
+    expect(controller.canAutosave).toBe(false);
+    expect(controller.saveStatus.kind).toBe("saving");
+    await controller.saveWhenHidden();
+    await waitLongerThanAutosave();
+    expect(await controller.save()).toEqual({ ok: true, fileProblem: null });
+    expect(live.calls).toContain("whenConfirmed");
+    expect(server.saves).toEqual([]);
+  });
+
+  test("RT-07.1 without a network Save says so and the changes stay unsaved", async () => {
+    const { server, live, controller } = await openLive();
+    await controller.rename("Company blog");
+    live.isSending = false;
+    live.isConfirmed = false;
+    expect(controller.saveStatus.kind).toBe("unsaved");
+    expect(await controller.save()).toEqual({ ok: false, reason: "storage", problem: "offline" });
+    expect(controller.savesBeforeLeaving).toBe(true);
+    expect(await controller.saveBeforeLeaving()).toBe(false);
+    expect(server.saves).toEqual([]);
+  });
+
+  test("RT-04.4 signed out, Save leaves the words to the banner and leaving asks", async () => {
+    const { server, live, controller } = await openLive();
+    await controller.rename("Company blog");
+    live.isSending = false;
+    live.isConfirmed = false;
+    live.isSignedOut = true;
+    expect(await controller.save()).toEqual({ ok: false, reason: "signed_out" });
+    expect(await controller.saveBeforeLeaving()).toBe(false);
+    expect(controller.hasUnsavedChanges).toBe(true);
+    expect(server.saves).toEqual([]);
+  });
+
+  test("RT-04.3 a lost level keeps the changes as not saved, and edit lets them go on", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    controller.endAccess("lowered");
+    // With nothing unsaved the diagram is as saved as before.
+    expect(controller.saveStatus.kind).toBe("saved");
+    controller.regainAccess();
+
+    await controller.rename("Company blog");
+    live.isSending = false;
+    controller.endAccess("lowered");
+    expect(controller.saveStatus.kind).toBe("not_saved");
+    expect(await controller.save()).toEqual({ ok: false, reason: "read_only" });
+    await controller.flushDraft();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).not.toBeNull();
+
+    controller.regainAccess();
+    live.isSending = true;
+    expect(controller.endedAccess).toBeNull();
+    expect(controller.saveStatus.kind).toBe("saving");
+    expect(await controller.save()).toEqual({ ok: true, fileProblem: null });
+  });
+
+  test("a stored change gives the time, and a confirmed one drops the draft of this visit", async () => {
+    const { live, controller, session, thisBrowser } = await openLive();
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).not.toBeNull();
+
+    // The real one confirms by the core's `dirty`, which this core tells after a serialize.
+    await session.serialize();
+    live.events!.stored("2026-12-28T09:30:00.000Z");
+    live.events!.confirmed();
+    expect(controller.savedAt).toBe("2026-12-28T09:30:00.000Z");
+    expect(controller.saveStatus.kind).toBe("saved");
+    await vi.waitFor(async () => expect(await thisBrowser.recoveryDrafts.read(blogId)).toBeNull());
+  });
+
+  test("RT-07.8 the pictures are asked for when it is this editor's turn, not with each change", async () => {
+    const live = new FakeLiveSaving(blogFileText);
+    const askedFor: string[] = [];
+    const thisBrowser = browser({
+      server: fakeDiagramServer(blogFileText),
+      loadLive: live.load,
+      afterServerSave: (diagramId) => void askedFor.push(diagramId),
+    });
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+    live.events!.confirmed();
+    expect(askedFor).toEqual([]);
+    live.events!.picturesDue();
+    expect(askedFor).toEqual([blogId]);
+  });
+
+  test("RT-07.7 without a connection the changes are saved whole by themselves", async () => {
+    const { server, live, controller } = await openLive();
+    // What the real one loads through this storage, which has to know the revision to save over.
+    await controller.rename("Company blog");
+    live.becomeUnavailable();
+    expect(controller.isLive).toBe(false);
+    await vi.waitFor(() => expect(server.saves.length + server.created.size).toBe(1));
+    await vi.waitFor(() => expect(controller.saveStatus.kind).toBe("saved"));
+  });
+
+  test("a diagram the server does not have yet is live once it is saved", async () => {
+    const server = fakeDiagramServer(blogFileText);
+    const live = new FakeLiveSaving(blogFileText);
+    const { controller } = await browser({ server, loadLive: live.load }).openPage();
+    await controller.openFile(openedFile("blog.dbts.json", blogFileText));
+    expect(controller.isLive).toBe(false);
+    await controller.rename("Company blog");
+    expect(await controller.save()).toEqual({ ok: true, fileProblem: null });
+    expect(live.calls).toEqual([`adopt ${blogId}`]);
+    expect(controller.isLive).toBe(true);
+    expect(server.created.size).toBe(1);
+  });
+
+  test("a recovered draft is saved whole, and the diagram is live again then", async () => {
+    const server = fakeDiagramServer(blogFileText);
+    const live = new FakeLiveSaving(blogFileText);
+    const thisBrowser = browser({ server, loadLive: live.load });
+    await thisBrowser.recoveryDrafts.write({
+      diagramId: blogId,
+      bytes: bytesOf(blogFileText.replace('"name": "Blog"', '"name": "Recovered"')),
+      writtenAt: "2026-12-28T12:00:00.000Z",
+    });
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+    await controller.restoreRecoveryDraft();
+    expect(controller.diagramName).toBe("Recovered");
+    expect(controller.isLive).toBe(false);
+    expect(controller.saveStatus.kind).toBe("unsaved");
+    expect(await controller.save()).toEqual({ ok: true, fileProblem: null });
+    expect(live.calls.at(-1)).toBe(`adopt ${blogId}`);
+    expect(controller.isLive).toBe(true);
+  });
+
+  test("CR-02.4 after a crash it is loaded again, or its draft opened when changes waited", async () => {
+    const { live, session, controller } = await openLive();
+    await crashAndRestartCore({ session, controller });
+    expect(live.calls).toEqual([`open ${blogId}`, `open ${blogId}`]);
+    expect(controller.isLive).toBe(true);
+
+    const waiting = await openLive();
+    waiting.thisBrowser.clock.time = "2026-12-28T12:00:00.000Z";
+    await waiting.controller.rename("Company blog");
+    waiting.controller.noteChange();
+    await waiting.controller.flushDraft();
+    await crashAndRestartCore(waiting);
+    expect(waiting.controller.diagramName).toBe("Company blog");
+    expect(waiting.controller.isLive).toBe(false);
+    expect(waiting.controller.hasUnsavedChanges).toBe(true);
+  });
+
+  /** What waits of the person's, in a draft of their own. */
+  const keptInDraft = (changes: Partial<KeptChanges> = {}): KeptInDraft => ({
+    diagramId: `${blogId}/sara`,
+    kept: {
+      userId: "sara",
+      revision: 3,
+      changes: [
+        {
+          message: {
+            type: "batch",
+            batch_id: "mine",
+            base_revision: 3,
+            created_ids: [],
+            operations: [{ op: "diagram.update", set: { name: "Company blog" } }],
+          },
+          label: "Rename diagram",
+        },
+      ],
+      unsentCode: null,
+      isSentByItself: false,
+      ...changes,
+    },
+  });
+
+  test("CR-02.4 after a crash what waited is sent from the draft, over nobody's changes", async () => {
+    const { live, session, controller, thisBrowser } = await openLive();
+    thisBrowser.clock.time = "2026-12-28T12:00:00.000Z";
+    live.kept = keptInDraft();
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).toBeNull();
+    expect(await thisBrowser.recoveryDrafts.idsBeginningWith(`${blogId}/`)).toEqual([
+      `${blogId}/sara`,
+    ]);
+    await crashAndRestartCore({ session, controller });
+    expect(live.calls.at(-1)).toBe(`open ${blogId} and sends what waited`);
+    expect(controller.isLive).toBe(true);
+    live.events!.keptSettled(`${blogId}/sara`);
+    await vi.waitFor(async () =>
+      expect(await thisBrowser.recoveryDrafts.read(`${blogId}/sara`)).toBeNull(),
+    );
+  });
+
+  test("no draft is written while the server has everything", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    live.kept = null;
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).toBeNull();
+  });
+
+  test("RT-04.5 without a network the status says how many changes wait", async () => {
+    const { live, controller } = await openLive();
+    await controller.rename("Company blog");
+    live.isSending = false;
+    live.isOffline = true;
+    live.waitingCount = 3;
+    expect(describeSaveStatus(controller.saveStatus, new Date())).toBe(
+      "Offline. 3 changes are waiting.",
+    );
+    live.waitingCount = 1;
+    expect(describeSaveStatus(controller.saveStatus, new Date())).toBe(
+      "Offline. 1 change is waiting.",
+    );
+    expect(controller.hasUnsavedChanges).toBe(true);
+  });
+
+  test("RT-06.2 with code that stays here the status and Save say what to do", async () => {
+    const { live, session, controller } = await openLive();
+    let errorCount = 1;
+    session.codeWriter = {
+      isAhead: true,
+      get errorCount() {
+        return errorCount;
+      },
+      sendNow: () => {},
+      whenSent: async () => {},
+    };
+    live.hasUnsentCode = true;
+    live.waitingCount = 0;
+    const status = () => describeSaveStatus(controller.saveStatus, new Date());
+    expect(status()).toBe("Fix the errors in the code to save it.");
+    expect(controller.hasUnsavedChanges).toBe(true);
+    expect(await controller.save()).toEqual({ ok: false, reason: "code_waits", hasErrors: true });
+    errorCount = 0;
+    expect(await controller.save()).toMatchObject({ reason: "code_waits", hasErrors: false });
+    expect(status()).toBe("Your code is not saved. Change it to send it again.");
+  });
+
+  test("RT-06.2 a draft that came back is gone once the server has everything", async () => {
+    const { live, session, controller, thisBrowser } = await openLive();
+    const draftId = `${blogId}/sara`;
+    await thisBrowser.recoveryDrafts.write({
+      ...keptInDraft(),
+      bytes: new ArrayBuffer(0),
+      writtenAt: "2026-12-28T12:00:00.000Z",
+    });
+    await controller.rename("Company blog");
+    live.events!.keptSettled(draftId);
+    expect(await thisBrowser.recoveryDrafts.read(draftId)).not.toBeNull();
+    await session.serialize();
+    live.events!.confirmed();
+    await vi.waitFor(async () => expect(await thisBrowser.recoveryDrafts.read(draftId)).toBeNull());
+  });
+
+  test("RT-04.6 after too long away it asks, and Reload leaves out what waited", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    live.kept = keptInDraft();
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    live.events!.changedWhileAway();
+    expect(controller.conflictQuestion).toEqual({ storedRevision: null, isAfterBeingAway: true });
+    expect(controller.isConflictDialogOpen).toBe(true);
+    controller.closeConflictDialog();
+    expect(await controller.save()).toEqual({ ok: false, reason: "storage", problem: "conflict" });
+    expect(controller.isConflictDialogOpen).toBe(true);
+
+    await controller.reloadStoredVersion();
+    expect(controller.conflictQuestion).toBeNull();
+    expect(controller.diagramName).toBe("Blog");
+    expect(await thisBrowser.recoveryDrafts.read(`${blogId}/sara`)).toBeNull();
+  });
+
+  test("RT-04.8 after an update what waits is kept before the page is loaded again", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    await controller.rename("Company blog");
+    live.isAppUpdated = true;
+    live.isConfirmed = false;
+    live.kept = keptInDraft({ isSentByItself: true });
+    expect(await controller.save()).toEqual({ ok: false, reason: "app_updated" });
+    expect(await controller.keepForNextPage()).toBe(true);
+    const draft = await thisBrowser.recoveryDrafts.read(`${blogId}/sara`);
+    expect(draft?.kept?.isSentByItself).toBe(true);
+  });
+
+  test("PG-08.3 kept changes are sent on Restore, or opened when they cannot be, and dropped", async () => {
+    const { live, controller } = await openLive();
+    const draft = {
+      ...keptInDraft(),
+      bytes: bytesOf(blogFileText.replace('"name": "Blog"', '"name": "Recovered"')),
+      writtenAt: "2026-12-28T12:00:00.000Z",
+    };
+    live.events!.keptFound(draft);
+    live.canSendKept = true;
+    expect(await controller.restoreRecoveryDraft()).toBe("sent");
+    expect(controller.recoveryDraft).toBeNull();
+    expect(controller.isLive).toBe(true);
+
+    live.events!.keptFound(draft);
+    await controller.discardRecoveryDraft();
+    expect(live.calls.at(-1)).toBe("dropKept");
+    expect(controller.recoveryDraft).toBeNull();
+
+    live.events!.keptFound(draft);
+    live.canSendKept = false;
+    expect(await controller.restoreRecoveryDraft()).toBe("opened");
+    expect(controller.diagramName).toBe("Recovered");
+    expect(live.calls.at(-1)).toBe("followDraft 3");
+    expect(controller.hasUnsavedChanges).toBe(true);
   });
 });
 

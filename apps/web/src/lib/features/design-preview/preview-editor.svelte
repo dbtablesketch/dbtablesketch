@@ -94,6 +94,17 @@
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import RevisionConflictDialog from "#lib/features/diagrams/revision-conflict-dialog.svelte";
+  import { liveMessages } from "#lib/i18n/live-messages.ts";
+  import { showConflictNotice, type Conflict } from "#lib/features/live/conflict-notice.ts";
+  import { showUnavailableNotice } from "#lib/features/live/unavailable-notice.ts";
+  import {
+    loadAppUpdatedBanner,
+    loadRefusedChangesDialog,
+    loadSignedOutBanner,
+    loadUnplacedCodeDialog,
+  } from "#lib/features/live/load-live-saving.ts";
+  import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
   import { documentBytes } from "#lib/storage/diagram-document.ts";
@@ -268,7 +279,17 @@
    * with Share (SH-02), `?show=sharing-team` is one in a team, with its people and groups in Manage
    * access (TM-04), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
    * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
-   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5). Read once, when the preview opens.
+   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5), `?show=diagram-deleted`
+   * is one that somebody deleted meanwhile (RT-04.3), `?show=signed-out` and `?show=other-account` are
+   * one whose person was signed out (RT-04.4), `?show=offline` is one whose changes wait for the network
+   * (RT-04.5), `?show=refused-changes` lists what was refused after that, `?show=changed-while-away` asks
+   * after more than a day (RT-04.6), `?show=app-updated` is one after an update of the server (RT-04.8), and
+   * `?show=code-errors` is one whose typed code has errors (RT-06.2), `?show=unplaced-code` shows code of
+   * an earlier page that has no place any more,
+   * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
+   * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
+   * `?show=live-unavailable` the one that there is no live editing (RT-07.7). Read once, when
+   * the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -277,7 +298,19 @@
     shownOnOpen === "playground" || (isServerMode && place.kind === "browser");
   /** Share (SH-02): where the server keeps the diagrams, and where `?show=sharing` asks for it. */
   const endedAccess: EndedAccess | null =
-    shownOnOpen === "access-lowered" ? "lowered" : shownOnOpen === "access-ended" ? "gone" : null;
+    shownOnOpen === "access-lowered"
+      ? "lowered"
+      : shownOnOpen === "access-ended"
+        ? "gone"
+        : shownOnOpen === "diagram-deleted"
+          ? "deleted"
+          : null;
+  const signedOut =
+    shownOnOpen === "signed-out"
+      ? "signed_out"
+      : shownOnOpen === "other-account"
+        ? "other_account"
+        : null;
   const shownLevel =
     shownOnOpen === "view-only" || endedAccess === "lowered"
       ? "view"
@@ -292,7 +325,7 @@
     (isServerMode && place.kind === "server")
       ? createPreviewAccess(shownLevel, shownOnOpen === "sharing-team")
       : null;
-  if (endedAccess === "gone") {
+  if (endedAccess === "gone" || endedAccess === "deleted") {
     access?.end();
   }
   /** Why the diagram cannot be changed, in the app's words. */
@@ -321,7 +354,46 @@
     saving.fileName = "orders.dbts.json";
     saving.folderName = null;
   }
+  /** A change that was refused, with what was written in it, and one that another one replaced. */
+  function previewConflicts(): [refused: Conflict, replaced: Conflict] {
+    const { conflicts } = liveMessages;
+    const typeOfEmail = conflicts.fieldOf(conflicts.otherField("type"), "users.email");
+    const replaced = conflicts.yoursReplaced("Omar", typeOfEmail, "text", "varchar(255)");
+    const reason = conflicts.deleted("Omar", conflicts.named("table", "users"));
+    const step = conflicts.step(messages.columnEditing.labels.comment("added to", "users.email"));
+    const lostText = "Every address a customer had";
+    return [
+      { text: conflicts.notApplied(step, reason), lostText, isLostTextUnsaid: true },
+      { text: replaced, lostText: null },
+    ];
+  }
+  let refusedChanges = $state.raw<readonly Conflict[]>(
+    shownOnOpen === "refused-changes" ? previewConflicts() : [],
+  );
+  let unplacedCode = $state.raw<readonly string[]>(
+    shownOnOpen === "unplaced-code"
+      ? ["  status order_status [not null, default: 'new'", "Ref: orders.coupon_id > coupons."]
+      : [],
+  );
+  let isAwayQuestionOpen = $state(shownOnOpen === "changed-while-away");
+  function closeAwayQuestion(notice: string) {
+    isAwayQuestionOpen = false;
+    toast(notice);
+  }
   onMount(() => {
+    if (shownOnOpen === "deleted-by-others") {
+      showRemovalNotice({ person: "Omar", kind: "table", count: 1, typedText: null });
+      const typedText = "Every address a customer had";
+      showRemovalNotice({ person: "Omar", kind: "column", count: 1, typedText });
+    }
+    if (shownOnOpen === "live-unavailable") {
+      showUnavailableNotice();
+    }
+    if (shownOnOpen === "conflicts") {
+      const [refused, replaced] = previewConflicts();
+      showConflictNotice([replaced]);
+      showConflictNotice([refused, replaced]);
+    }
     saving.tellFileChanged("opening");
     return dismissFileChangedNotice;
   });
@@ -345,9 +417,13 @@
   });
   const savedState = $derived(
     describeSaveStatus(
-      endedAccess === null
-        ? saving.status
-        : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
+      shownOnOpen === "offline"
+        ? { kind: "offline", place: "server", fileName: null, waitingCount: 3 }
+        : shownOnOpen === "code-errors"
+          ? { kind: "code_waits", hasErrors: true }
+          : endedAccess === null
+            ? saving.status
+            : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
       now,
     ),
   );
@@ -1318,6 +1394,42 @@
       />
     {/await}
   {/if}
+
+  {#if signedOut !== null && loadSignedOutBanner && !editor.isPresenting}
+    {#await loadSignedOutBanner() then SignedOutBanner}
+      <SignedOutBanner
+        {signedOut}
+        hasUnsavedChanges
+        onReload={() => toast(messages.revisionConflict.reloaded)}
+        onSaveAsCopy={() => toast.success(messages.revisionConflict.copySaved)}
+      />
+    {/await}
+  {/if}
+
+  {#if shownOnOpen === "app-updated" && loadAppUpdatedBanner && !editor.isPresenting}
+    {#await loadAppUpdatedBanner() then AppUpdatedBanner}
+      <AppUpdatedBanner hasUnsavedChanges onReload={() => location.reload()} />
+    {/await}
+  {/if}
+
+  {#if refusedChanges.length > 0 && loadRefusedChangesDialog}
+    {#await loadRefusedChangesDialog() then RefusedChangesDialog}
+      <RefusedChangesDialog changes={refusedChanges} onClose={() => (refusedChanges = [])} />
+    {/await}
+  {/if}
+  {#if unplacedCode.length > 0 && loadUnplacedCodeDialog}
+    {#await loadUnplacedCodeDialog() then UnplacedCodeDialog}
+      <UnplacedCodeDialog texts={unplacedCode} onClose={() => (unplacedCode = [])} />
+    {/await}
+  {/if}
+  <RevisionConflictDialog
+    isOpen={isAwayQuestionOpen}
+    isBusy={false}
+    words={liveMessages.changedWhileAway}
+    onReload={() => closeAwayQuestion(messages.revisionConflict.reloaded)}
+    onSaveAsCopy={() => closeAwayQuestion(messages.revisionConflict.copySaved)}
+    onClose={() => (isAwayQuestionOpen = false)}
+  />
 
   <div class="relative flex min-h-0 flex-1">
     {#if editor.isLeftPanelOpen && !editor.isPresenting}

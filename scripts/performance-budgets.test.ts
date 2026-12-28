@@ -164,6 +164,7 @@ describe("performance budgets file", () => {
       "dbmlGzipBytes",
       "exportGzipBytes",
       "importGzipBytes",
+      "liveCoreGzipBytes",
       "totalGzipBytes",
     ]);
     expect(budgets.$comment).toContain("wasm: CR-04.10");

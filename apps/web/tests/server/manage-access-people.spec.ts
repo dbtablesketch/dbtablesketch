@@ -27,6 +27,7 @@ import { expectLevelBadge, levelBadge } from "../e2e/read-only-editor-pages";
 import { grantLevel, readTeamId, shareShopWithMember } from "./access-steps";
 import { admin, member, openSignUpThroughApi } from "./account-steps";
 import { onlineShopId, openOnlineShop, storeOnlineShop } from "./diagram-steps";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage } from "./sharing-steps";
 import { cleo, joinTeam, signUpInPage } from "./team-steps";
@@ -202,6 +203,8 @@ for (const levelLeft of ["edit", "view"] as const) {
     browser,
     server,
   }) => {
+    // With a connection it closes before anything can be refused (live-access.spec.ts).
+    await refuseLiveConnections(page);
     const memberId = await openAsDiagramAdmin(page, request, browser, server.origin);
     await addToAccess(page, "cleo", cleo.name, "comment");
     await expect.poll(async () => (await storedLevels(request))[cleo.name]).toBe("comment");
@@ -230,6 +233,7 @@ test("TM-07.4 a refused visibility closes Manage access too", async ({
   browser,
   server,
 }) => {
+  await refuseLiveConnections(page);
   const memberId = await openAsDiagramAdmin(page, request, browser, server.origin);
   await grantLevel(request, memberId, "edit");
   await accessChoice(page, "Public").click();

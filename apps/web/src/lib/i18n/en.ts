@@ -152,6 +152,9 @@ export const messages = {
       `Downloaded ${fileName}, but this browser did not keep a copy`,
     readOnly:
       "This diagram is open read-only: it was saved by a newer version of DBTableSketch. Update the app to edit or save it.",
+    /** Server mode (RT-04.4), where a version cannot be tagged for it. */
+    signedOut: "You have been signed out.",
+    appUpdated: "DBTableSketch was updated. Reload the page first.",
     notSaved: "The diagram was not saved",
     saveAsInstead: "Save as...",
     fileNotWritten: (fileName: string) => `Saved in this browser, but ${fileName} was not written`,
@@ -184,6 +187,14 @@ export const messages = {
     neverSaved: "not saved yet",
     saving: "saving...",
     unsaved: "unsaved changes",
+    /** Live on a server without a network (RT-04.5). */
+    offline: (count: number) =>
+      `Offline. ${count === 1 ? "1 change is" : `${count} changes are`} waiting.`,
+    /** Live on a server, with code that is only here (RT-06.2). */
+    codeWaits: (hasErrors: boolean) =>
+      hasErrors
+        ? "Fix the errors in the code to save it."
+        : "Your code is not saved. Change it to send it again.",
     /** A failed server save (SV-06.11); the reason is the status's hint. */
     notSaved: "not saved",
     inBrowser: "in this browser",

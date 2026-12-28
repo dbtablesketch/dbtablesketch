@@ -9,7 +9,11 @@ import {
   openOnlineShopFromServer,
   storedDocument,
 } from "./diagram-steps";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
+
+// Saving whole diagrams, which is left where there is no live connection (RT-07.7).
+test.beforeEach(({ page }) => refuseLiveConnections(page));
 
 const diagramTooLargeMessage = "This diagram is larger than this server takes.";
 /** Room above the online shop document: a few new tables fit, then a save goes over. */

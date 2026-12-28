@@ -249,6 +249,7 @@ fn object(id: &str, kind: &str, name: &str, change: NameChange) -> Option<Confli
         id: id.to_string(),
         kind: kind.to_string(),
         name: name.to_string(),
+        table: None,
         change,
     })
 }
@@ -465,6 +466,10 @@ fn two_columns_of_one_name_are_refused_with_who_added_the_first() {
         let typed = Typed::new(vec![behind(SHOP, line, "    total text // hers\n")]);
         let conflict = shared.conflict("ana", 0, &typed);
         let added = object(&id, "column", "total", NameChange::Added);
+        let added = added.map(|added| ConflictObject {
+            table: Some("orders".to_string()),
+            ..added
+        });
         assert_eq!(reason(&conflict), (json!("omar"), added));
         assert!(!conflict.diagnostics.is_empty());
         shared.assert_text_is_the_diagram("after the refusal");

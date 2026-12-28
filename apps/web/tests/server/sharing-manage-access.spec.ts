@@ -32,6 +32,7 @@ import {
   openOnlineShopFromServer,
   storedDiagram,
 } from "./diagram-steps";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage, recordApiRequests, setVisibility } from "./sharing-steps";
 
@@ -154,6 +155,8 @@ test("SH-02.4 a new link opens the diagram, and the old one says it is not share
   browser,
   server,
 }) => {
+  // A live connection would tell the page of the change that it has not heard of below.
+  await refuseLiveConnections(page);
   await openOnlineShopFromServer(page);
   const { oldLink, newLink } = await checkNewLink(page);
   const visitor = await openVisitorPage(browser, server.origin);

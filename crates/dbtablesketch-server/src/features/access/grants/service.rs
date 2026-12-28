@@ -7,6 +7,7 @@ use axum::extract::FromRef;
 use super::access_list::AccessList;
 use super::repository::{GrantRepository, Grantee};
 use crate::error::AppError;
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
@@ -22,6 +23,7 @@ use crate::state::AppState;
 pub struct GrantService {
     grants: Arc<dyn GrantRepository>,
     access: AccessService,
+    access_changes: Arc<dyn AccessChanges>,
     clock: Arc<dyn Clock>,
     notification_service: NotificationService,
 }
@@ -31,6 +33,7 @@ impl FromRef<AppState> for GrantService {
         Self {
             grants: state.grants.clone(),
             access: AccessService::from_ref(state),
+            access_changes: state.access_changes.clone(),
             clock: state.clock.clone(),
             notification_service: NotificationService::from_ref(state),
         }
@@ -76,6 +79,7 @@ impl GrantService {
                 self.audit_source(user),
             )
             .await?;
+        self.tell_change(diagram_id);
         if let (Grantee::User(grantee_user_id), None) = (grantee, old_level) {
             self.notification_service
                 .notify(DiagramShared {
@@ -99,14 +103,23 @@ impl GrantService {
         let level_check = LevelCheck::new(&user.id, AccessLevel::Admin);
         self.grants
             .remove_grant(level_check, diagram_id, grantee, self.audit_source(user))
-            .await
+            .await?;
+        self.tell_change(diagram_id);
+        Ok(())
     }
 
     /// Ends the person's own access to a diagram they are a guest on.
     pub async fn leave(&self, user: &User, diagram_id: &str) -> Result<(), AppError> {
         self.grants
             .leave(&user.id, diagram_id, self.audit_source(user))
-            .await
+            .await?;
+        self.tell_change(diagram_id);
+        Ok(())
+    }
+
+    fn tell_change(&self, diagram_id: &str) {
+        self.access_changes
+            .tell(AccessChange::OfDiagram(diagram_id.to_owned()));
     }
 
     fn audit_source<'a>(&self, user: &'a User) -> AuditSource<'a> {

@@ -21,12 +21,12 @@ import {
   onlineShopId,
   openOnlineShop,
   openOnlineShopFromServer,
-  pageInAnotherBrowser,
   renameDiagram,
   stopFailingSaves,
   storedDiagram,
   turnAutosaveOff,
 } from "./diagram-steps";
+import { pageInAnotherBrowserWithoutLive, refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -78,6 +78,7 @@ test("VH-01.1 VH-02.1 VH-02.3 a version is tagged, listed with its author after 
 test("VH-01.2 tagging saves unsaved changes first; a save that fails tags nothing", async ({
   page,
 }) => {
+  await refuseLiveConnections(page);
   await openOnlineShopFromServer(page);
   await turnAutosaveOff(page);
   await renameDiagram(page, "Corner shop");
@@ -108,8 +109,9 @@ test("VH-01.2 a diagram saved in another browser asks the save's question and ta
   page,
   browser,
 }) => {
+  await refuseLiveConnections(page);
   await openOnlineShopFromServer(page);
-  const otherPage = await pageInAnotherBrowser(browser, new URL(page.url()).origin);
+  const otherPage = await pageInAnotherBrowserWithoutLive(browser, new URL(page.url()).origin);
   await otherPage.setViewportSize({ width: 1600, height: 1000 });
   await openOnlineShop(otherPage);
   const firstSave = page.waitForResponse(isOnlineShopSave);

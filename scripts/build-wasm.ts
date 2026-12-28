@@ -1,7 +1,8 @@
-// Builds the core's four WebAssembly modules (CR-04.1, decisions D10 and D11) from
+// Builds the core's five WebAssembly modules (CR-04.1, decisions D10 and D11) from
 // `crates/dbtablesketch-wasm` with `[profile.wasm-release]` and no `wasm-opt`:
 //
 // - `core`: without a feature, the document and every request (`WasmCore`);
+// - `live-core`: `core` with the `live` feature (D26), which the app of a server runs in its place;
 // - `import`: with the `import` feature, only the import parsers (`WasmImportParser`);
 // - `dbml`: with the `dbml-import` feature, only the DBML import parser (`WasmImportParser`);
 // - `export`: with the `export` feature, every export but our own file and DBML (`WasmExportWriter`).
@@ -31,6 +32,8 @@ export type WasmModule = { name: string; features: string[]; optimizationLevel?:
 
 export const wasmModules: WasmModule[] = [
   { name: "core", features: [] },
+  // Live editing is 68,000 bytes more, which the static app would load and could never run.
+  { name: "live-core", features: ["live"] },
   { name: "import", features: ["import"] },
   // Code mode reads the whole text again after every pause in typing (CM-03.6): level 2 reads it more
   // than twice as fast for 51,000 bytes more, and level 3 is no faster.

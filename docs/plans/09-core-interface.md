@@ -1089,8 +1089,9 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | Core request / event | Payload |
 | --- | --- |
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
-| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied }`, below |
+| `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
+| `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
 | event `live.send` | `{ message }`: a batch for the server |
 | event `live.waiting` | `{ count, has_unsent_code }`, when it changed: `count` batches the server has not confirmed; `has_unsent_code` when typed code stays here, since it has errors or the server refused it. The save status shows both |
 
@@ -1101,7 +1102,16 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
   which can be the person's own id when it was another tab. The `refused` that
   the server then sends for the same batch changes nothing and answers an empty
   list. When the server took such a batch after all, it comes back as a
-  `batch` like those of others
+  `batch` like those of others. For the notice it also has, each only when there is one:
+  `turned` (`undo` or `redo` of the step with the label), `deleted` (what somebody else
+  deleted that it needs, or the `diagram` when another document took its place) and
+  `written_text` (the longest text the person wrote in it). `message` has names in the place
+  of ids, but for `not_found`
+- **`is_own`** is true when the batch is an own one, and **`replaced`** is the `replaced` of the
+  message in words, left out when it is empty: `{ user_id, object, field, column, row, before,
+  after, deleted, names }`. `before` is the value that went and `after` the one in its place, as
+  the file has them, `names` those of the ids in them, and `deleted` what went with the change. An
+  object is `{ kind, name, table }`, named as before it went
 - **The code in the editor** is the server's text with the edits of the waiting
   batches on top, and above them the code that no batch has. A batch of somebody
   else's goes in at the bottom, and what stands above is moved by the rules below,
@@ -1133,6 +1143,19 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
   received (`conflict` when it is another one) and sends every waiting batch
   again under its first `batch_id`. While connected, `live.start` only takes
   the new `access`; with `view` and `comment` a change is `unsupported`
+- **A page that is gone** leaves its waiting batches in the recovery draft, under the diagram and
+  the account (`kept-changes.ts`); the core of the next page knows nothing of them. That page
+  joins from the lowest `base_revision` among them, though its document is newer: the missing
+  batches tell by their `batch_id` which of them the server has, and those up to the document's
+  own revision do not go to the core. The others are offered to the person, or sent without a
+  question after a crash of the core and after an update of the server, each as it was, and come
+  in as batches of somebody else's do. When the server answers that `join` with `reload_needed`
+  they are too old: the page joins again from its own revision, and only the whole document of the
+  draft can be opened
+- **After an update of the server** (`reload_needed` with `app_version`) nothing can be sent any
+  more. The draft is written before the page is loaded again
+- **After more than 24 hours** with changes that wait the editor asks (Reload or Save as a copy)
+  and sends nothing; without any it loads the diagram again by itself
 - **When a batch cannot be followed** (`conflict` for a missing one, `internal`
   for one that does not run here) `live.receive` fails, the document stays as it
   was, and the editor has to load it again
@@ -1161,11 +1184,11 @@ connection with 1008.
 
 | From the server | Fields |
 | --- | --- |
-| `joined` | `revision`, `access`, `connection_id`, `people`; the missing batches follow |
-| `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
-| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
+| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people`; the missing batches follow |
+| `reload_needed` | the batches after the editor's revision are gone (after 24 hours, or earlier when those after them take 24 MiB), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
+| `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
-| `access` | `access`, the new level |
+| `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
 | `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
 | `presence` | the latest of every connection that changed, in one message |
 | `discussion` | something in a discussion changed (below) |
@@ -1290,7 +1313,8 @@ connection with 1008.
 - **`code_conflict`** has `details.diagnostics`, the errors of the text with the code
   moved into it (empty when it could not be moved), and when a batch after
   `base_revision` is the reason `details.user_id` and, when a name tells which,
-  `details.object`: `{ id, kind, name, change }` with `change` `added`, `deleted` or
+  `details.object`: `{ id, kind, name, table, change }` with the `table` of a column and
+  `change` `added`, `deleted` or
   `renamed`. Code that had errors before it was moved has neither. With
   `details.can_be_sent_again` only its place could not be told: the editor moves it
   behind the batches it has got since and sends it again, when there are any or an
@@ -1311,11 +1335,22 @@ connection with 1008.
   everything else as it happens. An answer to its own batch comes after all that
   happened before it, so the change that is the reason for a `refused` is there
 - **Session and level** are asked again every 30 seconds, and the level with each
-  `join` and `batch`. An open connection does not renew the session
+  `join` and `batch`. An open connection does not renew the session. Whatever changes a
+  level or ends a session on this server tells its connections to ask at once, by one
+  call of the port `AccessChanges` after its transaction (`features/access/access_changes.rs`)
+- **Without edit** the editor sends nothing: what waits when the level drops, or is
+  `refused` with `forbidden`, stays in the document after `live.stop`, while `live.receive`
+  goes on with the changes of others. With edit again `live.start` sends it
 - **Close codes**: 1001 the server stops, 1008 a message that cannot be read, 1009
   too large, 1011 the server failed, 4401 no session, 4404 no diagram or no access
-  to it, 4408 too slow to receive. After 1001, 1011, 4408 and a lost network the
-  editor connects again
+  to it, with the text `deleted` beside the code when the diagram was deleted, 4408 too slow to receive. After 1001, 1011, 4408 and a lost network the
+  editor connects again, and after 1009 too, without the batch that was too long: the
+  core gets a `refused` with `diagram_too_large` for it from the editor itself. So it does
+  when the network is lost three times with the same batch of over 1 MiB on its way. After
+  1008 it does not connect again before the next load, and after 4401 once the same
+  account has signed in in this browser
+- **The docs** of a signed-in person join too, send nothing, and read the diagram again
+  (`GET` with `If-None-Match`) when a `batch` comes, at most once a second
 - The server sends a ping every 20 seconds and drops a connection that has not
   answered two
 - **Reading code** happens beside the threads that answer requests, at most as many
@@ -1334,10 +1369,21 @@ connection with 1008.
   not count. Joining again while those still wait closes with 4408 too
 - **When the server stops** each connection gets the answer to the batch it is at,
   then 1001. Batches behind that one are not taken and get no answer
+- **How fast**: `live` in `performance-budgets.json` holds the way of one change to the
+  other's screen (RT-01.2) and the main thread's tasks while somebody else makes ten
+  changes a second (RT-01.9), measured by `apps/web/tests/performance/live-speed.spec.ts`
+  against an optimized server. `live_batch_speed.rs` holds a batch to 20 ms on the server
+  beside the time that the database takes to store it, which it tells apart, and
+  `live_document_memory.rs` an open diagram to 10 times its JSON in memory
 - `operations` are the operations of `apply`, except that a list position past
   the end is the end
-- The TypeScript core answers `unsupported`, and the static build has neither
-  the adapter nor the requests in its first load
+- The TypeScript core answers `unsupported`, `core.wasm` knows no such request,
+  and the static build has neither the adapter nor the requests in its first load.
+  The build for a server runs `live-core.wasm` in place of `core.wasm` (D11), whose
+  `hello` lists `live.start`, `live.receive`, `live.stop` and `live.read_waiting`
+- The types are in `packages/core-protocol/src/live.ts`, with an example of each
+  message in `packages/core-protocol/fixtures/live-messages.json` that a test there
+  and one of the server hold to
 
 ### Discussions on the connection
 

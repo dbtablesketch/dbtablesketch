@@ -18,6 +18,7 @@ use super::repository::{
     DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
@@ -92,6 +93,7 @@ pub(crate) struct CheckedDocument {
 pub struct DiagramService {
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
+    access_changes: Arc<dyn AccessChanges>,
     teams: TeamService,
     live: LiveService,
     clock: Arc<dyn Clock>,
@@ -102,6 +104,7 @@ impl FromRef<AppState> for DiagramService {
         Self {
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
+            access_changes: state.access_changes.clone(),
             teams: TeamService::from_ref(state),
             live: LiveService::from_ref(state),
             clock: state.clock.clone(),
@@ -318,7 +321,9 @@ impl DiagramService {
         let audit_source = AuditSource::by_user(&user.id, self.clock.now());
         self.diagrams
             .move_to_place(move_check, diagram_id, audit_source)
-            .await
+            .await?;
+        self.tell_change(diagram_id);
+        Ok(())
     }
 
     /// What that move would do, for the user to read first (DM-06.5).
@@ -345,7 +350,14 @@ impl DiagramService {
                 diagram_id,
                 AuditSource::by_user(&user.id, self.clock.now()),
             )
-            .await
+            .await?;
+        self.tell_change(diagram_id);
+        Ok(())
+    }
+
+    fn tell_change(&self, diagram_id: &str) {
+        self.access_changes
+            .tell(AccessChange::OfDiagram(diagram_id.to_owned()));
     }
 }
 

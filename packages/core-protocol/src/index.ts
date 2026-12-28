@@ -3,10 +3,11 @@
 // every protocol type with ts-rs into `./generated/`, which the files here re-export, and CI
 // compares a fresh generation with the committed files (CR-03.13). Written here are only the
 // request and event maps over the generated types, the envelope's messages, the names and
-// runtime lists derived from them, and the palette.
+// runtime lists derived from them, live editing's messages, and the palette.
 export * from "./catalog";
 export * from "./envelope";
 export * from "./events";
+export * from "./live";
 export * from "./model";
 export * from "./operations";
 export * from "./palette";

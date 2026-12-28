@@ -54,6 +54,18 @@ export class SharedDiagram {
     void this.#check();
   }
 
+  /** Names the revision on the page; null before there is one. */
+  get entityTag(): string | null {
+    return this.#entityTag;
+  }
+
+  /** Reads what is new now, since something told of it. A hidden page does when it is shown again. */
+  checkNow(): void {
+    if (!this.#isClosed && this.#visibility.visibilityState === "visible") {
+      void this.#check();
+    }
+  }
+
   close(): void {
     this.#isClosed = true;
     clearTimeout(this.#nextCheck);

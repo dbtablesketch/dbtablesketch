@@ -84,7 +84,8 @@ const websitePatterns = [
 // everything it draws through (state, the core, the protocol, the shared canvas parts with the
 // layout, the shared UI and theme), the editor that holds it (its shell, with the shared list
 // window) and the Issues panel beside it, the docs view (DC-01.6), the diagram's
-// PDF (EX-15.5), the dependencies, the build, the budgets and the checks.
+// PDF (EX-15.5), live editing in the app and on the server (RT-01.2, RT-01.9), the dependencies, the
+// build, the budgets and the checks.
 const canvasPatterns = [
   /^apps\/web\/src\/lib\/features\/canvas\//,
   /^apps\/web\/src\/lib\/features\/canvas-ui\//,
@@ -92,12 +93,15 @@ const canvasPatterns = [
   /^apps\/web\/src\/lib\/features\/issues\//,
   /^apps\/web\/src\/lib\/features\/docs\//,
   /^apps\/web\/src\/lib\/features\/diagram-pdf\//,
+  /^apps\/web\/src\/lib\/features\/live\//,
   /^apps\/web\/src\/lib\/state\//,
   /^apps\/web\/src\/lib\/core\//,
   /^apps\/web\/src\/app\.css$/,
   /^apps\/web\/(package\.json|vite\.config\.ts|playwright\.performance\.config\.ts)$/,
   /^apps\/web\/tests\/performance\//,
   /^apps\/web\/tests\/e2e\/canvas-diagrams\.ts$/,
+  /^apps\/web\/tests\/server\/server-fixture\.ts$/,
+  /^crates\/dbtablesketch-server\/src\/features\/live\//,
   /^packages\/(core-protocol|ui)\//,
   /^performance-budgets\.json$/,
   /^bun\.lock$/,

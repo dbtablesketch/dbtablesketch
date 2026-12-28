@@ -10,13 +10,16 @@ import {
   onlineShopId,
   openOnlineShop,
   openOnlineShopFromServer,
-  pageInAnotherBrowser,
   renameDiagram,
   storeOnlineShop,
   stopFailingSaves,
   storedDiagram,
 } from "./diagram-steps";
+import { pageInAnotherBrowserWithoutLive, refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
+
+// Saving whole diagrams, which is left where there is no live connection (RT-07.7).
+test.beforeEach(({ page }) => refuseLiveConnections(page));
 
 const conflictSentence = "This diagram was changed in another tab or browser.";
 const offlineReason =
@@ -56,7 +59,7 @@ test("SV-06.10 a conflict asks Reload or Save as a copy, and Reload opens the st
   server,
 }) => {
   await openOnlineShopFromServer(page);
-  const otherPage = await pageInAnotherBrowser(browser, server.origin);
+  const otherPage = await pageInAnotherBrowserWithoutLive(browser, server.origin);
   const question = await conflictBetweenTwoBrowsers(page, otherPage);
 
   // Autosave waits for the answer: a further edit sends nothing, and the server keeps the first
@@ -102,7 +105,7 @@ test("SV-06.10 Save as a copy saves this tab's version as a new diagram and open
   server,
 }) => {
   await openOnlineShopFromServer(page);
-  const otherPage = await pageInAnotherBrowser(browser, server.origin);
+  const otherPage = await pageInAnotherBrowserWithoutLive(browser, server.origin);
   const question = await conflictBetweenTwoBrowsers(page, otherPage);
 
   await question.getByRole("button", { name: "Save as a copy" }).click();

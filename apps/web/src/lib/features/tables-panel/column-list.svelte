@@ -7,10 +7,12 @@
   import ListTreeIcon from "@lucide/svelte/icons/list-tree";
   import PlusIcon from "@lucide/svelte/icons/plus";
   import type { Dialect, Id, Table } from "@dbtablesketch/core-protocol";
+  import { tick, untrack } from "svelte";
 
   import { useColumnActions } from "#lib/commands/column-actions.svelte.ts";
   import { useIndexActions } from "#lib/commands/index-actions.svelte.ts";
   import { formatShortcut } from "#lib/commands/shortcut-format.ts";
+  import { keepFocusInside } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { afterFrame } from "#lib/state/after-frame.ts";
   import { useCoreSession } from "#lib/state/core-session.svelte.ts";
@@ -60,11 +62,23 @@
   });
 
   let columnList = $state<HTMLUListElement | null>(null);
-  const columnDrag = new RowReorderDrag(":scope > [data-column-editor]", (columnId, toIndex) => {
-    const column = table.columns.find((candidate) => candidate.id === columnId);
-    if (column) {
-      void actions.moveColumn(table, column, toIndex);
-    }
+  const columnDrag = new RowReorderDrag(
+    ":scope > [data-column-editor]",
+    (columnId, toIndex) => {
+      const column = table.columns.find((candidate) => candidate.id === columnId);
+      if (column) {
+        void actions.moveColumn(table, column, toIndex);
+      }
+    },
+    () => table.columns.map((column) => column.id),
+  );
+  // Somebody else may delete the dragged column, or move the one a person types in (RT-01.8).
+  $effect.pre(() => {
+    void table.columns;
+    untrack(() => {
+      columnDrag.endWhenGone();
+      void keepFocusInside(columnList, tick);
+    });
   });
 </script>
 

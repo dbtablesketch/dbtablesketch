@@ -10,6 +10,7 @@ import {
   outputFolderFrom,
   shortPathArguments,
   wasmBindgenArguments,
+  wasmModules,
 } from "./build-wasm";
 
 test("the output folder is target/wasm-modules unless --out names one", () => {
@@ -39,6 +40,12 @@ test("each module is one cargo build of the wasm crate, import with its feature"
     "--config",
     "profile.wasm-release.opt-level=2",
   ]);
+});
+
+test("the core of a server is the core with live editing, in files of its own name", () => {
+  const liveCore = wasmModules.find((wasmModule) => wasmModule.name === "live-core");
+  expect(liveCore).toEqual({ name: "live-core", features: ["live"] });
+  expect(builtModuleFile(liveCore!, "out")).toBe(join("out", "live-core", "live-core_bg.wasm"));
 });
 
 test("panic messages name a crate's file without cargo's folder, for the WebAssembly target alone", () => {

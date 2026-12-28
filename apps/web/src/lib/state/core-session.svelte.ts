@@ -42,6 +42,8 @@ export type HistoryState = {
 /** What was typed in the code editor and is not in the core yet (CodeSync). */
 export type CodeWriter = {
   readonly isAhead: boolean;
+  /** How many errors the code has, as far as it was read. */
+  readonly errorCount: number;
   /** Sends it at once, without waiting for the answer. */
   sendNow: () => void;
   /** Resolves once the core has it. */
@@ -120,6 +122,8 @@ export class CoreSession {
   readonly #pendingEdits = new Set<Promise<unknown>>();
   /** Whether there are any, for what shows it: Undo is offered while an edit is on its way. */
   #isEditPending = $state(false);
+  /** Undos and redos that the core has not answered. */
+  #turnsOnTheirWay = 0;
   /** Says every change, undo and redo to screen readers (TH-04.3). */
   readonly announcer: Announcer;
   /** The merge key of the run said last: a run of merged changes (a nudge) is said once. */
@@ -170,6 +174,24 @@ export class CoreSession {
   /** Whether the document has changes since it was opened or last serialized, typed code too. */
   get isDirty(): boolean {
     return this.#isCoreDirty || (this.codeWriter?.isAhead ?? false);
+  }
+
+  /**
+   * The core for live editing (D26), whose requests and events are about the traffic with the server
+   * and not about what is on the screen. It is another one after a crash.
+   */
+  liveCore(): Pick<CoreClient, "request" | "on"> {
+    return this.#client;
+  }
+
+  /** Whether the core has answered everything that changes the document, and nothing is unsaved. */
+  get isSettled(): boolean {
+    return !this.isDirty && !this.isOwnChangePending;
+  }
+
+  /** Whether a change of the person's own, an undo and a redo too, was not answered by the core. */
+  get isOwnChangePending(): boolean {
+    return this.hasPendingEdits() || this.#turnsOnTheirWay > 0;
   }
 
   /** Whether the core supports a request, operation (`op:...`) or format (`open:sql`). */
@@ -459,7 +481,7 @@ export class CoreSession {
   async undo(): Promise<NotRestoredRelationship[]> {
     await this.whenEditsSettle();
     const label = this.history.undoLabel;
-    const { not_restored: notRestored = [] } = await this.#client.request("undo", {});
+    const { not_restored: notRestored = [] } = await this.#turn("undo");
     await this.#refreshSummary();
     this.#lastAnnouncedMergeKey = null;
     if (label !== null) {
@@ -471,13 +493,22 @@ export class CoreSession {
   async redo(): Promise<NotRestoredRelationship[]> {
     await this.whenEditsSettle();
     const label = this.history.redoLabel;
-    const { not_restored: notRestored = [] } = await this.#client.request("redo", {});
+    const { not_restored: notRestored = [] } = await this.#turn("redo");
     await this.#refreshSummary();
     this.#lastAnnouncedMergeKey = null;
     if (label !== null) {
       this.announcer.say(messages.undoFeedback.redone(label));
     }
     return notRestored;
+  }
+
+  async #turn(direction: "undo" | "redo"): Promise<RequestResult<"undo">> {
+    this.#turnsOnTheirWay += 1;
+    try {
+      return await this.#client.request(direction, {});
+    } finally {
+      this.#turnsOnTheirWay -= 1;
+    }
   }
 
   /** Says a change by its undo label, once for a run of changes sharing a merge key. */
@@ -676,6 +707,11 @@ export class CoreSession {
         this.revision = payload.revision;
         if (payload.counts) {
           this.counts = payload.counts;
+        }
+        const { documentId } = this;
+        if (documentId && !this.isOwnChangePending && payload.ids.includes(documentId)) {
+          // Somebody else changed the name, the database or a setting; an own change reads them itself.
+          void this.#refreshSummary();
         }
       }),
       client.on("history", (payload) => {

@@ -305,13 +305,8 @@ test("DM-07.3 Create with Import SQL opens the editor with the Import dialog; ap
   await expect(page.getByText("Imported 2 tables")).toBeVisible();
   await expect(tableCount(page)).toContainText(/(^|\D)2 tables/);
 
-  const saveAnswer = page.waitForResponse(
-    (response) =>
-      response.request().method() === "PUT" &&
-      new URL(response.url()).pathname === `/api/diagrams/${diagramId}`,
-  );
   await page.keyboard.press("ControlOrMeta+s");
-  expect((await saveAnswer).status()).toBe(200);
+  await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);
   const { revision, document } = await storedDocument(page, diagramId);
   expect(revision).toBe(2);
   expect(document.schema.tables.map((table) => table.name).sort()).toEqual([

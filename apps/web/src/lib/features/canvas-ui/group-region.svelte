@@ -19,6 +19,7 @@
 
   import type { ChangeMark } from "./change-marks.ts";
   import GroupRegionView from "./group-region-view.svelte";
+  import { shownText } from "./shown-text.svelte.ts";
 
   type Props = {
     id: string;
@@ -183,7 +184,7 @@
   <input
     bind:this={nameField}
     aria-label={messages.groupName}
-    value={name}
+    {@attach shownText(() => name)}
     class="nodrag nopan h-6 min-w-0 flex-1 rounded border bg-card px-1.5 font-mono text-[12px] outline-none focus-visible:border-ring"
     onpointerdown={(event) => event.stopPropagation()}
     onkeydown={(event) => {

@@ -24,8 +24,22 @@ const basePath = process.env.PUBLIC_BASE_PATH ?? "";
 const appMode = appModeFromBuildSetting(process.env.PUBLIC_APP_MODE);
 const wasmModulesFolder = fileURLToPath(new URL("./src/lib/core/wasm-modules", import.meta.url));
 
+/** The core's own module of this build (D26): the core with live editing for a server alone. */
+const coreGlue = appMode === "server" ? "live-core/live-core.js" : "core/core.js";
+
+/** Puts the core with live editing in the place of the static app's in the build for a server. */
+const coreOfAppMode = {
+  find: /^\.\/built-core$/,
+  replacement: fileURLToPath(
+    new URL(
+      `./src/lib/core/${appMode === "server" ? "built-live-core" : "built-core"}.ts`,
+      import.meta.url,
+    ),
+  ),
+};
+
 /**
- * Stops a build that lacks the core's WebAssembly modules (wasm-core-worker.ts imports them):
+ * Stops a build that lacks the core's WebAssembly modules (the core worker imports them):
  * they are built from Rust, not committed, so a build needs `bun run build:wasm` first.
  */
 function requireWasmModules(): Plugin {
@@ -33,12 +47,7 @@ function requireWasmModules(): Plugin {
     name: "dbtablesketch-require-wasm-modules",
     apply: "build",
     buildStart() {
-      for (const moduleFile of [
-        "core/core.js",
-        "import/import.js",
-        "dbml/dbml.js",
-        "export/export.js",
-      ]) {
+      for (const moduleFile of [coreGlue, "import/import.js", "dbml/dbml.js", "export/export.js"]) {
         if (!existsSync(`${wasmModulesFolder}/${moduleFile}`)) {
           throw new Error(
             `${wasmModulesFolder}/${moduleFile} is missing: build the core's WebAssembly modules first with bun run build:wasm (crates/dbtablesketch-wasm/README.md)`,
@@ -52,6 +61,7 @@ function requireWasmModules(): Plugin {
 /** Each glue's default module URL (wasm-bindgen `--target web`), by the glue it is in. */
 const glueDefaultUrls = {
   "core/core.js": "module_or_path = new URL('core_bg.wasm', import.meta.url);",
+  "live-core/live-core.js": "module_or_path = new URL('live-core_bg.wasm', import.meta.url);",
   "import/import.js": "module_or_path = new URL('import_bg.wasm', import.meta.url);",
   "dbml/dbml.js": "module_or_path = new URL('dbml_bg.wasm', import.meta.url);",
   "export/export.js": "module_or_path = new URL('export_bg.wasm', import.meta.url);",
@@ -183,6 +193,7 @@ export default defineConfig({
     // The UI package is used as source: its `.js` imports point at `.ts` files, also when it
     // imports itself, so every `@dbtablesketch/ui/...` import goes straight to its source.
     alias: [
+      coreOfAppMode,
       { find: "@dbtablesketch/ui/theme.css", replacement: `${uiFolder}/theme.css` },
       { find: /^@dbtablesketch\/ui\/(.+)\.js$/, replacement: `${uiLibrary}/$1.ts` },
     ],

@@ -1,0 +1,283 @@
+// Live editing (09-core-interface.md, Live editing; decision D26): the core's `live.*` requests and
+// events, and the messages on a diagram's WebSocket, which the main thread carries between the core
+// and the server. Written here and not generated, since most of them are the server's
+// (`crates/dbtablesketch-server/src/features/live/messages.rs`). `fixtures/live-messages.json` has
+// an example of each message, which a test here compares with these types and a test there with what
+// the server reads and writes. Only a core with live editing has the requests.
+import type { ErrorCode } from "./envelope";
+import type { Exact } from "./exact";
+import type { ChangesRevertOperation } from "./generated/ChangesRevertOperation";
+import type { Operation } from "./generated/Operation";
+import type { TextChange } from "./generated/TextChange";
+import type { Id } from "./model";
+
+/** What a person may do with a diagram; each level includes the ones before it. */
+export type LiveAccess = "view" | "comment" | "edit" | "admin";
+
+/** Every level, the lowest first. */
+export const liveAccessLevels = ["view", "comment", "edit", "admin"] as const;
+
+export const liveAccessListIsExact: Exact<(typeof liveAccessLevels)[number], LiveAccess> = true;
+
+// From the editor.
+
+/** Asks for the batches after `revision` and everything from then on. */
+export type LiveJoinMessage = {
+  type: "join";
+  /** The revision `GET` answered, or the last one received. */
+  revision: number;
+  /** The version of the app in the browser, which has to be the server's. */
+  app_version: string;
+};
+
+/** A change of operations, as the core makes it. */
+export type LiveOperationsMessage = {
+  type: "batch";
+  /** A UUID v7, the same when the batch is sent again. */
+  batch_id: Id;
+  /** The last revision received when it was made. */
+  base_revision: number;
+  created_ids: Id[];
+  operations: Operation[];
+};
+
+/** An own batch that the server had not confirmed when code was typed. */
+export type LiveOwnWaiting = {
+  batch_id: Id;
+  /** How it changed the text; null when the diagram has none. */
+  code_changes: TextChange[] | null;
+};
+
+/** An object that is new in typed code, by what the text calls it. */
+export type LiveCreatedObject = { id: Id; kind: string; name: string };
+
+/** A change of typed code, as the core makes it. */
+export type LiveCodeMessage = {
+  type: "batch";
+  batch_id: Id;
+  base_revision: number;
+  code_changes: TextChange[];
+  own_waiting: LiveOwnWaiting[];
+  created_objects: LiveCreatedObject[];
+  /** Only for an undo or a redo of typed code. */
+  reverts?: ChangesRevertOperation;
+};
+
+/** A change for the server: the payload's `message` of the event `live.send`. */
+export type LiveSentBatch = LiveOperationsMessage | LiveCodeMessage;
+
+/** Where the person is. */
+export type LivePresenceMessage = {
+  type: "presence";
+  /** The place on the canvas, or null when the pointer is elsewhere. */
+  cursor: { x: number; y: number } | null;
+  selection: Id[];
+  code_selection: { from: number; to: number } | null;
+  /** The rectangle of the canvas on the screen. */
+  view: { x: number; y: number; width: number; height: number } | null;
+};
+
+export type LiveEditorMessage = LiveJoinMessage | LiveSentBatch | LivePresenceMessage;
+
+// From the server.
+
+/** The editor has joined; the batches it misses follow. */
+export type LiveJoinedMessage = {
+  type: "joined";
+  revision: number;
+  access: LiveAccess;
+  connection_id: Id;
+  /** The person whose connection it is. */
+  user_id: Id;
+  /** Who is here. Empty until the server tells them (RT-02). */
+  people: unknown[];
+};
+
+/** The diagram has to be loaded again before joining. */
+export type LiveReloadNeededMessage = {
+  type: "reload_needed";
+  /** The server's version, when the app in the browser has another one: the page is loaded again. */
+  app_version?: string;
+};
+
+/** A value of somebody else's, set at the same moment, that a batch took the place of. */
+export type LiveReplacedValue = {
+  /** Who had set it; null once their account is deleted. */
+  user_id: Id | null;
+  id: Id;
+  /** The field, or null for an object they had added. */
+  field: string | null;
+  /** The row and the column, when the field is `cell`. */
+  row?: number;
+  column_id?: Id;
+};
+
+/** What every confirmed change has, whatever it is made of. */
+type LiveConfirmedBatch = {
+  type: "batch";
+  revision: number;
+  batch_id: Id;
+  /** The connection that sent it; null for a whole document saved without one. */
+  connection_id: Id | null;
+  /** Who made it; null once their account is deleted. */
+  user_id: Id | null;
+  /** Their name now, never their email; empty when they gave none, null as `user_id`. */
+  user_name: string | null;
+  /** The edits that make the text follow; null when the diagram has no text. */
+  code_changes: TextChange[] | null;
+  /** Whether the whole text was written again, without its comments (CM-03.7). */
+  is_code_written_again: boolean;
+  created_ids: Id[];
+  updated_at: string;
+  replaced: LiveReplacedValue[];
+};
+
+/** A change that everybody who has joined is told; for its sender it is the confirmation. */
+export type LiveBatchMessage = LiveConfirmedBatch &
+  (
+    | { operations: Operation[]; schema_change?: never }
+    /** What typed code changed. Only the core reads it. */
+    | { schema_change: Record<string, unknown>; operations?: never }
+  );
+
+/** Why a batch was refused: a code of the core's, or one of the server's. */
+export type LiveRefusalCode = ErrorCode | "forbidden" | "code_conflict" | "diagram_too_large";
+
+/** A change that was not taken. Only its sender is told. */
+export type LiveRefusedMessage = {
+  type: "refused";
+  batch_id: Id;
+  code: LiveRefusalCode;
+  /** One sentence for people. */
+  message: string;
+  /** With `user_id` when somebody else's change is the reason. */
+  details?: Record<string, unknown>;
+};
+
+/** The person's level is another one now. */
+export type LiveAccessMessage = { type: "access"; access: LiveAccess };
+
+export type LiveServerMessage =
+  | LiveJoinedMessage
+  | LiveReloadNeededMessage
+  | LiveBatchMessage
+  | LiveRefusedMessage
+  | LiveAccessMessage;
+
+// Between the UI and the core.
+
+/** `live.start`: the open document is the server's at `revision`. */
+export type LiveStartPayload = { revision: number; access: LiveAccess };
+
+/** `live.receive`: a message of the server that is the core's to read. */
+export type LiveReceivePayload = { message: LiveBatchMessage | LiveRefusedMessage };
+
+/** An object as a sentence names it. */
+export type LiveNamedObject = {
+  /** `table`, `column`, ...; `diagram` for the diagram as a whole. */
+  kind: string;
+  /** Null when it has no name. A relationship without one is named by its ends. */
+  name: string | null;
+  /** The name of the table it is in. */
+  table?: string;
+};
+
+/** A value of somebody else's that a batch took the place of: `replaced` of its message, in words. */
+export type LiveReplacedChange = {
+  /** Who had set it; null once their account is deleted. */
+  user_id: Id | null;
+  /** The object; null when the diagram here does not have it. */
+  object: LiveNamedObject | null;
+  /** The field, or null for an object they had added. */
+  field: string | null;
+  /** The name of the column, when the field is `cell`. */
+  column?: string;
+  row?: number;
+  /** Their value, as the file has it; null when it is not known too. */
+  before: unknown;
+  /** The one in its place. */
+  after: unknown;
+  /** What went with their change: the object, the one it was in, or the diagram for a new document. */
+  deleted?: LiveNamedObject;
+  /** The names of the objects whose ids are in the values. */
+  names?: Record<Id, string>;
+};
+
+/** An own batch that is gone from the document. */
+export type LiveNotApplied = {
+  batch_id: Id;
+  /** The label of its undo step, which is gone too. */
+  label: string;
+  code: LiveRefusalCode;
+  /** With names in the place of ids, but for `not_found`. */
+  message: string;
+  details?: Record<string, unknown>;
+  /** True for typed code, which stays in the text. Left out otherwise. */
+  is_code_kept?: true;
+  /** When it was the undo or the redo of the step. */
+  turned?: "undo" | "redo";
+  /** What somebody else deleted that it needs. */
+  deleted?: LiveNamedObject;
+  /** The longest text the person wrote in it. */
+  written_text?: string;
+};
+
+export type LiveReceiveResult = {
+  revision: number;
+  not_applied: LiveNotApplied[];
+  /** True when the batch is an own one, which is confirmed with it. Left out otherwise. */
+  is_own?: true;
+  /** What the batch took the place of, whoever it was of. Left out when there is nothing. */
+  replaced?: LiveReplacedChange[];
+};
+
+/**
+ * An own batch that the server has not confirmed, with what a notice about it says (as in
+ * `LiveNotApplied`), so a page that opens later can send it and tell what became of it.
+ */
+export type LiveWaitingChange = {
+  message: LiveSentBatch;
+  /** The label of its undo step. */
+  label: string;
+  /** When it is the undo or the redo of the step. */
+  turned?: "undo" | "redo";
+  /** The longest text the person wrote in it. */
+  written_text?: string;
+};
+
+/** Typed code that no batch has, such as code with errors. */
+export type LiveUnsentCode = {
+  /** The text it was typed in. */
+  text: string;
+  /** What was typed, as changes of that text. */
+  changes: TextChange[];
+};
+
+/** `live.read_waiting`: what waits, oldest first, and the typed code that is in none of it. */
+export type LiveReadWaitingResult = {
+  changes: LiveWaitingChange[];
+  /** Left out when there is none. */
+  unsent_code?: LiveUnsentCode;
+};
+
+/** `details.object` of a `code_conflict`: what somebody else did to an object the code needs. */
+export type LiveConflictObject = {
+  id: Id;
+  /** `schema`, `enum`, `table`, `column` or `group`. */
+  kind: string;
+  name: string;
+  /** The name of the table that a column is in. */
+  table?: string;
+  change: "added" | "deleted" | "renamed";
+};
+
+/** `live.send`: a batch for the server. */
+export type LiveSendEvent = { message: LiveSentBatch };
+
+/** `live.waiting`: what has not reached the server, when that changed. */
+export type LiveWaitingEvent = {
+  /** The own batches the server has not confirmed. */
+  count: number;
+  /** Whether typed code stays here: it has errors, or the server refused it. */
+  has_unsent_code: boolean;
+};

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{SchemaChange, TextEdit};
 use crate::dbml::WrittenObject;
-#[cfg(feature = "live")]
+#[cfg(any(feature = "live", feature = "dbml-import"))]
 use crate::model::Id;
 use crate::model::{CodeRelationships, Dialect};
 use crate::protocol::{DbmlDiagnostic, TextChange};
@@ -160,8 +160,9 @@ pub struct CodeReading {
     pub name: Option<String>,
     /// The diagram's new description, when the `Note` of the text's `Project` changed.
     pub description: Option<String>,
-    /// The ids made while reading, in order. A live document sends them with the code.
-    #[cfg(feature = "live")]
+    /// The ids made while reading, in order. A live document sends them with the code. `dbml.wasm` is
+    /// one module for both cores and always writes them; `core.wasm` leaves them out.
+    #[cfg(any(feature = "live", feature = "dbml-import"))]
     pub created_ids: Vec<Id>,
 }
 
