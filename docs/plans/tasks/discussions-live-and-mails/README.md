@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/discussions-live-and-mails` | 2026-12-28 |
 | Branch | `feat/discussions-live-and-mails` from `origin/develop` at `5f5a7428`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#175] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 7 marks it ready) | 2026-12-28 |
+| Pull request | #1278 (draft; part 7 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #175 (RT-03), with #1057 (DS-09); part sub-issues #1271 to #1277 (label `part`) | 2026-12-28 |
 | Criteria | RT-03.1 to RT-03.8, DS-09.1 to DS-09.7, DS-03.6 and DS-07.1 (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
