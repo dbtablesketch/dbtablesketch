@@ -19,11 +19,13 @@ use super::routes::CALLBACK_PATH;
 use super::settings::SingleSignOnSettings;
 use super::settings_service::SingleSignOnSettingsService;
 use super::sign_in_attempt::{
-    ATTEMPT_LIFETIME, AttemptSecrets, SignInAtProvider, page_after_sign_in,
+    ATTEMPT_LIFETIME, AttemptPurpose, AttemptSecrets, SignInAtProvider, page_after_sign_in,
+    page_with_error,
 };
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
+use crate::features::auth::guards::{SIGN_IN_PAGE_PATH, percent_encoded_query_value};
 use crate::features::auth::session_service::{
     SessionService, StartedSession, seconds_until, session_token_hash,
 };
@@ -31,6 +33,7 @@ use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::features::invitations::repository::AcceptedInvitation;
 use crate::features::invitations::service::InvitationService;
 use crate::features::invitations::token::InvitationToken;
+use crate::routes::START_PAGE_PATH;
 use crate::state::AppState;
 
 /// Where the browser goes, and the token of the cookie that ties the attempt to it.
@@ -60,7 +63,68 @@ pub struct AcceptedAnswer {
     settings: SingleSignOnSettings,
 }
 
+/// Where a browser is led that has an answer refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RefusalPage {
+    /// The sign-in page, which goes on to a page afterwards when it knows one.
+    SignIn {
+        /// That page, a path on this server.
+        next: Option<String>,
+    },
+    /// The page that asked: whoever connects an account or signs in again is signed in.
+    Asking(String),
+}
+
+impl RefusalPage {
+    /// The page's address with the refusal's code.
+    pub fn address(&self, code: &str) -> String {
+        match self {
+            Self::SignIn { next } => {
+                let next = next
+                    .as_deref()
+                    .filter(|next| *next != START_PAGE_PATH)
+                    .map(|next| format!("&next={}", percent_encoded_query_value(next)))
+                    .unwrap_or_default();
+                format!("{SIGN_IN_PAGE_PATH}?error={code}{next}")
+            }
+            Self::Asking(page) => page_with_error(page, code),
+        }
+    }
+}
+
+/// An answer of the provider that is refused, with the page to lead a browser to.
+pub struct RefusedAnswer {
+    /// Why.
+    pub error: AppError,
+    /// The page.
+    pub page: RefusalPage,
+}
+
+impl From<AppError> for RefusedAnswer {
+    /// A refusal before anybody knows what the answer was for.
+    fn from(error: AppError) -> Self {
+        Self {
+            error,
+            page: RefusalPage::SignIn { next: None },
+        }
+    }
+}
+
 impl AcceptedAnswer {
+    /// What the identity is for.
+    pub fn purpose(&self) -> &AttemptPurpose {
+        &self.attempt.purpose
+    }
+
+    /// The page to lead a browser to when it is refused from here on.
+    pub fn refusal_page(&self) -> RefusalPage {
+        let next = self.attempt.next.clone();
+        match self.attempt.purpose {
+            AttemptPurpose::SignIn => RefusalPage::SignIn { next: Some(next) },
+            _ => RefusalPage::Asking(next),
+        }
+    }
+
     /// The page to open afterwards, a path on this server.
     pub fn next(&self) -> &str {
         &self.attempt.next
@@ -112,7 +176,7 @@ impl ProviderSignInService {
     ) -> Result<StartedAttempt, AppError> {
         let settings = self.settings_in_use().await?;
         self.refuse_locked_address(client_address)?;
-        self.start_attempt(settings, next, None, client_address)
+        self.start_attempt(settings, AttemptPurpose::SignIn, next, None, client_address)
             .await
     }
 
@@ -127,13 +191,22 @@ impl ProviderSignInService {
         let settings = self.settings_in_use().await?;
         self.refuse_locked_address(client_address)?;
         self.invitations.read(token).await?;
-        self.start_attempt(settings, next, Some(token.hash()), client_address)
-            .await
+        self.start_attempt(
+            settings,
+            AttemptPurpose::SignIn,
+            next,
+            Some(token.hash()),
+            client_address,
+        )
+        .await
     }
 
-    async fn start_attempt(
+    /// Stores an attempt and answers where the browser goes. Every way to the provider ends here, and
+    /// asks before it who may start.
+    pub(super) async fn start_attempt(
         &self,
         settings: SingleSignOnSettings,
+        purpose: AttemptPurpose,
         next: Option<&str>,
         invitation_token_hash: Option<String>,
         client_address: IpAddr,
@@ -146,6 +219,7 @@ impl ProviderSignInService {
             state: &secrets.state,
             nonce: &secrets.nonce,
             pkce_verifier: &secrets.pkce_verifier,
+            asks_to_sign_in_again: matches!(purpose, AttemptPurpose::SignInAgain { .. }),
         };
         // Asked first: a provider that is down leaves no attempt behind.
         let provider_address = self
@@ -160,6 +234,7 @@ impl ProviderSignInService {
             nonce: secrets.nonce,
             pkce_verifier: secrets.pkce_verifier,
             next: page_after_sign_in(next),
+            purpose,
             invitation_token_hash,
             client_address: client_address.to_string(),
             expires_at: now + ATTEMPT_LIFETIME,
@@ -177,7 +252,7 @@ impl ProviderSignInService {
         &self,
         answer: ProviderAnswer,
         client_address: IpAddr,
-    ) -> Result<AcceptedAnswer, AppError> {
+    ) -> Result<AcceptedAnswer, RefusedAnswer> {
         let settings = self.settings_in_use().await?;
         self.refuse_locked_address(client_address)?;
         let state = answer.state.ok_or(AppError::SignInFailed)?;
@@ -195,8 +270,17 @@ impl ProviderSignInService {
             && answer
                 .issuer
                 .is_none_or(|issuer| issuer == settings.client.issuer);
-        if !(is_of_this_browser && is_in_time && is_of_this_provider) {
-            return Err(AppError::SignInFailed);
+        if !is_of_this_browser {
+            // Whoever has only the state learns nothing of what it was for.
+            return Err(AppError::SignInFailed.into());
+        }
+        if !(is_in_time && is_of_this_provider) {
+            let page = match attempt.purpose {
+                AttemptPurpose::SignIn => RefusalPage::SignIn { next: None },
+                _ => RefusalPage::Asking(attempt.next),
+            };
+            let error = AppError::SignInFailed;
+            return Err(RefusedAnswer { error, page });
         }
         Ok(AcceptedAnswer {
             attempt,
@@ -205,14 +289,12 @@ impl ProviderSignInService {
         })
     }
 
-    /// Changes the code into an identity and starts a session for the person connected to it, or for
-    /// the account it makes. Without the claim the admin asks of everybody it answers what a stranger
-    /// gets, and nobody looks who it was (TM-08.5).
-    pub async fn sign_in(
+    /// Changes the code into the identity the provider vouches for. Without the claim the admin asks of
+    /// everybody it answers what a stranger gets, and nobody looks who it was (TM-08.5).
+    pub(super) async fn vouched_identity(
         &self,
         accepted: &AcceptedAnswer,
-        client_address: IpAddr,
-    ) -> Result<SignedInAtProvider, AppError> {
+    ) -> Result<ProviderIdentity, AppError> {
         let settings = &accepted.settings;
         // Without a code the person turned back, or the provider refused them.
         let code = accepted.code.as_deref().ok_or(AppError::SignInFailed)?;
@@ -236,6 +318,21 @@ impl ProviderSignInService {
         if !has_required_claim(settings, &identity.claims) {
             return Err(no_account(settings));
         }
+        Ok(identity)
+    }
+
+    /// Starts a session for the person connected to the identity, or for the account it makes. An
+    /// attempt for anything else gives no session.
+    pub async fn sign_in(
+        &self,
+        accepted: &AcceptedAnswer,
+        client_address: IpAddr,
+    ) -> Result<SignedInAtProvider, AppError> {
+        if accepted.attempt.purpose != AttemptPurpose::SignIn {
+            return Err(AppError::SignInFailed);
+        }
+        let settings = &accepted.settings;
+        let identity = self.vouched_identity(accepted).await?;
         let lifetime = Duration::hours(i64::from(settings.session_hours));
         let mut connected_user = self.find_connected_user(&identity).await?;
         if connected_user.is_none() {
@@ -342,7 +439,7 @@ impl ProviderSignInService {
     }
 
     /// The settings, 404 as for any unknown path while nobody can sign in at a provider.
-    async fn settings_in_use(&self) -> Result<SingleSignOnSettings, AppError> {
+    pub(super) async fn settings_in_use(&self) -> Result<SingleSignOnSettings, AppError> {
         self.settings
             .working_settings()
             .await?
@@ -354,7 +451,7 @@ impl ProviderSignInService {
     /// An address with too many failed sign-ins waits here too (SV-04.11). Nothing that fails here
     /// counts as one: there is no password to guess, and one wrong setting would lock a whole office out
     /// of signing in with passwords as well.
-    fn refuse_locked_address(&self, client_address: IpAddr) -> Result<(), AppError> {
+    pub(super) fn refuse_locked_address(&self, client_address: IpAddr) -> Result<(), AppError> {
         let now = self.clock.now();
         match self
             .sign_in_limiter

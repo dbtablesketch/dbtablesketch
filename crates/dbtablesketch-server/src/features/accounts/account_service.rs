@@ -1,6 +1,6 @@
 //! The signed-in user's own account (AC-01.5 to AC-01.7, AC-02): changing the name and email,
-//! changing the password and deleting the account. A wrong current password counts as a failed
-//! sign-in (SV-04.11).
+//! changing the password and deleting the account. Each asks first whether it is the account's person
+//! (`person_check.rs`).
 
 use std::borrow::Cow;
 use std::net::IpAddr;
@@ -8,14 +8,15 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 
+use super::person_check::PersonCheckService;
 use super::repository::{PasswordSetter, ProfileUpdate, User, UserRepository};
 use super::security_notices::SecurityNoticeService;
 use super::{check_deletion_confirmation, email_field_error, name_field_error};
 use crate::error::{AppError, FieldError};
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
+use crate::features::auth::current_user::CurrentUser;
 use crate::features::auth::password::{PasswordHasher, password_field_error};
-use crate::features::auth::session_service::seconds_until;
 use crate::features::auth::sign_in_limit::SignInLimiter;
 use crate::features::email::mail_text::AccountChange;
 use crate::features::email_confirmation::repository::EmailConfirmationRepository;
@@ -63,6 +64,7 @@ pub struct AccountService {
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
     sign_in_limiter: Arc<SignInLimiter>,
+    person_check: PersonCheckService,
     email_confirmations: Arc<dyn EmailConfirmationRepository>,
     security_notices: SecurityNoticeService,
 }
@@ -74,6 +76,7 @@ impl FromRef<AppState> for AccountService {
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
             sign_in_limiter: state.sign_in_limiter.clone(),
+            person_check: PersonCheckService::from_ref(state),
             email_confirmations: state.email_confirmations.clone(),
             security_notices: SecurityNoticeService::from_ref(state),
         }
@@ -86,6 +89,11 @@ impl AccountService {
         self.email_confirmations.is_email_confirmed(&user.id).await
     }
 
+    /// Whether the person has a password, which only they read (TM-08.9).
+    pub async fn has_password(&self, user: &User) -> Result<bool, AppError> {
+        self.person_check.has_password(&user.id).await
+    }
+
     /// Stores a new name or email (AC-01.5). In order: every given field that breaks its rule at
     /// once (`invalid_fields`); for an email other than the stored one, compared without case,
     /// the sign-in limit's locks on the stored and the new email (`too_many_sign_ins`) and the
@@ -96,9 +104,10 @@ impl AccountService {
     /// one (AC-06.7).
     pub async fn update_profile(
         &self,
-        user: &User,
+        current_user: &CurrentUser,
         change: ProfileChange,
     ) -> Result<User, AppError> {
+        let user = &current_user.user;
         let field_errors: Vec<_> = [
             change.name.as_deref().and_then(name_field_error),
             change.email.as_deref().and_then(email_field_error),
@@ -120,8 +129,10 @@ impl AccountService {
         let email = email.map_or_else(|| user.email.clone(), |email| email.trim().to_owned());
         let is_new_email = !email.eq_ignore_ascii_case(&user.email);
         if is_new_email {
-            self.ensure_not_locked(client_address, &email)?;
-            self.check_current_password(user, current_password, client_address)
+            self.person_check
+                .ensure_not_locked(client_address, &email)?;
+            self.person_check
+                .check(current_user, current_password, client_address)
                 .await?;
         }
 
@@ -152,20 +163,21 @@ impl AccountService {
     /// Stores a new password (AC-01.6): the current password checked as for a new email
     /// (`too_many_sign_ins`, then `wrong_password`, counted), then the new one by SV-04.10's rule
     /// under `new_password` (`invalid_fields`). Every other session of the user is deleted; the
-    /// session with `kept_session_token_hash`, the one that made the change, keeps working. The
-    /// account gets a notice (AC-06.7).
+    /// session that made the change keeps working. The account gets a notice (AC-06.7). An account
+    /// without a password gets its first one this way (TM-08.9).
     pub async fn change_password(
         &self,
-        user: &User,
-        kept_session_token_hash: &str,
+        current_user: &CurrentUser,
         change: PasswordChange,
     ) -> Result<(), AppError> {
+        let user = &current_user.user;
         let PasswordChange {
             current_password,
             new_password,
             client_address,
         } = change;
-        self.check_current_password(user, Some(current_password), client_address)
+        self.person_check
+            .check(current_user, Some(current_password), client_address)
             .await?;
         if let Some(field_error) = password_field_error(&new_password) {
             return Err(AppError::InvalidFields(vec![FieldError {
@@ -185,7 +197,7 @@ impl AccountService {
                 &user.id,
                 &password_hash,
                 PasswordSetter::Person {
-                    kept_session_token_hash,
+                    kept_session_token_hash: &current_user.session_token_hash,
                 },
                 AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address),
             )
@@ -207,16 +219,18 @@ impl AccountService {
     /// is not suspended (`last_admin`, SV-10.4).
     pub async fn delete_account(
         &self,
-        user: &User,
+        current_user: &CurrentUser,
         deletion: AccountDeletion,
     ) -> Result<(), AppError> {
+        let user = &current_user.user;
         let AccountDeletion {
             password,
             confirmation,
             client_address,
         } = deletion;
         check_deletion_confirmation(&confirmation, &user.email, "Type your email to confirm.")?;
-        self.check_current_password(user, Some(password), client_address)
+        self.person_check
+            .check(current_user, Some(password), client_address)
             .await?;
         let audit_source =
             AuditSource::by_user(&user.id, self.clock.now()).from_address(client_address);
@@ -224,58 +238,5 @@ impl AccountService {
             return Err(AppError::Unauthenticated);
         }
         Ok(())
-    }
-
-    /// Checks the user's current password as sign-in does (SV-04.11, AC-01.7): a locked address
-    /// or stored email answers `too_many_sign_ins` before the password is checked; a missing
-    /// password answers `wrong_password` and is not counted; a wrong one answers
-    /// `wrong_password` and counts as a failed sign-in; a right one clears that email's count.
-    async fn check_current_password(
-        &self,
-        user: &User,
-        current_password: Option<String>,
-        client_address: IpAddr,
-    ) -> Result<(), AppError> {
-        self.ensure_not_locked(client_address, &user.email)?;
-        let Some(current_password) = current_password.filter(|password| !password.is_empty())
-        else {
-            return Err(AppError::WrongPassword);
-        };
-        let stored_user = self
-            .users
-            .find_with_password_hash(&user.id)
-            .await?
-            .ok_or(AppError::Unauthenticated)?;
-        let password_hasher = self.password_hasher.clone();
-        let is_right_password = tokio::task::spawn_blocking(move || {
-            stored_user
-                .password_hash
-                .is_some_and(|hash| password_hasher.verify(&current_password, &hash))
-        })
-        .await
-        .map_err(AppError::internal)?;
-        if is_right_password {
-            self.sign_in_limiter
-                .record_success(client_address, &user.email);
-            Ok(())
-        } else {
-            self.sign_in_limiter
-                .record_failure(client_address, &user.email, self.clock.now());
-            Err(AppError::WrongPassword)
-        }
-    }
-
-    /// `too_many_sign_ins` while the sign-in limit locks this address or this email from it.
-    fn ensure_not_locked(&self, client_address: IpAddr, email: &str) -> Result<(), AppError> {
-        let now = self.clock.now();
-        match self
-            .sign_in_limiter
-            .locked_until(client_address, email, now)
-        {
-            Some(locked_until) => Err(AppError::TooManySignIns {
-                retry_after_seconds: seconds_until(now, locked_until),
-            }),
-            None => Ok(()),
-        }
     }
 }

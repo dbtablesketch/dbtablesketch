@@ -14,13 +14,13 @@ use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
 use serde_json::{Value, json};
 
 use common::fake_openid_provider::{DISCOVERY_PATH, FakeOpenIdProvider, OtherProviderAnswer};
-use common::provider_sign_in::{CONNECTED_SUBJECT, PROVIDER_CODE};
+use common::provider_sign_in::{CONNECT_PATH, CONNECTED_SUBJECT, PROVIDER_CODE};
 use common::sharing_server::session_token;
 use common::single_sign_on_server::{
     SINGLE_SIGN_ON_PATH, SingleSignOnServer, client_secret, working_single_sign_on_settings,
 };
 use common::team_server::MEMBER_USER_ID;
-use common::test_password;
+use common::{test_password, valid_password};
 
 /// Every log line written while the test runs, from any thread.
 #[derive(Clone, Default)]
@@ -79,6 +79,35 @@ async fn sign_in_secrets(
             ("the browser's token", browser.browser_token),
         ]);
     }
+    // Connecting asks for the password, and comes back with an identity that is refused.
+    let owner_token = server.people.owner_token.as_str();
+    let body = json!({ "current_password": valid_password() });
+    let browser = server
+        .send_to_provider_from_session(CONNECT_PATH, body, owner_token)
+        .await;
+    // The one answer whose body has the address at the provider, with the state and the nonce in it.
+    let sent_there = server
+        .bodies
+        .lock()
+        .expect("the bodies lock is not poisoned")
+        .pop()
+        .expect("an answer");
+    assert!(sent_there.contains(&browser.state), "it is that answer");
+    let token = provider
+        .signing_key
+        .token(&server.good_claims(provider, &browser));
+    provider.give_token(&token);
+    let refused = server
+        .come_back_with_session(&browser, owner_token, "")
+        .await;
+    assert_eq!(refused.error_code(), "identity_in_use");
+    secrets.extend([
+        ("the password", valid_password()),
+        ("another ID token", token),
+        ("another state", browser.state),
+        ("another nonce", browser.nonce),
+        ("another browser's token", browser.browser_token),
+    ]);
     secrets.push(("a claimed email", "claimed@example.com".to_owned()));
     secrets.push(("a claim", "audience-of-another-client".to_owned()));
     secrets

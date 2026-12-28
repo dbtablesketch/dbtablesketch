@@ -5,7 +5,7 @@ mod common;
 
 use axum::http::StatusCode;
 use dbtablesketch_server::features::single_sign_on::sign_in_attempt::{
-    ATTEMPT_LIFETIME, MAX_ATTEMPTS, MAX_ATTEMPTS_OF_ADDRESS, SignInAtProvider,
+    ATTEMPT_LIFETIME, AttemptPurpose, MAX_ATTEMPTS, MAX_ATTEMPTS_OF_ADDRESS, SignInAtProvider,
 };
 use serde_json::{Value, json};
 use time::Duration;
@@ -371,6 +371,7 @@ fn attempt(number: i64, client_address: &str) -> SignInAtProvider {
         nonce: "nonce".to_owned(),
         pkce_verifier: "verifier".to_owned(),
         next: "/".to_owned(),
+        purpose: AttemptPurpose::SignIn,
         invitation_token_hash: None,
         client_address: client_address.to_owned(),
         expires_at: fixed_now() + Duration::seconds(number),
@@ -417,9 +418,10 @@ async fn tm_08_3_old_attempts_go_and_one_address_pushes_out_only_its_own() {
             "WITH RECURSIVE numbers(number) AS (SELECT 1 UNION ALL SELECT number + 1 FROM numbers \
              WHERE number < CAST(? AS INTEGER)) \
              INSERT INTO sign_in_attempts (state_hash, browser_token_hash, issuer, nonce, \
-             pkce_verifier, next, client_address, expires_at) \
+             pkce_verifier, next, client_address, expires_at, purpose) \
              SELECT 'many-' || CAST(number AS TEXT), 'browser', 'https://id.example.com', 'nonce', \
-             'verifier', '/', 'address-' || CAST(number AS TEXT), '2027-01-01T00:00:00Z' FROM numbers",
+             'verifier', '/', 'address-' || CAST(number AS TEXT), '2027-01-01T00:00:00Z', \
+             'sign_in' FROM numbers",
             &[&MAX_ATTEMPTS.to_string()],
         )
         .await;

@@ -41,6 +41,8 @@ pub struct AuthorizationRequest<'a> {
     pub nonce: &'a str,
     /// Only its SHA-256 goes along (PKCE `S256`).
     pub pkce_verifier: &'a str,
+    /// Whether the provider has to ask the person to sign in, also when they are signed in there.
+    pub asks_to_sign_in_again: bool,
 }
 
 /// What a code is changed into an identity with. Not `Debug`: it holds secrets.
@@ -74,6 +76,14 @@ pub trait OpenIdProvider: Send + Sync {
         request: &AuthorizationRequest<'_>,
         now: OffsetDateTime,
     ) -> Result<String, ProviderProblem>;
+
+    /// The address at the provider that ends the session there, `None` when it has none (TM-08.9).
+    async fn sign_out_address(
+        &self,
+        issuer: &str,
+        client_id: &str,
+        now: OffsetDateTime,
+    ) -> Result<Option<String>, ProviderProblem>;
 
     /// Changes the code into the ID token and checks it: signature, algorithm, issuer, audience,
     /// authorized party, nonce and expiry (TM-08.3).

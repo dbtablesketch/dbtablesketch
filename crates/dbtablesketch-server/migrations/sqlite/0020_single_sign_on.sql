@@ -9,13 +9,11 @@ UPDATE users SET password_hash_or_none = password_hash;
 ALTER TABLE users DROP COLUMN password_hash;
 ALTER TABLE users RENAME COLUMN password_hash_or_none TO password_hash;
 
--- A session says how it started, and when its person last proved who they are. Every session there was
--- came from a password. The time is the one it started at, and for a row that names none one so long
--- ago that it never counts as recent.
+-- A session says how it started, and when its person signed in at the provider again to show that it is
+-- still them (TM-08.9), NULL when they never did. Every session there was came from a password.
 ALTER TABLE sessions ADD COLUMN signed_in_with TEXT NOT NULL DEFAULT 'password'
     CHECK (signed_in_with IN ('password', 'provider'));
-ALTER TABLE sessions ADD COLUMN signed_in_at TEXT NOT NULL DEFAULT '1970-01-01T00:00:00Z';
-UPDATE sessions SET signed_in_at = created_at;
+ALTER TABLE sessions ADD COLUMN signed_in_again_at TEXT;
 
 -- Who a person is at the provider: the issuer and the subject together, never the email. An account
 -- has one identity of an issuer.
@@ -33,8 +31,9 @@ CREATE UNIQUE INDEX external_identities_user_id ON external_identities (user_id,
 -- A sign-in at the provider that is under way (TM-08.3). `state_hash` is the SHA-256 of the `state` the
 -- browser brings back, `browser_token_hash` that of the cookie of the browser that started. `issuer` is
 -- the provider it was sent to, and `client_address` bounds how many one address can have. `next` is the
--- page to open afterwards. `session_token_hash` is the session that connects an identity, NULL for
--- signing in; the attempt ends with it. `invitation_token_hash` is that of the invitation it started
+-- page to open afterwards. `purpose` is what the identity is for, and `session_token_hash` the session
+-- that connects it or shows again whose it is, NULL for signing in; the attempt ends with it.
+-- `invitation_token_hash` is that of the invitation it started
 -- from, NULL without one; the invitation is looked up again when the browser is back, so it may be gone.
 CREATE TABLE sign_in_attempts (
     state_hash TEXT PRIMARY KEY NOT NULL,
@@ -44,9 +43,11 @@ CREATE TABLE sign_in_attempts (
     pkce_verifier TEXT NOT NULL,
     next TEXT NOT NULL,
     client_address TEXT NOT NULL,
+    purpose TEXT NOT NULL CHECK (purpose IN ('sign_in', 'connect', 'sign_in_again')),
     session_token_hash TEXT REFERENCES sessions(token_hash) ON DELETE CASCADE,
     invitation_token_hash TEXT,
-    expires_at TEXT NOT NULL
+    expires_at TEXT NOT NULL,
+    CHECK ((purpose = 'sign_in') = (session_token_hash IS NULL))
 );
 
 -- Ending a session finds its attempts, and cleaning up the old ones.

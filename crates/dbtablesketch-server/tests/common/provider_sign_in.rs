@@ -18,6 +18,15 @@ pub const START_PATH: &str = "/api/auth/oidc/start";
 /// The way back.
 pub const CALLBACK_PATH: &str = "/api/auth/oidc/callback";
 
+/// Where somebody connects their account to the provider.
+pub const CONNECT_PATH: &str = "/api/auth/oidc/connect";
+
+/// Where they disconnect it.
+pub const DISCONNECT_PATH: &str = "/api/auth/oidc/disconnect";
+
+/// Where they sign in again.
+pub const SIGN_IN_AGAIN_PATH: &str = "/api/auth/oidc/sign-in-again";
+
 /// The code the browser brings back. The fake provider takes any.
 pub const PROVIDER_CODE: &str = "code-of-the-fake-provider";
 
@@ -144,6 +153,37 @@ impl SingleSignOnServer {
         let answered = answer.json();
         let provider_address = answered["provider_address"].as_str().expect("an address");
         BrowserAtProvider::new(provider_address, &answer)
+    }
+
+    /// Sends the browser with this session to the provider, to connect or to sign in again.
+    pub async fn send_to_provider_from_session(
+        &self,
+        path: &str,
+        body: Value,
+        session_token: &str,
+    ) -> BrowserAtProvider {
+        let body = body.to_string();
+        let answer = self
+            .send(Method::POST, path, Some(&body), Some(session_token))
+            .await;
+        assert_eq!(answer.status, StatusCode::OK, "{path}");
+        let answered = answer.json();
+        let provider_address = answered["provider_address"].as_str().expect("an address");
+        BrowserAtProvider::new(provider_address, &answer)
+    }
+
+    /// The browser comes back with a session too, asking for `accept`.
+    pub async fn come_back_with_session(
+        &self,
+        browser: &BrowserAtProvider,
+        session_token: &str,
+        accept: &str,
+    ) -> Answer {
+        let cookies = format!(
+            "{}; dbtablesketch_session={session_token}",
+            browser.cookie()
+        );
+        self.open(&browser.way_back(), &cookies, accept).await
     }
 
     /// The browser comes back with a good token that also has these claims, or lacks those that are

@@ -140,6 +140,8 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
       : sentences.passwordReset(actorOf(event), subjectOf(event)),
   ),
   email_changed: ofInstance((event) => sentences.emailChanged(subjectOf(event))),
+  provider_connected: ofInstance((event) => sentences.providerConnected(subjectOf(event))),
+  provider_disconnected: ofInstance((event) => sentences.providerDisconnected(subjectOf(event))),
   account_created: ofInstance((event) => {
     const describeWay = entryOf(sentences.accountCreatedBy, event.details.way);
     return (describeWay ?? sentences.accountCreated)(subjectOf(event));

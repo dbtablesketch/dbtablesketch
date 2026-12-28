@@ -1,6 +1,8 @@
 //! The way to the provider and back. A browser opens both addresses as pages, so it is led on to a page
 //! also when something is refused; anything else gets the API's answer.
 
+use std::net::IpAddr;
+
 use axum::Json;
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{Query, State};
@@ -9,16 +11,17 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{AppendHeaders, IntoResponse, Redirect, Response};
 use serde::{Deserialize, Serialize};
 
-use super::sign_in_attempt::ATTEMPT_LIFETIME;
-use super::sign_in_service::{ProviderAnswer, ProviderSignInService};
+use super::connecting::ProviderConnectionService;
+use super::sign_in_attempt::{ATTEMPT_LIFETIME, AttemptPurpose};
+use super::sign_in_service::{
+    AcceptedAnswer, ProviderAnswer, ProviderSignInService, RefusalPage, StartedAttempt,
+};
 use crate::error::AppError;
 use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::cookie::{
-    PROVIDER_SIGN_IN_COOKIE_NAME, SessionCookies, cookie_from_headers,
+    PROVIDER_SIGN_IN_COOKIE_NAME, SessionCookies, cookie_from_headers, session_token_from_headers,
 };
-use crate::features::auth::guards::{SIGN_IN_PAGE_PATH, percent_encoded_query_value};
 use crate::features::invitations::token::InvitationToken;
-use crate::routes::START_PAGE_PATH;
 
 /// The query of the way to the provider.
 #[derive(Deserialize)]
@@ -66,7 +69,7 @@ pub async fn start_provider_sign_in(
             )
                 .into_response()
         }
-        Err(error) => refusal(error, &headers, None),
+        Err(error) => refusal(error, &headers, &RefusalPage::SignIn { next: None }),
     };
     kept_private(answer)
 }
@@ -87,20 +90,30 @@ pub async fn start_provider_sign_in_with_invitation(
     let started = sign_in_service
         .start_with_invitation(&token, request.next.as_deref(), client_address)
         .await?;
+    Ok(provider_address_answer(started, cookies))
+}
+
+/// 200 with the address at the provider for a page to open, and the attempt's cookie.
+pub(super) fn provider_address_answer(
+    started: StartedAttempt,
+    cookies: SessionCookies,
+) -> Response {
     let cookie = cookies.set_provider_sign_in(&started.browser_token, ATTEMPT_LIFETIME);
     let body = ProviderAddressBody {
         provider_address: started.provider_address,
     };
-    Ok(kept_private(
-        (AppendHeaders([(SET_COOKIE, cookie)]), Json(body)).into_response(),
-    ))
+    kept_private((AppendHeaders([(SET_COOKIE, cookie)]), Json(body)).into_response())
 }
 
 /// `GET /api/auth/oidc/callback` (TM-08.3 to TM-08.5, TM-08.7): 303 to the page asked for, or to what an
 /// invitation let the person into, signed in. 401 `sign_in_failed`, 403 `no_account`,
 /// `invitation_email_mismatch` or `account_suspended`, 404 without a provider, 429 `too_many_sign_ins`.
+/// For somebody who connects their account or signs in again (TM-08.6, TM-08.9) 303 to the page that
+/// asked, with the session they have; also 409 `identity_in_use` or `already_connected`, and 403
+/// `sign_in_again`.
 pub async fn finish_provider_sign_in(
     State(sign_in_service): State<ProviderSignInService>,
+    State(connection_service): State<ProviderConnectionService>,
     State(cookies): State<SessionCookies>,
     ClientAddress(client_address): ClientAddress,
     headers: HeaderMap,
@@ -121,20 +134,22 @@ pub async fn finish_provider_sign_in(
         .accept(provider_answer, client_address)
         .await
     {
-        Ok(accepted) => match sign_in_service.sign_in(&accepted, client_address).await {
-            Ok(signed_in) => {
-                let started_session = signed_in.started_session;
-                let session_cookie =
-                    cookies.set(started_session.token.as_str(), started_session.lifetime);
-                (
-                    AppendHeaders([(SET_COOKIE, session_cookie)]),
-                    Redirect::to(&signed_in.page),
-                )
-                    .into_response()
-            }
-            Err(error) => refusal(error, &headers, Some(accepted.next())),
-        },
-        Err(error) => refusal(error, &headers, None),
+        Ok(accepted) => {
+            let finished = match accepted.purpose() {
+                AttemptPurpose::SignIn => {
+                    sign_in(&sign_in_service, &accepted, client_address, cookies).await
+                }
+                AttemptPurpose::Connect { .. } | AttemptPurpose::SignInAgain { .. } => {
+                    let session_token = session_token_from_headers(&headers);
+                    connection_service
+                        .finish(&accepted, session_token.as_deref(), client_address)
+                        .await
+                        .map(|()| Redirect::to(accepted.next()).into_response())
+                }
+            };
+            finished.unwrap_or_else(|error| refusal(error, &headers, &accepted.refusal_page()))
+        }
+        Err(refused) => refusal(refused.error, &headers, &refused.page),
     };
     let mut answer = kept_private(answer);
     // The attempt is over either way.
@@ -144,21 +159,34 @@ pub async fn finish_provider_sign_in(
     answer
 }
 
-/// The answer to a refusal: `/login` with the error's code, and the page that was asked for, when a
-/// browser opens the address as a page, else the error itself. A server without a provider has nothing
+/// Signs somebody in and leads them to their page.
+async fn sign_in(
+    sign_in_service: &ProviderSignInService,
+    accepted: &AcceptedAnswer,
+    client_address: IpAddr,
+    cookies: SessionCookies,
+) -> Result<Response, AppError> {
+    let signed_in = sign_in_service.sign_in(accepted, client_address).await?;
+    let started_session = signed_in.started_session;
+    let session_cookie = cookies.set(started_session.token.as_str(), started_session.lifetime);
+    Ok((
+        AppendHeaders([(SET_COOKIE, session_cookie)]),
+        Redirect::to(&signed_in.page),
+    )
+        .into_response())
+}
+
+/// The answer to a refusal: the page given with the error's code when a browser opens the address as a
+/// page, else the error itself. A server without a provider has nothing
 /// here for anybody (TM-08.2).
-fn refusal(error: AppError, headers: &HeaderMap, next: Option<&str>) -> Response {
+fn refusal(error: AppError, headers: &HeaderMap, page: &RefusalPage) -> Response {
     let code = error.code();
     // Made for a browser as well: this is what writes an unexpected failure to the log.
     let answer = error.into_response();
     if answer.status() == StatusCode::NOT_FOUND || !is_opened_as_page(headers) {
         return answer;
     }
-    let next = next
-        .filter(|next| *next != START_PAGE_PATH)
-        .map(|next| format!("&next={}", percent_encoded_query_value(next)))
-        .unwrap_or_default();
-    Redirect::to(&format!("{SIGN_IN_PAGE_PATH}?error={code}{next}")).into_response()
+    Redirect::to(&page.address(code)).into_response()
 }
 
 /// Whether a browser asks for a page, as every one does when it follows a link or a redirect.

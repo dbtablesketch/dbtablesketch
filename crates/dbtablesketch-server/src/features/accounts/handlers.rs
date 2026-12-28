@@ -8,27 +8,32 @@ use axum::http::StatusCode;
 use axum::response::Response;
 
 use super::account_service::{AccountDeletion, AccountService, PasswordChange, ProfileChange};
-use super::dto::{AccountBody, ChangePasswordRequest, DeleteAccountRequest, UpdateAccountRequest};
+use super::dto::{
+    AccountBody, AccountFacts, ChangePasswordRequest, DeleteAccountRequest, UpdateAccountRequest,
+};
+use super::repository::User;
 use crate::error::AppError;
 use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::cookie::{SessionCookies, cleared_cookie_answer};
 use crate::features::auth::current_user::CurrentUser;
+use crate::features::single_sign_on::connecting::ProviderConnectionService;
 
-/// `GET /api/account` (AC-01.5, AC-06.1): 200 with the signed-in user and whether their address is
-/// confirmed.
+/// `GET /api/account` (AC-01.5, AC-06.1, TM-08.6): 200 with the signed-in user, whether their address
+/// is confirmed, whether they have a password and whether they are connected to the provider.
 pub async fn read_account(
     State(account_service): State<AccountService>,
+    State(connection_service): State<ProviderConnectionService>,
     current_user: CurrentUser,
 ) -> Result<Json<AccountBody>, AppError> {
     let user = current_user.user;
-    let email_confirmed = account_service.is_email_confirmed(&user).await?;
-    Ok(Json(AccountBody::new(user, email_confirmed)))
+    account_body(&account_service, &connection_service, user).await
 }
 
 /// `PATCH /api/account` (AC-01.5, AC-01.7): 200 with the user as stored now; 400 `invalid_json`,
-/// 422 `invalid_fields` or `wrong_password`, 409 `email_taken`, 429 `too_many_sign_ins`.
+/// 422 `invalid_fields` or `wrong_password`, 403 `sign_in_again` (TM-08.9), 409 `email_taken`, 429 `too_many_sign_ins`.
 pub async fn update_account(
     State(account_service): State<AccountService>,
+    State(connection_service): State<ProviderConnectionService>,
     ClientAddress(client_address): ClientAddress,
     current_user: CurrentUser,
     request: Result<Json<UpdateAccountRequest>, JsonRejection>,
@@ -36,7 +41,7 @@ pub async fn update_account(
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     let updated_user = account_service
         .update_profile(
-            &current_user.user,
+            &current_user,
             ProfileChange {
                 name: request.name,
                 email: request.email,
@@ -45,12 +50,25 @@ pub async fn update_account(
             },
         )
         .await?;
-    let email_confirmed = account_service.is_email_confirmed(&updated_user).await?;
-    Ok(Json(AccountBody::new(updated_user, email_confirmed)))
+    account_body(&account_service, &connection_service, updated_user).await
+}
+
+async fn account_body(
+    account_service: &AccountService,
+    connection_service: &ProviderConnectionService,
+    user: User,
+) -> Result<Json<AccountBody>, AppError> {
+    let facts = AccountFacts {
+        email_confirmed: account_service.is_email_confirmed(&user).await?,
+        has_password: account_service.has_password(&user).await?,
+        provider_connected: connection_service.is_connected(&user.id).await?,
+    };
+    Ok(Json(AccountBody::new(user, facts)))
 }
 
 /// `POST /api/account/password` (AC-01.6, AC-01.7): 204, this session kept and every other one
-/// ended; 400 `invalid_json`, 422 `wrong_password` or `invalid_fields`, 429 `too_many_sign_ins`.
+/// ended; 400 `invalid_json`, 422 `wrong_password` or `invalid_fields`, 403 `sign_in_again`, 429
+/// `too_many_sign_ins`.
 pub async fn change_password(
     State(account_service): State<AccountService>,
     ClientAddress(client_address): ClientAddress,
@@ -60,8 +78,7 @@ pub async fn change_password(
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     account_service
         .change_password(
-            &current_user.user,
-            &current_user.session_token_hash,
+            &current_user,
             PasswordChange {
                 current_password: request.current_password,
                 new_password: request.new_password,
@@ -74,7 +91,8 @@ pub async fn change_password(
 
 /// `DELETE /api/account` (AC-02.2, AC-02.5): 204 with the cookie cleared, the user, their
 /// diagrams and sessions deleted; 400 `invalid_json`, 409 `last_admin` or
-/// `last_owner` with the names of the `teams` (TM-01.9), 422 `confirmation_mismatch` or `wrong_password`, 429 `too_many_sign_ins`, each deleting nothing.
+/// `last_owner` with the names of the `teams` (TM-01.9), 422 `confirmation_mismatch` or
+/// `wrong_password`, 403 `sign_in_again`, 429 `too_many_sign_ins`, each deleting nothing.
 pub async fn delete_account(
     State(account_service): State<AccountService>,
     State(session_cookies): State<SessionCookies>,
@@ -85,7 +103,7 @@ pub async fn delete_account(
     let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
     account_service
         .delete_account(
-            &current_user.user,
+            &current_user,
             AccountDeletion {
                 password: request.password,
                 confirmation: request.confirmation,

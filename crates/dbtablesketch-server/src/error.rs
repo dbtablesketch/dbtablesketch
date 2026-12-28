@@ -19,6 +19,12 @@
 //!   (TM-08.3).
 //! - `no_account` (403): the provider vouched for somebody who has no account here, or may not have one,
 //!   the same answer for both (TM-08.4).
+//! - `identity_in_use` (409): the identity somebody connects at the provider is connected to another
+//!   account (TM-08.6).
+//! - `already_connected` (409): the account has an identity at the provider already (TM-08.6).
+//! - `last_sign_in_method` (409): disconnecting would leave no way to sign in (TM-08.6).
+//! - `sign_in_again` (403): an account without a password needs a sign-in at the provider from the last
+//!   minutes in this session, of the identity it is connected to (TM-08.9).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
 //! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
@@ -203,6 +209,19 @@ pub enum AppError {
         /// What to do about it, with the provider's name.
         message: String,
     },
+    /// The identity at the provider is another account's: 409, code `identity_in_use` (TM-08.6).
+    #[error("identity in use")]
+    IdentityInUse,
+    /// The account has an identity at the provider already: 409, code `already_connected` (TM-08.6).
+    #[error("already connected")]
+    AlreadyConnected,
+    /// Disconnecting the only way to sign in: 409, code `last_sign_in_method` (TM-08.6).
+    #[error("last sign-in method")]
+    LastSignInMethod,
+    /// Something that asks for the password, by an account that has none and did not just sign in at the
+    /// provider again: 403, code `sign_in_again` (TM-08.9).
+    #[error("sign in again")]
+    SignInAgain,
     /// No working session: 401, code `unauthenticated`.
     #[error("unauthenticated")]
     Unauthenticated,
@@ -504,6 +523,10 @@ impl AppError {
             Self::AccountSuspended => "account_suspended",
             Self::SignInFailed => "sign_in_failed",
             Self::NoAccount { .. } => "no_account",
+            Self::IdentityInUse => "identity_in_use",
+            Self::AlreadyConnected => "already_connected",
+            Self::LastSignInMethod => "last_sign_in_method",
+            Self::SignInAgain => "sign_in_again",
             Self::Unauthenticated => "unauthenticated",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
@@ -605,12 +628,16 @@ impl AppError {
             Self::Forbidden { .. }
             | Self::AccountSuspended
             | Self::NoAccount { .. }
+            | Self::SignInAgain
             | Self::CrossOrigin
             | Self::SignUpClosed
             | Self::InvitationEmailMismatch
             | Self::SetupTokenInvalid
             | Self::PlaygroundClosed => StatusCode::FORBIDDEN,
             Self::SetupRequired
+            | Self::IdentityInUse
+            | Self::AlreadyConnected
+            | Self::LastSignInMethod
             | Self::EmailTaken
             | Self::AlreadySetUp
             | Self::LastAdmin
@@ -703,6 +730,12 @@ impl AppError {
             Self::AccountSuspended => "This account is suspended. Ask the admin of this instance.",
             Self::SignInFailed => "Signing in did not work. Try again.",
             Self::NoAccount { message } => message,
+            Self::IdentityInUse => "This sign-in is connected to another account here.",
+            Self::AlreadyConnected => "Your account is connected already. Disconnect it first.",
+            Self::LastSignInMethod => {
+                "This is the only way you can sign in, so it stays connected."
+            }
+            Self::SignInAgain => "Sign in at the provider again to do this.",
             Self::Unauthenticated => "Sign in to continue.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::features::accounts::repository::User;
+use crate::features::single_sign_on::sign_out::ProviderSignOut;
 
 /// `POST /api/setup`'s body. A missing field counts as empty, so it gets its field error. Not
 /// `Debug`, so the password never reaches a log line.
@@ -55,6 +56,13 @@ pub struct SignUpRequest {
     /// The password.
     #[serde(default)]
     pub password: String,
+}
+
+/// `POST /api/auth/sign-out`'s answer after a session from the provider (TM-08.9).
+#[derive(Debug, Serialize)]
+pub struct SignedOutBody {
+    /// Where the person can sign out of the provider too.
+    pub provider_sign_out: ProviderSignOut,
 }
 
 /// A user as the API shows it: never the password or its hash.

@@ -20,8 +20,9 @@ use hyper_util::client::legacy::Client;
 use hyper_util::client::legacy::connect::HttpConnector;
 use hyper_util::rt::TokioExecutor;
 use openidconnect::core::{
-    CoreAuthenticationFlow, CoreClient, CoreClientAuthMethod, CoreErrorResponseType, CoreIdToken,
-    CoreIdTokenClaims, CoreIdTokenVerifier, CoreJwsSigningAlgorithm,
+    CoreAuthPrompt, CoreAuthenticationFlow, CoreClient, CoreClientAuthMethod,
+    CoreErrorResponseType, CoreIdToken, CoreIdTokenClaims, CoreIdTokenVerifier,
+    CoreJwsSigningAlgorithm,
 };
 use openidconnect::url::Url;
 use openidconnect::{
@@ -544,7 +545,7 @@ impl OpenIdProvider for HttpOpenIdProvider {
         );
         let state = CsrfToken::new(request.state.to_owned());
         let nonce = Nonce::new(request.nonce.to_owned());
-        let (address, _, _) = client
+        let mut authorization = client
             .authorize_url(
                 CoreAuthenticationFlow::AuthorizationCode,
                 move || state,
@@ -555,9 +556,31 @@ impl OpenIdProvider for HttpOpenIdProvider {
             .set_pkce_challenge(PkceCodeChallenge::from_code_verifier_sha256(
                 &PkceCodeVerifier::new(request.pkce_verifier.to_owned()),
             ))
-            .set_redirect_uri(Cow::Owned(redirect_url))
-            .url();
+            .set_redirect_uri(Cow::Owned(redirect_url));
+        if request.asks_to_sign_in_again {
+            authorization = authorization
+                .add_prompt(CoreAuthPrompt::Login)
+                .set_max_age(Duration::ZERO);
+        }
+        let (address, _, _) = authorization.url();
         Ok(address.into())
+    }
+
+    async fn sign_out_address(
+        &self,
+        issuer: &str,
+        client_id: &str,
+        now: OffsetDateTime,
+    ) -> Result<Option<String>, ProviderProblem> {
+        let metadata = self.discovery(issuer, now).await?;
+        let endpoint = metadata.additional_metadata().end_session_endpoint.as_ref();
+        Ok(endpoint.map(|endpoint| {
+            let mut address = endpoint.url().clone();
+            address
+                .query_pairs_mut()
+                .append_pair("client_id", client_id);
+            address.into()
+        }))
     }
 
     async fn exchange_code(
@@ -585,11 +608,19 @@ impl OpenIdProvider for HttpOpenIdProvider {
         if subject.is_empty() || subject.chars().count() > SUBJECT_MAX_CHARACTERS {
             return Err(refused("the ID token names nobody"));
         }
+        let authenticated_at = claims
+            .auth_time()
+            .map(|authenticated_at| {
+                OffsetDateTime::from_unix_timestamp(authenticated_at.timestamp())
+                    .map_err(|_| refused("the ID token's time of signing in is no time"))
+            })
+            .transpose()?;
         let claims =
             written_claims(&token).ok_or_else(|| refused("the ID token's claims are no object"))?;
         Ok(ProviderIdentity {
             issuer: issuer.to_owned(),
             subject: subject.to_owned(),
+            authenticated_at,
             claims,
         })
     }

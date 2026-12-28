@@ -102,6 +102,7 @@ export const databaseTestFiles = [
   "sign_in_limit",
   "sign_up",
   "single_sign_on",
+  "single_sign_on_connecting",
   "single_sign_on_joining",
   "single_sign_on_migration",
   "single_sign_on_refusals",

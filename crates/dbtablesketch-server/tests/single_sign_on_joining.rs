@@ -16,6 +16,7 @@ use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::accounts::repository::User;
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
+use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::audit::kind::AuditKind;
 use dbtablesketch_server::features::auth::client_address::UNKNOWN_CLIENT_ADDRESS;
 use dbtablesketch_server::features::auth::session_service::session_token_hash;
@@ -23,7 +24,9 @@ use dbtablesketch_server::features::single_sign_on::identity::{ProviderClaims, P
 use dbtablesketch_server::features::single_sign_on::joining::{
     JoinedMember, JoiningMember, new_member,
 };
-use dbtablesketch_server::features::single_sign_on::repository::SingleSignOnRepository;
+use dbtablesketch_server::features::single_sign_on::repository::{
+    ConnectOutcome, DisconnectOutcome, IdentityOfSession, SingleSignOnRepository,
+};
 use dbtablesketch_server::features::single_sign_on::sign_in_attempt::SignInAtProvider;
 use dbtablesketch_server::state::AppState;
 use serde_json::{Value, json};
@@ -578,6 +581,7 @@ fn identity(subject: &str) -> ProviderIdentity {
     ProviderIdentity {
         issuer: "https://id.example.com".to_owned(),
         subject: subject.to_owned(),
+        authenticated_at: None,
         claims: ProviderClaims::new(serde_json::Map::new()),
     }
 }
@@ -659,6 +663,43 @@ impl SingleSignOnRepository for EarlyLookup {
     ) -> Result<Option<JoinedMember>, AppError> {
         self.repository
             .create_joining_member(joining, client_address)
+            .await
+    }
+
+    async fn has_identity(&self, user_id: &str, issuer: &str) -> Result<bool, AppError> {
+        self.repository.has_identity(user_id, issuer).await
+    }
+
+    async fn connect_identity(
+        &self,
+        connecting: IdentityOfSession<'_>,
+        audit_source: AuditSource<'_>,
+    ) -> Result<ConnectOutcome, AppError> {
+        self.repository
+            .connect_identity(connecting, audit_source)
+            .await
+    }
+
+    async fn disconnect_identity(
+        &self,
+        user_id: &str,
+        issuer: &str,
+        kept_session_token_hash: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<DisconnectOutcome, AppError> {
+        self.repository
+            .disconnect_identity(user_id, issuer, kept_session_token_hash, audit_source)
+            .await
+    }
+
+    async fn record_sign_in_again(
+        &self,
+        signing_in: IdentityOfSession<'_>,
+        signed_in_at: OffsetDateTime,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        self.repository
+            .record_sign_in_again(signing_in, signed_in_at, now)
             .await
     }
 }

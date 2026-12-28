@@ -62,6 +62,15 @@ impl OpenIdProvider for ReadableOpenIdProvider {
         Err(ProviderProblem::Unreachable)
     }
 
+    async fn sign_out_address(
+        &self,
+        _issuer: &str,
+        _client_id: &str,
+        _now: OffsetDateTime,
+    ) -> Result<Option<String>, ProviderProblem> {
+        Ok(None)
+    }
+
     async fn exchange_code(
         &self,
         _exchange: &CodeExchange<'_>,

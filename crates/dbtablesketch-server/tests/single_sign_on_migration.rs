@@ -201,11 +201,11 @@ async fn tm_08_1_the_upgrade_to_single_sign_on_keeps_every_row() {
     }
     let sessions = database
         .text_rows(
-            "SELECT DISTINCT signed_in_with, signed_in_at FROM sessions",
+            "SELECT DISTINCT signed_in_with, COALESCE(signed_in_again_at, 'never') FROM sessions",
             &[],
         )
         .await;
-    assert_eq!(sessions, [["password", "2026-12-01T09:30:00Z"]]);
+    assert_eq!(sessions, [["password", "never"]]);
     let members_from_provider = database
         .count(
             "SELECT COUNT(*) FROM team_members WHERE is_from_provider",
@@ -237,7 +237,7 @@ async fn tm_08_5_after_the_upgrade_a_password_works_and_an_account_can_have_none
     let new_session_count = database
         .count(
             "SELECT COUNT(*) FROM sessions WHERE signed_in_with = 'password' \
-             AND signed_in_at = created_at",
+             AND signed_in_again_at IS NULL",
             &[],
         )
         .await;
@@ -298,15 +298,22 @@ async fn tm_08_4_an_identity_belongs_to_one_account_and_goes_with_it() {
             "UPDATE sessions SET signed_in_with = 'guess'",
             "a session from nowhere",
         ),
+        (
+            "INSERT INTO sign_in_attempts (state_hash, browser_token_hash, issuer, nonce, \
+             pkce_verifier, next, client_address, purpose, expires_at) \
+             VALUES ('state', 'browser', 'https://id.example.com', 'nonce', 'verifier', '/', \
+             '127.0.0.1', 'connect', '2026-12-28T09:40:00Z')",
+            "connecting without a session",
+        ),
     ] {
         assert!(database.refuses(refused_sql).await, "{case}");
     }
     database
         .execute(
             "INSERT INTO sign_in_attempts (state_hash, browser_token_hash, issuer, nonce, \
-             pkce_verifier, next, client_address, session_token_hash, expires_at) \
+             pkce_verifier, next, client_address, purpose, session_token_hash, expires_at) \
              VALUES ('state', 'browser', 'https://id.example.com', 'nonce', 'verifier', '/', \
-             '127.0.0.1', 'session-of-ada', '2026-12-28T09:40:00Z')",
+             '127.0.0.1', 'connect', 'session-of-ada', '2026-12-28T09:40:00Z')",
             &[],
         )
         .await;

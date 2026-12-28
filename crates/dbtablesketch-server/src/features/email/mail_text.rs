@@ -255,6 +255,10 @@ pub enum AccountChange {
     PasswordReset,
     /// The account got another address. The notice goes to the earlier one.
     EmailChanged,
+    /// The account was connected to the organization's sign-in provider.
+    ProviderConnected,
+    /// That connection was ended.
+    ProviderDisconnected,
 }
 
 /// The notice of such a change. It holds no token, and does not name the new address: whoever reads
@@ -276,6 +280,12 @@ impl MailKind for SecurityNoticeMail {
             AccountChange::PasswordChanged => "Your DBTableSketch password was changed",
             AccountChange::PasswordReset => "Your DBTableSketch password was reset",
             AccountChange::EmailChanged => "Your DBTableSketch email address was changed",
+            AccountChange::ProviderConnected => {
+                "Your DBTableSketch account was connected to a sign-in provider"
+            }
+            AccountChange::ProviderDisconnected => {
+                "Your DBTableSketch account was disconnected from the sign-in provider"
+            }
         }
         .to_owned()
     }
@@ -292,6 +302,14 @@ impl MailKind for SecurityNoticeMail {
             AccountChange::EmailChanged => {
                 "Your DBTableSketch account now uses another email address. This one no longer \
                  signs in to it."
+            }
+            AccountChange::ProviderConnected => {
+                "Your DBTableSketch account was connected to the sign-in provider of this server. \
+                 Whoever connected it can now sign in to the account there."
+            }
+            AccountChange::ProviderDisconnected => {
+                "Your DBTableSketch account was disconnected from the sign-in provider of this \
+                 server. Nobody can sign in to the account there any more."
             }
         };
         vec![

@@ -5,10 +5,47 @@ use std::net::IpAddr;
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
+use super::identity::ProviderIdentity;
 use super::joining::{JoinedMember, JoiningMember};
 use super::sign_in_attempt::SignInAtProvider;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
+
+/// An identity somebody came back from the provider with, and the session they went there from.
+#[derive(Clone, Copy)]
+pub struct IdentityOfSession<'a> {
+    /// The identity.
+    pub identity: &'a ProviderIdentity,
+    /// Whose session it is.
+    pub user_id: &'a str,
+    /// The SHA-256 of the session's token.
+    pub session_token_hash: &'a str,
+}
+
+/// What [`SingleSignOnRepository::connect_identity`] did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConnectOutcome {
+    /// The identity is the account's.
+    Connected,
+    /// The account has an identity of this issuer already, this one or another.
+    AlreadyConnected,
+    /// Another account has the identity.
+    IdentityInUse,
+    /// The session does not work any more.
+    SessionEnded,
+}
+
+/// What [`SingleSignOnRepository::disconnect_identity`] did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DisconnectOutcome {
+    /// The account has no identity of the issuer any more.
+    Disconnected,
+    /// It had none.
+    NotConnected,
+    /// The account has no password, so the identity stays.
+    LastSignInMethod,
+}
 
 /// Where the attempts to sign in at the provider and the connected identities are stored.
 #[async_trait]
@@ -43,4 +80,38 @@ pub trait SingleSignOnRepository: Send + Sync {
         joining: JoiningMember<'_>,
         client_address: IpAddr,
     ) -> Result<Option<JoinedMember>, AppError>;
+
+    /// Whether the person has an identity of this issuer.
+    async fn has_identity(&self, user_id: &str, issuer: &str) -> Result<bool, AppError>;
+
+    /// Connects the identity to the session's person, with the event, in one transaction, which looks
+    /// again whether the session works at the time of the source (TM-08.6). A suspended account is
+    /// refused (`account_suspended`). Anything but [`ConnectOutcome::Connected`] stores nothing.
+    async fn connect_identity(
+        &self,
+        connecting: IdentityOfSession<'_>,
+        audit_source: AuditSource<'_>,
+    ) -> Result<ConnectOutcome, AppError>;
+
+    /// Ends the person's connection to this issuer and every session of theirs that started at a
+    /// provider, but the one with the kept token hash, with the event, in one transaction. That is also
+    /// where it is judged whether they have a password, so two requests at once cannot take the last way
+    /// to sign in away (TM-08.6).
+    async fn disconnect_identity(
+        &self,
+        user_id: &str,
+        issuer: &str,
+        kept_session_token_hash: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<DisconnectOutcome, AppError>;
+
+    /// Stores in the session that its person signed in at the provider again at `signed_in_at`
+    /// (TM-08.9). `false`, and nothing stored, when the identity is not the one this person is connected
+    /// to or the session does not work at `now`. A suspended account is refused (`account_suspended`).
+    async fn record_sign_in_again(
+        &self,
+        signing_in: IdentityOfSession<'_>,
+        signed_in_at: OffsetDateTime,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError>;
 }

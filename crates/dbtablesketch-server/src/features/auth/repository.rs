@@ -74,6 +74,8 @@ pub struct StoredSession {
     pub expires_at: OffsetDateTime,
     /// How it started. One from the provider is never renewed (TM-08.7).
     pub signed_in_with: SignedInWith,
+    /// When its person last signed in at the provider again to show that it is still them (TM-08.9).
+    pub signed_in_again_at: Option<OffsetDateTime>,
 }
 
 /// A sign-in for the audit log, done or failed (SV-12.2).

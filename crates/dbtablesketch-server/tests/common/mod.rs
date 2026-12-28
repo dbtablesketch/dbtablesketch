@@ -110,7 +110,9 @@ use dbtablesketch_server::features::sharing::repository::{
 };
 use dbtablesketch_server::features::sharing::share_id::ShareId;
 use dbtablesketch_server::features::single_sign_on::joining::{JoinedMember, JoiningMember};
-use dbtablesketch_server::features::single_sign_on::repository::SingleSignOnRepository;
+use dbtablesketch_server::features::single_sign_on::repository::{
+    ConnectOutcome, DisconnectOutcome, IdentityOfSession, SingleSignOnRepository,
+};
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::features::single_sign_on::sign_in_attempt::SignInAtProvider;
 use dbtablesketch_server::features::snapshots::repository::{
@@ -1530,6 +1532,7 @@ impl SessionRepository for SignedInSessionRepository {
             last_used_at: fixed_now(),
             expires_at: fixed_now() + time::Duration::days(30),
             signed_in_with: SignedInWith::Password,
+            signed_in_again_at: None,
         }))
     }
 
@@ -1586,6 +1589,37 @@ impl SingleSignOnRepository for NoSingleSignOnRepository {
         _client_address: IpAddr,
     ) -> Result<Option<JoinedMember>, AppError> {
         Ok(None)
+    }
+
+    async fn has_identity(&self, _user_id: &str, _issuer: &str) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn connect_identity(
+        &self,
+        _connecting: IdentityOfSession<'_>,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<ConnectOutcome, AppError> {
+        Ok(ConnectOutcome::SessionEnded)
+    }
+
+    async fn disconnect_identity(
+        &self,
+        _user_id: &str,
+        _issuer: &str,
+        _kept_session_token_hash: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<DisconnectOutcome, AppError> {
+        Ok(DisconnectOutcome::NotConnected)
+    }
+
+    async fn record_sign_in_again(
+        &self,
+        _signing_in: IdentityOfSession<'_>,
+        _signed_in_at: OffsetDateTime,
+        _now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        Ok(false)
     }
 }
 

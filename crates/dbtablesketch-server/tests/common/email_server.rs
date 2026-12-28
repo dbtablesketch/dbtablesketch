@@ -12,6 +12,7 @@ use dbtablesketch_server::features::email::settings::{EmailSettings, GivenEmailS
 use dbtablesketch_server::features::email_confirmation::mail_limit::ConfirmationMailLimit;
 use dbtablesketch_server::features::invitations::mail_limits::InvitationMailLimits;
 use dbtablesketch_server::features::password_reset::requests::PasswordResetRequests;
+use dbtablesketch_server::features::single_sign_on::provider::OpenIdProvider;
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
@@ -53,6 +54,7 @@ pub struct EmailServer {
     pub given: GivenEmailSettings,
     pub public_url: Option<String>,
     pub mail_sender: Arc<dyn MailSender>,
+    pub openid_provider: Arc<dyn OpenIdProvider>,
     pub mail_queue: Arc<MailQueue>,
     pub password_reset_requests: Arc<PasswordResetRequests>,
     pub invitation_mail_limits: Arc<InvitationMailLimits>,
@@ -69,6 +71,7 @@ impl EmailServer {
             given: GivenEmailSettings::default(),
             public_url: Some("https://diagrams.example.com".to_owned()),
             mail_sender: Arc::new(SmtpSender::default()),
+            openid_provider: Arc::new(ReadableOpenIdProvider),
             mail_queue: Arc::new(MailQueue::default()),
             password_reset_requests: Arc::new(PasswordResetRequests::default()),
             invitation_mail_limits: Arc::new(InvitationMailLimits::default()),
@@ -84,7 +87,7 @@ impl EmailServer {
             clock: self.people.clock.clone(),
             password_hasher: self.people.password_hasher.clone(),
             mail_sender: Arc::clone(&self.mail_sender),
-            openid_provider: Arc::new(ReadableOpenIdProvider),
+            openid_provider: Arc::clone(&self.openid_provider),
             mail_queue: Arc::clone(&self.mail_queue),
             password_reset_requests: Arc::clone(&self.password_reset_requests),
             invitation_mail_limits: Arc::clone(&self.invitation_mail_limits),

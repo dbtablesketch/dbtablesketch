@@ -125,6 +125,10 @@ pub enum AuditKind {
     PasswordReset,
     /// An account got another email address.
     EmailChanged,
+    /// Somebody connected their account to the organization's sign-in provider.
+    ProviderConnected,
+    /// Somebody ended that connection.
+    ProviderDisconnected,
     /// Somebody exported the log of a team.
     TeamLogExported,
     /// The instance admin exported the log of the instance.
@@ -157,7 +161,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 
 impl AuditKind {
     /// Every kind, for reading one by its name.
-    pub const ALL: [Self; 41] = [
+    pub const ALL: [Self; 43] = [
         Self::TeamRenamed,
         Self::TeamDeleted,
         Self::MemberJoined,
@@ -197,6 +201,8 @@ impl AuditKind {
         Self::PasswordChanged,
         Self::PasswordReset,
         Self::EmailChanged,
+        Self::ProviderConnected,
+        Self::ProviderDisconnected,
         Self::TeamLogExported,
         Self::InstanceLogExported,
     ];
@@ -244,6 +250,8 @@ impl AuditKind {
             Self::PasswordChanged => of_instance("password_changed", User),
             Self::PasswordReset => of_instance("password_reset", User),
             Self::EmailChanged => of_instance("email_changed", User),
+            Self::ProviderConnected => of_instance("provider_connected", User),
+            Self::ProviderDisconnected => of_instance("provider_disconnected", User),
             Self::TeamLogExported => of_team("team_log_exported", Team),
             Self::InstanceLogExported => of_instance("instance_log_exported", Instance),
         }

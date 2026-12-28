@@ -179,6 +179,8 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
     { person: null, subject: account(bea), details: { way: "command" }, clientAddress: null },
   ],
   email_changed: [{ person: cleo, subject: account(cleo) }],
+  provider_connected: [{ person: bea, subject: account(bea) }],
+  provider_disconnected: [{ person: bea, subject: account(bea) }],
   account_created: [
     { person: gustav, subject: account(gustav), details: { way: "invitation" } },
     { person: bea, subject: account(bea), details: { way: "sign_up" } },

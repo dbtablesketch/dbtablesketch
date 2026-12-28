@@ -3,19 +3,23 @@
 use std::net::IpAddr;
 
 use async_trait::async_trait;
+use sqlx::SqliteConnection;
 use time::OffsetDateTime;
 
 use super::invitations::{find_by_token_hash, use_invitation};
-use super::{SqliteDatabase, insert_member};
+use super::{SqliteDatabase, insert_audit_event, insert_member};
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
-use crate::features::audit::event::AccountWay;
+use crate::features::audit::event::{AccountWay, AuditDetails, AuditEvent, AuditSource};
+use crate::features::audit::kind::AuditKind;
 use crate::features::single_sign_on::joining::{JoinedMember, JoiningMember};
-use crate::features::single_sign_on::repository::SingleSignOnRepository;
+use crate::features::single_sign_on::repository::{
+    ConnectOutcome, DisconnectOutcome, IdentityOfSession, SingleSignOnRepository,
+};
 use crate::features::single_sign_on::sign_in_attempt::{
     MAX_ATTEMPTS, MAX_ATTEMPTS_OF_ADDRESS, SignInAtProvider,
 };
-use crate::infrastructure::db::{invitation_sql, read_time, single_sign_on_sql, stored_time};
+use crate::infrastructure::db::{invitation_sql, single_sign_on_sql, stored_time, user_list_sql};
 
 #[async_trait]
 impl SingleSignOnRepository for SqliteDatabase {
@@ -52,6 +56,8 @@ impl SingleSignOnRepository for SqliteDatabase {
             .bind(&attempt.client_address)
             .bind(stored_time(attempt.expires_at)?)
             .bind(&attempt.invitation_token_hash)
+            .bind(attempt.purpose.as_str())
+            .bind(attempt.purpose.session_token_hash())
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
@@ -59,49 +65,13 @@ impl SingleSignOnRepository for SqliteDatabase {
     }
 
     async fn take_attempt(&self, state_hash: &str) -> Result<Option<SignInAtProvider>, AppError> {
-        let row = sqlx::query_as::<
-            _,
-            (
-                String,
-                String,
-                String,
-                String,
-                String,
-                String,
-                String,
-                String,
-                Option<String>,
-            ),
-        >(single_sign_on_sql::TAKE_ATTEMPT)
-        .bind(state_hash)
-        .fetch_optional(&self.writer)
-        .await
-        .map_err(AppError::internal)?;
-        let Some((
-            state_hash,
-            browser_token_hash,
-            issuer,
-            nonce,
-            pkce_verifier,
-            next,
-            client_address,
-            expires_at,
-            invitation_token_hash,
-        )) = row
-        else {
-            return Ok(None);
-        };
-        Ok(Some(SignInAtProvider {
-            state_hash,
-            browser_token_hash,
-            issuer,
-            nonce,
-            pkce_verifier,
-            next,
-            invitation_token_hash,
-            client_address,
-            expires_at: read_time(&expires_at)?,
-        }))
+        sqlx::query_as::<_, single_sign_on_sql::AttemptRow>(single_sign_on_sql::TAKE_ATTEMPT)
+            .bind(state_hash)
+            .fetch_optional(&self.writer)
+            .await
+            .map_err(AppError::internal)?
+            .map(single_sign_on_sql::AttemptRow::into_attempt)
+            .transpose()
     }
 
     async fn find_user_by_identity(
@@ -189,4 +159,146 @@ impl SingleSignOnRepository for SqliteDatabase {
             used_invitation,
         }))
     }
+
+    async fn has_identity(&self, user_id: &str, issuer: &str) -> Result<bool, AppError> {
+        let identity_count =
+            sqlx::query_scalar::<_, i64>(single_sign_on_sql::COUNT_IDENTITIES_OF_PERSON)
+                .bind(user_id)
+                .bind(issuer)
+                .fetch_one(&self.readers)
+                .await
+                .map_err(AppError::internal)?;
+        Ok(identity_count > 0)
+    }
+
+    async fn connect_identity(
+        &self,
+        connecting: IdentityOfSession<'_>,
+        audit_source: AuditSource<'_>,
+    ) -> Result<ConnectOutcome, AppError> {
+        let IdentityOfSession {
+            identity,
+            user_id,
+            session_token_hash,
+        } = connecting;
+        let now = stored_time(audit_source.at)?;
+        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        lock_person(&mut transaction, user_id).await?;
+        let session_count = sqlx::query_scalar::<_, i64>(single_sign_on_sql::COUNT_WORKING_SESSION)
+            .bind(session_token_hash)
+            .bind(user_id)
+            .bind(&now)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if session_count == 0 {
+            return Ok(ConnectOutcome::SessionEnded);
+        }
+        let connected = sqlx::query(single_sign_on_sql::INSERT_IDENTITY)
+            .bind(&identity.issuer)
+            .bind(&identity.subject)
+            .bind(user_id)
+            .bind(&now)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if connected.rows_affected() == 0 {
+            let own_identity_count =
+                sqlx::query_scalar::<_, i64>(single_sign_on_sql::COUNT_IDENTITIES_OF_PERSON)
+                    .bind(user_id)
+                    .bind(&identity.issuer)
+                    .fetch_one(&mut *transaction)
+                    .await
+                    .map_err(AppError::internal)?;
+            return Ok(if own_identity_count > 0 {
+                ConnectOutcome::AlreadyConnected
+            } else {
+                ConnectOutcome::IdentityInUse
+            });
+        }
+        let kind = AuditKind::ProviderConnected;
+        let event = AuditEvent::of_instance(kind, user_id, AuditDetails::none());
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(ConnectOutcome::Connected)
+    }
+
+    async fn disconnect_identity(
+        &self,
+        user_id: &str,
+        issuer: &str,
+        kept_session_token_hash: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<DisconnectOutcome, AppError> {
+        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        let has_password = lock_person(&mut transaction, user_id).await?;
+        if !has_password {
+            return Ok(DisconnectOutcome::LastSignInMethod);
+        }
+        let disconnected = sqlx::query(single_sign_on_sql::DELETE_IDENTITY)
+            .bind(user_id)
+            .bind(issuer)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        if disconnected.rows_affected() == 0 {
+            return Ok(DisconnectOutcome::NotConnected);
+        }
+        sqlx::query(single_sign_on_sql::END_PROVIDER_SESSIONS)
+            .bind(user_id)
+            .bind(kept_session_token_hash)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let kind = AuditKind::ProviderDisconnected;
+        let event = AuditEvent::of_instance(kind, user_id, AuditDetails::none());
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(DisconnectOutcome::Disconnected)
+    }
+
+    async fn record_sign_in_again(
+        &self,
+        signing_in: IdentityOfSession<'_>,
+        signed_in_at: OffsetDateTime,
+        now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
+        lock_person(&mut transaction, signing_in.user_id).await?;
+        let recorded = sqlx::query(single_sign_on_sql::RECORD_SIGN_IN_AGAIN)
+            .bind(stored_time(signed_in_at)?)
+            .bind(signing_in.session_token_hash)
+            .bind(signing_in.user_id)
+            .bind(stored_time(now)?)
+            .bind(&signing_in.identity.issuer)
+            .bind(&signing_in.identity.subject)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(recorded.rows_affected() > 0)
+    }
+}
+
+/// Locks the person until the transaction ends and answers whether they have a password;
+/// `account_suspended` for a suspended account, and `unauthenticated` for one that is gone.
+async fn lock_person(connection: &mut SqliteConnection, user_id: &str) -> Result<bool, AppError> {
+    let has_password = sqlx::query_scalar::<_, bool>(single_sign_on_sql::LOCK_PERSON)
+        .bind(user_id)
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(AppError::internal)?;
+    if let Some(has_password) = has_password {
+        return Ok(has_password);
+    }
+    let person_count = sqlx::query_scalar::<_, i64>(user_list_sql::COUNT_PERSON)
+        .bind(user_id)
+        .fetch_one(connection)
+        .await
+        .map_err(AppError::internal)?;
+    Err(if person_count > 0 {
+        AppError::AccountSuspended
+    } else {
+        AppError::Unauthenticated
+    })
 }

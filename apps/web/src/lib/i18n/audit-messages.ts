@@ -90,6 +90,8 @@ export const auditMessages = {
     password_changed: "Password changed",
     password_reset: "Password reset",
     email_changed: "Email changed",
+    provider_connected: "Sign-in provider connected",
+    provider_disconnected: "Sign-in provider disconnected",
     team_log_exported: "Log exported",
     instance_log_exported: "Log exported",
   },
@@ -195,6 +197,10 @@ export const auditMessages = {
       `${person} set a new password with a link sent by email`,
     passwordReset: (actor: string, person: string) => `${actor} reset the password of ${person}`,
     emailChanged: (person: string) => `${person} changed their email address`,
+    providerConnected: (person: string) =>
+      `${person} connected their account to the sign-in provider`,
+    providerDisconnected: (person: string) =>
+      `${person} disconnected their account from the sign-in provider`,
     logExported: (actor: string, format: string) => `${actor} exported this log as ${format}`,
   },
 };

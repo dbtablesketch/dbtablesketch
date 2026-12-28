@@ -360,11 +360,12 @@ impl SessionService {
         Ok(session.is_some_and(|session| self.clock.now() < session.expires_at))
     }
 
-    /// Ends the session this token belongs to, if there is one (SV-04.9).
-    pub async fn sign_out(&self, token: &str) -> Result<(), AppError> {
-        self.sessions
-            .delete_session(&session_token_hash(token))
-            .await
+    /// Ends the session this token belongs to, if there is one (SV-04.9), and answers how it started.
+    pub async fn sign_out(&self, token: &str) -> Result<Option<SignedInWith>, AppError> {
+        let token_hash = session_token_hash(token);
+        let session = self.sessions.find_session(&token_hash).await?;
+        self.sessions.delete_session(&token_hash).await?;
+        Ok(session.map(|session| session.signed_in_with))
     }
 
     /// Ends every session of the user, in every browser (SV-04.9).
