@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Badges in the preview (2026-12-28; its tests run first in CI, see Handoff)
 - [x] Part 3 Badges on the canvas (2026-12-29; its tests run first in CI, see Handoff)
 - [x] Part 4 Deleted objects (2026-12-29; its tests run first in CI, see Handoff)
-- [ ] Part 5 Attach elsewhere, and ready
+- [x] Part 5 Attach elsewhere, and ready (2026-12-29; the pull request is marked ready once every check on the head commit has passed)
 
 ## Decisions
 
@@ -99,20 +99,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D19 (2026-12-29, part 5): the menu of a discussion is there for everybody who may comment, since attaching is; Delete discussion stands in it as before. The tests of DS-06.6 that looked for no menu look at its choices now.
 - D20 (2026-12-29, part 5): the server e2e job keeps `test-results/pictures/` as the artifact `pictures-server-e2e` for three days, whether it passed or not. No job or check is new. Reason: somebody should see the canvas, and nothing else keeps a picture of a test that passed.
 - D21 (2026-12-29, part 5): the panel's budget goes from 40,000 to 45,000 bytes: 39,664 after part 4, 40,385 with attaching (measured on the laptop's server build), plus about 10%. The line over the canvas and its input are a file of their own already, loaded when somebody chooses. Reason: the owner lets a size budget rise when the feature needs it (2026-12-24).
+- D22 (2026-12-29, part 5, found by the adviser): the click at the end of a drag chooses nothing, on the canvas, on tables drawn as rectangles and in the list. A press that moved more than 4 pixels on its way is a drag, also when it ends where it began. Reason: one pans while choosing.
 
 ## Handoff
 
-- CI on part 4 (`fa66a788`): only `server e2e` failed, with `discussions-badges-many`: 500 tables open zoomed out with 115 of the 125 badges in view, so the test zooms in first and pans by a drag now (the wheel zooms). Flaky, passed on the retry: DS-02.6 (a task of 63 ms of 50, watch it) and TM-08.9 (contrast while a dialog fades in).
-- Part 5 is written, its first run in CI is mended, not finished: Attach to another object, Detach, their tests and the pictures. Its tests have not run yet. Left: its CI, the pictures looked at, the numbers of the size budgets, the description of the pull request and `gh pr ready`.
-- Done: part 4. "Deleted table users" in the list, the thread, the list of one object and the field for a new discussion; Show on canvas is disabled with its reason, which the keyboard reaches; answering and resolving go on. Undo, Redo, a restored version and a whole save bring name, badge and unread mark back without a reload. A first message whose object is gone keeps its text and offers the whole diagram, with who deleted it when that came in live. The preview has "Deleted table coupons" and the offer (delete a table there while a message about it is in the field).
-- Checked by the adviser on the commits, D14 to D16 and Handoff read, accepted; the adviser reads the diff while part 5 runs and sends what it finds
-- Left: part 5.
-- CI on part 3 (`ac0514fc`): only `server e2e` failed, with four tests of part 3, mended in a commit of its own: the two pictures of DS-08.3 (a browser gives no body of an upload, so the test reads what the server stored), DS-03.2 (the selection stands on the flow node, not on the card) and `discussions-badges-many` (500 discussions on 2,000 tables take the debug binary over three minutes to start; it has 125 on 500 now, and the speed test checks the one request with the full number). One flaky, passed on the retry: DC-01.4, 2,000 tables in the open docs. The panel measured 38,866 of 40,000 bytes.
-- DS-03.7 on that run (500 discussions, 2,000 tables; budgets 50 ms at 100%, 80 ms at 35%, 20% dropped): the pan at 100% longest task 0 ms, 0.0% dropped, without badges the same; at 35% 0 ms, 0.0% dropped, without badges 0.5%; zoom with badges 0 ms, 1.4% dropped, without 0.0%. So D16.
-- Not run yet, all in CI: Vitest `discussion-rules`, `editor-discussions`, `discussions-state`, `message-drafts`, `discussions-client`, `removed-objects`; server e2e `discussions-deleted-objects` (new) and the changed `discussions-preview`. The size budgets were not measured with this part. Local checks (format, lint, types) pass.
-- Not looked at in a browser: the badges and this part on the real canvas. CI uploads no server binary as an artifact, and none is built on the laptop.
-- For part 5: `attachThread` already goes through `tellingOfChanges`, so the badges follow. The layer has the boxes of all objects (`discussed-boxes.ts`). Attaching clears `last_anchor_name` on the server and in `fake-discussions.ts`. The preview's pretend server refuses an object that the preview does not have. `findObject` (`editor-discussions.svelte.ts`) says what an object is now, and `DescribeObject` (`discussion-object.ts`) puts it in words.
-- From part 1: the DBML text has no sticky notes, so typed code can delete no note.
-- Decisions: D1 to D16.
-- Files: `apps/web/src/lib/features/discussions/` (`discussion-object.ts`, `editor-discussions.svelte.ts`, `message-drafts.svelte.ts`, `message-field.svelte`, `discussions-panel.svelte`, `thread-view.svelte`), `features/live/removed-objects.ts`, `features/design-preview/preview-discussions.ts`, `tests/server/discussions-deleted-objects.spec.ts`.
+- Done: part 5, the last. Attach to another object and Detach in the menu of a discussion, on the canvas, in the Tables list and by keyboard, in the editor and in the preview (D17 to D19, D22).
+- Left for the adviser: the merge once every check has passed, the fold and the criteria of Base. Whether the pull request is ready says how the last run went; this file was written before it.
+- First run of the attach tests (`0a32878f`): two mistakes in the code, both mended. The panel broke when the mode ended by itself (a lowered level, a lost connection), and a mode that began within half a second of the last choice lost its first click. The rest were wrong premises of tests: a member's first look counts nothing as unread, and the wheel zooms this canvas, so `discussions-badges-many` zooms to 50% and pans by a drag.
+- Not run before the last push: "a pan that begins on a table drawn as a rectangle" (D22) and the mended tests.
+- The pictures (`pictures-server-e2e` of that run, both themes, 100%, 50%, 25% and the mode): the badges stand above the top right corner of users, orders, the group Sales and the note, and cover no name, sign or line's end. At 50% and 25% those of tables lie on the band of their group, beside its name. At 25% they are small and can still be read, and the shop has all its columns there, since Optimized view is off. The line of the mode stands under the canvas's toolbar and covers nothing of the shop.
+- Sizes: the panel 40,384 bytes on CI of 45,000 (D21).
+- Flaky on this branch, each passed on the retry, to be watched: tasks of 56 to 63 ms of 50 in DS-02.6 (`discussions-many`), DS-10.5 (`discussions-attacks`) and DC-01.4 (`docs-public`), and the contrast of a dialog that fades in, in TM-08.9. The server e2e job takes 40 minutes.
+- For `discussions-live-and-mails`: `attachThread` tells of its change like every write (`telling-of-changes.ts`). What comes in live has to read the summary, the list and the open thread again. The mode goes on when the discussion is attached by somebody else meanwhile; the later choice holds.
+- Decisions: D1 to D22.
+- Files: `apps/web/src/lib/features/discussions/` (`attach-mode.svelte.ts`, `choosing-input.ts`, `choosing-line.svelte`, `tell-of-attaching.ts`, `thread-view.svelte`), `features/design-preview/preview-choosing-line.svelte`, `features/shell/diagram-editor.svelte`, `tests/server/discussions-attaching.spec.ts`, `tests/server/discussed-shop.ts`.
 - Open questions: D9, for the owner's look; it holds nothing up.

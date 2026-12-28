@@ -26,6 +26,9 @@ const listSelector = "[data-list-table], [data-list-group]";
 /** How long the rest of a double-click is kept from the canvas after its first click chose. */
 const doubleClickMilliseconds = 500;
 
+/** How far a press moves, in pixels, before it is a drag, whose click at the end chooses nothing. */
+const dragPixels = 4;
+
 function objectOfPart(part: HTMLElement | null): DiscussedObjectId | null {
   const { tableNode, noteNode, groupHeader } = part?.dataset ?? {};
   if (tableNode !== undefined) {
@@ -83,6 +86,19 @@ let stopLastChoice = () => {};
 export function listenForChoice(ports: ChoosingPorts): () => void {
   stopLastChoice();
   let isChosen = false;
+  /** Where the last press began, and whether it moved on from there. */
+  let press: { x: number; y: number; isDrag: boolean } | null = null;
+
+  function notePress({ clientX, clientY }: PointerEvent) {
+    press = { x: clientX, y: clientY, isDrag: false };
+  }
+
+  /** On the way too, since a drag can end where it began. */
+  function noteMove({ clientX, clientY }: PointerEvent) {
+    if (press !== null && Math.hypot(clientX - press.x, clientY - press.y) > dragPixels) {
+      press.isDrag = true;
+    }
+  }
 
   function handlePress(event: Event) {
     const { target } = event;
@@ -107,10 +123,12 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
       return;
     }
     swallow(event);
-    if (event.type !== "click" || isChosen) {
+    const { clientX, clientY, detail } = event as MouseEvent;
+    // A key's click has no press before it, and its `detail` is 0.
+    const endsDrag = detail > 0 && press?.isDrag === true;
+    if (event.type !== "click" || isChosen || endsDrag) {
       return;
     }
-    const { clientX, clientY } = event as MouseEvent;
     const object = listed ?? canvasObjectAt(target) ?? rectangleAt(target, clientX, clientY);
     if (object !== null) {
       isChosen = true;
@@ -159,6 +177,8 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
   }
 
   const options = { capture: true };
+  window.addEventListener("pointerdown", notePress, options);
+  window.addEventListener("pointermove", noteMove, options);
   for (const name of pressEvents) {
     window.addEventListener(name, handlePress, options);
   }
@@ -168,6 +188,8 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
   window.addEventListener("keydown", handleKey, options);
 
   function removeListeners() {
+    window.removeEventListener("pointerdown", notePress, options);
+    window.removeEventListener("pointermove", noteMove, options);
     for (const name of pressEvents) {
       window.removeEventListener(name, handlePress, options);
     }

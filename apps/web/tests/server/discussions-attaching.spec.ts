@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import {
+  boxOf,
   card,
   clickHeader,
   columnRowOnCanvas,
@@ -12,6 +13,12 @@ import {
   groupHeaderPoint,
   note,
 } from "../e2e/canvas-behavior-pages";
+import {
+  canvasViewport,
+  generateDiagram,
+  waitForCanvas,
+  withOptimizedView,
+} from "../e2e/canvas-diagrams";
 import { canvasRegion, codeRegion, selectedTableNode, showView } from "../e2e/code-mode-pages";
 import { tablesList } from "../e2e/columns-checks-pages";
 import { grantLevel, shareShopWithMember } from "./access-steps";
@@ -250,6 +257,54 @@ test("DS-05.3 from the view Code the canvas comes first", async ({ page }) => {
   await expect(codeRegion(page)).toBeVisible();
   await tablesList(page).locator('[data-list-table="orders"]').click();
   await expect(discussedObject(page)).toHaveText(/orders/);
+});
+
+test("DS-05.3 a pan that begins on a table drawn as a rectangle chooses nothing, and a click there does", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await setUpThroughApi(page.request);
+  const diagram = generateDiagram(2000);
+  const created = await page.request.post("/api/diagrams", {
+    data: diagram.text,
+    headers: { "Content-Type": "application/json" },
+  });
+  expect(created.status()).toBe(201);
+  await startDiscussionThroughApi(page.request, question, { kind: "diagram" }, diagram.id);
+  await withOptimizedView(page);
+  await page.addInitScript(({ key, view }) => localStorage.setItem(key, JSON.stringify(view)), {
+    key: `dbtablesketch.viewport.${diagram.id}`,
+    view: { x: 100, y: 200, zoom: 0.1 },
+  });
+  await page.goto(`/d/${diagram.id}`);
+  await waitForCanvas(page);
+  await openDiscussionsTab(page);
+  await openDiscussion(page, question);
+  const rectangles = page.getByTestId("table-rectangles");
+  await expect(rectangles).toBeVisible();
+  /** On table_0001, which is at 0, 0 of the diagram and 24 by 3.4 pixels here. */
+  const firstTablePlace = async () => {
+    const box = await boxOf(rectangles);
+    const view = await canvasViewport(page);
+    return { x: box.x + view.x + 12, y: box.y + view.y + 2 };
+  };
+
+  await startChoosing(page);
+  const start = await firstTablePlace();
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 60, start.y + 40, { steps: 6 });
+  await page.mouse.up();
+  // The table went along with the pointer, which is still on it.
+  await expect.poll(async () => (await firstTablePlace()).x).toBeGreaterThan(start.x + 40);
+  await expect(rectangles).toBeVisible();
+  await expect(line(page)).toBeVisible();
+  await expect(discussedObject(page)).toHaveText("Whole diagram");
+
+  const end = await firstTablePlace();
+  await page.mouse.click(end.x, end.y);
+  await expect(line(page)).toHaveCount(0);
+  await expect(discussedObject(page)).toHaveText(/table_0001/);
 });
 
 test("DS-05.3 the preview attaches a discussion as the editor does", async ({ page }) => {
