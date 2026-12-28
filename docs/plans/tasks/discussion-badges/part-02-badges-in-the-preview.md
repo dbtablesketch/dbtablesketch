@@ -18,6 +18,10 @@ The owner can look at badges at every zoom at `/d/online-shop?show=discussion-ba
 - Handles of relationships are at the left and right edges of the rows, resize handles at the corners of a selected note and at the right edge of a table: a badge above the top right corner meets neither. Look at a collapsed group and at two tables that touch.
 - `presence` draws outlines with names and pointers of others in a layer of its own (`OtherPeopleLayer` in `canvas-view.svelte`, `other-selections.svelte`; `?show=people` in the preview), loaded only when needed. Take it as the pattern, and look at a badge on a table that somebody else has selected: neither covers the other's text.
 - The order of Tab over the canvas is `apps/web/src/lib/features/canvas-ui/canvas-tab-order.ts`.
+- The typecheck of `apps/web` needs the built modules in `apps/web/src/lib/core/wasm-modules/`, which git ignores. When the main folder (`/Users/shibbir/Personal/db-design/apps/web/src/lib/core/wasm-modules/`) has them, copy them into this worktree instead of building; else build them once as `package.json` says, then `cargo clean`.
+- `large-diagram-pictures` (#1268) runs beside this task and touches how the thumbnail and the share image are drawn, and later the focus of controls in `canvas-view.svelte`. Leave `features/thumbnails/`, `features/sharing/share-image*` and `features/canvas-ui/image-export/` alone.
+- Write the numbers of `live_batch_speed` for `3b23dabf` and part 1's commit into Handoff, as part 1 asked.
+- Begin with the check runs of `4bee0444`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
