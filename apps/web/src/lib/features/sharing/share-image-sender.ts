@@ -1,17 +1,28 @@
 // When the image of a public diagram is sent (SH-04.2): after a save, after going public and after
 // New link, once the page is idle. One image is made at a time, and one that is no longer the
-// newest when it is ready is not sent. Nothing here ever throws or touches the save status: a
-// failed image is dropped, and the next save sends another (SH-04.5).
+// newest is not finished: the next one is begun when nothing changed for a moment, so nobody who goes
+// on typing has images drawn that are never sent (PF-04.1). Nothing here ever throws or touches the
+// save status: a failed image is dropped, and the next save sends another (SH-04.5).
 
 export type ShareImageSenderOptions = {
   /** Whether the diagram is public as far as this tab knows; a private one sends nothing. */
   isPublic: () => boolean;
-  /** The saved diagram as an image with its revision; null when it turns out to be private. */
-  draw: () => Promise<{ revision: number; image: Blob } | null>;
+  /**
+   * The saved diagram as an image with its revision; null when it turns out to be private. `pause` is
+   * waited for before each step, and fails when the image is not wanted any more.
+   */
+  draw: (pause: () => Promise<void>) => Promise<{ revision: number; image: Blob } | null>;
   upload: (revision: number, image: Blob) => Promise<void>;
   /** Never fails. */
   waitForIdle: () => Promise<void>;
+  /** Waits the time in which nothing may change before another try; replaced in tests. */
+  waitForQuiet?: () => Promise<void>;
 };
+
+/** How long nothing may change after an image that was overtaken by a save. */
+const quietMilliseconds = 2000;
+
+const waitQuietTime = () => new Promise<void>((resolve) => setTimeout(resolve, quietMilliseconds));
 
 export class ShareImageSender {
   readonly #options: ShareImageSenderOptions;
@@ -41,16 +52,35 @@ export class ShareImageSender {
       } catch {
         // Dropped: the next save sends a newer one (SH-04.5).
       }
+      if (this.#isWanted) {
+        await this.#untilQuiet();
+      }
     }
     this.#isRunning = false;
   }
+
+  async #untilQuiet(): Promise<void> {
+    const waitForQuiet = this.#options.waitForQuiet ?? waitQuietTime;
+    while (this.#isWanted) {
+      this.#isWanted = false;
+      await waitForQuiet();
+    }
+    this.#isWanted = true;
+  }
+
+  readonly #pause = async (): Promise<void> => {
+    await this.#options.waitForIdle();
+    if (this.#isWanted) {
+      throw new Error("A newer image is wanted.");
+    }
+  };
 
   async #sendOne(): Promise<void> {
     const { isPublic, draw, upload } = this.#options;
     if (!isPublic()) {
       return;
     }
-    const drawn = await draw();
+    const drawn = await draw(this.#pause);
     if (drawn !== null && !this.#isWanted && isPublic()) {
       await upload(drawn.revision, drawn.image);
     }

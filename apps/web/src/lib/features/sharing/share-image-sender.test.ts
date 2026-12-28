@@ -33,6 +33,7 @@ function senderOn(server: { revision: number; isPublic: boolean }) {
       uploads.push(revision);
     },
     waitForIdle: async () => undefined,
+    waitForQuiet: async () => undefined,
   });
   return {
     sender,
@@ -70,6 +71,54 @@ describe("ShareImageSender", () => {
     await finishDrawing();
     expect(uploads).toEqual([3]);
     expect(drawingCount()).toBe(2);
+  });
+
+  test("PF-04.1 an overtaken image is not finished, and the next begins when nothing changes", async () => {
+    const quietTimes: (() => void)[] = [];
+    const uploads: number[] = [];
+    let revision = 1;
+    let stepCount = 0;
+    let nextStep: () => void = () => undefined;
+    const sender = new ShareImageSender({
+      isPublic: () => true,
+      draw: async (pause) => {
+        const drawnRevision = revision;
+        for (let step = 0; step < 3; step += 1) {
+          await new Promise<void>((resolve) => (nextStep = resolve));
+          await pause();
+          stepCount += 1;
+        }
+        return { revision: drawnRevision, image };
+      },
+      upload: async (uploadedRevision) => void uploads.push(uploadedRevision),
+      waitForIdle: async () => undefined,
+      waitForQuiet: () => new Promise((resolve) => quietTimes.push(resolve)),
+    });
+    const step = async () => {
+      nextStep();
+      await settle();
+    };
+    sender.request();
+    await settle();
+    await step();
+    revision = 2;
+    sender.request();
+    await step();
+    expect(stepCount).toBe(1);
+    // A change within the quiet time begins it again.
+    revision = 3;
+    sender.request();
+    quietTimes.shift()!();
+    await settle();
+    await step();
+    expect(stepCount).toBe(1);
+    quietTimes.shift()!();
+    await settle();
+    await step();
+    await step();
+    await step();
+    expect(stepCount).toBe(4);
+    expect(uploads).toEqual([3]);
   });
 
   test("SH-04.5 a failed upload is dropped without an error, and the next save sends again", async () => {
