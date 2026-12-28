@@ -18,6 +18,8 @@ When two people meet, both know what became of their change.
 - `describeRefusedStep` (`features/diagrams/refused-step.ts`) takes `nameOfUser`, which nobody gives yet; `versionBeforeRestore` (D19 of `own-undo`) names the version tagged before a restore.
 - The server's refusal of an undo of typed code has no `user_id`: the editor adds the name itself from the batches it has met.
 - `fieldLabel` of the version comparison has a name for each field.
+- The whole CI run of part 3 found what no local check did. Do the same again: read the run of part 4's commit until `acceptance` and `server e2e` have finished before your first push, `code-mode-whole.spec.ts` and the size of `dbml.wasm` (406,600 bytes) first, and mend what failed in a commit of its own.
+- Begin with the check runs of `79241d03`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

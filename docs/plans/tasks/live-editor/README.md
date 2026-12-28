@@ -133,6 +133,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For part 8: typed code reached no diagram before this part, so `code-mode-whole.spec.ts` has never passed over the connection; look at it first. Typed code that was not sent when the diagram is loaded again is not counted as waiting (`#loadAgain` asks the core only).
 - For part 9: thumbnail and share image go out after each confirmation of one's own changes, as after a save before; the share image has no wait of its own.
 - Server specs without a live connection (`refuseLiveConnections`): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging` and NV-08.3 of `diagrams-switching`. Parts 5 to 7 give their cases a live test of their own; Restore has it in `live-undo.spec.ts`.
+- Checked by the adviser on its code is read and nothing was found; three real bugs of part 3 were found by the first whole CI run and mended
 - Left: parts 5 to 10.
 - Decisions: D19 to D21.
 - Files: the ones above, the fields in `features/tables-panel/`, `features/inspector/` and `features/canvas-ui/`, `diagram-editor.svelte`, `core-session.svelte.ts` (`isOwnChangePending`), `i18n/live-messages.ts`, `CHANGELOG.md`.
