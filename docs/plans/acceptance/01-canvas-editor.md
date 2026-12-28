@@ -947,7 +947,7 @@ Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-i
 - [x] NV-08.3 Switching with unsaved changes does what leaving the editor does: static mode asks Save, Don't save or Cancel (PG-08.7); server mode saves first with autosave on and asks with it off (DM-03.6); Cancel stays on the diagram. (#1086)
 - [x] NV-08.4 Switching to a diagram open in another tab opens it read-only with PG-08.6's banner, as opening it from the list does (Playwright, two pages on the static build). (#1086)
 
-Later: help docs search in the command palette, over the user docs written for the first stable release (Phase 4b, NV-08).
+Later: help docs search in the command palette, over the user docs (Phase 4b, NV-12).
 
 ## NV-09 Shortcut scopes
 
@@ -961,3 +961,26 @@ Phase 1.
 Phase 1 (owner, 2026-12-02, from the design preview).
 
 - [x] NV-11.1 Help > Keyboard shortcuts and Ctrl/Cmd+/ open a sheet listing every shortcut by area, the design preview's list exactly (owner, 2026-12-02); since #1050 both lists have the eight that were left out, such as Ctrl/Cmd+O and F11. (#404)
+
+## NV-10 Guided tour
+
+Phase 4b, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#10-panels-and-navigation), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The tour). Built after every other feature, so that it shows the finished editor. The design preview gets it first for the owner's look.
+
+- [ ] NV-10.1 The start page of a browser with no diagram, in static mode and signed in on a server, has a card "New here? Take the tour" with Start the tour and No thanks; it covers nothing and opens nothing by itself. Either button takes it away for good in that browser, on a server for that account; a browser that has diagrams never gets it (Playwright on both builds).
+- [ ] NV-10.2 Help > Take the tour and the command palette open `/tour` in a new tab at any time, so the open diagram, its unsaved changes, undo history and selection stay as they were (Playwright compares the document before and after).
+- [ ] NV-10.3 `/tour` shows the editor on a copy of the Online shop template that is never stored: after every step, a change made to it and a reload, browser storage has no diagram, no recovery draft and no last diagram (PG-08.9) of it, and on a server no `POST` or `PUT` was sent (Playwright on both builds).
+- [ ] NV-10.4 At most ten steps show the Tables list, the canvas, a relationship, the inspector, code mode, import, export, Issues, saving, and on a server sharing, each with one or two sentences and "3 of 9". Each points at the real control: a test walks through every step on both builds and fails when a step's control is not there or not in view.
+- [ ] NV-10.5 Next, Back and Skip tour are on every step, Escape skips, and the arrow keys go back and forth. The end, skipped or finished, offers New diagram and the start page; the tour begins at the first step the next time.
+- [ ] NV-10.6 The tour works by keyboard alone, each step takes the focus and is read out with its number, no step moves with reduced motion on, axe finds no violations on any step in both themes, and its code is in no file the editor loads without it (Playwright).
+
+## NV-12 Docs in the command palette
+
+Phase 4b, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#10-panels-and-navigation), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (Docs in the palette). What NV-08 left open: finding a page of the user docs (`docs/wiki/`) from the editor.
+
+- [ ] NV-12.1 The app's build writes one file from `docs/wiki/` with each page's title, headings, text and address, in both modes; a test compares its pages with the folder's `meta.json` files, so a new page cannot be missing.
+- [ ] NV-12.2 In the command palette a text of three or more characters also lists up to five docs pages or headings in a Help group below actions, tables, columns and diagrams: titles first, then headings, then text, with the piece of text that matched; upper and lower case are the same (Vitest on the real docs, with ten questions and the page each has to find first).
+- [ ] NV-12.3 Enter opens the page at its heading in a new tab, on the site of the app's own version (WS-04.3); every address in the file is one the site's build makes (a test compares both).
+- [ ] NV-12.4 What is typed leaves the browser with no request: the file comes from the app's own address, once, when the palette is first typed into, and the search works offline after that (Playwright on both builds). The start page's first load stays within `firstLoadGzipBytes`.
+- [ ] NV-12.5 Text of the docs shows as text: a fixture page with HTML and a script in its title and text leaves no element of its own.
+
+Later: reading the docs inside the app (after 1.0.0, NV-12).
