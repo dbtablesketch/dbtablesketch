@@ -80,7 +80,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 A core that is live (2026-12-28)
 - [x] Part 2 The connection (2026-12-28; its tests have not run yet)
-- [ ] Part 3 Changes are saved as they are made
+- [x] Part 3 Changes are saved as they are made (2026-12-28; its tests have not run yet)
 - [ ] Part 4 Nobody's work is disturbed
 - [ ] Part 5 Conflicts have a notice
 - [ ] Part 6 Levels and sessions
@@ -105,25 +105,31 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D12 (2026-12-28, part 2): after 1008 the state is `unavailable`, and a try counts as failed (RT-07.7) until the server has answered `joined`, not only until the socket opened. Reason: the same message would close the next connection too, and some proxies let the handshake through and nothing after it.
 - D13 (2026-12-28, part 2): the wait goes back to 1 second once a connection has joined with nothing waiting, or an own batch was confirmed. Reason: a batch that makes the server fail would else be sent every second for ever.
 - D14 (2026-12-28, part 2): the missing batches after `join` are read from the database, never from the server's memory. Reason: their `user_name` has to be the name of now, and null for a deleted account.
+- D15 (2026-12-28, part 3): the budget of all JavaScript goes from 1,000,000 to 1,010,000 bytes: the static app is 1,000,815 with this part (999,945 before the task). What it has more is the storage controller's half and the preview's text; `live-saving` and all behind it are in the server's build alone.
+- D16 (2026-12-28, part 3): the storage controller knows live editing by a port, `LiveSavingPort`, that is loaded with the first diagram. While it is in use (every state but `unavailable`) the controller sends no `PUT`, in `offline` and `ended` too. Reason: in those two a `PUT` would fail as well, or store what waits a second time.
+- D17 (2026-12-28, part 3): a diagram that was stored whole (new from a file, or a restored draft) becomes live without being loaded, by `live.start` on the open document, and only when nothing changed since the save; else after the next one. Reason: loading it would drop the undo steps, and a change in between would never be sent.
+- D18 (2026-12-28, part 3): after a crash of the core a live diagram is loaded from the server, unless changes waited: then the recovery draft is opened and saved whole over the revision it was made of. Reason: the bytes opened at first are older than the server's, and an older revision asks instead of overwriting others.
 
 ## Handoff
 
-- Done: part 2. The editor's half of the connection is in `apps/web/src/lib/features/live/`; nothing uses it yet, so no build has it and no budget changed.
-  - `live-connection.ts` is the port, `web-socket-connection.ts` the adapter, `fake-live-connection.ts` the fake; `reconnect-timer.ts` has the times, `sent-batches.ts` the batches without an answer (D11).
-  - `LiveSession` (`live-session.svelte.ts`): `state` (D5), `endReason` (`signed_out`, `diagram_missing`, `diagram_changed`, `app_updated`), `access`, `connectionId`, `waitingCount`, `hasUnsentCode`, `hasWaitingChanges`, `nameOf(userId)`; `start()`, `connectAgain()` after `ended`, `loadAgain()` (Reload, which drops what waits), `close()`; the option `onReceived` gets each batch and refusal with its `not_applied`.
-  - The server's `batch` has `user_name`: read in the transaction that stores the batch, and with the batches after `join` (D14). It is empty for an account without a name.
-- Not run yet, CI runs them: `live-session.svelte.test.ts` and `web-socket-connection.test.ts` in `features/live/`, `core/live-session.test.ts` (with `live-core.wasm`), `live.test.ts`, `live-core-worker.test.ts`, and the Rust tests of the server, new in `live_connection.rs`: `who_joins_later_is_told_the_names_of_now_and_none_of_a_deleted_account`. Run here and passed: `bun run check`, `cargo clippy --all-targets` of the server, `cargo fmt --check`.
-- CI on this part's commit is open. On `8ffd9cba`, where it began, nothing had failed when this part was pushed, but 23 checks were not finished (`js`, `rust`, `server e2e`, the PostgreSQL server tests, all `e2e` shards and `performance` among them), and the push cancels them. So the tests of part 1 have not run either: part 3 reads both parts' results in this commit's run.
-- Part 3 under way: the race of `#loadAgain` is mended, and so is the one job that had failed on `671408ed`, `js`: a script test did not know the budget `liveCoreGzipBytes`.
-- For part 3:
-  - `loadDiagram` gives `{ revision, access, open }`, where `open` puts the loaded bytes into the core; the session calls it at the start and for each reload, so `#openBytes` of the storage controller belongs there. `start()` fails with the StorageError when the first load does; later loads are tried again.
-  - `readLevel` is `ServerStorage.readLevel`; it is asked only when a connection could not be joined.
-  - `changeTooLargeText` has to come from `en.ts`. It is an option, since a text there is in the first load and the budget of all JavaScript has 55 bytes left: part 3 raises that budget.
-  - The core is stopped until `joined`, so changes made while it connects wait and are sent then. In `unavailable` it stays stopped.
-- For part 5: a change that the core drops can come with a batch of somebody else's, not only with a refusal; `onReceived` has both.
-- For part 7: with `app_updated` nothing that waits can be sent any more; the server refuses `join` from an older app. RT-04.8 says that such a tab can still send it, so part 7 has to settle that.
-- Checked by the adviser on its code is read; one thing was found, named in the facts for part 3; the tests of parts 1 and 2 have not run yet
-- Left: parts 3 to 10.
-- Decisions: D10 to D14.
-- Files: `apps/web/src/lib/features/live/`, `apps/web/src/lib/core/live-session.test.ts`, `packages/core-protocol/src/live.ts` and its examples, `crates/dbtablesketch-server/src/features/live/` (`live_diagram.rs`, `messages.rs`, `repository.rs`), `src/infrastructure/db/batch_sql.rs` and both `batches.rs`, `09-core-interface.md`.
+- Done: part 3. A diagram on a server is live in the editor.
+  - `features/live/live-saving.svelte.ts` (`LiveSaving`) has one `LiveSession` for the open diagram and is behind `live-saving-port.ts`; `load-live-saving.ts` loads it, in the server's build alone. The controller has `isLive`, `closeLive()` and the events `stored`, `confirmed` and `unavailable`.
+  - `LiveSession` has `startWithOpen()` (D17), `revision` and the option `onChanged` (its state or what waits changed). The race of `#loadAgain` is mended in a commit of its own, with tests.
+  - `ServerStorage` knows which diagram is live (`isLive`, `setLive`) and follows the revision of each batch (`followLive`); `ServerVersions` sends no `revision` for a live one.
+  - The save status is "saving..." while something waits and the connection is there or on its way, "unsaved changes" in `offline` and `ended`, else "saved" with the time of the last batch. Leaving, switching, opening a file and tagging wait for the confirmation. Making a copy, sharing, moving and the docs needed nothing: a copy is made of the open document, and the others read what the server has.
+  - The design preview shows autosave as it is while live, with `?show=sharing`, for the owner's look.
+- CI on `671408ed` was read last just before this part's push, which cancels the rest of it. `js` had failed there on one script test that did not know `liveCoreGzipBytes` (`scripts/performance-budgets.test.ts`), mended here; nothing else had failed. `rust` on Linux and Windows, the PostgreSQL server tests, `server e2e`, every `e2e` shard and the acceptance job, which runs Vitest, had not finished. So no Vitest test of this task has run yet.
+- CI on this part's commit is open. Not run yet: every Vitest test of parts 1 to 3 (new here: `live-saving.svelte.test.ts`, "while the diagram is live" in the controller's tests, one more in `core/live-session.test.ts`, one in `server-versions.test.ts`) and every server spec (new: `live-saving.spec.ts`, 8 tests, with `live-steps.ts`). Run here: `bun run check` and the static build with its sizes.
+- Changed expectations of server specs, for whoever reads a failure:
+  - Without a live connection, with their expectations as before (`refuseLiveConnections`, which closes the socket with 1008 so that no test waits for three tries): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging` and NV-08.3 of `diagrams-switching`. Parts 5 to 7 give their cases a live test of their own.
+  - Live, with the `PUT` taken out: `dashboard-thumbnails` (the change is stored without a `PUT` and the upload has its revision) and the import in `diagrams-launchpad` (the status and the stored document instead of the answer of the `PUT`).
+  - Live as they were: `code-mode-whole`, `sharing-image`, `sharing-whole`, `diagrams-round-trip` and all others. `code-mode-whole` types code over the connection before part 8 has looked at it, so it is the first to look at.
+- For part 5: a refused change is still told to nobody: `onReceived` of `LiveSession` ends in `LiveSaving.#received`, which looks only at batches.
+- For part 6: `access` of the session is not read by the editor yet. A person who is lowered while live can still type, and the core refuses it.
+- For part 7: the restored draft goes the way of before (saved whole, with the conflict question). A draft written while live is dropped once everything is confirmed. Save without a network answers with the `offline` problem and its toast.
+- For part 8: typed code that was not sent when the diagram is loaded again is not counted as waiting (`#loadAgain` asks the core only).
+- For part 9: thumbnail and share image go out after each confirmation of one's own changes, as after a save before; the share image has no wait of its own.
+- Left: parts 4 to 10.
+- Decisions: D15 to D18.
+- Files: `apps/web/src/lib/features/live/`, `diagram-storage-controller.svelte.ts`, `core-session.svelte.ts` (`liveCore`, `isSettled`), `server-storage.ts`, `server-versions.ts`, the settings dialog and its view, `diagram-editor.svelte`, `i18n/live-messages.ts`, `performance-budgets.json`, `CHANGELOG.md`, the specs above.
 - Open questions: none.

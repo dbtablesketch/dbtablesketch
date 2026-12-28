@@ -1,12 +1,12 @@
 // Static mode keeps autosave out of Diagram settings (DM-05.6): there autosave is the File menu's
 // switch (PG-17.2), and only the server build shows it as a setting of the diagram
-// (tests/server/diagrams-save-status.spec.ts).
+// (tests/server/diagrams-save-status.spec.ts), without effect while it is live (RT-07.2).
 import { expect, test } from "@playwright/test";
 
 import { chooseMenuItem, openDiagramFile } from "./canvas-diagrams";
 import { blogFileText } from "./diagram-files";
 
-test("DM-05.6 static mode's Diagram settings has no Autosave, which stays in the File menu", async ({
+test("DM-05.6 RT-07.2 static mode's Diagram settings has no Autosave, which stays in the File menu", async ({
   page,
 }) => {
   await openDiagramFile(page, { id: JSON.parse(blogFileText).id, text: blogFileText }, "blog");
@@ -22,5 +22,5 @@ test("DM-05.6 static mode's Diagram settings has no Autosave, which stays in the
     .getByRole("navigation", { name: "Menu" })
     .getByRole("button", { name: "File" })
     .click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Autosave" })).toBeVisible();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Autosave" })).toBeEnabled();
 });

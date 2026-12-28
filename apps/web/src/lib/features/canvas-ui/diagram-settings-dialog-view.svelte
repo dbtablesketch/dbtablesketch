@@ -36,6 +36,8 @@
     columnTypes: DiagramSettingsColumnType[];
     /** Server mode: autosave is a setting of the diagram, shown here (DM-05.6). */
     isOnServer: boolean;
+    /** Why autosave has no effect now (RT-07.2), else null. Its value stays as it is. */
+    autosaveNotice?: string | null;
     /** Why the place of relationships in the code cannot change now (CM-13.4), else null. */
     codeRelationshipsProblem?: string | null;
     onApply: (values: DiagramSettingsValues) => void;
@@ -52,6 +54,7 @@
     values,
     columnTypes,
     isOnServer,
+    autosaveNotice = null,
     codeRelationshipsProblem = null,
     onApply,
     isApplying = false,
@@ -361,13 +364,14 @@
             <input
               type="checkbox"
               bind:checked={isAutosaveOn}
+              disabled={autosaveNotice !== null}
               aria-describedby="autosave-hint"
               class="size-4 shrink-0 accent-(--blueprint)"
             />
             {labels.autosave}
           </label>
           <p id="autosave-hint" class="-mt-1 mb-1 pl-6 text-xs text-muted-foreground">
-            {labels.autosaveHint}
+            {autosaveNotice ?? labels.autosaveHint}
           </p>
           {#if isAutosaveOn}
             <div
@@ -384,6 +388,7 @@
                       name="autosave-interval"
                       value={interval}
                       bind:group={autosaveInterval}
+                      disabled={autosaveNotice !== null}
                       class="accent-(--blueprint)"
                     />
                     {labels.autosaveIntervals[interval]}

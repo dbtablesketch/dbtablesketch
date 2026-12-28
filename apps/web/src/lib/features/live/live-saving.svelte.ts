@@ -1,0 +1,192 @@
+// Saving a diagram of a server as it is changed (RT-07.1): one LiveSession for the diagram that is
+// open, the revision it leaves for whoever saves or tags it, and what waits for its confirmations.
+import { liveMessages } from "#lib/i18n/live-messages.ts";
+import type { CoreSession } from "#lib/state/core-session.svelte.ts";
+import type { ServerStorage } from "#lib/storage/server-storage.ts";
+
+import type { LiveConnection } from "./live-connection.ts";
+import type { LiveSavingEvents, LiveSavingPort } from "./live-saving-port.ts";
+import { LiveSession, type LiveReceived, type LiveSessionOptions } from "./live-session.svelte.ts";
+import { WebSocketConnection } from "./web-socket-connection.ts";
+
+export type LiveSavingOptions = {
+  session: Pick<CoreSession, "liveCore" | "whenEditsSettle" | "isReadOnly">;
+  storage: Pick<
+    ServerStorage,
+    "load" | "revisionOf" | "levelOf" | "readLevel" | "followLive" | "setLive"
+  >;
+  /** The version of the app in the browser. */
+  appVersion: string;
+  /** The open document became live, so an editor that shows its code reads it again. */
+  onAdopted?: () => void;
+  /** Replaced in tests. */
+  connection?: LiveConnection;
+  timer?: LiveSessionOptions["timer"];
+};
+
+export class LiveSaving implements LiveSavingPort {
+  readonly #options: LiveSavingOptions;
+  readonly #events: LiveSavingEvents;
+  readonly #connection: LiveConnection;
+  /** The live diagram; null before there is one, and after it was left. */
+  #live = $state.raw<LiveSession | null>(null);
+  #diagramId = "";
+  /** Whether changes waited since the server last had all of them. */
+  #hadWaiting = false;
+  /** Those who wait until the server has every change, or cannot have them. */
+  #waiters: (() => void)[] = [];
+  /** The revision under the document that the recovery draft was made of. */
+  #draftRevision: number | null = null;
+
+  constructor(options: LiveSavingOptions, events: LiveSavingEvents) {
+    this.#options = options;
+    this.#events = events;
+    this.#connection = options.connection ?? new WebSocketConnection();
+  }
+
+  get isInUse(): boolean {
+    return this.#live !== null && this.#live.state !== "unavailable";
+  }
+
+  get isSending(): boolean {
+    return this.#live?.state === "live" || this.#live?.state === "connecting";
+  }
+
+  async open(diagramId: string): Promise<void> {
+    const live = this.#begin(diagramId);
+    try {
+      await live.start();
+    } catch (error) {
+      if (this.#live === live) {
+        this.leave();
+      }
+      throw error;
+    }
+    // A file of a newer version is only looked at.
+    if (this.#live === live && this.#options.session.isReadOnly) {
+      this.leave();
+    }
+  }
+
+  adopt(diagramId: string): void {
+    const { storage, onAdopted } = this.#options;
+    const revision = storage.revisionOf(diagramId);
+    const access = storage.levelOf(diagramId);
+    if (this.#live !== null || revision === null || access === null) {
+      return;
+    }
+    this.#begin(diagramId).startWithOpen({ revision, access });
+    onAdopted?.();
+  }
+
+  async whenConfirmed(): Promise<boolean> {
+    await this.#options.session.whenEditsSettle();
+    while (this.isSending && this.#waitingCount > 0) {
+      await new Promise<void>((resolve) => this.#waiters.push(resolve));
+    }
+    return this.isInUse && this.#waitingCount === 0;
+  }
+
+  noteDraft(): void {
+    this.#draftRevision = this.#live?.revision ?? null;
+  }
+
+  followDraft(): void {
+    if (this.#draftRevision !== null) {
+      this.#options.storage.followLive(this.#diagramId, this.#draftRevision);
+    }
+  }
+
+  leave(): void {
+    const live = this.#live;
+    if (live === null) {
+      return;
+    }
+    this.#live = null;
+    this.#hadWaiting = false;
+    live.close();
+    this.#options.storage.setLive(this.#diagramId, false);
+    this.#releaseWaiters();
+  }
+
+  get #waitingCount(): number {
+    return this.#live?.waitingCount ?? 0;
+  }
+
+  /** A session for the diagram, in place of the one before. */
+  #begin(diagramId: string): LiveSession {
+    this.leave();
+    const { session, storage, appVersion, timer } = this.#options;
+    this.#diagramId = diagramId;
+    this.#draftRevision = null;
+    const live: LiveSession = new LiveSession({
+      diagramId,
+      core: session.liveCore(),
+      connection: this.#connection,
+      loadDiagram: async () => {
+        const bytes = await storage.load(diagramId);
+        return {
+          revision: storage.revisionOf(diagramId) ?? 0,
+          access: storage.levelOf(diagramId) ?? "view",
+          open: () => this.#events.openBytes(bytes),
+        };
+      },
+      readLevel: () => storage.readLevel(diagramId),
+      appVersion,
+      changeTooLargeText: liveMessages.changeTooLarge,
+      onReceived: (received) => {
+        if (this.#live === live) {
+          this.#received(received);
+        }
+      },
+      onChanged: () => {
+        if (this.#live === live) {
+          this.#changed(live);
+        }
+      },
+      timer,
+    });
+    this.#live = live;
+    storage.setLive(diagramId, true);
+    return live;
+  }
+
+  #received({ message }: LiveReceived): void {
+    if (message.type === "batch") {
+      const { revision, updated_at: savedAt } = message;
+      this.#options.storage.followLive(this.#diagramId, revision, savedAt);
+      this.#events.stored(savedAt);
+    }
+    if (this.#waitingCount > 0) {
+      return;
+    }
+    if (this.#hadWaiting) {
+      this.#hadWaiting = false;
+      this.#events.confirmed();
+    }
+    this.#releaseWaiters();
+  }
+
+  /** What waits, or what became of the connection, is something else than before. */
+  #changed(live: LiveSession): void {
+    this.#hadWaiting ||= live.waitingCount > 0;
+    if (!this.isSending) {
+      this.#releaseWaiters();
+    }
+    if (live.state === "unavailable") {
+      const { storage } = this.#options;
+      storage.setLive(this.#diagramId, false);
+      // The document has everything up to here, also when a later one was loaded and not opened.
+      storage.followLive(this.#diagramId, live.revision);
+      this.#events.unavailable();
+    }
+  }
+
+  #releaseWaiters(): void {
+    const waiters = this.#waiters;
+    this.#waiters = [];
+    for (const release of waiters) {
+      release();
+    }
+  }
+}

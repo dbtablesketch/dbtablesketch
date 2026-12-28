@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { chooseMenuItem } from "./canvas-diagrams";
 import { openSnapshotDialog } from "./snapshot-link-pages";
 import {
   accessDialog,
@@ -56,6 +57,18 @@ test("SH-02.5 the preview's Diagram settings have View access, which is no undo 
 }) => {
   await openPreview(page);
   await checkViewAccessInSettings(page);
+});
+
+test("RT-07.2 the preview's Diagram settings show autosave as it is while a diagram is live", async ({
+  page,
+}) => {
+  await openPreview(page);
+  await chooseMenuItem(page, "File", "Diagram settings");
+  const autosave = page
+    .getByRole("dialog", { name: "Diagram settings" })
+    .getByRole("checkbox", { name: "Autosave" });
+  await expect(autosave).toBeDisabled();
+  await expect(autosave).toHaveAccessibleDescription("Changes are saved as you make them.");
 });
 
 test("SH-02.6 the preview's sharing works by keyboard", async ({ page }) => {

@@ -27,6 +27,7 @@ import {
   storeOnlineShop,
   turnAutosaveOff,
 } from "./diagram-steps";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
 const blogText = readFileSync(
@@ -91,7 +92,7 @@ test("NV-08.2 NV-08.3 the palette opens a diagram by name, and with autosave on 
 }) => {
   await openShopBesideBlog(page);
   await renameDiagram(page, "Corner shop");
-  // At once, before autosave's quiet second has passed.
+  // At once, before anything says that it is saved.
   await searchInPalette(page, "BLOG");
   await expect(paletteGroup(page, "Diagrams")).toBeVisible();
   await page.keyboard.press("Enter");
@@ -105,6 +106,8 @@ test("NV-08.3 with autosave off switching asks, and Cancel stays on the diagram"
   page,
   server,
 }) => {
+  // Autosave has an effect only without a live connection (RT-07.2).
+  await refuseLiveConnections(page);
   await openShopBesideBlog(page);
   await turnAutosaveOff(page);
   await renameDiagram(page, "Corner shop");

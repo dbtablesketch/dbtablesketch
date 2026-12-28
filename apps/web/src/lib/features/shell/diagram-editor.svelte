@@ -140,6 +140,7 @@
   import { issueFix, type IssueFixContext } from "#lib/features/issues/issue-fixes.ts";
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
   import { orderPanelIssues } from "#lib/features/issues/order-panel-issues.ts";
+  import { loadLiveSaving } from "#lib/features/live/load-live-saving.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
@@ -234,6 +235,8 @@
   // comes first, so the static build has none of ServerStorage.
   const serverStorage =
     isServerMode && storage.diagrams instanceof ServerStorage ? storage.diagrams : null;
+  /** Live editing (RT-07.1); a constant here for the same reason as the next one. */
+  const loadLive = loadLiveSaving;
   /** Manage access's people and groups (TM-04); a constant here, so its check holds in a function. */
   const loadPeopleRequests = loadServerPeopleAccess;
   /**
@@ -333,6 +336,16 @@
       onAccessEnded: (endedAccess) => void followEndedAccess(endedAccess),
       afterServerSave: (savedDiagramId) => noteServerSave(savedDiagramId),
       onFileChanged: (notice) => diagramCommands.tellFileChanged(notice),
+      loadLive:
+        serverStorage && loadLive
+          ? async (events) => {
+              const { LiveSaving } = await loadLive();
+              return new LiveSaving(
+                { session, storage: serverStorage, appVersion, onAdopted: readCodeAgain },
+                events,
+              );
+            }
+          : undefined,
     }),
   );
   crashRecovery.attach({
@@ -358,6 +371,12 @@
     { onRewritten: (message) => toast.warning(message) },
   );
   session.codeWriter = codePaneState.sync;
+  /** The core follows the text in another way once the diagram is live, so the editor asks again. */
+  function readCodeAgain() {
+    if (codePaneState.isTextReady) {
+      void codePaneState.show();
+    }
+  }
   /** While the code has errors the schema waits, so the two cannot drift apart (CM-04.7). */
   const schemaPause = () =>
     codePaneState.sync.errorCount > 0 ? codeModeMessages.schemaPaused : null;
@@ -1544,6 +1563,7 @@
     stopListening();
     tabLock.close();
     controller.stopAutosave();
+    controller.closeLive();
     dismissFileChangedNotice();
     session.close();
   });
@@ -1630,7 +1650,7 @@
     if (
       isInAppNavigation &&
       controller.savesBeforeLeaving &&
-      (controller.hasUnsavedChanges || controller.isSaving)
+      (controller.hasUnsavedChanges || controller.isSaving || session.hasPendingEdits())
     ) {
       navigation.cancel();
       if (navigation.to) {
@@ -1734,7 +1754,11 @@
   type PendingOpen = { openHere: () => Promise<unknown>; openInNewWindow: () => void };
   let pendingOpen = $state<PendingOpen | null>(null);
 
-  function whenSaved(openHere: PendingOpen["openHere"], openInNewWindow: () => void) {
+  async function whenSaved(openHere: PendingOpen["openHere"], openInNewWindow: () => void) {
+    if (controller.isLive && controller.hasUnsavedChanges) {
+      // On its way already, so there is nothing to ask (RT-07.1).
+      await controller.saveBeforeLeaving();
+    }
     if (!controller.hasUnsavedChanges) {
       void openHere();
       return;
@@ -1784,7 +1808,7 @@
    * unsaved changes, otherwise the question's button.
    */
   function openFromDevice() {
-    whenSaved(
+    void whenSaved(
       () => diagramCommands.open(),
       () => void diagramCommands.open({ where: "new_window" }),
     );
@@ -1867,7 +1891,7 @@
   function openSavedDiagram(savedDiagramId: string) {
     isSavedDiagramsDialogOpen = false;
     const diagramPath = place.diagramPath(savedDiagramId);
-    whenSaved(
+    void whenSaved(
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
       () => goto(diagramPath),
       () => void window.open(diagramPath, "_blank"),

@@ -105,6 +105,9 @@ export class ServerStorage implements StorageAdapter {
   /** When each of those diagrams was last saved, as the server said. */
   readonly #savedTimes = new Map<string, string>();
 
+  /** The diagrams that are live, whose changes the server puts in order (RT-07). */
+  readonly #liveDiagrams = new Set<string>();
+
   constructor(options: ServerRequestOptions = {}) {
     this.#requests = new ServerRequests(options);
   }
@@ -112,6 +115,27 @@ export class ServerStorage implements StorageAdapter {
   /** The revision this tab holds for the diagram, or null when it never loaded or saved it. */
   revisionOf(diagramId: string): number | null {
     return this.#revisions.get(diagramId) ?? null;
+  }
+
+  /** Whether the diagram's changes go to the server as they are made, so nothing is saved whole. */
+  isLive(diagramId: string): boolean {
+    return this.#liveDiagrams.has(diagramId);
+  }
+
+  setLive(diagramId: string, isLive: boolean): void {
+    if (isLive) {
+      this.#liveDiagrams.add(diagramId);
+    } else {
+      this.#liveDiagrams.delete(diagramId);
+    }
+  }
+
+  /** The document in this tab is the one of `revision` now, by a change that came or was confirmed. */
+  followLive(diagramId: string, revision: number, savedAt?: string): void {
+    this.#revisions.set(diagramId, revision);
+    if (savedAt !== undefined) {
+      this.#savedTimes.set(diagramId, savedAt);
+    }
   }
 
   /** Who can look at the diagram, or null when this tab never loaded or saved it. */

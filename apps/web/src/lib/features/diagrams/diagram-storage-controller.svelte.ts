@@ -26,6 +26,7 @@ import {
 import { currentTimeIso } from "./saved-time.ts";
 
 import type { DiagramSettingsValues } from "#lib/features/canvas-ui/diagram-settings.ts";
+import type { LiveSavingEvents, LiveSavingPort } from "#lib/features/live/live-saving-port.ts";
 import { parseTypeText, typeText } from "#lib/features/tables-panel/column-type-text.ts";
 import { messages } from "#lib/i18n/en.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
@@ -147,6 +148,8 @@ type ControllerOptions = {
    * thumbnail work. What it does never changes the save's result or status.
    */
   afterServerSave?: (diagramId: string) => void;
+  /** Server mode (RT-07.1): loads what makes a stored diagram live; without it all is saved whole. */
+  loadLive?: (events: LiveSavingEvents) => Promise<LiveSavingPort>;
   /**
    * Called when autosave, or opening the diagram from the list, finds the linked file changed on
    * disk: once for each change of the file, and not for one that Save already asked about.
@@ -171,6 +174,14 @@ export class DiagramStorageController {
   readonly #onAccessEnded: ((endedAccess: EndedAccess) => void) | null;
   readonly #afterServerSave: ((diagramId: string) => void) | null;
   readonly #onFileChanged: ((notice: FileChangedNotice) => void) | null;
+  readonly #loadLive: ControllerOptions["loadLive"] | null;
+  /** Saves the changes of a diagram on a server as they are made (RT-07.1); null until loaded. */
+  #live = $state.raw<LiveSavingPort | null>(null);
+  #liveLoading: Promise<LiveSavingPort | null> | null = null;
+  /** Whether the diagram was live when the core crashed. */
+  #wasLiveAtCrash = false;
+  /** When the draft was written that was dropped last, since the server had its changes. */
+  #droppedDraftAt: string | null = null;
   /** The changed file the user was last told or asked about, by its stamp on disk. */
   #toldFileStamp: FileStamp | null = null;
   /** The `autosave_seconds` the timer was last set to follow (server mode, DM-05.6). */
@@ -266,6 +277,7 @@ export class DiagramStorageController {
     this.#onAccessEnded = options.onAccessEnded ?? null;
     this.#afterServerSave = options.afterServerSave ?? null;
     this.#onFileChanged = options.onFileChanged ?? null;
+    this.#loadLive = options.loadLive ?? null;
     // Server mode: autosave is a setting of the diagram, the same in every browser (DM-03.4).
     this.#isAutosaveOn = this.#isServerStorage
       ? () => this.#session.autosaveSeconds !== null
@@ -279,7 +291,10 @@ export class DiagramStorageController {
     this.#draftWriter = new DraftWriter({
       diagramId: "",
       drafts: this.#recoveryDrafts,
-      readDocument: () => this.#session.serialize({ markSaved: false }),
+      readDocument: () => {
+        this.#live?.noteDraft();
+        return this.#session.serialize({ markSaved: false });
+      },
       delayMilliseconds: options.draftDelayMilliseconds,
       now: () => this.#now(),
       // A draft that cannot be written is not reported: Save says what is wrong with storage.
@@ -339,7 +354,7 @@ export class DiagramStorageController {
       return { kind: "never_saved" };
     }
     const fileName = this.link?.fileName ?? this.downloadFileName;
-    if (this.isSaving) {
+    if (this.isSaving || (this.#live?.isSending && this.hasUnsavedChanges)) {
       return { kind: "saving", place, fileName };
     }
     // SV-06.11: static mode keeps its words (the save's toast says what went wrong).
@@ -380,12 +395,104 @@ export class DiagramStorageController {
     return this.#isServerStorage && !this.hasUnsavedChanges && this.savedAt !== null;
   }
 
+  /**
+   * Server mode (RT-07.1): whether every change goes to the server as it is made, so nothing here
+   * saves the whole diagram and the autosave setting has no effect.
+   */
+  get isLive(): boolean {
+    return this.#live?.isInUse ?? false;
+  }
+
+  /** The editor closes: nothing is sent or received any more. */
+  closeLive(): void {
+    this.#live?.leave();
+  }
+
+  /** What makes a diagram live, loaded once; null in static mode and when it cannot be loaded. */
+  #liveSaving(): Promise<LiveSavingPort | null> {
+    this.#liveLoading ??= (async () => {
+      try {
+        this.#live =
+          (await this.#loadLive?.({
+            openBytes: (bytes) => this.#openLoaded(bytes),
+            stored: (savedAt) => (this.savedAt = savedAt),
+            confirmed: () => this.#changesConfirmed(),
+            unavailable: () => {
+              if (this.canAutosave && this.hasUnsavedChanges) {
+                this.#autosaveTimer.noteChange();
+              }
+            },
+          })) ?? null;
+      } catch {
+        // Without it the diagram is saved whole; the next opening tries again.
+        this.#liveLoading = null;
+      }
+      return this.#live;
+    })();
+    return this.#liveLoading;
+  }
+
+  /** Loads and opens a saved diagram, which is live from then on where there is live editing. */
+  async #openStored(diagramId: string): Promise<void> {
+    const live = await this.#liveSaving();
+    if (live !== null) {
+      await live.open(diagramId);
+      return;
+    }
+    await this.#openLoaded(await this.#storage.load(diagramId));
+  }
+
+  #openLoaded(bytes: ArrayBuffer): Promise<void> {
+    this.#forgetEndedAccess();
+    return this.#openBytes(bytes);
+  }
+
+  /** Live: the server has every change of the person's, as after a save. */
+  #changesConfirmed(): void {
+    const diagramId = this.#session.documentId;
+    if (diagramId !== null) {
+      this.#tellServerSaved(diagramId);
+      void this.#dropDraftOfThisVisit(diagramId);
+    }
+  }
+
+  /** The recovery draft that was written since the server last had every change. */
+  async #dropDraftOfThisVisit(diagramId: string): Promise<void> {
+    this.#draftWriter.cancel();
+    await this.#draftWriter.flush();
+    const writtenAt = this.#draftWriter.lastWrittenAt;
+    if (writtenAt === this.#droppedDraftAt || this.hasUnsavedChanges) {
+      return;
+    }
+    this.#droppedDraftAt = writtenAt;
+    await this.#recoveryDrafts.remove(diagramId).catch(() => undefined);
+  }
+
+  /** A diagram that was just saved whole is live from now on, unless it has changed since. */
+  async #goLive(diagramId: string): Promise<void> {
+    const live = await this.#liveSaving();
+    // Nothing is waited for from here on, or a change could come in between and never be sent.
+    if (
+      this.#session.isSettled &&
+      this.#session.documentId === diagramId &&
+      !this.#hasUnwrittenChanges
+    ) {
+      live?.adopt(diagramId);
+    }
+  }
+
+  /** Save while live sends nothing of its own; null when the diagram has to be saved whole. */
+  async #saveLive(live: LiveSavingPort): Promise<SaveResult | null> {
+    if (await live.whenConfirmed()) {
+      return { ok: true, fileProblem: null };
+    }
+    return this.isLive ? { ok: false, reason: "storage", problem: "offline" } : null;
+  }
+
   /** Opens a diagram saved in this browser, and finds unsaved changes from an earlier visit. */
   async openSaved(diagramId: string): Promise<void> {
     await this.#open(async () => {
-      const bytes = await this.#storage.load(diagramId);
-      this.#forgetEndedAccess();
-      await this.#openBytes(bytes);
+      await this.#openStored(diagramId);
       const summary = await this.#savedSummaryOf(diagramId);
       this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
       // Blocked storage opens the diagram without its link; Save then writes browser storage only.
@@ -405,6 +512,7 @@ export class DiagramStorageController {
   async openFile(file: OpenedFile, { isLinkDraft = false } = {}): Promise<void> {
     this.#isLinkDraft = isLinkDraft;
     const importedName = importedDiagramName(file.name);
+    this.#live?.leave();
     await this.#open(async () => {
       await this.#openBytes(file.bytes, importedName);
       const documentId = this.#session.documentId ?? "";
@@ -475,12 +583,13 @@ export class DiagramStorageController {
   }
 
   /**
-   * Whether autosave may run now (PG-17.2, PG-17.4, SV-06.10, TM-03.4, TM-03.5): it is on, the diagram is editable,
+   * Whether autosave may run now (PG-17.2, PG-17.4, SV-06.10, TM-03.4, TM-03.5, RT-07.1): it is on, the diagram is not live, is editable,
    * has been saved somewhere (a diagram from a link by its first Save), is open, and no file changed or revision conflict question is waiting.
    */
   get canAutosave(): boolean {
     return (
       this.#isAutosaveOn() &&
+      !this.isLive &&
       this.#maySave &&
       !this.#session.isReadOnly &&
       this.savePlace !== null &&
@@ -529,13 +638,16 @@ export class DiagramStorageController {
   /** Call when the core crashed, before it restarts: remembers whether changes were unsaved. */
   noteCrash(): void {
     this.#wasDirtyAtCrash ||= this.#session.isDirty;
+    this.#wasLiveAtCrash ||= this.isLive;
+    this.#live?.leave();
   }
 
   /**
    * After the core restarted (CR-02.4): opens this visit's recovery draft when one was written
    * after the last open or save, otherwise the bytes last opened or saved. A draft's changes stay
    * unsaved; otherwise the unsaved state stays as it was. Changes in the last second before the
-   * crash, not yet in a draft, are lost.
+   * crash, not yet in a draft, are lost. A live diagram without a draft is loaded again, since the
+   * bytes opened before are older than what the server has.
    */
   async reopenAfterCrash(): Promise<void> {
     this.#draftWriter.cancel();
@@ -544,13 +656,19 @@ export class DiagramStorageController {
     const hadUnwrittenChanges = this.#hasUnwrittenChanges || this.#wasDirtyAtCrash;
     const writtenAt = this.#draftWriter.lastWrittenAt;
     let draft: RecoveryDraft | null = null;
-    if (diagramId && writtenAt && writtenAt > this.#lastKnownAt) {
+    const isDraftNeeded = !this.#wasLiveAtCrash || this.#wasDirtyAtCrash;
+    if (diagramId && isDraftNeeded && writtenAt && writtenAt > this.#lastKnownAt) {
       draft = await this.#recoveryDrafts.read(diagramId).catch(() => null);
     }
     await this.#open(async () => {
       if (draft) {
         await this.#openBytes(draft.bytes);
         this.#hasUnwrittenChanges = true;
+        this.#live?.followDraft();
+        return;
+      }
+      if (this.#wasLiveAtCrash && diagramId) {
+        await this.#openStored(diagramId);
         return;
       }
       if (!knownBytes) {
@@ -561,6 +679,7 @@ export class DiagramStorageController {
     });
     if (this.status === "ready") {
       this.#wasDirtyAtCrash = false;
+      this.#wasLiveAtCrash = false;
     }
   }
 
@@ -621,6 +740,8 @@ export class DiagramStorageController {
     if (!draft) {
       return;
     }
+    // The draft takes the place of what the server has, so it is saved whole and is live again then.
+    this.#live?.leave();
     await this.#open(async () => {
       await this.#openBytes(draft.bytes);
       this.#hasUnwrittenChanges = true;
@@ -649,7 +770,8 @@ export class DiagramStorageController {
    * anything is written and asks first (PG-09.7), unless `isOverwriteAllowed` says the user chose
    * Overwrite. While a revision conflict waits for its answer (SV-06.10), Save writes nothing and
    * shows the question again. In server mode (DM-03.1) Save always writes to the server, and sends
-   * nothing when there are no unsaved changes.
+   * nothing when there are no unsaved changes. While the diagram is live (RT-07.1) it only waits
+   * until the server has every change.
    */
   async save(options: { isOverwriteAllowed?: boolean } = {}): Promise<SaveResult> {
     if (this.#session.isReadOnly || !this.#maySave) {
@@ -661,6 +783,12 @@ export class DiagramStorageController {
     if (this.conflictQuestion !== null) {
       this.isConflictDialogOpen = true;
       return { ok: false, reason: "storage", problem: "conflict" };
+    }
+    if (this.#live !== null && this.isLive) {
+      const result = await this.#saveLive(this.#live);
+      if (result !== null) {
+        return result;
+      }
     }
     if (this.#hasNothingToSaveOnServer) {
       return { ok: true, fileProblem: null };
@@ -697,7 +825,8 @@ export class DiagramStorageController {
       if (this.conflictQuestion !== null) {
         return { ok: false, reason: "storage", problem: "conflict" };
       }
-      if (this.#hasNothingToSaveOnServer) {
+      // The save before may have made it live, so what is left goes over the connection.
+      if (this.#hasNothingToSaveOnServer || this.isLive) {
         return { ok: true, fileProblem: null };
       }
       if (!this.#maySave) {
@@ -744,20 +873,25 @@ export class DiagramStorageController {
   }
 
   /**
-   * Server mode with autosave on (DM-03.6): leaving the editor inside the app saves first. Leaving
-   * does not ask when this is true and the editor is not saving.
+   * Server mode with autosave on (DM-03.6), or while live (RT-07.1): leaving the editor inside the
+   * app saves first. Leaving does not ask when this is true and the editor is not saving.
    */
   get savesBeforeLeaving(): boolean {
-    return this.#isServerStorage && this.canAutosave;
+    return this.#isServerStorage && (this.canAutosave || (this.isLive && this.#maySave));
   }
 
   /**
    * Server mode with autosave on (DM-03.6): saves what is unsaved before the editor is left, after
    * the save that runs. True when nothing unsaved is left, false when the save failed or a
-   * conflict question waits, so the editor asks Save, Don't save or Cancel.
+   * conflict question waits, so the editor asks Save, Don't save or Cancel. While live it waits
+   * until the server has every change.
    */
   async saveBeforeLeaving(): Promise<boolean> {
+    if (this.#live !== null && this.isLive && (await this.#saveLive(this.#live)) !== null) {
+      return !this.hasUnsavedChanges;
+    }
     this.#autosaveTimer.cancel();
+    await this.#session.whenEditsSettle();
     await this.waitForSaves();
     if (this.hasUnsavedChanges) {
       await this.#write({ isAutosave: true });
@@ -844,6 +978,9 @@ export class DiagramStorageController {
         this.#draftWriter.cancel();
         this.recoveryDraft = null;
         await this.#recoveryDrafts.remove(summary.id).catch(() => undefined);
+      }
+      if (this.#loadLive !== null) {
+        await this.#goLive(summary.id);
       }
       return { ok: true, fileProblem };
     } finally {
@@ -946,9 +1083,7 @@ export class DiagramStorageController {
       return;
     }
     await this.#open(async () => {
-      const bytes = await this.#storage.load(diagramId);
-      this.#forgetEndedAccess();
-      await this.#openBytes(bytes);
+      await this.#openStored(diagramId);
       const summary = await this.#savedSummaryOf(diagramId);
       this.savedAt = summary?.savedAt ?? this.#storage.savedAtOf?.(diagramId) ?? null;
     });

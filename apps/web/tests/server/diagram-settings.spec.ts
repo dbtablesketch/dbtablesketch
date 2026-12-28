@@ -14,10 +14,13 @@ import {
   isOnlineShopSave,
   onlineShopId,
   openOnlineShopFromServer,
-  pageInAnotherBrowser,
   storedDocument,
 } from "./diagram-steps";
+import { pageInAnotherBrowserWithoutLive, refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
+
+// Saving whole diagrams, which is left where there is no live connection (RT-07.7).
+test.beforeEach(({ page }) => refuseLiveConnections(page));
 
 /** The online shop as the server holds it, as the dialog shows it. */
 const onlineShopSettings: ShownSettings = {
@@ -110,7 +113,7 @@ test("DM-05.7 a rename keeps the diagram's URL, so a link copied before still op
 
   // The URL is the same, and the link copied before the rename opens the renamed diagram.
   expect(page.url()).toBe(keptUrl);
-  const otherPage = await pageInAnotherBrowser(browser, server.origin);
+  const otherPage = await pageInAnotherBrowserWithoutLive(browser, server.origin);
   await otherPage.goto(keptUrl);
   await expect(otherPage.getByTestId("editor-title")).toHaveText("Corner market");
   expect(otherPage.url()).toBe(keptUrl);

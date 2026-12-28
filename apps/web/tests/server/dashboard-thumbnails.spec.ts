@@ -5,7 +5,6 @@ import type { Page, Request } from "@playwright/test";
 
 import { cardOf, goBackThroughTheLogo } from "./dashboard-pages";
 import {
-  isOnlineShopAddress,
   onlineShopId,
   openOnlineShop,
   openOnlineShopFromServer,
@@ -13,6 +12,7 @@ import {
   storedDiagram,
   storeOnlineShop,
 } from "./diagram-steps";
+import { recordWholeSaves } from "./live-steps";
 import { expect, test } from "./server-fixture";
 
 const thumbnailPath = `/api/diagrams/${onlineShopId}/thumbnail`;
@@ -21,45 +21,33 @@ function isThumbnailUpload(request: Request): boolean {
   return request.method() === "PUT" && new URL(request.url()).pathname === thumbnailPath;
 }
 
-function isOnlineShopSaveRequest(request: Request): boolean {
-  return request.method() === "PUT" && isOnlineShopAddress(new URL(request.url()));
-}
-
 /** The revision in a thumbnail upload's address. */
 function revisionOf(request: Request): number {
   return Number(new URL(request.url()).searchParams.get("revision"));
 }
 
-/** Every save and thumbnail upload the page sends from now on, in the order they are sent. */
-function recordSavesAndUploads(page: Page): Request[] {
+/** Every thumbnail upload the page sends from now on. */
+function recordUploads(page: Page): Request[] {
   const requests: Request[] = [];
   page.on("request", (request) => {
-    if (isOnlineShopSaveRequest(request) || isThumbnailUpload(request)) {
+    if (isThumbnailUpload(request)) {
       requests.push(request);
     }
   });
   return requests;
 }
 
-/**
- * Renames the diagram and saves with Ctrl/Cmd+S; resolves once the save answered. Autosave (one
- * second after the edit) may send the save first, then Ctrl/Cmd+S finds nothing left to send.
- */
+/** Renames the diagram, which saves it over the live connection (RT-07.1), and waits until it is. */
 async function renameAndSave(page: Page, diagramName: string): Promise<void> {
-  const saveAnswer = page.waitForResponse((response) =>
-    isOnlineShopSaveRequest(response.request()),
-  );
   await renameDiagram(page, diagramName);
-  await page.keyboard.press("ControlOrMeta+s");
-  expect((await saveAnswer).status()).toBe(200);
   await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);
 }
 
-test("DM-01.6 a save uploads a WebP thumbnail after the save request, at most 640 by 400", async ({
+test("DM-01.6 a saved change uploads a WebP thumbnail of its revision, at most 640 by 400", async ({
   page,
 }) => {
   await openOnlineShopFromServer(page);
-  const requests = recordSavesAndUploads(page);
+  const wholeSaves = recordWholeSaves(page);
   const uploadAnswer = page.waitForResponse((response) => isThumbnailUpload(response.request()));
 
   await renameAndSave(page, "Corner shop");
@@ -69,10 +57,7 @@ test("DM-01.6 a save uploads a WebP thumbnail after the save request, at most 64
   const { revision } = await storedDiagram(page);
   expect(revisionOf(upload.request())).toBe(revision);
   expect(upload.request().headers()["content-type"]).toBe("image/webp");
-  const saveIndex = requests.findIndex(isOnlineShopSaveRequest);
-  const uploadIndex = requests.findIndex(isThumbnailUpload);
-  expect(saveIndex).toBeGreaterThanOrEqual(0);
-  expect(uploadIndex).toBeGreaterThan(saveIndex);
+  expect(wholeSaves).toEqual([]);
 
   const size = await page.evaluate(async (address) => {
     const answer = await fetch(address);
@@ -92,8 +77,8 @@ test("DM-01.6 while editing goes on, at most one upload every 60 seconds, and on
   await page.clock.install();
   await storeOnlineShop(page);
   await openOnlineShop(page);
-  const requests = recordSavesAndUploads(page);
-  const uploads = () => requests.filter(isThumbnailUpload);
+  const requests = recordUploads(page);
+  const uploads = () => requests;
 
   await renameAndSave(page, "Corner shop");
   await expect.poll(() => uploads().length).toBe(1);

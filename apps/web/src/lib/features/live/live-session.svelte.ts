@@ -70,6 +70,8 @@ export type LiveSessionOptions = {
   changeTooLargeText: string;
   /** Called for each batch and refusal, once the document has it. */
   onReceived?: (received: LiveReceived) => void;
+  /** Called when `state` or what waits is something else than before. */
+  onChanged?: () => void;
   timer?: Omit<ReconnectTimerOptions, "connect">;
 };
 
@@ -78,6 +80,8 @@ const serverCodes: ReadonlySet<number> = new Set(Object.values(closeCodes));
 
 /** How many tries in a row without joining mean that there is no live connection (RT-07.7). */
 export const mostRefusedTries = 3;
+
+const cannotBeLive = "The core cannot make the diagram live";
 
 export class LiveSession {
   state = $state<LiveState>("connecting");
@@ -133,8 +137,14 @@ export class LiveSession {
       options.core.on("live.waiting", ({ count, has_unsent_code }) => {
         this.waitingCount = count;
         this.hasUnsentCode = has_unsent_code;
+        options.onChanged?.();
       }),
     ];
+  }
+
+  /** The last revision of the server's that the document has. */
+  get revision(): number {
+    return this.#revision;
   }
 
   /** Whether something of the person's is only here. */
@@ -152,7 +162,26 @@ export class LiveSession {
 
   /** Loads and opens the diagram, and connects. Fails when the diagram cannot be loaded. */
   async start(): Promise<void> {
-    await this.#openDiagram(await this.#options.loadDiagram());
+    const loaded = await this.#options.loadDiagram();
+    if (this.#isClosed) {
+      return;
+    }
+    await this.#openDiagram(loaded);
+    this.#connect();
+  }
+
+  /**
+   * Connects with the document that is open, which is what the server has at `revision`. The core
+   * is asked before this returns, so a change made from here on waits.
+   */
+  startWithOpen(opened: Pick<LoadedDiagram, "revision" | "access">): void {
+    const isWaitingStarted = this.#startWaiting(opened);
+    this.#isLoadNeeded = false;
+    this.#inOrder(async () => {
+      if (!(await isWaitingStarted)) {
+        throw new Error(cannotBeLive);
+      }
+    });
     this.#connect();
   }
 
@@ -161,8 +190,8 @@ export class LiveSession {
     if (this.state !== "ended" || this.#isClosed) {
       return;
     }
-    this.state = "connecting";
     this.endReason = null;
+    this.#become("connecting");
     this.#connect();
   }
 
@@ -194,7 +223,7 @@ export class LiveSession {
         // The core does not answer any more. Saving whole documents is left, which tells why.
         if (!this.#isClosed) {
           this.#leaveConnection();
-          this.state = "unavailable";
+          this.#become("unavailable");
         }
       });
   }
@@ -208,10 +237,17 @@ export class LiveSession {
     this.#reconnecting.cancel();
   }
 
+  #become(state: LiveState): void {
+    if (this.state !== state) {
+      this.state = state;
+      this.#options.onChanged?.();
+    }
+  }
+
   #end(reason: LiveEndReason): void {
     this.#reconnecting.cancel();
-    this.state = "ended";
     this.endReason = reason;
+    this.#become("ended");
   }
 
   /** Loads the diagram when that is needed and opens a connection, in place of any before. */
@@ -297,7 +333,7 @@ export class LiveSession {
           await this.#loadIsNeeded();
           return;
         }
-        this.state = "live";
+        this.#become("live");
         if (this.waitingCount === 0) {
           this.#reconnecting.worked();
         }
@@ -354,7 +390,7 @@ export class LiveSession {
   async #loadIsNeeded(): Promise<void> {
     this.#leaveConnection();
     this.#isLoadNeeded = true;
-    this.state = "connecting";
+    this.#become("connecting");
     await this.#core.request("live.stop", {});
     if (this.hasWaitingChanges) {
       this.#end("diagram_changed");
@@ -403,7 +439,7 @@ export class LiveSession {
     this.#sentBatches.forget();
     await opening;
     if (!(await isWaitingStarted)) {
-      throw new Error("The core cannot make the diagram live");
+      throw new Error(cannotBeLive);
     }
     this.#isLoadNeeded = false;
     this.#isDroppingWaiting = false;
@@ -438,11 +474,11 @@ export class LiveSession {
         break;
       case closeCodes.unreadableMessage:
         // The same messages would close the next connection too.
-        this.state = "unavailable";
+        this.#become("unavailable");
         break;
       default:
         if (wasTaken) {
-          this.state = "offline";
+          this.#become("offline");
         }
     }
     this.#inOrder(async () => {
@@ -492,7 +528,7 @@ export class LiveSession {
     }
     this.#refusedTries += 1;
     if (this.#refusedTries >= mostRefusedTries) {
-      this.state = "unavailable";
+      this.#become("unavailable");
       return;
     }
     this.#reconnecting.connectLater();
@@ -511,7 +547,7 @@ export class LiveSession {
       this.#end("signed_out");
     } else {
       this.#refusedTries = 0;
-      this.state = "offline";
+      this.#become("offline");
       this.#reconnecting.connectLater();
     }
   }

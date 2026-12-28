@@ -25,10 +25,14 @@ const versionSummary = {
 type RecordedRequest = { address: string; init: RequestInit };
 
 /** Versions of a tab that holds `heldRevision`, on a fetch that gives one answer. */
-function versionsAnswering(answer: Response | Error, heldRevision: number | null = 4) {
+function versionsAnswering(
+  answer: Response | Error,
+  heldRevision: number | null = 4,
+  isLive = false,
+) {
   const requests: RecordedRequest[] = [];
   const versions = new ServerVersions({
-    diagrams: { revisionOf: () => heldRevision },
+    diagrams: { revisionOf: () => heldRevision, isLive: () => isLive },
     messages: { unreachable: "No connection.", unexpectedAnswer: "Odd answer." },
     fetchFunction: (async (input: RequestInfo | URL, init: RequestInit = {}) => {
       requests.push({ address: `${init.method} ${String(input)}`, init });
@@ -72,6 +76,20 @@ describe("ServerVersions", () => {
     });
     expect(credentials).toBe("same-origin");
     expect(headers).toMatchObject({ "Content-Type": "application/json" });
+  });
+
+  test("RT-07.5 tag sends no revision of a diagram that is live", async () => {
+    const answer = Response.json({ ...versionAnswer, revision: 9 }, { status: 201 });
+    const { requests, versions } = versionsAnswering(answer, 4, true);
+
+    const tagged = await versions.tag("blog/1", { name: "Release", note: "" });
+
+    expect(tagged.revision).toBe(9);
+    const { body } = requests[0]!.init;
+    expect(JSON.parse(new TextDecoder().decode(body as ArrayBuffer))).toEqual({
+      name: "Release",
+      note: "",
+    });
   });
 
   test("VH-01.3 tag sends nothing for a diagram this tab holds no revision of", async () => {

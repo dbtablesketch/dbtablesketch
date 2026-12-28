@@ -72,3 +72,29 @@ test("RT-04.5 a batch sent before the loss and one made offline are sent under t
   expect((await core.request("diagram.summary", {})).name).toBe("Book shop");
   session.close();
 }, 60_000);
+
+test("a diagram changed before it was live is sent only what comes after, and an undo of before", async () => {
+  const core = new CoreClient(startLiveCoreWorkers());
+  openClients.push(core);
+  const { session, connection } = liveSessionWith({ core });
+  const becomes = (check: () => void) => vi.waitFor(check, { timeout: 20_000 });
+  const sentBatches = () => connection.sentMessages.filter((message) => message.type === "batch");
+  await core.request("new", { name: "Shop", dialect: "postgresql" });
+  await rename(core, "Book shop");
+
+  // Saved whole at this point, so the server has the name.
+  session.startWithOpen({ revision: 1, access: "admin" });
+  const undone = core.request("undo", {});
+  await becomes(() => expect(connection.isInUse).toBe(true));
+  await undone;
+  expect(session.waitingCount).toBe(1);
+  connection.accept();
+  connection.tell(joinedAt(1));
+  await becomes(() => expect(sentBatches()).toHaveLength(1));
+  expect(sentBatches()[0]).toMatchObject({
+    base_revision: 1,
+    operations: [{ op: "changes.revert" }],
+  });
+  expect((await core.request("diagram.summary", {})).name).toBe("Shop");
+  session.close();
+}, 60_000);
