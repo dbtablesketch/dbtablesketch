@@ -190,6 +190,22 @@ test("RT-01.8 a dragged table that is deleted ends the drag with the notice", as
   await adminPage.context().close();
 });
 
+test("SE-01.1 Shift-click selects several tables of a live diagram", async ({ page, request }) => {
+  await shareShopWithMember(page, request, "edit");
+  await openOnlineShop(page);
+  const isSelected = (tableId: string) =>
+    expect(page.locator(`.svelte-flow__node[data-id="${tableId}"]`)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  await clickHeader(page, "users");
+  await isSelected("users");
+  await clickHeader(page, "orders", ["Shift"]);
+  await isSelected("orders");
+  await isSelected("users");
+  await expect(page.getByRole("region", { name: "Selected tables" })).toContainText("orders");
+});
+
 test("RT-01.8 the selection, pan and zoom stay, and what is deleted leaves the selection", async ({
   page,
   request,
