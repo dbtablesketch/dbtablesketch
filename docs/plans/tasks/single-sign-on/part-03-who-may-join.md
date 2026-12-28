@@ -17,6 +17,14 @@ A sign-in makes an account only where the admin or an invitation allows it.
 - `email_confirmed_at` came with migration 0017.
 - `crates/dbtablesketch-server/src/features/password_reset/` looks the account up after the answer; an account without a password gets a mail that names the provider.
 - Whoever may not join and whoever has an account that is not connected get one body, byte for byte.
+- An invitation's token travels only in the bodies of `POST /api/invitations/...` and in the fragment of the link, so it must not get into the address of `GET /api/auth/oidc/start` (history, proxies' logs). Add a way to start with it in a body, for example a `POST` of a form on `/invite` that answers the same 303, under the same check of the origin as every write, and record the choice. Keep only its hash in the attempt.
+- Look the invitation up again when the browser comes back, in the transaction that makes the account: it may have been revoked, used or have expired in the ten minutes, and its right to make accounts (`invitations_create_accounts`, TM-01.5) may have been turned off.
+- The required claim goes before the lookup of the identity, so that a suspended or connected person without it gets the same `no_account` as a stranger, and no event names them.
+- `email_verified` counts only as the JSON value `true` (some providers send the text `"true"`: decide, record it, and test it). An email from the claims goes through the same reading and bounds as one from sign-up; a name from the claims too, with a fallback when it is empty or too long.
+- An account made by the provider signs its session in with `SignedInWith::Provider` and its hours, never with `start_session`, which is for passwords and renews for 30 days.
+- The dummy hash for an account without a password is in `SessionService::sign_in` already: test it, do not build it again. Look at every other reader of `password_hash` (`account_service.rs`, `reset_password.rs`, deleting an account) for what a missing one does there; asking for a new sign-in instead is part 4's.
+- The comment above `sign_in_attempts` in both files of migration 0020 has a line far beyond the others: wrap it when you add the invitation's column.
+- Begin with the check runs of `23b79a74`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
