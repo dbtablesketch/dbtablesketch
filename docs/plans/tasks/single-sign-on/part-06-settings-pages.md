@@ -15,6 +15,14 @@ An admin sets it up, and a team chooses its groups, without reading a manual.
 
 - `apps/web/src/lib/features/settings/email-section.svelte` with `email-settings-state.svelte.ts` and its preview (`load-preview-email.ts`) are the pattern, `set by the environment` too.
 - `apps/web/src/lib/features/teams/team-settings.svelte` has the team's page.
+- Do not push before the run of `a6d21885` has ended and is read whole. Windows has not come to its end on this branch since part 2: its later test files have to have a result now. Look whether the CodeQL alert is gone.
+- The locks of teams and people (`tm_10_3_sign_ins_and_changes_of_a_team_at_once_wait_for_each_other`) matter on PostgreSQL alone: read that test's lines in the PostgreSQL job, not only the job's colour.
+- Correct in the settings what an admin sees before anything is saved: turning `password_sign_in` off names `people_not_connected`, and says that instance admins can still use theirs. An admin who is not connected and turns it off is not locked out, but say it.
+- Removing the provider, or naming no claim any more, leaves the members from the provider in their teams and lets people change them by hand (D32): the section says so before it is saved.
+- The sentences of the audit log from parts 4 and 5 and this part's screens go into the design preview, with a way to open each (`/design-preview/...` or `?show=`); list the addresses in Handoff for the owner's look.
+- JavaScript: this branch and `live-editor` (#1213) both have 1,010,000 as their budget, and each uses nearly all of it for its own code. Load both sections and their client only on the server's build where a page needs them, and set the budget once from the measurement; whoever merges second adds the two up.
+- `live-editor` changes `diagram-editor.svelte`, the canvas and `features/live/`: stay out of them.
+- Begin with the check runs of `a6d21885`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
