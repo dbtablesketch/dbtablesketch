@@ -17,6 +17,16 @@ Live editing is fast on the largest diagram, and the milestone's biggest change 
 - 17 of 1,200 batches took over 20 ms on CI, 22 to 447 ms, at other places in each run; the time of the commit was not measured apart.
 - `live.receive` behind 100 waiting batches took 129 ms on 2,000 tables, in the worker.
 - Budgets of speed are set once from CI and are the owner's to widen.
+- The run of `5288872c` came to its end with these failures, which are yours to mend first, in a commit of their own:
+  - `live_old_diagrams.rs:125`, on Ubuntu, Windows and PostgreSQL alike: the diagram of the last release does not come out as the test expects. Find out whether the app or the test is wrong: a diagram that is changed by being opened would be a real fault.
+  - RT-06.1 (`live-code.spec.ts:47`), twice: the scroll place in the code still moves by 60 (at most 2 allowed), exactly as before `view.elementAtHeight(0)`. So that mending did not reach the cause: take it out again if it does nothing, and say in Handoff what the cause was.
+  - RT-07.8 (`live-pictures.spec.ts:192`), twice: `Expected: 1, Received: 0`, in the test of a diagram that becomes private within the 10 seconds.
+  - `js`: 1,010,027 bytes of JavaScript, 27 over. Raise `totalGzipBytes` once, with the numbers, after everything of this part is in.
+  - SH-05.6 (`private-embed.spec.ts:215`) failed once and passed the second time ("page has been closed" at a click): look at whether the click can come while the window closes itself, and mend the test if so.
+- On Windows the test files after `live_old_diagrams` had no result, since `cargo test` stops at the first file that fails.
+- CV-25.4 in `performance` fails now and then on a slow runner: run it again once, never widen it.
+- `single-sign-on` (#1223) is in its last part too. If it is merged first, this pull request conflicts: merge develop in and do what both Handoffs say (`access_changes.tell(...)`, `can_change_access`, the two JavaScript sizes added up), with a Rust test for each `tell`.
+- Begin with the check runs of `5288872c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
