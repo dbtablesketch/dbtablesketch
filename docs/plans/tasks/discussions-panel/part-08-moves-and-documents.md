@@ -17,6 +17,11 @@ Whoever moves a diagram knows who will read its discussions, and no export holds
 - `diagrams.discussion_count` counts events and is no number of threads: count the rows.
 - `crates/dbtablesketch-server/tests/diagram_moves.rs` has the move with threads since `discussions-server`.
 - `apps/web/tests/server/export-every-format.spec.ts` downloads every format from a server.
+- Hold the first push as in parts 6 and 7: commit, wait in the background until `server e2e` and both `rust` jobs have ended on `15e59e9f`, fix what they found in a commit of its own, then push. The axe test of `discussions-preview` goes past the code block there for the first time.
+- `thread_count` counts threads by rows of `discussion_threads`; `discussion_count` stays out of the answer (D7). A person who may move the diagram may read its threads anyway, so the number tells nothing new.
+- "The same bytes" of step 4: a zip has times of its entries and a PDF its date, so say in the test which part is left out, format by format, and compare the rest.
+- When `presence` (#1243) is on `develop` by the end of this part, merge it in then and measure the static build: over 1,040,000 the budget goes up once to what both need plus about 5 kB, with the numbers in Handoff.
+- Begin with the check runs of `15e59e9f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
