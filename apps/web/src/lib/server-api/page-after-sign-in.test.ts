@@ -27,6 +27,8 @@ describe("the page after sign-in", () => {
       "\\\\example.com",
       "/\t/example.com",
       "/\n/example.com",
+      "/.//example.com",
+      "/d/..//example.com",
       "javascript:alert(1)",
       "d/some-id",
       "",

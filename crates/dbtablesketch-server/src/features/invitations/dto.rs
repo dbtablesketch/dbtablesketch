@@ -159,7 +159,7 @@ pub struct OpenedInvitationBody {
     pub inviter_name: String,
     /// The invited email address.
     pub email: String,
-    /// Whether the invited person may make an account here (TM-01.5).
+    /// Whether the invited person may make an account with a password here (TM-01.5, TM-08.8).
     pub can_create_account: bool,
 }
 
@@ -205,7 +205,7 @@ impl From<OpenedInvitation> for OpenedInvitationBody {
             target,
             inviter_name: opened.invitation.inviter_name,
             email: opened.invitation.email,
-            can_create_account: opened.can_create_account,
+            can_create_account: opened.can_create_account && opened.takes_password,
         }
     }
 }

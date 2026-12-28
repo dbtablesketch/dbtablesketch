@@ -47,7 +47,8 @@ pub fn with_common_layers(router: Router) -> Router {
             X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
         ))
-        .layer(SetResponseHeaderLayer::overriding(
+        // An answer may ask for less: the way back from the sign-in provider has `no-referrer`.
+        .layer(SetResponseHeaderLayer::if_not_present(
             REFERRER_POLICY,
             HeaderValue::from_static("strict-origin-when-cross-origin"),
         ))

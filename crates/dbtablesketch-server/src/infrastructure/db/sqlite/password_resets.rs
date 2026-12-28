@@ -13,7 +13,9 @@ use crate::features::audit::kind::AuditKind;
 use crate::features::password_reset::repository::{
     NewPasswordReset, PasswordResetRepository, ResettableAccount,
 };
-use crate::infrastructure::db::password_reset_sql::{self, ResetRow};
+use crate::infrastructure::db::password_reset_sql::{
+    self, AccountOfResetRow, ResetRow, ResettableAccountRow, resettable_account,
+};
 use crate::infrastructure::db::{read_time, stored_time};
 
 #[async_trait]
@@ -22,13 +24,14 @@ impl PasswordResetRepository for SqliteDatabase {
         &self,
         email: &str,
     ) -> Result<Option<ResettableAccount>, AppError> {
-        let row =
-            sqlx::query_as::<_, (String, String)>(password_reset_sql::SELECT_RESETTABLE_ACCOUNT)
-                .bind(email.trim())
-                .fetch_optional(&self.readers)
-                .await
-                .map_err(AppError::internal)?;
-        Ok(row.map(|(user_id, email)| ResettableAccount { user_id, email }))
+        let row = sqlx::query_as::<_, ResettableAccountRow>(
+            password_reset_sql::SELECT_RESETTABLE_ACCOUNT,
+        )
+        .bind(email.trim())
+        .fetch_optional(&self.readers)
+        .await
+        .map_err(AppError::internal)?;
+        Ok(row.map(resettable_account))
     }
 
     async fn store_reset(&self, new_reset: NewPasswordReset) -> Result<(), AppError> {
@@ -43,20 +46,23 @@ impl PasswordResetRepository for SqliteDatabase {
         Ok(())
     }
 
-    async fn is_reset_working(
+    async fn find_account_of_reset(
         &self,
         token_hash: &str,
         now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        let row = sqlx::query_as::<_, ResetRow>(password_reset_sql::SELECT_RESET)
-            .bind(token_hash)
-            .fetch_optional(&self.readers)
-            .await
-            .map_err(AppError::internal)?;
-        match row {
-            Some((_, _, expires_at)) => Ok(now < read_time(&expires_at)?),
-            None => Ok(false),
-        }
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        let row =
+            sqlx::query_as::<_, AccountOfResetRow>(password_reset_sql::SELECT_ACCOUNT_OF_RESET)
+                .bind(token_hash)
+                .fetch_optional(&self.readers)
+                .await
+                .map_err(AppError::internal)?;
+        let Some((user_id, email, has_password, role, expires_at)) = row else {
+            return Ok(None);
+        };
+        let is_in_time = now < read_time(&expires_at)?;
+        let account = resettable_account((user_id, email, has_password, role));
+        Ok(is_in_time.then_some(account))
     }
 
     async fn use_reset(

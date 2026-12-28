@@ -5,7 +5,7 @@
 // A missing or wrong current password is 422 `wrong_password` with the error under
 // `current_password` (decision D8 of the instance-settings-and-accounts plan); every failure is an
 // `AuthRequestError` (server-api-request.ts).
-import type { AuthUser } from "#lib/server-api/auth-client.ts";
+import { webAddress, type AuthUser } from "#lib/server-api/auth-client.ts";
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -17,21 +17,30 @@ import {
 export type AccountUser = AuthUser & {
   /** Whether the email is confirmed (AC-06.1). */
   email_confirmed: boolean;
+  /** Without a password, a sign-in at the provider stands in for it (TM-08.9). */
+  has_password: boolean;
+  /** Whether the account is connected to the provider in use (TM-08.6). */
+  provider_connected: boolean;
+  /** The names of the teams the provider put the person into, which disconnecting ends. */
+  teams_from_provider: string[];
 };
+
+/** Where somebody who just signed out here can sign out of the provider too (TM-08.9). */
+export type ProviderSignOut = { providerName: string; address: string };
 
 /** What the profile form changes; a field left out keeps its stored value. */
 export type ProfileChanges = {
   name?: string;
   email?: string;
-  /** Needed only for a new email. */
+  /** Needed only for a new email, and not by an account without a password. */
   currentPassword?: string;
 };
 
-/** The password form's values. */
-export type PasswordChange = { currentPassword: string; newPassword: string };
+/** The password form's values; an account without a password has no current one. */
+export type PasswordChange = { currentPassword?: string; newPassword: string };
 
-/** The delete account dialog's values: the password and the email typed out (AC-02.2). */
-export type AccountDeletion = { password: string; confirmation: string };
+/** The delete account dialog's values: the password, if there is one, and the email typed out (AC-02.2). */
+export type AccountDeletion = { password?: string; confirmation: string };
 
 const emailConfirmationPath = "/api/account/email-confirmation";
 
@@ -85,9 +94,21 @@ export class AccountClient {
     await this.#requester.sendWithoutAnswer("PUT", emailConfirmationPath, { token });
   }
 
-  /** `POST /api/auth/sign-out`: ends this browser's session (SV-04.9). */
-  async signOut(): Promise<void> {
-    await this.#requester.sendWithoutAnswer("POST", "/api/auth/sign-out");
+  /**
+   * `POST /api/auth/sign-out`: ends this browser's session (SV-04.9). It answers where to sign out of
+   * the provider too, when the session came from there and the provider has such an address (TM-08.9).
+   */
+  async signOut(): Promise<ProviderSignOut | null> {
+    const answer = await this.#requester.sendForOptionalAnswer<{
+      provider_sign_out?: { provider_name?: unknown; address?: unknown };
+    }>("POST", "/api/auth/sign-out");
+    const providerName = answer?.provider_sign_out?.provider_name;
+    const address = answer?.provider_sign_out?.address;
+    return typeof providerName === "string" &&
+      typeof address === "string" &&
+      webAddress.test(address)
+      ? { providerName, address }
+      : null;
   }
 
   /** `POST /api/auth/sign-out-everywhere`: ends every session of the user (SV-04.9). */

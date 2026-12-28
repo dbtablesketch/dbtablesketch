@@ -18,17 +18,33 @@ pub struct AccountResponse {
     /// The fields every answer about a signed-in user has.
     #[serde(flatten)]
     pub user: UserResponse,
+    /// What nobody else is told.
+    #[serde(flatten)]
+    pub facts: AccountFacts,
+}
+
+/// What only the person reads about their account.
+#[derive(Debug, Serialize)]
+pub struct AccountFacts {
     /// Whether the person showed that they read the mail of this address (AC-06.1).
     pub email_confirmed: bool,
+    /// Whether the account has a password. Without one they sign in at the provider again where others
+    /// enter it (TM-08.9).
+    pub has_password: bool,
+    /// Whether the account is connected to the provider in use (TM-08.6).
+    pub provider_connected: bool,
+    /// The names of the teams the person is in because of the provider, by name: disconnecting ends these
+    /// memberships.
+    pub teams_from_provider: Vec<String>,
 }
 
 impl AccountBody {
     /// The answer for this user.
-    pub fn new(user: User, email_confirmed: bool) -> Self {
+    pub fn new(user: User, facts: AccountFacts) -> Self {
         Self {
             user: AccountResponse {
                 user: user.into(),
-                email_confirmed,
+                facts,
             },
         }
     }

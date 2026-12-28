@@ -8,8 +8,8 @@ use super::groups::handlers::{
     add_group_member, change_group, create_group, delete_group, list_groups, remove_group_member,
 };
 use super::handlers::{
-    change_role, create_team, delete_team, leave_team, list_members, list_teams, read_team,
-    remove_member, rename_team,
+    add_claim_value, change_role, create_team, delete_team, leave_team, list_claim_values,
+    list_members, list_teams, read_team, remove_claim_value, remove_member, rename_team,
 };
 use super::route_rules::{TEAM_ROUTE_RULES, TeamRouter};
 use crate::state::AppState;
@@ -24,6 +24,9 @@ pub fn team_routes() -> Router<AppState> {
         .route(Method::DELETE, "/members/me", leave_team)
         .route(Method::PATCH, "/members/{user_id}", change_role)
         .route(Method::DELETE, "/members/{user_id}", remove_member)
+        .route(Method::GET, "/claim-values", list_claim_values)
+        .route(Method::POST, "/claim-values", add_claim_value)
+        .route(Method::DELETE, "/claim-values", remove_claim_value)
         .route(Method::GET, "/groups", list_groups)
         .route(Method::POST, "/groups", create_group)
         .route(Method::PATCH, "/groups/{group_id}", change_group)

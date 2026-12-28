@@ -27,6 +27,7 @@ use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::invitations::service::InvitationService;
 use dbtablesketch_server::features::live::service::LiveService;
 use dbtablesketch_server::features::live::upkeep::start_live_upkeep;
+use dbtablesketch_server::features::single_sign_on::settings_service::SingleSignOnSettingsService;
 use dbtablesketch_server::features::update_check::build::{INSTALL_METHOD_VARIABLE, InstallMethod};
 use dbtablesketch_server::features::update_check::daily_check::start_daily_checks;
 use dbtablesketch_server::healthcheck::{HEALTHCHECK_TIMEOUT, check_health, healthcheck_address};
@@ -125,6 +126,7 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     let state = AppState::with_embedded_app(database.clone())
         .with_instance_key(instance_key)
         .with_given_email_settings(settings.email.clone())
+        .with_given_single_sign_on_settings(settings.single_sign_on.clone())
         .with_public_url(settings.public_url.clone())
         .with_source_url(settings.source_url.clone())
         .with_setup_token(setup_token)
@@ -159,6 +161,15 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         tracing::warn!(
             problem = problem.code(),
             "email is turned on and cannot work with its settings, so no mail is sent"
+        );
+    }
+    if let Ok(Some(problem)) = SingleSignOnSettingsService::from_ref(&state)
+        .problem()
+        .await
+    {
+        tracing::warn!(
+            problem = problem.code(),
+            "a sign-in provider is set and cannot work with its settings, so nobody can sign in there"
         );
     }
     if state.assets.file(INDEX_FILE).is_none() {

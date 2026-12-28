@@ -58,7 +58,13 @@
 
   const isConfirmed = openedView === "account-confirmed" || /^settings(?!-not)/.test(openedView);
   const confirmationState = new EmailConfirmationState({
-    readAccount: async () => ({ ...user, email_confirmed: isConfirmed }),
+    readAccount: async () => ({
+      ...user,
+      email_confirmed: isConfirmed,
+      has_password: true,
+      provider_connected: false,
+      teams_from_provider: [],
+    }),
     sendConfirmation: answer,
     onSignedOut: () => undefined,
   });

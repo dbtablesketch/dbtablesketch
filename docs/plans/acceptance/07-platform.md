@@ -191,7 +191,7 @@ Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#routes) (`/sett
 - [x] SV-05.7 `GET /api/instance/public` needs no session and answers only what the signed-out pages need (`sign_up_open`, `email_on` for AC-05.1 and the source link of SV-09.3), never another setting. (#757)
 - [x] SV-05.8 A request body larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES` (default 64 MiB, a safety bound well above the largest supported diagram, not a feature limit) answers 413 with the code `diagram_too_large`; the editor shows that message and keeps the unsaved changes. (#757)
 
-Later: the name of the provider's button in SV-05.7's answer, which `/login` needs, and nothing more of it (Phase 3, TM-08.2). Later: SMTP settings and email: invites, notifications and password reset by email (Phase 3, SV-11, TM-09, AC-05, AC-06). Later: user management by the admin (Phase 3, SV-10).
+Later: the name of the provider's button (`provider_name`) in SV-05.7's answer, and `password_sign_in: false` while only instance admins can sign in with a password, both of which `/login` needs, each left out otherwise, and nothing more of single sign-on (Phase 3, TM-08.2, TM-08.8). Later: SMTP settings and email: invites, notifications and password reset by email (Phase 3, SV-11, TM-09, AC-05, AC-06). Later: user management by the admin (Phase 3, SV-10).
 
 ## SV-06 Server storage with autosave
 

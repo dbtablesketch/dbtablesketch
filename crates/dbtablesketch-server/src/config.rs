@@ -19,6 +19,10 @@ use serde::Deserialize;
 use crate::features::email::settings::{
     GivenEmailSettings, SmtpSecurity, is_host, is_sender_address, is_sender_name, is_sign_in_text,
 };
+use crate::features::single_sign_on::settings::{
+    GivenSingleSignOnSettings, is_button_name, is_claim_text, is_client_text, is_issuer,
+    session_hours_of,
+};
 use crate::infrastructure::db::{
     POSTGRES_URL_PREFIXES, SQLITE_URL_PREFIX, redacted_database_address,
 };
@@ -209,6 +213,79 @@ pub const SMTP_SENDER_NAME_SETTING: SettingDefinition = SettingDefinition {
     default: SettingDefault::Described("not set"),
 };
 
+/// The issuer of the OpenID Connect provider people sign in at (TM-08.1). Setting it turns single
+/// sign-on on.
+pub const SSO_ISSUER_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_issuer",
+    variable: "DBTABLESKETCH_SSO_ISSUER",
+    default: SettingDefault::Described(
+        "not set, so single sign-on is set up on the instance settings page",
+    ),
+};
+
+/// The client id the provider gave this server.
+pub const SSO_CLIENT_ID_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_client_id",
+    variable: "DBTABLESKETCH_SSO_CLIENT_ID",
+    default: SettingDefault::Described("not set"),
+};
+
+/// The client secret. With it the whole provider comes from here, never from the page.
+pub const SSO_CLIENT_SECRET_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_client_secret",
+    variable: "DBTABLESKETCH_SSO_CLIENT_SECRET",
+    default: SettingDefault::Described("not set"),
+};
+
+/// What the login page calls the provider.
+pub const SSO_BUTTON_NAME_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_button_name",
+    variable: "DBTABLESKETCH_SSO_BUTTON_NAME",
+    default: SettingDefault::Described("single sign-on"),
+};
+
+/// Whether a sign-in makes an account (TM-08.5).
+pub const SSO_CREATES_ACCOUNTS_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_creates_accounts",
+    variable: "DBTABLESKETCH_SSO_CREATES_ACCOUNTS",
+    default: SettingDefault::Described("false"),
+};
+
+/// The claim everybody needs at every sign-in (TM-08.5).
+pub const SSO_REQUIRED_CLAIM_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_required_claim",
+    variable: "DBTABLESKETCH_SSO_REQUIRED_CLAIM",
+    default: SettingDefault::Described("not set, so everybody the provider lets in may try"),
+};
+
+/// The value the required claim needs.
+pub const SSO_REQUIRED_CLAIM_VALUE_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_required_claim_value",
+    variable: "DBTABLESKETCH_SSO_REQUIRED_CLAIM_VALUE",
+    default: SettingDefault::Described("not set"),
+};
+
+/// The claim that names the teams (TM-10).
+pub const SSO_GROUPS_CLAIM_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_groups_claim",
+    variable: "DBTABLESKETCH_SSO_GROUPS_CLAIM",
+    default: SettingDefault::Described("not set, so teams take nobody from the provider"),
+};
+
+/// How many hours a session from the provider lasts (TM-08.7).
+pub const SSO_SESSION_HOURS_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_session_hours",
+    variable: "DBTABLESKETCH_SSO_SESSION_HOURS",
+    default: SettingDefault::Described("24"),
+};
+
+/// Whether people can sign in with a password (TM-08.8).
+pub const SSO_PASSWORD_SIGN_IN_SETTING: SettingDefinition = SettingDefinition {
+    key: "sso_password_sign_in",
+    variable: "DBTABLESKETCH_SSO_PASSWORD_SIGN_IN",
+    default: SettingDefault::Described("true"),
+};
+
 /// How log lines are written.
 pub const LOG_FORMAT_SETTING: SettingDefinition = SettingDefinition {
     key: "log_format",
@@ -224,7 +301,7 @@ pub const LOG_LEVEL_SETTING: SettingDefinition = SettingDefinition {
 };
 
 /// Every setting the file can hold, in the order `--help` lists them.
-pub const SETTING_DEFINITIONS: [SettingDefinition; 20] = [
+pub const SETTING_DEFINITIONS: [SettingDefinition; 30] = [
     HOST_SETTING,
     PORT_SETTING,
     PUBLIC_URL_SETTING,
@@ -243,6 +320,16 @@ pub const SETTING_DEFINITIONS: [SettingDefinition; 20] = [
     SMTP_PASSWORD_SETTING,
     SMTP_SENDER_ADDRESS_SETTING,
     SMTP_SENDER_NAME_SETTING,
+    SSO_ISSUER_SETTING,
+    SSO_CLIENT_ID_SETTING,
+    SSO_CLIENT_SECRET_SETTING,
+    SSO_BUTTON_NAME_SETTING,
+    SSO_CREATES_ACCOUNTS_SETTING,
+    SSO_REQUIRED_CLAIM_SETTING,
+    SSO_REQUIRED_CLAIM_VALUE_SETTING,
+    SSO_GROUPS_CLAIM_SETTING,
+    SSO_SESSION_HOURS_SETTING,
+    SSO_PASSWORD_SIGN_IN_SETTING,
     LOG_FORMAT_SETTING,
     LOG_LEVEL_SETTING,
 ];
@@ -277,6 +364,8 @@ pub struct Settings {
     pub secret_key: Option<InstanceKey>,
     /// The email settings given here, which win over the settings page (SV-11.3).
     pub email: GivenEmailSettings,
+    /// The single sign-on settings given here, which win over the settings page (TM-08.1).
+    pub single_sign_on: GivenSingleSignOnSettings,
     /// How log lines are written.
     pub log_format: LogFormat,
     /// The lowest level that is logged.
@@ -474,6 +563,36 @@ struct CommandLine {
     /// The name mails come from.
     #[arg(long, global = true, value_name = "NAME")]
     smtp_sender_name: Option<String>,
+    /// The issuer of the OpenID Connect provider people sign in at; setting it turns single sign-on on and needs a public URL.
+    #[arg(long, global = true, value_name = "URL")]
+    sso_issuer: Option<String>,
+    /// The client id the provider gave this server.
+    #[arg(long, global = true, value_name = "ID")]
+    sso_client_id: Option<String>,
+    /// The client secret of that client; with it, issuer and client id are read from here only.
+    #[arg(long, global = true, value_name = "SECRET")]
+    sso_client_secret: Option<String>,
+    /// What the login page calls the provider: Continue with this name.
+    #[arg(long, global = true, value_name = "NAME")]
+    sso_button_name: Option<String>,
+    /// Whether signing in at the provider makes an account for somebody who has none: true or false.
+    #[arg(long, global = true, value_name = "BOOLEAN")]
+    sso_creates_accounts: Option<String>,
+    /// A claim everybody needs to sign in, with the value below.
+    #[arg(long, global = true, value_name = "CLAIM")]
+    sso_required_claim: Option<String>,
+    /// The value the required claim must have.
+    #[arg(long, global = true, value_name = "VALUE")]
+    sso_required_claim_value: Option<String>,
+    /// The claim whose values teams can take their members from.
+    #[arg(long, global = true, value_name = "CLAIM")]
+    sso_groups_claim: Option<String>,
+    /// How many hours somebody stays signed in after signing in at the provider (1 to 720).
+    #[arg(long, global = true, value_name = "HOURS")]
+    sso_session_hours: Option<String>,
+    /// Whether people can also sign in with a password: true or false; instance admins always can.
+    #[arg(long, global = true, value_name = "BOOLEAN")]
+    sso_password_sign_in: Option<String>,
     /// How log lines are written: text or json (one JSON object per line).
     #[arg(long, global = true, value_name = "FORMAT")]
     log_format: Option<String>,
@@ -526,6 +645,16 @@ struct SettingsFile {
     smtp_password: Option<String>,
     smtp_sender_address: Option<String>,
     smtp_sender_name: Option<String>,
+    sso_issuer: Option<String>,
+    sso_client_id: Option<String>,
+    sso_client_secret: Option<String>,
+    sso_button_name: Option<String>,
+    sso_creates_accounts: Option<bool>,
+    sso_required_claim: Option<String>,
+    sso_required_claim_value: Option<String>,
+    sso_groups_claim: Option<String>,
+    sso_session_hours: Option<i64>,
+    sso_password_sign_in: Option<bool>,
     log_format: Option<String>,
     log_level: Option<String>,
 }
@@ -741,6 +870,63 @@ fn merge_settings(
                 })
                 .transpose()?,
         },
+        single_sign_on: GivenSingleSignOnSettings {
+            issuer: sources
+                .pick_not_empty(SSO_ISSUER_SETTING, command_line.sso_issuer)
+                .map(|value| {
+                    let reason = "a provider's https:// address without a query";
+                    parse_checked_text(value, is_issuer, reason)
+                })
+                .transpose()?,
+            client_id: sources
+                .pick_not_empty(SSO_CLIENT_ID_SETTING, command_line.sso_client_id)
+                .map(|value| parse_checked_text(value, is_client_text, "one line of text"))
+                .transpose()?,
+            client_secret: sources
+                .pick_not_empty(SSO_CLIENT_SECRET_SETTING, command_line.sso_client_secret)
+                .map(parse_client_secret)
+                .transpose()?,
+            button_name: sources
+                .pick_not_empty(SSO_BUTTON_NAME_SETTING, command_line.sso_button_name)
+                .map(|value| {
+                    let reason = "one line of at most 50 characters";
+                    parse_checked_text(value, is_button_name, reason)
+                })
+                .transpose()?,
+            creates_accounts: sources
+                .pick_not_empty(
+                    SSO_CREATES_ACCOUNTS_SETTING,
+                    command_line.sso_creates_accounts,
+                )
+                .map(parse_boolean)
+                .transpose()?,
+            required_claim: sources
+                .pick_not_empty(SSO_REQUIRED_CLAIM_SETTING, command_line.sso_required_claim)
+                .map(parse_claim_text)
+                .transpose()?,
+            required_claim_value: sources
+                .pick_not_empty(
+                    SSO_REQUIRED_CLAIM_VALUE_SETTING,
+                    command_line.sso_required_claim_value,
+                )
+                .map(parse_claim_text)
+                .transpose()?,
+            groups_claim: sources
+                .pick_not_empty(SSO_GROUPS_CLAIM_SETTING, command_line.sso_groups_claim)
+                .map(parse_claim_text)
+                .transpose()?,
+            session_hours: sources
+                .pick_not_empty(SSO_SESSION_HOURS_SETTING, command_line.sso_session_hours)
+                .map(parse_session_hours)
+                .transpose()?,
+            password_sign_in: sources
+                .pick_not_empty(
+                    SSO_PASSWORD_SIGN_IN_SETTING,
+                    command_line.sso_password_sign_in,
+                )
+                .map(parse_boolean)
+                .transpose()?,
+        },
         log_format: parse_log_format(
             sources.pick_required(LOG_FORMAT_SETTING, command_line.log_format),
         )?,
@@ -872,6 +1058,28 @@ fn read_settings_file(path: PathBuf) -> Result<FileValues, SettingsError> {
         (SMTP_PASSWORD_SETTING.key, file.smtp_password),
         (SMTP_SENDER_ADDRESS_SETTING.key, file.smtp_sender_address),
         (SMTP_SENDER_NAME_SETTING.key, file.smtp_sender_name),
+        (SSO_ISSUER_SETTING.key, file.sso_issuer),
+        (SSO_CLIENT_ID_SETTING.key, file.sso_client_id),
+        (SSO_CLIENT_SECRET_SETTING.key, file.sso_client_secret),
+        (SSO_BUTTON_NAME_SETTING.key, file.sso_button_name),
+        (
+            SSO_CREATES_ACCOUNTS_SETTING.key,
+            file.sso_creates_accounts.map(|value| value.to_string()),
+        ),
+        (SSO_REQUIRED_CLAIM_SETTING.key, file.sso_required_claim),
+        (
+            SSO_REQUIRED_CLAIM_VALUE_SETTING.key,
+            file.sso_required_claim_value,
+        ),
+        (SSO_GROUPS_CLAIM_SETTING.key, file.sso_groups_claim),
+        (
+            SSO_SESSION_HOURS_SETTING.key,
+            file.sso_session_hours.map(|value| value.to_string()),
+        ),
+        (
+            SSO_PASSWORD_SIGN_IN_SETTING.key,
+            file.sso_password_sign_in.map(|value| value.to_string()),
+        ),
         (LOG_FORMAT_SETTING.key, file.log_format),
         (LOG_LEVEL_SETTING.key, file.log_level),
     ];
@@ -973,6 +1181,24 @@ fn parse_smtp_password(value: SettingValue<'_>) -> Result<SecretSetting, Setting
         return Err(value.invalid_secret("one line of text"));
     }
     Ok(SecretSetting::new(value.text))
+}
+
+/// The client secret at the provider. An invalid one is named without its text.
+fn parse_client_secret(value: SettingValue<'_>) -> Result<SecretSetting, SettingsError> {
+    if !is_client_text(&value.text) {
+        return Err(value.invalid_secret("one line of text"));
+    }
+    Ok(SecretSetting::new(value.text))
+}
+
+/// The name of a claim, or a value of one.
+fn parse_claim_text(value: SettingValue<'_>) -> Result<String, SettingsError> {
+    parse_checked_text(value, is_claim_text, "one line of at most 500 characters")
+}
+
+fn parse_session_hours(value: SettingValue<'_>) -> Result<u16, SettingsError> {
+    let session_hours = value.text.parse::<u64>().ok().and_then(session_hours_of);
+    session_hours.ok_or_else(|| value.invalid("a whole number of hours (1 to 720)"))
 }
 
 fn parse_smtp_security(value: SettingValue<'_>) -> Result<SmtpSecurity, SettingsError> {

@@ -3,7 +3,7 @@
 
 use crate::error::AppError;
 use crate::features::teams::repository::{Team, TeamMember};
-use crate::features::teams::role::TeamRole;
+use crate::features::teams::role::{DecidingMember, TeamRole};
 
 pub(super) const INSERT_TEAM: &str = "INSERT INTO teams (id, name) VALUES ($1, $2)";
 
@@ -30,21 +30,23 @@ pub(super) const UPDATE_TEAM_NAME: &str = "UPDATE teams SET name = $1 WHERE id =
 
 /// A [`TeamMemberRow`] for each member of the team `$1`.
 pub(super) const SELECT_MEMBERS: &str = "SELECT users.id, users.name, users.email, \
-     team_members.role FROM team_members JOIN users ON users.id = team_members.user_id \
+     team_members.role, team_members.is_from_provider FROM team_members JOIN users ON users.id = team_members.user_id \
      WHERE team_members.team_id = $1";
 
 /// The [`TeamMemberRow`] of the person `$2` in the team `$1`.
 pub(super) const SELECT_MEMBER: &str = "SELECT users.id, users.name, users.email, \
-     team_members.role FROM team_members JOIN users ON users.id = team_members.user_id \
+     team_members.role, team_members.is_from_provider FROM team_members JOIN users ON users.id = team_members.user_id \
      WHERE team_members.team_id = $1 AND team_members.user_id = $2";
 
-/// The ids and roles that decide a change of a member: the person asking (`$2`), the member (`$3`)
+/// The [`DecidingMemberRow`]s that decide a change of a member: the person asking (`$2`), the member (`$3`)
 /// and every owner of the team `$1`.
-pub(super) const SELECT_DECIDING_ROLES: &str = "SELECT user_id, role FROM team_members \
+pub(super) const SELECT_DECIDING_MEMBERS: &str = "SELECT user_id, role, is_from_provider FROM team_members \
      WHERE team_id = $1 AND (user_id = $2 OR user_id = $3 OR role = 'owner')";
 
-pub(super) const UPDATE_ROLE: &str =
-    "UPDATE team_members SET role = $1 WHERE team_id = $2 AND user_id = $3";
+/// Gives the member `$3` of the team `$2` the role `$1` by hand: the provider changes it no more
+/// (TM-10.4).
+pub(super) const UPDATE_ROLE: &str = "UPDATE team_members SET role = $1, is_from_provider = FALSE \
+     WHERE team_id = $2 AND user_id = $3";
 
 /// What ends with the membership of the person `$2` in the team `$1` (TM-01.7), the unused
 /// invitations to the team and its diagrams for their own email too, so a link they kept is no way
@@ -77,8 +79,11 @@ pub(super) const DELETE_TEAM: [&str; 2] = [
 /// A team's id, its name and the role of the person asking.
 pub(super) type TeamRow = (String, String, String);
 
-/// A member's user id, name, email and role.
-pub(super) type TeamMemberRow = (String, String, String, String);
+/// A member's user id, name, email, role and whether they are from the provider.
+pub(super) type TeamMemberRow = (String, String, String, String, bool);
+
+/// A member's user id, role and whether they are from the provider.
+pub(super) type DecidingMemberRow = (String, String, bool);
 
 /// A team from its row.
 pub(super) fn team((id, name, role): TeamRow) -> Result<Team, AppError> {
@@ -91,22 +96,29 @@ pub(super) fn team((id, name, role): TeamRow) -> Result<Team, AppError> {
 
 /// A member from their row.
 pub(super) fn team_member(
-    (user_id, name, email, role): TeamMemberRow,
+    (user_id, name, email, role, is_from_provider): TeamMemberRow,
 ) -> Result<TeamMember, AppError> {
     Ok(TeamMember {
         user_id,
         name,
         email,
         role: stored_role(&role)?,
+        is_from_provider,
     })
 }
 
-/// The rows of [`SELECT_DECIDING_ROLES`] with their roles read.
-pub(super) fn deciding_roles(
-    rows: Vec<(String, String)>,
-) -> Result<Vec<(String, TeamRole)>, AppError> {
+/// The rows of [`SELECT_DECIDING_MEMBERS`] with their roles read.
+pub(super) fn deciding_members(
+    rows: Vec<DecidingMemberRow>,
+) -> Result<Vec<DecidingMember>, AppError> {
     rows.into_iter()
-        .map(|(user_id, role)| Ok((user_id, stored_role(&role)?)))
+        .map(|(user_id, role, is_from_provider)| {
+            Ok(DecidingMember {
+                user_id,
+                role: stored_role(&role)?,
+                is_from_provider,
+            })
+        })
         .collect()
 }
 

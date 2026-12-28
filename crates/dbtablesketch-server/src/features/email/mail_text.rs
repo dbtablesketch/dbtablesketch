@@ -183,6 +183,49 @@ impl MailKind for PasswordResetMail {
     }
 }
 
+/// The answer to a reset of an account without a password (AC-05.3): there is nothing to reset, and no
+/// link. Like the reset it names nobody.
+pub struct NoPasswordMail {
+    /// The name the instance admin gave the sign-in provider.
+    pub provider_name: String,
+    /// Whether a password would sign the person in. Otherwise the admin has turned that off (TM-08.8), and
+    /// the account can have one.
+    pub takes_password: bool,
+}
+
+impl MailKind for NoPasswordMail {
+    fn name(&self) -> &'static str {
+        "no_password"
+    }
+
+    fn subject(&self) -> String {
+        if self.takes_password {
+            "Your DBTableSketch account has no password".to_owned()
+        } else {
+            "Sign in to DBTableSketch without a password".to_owned()
+        }
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let reason = if self.takes_password {
+            "Your account has no password."
+        } else {
+            "Nobody signs in to your account with a password at the moment."
+        };
+        vec![
+            Paragraph::Text(
+                "Somebody asked to reset the password of your DBTableSketch account.".to_owned(),
+            ),
+            Paragraph::Text(format!(
+                "{reason} To sign in, choose \"Continue with {}\" on the \
+                 sign-in page.",
+                self.provider_name
+            )),
+            Paragraph::Text("If you did not ask for this, ignore this email.".to_owned()),
+        ]
+    }
+}
+
 /// The link to confirm an account's address (AC-06.1). Like the reset it names nobody: the address can
 /// be a stranger's.
 pub struct EmailConfirmationMail {
@@ -224,6 +267,10 @@ pub enum AccountChange {
     PasswordReset,
     /// The account got another address. The notice goes to the earlier one.
     EmailChanged,
+    /// The account was connected to the organization's sign-in provider.
+    ProviderConnected,
+    /// That connection was ended.
+    ProviderDisconnected,
 }
 
 /// The notice of such a change. It holds no token, and does not name the new address: whoever reads
@@ -245,6 +292,12 @@ impl MailKind for SecurityNoticeMail {
             AccountChange::PasswordChanged => "Your DBTableSketch password was changed",
             AccountChange::PasswordReset => "Your DBTableSketch password was reset",
             AccountChange::EmailChanged => "Your DBTableSketch email address was changed",
+            AccountChange::ProviderConnected => {
+                "Your DBTableSketch account was connected to a sign-in provider"
+            }
+            AccountChange::ProviderDisconnected => {
+                "Your DBTableSketch account was disconnected from the sign-in provider"
+            }
         }
         .to_owned()
     }
@@ -261,6 +314,14 @@ impl MailKind for SecurityNoticeMail {
             AccountChange::EmailChanged => {
                 "Your DBTableSketch account now uses another email address. This one no longer \
                  signs in to it."
+            }
+            AccountChange::ProviderConnected => {
+                "Your DBTableSketch account was connected to the sign-in provider of this server. \
+                 Whoever connected it can now sign in to the account there."
+            }
+            AccountChange::ProviderDisconnected => {
+                "Your DBTableSketch account was disconnected from the sign-in provider of this \
+                 server. Nobody can sign in to the account there any more."
             }
         };
         vec![
@@ -571,6 +632,10 @@ pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
         Box::new(TestMail),
         Box::new(PasswordResetMail {
             reset_link: format!("https://diagrams.example.com/reset-password#{chosen_text}"),
+        }),
+        Box::new(NoPasswordMail {
+            provider_name: chosen_text.to_owned(),
+            takes_password: true,
         }),
         Box::new(EmailConfirmationMail {
             confirmation_link: format!("https://diagrams.example.com/confirm-email#{chosen_text}"),

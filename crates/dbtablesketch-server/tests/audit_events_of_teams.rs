@@ -16,8 +16,8 @@ use common::audit_log::{StoredEvent, hide_audit_events, member_event, stored_eve
 use common::invitation_steps::{ACCEPT_PATH, InvitedTo};
 use common::sharing_server::{Answer, MEMBER_EMAIL};
 use common::team_requests::{
-    COLLEAGUE_USER_ID, EDITORS_GROUP_ID, EMPTY_GROUP_ID, INVITATION_ID, SECOND_OWNER_USER_ID,
-    example_request, member_sends, start_with_colleagues,
+    CLAIM_VALUE, COLLEAGUE_USER_ID, EDITORS_GROUP_ID, EMPTY_GROUP_ID, INVITATION_ID,
+    SECOND_OWNER_USER_ID, example_request, member_sends, start_with_colleagues,
 };
 use common::team_server::{MEMBER_USER_ID, TEAM_NAME, TeamServer};
 use common::valid_password;
@@ -63,6 +63,14 @@ fn expected_change(rule: &TeamRouteRule, team_id: &str, answer: &Answer) -> (Str
         ("DELETE", "/members/{user_id}") => (
             member_user_id.to_owned(),
             json!({ "role": { "old": member_role, "new": null } }),
+        ),
+        ("POST", "/claim-values") => (
+            team_id.to_owned(),
+            json!({ "claim_value": "designers", "role": { "old": null, "new": "member" } }),
+        ),
+        ("DELETE", "/claim-values") => (
+            team_id.to_owned(),
+            json!({ "claim_value": CLAIM_VALUE, "role": { "old": "admin", "new": null } }),
         ),
         ("POST", "/groups") => (
             made_id(),

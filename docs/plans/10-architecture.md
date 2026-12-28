@@ -230,12 +230,14 @@ src/
 │   ├── accounts/
 │   ├── settings/           instance settings, update check
 │   ├── teams/              Phase 3
+│   ├── single_sign_on/     OpenID Connect: settings, sign-in, connected accounts, teams from a claim, Phase 3 (D25)
 │   ├── realtime/           WebSocket, one ordered document per open diagram, presence, Phase 3 (D26)
 │   ├── discussions/        threads, messages, read marks, Phase 3 (D27)
 │   └── api/                REST API and MCP, Phase 4
 └── infrastructure/         adapters that implement the ports
     ├── db/                 sqlx pool, migrations, SQLite and PostgreSQL repositories
     ├── mailer/             SMTP
+    ├── openid_provider.rs  the organization's provider: discovery document, keys, tokens
     └── ai/                 OpenAI-compatible and Anthropic providers, Phase 4
 migrations/
 ├── sqlite/
@@ -268,7 +270,9 @@ lib/
 └── components/             app-wide components built on packages/ui
 tests/
 ├── unit/                   Vitest
-└── e2e/                    Playwright
+├── e2e/                    Playwright
+└── server/                 Playwright against the real server binary
+    └── real-provider/      the realm and the steps of Keycloak, which CI runs in a container
 ```
 
 The app is a SvelteKit app in single-page mode (`adapter-static`, no

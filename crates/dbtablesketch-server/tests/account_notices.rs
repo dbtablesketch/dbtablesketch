@@ -4,14 +4,25 @@
 
 mod common;
 
-use axum::http::{Method, StatusCode};
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::http::header::{ACCEPT, COOKIE, LOCATION};
+use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::email::settings::SmtpSecurity;
+use dbtablesketch_server::infrastructure::openid_provider::HttpOpenIdProvider;
 use serde_json::{Value, json};
 
+use common::fake_openid_provider::{FakeOpenIdProvider, query_of};
 use common::fake_smtp_server::{FakeSmtpServerPlan, ReceivedMail, SmtpMoment};
 use common::mailing_server::{MailingServer, PASSWORD_RESET_PATH};
+use common::provider_sign_in::{
+    CONNECT_PATH, DISCONNECT_PATH, PAGE_ACCEPT, PROVIDER_CODE, set_cookies,
+};
+use common::sharing_server::answer_of;
 use common::sharing_server::{Answer, MEMBER_EMAIL, OWNER_EMAIL};
-use common::{test_password, valid_password};
+use common::single_sign_on_server::{SINGLE_SIGN_ON_PATH, working_single_sign_on_settings};
+use common::{fixed_now, test_password, valid_password};
 
 const ACCOUNT_PATH: &str = "/api/account";
 const PASSWORD_PATH: &str = "/api/account/password";
@@ -176,4 +187,66 @@ async fn ac_06_7_a_change_is_stored_with_email_off_and_when_the_mail_is_refused(
     assert_eq!(changed.status, StatusCode::NO_CONTENT, "email off");
     let received = mailing.mail_server.received();
     assert_eq!(received.connection_count, connection_count);
+}
+
+// AC: AC-06.7, TM-08.6
+#[tokio::test]
+async fn ac_06_7_a_connected_and_a_disconnected_provider_send_a_notice() {
+    let mut mailing = MailingServer::start("notice-provider").await;
+    let provider = FakeOpenIdProvider::start().await;
+    mailing.server.openid_provider = Arc::new(HttpOpenIdProvider::default());
+    let owner_token = mailing.server.people.owner_token.clone();
+    let settings = working_single_sign_on_settings(&provider.issuer);
+    let saved = mailing
+        .send(
+            Method::PUT,
+            SINGLE_SIGN_ON_PATH,
+            Some(settings),
+            Some(&owner_token),
+        )
+        .await;
+    assert_eq!(saved.status, StatusCode::OK);
+
+    let password = json!({ "current_password": valid_password() });
+    let started = send_as_member(&mailing, Method::POST, CONNECT_PATH, password.clone()).await;
+    assert_eq!(started.status, StatusCode::OK);
+    assert!(mailing.mails().is_empty(), "nothing is connected yet");
+    let answered = started.json();
+    let sent_with = query_of(answered["provider_address"].as_str().expect("an address"));
+    let now = fixed_now().unix_timestamp();
+    let claims = json!({
+        "iss": provider.issuer,
+        "sub": "subject-of-the-member",
+        "aud": "diagrams",
+        "exp": now + 3600,
+        "iat": now,
+        "nonce": sent_with["nonce"],
+    });
+    provider.give_token(&provider.signing_key.token(&claims));
+    let attempt_cookie = set_cookies(&started).remove(0);
+    let attempt_cookie = attempt_cookie.split(';').next().expect("a cookie");
+    let member_token = &mailing.server.people.member_token;
+    let way_back = Request::get(format!(
+        "/api/auth/oidc/callback?code={PROVIDER_CODE}&state={}",
+        sent_with["state"]
+    ))
+    .header(
+        COOKIE,
+        format!("{attempt_cookie}; dbtablesketch_session={member_token}"),
+    )
+    .header(ACCEPT, PAGE_ACCEPT)
+    .body(Body::empty())
+    .expect("the request is valid");
+    let connected = answer_of(mailing.server.state(), way_back).await;
+    assert!(connected.header(LOCATION) == Some("/settings/account"));
+    mailing.settle().await;
+    let mails = mailing.mails();
+    assert_eq!(mails.len(), 1);
+    assert_notice(&mails[0], "was connected to the sign-in provider");
+
+    let disconnected = send_as_member(&mailing, Method::POST, DISCONNECT_PATH, password).await;
+    assert_eq!(disconnected.status, StatusCode::NO_CONTENT);
+    let mails = mailing.mails();
+    assert_eq!(mails.len(), 2);
+    assert_notice(&mails[1], "was disconnected from the sign-in provider");
 }

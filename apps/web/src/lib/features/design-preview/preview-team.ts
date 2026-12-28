@@ -1,5 +1,6 @@
 // The sample team of the design preview (TM-02.6), kept in the page: its buttons work, but nothing is
 // asked of a server and nothing outlives a reload.
+import type { ProviderMembersPorts } from "#lib/features/teams/provider-members-state.svelte.ts";
 import type { TeamGroupsPorts } from "#lib/features/teams/team-groups-state.svelte.ts";
 import type { TeamSettingsPorts } from "#lib/features/teams/team-settings-state.svelte.ts";
 import type {
@@ -12,6 +13,7 @@ import type {
 } from "#lib/server-api/teams-client.ts";
 import type { PendingEmailStatus } from "#lib/server-api/invitation-email.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+import type { ClaimValue } from "#lib/server-api/single-sign-on-client.ts";
 
 export const previewTeamName = "Online shop";
 
@@ -40,10 +42,15 @@ const invitationLifetimeMilliseconds = 7 * 24 * 60 * 60 * 1000;
 export function previewTeamRequests(
   viewerRole: TeamRole,
   isEmailOn: boolean,
+  hasProviderMembers = false,
 ): Omit<TeamSettingsPorts, "onLeft" | "onDeleted" | "onSignedOut"> {
   const viewerId = previewUserIds[viewerRole];
   const team = { id: "preview-team", name: previewTeamName };
-  let members = previewMembers;
+  let members = hasProviderMembers
+    ? previewMembers.map((member) =>
+        member.role === "owner" ? member : { ...member, isFromProvider: true as const },
+      )
+    : previewMembers;
   const expiresAt = new Date(Date.now() + invitationLifetimeMilliseconds).toISOString();
   const invitationOf = (
     email: string,
@@ -80,9 +87,14 @@ export function previewTeamRequests(
       return readTeam();
     },
     changeRole: async (changedUserId, role) => {
-      members = members.map((member) =>
-        member.userId === changedUserId ? { ...member, role } : member,
-      );
+      members = members.map((member) => {
+        if (member.userId !== changedUserId) {
+          return member;
+        }
+        // An owner is one by hand from then on (TM-10.4).
+        const { userId, name, email } = member;
+        return role === "owner" ? { userId, name, email, role } : { ...member, role };
+      });
       return members.find(({ userId }) => userId === changedUserId) as TeamMember;
     },
     removeMember: async (removedUserId) => {
@@ -201,6 +213,31 @@ export function previewGroupRequests(viewerRole: TeamRole): Omit<TeamGroupsPorts
         ...group,
         memberUserIds: group.memberUserIds.filter((memberUserId) => memberUserId !== userId),
       }));
+    },
+  };
+}
+
+/** The requests of Members from the provider (TM-10.1), as the server would answer them. */
+export function previewProviderRequests(
+  viewName: string,
+): Omit<ProviderMembersPorts, "onForbidden" | "onSignedOut"> {
+  let claimValues: ClaimValue[] =
+    viewName === "provider"
+      ? [
+          { value: "/staff/leads", role: "admin" },
+          { value: "designers", role: "member" },
+        ]
+      : [];
+  return {
+    readProviderName: async () => (viewName.startsWith("provider") ? "Example" : null),
+    listClaimValues: async () => claimValues,
+    addClaimValue: async (added) => {
+      claimValues = [...claimValues.filter(({ value }) => value !== added.value), added].toSorted(
+        (one, other) => (one.value < other.value ? -1 : 1),
+      );
+    },
+    removeClaimValue: async (removedValue) => {
+      claimValues = claimValues.filter(({ value }) => value !== removedValue);
     },
   };
 }

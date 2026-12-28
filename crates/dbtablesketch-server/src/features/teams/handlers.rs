@@ -6,7 +6,10 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 
-use super::dto::{ChangeRoleRequest, DeleteTeamRequest, TeamBody, TeamMemberBody, TeamNameRequest};
+use super::dto::{
+    AddClaimValueRequest, ChangeRoleRequest, ClaimValueBody, DeleteTeamRequest,
+    RemoveClaimValueRequest, TeamBody, TeamMemberBody, TeamNameRequest,
+};
 use super::service::TeamService;
 use crate::error::AppError;
 use crate::features::auth::client_address::ClientAddress;
@@ -97,7 +100,7 @@ pub async fn list_members(
 
 /// `PATCH /api/teams/{team_id}/members/{user_id}` (TM-02.3, TM-02.4): 200 with the member; 400
 /// `invalid_json`, 422 `invalid_role`, 403 `forbidden`, 404 `not_found` for nobody in the team, 409
-/// `last_owner`.
+/// `last_owner` or `managed_by_provider` (TM-10.4).
 pub async fn change_role(
     State(team_service): State<TeamService>,
     current_user: CurrentUser,
@@ -112,7 +115,7 @@ pub async fn change_role(
 }
 
 /// `DELETE /api/teams/{team_id}/members/{user_id}` (TM-01.7): 204; 403 `forbidden`, 404 `not_found`
-/// for nobody in the team, 409 `last_owner`.
+/// for nobody in the team, 409 `last_owner` or `managed_by_provider` (TM-10.4).
 pub async fn remove_member(
     State(team_service): State<TeamService>,
     current_user: CurrentUser,
@@ -131,5 +134,51 @@ pub async fn leave_team(
     Path(team_id): Path<String>,
 ) -> Result<StatusCode, AppError> {
     team_service.leave(&current_user.user, &team_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /api/teams/{team_id}/claim-values` (TM-10.1): 200 with the values by name; 403 `forbidden`, 404
+/// `not_found` while the instance admin has named no claim.
+pub async fn list_claim_values(
+    State(team_service): State<TeamService>,
+    current_user: CurrentUser,
+    Path(team_id): Path<String>,
+) -> Result<Json<Vec<ClaimValueBody>>, AppError> {
+    let claim_values = team_service
+        .list_claim_values(&current_user.user, &team_id)
+        .await?;
+    Ok(Json(
+        claim_values.into_iter().map(ClaimValueBody::from).collect(),
+    ))
+}
+
+/// `POST /api/teams/{team_id}/claim-values` (TM-10.1): 201 with the value, also for one the team has,
+/// which gets the role; 400 `invalid_json`, 422 `invalid_fields` or `invalid_role`, 403 `forbidden`, 404
+/// `not_found` while the instance admin has named no claim.
+pub async fn add_claim_value(
+    State(team_service): State<TeamService>,
+    current_user: CurrentUser,
+    Path(team_id): Path<String>,
+    request: Result<Json<AddClaimValueRequest>, JsonRejection>,
+) -> Result<(StatusCode, Json<ClaimValueBody>), AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    let claim_value = team_service
+        .add_claim_value(&current_user.user, &team_id, &request.value, &request.role)
+        .await?;
+    Ok((StatusCode::CREATED, Json(claim_value.into())))
+}
+
+/// `DELETE /api/teams/{team_id}/claim-values` (TM-10.6): 204; 400 `invalid_json`, 403 `forbidden`, 404
+/// `not_found` for a value the team does not have, and while the instance admin has named no claim.
+pub async fn remove_claim_value(
+    State(team_service): State<TeamService>,
+    current_user: CurrentUser,
+    Path(team_id): Path<String>,
+    request: Result<Json<RemoveClaimValueRequest>, JsonRejection>,
+) -> Result<StatusCode, AppError> {
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    team_service
+        .remove_claim_value(&current_user.user, &team_id, &request.value)
+        .await?;
     Ok(StatusCode::NO_CONTENT)
 }

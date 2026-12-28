@@ -24,7 +24,14 @@ export type TeamRole = "member" | "admin" | "owner";
 export type Team = { id: string; name: string; role: TeamRole };
 
 /** A person in a team, as its members see each other. */
-export type TeamMember = { userId: string; name: string; email: string; role: TeamRole };
+export type TeamMember = {
+  userId: string;
+  name: string;
+  email: string;
+  role: TeamRole;
+  /** Set for somebody the sign-in provider put into the team, whose role it decides (TM-10.4). */
+  isFromProvider?: true;
+};
 
 /** A user group of a team (TM-05), with the ids of the people in it. */
 export type UserGroup = { id: string; name: string; isEveryone: boolean; memberUserIds: string[] };
@@ -297,7 +304,13 @@ function invitationTargetOf(answer: Record<string, unknown>): InvitationTarget |
   return null;
 }
 
-type TeamMemberBody = { user_id: string; name: string; email: string; role: TeamRole };
+type TeamMemberBody = {
+  user_id: string;
+  name: string;
+  email: string;
+  role: TeamRole;
+  is_from_provider?: boolean;
+};
 
 type UserGroupBody = {
   id: string;
@@ -349,8 +362,10 @@ export function madeInvitationOf(body: MadeInvitationBody): MadeInvitation {
   };
 }
 
-function teamMemberOf({ user_id, name, email, role }: TeamMemberBody): TeamMember {
-  return { userId: user_id, name, email, role };
+function teamMemberOf(body: TeamMemberBody): TeamMember {
+  const { user_id, name, email, role, is_from_provider } = body;
+  const member = { userId: user_id, name, email, role };
+  return is_from_provider === true ? { ...member, isFromProvider: true } : member;
 }
 
 /** The address of a team, or of something below it. */

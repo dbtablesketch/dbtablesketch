@@ -16,6 +16,7 @@ use crate::features::accounts::repository::{MEMBER_ROLE, NewUser, User, UserRepo
 use crate::features::accounts::{email_field_error, name_field_error};
 use crate::features::audit::event::AccountWay;
 use crate::features::instance::service::InstanceSettingsService;
+use crate::features::single_sign_on::settings_service::SingleSignOnSettingsService;
 use crate::state::AppState;
 
 /// What the person enters on `/sign-up`. Not `Debug`, so the password never reaches a log line.
@@ -48,6 +49,7 @@ pub enum SignUpWay<'a> {
 #[derive(Clone)]
 pub struct SignUpService {
     instance_settings_service: InstanceSettingsService,
+    single_sign_on_settings: SingleSignOnSettingsService,
     users: Arc<dyn UserRepository>,
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
@@ -58,6 +60,7 @@ impl FromRef<AppState> for SignUpService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             instance_settings_service: InstanceSettingsService::from_ref(state),
+            single_sign_on_settings: SingleSignOnSettingsService::from_ref(state),
             users: state.users.clone(),
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
@@ -68,13 +71,26 @@ impl FromRef<AppState> for SignUpService {
 
 impl SignUpService {
     /// What sign-up checks before it reads the body: `sign_up_closed` while the instance admin
-    /// has sign-up off (SV-05.6), then `too_many_sign_ins` while the client address is locked by
+    /// has sign-up off (SV-05.6) or lets nobody new sign in with a password (TM-08.8), then `too_many_sign_ins` while the client address is locked by
     /// the sign-in limit (SV-04.11).
     pub async fn ensure_sign_up_allowed(&self, client_address: IpAddr) -> Result<(), AppError> {
-        if !self.instance_settings_service.read().await?.sign_up_open {
+        if !self.is_sign_up_open().await? {
             return Err(AppError::SignUpClosed);
         }
         self.ensure_address_open(client_address)
+    }
+
+    /// Whether anybody can make an account on `/sign-up`.
+    pub async fn is_sign_up_open(&self) -> Result<bool, AppError> {
+        let settings = self.instance_settings_service.read().await?;
+        Ok(settings.sign_up_open && self.takes_password_of_members().await?)
+    }
+
+    /// Whether a new member could sign in with a password (TM-08.8). No account is made with one that
+    /// could not.
+    pub async fn takes_password_of_members(&self) -> Result<bool, AppError> {
+        let settings = self.single_sign_on_settings.current_settings().await?;
+        Ok(settings.takes_password_of(MEMBER_ROLE))
     }
 
     /// `too_many_sign_ins` while the client address is locked by the sign-in limit (SV-04.11).
@@ -145,7 +161,8 @@ impl SignUpService {
             id: uuid_v7_at(created_at),
             name: name.trim().to_owned(),
             email: email.trim().to_owned(),
-            password_hash,
+            password_hash: Some(password_hash),
+            email_confirmed_at: None,
             role: MEMBER_ROLE.to_owned(),
             created_at,
         };

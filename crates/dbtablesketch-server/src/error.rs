@@ -13,7 +13,18 @@
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
 //!   answer for both (SV-04.3).
-//! - `account_suspended` (403): sign-in with the right password to a suspended account (SV-10.3).
+//! - `account_suspended` (403): sign-in with the right password, or through the provider, to a suspended
+//!   account (SV-10.3, TM-08.7).
+//! - `sign_in_failed` (401): signing in at the provider came to nothing, whichever check refused it
+//!   (TM-08.3).
+//! - `no_account` (403): the provider vouched for somebody who has no account here, or may not have one,
+//!   the same answer for both (TM-08.4).
+//! - `identity_in_use` (409): the identity somebody connects at the provider is connected to another
+//!   account (TM-08.6).
+//! - `already_connected` (409): the account has an identity at the provider already (TM-08.6).
+//! - `last_sign_in_method` (409): disconnecting would leave no way to sign in (TM-08.6).
+//! - `sign_in_again` (403): an account without a password needs a sign-in at the provider from the last
+//!   minutes in this session, of the identity it is connected to (TM-08.9).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
 //! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
@@ -56,6 +67,8 @@
 //!   neither (SH-02.4, SH-04.2).
 //! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3), or an
 //!   invitation's or one on the instance is neither `admin` nor `member` (TM-01.2, SV-10.4).
+//! - `managed_by_provider` (409): the membership follows the sign-in provider, so nobody changes it by hand
+//!   (TM-10.4).
 //! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
 //!   (TM-02.4), or an account is deleted that is the only owner of teams with other members; the answer
 //!   then adds `teams`, their names (TM-01.9, SV-10.5).
@@ -138,6 +151,17 @@ const SET_BY_ENVIRONMENT_MESSAGE: &str =
 const EMAIL_PASSWORD_REQUIRED_CODE: &str = "password_required";
 const EMAIL_PASSWORD_REQUIRED_MESSAGE: &str = "Enter the password for this mail server.";
 
+const CLIENT_SECRET_REQUIRED_CODE: &str = "client_secret_required";
+const CLIENT_SECRET_REQUIRED_MESSAGE: &str = "Enter the client secret for this provider.";
+
+const ISSUER_UNREACHABLE_CODE: &str = "issuer_unreachable";
+const ISSUER_UNREACHABLE_MESSAGE: &str =
+    "The server found no provider it can use at this address. Check the address and try again.";
+
+const ISSUER_MISMATCH_CODE: &str = "issuer_mismatch";
+const ISSUER_MISMATCH_MESSAGE: &str = "The provider at this address calls itself by another one. \
+     Enter its issuer exactly as it writes it, also a slash at the end.";
+
 const INSECURE_SIGN_IN_CODE: &str = "insecure_sign_in";
 const INSECURE_SIGN_IN_MESSAGE: &str =
     "A username needs STARTTLS or TLS: without them anybody on the way could read the password.";
@@ -177,6 +201,29 @@ pub enum AppError {
     /// (SV-10.3).
     #[error("account suspended")]
     AccountSuspended,
+    /// Signing in at the provider came to nothing: 401, code `sign_in_failed` (TM-08.3). Which check
+    /// refused it is in the log at most.
+    #[error("sign-in at the provider failed")]
+    SignInFailed,
+    /// The provider vouched for somebody without an account here: 403, code `no_account` (TM-08.4).
+    #[error("no account for this sign-in")]
+    NoAccount {
+        /// What to do about it, with the provider's name.
+        message: String,
+    },
+    /// The identity at the provider is another account's: 409, code `identity_in_use` (TM-08.6).
+    #[error("identity in use")]
+    IdentityInUse,
+    /// The account has an identity at the provider already: 409, code `already_connected` (TM-08.6).
+    #[error("already connected")]
+    AlreadyConnected,
+    /// Disconnecting the only way to sign in: 409, code `last_sign_in_method` (TM-08.6).
+    #[error("last sign-in method")]
+    LastSignInMethod,
+    /// Something that asks for the password, by an account that has none and did not just sign in at the
+    /// provider again: 403, code `sign_in_again` (TM-08.9).
+    #[error("sign in again")]
+    SignInAgain,
     /// No working session: 401, code `unauthenticated`.
     #[error("unauthenticated")]
     Unauthenticated,
@@ -278,6 +325,10 @@ pub enum AppError {
         /// Which roles the endpoint takes.
         message: &'static str,
     },
+    /// Another role for a member from the provider, or removing one: 409, code `managed_by_provider`
+    /// (TM-10.4).
+    #[error("managed by the provider")]
+    ManagedByProvider,
     /// A change that would leave a team without an owner: 409, code `last_owner` (TM-02.4).
     #[error("last owner")]
     LastOwner,
@@ -393,7 +444,20 @@ pub enum AppError {
     /// with the field `security` (SV-11.5).
     #[error("insecure sign-in")]
     InsecureSignIn,
-    /// Email is turned on without a public URL: 422, code `public_url_required` (SV-11.1).
+    /// The single sign-on settings need the client secret: 422, code `client_secret_required`, with the
+    /// field `client_secret` (TM-08.1).
+    #[error("client secret required")]
+    ClientSecretRequired,
+    /// The provider's discovery document cannot be read or used: 422, code `issuer_unreachable`, with
+    /// the field `issuer` (TM-08.1).
+    #[error("issuer unreachable")]
+    IssuerUnreachable,
+    /// The provider's discovery document names another issuer: 422, code `issuer_mismatch`, with the
+    /// field `issuer` (TM-08.1).
+    #[error("issuer mismatch")]
+    IssuerMismatch,
+    /// Email is turned on, or a provider set, without a public URL: 422, code `public_url_required`
+    /// (SV-11.1, TM-08.1).
     #[error("public URL required")]
     PublicUrlRequired,
     /// A request for a mail, such as a reset link, while the server sends no email: 409, code `email_not_configured`
@@ -463,6 +527,12 @@ impl AppError {
             Self::InvalidFields(_) => "invalid_fields",
             Self::InvalidCredentials => "invalid_credentials",
             Self::AccountSuspended => "account_suspended",
+            Self::SignInFailed => "sign_in_failed",
+            Self::NoAccount { .. } => "no_account",
+            Self::IdentityInUse => "identity_in_use",
+            Self::AlreadyConnected => "already_connected",
+            Self::LastSignInMethod => "last_sign_in_method",
+            Self::SignInAgain => "sign_in_again",
             Self::Unauthenticated => "unauthenticated",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
@@ -487,6 +557,7 @@ impl AppError {
             Self::InvalidVisibility => "invalid_visibility",
             Self::DiagramPrivate => "diagram_private",
             Self::InvalidRole { .. } => "invalid_role",
+            Self::ManagedByProvider => "managed_by_provider",
             Self::LastOwner | Self::LastOwnerOfTeams { .. } => "last_owner",
             Self::InvalidLevel => "invalid_level",
             Self::NotInTeam => "not_in_team",
@@ -511,6 +582,9 @@ impl AppError {
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_CODE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
+            Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_CODE,
+            Self::IssuerUnreachable => ISSUER_UNREACHABLE_CODE,
+            Self::IssuerMismatch => ISSUER_MISMATCH_CODE,
             Self::PublicUrlRequired => "public_url_required",
             Self::EmailNotConfigured => "email_not_configured",
             Self::TooManyPasswordResets { .. } => "too_many_password_resets",
@@ -550,17 +624,28 @@ impl AppError {
             | Self::GuestLevel
             | Self::EmailPasswordRequired
             | Self::InsecureSignIn
+            | Self::ClientSecretRequired
+            | Self::IssuerUnreachable
+            | Self::IssuerMismatch
             | Self::PublicUrlRequired
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
+            Self::InvalidCredentials | Self::SignInFailed | Self::Unauthenticated => {
+                StatusCode::UNAUTHORIZED
+            }
             Self::Forbidden { .. }
             | Self::AccountSuspended
+            | Self::NoAccount { .. }
+            | Self::SignInAgain
             | Self::CrossOrigin
             | Self::SignUpClosed
             | Self::InvitationEmailMismatch
             | Self::SetupTokenInvalid
             | Self::PlaygroundClosed => StatusCode::FORBIDDEN,
             Self::SetupRequired
+            | Self::IdentityInUse
+            | Self::AlreadyConnected
+            | Self::LastSignInMethod
+            | Self::ManagedByProvider
             | Self::EmailTaken
             | Self::AlreadySetUp
             | Self::LastAdmin
@@ -619,6 +704,21 @@ impl AppError {
                 EMAIL_PASSWORD_REQUIRED_CODE,
                 EMAIL_PASSWORD_REQUIRED_MESSAGE,
             )]),
+            Self::ClientSecretRequired => Cow::Owned(vec![same_error(
+                "client_secret",
+                CLIENT_SECRET_REQUIRED_CODE,
+                CLIENT_SECRET_REQUIRED_MESSAGE,
+            )]),
+            Self::IssuerUnreachable => Cow::Owned(vec![same_error(
+                "issuer",
+                ISSUER_UNREACHABLE_CODE,
+                ISSUER_UNREACHABLE_MESSAGE,
+            )]),
+            Self::IssuerMismatch => Cow::Owned(vec![same_error(
+                "issuer",
+                ISSUER_MISMATCH_CODE,
+                ISSUER_MISMATCH_MESSAGE,
+            )]),
             Self::InsecureSignIn => Cow::Owned(vec![same_error(
                 "security",
                 INSECURE_SIGN_IN_CODE,
@@ -636,6 +736,14 @@ impl AppError {
             Self::InvalidFields(_) => "Some fields need changes.",
             Self::InvalidCredentials => "Email or password is incorrect.",
             Self::AccountSuspended => "This account is suspended. Ask the admin of this instance.",
+            Self::SignInFailed => "Signing in did not work. Try again.",
+            Self::NoAccount { message } => message,
+            Self::IdentityInUse => "This sign-in is connected to another account here.",
+            Self::AlreadyConnected => "Your account is connected already. Disconnect it first.",
+            Self::LastSignInMethod => {
+                "This is the only way you can sign in, so it stays connected."
+            }
+            Self::SignInAgain => "Sign in at the provider again to do this.",
             Self::Unauthenticated => "Sign in to continue.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",
@@ -664,6 +772,9 @@ impl AppError {
             Self::InvalidVisibility => "A diagram is either private or public.",
             Self::DiagramPrivate => "Make the diagram public to share it.",
             Self::InvalidRole { message } => message,
+            Self::ManagedByProvider => {
+                "This membership follows the sign-in provider, which decides about it at every sign-in."
+            }
             Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
             Self::LastOwnerOfTeams { .. } => {
                 "A team with other members would have no owner. Make somebody else an owner first."
@@ -699,8 +810,12 @@ impl AppError {
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_MESSAGE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_MESSAGE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_MESSAGE,
+            Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_MESSAGE,
+            Self::IssuerUnreachable => ISSUER_UNREACHABLE_MESSAGE,
+            Self::IssuerMismatch => ISSUER_MISMATCH_MESSAGE,
             Self::PublicUrlRequired => {
-                "Set DBTABLESKETCH_PUBLIC_URL first: the links in mails start with it."
+                "Set DBTABLESKETCH_PUBLIC_URL first: links in mails and the way back from a sign-in \
+                 provider start with it."
             }
             Self::EmailNotConfigured => "This instance does not send email.",
             Self::TooManyPasswordResets { .. } => "Too many password resets. Try again later.",

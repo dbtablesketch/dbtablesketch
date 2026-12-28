@@ -5,6 +5,8 @@ declare global {
     interface PageState {
       /** Set on /login by /reset-password: the password was just changed (AC-05.5). */
       isPasswordChanged?: boolean;
+      /** Set on /login by signing out: where to sign out of the provider too (TM-08.9). */
+      providerSignOut?: { providerName: string; address: string };
     }
   }
   const __APP_VERSION__: string;

@@ -29,6 +29,10 @@ export function pageAfterSignIn(next: string | null, origin: string, hash = ""):
   if (address.origin !== new URL(origin).origin) {
     return `${startPagePath}${hash}`;
   }
+  // `/.//example.com` becomes `//example.com`, which names another host.
+  if (address.pathname.startsWith("//")) {
+    return `${startPagePath}${hash}`;
+  }
   return `${address.pathname}${address.search}${address.hash || hash}`;
 }
 

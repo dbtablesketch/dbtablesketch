@@ -22,6 +22,7 @@ pub mod playground;
 pub(crate) mod rate_limit;
 pub(crate) mod request_fields;
 pub mod sharing;
+pub mod single_sign_on;
 pub mod snapshots;
 pub mod teams;
 pub mod update_check;

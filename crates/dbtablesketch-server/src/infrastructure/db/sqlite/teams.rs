@@ -1,20 +1,22 @@
 //! Teams and their members in SQLite.
 
 use async_trait::async_trait;
-use sqlx::{Sqlite, Transaction};
+use sqlx::{Sqlite, SqliteConnection, Transaction};
 
 use super::SqliteDatabase;
 use super::audit_events::insert_audit_event;
 use crate::error::AppError;
 use crate::features::audit::event::{AuditDetails, AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
-use crate::features::teams::repository::{NewTeam, Team, TeamMember, TeamRepository};
+use crate::features::teams::repository::{ClaimValue, NewTeam, Team, TeamMember, TeamRepository};
 use crate::features::teams::role::{
     MemberChange, MemberChangeCheck, RoleCheck, TeamRole, check_deletion_confirmation,
     team_not_found,
 };
+use crate::infrastructure::db::provider_membership_sql::{self, claim_value, event_of_claim_value};
 use crate::infrastructure::db::team_sql::{
-    self, TeamMemberRow, TeamRow, deciding_roles, stored_role, team, team_member,
+    self, DecidingMemberRow, TeamMemberRow, TeamRow, deciding_members, stored_role, team,
+    team_member,
 };
 
 impl SqliteDatabase {
@@ -50,14 +52,14 @@ impl SqliteDatabase {
         team_id: &str,
     ) -> Result<(Transaction<'static, Sqlite>, TeamRole), AppError> {
         let mut transaction = self.begin_team_write().await?;
-        let role_rows = sqlx::query_as::<_, (String, String)>(team_sql::SELECT_DECIDING_ROLES)
+        let member_rows = sqlx::query_as::<_, DecidingMemberRow>(team_sql::SELECT_DECIDING_MEMBERS)
             .bind(team_id)
             .bind(change_check.user_id)
             .bind(change_check.member_user_id)
             .fetch_all(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        let member_role = change_check.judge(&deciding_roles(role_rows)?)?;
+        let member_role = change_check.judge(&deciding_members(member_rows)?)?;
         Ok((transaction, member_role))
     }
 
@@ -201,12 +203,14 @@ impl TeamRepository for SqliteDatabase {
         team_id: &str,
         member_user_id: &str,
         new_role: TeamRole,
+        is_provider_in_charge: bool,
         audit_source: AuditSource<'_>,
     ) -> Result<TeamMember, AppError> {
         let change_check = MemberChangeCheck {
             user_id,
             member_user_id,
             change: MemberChange::SetRole(new_role),
+            is_provider_in_charge,
         };
         let (mut transaction, old_role) = self.begin_member_change(change_check, team_id).await?;
         if old_role != new_role {
@@ -242,12 +246,14 @@ impl TeamRepository for SqliteDatabase {
         user_id: &str,
         team_id: &str,
         member_user_id: &str,
+        is_provider_in_charge: bool,
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         let change_check = MemberChangeCheck {
             user_id,
             member_user_id,
             change: MemberChange::Remove,
+            is_provider_in_charge,
         };
         self.end_membership(
             change_check,
@@ -268,8 +274,85 @@ impl TeamRepository for SqliteDatabase {
             user_id,
             member_user_id: user_id,
             change: MemberChange::Leave,
+            is_provider_in_charge: false,
         };
         self.end_membership(change_check, team_id, AuditKind::MemberLeft, audit_source)
             .await
     }
+
+    async fn list_claim_values(&self, team_id: &str) -> Result<Vec<ClaimValue>, AppError> {
+        let rows =
+            sqlx::query_as::<_, (String, String)>(provider_membership_sql::SELECT_CLAIM_VALUES)
+                .bind(team_id)
+                .fetch_all(&self.readers)
+                .await
+                .map_err(AppError::internal)?;
+        rows.into_iter().map(claim_value).collect()
+    }
+
+    async fn store_claim_value(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        claim_value: &ClaimValue,
+        audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        let ClaimValue { value, role } = claim_value;
+        let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
+        let old_role = find_role_of_claim_value(&mut transaction, team_id, value).await?;
+        if old_role == Some(*role) {
+            return Ok(());
+        }
+        sqlx::query(provider_membership_sql::STORE_CLAIM_VALUE)
+            .bind(team_id)
+            .bind(value)
+            .bind(role.as_str())
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let event = event_of_claim_value(team_id, value, old_role, Some(*role));
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn delete_claim_value(
+        &self,
+        role_check: RoleCheck<'_>,
+        team_id: &str,
+        value: &str,
+        audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
+        let (mut transaction, _) = self.begin_checked_team_write(role_check, team_id).await?;
+        let old_role = find_role_of_claim_value(&mut transaction, team_id, value).await?;
+        if old_role.is_none() {
+            return Ok(false);
+        }
+        sqlx::query(provider_membership_sql::DELETE_CLAIM_VALUE)
+            .bind(team_id)
+            .bind(value)
+            .execute(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
+        let event = event_of_claim_value(team_id, value, old_role, None);
+        insert_audit_event(&mut transaction, audit_source, event).await?;
+        transaction.commit().await.map_err(AppError::internal)?;
+        Ok(true)
+    }
+}
+
+/// The role of people with this value in the team, `None` when it takes nobody for it.
+async fn find_role_of_claim_value(
+    connection: &mut SqliteConnection,
+    team_id: &str,
+    value: &str,
+) -> Result<Option<TeamRole>, AppError> {
+    sqlx::query_scalar::<_, String>(provider_membership_sql::SELECT_ROLE_OF_CLAIM_VALUE)
+        .bind(team_id)
+        .bind(value)
+        .fetch_optional(connection)
+        .await
+        .map_err(AppError::internal)?
+        .as_deref()
+        .map(stored_role)
+        .transpose()
 }

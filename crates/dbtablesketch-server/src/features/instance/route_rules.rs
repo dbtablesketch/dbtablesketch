@@ -76,6 +76,18 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
     ),
     rule(
         Method::GET,
+        "/single-sign-on",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PUT,
+        "/single-sign-on",
+        InstanceRightsRow::Administer,
+        &[AuditKind::SettingChanged],
+    ),
+    rule(
+        Method::GET,
         "/update-check",
         InstanceRightsRow::Administer,
         WRITES_NO_EVENT,

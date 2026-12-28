@@ -26,7 +26,10 @@ export type AuditDetails = {
   direction?: string;
   value?: AuditChange;
   group?: { id: string; name: string };
+  /** How an account was used or made, or `provider` for a membership that follows the sign-in provider. */
   way?: string;
+  /** The value at the sign-in provider whose people a team takes. */
+  claim_value?: string;
   /** Why a sign-in failed, when it was not for a wrong password. */
   failure?: string;
   format?: string;

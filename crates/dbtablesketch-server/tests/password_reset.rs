@@ -38,6 +38,7 @@ use tower::ServiceExt;
 use common::email_server::EmailServer;
 use common::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan, SmtpMoment};
 use common::sharing_server::{MEMBER_EMAIL, OWNER_EMAIL};
+use common::single_sign_on_server::{SINGLE_SIGN_ON_PATH, working_single_sign_on_settings};
 use common::{fixed_now, test_password, valid_password};
 
 const RESET_PATH: &str = "/api/auth/password-reset";
@@ -214,6 +215,11 @@ impl ResetServer {
         .await;
     }
 
+    async fn take_password_of_member(&self) {
+        self.change_member("UPDATE users SET password_hash = NULL WHERE email = ?")
+            .await;
+    }
+
     async fn confirmed_at(&self, name: &str) -> String {
         self.server
             .people
@@ -275,12 +281,12 @@ impl PasswordResetRepository for GatedRepository {
         self.repository.store_reset(new_reset).await
     }
 
-    async fn is_reset_working(
+    async fn find_account_of_reset(
         &self,
         token_hash: &str,
         now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        self.repository.is_reset_working(token_hash, now).await
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        self.repository.find_account_of_reset(token_hash, now).await
     }
 
     async fn use_reset(
@@ -353,6 +359,10 @@ async fn ac_05_2_every_address_gets_the_same_answer() {
     ] {
         assert_eq!(reset.ask_from(CLIENT, email).await, known, "{case}");
     }
+    let without_password = ResetServer::start("same-answer-no-password").await;
+    without_password.take_password_of_member().await;
+    let answer = without_password.ask_from(CLIENT, MEMBER_EMAIL).await;
+    assert_eq!(answer, known, "no password");
     for no_address in ["", "ada", "ada@", "ada @example.com"] {
         let refused = reset.ask_from(CLIENT, no_address).await;
         assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -415,6 +425,39 @@ async fn ac_05_3_an_account_gets_one_mail_with_a_link_from_the_public_url() {
         let link = reset.last_link();
         assert!(link.starts_with("https://diagrams.example.com/reset-password#"));
     }
+}
+
+// AC: AC-05.3
+#[tokio::test]
+async fn ac_05_3_an_account_without_a_password_gets_a_mail_that_names_the_provider() {
+    let reset = ResetServer::start("no-password").await;
+    reset.take_password_of_member().await;
+    let mut settings = working_single_sign_on_settings("https://id.example.com");
+    settings["button_name"] = json!("Example Id");
+    let admin = Some(reset.server.people.owner_token.as_str());
+    let body = settings.to_string();
+    let saved = reset
+        .server
+        .send(Method::PUT, SINGLE_SIGN_ON_PATH, Some(&body), admin)
+        .await;
+    assert_eq!(saved.status, StatusCode::OK);
+
+    reset.ask(MEMBER_EMAIL).await;
+    let mails = reset.mail_server.received().mails;
+    assert_eq!(mails.len(), 1);
+    assert_eq!(mails[0].recipients, [MEMBER_EMAIL]);
+    for media_type in ["text/plain", "text/html"] {
+        let text = mails[0].part(media_type);
+        assert!(text.contains("Example Id"), "{media_type}");
+        assert!(!text.contains("://"), "{media_type} has a link");
+    }
+    let link_count = reset
+        .server
+        .people
+        .database
+        .count("SELECT COUNT(*) FROM password_resets", &[])
+        .await;
+    assert_eq!(link_count, 0);
 }
 
 // AC: AC-05.3

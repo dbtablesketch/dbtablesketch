@@ -35,6 +35,9 @@ use crate::features::notifications::repository::NotificationRepository;
 use crate::features::password_reset::repository::PasswordResetRepository;
 use crate::features::password_reset::requests::PasswordResetRequests;
 use crate::features::sharing::repository::SharingRepository;
+use crate::features::single_sign_on::provider::OpenIdProvider;
+use crate::features::single_sign_on::repository::SingleSignOnRepository;
+use crate::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use crate::features::snapshots::repository::SnapshotRepository;
 use crate::features::snapshots::snapshot_limit::SnapshotLimiter;
 use crate::features::teams::groups::repository::UserGroupRepository;
@@ -48,6 +51,7 @@ use crate::infrastructure::argon2_hasher::Argon2PasswordHasher;
 use crate::infrastructure::db::AppDatabase;
 use crate::infrastructure::github_releases::{GITHUB_API_URL, GithubReleases};
 use crate::infrastructure::instance_key::InstanceKey;
+use crate::infrastructure::openid_provider::HttpOpenIdProvider;
 use crate::infrastructure::smtp_sender::SmtpSender;
 use crate::infrastructure::system_clock::SystemClock;
 
@@ -71,6 +75,8 @@ pub struct AppState {
     pub clock: Arc<dyn Clock>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
+    /// Where the sign-ins at the provider and the connected identities are stored (TM-08).
+    pub single_sign_on: Arc<dyn SingleSignOnRepository>,
     /// Where a person's level on a diagram is read (TM-03).
     pub access: Arc<dyn AccessRepository>,
     /// Where grants on diagrams are stored (TM-04).
@@ -125,6 +131,11 @@ pub struct AppState {
     pub mail_sender: Arc<dyn MailSender>,
     /// The mails that wait to be sent, shared by every request (SV-11.6).
     pub mail_queue: Arc<MailQueue>,
+    /// The single sign-on settings the environment gives (`DBTABLESKETCH_SSO_*`), which win over the
+    /// stored ones (TM-08.1).
+    pub given_single_sign_on_settings: Arc<GivenSingleSignOnSettings>,
+    /// The provider people sign in at, shared by every request, since it keeps what it read.
+    pub openid_provider: Arc<dyn OpenIdProvider>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
     pub public_url: Option<String>,
     /// Where a modified build's source code is (`DBTABLESKETCH_SOURCE_URL`), when it is set
@@ -177,6 +188,7 @@ impl AppState {
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
             sessions: database.sessions,
+            single_sign_on: database.single_sign_on,
             access: database.access,
             grants: database.grants,
             teams: database.teams,
@@ -203,6 +215,8 @@ impl AppState {
             given_email_settings: Arc::new(GivenEmailSettings::default()),
             mail_sender: Arc::new(SmtpSender::default()),
             mail_queue: Arc::new(MailQueue::default()),
+            given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
+            openid_provider: Arc::new(HttpOpenIdProvider::default()),
             public_url: None,
             source_url: None,
             setup_token: None,
@@ -230,6 +244,17 @@ impl AppState {
     pub fn with_given_email_settings(self, given_email_settings: GivenEmailSettings) -> Self {
         Self {
             given_email_settings: Arc::new(given_email_settings),
+            ..self
+        }
+    }
+
+    /// The same state with the single sign-on settings of the environment (`DBTABLESKETCH_SSO_*`).
+    pub fn with_given_single_sign_on_settings(
+        self,
+        given_single_sign_on_settings: GivenSingleSignOnSettings,
+    ) -> Self {
+        Self {
+            given_single_sign_on_settings: Arc::new(given_single_sign_on_settings),
             ..self
         }
     }

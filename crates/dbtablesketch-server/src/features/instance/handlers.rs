@@ -9,7 +9,9 @@ use super::service::{InstanceSettingsService, require_admin};
 use crate::error::AppError;
 use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::current_user::CurrentUser;
+use crate::features::auth::sign_up_service::SignUpService;
 use crate::features::email::service::EmailSettingsService;
+use crate::features::single_sign_on::settings_service::SingleSignOnSettingsService;
 use crate::state::AppState;
 
 /// `GET /api/instance/settings` (SV-05.2, SV-05.5): 200 with every instance setting; 403
@@ -42,16 +44,21 @@ pub async fn save_instance_settings(
 }
 
 /// `GET /api/instance/public` (SV-05.7, SV-09.3): 200 with what the signed-out pages need
-/// (whether sign-up is open, whether email is on and the source link), with or without a session and before setup too.
+/// (whether sign-up is open, whether email is on, the sign-in provider's name, whether passwords are
+/// off and the source link), with or without a session and before setup too.
 pub async fn read_public_instance(
-    State(instance_settings_service): State<InstanceSettingsService>,
+    State(sign_up_service): State<SignUpService>,
     State(email_settings_service): State<EmailSettingsService>,
+    State(single_sign_on_settings_service): State<SingleSignOnSettingsService>,
     State(app_state): State<AppState>,
 ) -> Result<Json<PublicInstanceBody>, AppError> {
-    let settings = instance_settings_service.read().await?;
+    let provider_settings = single_sign_on_settings_service.working_settings().await?;
+    let is_password_sign_in_off = !sign_up_service.takes_password_of_members().await?;
     Ok(Json(PublicInstanceBody {
-        sign_up_open: settings.sign_up_open,
+        sign_up_open: sign_up_service.is_sign_up_open().await?,
         email_on: email_settings_service.working_settings().await?.is_some(),
+        provider_name: provider_settings.map(|settings| settings.provider_name().to_owned()),
+        password_sign_in: is_password_sign_in_off.then_some(false),
         source_url: app_state.source_link(),
     }))
 }

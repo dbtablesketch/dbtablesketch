@@ -47,10 +47,20 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   member_joined: [
     { person: bea, subject: account(bea), details: { role: { old: null, new: "member" } } },
+    {
+      person: bea,
+      subject: account(bea),
+      details: { role: { old: null, new: "member" }, way: "provider" },
+    },
   ],
   member_role_changed: [
     { person: ada, subject: account(cleo), details: { role: { old: "member", new: "admin" } } },
     { person: ada, subject: account(ada), details: { role: { old: "admin", new: "owner" } } },
+    {
+      person: bea,
+      subject: account(bea),
+      details: { role: { old: "member", new: "admin" }, way: "provider" },
+    },
   ],
   member_removed: [
     {
@@ -61,6 +71,25 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   member_left: [
     { person: gustav, subject: account(gustav), details: { role: { old: "member", new: null } } },
+    {
+      person: bea,
+      subject: account(bea),
+      details: { role: { old: "admin", new: null }, way: "provider" },
+    },
+  ],
+  claim_value_added: [
+    {
+      person: cleo,
+      subject: team,
+      details: { claim_value: "designers", role: { old: null, new: "member" } },
+    },
+  ],
+  claim_value_removed: [
+    {
+      person: cleo,
+      subject: team,
+      details: { claim_value: "designers", role: { old: "member", new: null } },
+    },
   ],
   group_created: [
     {
@@ -170,8 +199,19 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   diagram_deleted: [{ person: ada, subject: deletedDiagram }],
   team_log_exported: [{ person: ada, subject: team, details: { format: "csv" } }],
 
-  signed_in: [{ person: bea, subject: account(bea), details: { way: "password" } }],
-  sign_in_failed: [{ person: null, subject: account(ada) }],
+  signed_in: [
+    { person: bea, subject: account(bea), details: { way: "password" } },
+    { person: cleo, subject: account(cleo), details: { way: "provider" } },
+  ],
+  sign_in_failed: [
+    { person: null, subject: account(ada) },
+    { person: null, subject: account(bea), details: { failure: "password_sign_in_off" } },
+    {
+      person: null,
+      subject: account(gustav),
+      details: { way: "provider", failure: "account_suspended" },
+    },
+  ],
   signed_out_everywhere: [{ person: cleo, subject: account(cleo) }],
   password_changed: [{ person: bea, subject: account(bea) }],
   password_reset: [
@@ -179,9 +219,12 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
     { person: null, subject: account(bea), details: { way: "command" }, clientAddress: null },
   ],
   email_changed: [{ person: cleo, subject: account(cleo) }],
+  provider_connected: [{ person: bea, subject: account(bea) }],
+  provider_disconnected: [{ person: bea, subject: account(bea) }],
   account_created: [
     { person: gustav, subject: account(gustav), details: { way: "invitation" } },
     { person: bea, subject: account(bea), details: { way: "sign_up" } },
+    { person: cleo, subject: account(cleo), details: { way: "provider" } },
   ],
   account_deleted: [
     { person: deletedPerson, subject: account(deletedPerson) },
@@ -207,6 +250,7 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
       details: { value: { old: false, new: true } },
     },
     { person: ada, subject: setting("email.password") },
+    { person: ada, subject: setting("single_sign_on.client_secret") },
   ],
   instance_log_exported: [
     {

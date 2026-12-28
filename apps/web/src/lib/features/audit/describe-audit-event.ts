@@ -5,6 +5,7 @@ import { defaultLevelName, defaultLevels } from "#lib/features/teams/default-lev
 import { auditMessages } from "#lib/i18n/audit-messages.ts";
 import { emailMessages } from "#lib/i18n/email-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
+import { singleSignOnMessages } from "#lib/i18n/single-sign-on-messages.ts";
 import type { AuditEvent, AuditLogName, AuditPerson } from "#lib/server-api/audit-client.ts";
 
 const { sentences } = auditMessages;
@@ -23,16 +24,34 @@ const ofInstance = (describe: AuditKindEntry["describe"]): AuditKindEntry => ({
 });
 
 const kinds: Record<AuditKind, AuditKindEntry> = {
-  member_joined: ofTeam((event) => sentences.memberJoined(subjectOf(event), newRoleOf(event))),
-  member_role_changed: ofTeam((event) =>
-    isAboutActor(event, event.subject.id)
-      ? sentences.ownRoleChanged(actorOf(event), oldRoleOf(event), newRoleOf(event))
-      : sentences.roleChanged(actorOf(event), subjectOf(event), oldRoleOf(event), newRoleOf(event)),
+  member_joined: ofTeam((event) =>
+    isByProvider(event)
+      ? sentences.memberJoinedByProvider(subjectOf(event), newRoleOf(event))
+      : sentences.memberJoined(subjectOf(event), newRoleOf(event)),
   ),
+  member_role_changed: ofTeam((event) => {
+    const roles = [oldRoleOf(event), newRoleOf(event)] as const;
+    if (isByProvider(event)) {
+      return sentences.roleChangedByProvider(subjectOf(event), ...roles);
+    }
+    return isAboutActor(event, event.subject.id)
+      ? sentences.ownRoleChanged(actorOf(event), ...roles)
+      : sentences.roleChanged(actorOf(event), subjectOf(event), ...roles);
+  }),
   member_removed: ofTeam((event) =>
     sentences.memberRemoved(actorOf(event), subjectOf(event), oldRoleOf(event)),
   ),
-  member_left: ofTeam((event) => sentences.memberLeft(subjectOf(event), oldRoleOf(event))),
+  member_left: ofTeam((event) =>
+    isByProvider(event)
+      ? sentences.memberLeftByProvider(subjectOf(event), oldRoleOf(event))
+      : sentences.memberLeft(subjectOf(event), oldRoleOf(event)),
+  ),
+  claim_value_added: ofTeam((event) =>
+    sentences.claimValueAdded(actorOf(event), textOf(event.details.claim_value), newRoleOf(event)),
+  ),
+  claim_value_removed: ofTeam((event) =>
+    sentences.claimValueRemoved(actorOf(event), textOf(event.details.claim_value)),
+  ),
   invitation_created: ofTeam((event) =>
     sentences.invited(
       actorOf(event),
@@ -122,16 +141,21 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
   diagram_deleted: ofTeam((event) => sentences.diagramDeleted(actorOf(event))),
   team_log_exported: ofTeam(describeExport),
 
-  signed_in: ofInstance((event) =>
-    event.details.way === "password"
+  signed_in: ofInstance((event) => {
+    if (isByProvider(event)) {
+      return sentences.signedInAtProvider(subjectOf(event));
+    }
+    return event.details.way === "password"
       ? sentences.signedInWithPassword(subjectOf(event))
-      : sentences.signedIn(subjectOf(event)),
-  ),
-  sign_in_failed: ofInstance((event) =>
-    event.details.failure === "account_suspended"
-      ? sentences.suspendedSignInRefused(subjectOf(event))
-      : sentences.signInFailed(subjectOf(event)),
-  ),
+      : sentences.signedIn(subjectOf(event));
+  }),
+  sign_in_failed: ofInstance((event) => {
+    if (isByProvider(event) && event.details.failure === "account_suspended") {
+      return sentences.suspendedAtProvider(subjectOf(event));
+    }
+    const describeFailure = entryOf(sentences.signInRefusedFor, event.details.failure);
+    return (describeFailure ?? sentences.signInFailed)(subjectOf(event));
+  }),
   signed_out_everywhere: ofInstance((event) => sentences.signedOutEverywhere(subjectOf(event))),
   password_changed: ofInstance((event) => sentences.passwordChanged(subjectOf(event))),
   password_reset: ofInstance((event) =>
@@ -140,6 +164,8 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
       : sentences.passwordReset(actorOf(event), subjectOf(event)),
   ),
   email_changed: ofInstance((event) => sentences.emailChanged(subjectOf(event))),
+  provider_connected: ofInstance((event) => sentences.providerConnected(subjectOf(event))),
+  provider_disconnected: ofInstance((event) => sentences.providerDisconnected(subjectOf(event))),
   account_created: ofInstance((event) => {
     const describeWay = entryOf(sentences.accountCreatedBy, event.details.way);
     return (describeWay ?? sentences.accountCreated)(subjectOf(event));
@@ -218,6 +244,11 @@ function actorOf({ person }: Pick<AuditEvent, "person">): string {
   return person === null ? auditMessages.operator : personName(person);
 }
 
+/** Whether it came about at the organization's sign-in provider, and nobody did it by hand. */
+function isByProvider({ details }: AuditEvent): boolean {
+  return details.way === "provider";
+}
+
 function isAboutActor(event: AuditEvent, personId: string | undefined): boolean {
   return event.person !== null && event.person.id === personId;
 }
@@ -294,6 +325,23 @@ const settingNames: Record<string, string> = {
   "email.password": auditMessages.emailSetting(emailMessages.passwordLabel),
   "email.sender_address": auditMessages.emailSetting(emailMessages.senderAddressLabel),
   "email.sender_name": auditMessages.emailSetting(emailMessages.senderNameLabel),
+  ...Object.fromEntries(
+    Object.entries({
+      issuer: singleSignOnMessages.issuerLabel,
+      client_id: singleSignOnMessages.clientIdLabel,
+      client_secret: singleSignOnMessages.clientSecretLabel,
+      button_name: singleSignOnMessages.buttonNameLabel,
+      sso_creates_accounts: singleSignOnMessages.createsAccountsLabel,
+      required_claim: singleSignOnMessages.requiredClaimLabel,
+      required_claim_value: singleSignOnMessages.requiredClaimValueLabel,
+      sso_groups_claim: singleSignOnMessages.groupsClaimLabel,
+      sso_session_hours: singleSignOnMessages.sessionHoursLabel,
+      password_sign_in: singleSignOnMessages.passwordSignInLabel,
+    }).map(([field, label]) => [
+      `single_sign_on.${field}`,
+      auditMessages.singleSignOnSetting(label),
+    ]),
+  ),
 };
 
 const settingName = (key: string) => entryOf(settingNames, key) ?? key;

@@ -10,6 +10,7 @@ pub mod diagram_requests;
 pub mod discussion_steps;
 pub mod email_server;
 pub mod embed_requests;
+pub mod fake_openid_provider;
 pub mod fake_smtp_server;
 pub mod instance_requests;
 pub mod invitation_steps;
@@ -17,9 +18,11 @@ pub mod keeping_sender;
 pub mod live_client;
 pub mod mailing_server;
 pub mod notification_steps;
+pub mod provider_sign_in;
 mod running_server;
 pub mod sharing_server;
 pub mod signed_in_routes;
+pub mod single_sign_on_server;
 pub mod team_requests;
 pub mod team_server;
 mod test_database;
@@ -55,7 +58,7 @@ use dbtablesketch_server::features::auth::clock::Clock;
 use dbtablesketch_server::features::auth::cookie::SESSION_COOKIE_NAME;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::repository::{
-    NewSession, SessionRepository, SetupState, SignInAttempt, StoredSession,
+    NewSession, SessionRepository, SetupState, SignInAttempt, SignedInWith, StoredSession,
 };
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
@@ -106,6 +109,13 @@ use dbtablesketch_server::features::sharing::repository::{
     SharedVersionListEntry, SharingRepository,
 };
 use dbtablesketch_server::features::sharing::share_id::ShareId;
+use dbtablesketch_server::features::single_sign_on::joining::{JoinedMember, JoiningMember};
+use dbtablesketch_server::features::single_sign_on::repository::{
+    ConnectOutcome, DisconnectOutcome, IdentityOfSession, SingleSignOnRepository,
+};
+use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
+use dbtablesketch_server::features::single_sign_on::sign_in_attempt::SignInAtProvider;
+use dbtablesketch_server::features::single_sign_on::team_memberships::ProviderVisit;
 use dbtablesketch_server::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository,
 };
@@ -116,7 +126,7 @@ use dbtablesketch_server::features::teams::groups::repository::{
 };
 use dbtablesketch_server::features::teams::groups::user_group::{GroupChange, UserGroup};
 use dbtablesketch_server::features::teams::repository::{
-    NewTeam, Team, TeamMember, TeamRepository,
+    ClaimValue, NewTeam, Team, TeamMember, TeamRepository,
 };
 use dbtablesketch_server::features::teams::role::{RoleCheck, TeamRole, team_not_found};
 use dbtablesketch_server::features::update_check::build::{
@@ -133,6 +143,7 @@ use dbtablesketch_server::features::versions::repository::{
     NewVersion, StoredVersion, TagOutcome, VersionAuthor, VersionListEntry, VersionRepository,
 };
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
+use dbtablesketch_server::infrastructure::openid_provider::HttpOpenIdProvider;
 use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
@@ -334,7 +345,7 @@ impl PasswordHasher for CountingPasswordHasher {
 /// Users kept in memory, with the same first-user rule as the database.
 #[derive(Default)]
 pub struct FakeUserRepository {
-    pub users: Mutex<Vec<(User, String)>>,
+    pub users: Mutex<Vec<(User, Option<String>)>>,
 }
 
 #[async_trait]
@@ -452,7 +463,7 @@ impl UserRepository for FakeUserRepository {
         let stored_user = users.iter_mut().find(|(user, _)| user.id == user_id);
         Ok(match stored_user {
             Some((_, stored_hash)) => {
-                *stored_hash = password_hash.to_owned();
+                *stored_hash = Some(password_hash.to_owned());
                 true
             }
             None => false,
@@ -1042,12 +1053,12 @@ impl PasswordResetRepository for NoPasswordResetRepository {
         Ok(())
     }
 
-    async fn is_reset_working(
+    async fn find_account_of_reset(
         &self,
         _token_hash: &str,
         _now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        Ok(false)
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        Ok(None)
     }
 
     async fn use_reset(
@@ -1323,6 +1334,7 @@ impl TeamRepository for NoTeamRepository {
         _team_id: &str,
         _member_user_id: &str,
         _new_role: TeamRole,
+        _is_provider_in_charge: bool,
         _audit_source: AuditSource<'_>,
     ) -> Result<TeamMember, AppError> {
         Err(team_not_found())
@@ -1333,6 +1345,7 @@ impl TeamRepository for NoTeamRepository {
         _user_id: &str,
         _team_id: &str,
         _member_user_id: &str,
+        _is_provider_in_charge: bool,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
@@ -1344,6 +1357,30 @@ impl TeamRepository for NoTeamRepository {
         _team_id: &str,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn list_claim_values(&self, _team_id: &str) -> Result<Vec<ClaimValue>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn store_claim_value(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _claim_value: &ClaimValue,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn delete_claim_value(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _value: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
         Err(team_not_found())
     }
 }
@@ -1507,6 +1544,15 @@ impl SessionRepository for SignedInSessionRepository {
         Ok(())
     }
 
+    async fn create_provider_session(
+        &self,
+        _new_session: NewSession,
+        _sign_in: Option<SignInAttempt<'_>>,
+        _visit: ProviderVisit<'_>,
+    ) -> Result<bool, AppError> {
+        Ok(true)
+    }
+
     async fn record_failed_sign_in(
         &self,
         _user_id: &str,
@@ -1521,6 +1567,8 @@ impl SessionRepository for SignedInSessionRepository {
             user: fixture_user(),
             last_used_at: fixed_now(),
             expires_at: fixed_now() + time::Duration::days(30),
+            signed_in_with: SignedInWith::Password,
+            signed_in_again_at: None,
         }))
     }
 
@@ -1543,6 +1591,79 @@ impl SessionRepository for SignedInSessionRepository {
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
+    }
+}
+
+/// Single sign-on for tests without a database: no attempt is kept and nobody is connected.
+pub struct NoSingleSignOnRepository;
+
+#[async_trait]
+impl SingleSignOnRepository for NoSingleSignOnRepository {
+    async fn store_attempt(
+        &self,
+        _attempt: SignInAtProvider,
+        _now: OffsetDateTime,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn take_attempt(&self, _state_hash: &str) -> Result<Option<SignInAtProvider>, AppError> {
+        Ok(None)
+    }
+
+    async fn find_user_by_identity(
+        &self,
+        _issuer: &str,
+        _subject: &str,
+    ) -> Result<Option<User>, AppError> {
+        Ok(None)
+    }
+
+    async fn create_joining_member(
+        &self,
+        _joining: JoiningMember<'_>,
+        _client_address: IpAddr,
+    ) -> Result<Option<JoinedMember>, AppError> {
+        Ok(None)
+    }
+
+    async fn has_identity(&self, _user_id: &str, _issuer: &str) -> Result<bool, AppError> {
+        Ok(false)
+    }
+
+    async fn connect_identity(
+        &self,
+        _connecting: IdentityOfSession<'_>,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<ConnectOutcome, AppError> {
+        Ok(ConnectOutcome::SessionEnded)
+    }
+
+    async fn disconnect_identity(
+        &self,
+        _user_id: &str,
+        _issuer: &str,
+        _kept_session_token_hash: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<DisconnectOutcome, AppError> {
+        Ok(DisconnectOutcome::NotConnected)
+    }
+
+    async fn list_provider_team_names(&self, _user_id: &str) -> Result<Vec<String>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn count_people_not_connected(&self, _issuer: &str) -> Result<i64, AppError> {
+        Ok(0)
+    }
+
+    async fn record_sign_in_again(
+        &self,
+        _signing_in: IdentityOfSession<'_>,
+        _signed_in_at: OffsetDateTime,
+        _now: OffsetDateTime,
+    ) -> Result<bool, AppError> {
+        Ok(false)
     }
 }
 
@@ -1592,6 +1713,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),
+        single_sign_on: Arc::new(NoSingleSignOnRepository),
         access: Arc::new(NoAccessRepository),
         grants: Arc::new(NoGrantRepository),
         teams: Arc::new(NoTeamRepository),
@@ -1618,6 +1740,8 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         given_email_settings: Arc::new(GivenEmailSettings::default()),
         mail_sender: Arc::new(SmtpSender::default()),
         mail_queue: Arc::new(MailQueue::default()),
+        given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
+        openid_provider: Arc::new(HttpOpenIdProvider::default()),
         public_url: None,
         source_url: None,
         setup_token: None,

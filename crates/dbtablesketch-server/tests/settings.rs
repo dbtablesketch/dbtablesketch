@@ -11,6 +11,7 @@ use dbtablesketch_server::config::{
     SecretSetting, Settings, SettingsError, command, load_settings,
 };
 use dbtablesketch_server::features::email::settings::{GivenEmailSettings, SmtpSecurity};
+use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 
 /// The program name and then the given flags, as `std::env::args_os` gives them.
@@ -117,6 +118,7 @@ fn sv_01_5_with_nothing_set_every_setting_takes_its_default() {
             max_diagram_bytes: 64 * 1024 * 1024,
             secret_key: None,
             email: GivenEmailSettings::default(),
+            single_sign_on: GivenSingleSignOnSettings::default(),
             log_format: LogFormat::Text,
             log_level: LogLevel::Info,
         }
@@ -393,6 +395,18 @@ fn sv_01_7_config_example_toml_with_every_key_set_loads_the_defaults() {
                 sender_address: Some("diagrams@example.com".to_string()),
                 sender_name: Some("Diagrams".to_string()),
             },
+            single_sign_on: GivenSingleSignOnSettings {
+                issuer: Some("https://id.example.com/realms/shop".to_string()),
+                client_id: Some("dbtablesketch".to_string()),
+                client_secret: Some(SecretSetting::new("a-client-secret")),
+                button_name: Some("Example".to_string()),
+                creates_accounts: Some(true),
+                required_claim: Some("groups".to_string()),
+                required_claim_value: Some("diagrams".to_string()),
+                groups_claim: Some("groups".to_string()),
+                session_hours: Some(12),
+                password_sign_in: Some(true),
+            },
             ..defaults
         }
     );
@@ -632,6 +646,11 @@ fn sv_11_3_a_bad_key_or_password_stops_the_binary_without_being_shown() {
             broken_password,
             "one line of text",
         ),
+        (
+            "DBTABLESKETCH_SSO_CLIENT_SECRET",
+            broken_password,
+            "one line of text",
+        ),
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_dbtablesketch"))
             .env(variable, value)
@@ -668,4 +687,64 @@ fn sv_11_2_the_settings_hide_the_password_and_the_key() {
         !printed.contains("a-mail-password"),
         "the settings print the password"
     );
+}
+
+// AC: TM-08.1
+#[test]
+fn tm_08_1_the_single_sign_on_settings_come_from_the_environment() {
+    let settings = load_settings(
+        arguments(&[]),
+        &environment(&[
+            ("DBTABLESKETCH_SSO_ISSUER", "https://id.example.com"),
+            ("DBTABLESKETCH_SSO_CLIENT_ID", "diagrams"),
+            ("DBTABLESKETCH_SSO_CLIENT_SECRET", "a-client-secret"),
+            ("DBTABLESKETCH_SSO_BUTTON_NAME", ""),
+            ("DBTABLESKETCH_SSO_CREATES_ACCOUNTS", "false"),
+            ("DBTABLESKETCH_SSO_SESSION_HOURS", "720"),
+            ("DBTABLESKETCH_SSO_PASSWORD_SIGN_IN", "false"),
+        ]),
+    )
+    .expect("the settings load");
+    assert_eq!(
+        settings.single_sign_on,
+        GivenSingleSignOnSettings {
+            issuer: Some("https://id.example.com".to_string()),
+            client_id: Some("diagrams".to_string()),
+            client_secret: Some(SecretSetting::new("a-client-secret")),
+            creates_accounts: Some(false),
+            session_hours: Some(720),
+            password_sign_in: Some(false),
+            ..GivenSingleSignOnSettings::default()
+        }
+    );
+    assert!(
+        !format!("{settings:?}").contains("a-client-secret"),
+        "the settings print the client secret"
+    );
+}
+
+// AC: TM-08.1
+#[test]
+fn tm_08_1_an_invalid_single_sign_on_setting_names_its_variable() {
+    let cases = [
+        (
+            "DBTABLESKETCH_SSO_ISSUER",
+            "http://id.example.com",
+            "a provider's https:// address without a query",
+        ),
+        ("DBTABLESKETCH_SSO_CREATES_ACCOUNTS", "yes", "true or false"),
+        (
+            "DBTABLESKETCH_SSO_SESSION_HOURS",
+            "721",
+            "a whole number of hours (1 to 720)",
+        ),
+        ("DBTABLESKETCH_SSO_PASSWORD_SIGN_IN", "off", "true or false"),
+    ];
+    for (variable, value, reason) in cases {
+        let message = invalid_setting_message(load_settings(
+            arguments(&[]),
+            &environment(&[(variable, value)]),
+        ));
+        assert_eq!(message, format!("{variable}: {value} is not {reason}"));
+    }
 }

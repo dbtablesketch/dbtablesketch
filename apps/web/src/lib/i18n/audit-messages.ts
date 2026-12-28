@@ -48,6 +48,7 @@ export const auditMessages = {
   off: "Off",
   emptyValue: "nothing",
   emailSetting: (fieldName: string) => `Email, ${fieldName}`,
+  singleSignOnSetting: (fieldName: string) => `Single sign-on, ${fieldName}`,
 
   /** What the filter calls each kind of event. */
   kindNames: {
@@ -62,6 +63,8 @@ export const auditMessages = {
     group_deleted: "Group deleted",
     group_member_added: "Added to a group",
     group_member_removed: "Removed from a group",
+    claim_value_added: "People from the provider taken in",
+    claim_value_removed: "People from the provider no longer taken in",
     invitation_created: "Invited to the team",
     invitation_revoked: "Team invitation revoked",
     diagram_access_given: "Diagram access given",
@@ -90,6 +93,8 @@ export const auditMessages = {
     password_changed: "Password changed",
     password_reset: "Password reset",
     email_changed: "Email changed",
+    provider_connected: "Sign-in provider connected",
+    provider_disconnected: "Sign-in provider disconnected",
     team_log_exported: "Log exported",
     instance_log_exported: "Log exported",
   },
@@ -100,13 +105,23 @@ export const auditMessages = {
       `${actor} renamed the team from ${oldName} to ${newName}`,
     teamDeleted: (actor: string) => `${actor} deleted a team`,
     memberJoined: (person: string, role: string) => `${person} joined the team as ${role}`,
+    memberJoinedByProvider: (person: string, role: string) =>
+      `${person} joined the team as ${role} through the sign-in provider`,
     roleChanged: (actor: string, person: string, oldRole: string, newRole: string) =>
       `${actor} changed ${person}'s role from ${oldRole} to ${newRole}`,
     ownRoleChanged: (actor: string, oldRole: string, newRole: string) =>
       `${actor} changed their own role from ${oldRole} to ${newRole}`,
+    roleChangedByProvider: (person: string, oldRole: string, newRole: string) =>
+      `The sign-in provider changed ${person}'s role from ${oldRole} to ${newRole}`,
     memberRemoved: (actor: string, person: string, role: string) =>
       `${actor} removed ${person} (${role}) from the team`,
     memberLeft: (person: string, role: string) => `${person} (${role}) left the team`,
+    memberLeftByProvider: (person: string, role: string) =>
+      `${person} (${role}) is no longer in the team, which followed the sign-in provider`,
+    claimValueAdded: (actor: string, claimValue: string, role: string) =>
+      `${actor} let people with ${claimValue} at the sign-in provider join as ${role}`,
+    claimValueRemoved: (actor: string, claimValue: string) =>
+      `${actor} stopped letting people with ${claimValue} at the sign-in provider join`,
     groupCreated: (actor: string, group: string, level: string) =>
       `${actor} made the group ${group} (default level: ${level})`,
     groupRenamed: (actor: string, oldName: string, newName: string) =>
@@ -167,6 +182,8 @@ export const auditMessages = {
       setup: (person: string) => `${person} set the server up and created its first account`,
       sign_up: (person: string) => `${person} created an account by public sign-up`,
       invitation: (person: string) => `${person} created an account with an invitation`,
+      provider: (person: string) =>
+        `${person} got an account by signing in at the sign-in provider`,
     },
     ownAccountDeleted: "Somebody deleted their account",
     accountDeleted: (actor: string) => `${actor} deleted the account of somebody else`,
@@ -185,16 +202,27 @@ export const auditMessages = {
       `${actor} changed their own role on this server from ${oldRole} to ${newRole}`,
     signedIn: (person: string) => `${person} signed in`,
     signedInWithPassword: (person: string) => `${person} signed in with their password`,
+    signedInAtProvider: (person: string) => `${person} signed in at the sign-in provider`,
     signInFailed: (person: string) =>
       `Somebody tried to sign in to the account of ${person} with a wrong password`,
-    suspendedSignInRefused: (person: string) =>
-      `Somebody tried to sign in to the suspended account of ${person} with the right password`,
+    signInRefusedFor: {
+      account_suspended: (person: string) =>
+        `Somebody tried to sign in to the suspended account of ${person} with the right password`,
+      password_sign_in_off: (person: string) =>
+        `Somebody tried to sign in to the account of ${person} with the right password, but only server admins can sign in with one`,
+    },
+    suspendedAtProvider: (person: string) =>
+      `Somebody signed in at the sign-in provider to the suspended account of ${person} and was not let in`,
     signedOutEverywhere: (person: string) => `${person} signed out everywhere`,
     passwordChanged: (person: string) => `${person} changed their password`,
     passwordResetByMail: (person: string) =>
       `${person} set a new password with a link sent by email`,
     passwordReset: (actor: string, person: string) => `${actor} reset the password of ${person}`,
     emailChanged: (person: string) => `${person} changed their email address`,
+    providerConnected: (person: string) =>
+      `${person} connected their account to the sign-in provider`,
+    providerDisconnected: (person: string) =>
+      `${person} disconnected their account from the sign-in provider`,
     logExported: (actor: string, format: string) => `${actor} exported this log as ${format}`,
   },
 };
