@@ -51,6 +51,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - A pointer that moves redraws one element by `transform` and nothing else: no change of the light index, of Svelte Flow's nodes or of the tables.
 - Server e2e tests go in small files `apps/web/tests/server/presence-<topic>.spec.ts` with their steps in `presence-steps.ts`; each opens its own pages and diagram.
 - `discussions-panel` may run beside this one: leave `features/discussions/`, the right panel and `commands/shortcuts.ts` alone.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
