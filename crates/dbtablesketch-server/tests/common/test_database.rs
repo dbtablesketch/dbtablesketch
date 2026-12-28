@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, SecretSetting, Settings};
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
@@ -635,6 +635,44 @@ impl TestDatabase {
                     .expect("the statement runs");
                 OpenTestTransaction::Postgres(transaction)
             }
+        }
+    }
+
+    /// Holds a diagram's row in a transaction of its own, so every write on the diagram waits for it.
+    /// On PostgreSQL the writes go on in the order they came to wait: the row is locked and not
+    /// updated, since those that wait for an updated row race for its new version. On SQLite the one
+    /// connection that writes is held, and given to who asked first.
+    pub async fn hold_diagram(&self, diagram_id: &str) -> OpenTestTransaction {
+        let holding_sql = match self.kind() {
+            TestDatabaseKind::Sqlite => "SELECT id FROM diagrams WHERE id = ?",
+            TestDatabaseKind::Postgres => "SELECT id FROM diagrams WHERE id = ? FOR UPDATE",
+        };
+        self.execute_uncommitted(holding_sql, &[diagram_id]).await
+    }
+
+    /// Waits until this many writes wait for what [`TestDatabase::hold_diagram`] holds. PostgreSQL
+    /// tells who waits for a lock. Nothing tells who waits for SQLite's connection, so there each
+    /// write gets a moment to come to it.
+    pub async fn wait_for_waiting_writes(&self, write_count: u32) {
+        if self.kind() == TestDatabaseKind::Sqlite {
+            tokio::time::sleep(Duration::from_millis(200) * write_count).await;
+            return;
+        }
+        let started_at = Instant::now();
+        while self
+            .count(
+                "SELECT COUNT(*) FROM pg_stat_activity \
+                 WHERE datname = current_database() AND wait_event_type = 'Lock'",
+                &[],
+            )
+            .await
+            < i64::from(write_count)
+        {
+            assert!(
+                started_at.elapsed() < Duration::from_secs(20),
+                "{write_count} writes wait for the held diagram"
+            );
+            tokio::time::sleep(Duration::from_millis(10)).await;
         }
     }
 

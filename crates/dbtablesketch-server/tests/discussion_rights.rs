@@ -4,8 +4,6 @@
 
 mod common;
 
-use std::time::Duration;
-
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::access::level::{AccessLevel, LEVEL_TOO_LOW_MESSAGE};
 use dbtablesketch_server::features::access::route_rules::{ROUTE_RULES, RightsRow, RouteRule};
@@ -403,31 +401,24 @@ async fn ds_06_4_an_answer_at_the_same_moment_is_never_deleted_by_the_starter() 
         let (thread_id, answer_id) = (numbered_id(1), numbered_id(3));
         let member_token = &server.member_token;
         has_started(&server, member_token, &thread_id, &numbered_id(2), "First").await;
-        // Another transaction holds the library, so both have started before either can go on. The one
-        // that is first starts a moment earlier.
-        let holding = server
-            .database
-            .execute_uncommitted(
-                "UPDATE diagrams SET name = name WHERE id = ?",
-                &[LIBRARY_ID],
-            )
-            .await;
-        let head_start = Duration::from_millis(100);
-        let (answer_delay, delete_delay) = if is_answer_first {
-            (Duration::ZERO, head_start)
-        } else {
-            (head_start, Duration::ZERO)
-        };
+        // Another transaction holds the library, so both wait before either can go on. The second one
+        // is sent once the first one waits.
+        let database = &server.database;
+        let holding = database.hold_diagram(LIBRARY_ID).await;
         let answering = async {
-            tokio::time::sleep(answer_delay).await;
+            if !is_answer_first {
+                database.wait_for_waiting_writes(1).await;
+            }
             add_message(&server, &server.owner_token, &thread_id, &answer_id, "Wait").await
         };
         let deleting = async {
-            tokio::time::sleep(delete_delay).await;
+            if is_answer_first {
+                database.wait_for_waiting_writes(1).await;
+            }
             delete_thread(&server, member_token, &thread_id).await
         };
         let let_go_later = async {
-            tokio::time::sleep(Duration::from_millis(400)).await;
+            database.wait_for_waiting_writes(2).await;
             holding.commit().await;
         };
         let (answered, deleted, ()) = tokio::join!(answering, deleting, let_go_later);

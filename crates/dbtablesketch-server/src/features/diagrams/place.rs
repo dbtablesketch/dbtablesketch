@@ -49,6 +49,8 @@ pub struct MoveOutlook {
     pub losing_access_count: i64,
     /// Whether the diagram has a public link, which stays.
     pub is_public: bool,
+    /// How many discussions go with it, open and resolved (DS-06.7).
+    pub thread_count: i64,
 }
 
 impl MoveCheck<'_> {

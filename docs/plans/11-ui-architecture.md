@@ -151,6 +151,19 @@ discussions, account) is not rendered in static mode.
     a thread with its message field, and the unread number on the panel's tab.
     Its code, with the Markdown parser, is loaded when it is first opened;
     before that the editor asks only for the numbers the badges show (DS-03.7)
+  - It is built in `features/discussions/`: `DiscussionsState` holds the list,
+    `ThreadState` one thread and `MessageDrafts` every unsent text, all on
+    the requests they are given; the components take props, and the design
+    preview draws the same ones on a pretend server. The editor knows only
+    `discussionsInEditor` in `load-discussions-panel.ts`, undefined in the
+    static build, which has no file of the panel (DS-07.6)
+  - Until messages come in live (RT-03) it reads again when it opens, after an
+    own write and when the page becomes visible
+  - Only the rows of the list in view are drawn (DS-02.6)
+  - By keyboard (DS-02.7): a button whose request runs is `aria-disabled` and
+    keeps the focus; what goes away gives it to the field, the menu it came
+    from or Back; Esc leaves only an empty field; `MessageAnnouncer` says each
+    message that comes into the open thread once
   - Badges stand on the corner of a table, group or note without changing its
     size, so the core's heights know nothing of them; image export and
     presentation mode draw none (DS-08.3)

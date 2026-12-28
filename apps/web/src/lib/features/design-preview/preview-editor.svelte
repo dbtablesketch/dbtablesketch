@@ -147,6 +147,7 @@
   import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
 
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
+  import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
   import { createPreviewAccess } from "./preview-access.ts";
   import { provideEditorPreviewState, snapStep } from "./editor-preview-state.svelte.ts";
   import ExportDialog from "#lib/features/canvas-ui/export-dialog/export-dialog.svelte";
@@ -305,7 +306,8 @@
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
    * `?show=live-unavailable` the one that there is no live editing (RT-07.7), and `?show=people` has
-   * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02). Read once, when
+   * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02).
+   * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server. Read once, when
    * the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
@@ -378,6 +380,12 @@
       : null;
   if (endedAccess === "gone" || endedAccess === "deleted") {
     access?.end();
+  }
+  /** The Discussions tab and what opens it, in a build that has it. */
+  const discussions = createPreviewDiscussionsAccess?.(editor, diagram, shownLevel);
+  // Without the tab, in the static build, the panel shows Issues.
+  if (shownOnOpen === "discussions") {
+    editor.showRightPanelTab("discussions");
   }
   /** Why the diagram cannot be changed, in the app's words. */
   const readOnlyReason =
@@ -992,6 +1000,7 @@
       run: () => window.open(docsUrl, "_blank", "noopener"),
     },
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
+    ...(discussions?.commands ?? []),
   ];
   /** The commands that change the diagram, or save it, where the level allows only looking (TM-03.4). */
   const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
@@ -1098,7 +1107,11 @@
       focusNextRegion(event.shiftKey ? -1 : 1);
       return;
     }
-    if (matchesShortcut(event, formatCodeShortcut)) {
+    const ownShortcuts = [
+      formatCodeShortcut,
+      ...(discussions?.shortcutSection.shortcuts.map(([keys]) => keys) ?? []),
+    ];
+    if (ownShortcuts.some((keys) => matchesShortcut(event, keys))) {
       commands.runShortcut(event);
       return;
     }
@@ -1529,6 +1542,7 @@
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
+            findDiscussMenuItem={discussions?.findMenuItem}
             otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
             {otherSelections}
           />
@@ -1537,24 +1551,50 @@
     </main>
 
     {#if editor.isRightPanelOpen && !editor.isPresenting}
-      <RightPanel issueCount={issues.length}>
-        {#snippet issuesTab()}
-          <IssuesPanel {issues} onLocateTable={(tableId) => editor.locateTable(tableId)} />
-        {/snippet}
-        {#snippet historyTab()}
-          {#await loadHistoryPanel() then { default: HistoryPanel }}
-            <HistoryPanel
-              versions={versions.versions}
-              readOnlyReason={diagram.isReadOnly ? readOnlyReason : null}
-              onTag={() => openVersionDialog({ kind: "tag" })}
-              onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
-              onRestore={(version) => openVersionDialog({ kind: "restore", version })}
-              onCompare={(version) => (comparedVersion = version)}
-              onDelete={(version) => openVersionDialog({ kind: "delete", version })}
-            />
-          {/await}
-        {/snippet}
-      </RightPanel>
+      {#snippet issuesTab()}
+        <IssuesPanel {issues} onLocateTable={(tableId) => editor.locateTable(tableId)} />
+      {/snippet}
+      {#snippet historyTab()}
+        {#await loadHistoryPanel() then { default: HistoryPanel }}
+          <HistoryPanel
+            versions={versions.versions}
+            readOnlyReason={diagram.isReadOnly ? readOnlyReason : null}
+            onTag={() => openVersionDialog({ kind: "tag" })}
+            onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
+            onRestore={(version) => openVersionDialog({ kind: "restore", version })}
+            onCompare={(version) => (comparedVersion = version)}
+            onDelete={(version) => openVersionDialog({ kind: "delete", version })}
+          />
+        {/await}
+      {/snippet}
+      {#snippet discussionsContent()}
+        {#await discussions?.loadTab() then PreviewDiscussionsTab}
+          {#if PreviewDiscussionsTab}
+            <PreviewDiscussionsTab.default {diagramId} level={shownLevel} {now} />
+          {/if}
+        {/await}
+      {/snippet}
+      <RightPanel
+        tabs={[
+          {
+            id: "issues",
+            label: messages.issues,
+            count: issues.length,
+            content: issuesTab,
+            isKeptWhileHidden: true,
+          },
+          { id: "history", label: messages.historyTab, content: historyTab },
+          ...(discussions
+            ? [
+                {
+                  id: "discussions" as const,
+                  label: discussions.label,
+                  content: discussionsContent,
+                },
+              ]
+            : []),
+        ]}
+      />
     {/if}
   </div>
 
@@ -1677,7 +1717,7 @@
       <ManageAccessDialog {access} />
     {/await}
   {/if}
-  <ShortcutsDialog />
+  <ShortcutsDialog addedSection={discussions?.shortcutSection} />
   <AboutDialog
     isOpen={editor.isAboutDialogOpen}
     onOpenChange={(isOpen) => (editor.isAboutDialogOpen = isOpen)}

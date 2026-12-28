@@ -1,5 +1,5 @@
-// The words of moving a diagram to another place (DM-06.4, DM-06.5), apart from `en.ts` since only a
-// server has places.
+// The words of moving a diagram to another place (DM-06.4, DM-06.5, DS-06.7), apart from `en.ts`
+// since only a server has places.
 export const moveDiagramMessages = {
   /** In a card's menu and in Diagram settings. */
   moveTo: "Move to",
@@ -19,6 +19,11 @@ export const moveDiagramMessages = {
   teamAccess: (teamName: string) =>
     `The people of ${teamName} get the access the team gives on new diagrams.`,
   publicLinkStays: "The diagram is public: anyone with its link can still open it.",
+  /** For a diagram that has any (DS-06.7). */
+  discussionsGoAlong: (threadCount: number) =>
+    threadCount === 1
+      ? "Its discussion goes with it, and the people there can read it."
+      : `Its ${threadCount} discussions go with it, and the people there can read them.`,
   move: "Move",
   cancel: "Cancel",
   moved: (diagramName: string, placeName: string) => `Moved "${diagramName}" to ${placeName}`,

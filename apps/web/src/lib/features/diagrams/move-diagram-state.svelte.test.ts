@@ -12,8 +12,8 @@ const orders: AskedMove = {
   diagram: { id: "orders", name: "Orders" },
   targets: [toShop, toLab],
 };
-const nobody: MoveOutlook = { losingAccessCount: 0, isPublic: false };
-const fourPeople: MoveOutlook = { losingAccessCount: 4, isPublic: true };
+const nobody: MoveOutlook = { losingAccessCount: 0, isPublic: false, threadCount: 0 };
+const fourPeople: MoveOutlook = { losingAccessCount: 4, isPublic: true, threadCount: 4 };
 const refusal = (status: number, code: string, message: string) =>
   new AuthRequestError({ status, code, message });
 

@@ -41,7 +41,10 @@
     "@lezer/highlight": "1.2.5",
     "@lezer/lr": "1.4.14",
     "@lucide/svelte": "1.73.0",
-    "@xyflow/svelte": "2.0.3"
+    "@xyflow/svelte": "2.0.3",
+    "mdast-util-from-markdown": "2.1.0",
+    "mdast-util-gfm-autolink-literal": "2.1.2",
+    "micromark-extension-gfm-autolink-literal": "2.1.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
@@ -54,7 +57,6 @@
     "@types/mdast": "4.0.4",
     "@types/pngjs": "6.0.5",
     "fake-indexeddb": "6.2.8",
-    "mdast-util-from-markdown": "2.1.0",
     "mdast-util-gfm-table": "2.0.1",
     "mdast-util-to-string": "4.0.0",
     "micromark-extension-gfm-table": "2.1.2",

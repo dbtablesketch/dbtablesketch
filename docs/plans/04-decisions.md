@@ -1382,6 +1382,15 @@ code, code blocks, quotes, lists and links.
   to date
 - An image would load from another server and tell it who reads the thread
 - Links are only `http`, `https` and `mailto`
+- Bare addresses are links too (decided 2026-12-28, plan
+  `discussions-panel`, D3): `http`, `https`, `www.` and mail addresses, read
+  by `micromark-extension-gfm-autolink-literal`. An address shows in the form
+  the browser reads, so look-alike letters are seen
+- A text that would keep the parser busy shows as typed: more than 12 quotes
+  and lists opened in one line, or more than 1,000 marks and line breaks,
+  where a link's address and an unclosed comment count for more
+  (`is-slow-to-read.ts`). Measured 2026-12-28: 10,000 characters of `1. `
+  took the parser 456 ms, and the slowest text found below the limit 31 ms
 - The parser is `mdast-util-from-markdown`, already here for the tests. It is
   23.7 KB gzip, measured 2026-12-25, loaded with the Discussions panel only
 
@@ -1397,8 +1406,9 @@ Sources (read 2026-12-25)
 - svelte.dev/docs/svelte/@html: never render unsanitized content
 - OWASP Cross Site Scripting Prevention Cheat Sheet: URL values need a check
   of their own, a framework's escaping does not cover `javascript:`
-- Bare addresses as links need `micromark-extension-gfm-autolink-literal` or
-  a small rule of our own: license and size (verify) in DS-10
+- `micromark-extension-gfm-autolink-literal` 2.1.0 and
+  `mdast-util-gfm-autolink-literal` 2.1.2 (both MIT, npm): 3.4 KB gzip more
+  than the parser alone, measured 2026-12-28
 
 ## D28. Templates on the start page
 

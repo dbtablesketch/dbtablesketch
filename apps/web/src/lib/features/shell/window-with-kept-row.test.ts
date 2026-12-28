@@ -1,15 +1,14 @@
-// Which accounts are in the page (SV-10.6).
+// Which rows of a long list are in the page (SV-10.6, DS-02.6).
 import { expect, test } from "vitest";
 
-import { rowOffsets } from "#lib/features/shell/virtual-window.ts";
-
-import { userListWindow } from "./user-list-window.ts";
+import { rowOffsets } from "./virtual-window.ts";
+import { windowWithKeptRow } from "./window-with-kept-row.ts";
 
 const rowHeight = 60;
 const offsetsOf = (count: number) => rowOffsets(Array.from({ length: count }), () => rowHeight);
 
 test("SV-10.6 of 500 accounts those in view are in the page, with five more on each side", () => {
-  const { positions, isNearEnd } = userListWindow({
+  const { positions, isNearEnd } = windowWithKeptRow({
     offsets: offsetsOf(500),
     viewTop: 100 * rowHeight,
     viewHeight: 10 * rowHeight,
@@ -21,7 +20,7 @@ test("SV-10.6 of 500 accounts those in view are in the page, with five more on e
 
 test("SV-10.6 the account the keyboard is at stays with its neighbors, in the list's order", () => {
   const window = (keptPosition: number) =>
-    userListWindow({ offsets: offsetsOf(500), viewTop: 6000, viewHeight: 60, keptPosition });
+    windowWithKeptRow({ offsets: offsetsOf(500), viewTop: 6000, viewHeight: 60, keptPosition });
   expect(window(3).positions.slice(0, 4)).toEqual([2, 3, 4, 95]);
   expect(window(0).positions.slice(0, 3)).toEqual([0, 1, 95]);
   expect(window(499).positions.slice(-2)).toEqual([498, 499]);
@@ -30,7 +29,7 @@ test("SV-10.6 the account the keyboard is at stays with its neighbors, in the li
 });
 
 test("SV-10.6 however tall the view, fewer than 60 accounts are in the page", () => {
-  const { positions } = userListWindow({
+  const { positions } = windowWithKeptRow({
     offsets: offsetsOf(500),
     viewTop: 6000,
     viewHeight: 100_000,
@@ -41,7 +40,7 @@ test("SV-10.6 however tall the view, fewer than 60 accounts are in the page", ()
 
 test("SV-10.6 more accounts are asked for as the end comes near", () => {
   const isNearEnd = (viewTop: number) =>
-    userListWindow({ offsets: offsetsOf(50), viewTop, viewHeight: 600, keptPosition: -1 })
+    windowWithKeptRow({ offsets: offsetsOf(50), viewTop, viewHeight: 600, keptPosition: -1 })
       .isNearEnd;
   expect(isNearEnd(0)).toBe(false);
   expect(isNearEnd(40 * rowHeight)).toBe(true);

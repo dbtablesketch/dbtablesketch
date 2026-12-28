@@ -1,22 +1,23 @@
-// Which accounts of /settings/users are in the page (SV-10.6): those in view with a few around them, and
-// the one the keyboard is at with its neighbors, wherever the page is scrolled to.
-import { middleRows, visibleRows } from "#lib/features/shell/virtual-window.ts";
+// Which rows of a long list are in the page, for the accounts of /settings/users (SV-10.6) and the
+// discussions of a diagram (DS-02.6): those in view with a few around them, and the one the keyboard is
+// at with its neighbors, wherever the list is scrolled to.
+import { middleRows, visibleRows } from "./virtual-window.ts";
 
 /** The rows drawn beyond the view on each side. */
 const overscanRows = 5;
 /** The most rows drawn for the view, however tall it is; with the kept ones still fewer than 60. */
 const mostRowsInView = 50;
-/** How close to the last loaded account the view comes before more are asked for. */
+/** How close to the last loaded row the view comes before more are asked for. */
 const rowsBeforeMore = 10;
 
-export type UserListWindow = {
+export type WindowWithKeptRow = {
   /** The positions to draw, in order. */
   positions: number[];
   /** Whether the view is near the end of what is loaded. */
   isNearEnd: boolean;
 };
 
-export function userListWindow({
+export function windowWithKeptRow({
   offsets,
   viewTop,
   viewHeight,
@@ -29,13 +30,13 @@ export function userListWindow({
   viewHeight: number;
   /** The row the keyboard was at last, -1 for none. */
   keptPosition: number;
-}): UserListWindow {
+}): WindowWithKeptRow {
   const rowCount = offsets.length - 1;
   const { start, end } = middleRows(
     visibleRows(offsets, viewTop, viewHeight, overscanRows),
     mostRowsInView,
   );
-  // The neighbors too, so that Tab goes on to the next account and not to one in view.
+  // The neighbors too, so that Tab goes on to the next row and not to one in view.
   const kept =
     keptPosition < 0
       ? []

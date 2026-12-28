@@ -20,7 +20,7 @@ export function showOnCanvasAddress(
 export type ShownOnCanvas = { tableId: string; columnId: string | null };
 
 /** What an address asks to show, and the address without it; null when it asks for nothing. */
-export function takeShownOnCanvas(href: string): { shown: ShownOnCanvas; address: URL } | null {
+export function takeShownOnCanvas(href: string): { asked: ShownOnCanvas; address: URL } | null {
   const address = new URL(href);
   const tableId = address.searchParams.get(tableSearchParameter);
   if (tableId === null) {
@@ -29,5 +29,5 @@ export function takeShownOnCanvas(href: string): { shown: ShownOnCanvas; address
   const columnId = address.searchParams.get(columnSearchParameter);
   address.searchParams.delete(tableSearchParameter);
   address.searchParams.delete(columnSearchParameter);
-  return { shown: { tableId, columnId }, address };
+  return { asked: { tableId, columnId }, address };
 }

@@ -69,9 +69,9 @@ async function noteMediaTypes(page: Page): Promise<void> {
 
 /**
  * Exports the diagram in one format, and checks the file's name against the one the dialog shows,
- * its media type and how it begins.
+ * its media type and how it begins. Answers its bytes.
  */
-async function downloadFormat(page: Page, format: WrittenFormat): Promise<void> {
+async function downloadFormat(page: Page, format: WrittenFormat): Promise<Buffer> {
   const { formatLabel, fileStart, mediaType } = format;
   const dialog = await openExportWithFormat(page, formatLabel);
   await expect(dialog).not.toContainText("export is not available yet");
@@ -90,19 +90,25 @@ async function downloadFormat(page: Page, format: WrittenFormat): Promise<void> 
   const bytes = readFileSync(await download.path());
   expect(bytes.toString("latin1"), formatLabel).toMatch(fileStart);
   await expect(exportDialog(page)).toBeHidden();
+  return bytes;
 }
 
 /**
  * Exports the diagram once in every written format and checks each file is of that format. With the
- * network gone, only those whose writer is loaded ahead.
+ * network gone, only those whose writer is loaded ahead. Answers the files by the format's label.
  */
-export async function downloadEveryFormat(page: Page, { isOffline = false } = {}) {
+export async function downloadEveryFormat(
+  page: Page,
+  { isOffline = false } = {},
+): Promise<Map<string, Buffer>> {
+  const files = new Map<string, Buffer>();
   for (const format of writtenFormats) {
     if (isOffline && format.loadsWithFirstFile) {
       continue;
     }
-    await downloadFormat(page, format);
+    files.set(format.formatLabel, await downloadFormat(page, format));
   }
+  return files;
 }
 
 /** Exports a diagram as the SQL of its own dialect, by the format's label. */

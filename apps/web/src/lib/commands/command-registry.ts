@@ -78,6 +78,8 @@ export type CommandId =
   | "view.memoryPanel"
   | "view.leftPanel"
   | "view.rightPanel"
+  | "view.discussions"
+  | "discussions.new"
   | "view.nextRegion"
   | "view.previousRegion"
   | "view.present"

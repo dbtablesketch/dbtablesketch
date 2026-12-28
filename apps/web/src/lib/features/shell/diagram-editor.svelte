@@ -73,6 +73,7 @@
   import DocsLinkButton from "#lib/features/canvas-ui/docs-link-button.svelte";
   import SaveToAccountButton from "#lib/features/canvas-ui/save-to-account-button.svelte";
   import ShortcutsSheet from "#lib/features/canvas-ui/shortcuts-sheet.svelte";
+  import { discussionsInEditor } from "#lib/features/discussions/load-discussions-panel.ts";
   import { loadOpenedLinkLog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import { RestoreSteps } from "#lib/features/diagrams/restore-steps.ts";
   import { createDiagramCommands } from "#lib/features/diagrams/create-diagram-commands.ts";
@@ -204,12 +205,14 @@
   import type { ShareImageSender } from "#lib/features/sharing/share-image-sender.ts";
   import type { ThumbnailUploader } from "#lib/features/thumbnails/thumbnail-uploader.ts";
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
+  import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
   import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { ServerStorage } from "#lib/storage/server-storage.ts";
   import { storageProblemOf, type DiagramSummary } from "#lib/storage/storage-adapter.ts";
   import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
   import type { VersionInput, VersionSummary } from "#lib/storage/version-storage.ts";
 
+  import { followAskedAddress } from "./asked-address.svelte.ts";
   import { CoreCrashRecovery } from "./core-crash-recovery.ts";
   import DialectMenu from "./dialect-menu.svelte";
   import { useEditorHost } from "./editor-host.svelte.ts";
@@ -541,8 +544,39 @@
       schemaPause,
     }),
   );
+  /** Discussions (DS-02), which only a server has. */
+  const discussions =
+    discussionsInEditor && serverStorage !== null
+      ? discussionsInEditor.create(
+          // svelte-ignore state_referenced_locally
+          {
+            diagramId,
+            diagramPath: place.diagramPath(diagramId),
+            // With autosave off only Save saves, and the server says that it has no such object.
+            whenStored: async () => {
+              if (controller.savesBeforeLeaving) {
+                await controller.saveBeforeLeaving();
+              }
+            },
+          },
+          {
+            layout,
+            selection,
+            index,
+            level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
+            isAccessEnded: () => access?.isEnded ?? false,
+          },
+        )
+      : null;
+  if (discussionsInEditor) {
+    $effect(() => {
+      const isOtherAccount = liveSaving?.signedOut === "other_account";
+      untrack(() => discussions?.followAccount(isOtherAccount));
+    });
+  }
   const canvas = provideCanvasState(
     new CanvasState({
+      findDiscussMenuItem: discussions?.findMenuItem,
       openIssues: () => layout.showRightPanelTab("issues"),
       // A note added here opens for writing, as in the design preview (SN-01).
       addNoteAt: (position) => void addNoteForWriting(position),
@@ -1173,10 +1207,11 @@
     isOnServer,
   });
   const codeCommands = createCodeCommands(codeActions);
+  const discussionCommands = discussions?.commands ?? [];
   if (isOnServer && loadPresence) {
     commands.register(otherCursorsCommand(layout));
   }
-  commands.register(...editorCommandList, ...codeCommands, {
+  commands.register(...editorCommandList, ...codeCommands, ...discussionCommands, {
     id: "view.docs",
     label: editorMessages.docs.open,
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
@@ -1258,6 +1293,7 @@
     ...commandAction("view.expandAllTables", messages.expandAllCanvasTables),
     ...commandActions(codeCommands),
     ...commandActions(editorCommandList, paletteLeadCommandIds),
+    ...commandActions(discussionCommands),
     ...commandAction("view.docs"),
   ]);
   const paletteTables = $derived<PaletteTable[]>(
@@ -1508,6 +1544,15 @@
     },
   });
 
+  // The link to a discussion (DS-02.5). An id of none opens the panel too, which says so.
+  if (discussionsInEditor && discussions) {
+    followAskedAddress({
+      isReady: () => controller.status === "ready" && discussions.isOffered && !host.isBehindDocs,
+      take: discussionsInEditor.takeAsked,
+      show: (threadId) => discussions.showThread(threadId),
+    });
+  }
+
   // The browser's Back can lead to the docs with a dialog open here, which would stay over them.
   $effect(() => {
     if (host.isBehindDocs) {
@@ -1739,11 +1784,52 @@
   let isLeaveConfirmed = false;
   /** Server mode: the save before leaving runs; another way back waits for it. */
   let isSavingBeforeLeaving = false;
+  /** What goes on once text that was not sent in Discussions is given up; null without the question. */
+  let afterUnsentText = $state.raw<(() => void) | null>(null);
+  let isUnsentTextGivenUp = false;
+
+  /** Asks first when text that was typed in Discussions would be lost. */
+  function withoutUnsentText(goOn: () => void) {
+    if (discussions?.hasUnsentText) {
+      afterUnsentText = goOn;
+    } else {
+      goOn();
+    }
+  }
+
+  function giveUpUnsentText() {
+    const goOn = afterUnsentText;
+    afterUnsentText = null;
+    goOn?.();
+  }
+
+  function stayInEditor() {
+    pendingLeaveUrl = null;
+    isUnsentTextGivenUp = false;
+  }
 
   beforeNavigate((navigation) => {
     // The editor stays open behind the diagram's docs, so nothing is left (DC-01.3).
-    const isStayingOpen = !navigation.willUnload && host.keepsEditorOnWayTo(navigation.to);
-    if (isLeaveConfirmed || isStayingOpen) {
+    if (!navigation.willUnload && host.keepsEditorOnWayTo(navigation.to)) {
+      return;
+    }
+    // Text in Discussions is no change of the diagram: no save keeps it, so it is asked about first.
+    if (discussionsInEditor && discussions?.hasUnsentText && !isUnsentTextGivenUp) {
+      navigation.cancel();
+      if (!navigation.willUnload && navigation.to) {
+        const { url } = navigation.to;
+        const wasLeaveConfirmed = isLeaveConfirmed;
+        isLeaveConfirmed = false;
+        withoutUnsentText(() => {
+          isUnsentTextGivenUp = true;
+          isLeaveConfirmed = wasLeaveConfirmed;
+          // eslint-disable-next-line svelte/no-navigation-without-resolve -- SvelteKit's own navigation target, already resolved
+          void goto(url);
+        });
+      }
+      return;
+    }
+    if (isLeaveConfirmed) {
       return;
     }
     const isInAppNavigation = !navigation.willUnload && navigation.to !== null;
@@ -1854,7 +1940,7 @@
     if (!controller.hasUnsavedChanges) {
       await leave();
     } else {
-      pendingLeaveUrl = null;
+      stayInEditor();
     }
   }
 
@@ -2063,6 +2149,27 @@
     if (entry) {
       viewport.centerOn(entry);
     }
+  }
+
+  /**
+   * Show on canvas in a discussion (DS-02.4), as in the design preview: a table or a group comes to the
+   * middle at the zoom there is, and a note fills the view.
+   */
+  function showDiscussedObject(anchor: DiscussionAnchor) {
+    void withCanvasShown(layout, () => {
+      if (anchor.kind === "table") {
+        locateTable(anchor.id);
+      } else if (anchor.kind === "group") {
+        selection.select(anchor.id);
+        const region = index.groupRegionOf(anchor.id);
+        if (region) {
+          viewport.centerOn(region);
+        }
+      } else if (anchor.kind === "note") {
+        selection.select(anchor.id);
+        commands.run("view.zoomToSelection");
+      }
+    });
   }
 
   /** The view commands whose keys still work while presenting (CV-20.2). */
@@ -2335,7 +2442,8 @@
           {signedOut}
           hasUnsavedChanges={controller.hasUnsavedChanges}
           isBusy={isAnsweringConflict}
-          onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
+          onReload={() =>
+            withoutUnsentText(() => void answerConflict(diagramCommands.reloadStoredVersion))}
           onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
         />
       {/await}
@@ -2393,28 +2501,55 @@
       </main>
 
       {#if layout.isRightPanelOpen && !layout.isPresenting}
-        <RightPanel issueCount={issues.length}>
-          {#snippet issuesTab()}
-            <IssuesPanel {issues} onLocateTable={locateTable} />
-          {/snippet}
-          {#snippet historyTab()}
-            {#await loadHistoryPanel() then { default: HistoryPanel }}
-              <HistoryPanel
-                versions={versionHistory?.versions}
-                isLoading={versionHistory?.isLoading ?? true}
-                problem={versionHistory?.problem}
-                readOnlyReason={versionsReadOnlyReason()}
-                onTag={() => openVersionDialog({ kind: "tag" })}
-                onOpenPreview={(version) =>
-                  openVersionPage(place.versionPath(diagramId, version.id))}
-                newerVersionIds={versionHistory?.newerVersionIds}
-                onRestore={(version) => openVersionDialog({ kind: "restore", version })}
-                onCompare={(version) => void compareWithCurrent(version.id)}
-                onDelete={(version) => openVersionDialog({ kind: "delete", version })}
-              />
-            {/await}
-          {/snippet}
-        </RightPanel>
+        {#snippet issuesTab()}
+          <IssuesPanel {issues} onLocateTable={locateTable} />
+        {/snippet}
+        {#snippet historyTab()}
+          {#await loadHistoryPanel() then { default: HistoryPanel }}
+            <HistoryPanel
+              versions={versionHistory?.versions}
+              isLoading={versionHistory?.isLoading ?? true}
+              problem={versionHistory?.problem}
+              readOnlyReason={versionsReadOnlyReason()}
+              onTag={() => openVersionDialog({ kind: "tag" })}
+              onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
+              newerVersionIds={versionHistory?.newerVersionIds}
+              onRestore={(version) => openVersionDialog({ kind: "restore", version })}
+              onCompare={(version) => void compareWithCurrent(version.id)}
+              onDelete={(version) => openVersionDialog({ kind: "delete", version })}
+            />
+          {/await}
+        {/snippet}
+        {#snippet discussionsTab()}
+          {#if discussionsInEditor && discussions}
+            <discussionsInEditor.DiscussionsTab
+              {discussions}
+              openCount={session.openCount}
+              onShowOnCanvas={showDiscussedObject}
+            />
+          {/if}
+        {/snippet}
+        <RightPanel
+          tabs={[
+            {
+              id: "issues",
+              label: messages.issues,
+              count: issues.length,
+              content: issuesTab,
+              isKeptWhileHidden: true,
+            },
+            { id: "history", label: messages.historyTab, content: historyTab },
+            ...(discussionsInEditor && discussions?.isOffered
+              ? [
+                  {
+                    id: "discussions" as const,
+                    label: discussionsInEditor.label,
+                    content: discussionsTab,
+                  },
+                ]
+              : []),
+          ]}
+        />
       {/if}
     </div>
 
@@ -2465,6 +2600,7 @@
       isOpen={isShortcutsSheetOpen}
       onOpenChange={(isOpen) => (isShortcutsSheetOpen = isOpen)}
       hasSaveAs={!isOnServer}
+      addedSection={discussions ? discussionsInEditor?.shortcutSection : undefined}
     />
     <AboutDialog
       isOpen={isAboutDialogOpen}
@@ -2622,11 +2758,19 @@
       onDiscardAndOpen={discardAndOpen}
       onSaveAndOpen={() => void saveAndOpen()}
     />
+    {#if discussionsInEditor}
+      <discussionsInEditor.LeaveUnsentTextDialog
+        isOpen={afterUnsentText !== null}
+        onStay={() => (afterUnsentText = null)}
+        onLeave={giveUpUnsentText}
+      />
+    {/if}
+
     <LeaveWithoutSavingDialog
       isOpen={pendingLeaveUrl !== null}
       {diagramName}
       canSave={diagramCommands.canSave()}
-      onStay={() => (pendingLeaveUrl = null)}
+      onStay={stayInEditor}
       onLeave={leave}
       onSaveAndLeave={saveAndLeave}
       {isOnServer}

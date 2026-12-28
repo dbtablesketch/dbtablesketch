@@ -1,0 +1,151 @@
+// The discussions of the diagram open in the editor (DS-02): the commands that open them, and the
+// panel with its state once it was loaded, which outlives the tab. Nothing of the panel is loaded
+// before the tab is first shown (DS-10.6).
+import type { EditorCommand } from "#lib/commands/command-registry.ts";
+import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
+import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
+import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
+import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
+import type { AccessLevel } from "#lib/storage/server-storage.ts";
+
+import {
+  anchorOfSelection,
+  createDiscussionCommands,
+  createDiscussMenuItems,
+  type DiscussionCommandPorts,
+} from "./discussion-commands.ts";
+import type { DiscussionsEnd } from "./discussion-rights.ts";
+import type { DiscussionsState } from "./discussions-state.svelte.ts";
+import type { OpenedDiscussions } from "./open-discussions.ts";
+
+export type EditorDiscussionsPorts = {
+  layout: DiscussionCommandPorts["layout"];
+  selection: Pick<SelectionState, "selectedIds">;
+  index: Pick<DiagramIndex, "get">;
+  /** The person's level on the diagram, null while the server does not have it. */
+  level: () => AccessLevel | null;
+  /** Whether the diagram was deleted or is out of the person's reach. */
+  isAccessEnded: () => boolean;
+  /** Loads the panel and who reads it. */
+  open: () => Promise<OpenedDiscussions>;
+};
+
+export class EditorDiscussions {
+  /** The panel and its state, null until they are loaded. */
+  opened = $state.raw<OpenedDiscussions | null>(null);
+  hasFailed = $state(false);
+
+  readonly commands: EditorCommand[];
+  readonly findMenuItem: FindDiscussMenuItem;
+
+  readonly #ports: EditorDiscussionsPorts;
+  #isLoading = false;
+  /** Whether another account signed in in this browser than the one whose diagram this is. */
+  #isOtherAccount = $state(false);
+  /** The panel from before that, for the same person when they are back. */
+  #earlier = $state.raw<OpenedDiscussions | null>(null);
+  /** What was asked for before the panel was there. */
+  #showAsked: ((discussions: DiscussionsState) => void) | null = null;
+
+  constructor(ports: EditorDiscussionsPorts) {
+    this.#ports = ports;
+    const commandPorts: DiscussionCommandPorts = {
+      layout: ports.layout,
+      isOffered: () => this.isOffered,
+      canWrite: () => this.level !== "view",
+      selectedAnchor: () => this.selectedAnchor,
+      startNew: (anchor) => this.startNew(anchor),
+    };
+    this.commands = createDiscussionCommands(commandPorts);
+    this.findMenuItem = createDiscussMenuItems(commandPorts);
+  }
+
+  get isOffered(): boolean {
+    return this.#ports.level() !== null;
+  }
+
+  get level(): AccessLevel {
+    return this.end === null ? (this.#ports.level() ?? "view") : "view";
+  }
+
+  /** Why nothing is read or written here any more, null while it is. */
+  get end(): DiscussionsEnd | null {
+    if (this.#isOtherAccount) {
+      return "other_account";
+    }
+    return this.#ports.isAccessEnded() ? "access_ended" : null;
+  }
+
+  /** Whether leaving the editor would lose something that was typed and not sent. */
+  get hasUnsentText(): boolean {
+    const opened = this.opened ?? this.#earlier;
+    return opened?.discussions.drafts.hasUnsentText ?? false;
+  }
+
+  /**
+   * Follows who is signed in. While it is somebody else nothing goes out in their name. Afterwards it
+   * is asked who it is now, and only the same person gets back what they had typed.
+   */
+  followAccount(isOtherAccount: boolean): void {
+    const wasOtherAccount = this.#isOtherAccount;
+    this.#isOtherAccount = isOtherAccount;
+    if (wasOtherAccount && !isOtherAccount && this.opened !== null) {
+      this.#earlier = this.opened;
+      this.opened = null;
+      void this.load();
+    }
+  }
+
+  /** What a new discussion is about, null with several objects selected (DS-02.1). */
+  get selectedAnchor(): DiscussionAnchor | null {
+    const { selection, index } = this.#ports;
+    return anchorOfSelection(selection.selectedIds, (objectId) => index.get(objectId)?.kind);
+  }
+
+  /** The name an object has now, null for one that is not in the diagram. */
+  nameOf(kind: "table" | "group" | "note", objectId: string): string | null {
+    const entry = this.#ports.index.get(objectId);
+    return entry?.kind === kind ? entry.name : null;
+  }
+
+  /** Opens the tab with an empty field about this; nothing is stored before Send (DS-02.1). */
+  startNew(anchor: DiscussionAnchor): void {
+    this.#showInPanel((discussions) => discussions.askForNewThread(anchor));
+  }
+
+  /** Opens the tab with this discussion, by the id that a link has (DS-02.5). */
+  showThread(threadId: string): void {
+    this.#showInPanel((discussions) => discussions.askForThread(threadId));
+  }
+
+  #showInPanel(show: (discussions: DiscussionsState) => void): void {
+    this.#ports.layout.showRightPanelTab("discussions");
+    if (this.opened !== null) {
+      show(this.opened.discussions);
+      return;
+    }
+    this.#showAsked = show;
+    void this.load();
+  }
+
+  /** Loads the panel, once; after a failure the next call tries again. */
+  async load(): Promise<void> {
+    if (this.opened !== null || this.#isLoading) {
+      return;
+    }
+    this.#isLoading = true;
+    this.hasFailed = false;
+    try {
+      const newlyOpened = await this.#ports.open();
+      const opened = this.#earlier?.userId === newlyOpened.userId ? this.#earlier : newlyOpened;
+      this.#earlier = null;
+      this.#showAsked?.(opened.discussions);
+      this.#showAsked = null;
+      this.opened = opened;
+    } catch {
+      this.hasFailed = true;
+    } finally {
+      this.#isLoading = false;
+    }
+  }
+}

@@ -1,6 +1,6 @@
-// The server's endpoints for moving a diagram to another place (DM-06.4, DM-06.5): what a move would
-// do, and the move. A place is a team's id, or null for the person's own. Every failure is an
-// `AuthRequestError` (server-api-request.ts).
+// The server's endpoints for moving a diagram to another place (DM-06.4, DM-06.5, DS-06.7): what a
+// move would do, and the move. A place is a team's id, or null for the person's own. Every failure is
+// an `AuthRequestError` (server-api-request.ts).
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -14,9 +14,15 @@ export type MoveOutlook = {
   losingAccessCount: number;
   /** Whether the diagram has a public link, which stays. */
   isPublic: boolean;
+  /** How many discussions go with it, open and resolved (DS-06.7). */
+  threadCount: number;
 };
 
-type MoveOutlookBody = { losing_access_count?: unknown; is_public?: unknown };
+type MoveOutlookBody = {
+  losing_access_count?: unknown;
+  is_public?: unknown;
+  thread_count?: unknown;
+};
 
 /** The endpoints of a diagram's place, on a `fetch` that tests can replace. */
 export class DiagramPlaceClient {
@@ -35,16 +41,24 @@ export class DiagramPlaceClient {
       "GET",
       `${placePath(diagramId)}${query}`,
     );
-    const { losing_access_count: losingAccessCount, is_public: isPublic } = answer ?? {};
+    const {
+      losing_access_count: losingAccessCount,
+      is_public: isPublic,
+      thread_count: threadCount,
+    } = answer ?? {};
     // A number that is not known is never read as nobody.
-    if (typeof losingAccessCount !== "number" || typeof isPublic !== "boolean") {
+    if (
+      typeof losingAccessCount !== "number" ||
+      typeof isPublic !== "boolean" ||
+      typeof threadCount !== "number"
+    ) {
       throw new AuthRequestError({
         code: unexpectedAnswerCode,
         message: this.#messages.unexpectedAnswer,
         status: 200,
       });
     }
-    return { losingAccessCount, isPublic };
+    return { losingAccessCount, isPublic, threadCount };
   }
 
   /** Moves the diagram; also when it is there already. */

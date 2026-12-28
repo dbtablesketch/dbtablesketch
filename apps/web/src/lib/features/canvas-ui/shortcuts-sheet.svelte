@@ -11,15 +11,19 @@
     isOpen,
     onOpenChange,
     hasSaveAs = true,
+    addedSection,
   }: {
     isOpen: boolean;
     onOpenChange: (isOpen: boolean) => void;
     /** False where the server keeps the diagrams: its only save place, so there is no Save as. */
     hasSaveAs?: boolean;
+    /** Shortcuts that only some editors have, after the others. */
+    addedSection?: { title: string; shortcuts: [string, string][] };
   } = $props();
 
   const labels = editorMessages.shortcutsSheet;
   const saveAsKeys = "Mod+Shift+S";
+  const sections = $derived(addedSection ? [...labels.sections, addedSection] : labels.sections);
 </script>
 
 <Dialog.Root open={isOpen} {onOpenChange}>
@@ -31,7 +35,7 @@
       >
     </Dialog.Header>
     <div class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-      {#each labels.sections as section (section.title)}
+      {#each sections as section (section.title)}
         <section aria-label={section.title}>
           <h3 class="mb-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {section.title}

@@ -345,4 +345,30 @@ describe("matchesShortcut on keyboard layouts", () => {
     expect(shortcutMatch(germanHash, "Mod+'")).toBe("key");
     expect(shortcutMatch(germanHash, "Mod+Shift+\\")).toBe("code");
   });
+
+  test("DS-02.2 where ; is typed with Shift, Mod+; wins over Mod+Shift+;, which is the key at its US position", () => {
+    const matches = (press: KeyPress) =>
+      ["Mod+;", "Mod+Shift+;"].map((shortcut) => shortcutMatch(keyPress(press), shortcut));
+    // US
+    expect(matches({ key: ";", code: "Semicolon", ctrlKey: true })).toEqual(["key", "none"]);
+    expect(matches({ key: ":", code: "Semicolon", ctrlKey: true, shiftKey: true })).toEqual([
+      "none",
+      "code",
+    ]);
+    // The same press where Cmd keeps Shift from changing the character.
+    expect(matches({ key: ";", code: "Semicolon", ctrlKey: true, shiftKey: true })).toEqual([
+      "code",
+      "key",
+    ]);
+    // German: Shift+, types ; and the US ; key is Ö.
+    expect(matches({ key: ";", code: "Comma", ctrlKey: true, shiftKey: true })).toEqual([
+      "key",
+      "code",
+    ]);
+    expect(matches({ key: "Ö", code: "Semicolon", ctrlKey: true, shiftKey: true })).toEqual([
+      "none",
+      "code",
+    ]);
+    expect(matches({ key: "ö", code: "Semicolon", ctrlKey: true })).toEqual(["none", "none"]);
+  });
 });

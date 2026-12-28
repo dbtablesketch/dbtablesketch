@@ -1,5 +1,6 @@
 <script lang="ts" module>
   import type { Alignment, DistributeAxis } from "./arrange-tables.ts";
+  import type { DiscussMenuItem } from "./discuss-menu-item.ts";
 
   /** What was right-clicked, and where on the page (SE-05). */
   export type ContextMenuKind = "table" | "tables" | "group" | "note" | "relationship" | "canvas";
@@ -40,6 +41,8 @@
     paste?: () => void;
     selectAll?: () => void;
     fitToView?: () => void;
+    /** Starts a discussion about it (DS-02.1), also where nothing else may be changed. */
+    discuss?: DiscussMenuItem;
   };
 
   /** The items that change what the code says; the others move, size and look (CM-04.7). */
@@ -120,6 +123,8 @@
   const labels = messages.contextMenu;
   /** Whether the chosen item puts the focus elsewhere, so closing leaves it alone. */
   let isFocusTaken = false;
+  /** What puts the focus in a field once the menu, which holds it, is gone. */
+  let runWhenClosed: (() => void) | null = null;
   const selectedCount = $derived(state.selectedTableCount ?? 0);
 </script>
 
@@ -153,6 +158,23 @@
   {#if actions.zoomTo}
     <DropdownMenu.Item onSelect={actions.zoomTo}>
       {labels.zoomTo}{@render shortcut("Shift+2")}
+    </DropdownMenu.Item>
+  {/if}
+{/snippet}
+
+{#snippet discussItem()}
+  {#if actions.discuss}
+    {@const { label, shortcut: keys, problem, run } = actions.discuss}
+    <DropdownMenu.Item disabled={problem !== null} onSelect={() => (runWhenClosed = run)}>
+      {#if problem === null}
+        {label}
+      {:else}
+        <span class="flex flex-col">
+          {label}
+          <span class="text-xs">{problem}</span>
+        </span>
+      {/if}
+      {#if keys}{@render shortcut(keys)}{/if}
     </DropdownMenu.Item>
   {/if}
 {/snippet}
@@ -202,6 +224,12 @@
       if (isFocusTaken) {
         event.preventDefault();
         isFocusTaken = false;
+      }
+      if (runWhenClosed) {
+        event.preventDefault();
+        const run = runWhenClosed;
+        runWhenClosed = null;
+        run();
       }
     }}
     portalProps={{ disabled: true }}
@@ -280,6 +308,7 @@
         </DropdownMenu.Item>
       {/if}
       {@render zoomItem()}
+      {@render discussItem()}
       <DropdownMenu.Separator />
       {@render copyAndDuplicate(labels.copy)}
       <DropdownMenu.Separator />
@@ -324,6 +353,7 @@
         </DropdownMenu.Item>
       {/if}
       {@render zoomItem()}
+      {@render discussItem()}
       <DropdownMenu.Separator />
       {@render copyAndDuplicate(labels.copy)}
       <DropdownMenu.Separator />
@@ -337,6 +367,7 @@
       {/if}
       {@render colorSubmenu()}
       {@render zoomItem()}
+      {@render discussItem()}
       {#if actions.copy}
         <DropdownMenu.Item onSelect={actions.copy}>
           {labels.copyTables}{@render shortcut("Mod+C")}
@@ -354,6 +385,7 @@
       {#if actions.editNote}
         <DropdownMenu.Item onSelect={actions.editNote}>{labels.editNote}</DropdownMenu.Item>
       {/if}
+      {@render discussItem()}
       {#if actions.duplicate}
         <DropdownMenu.Item onSelect={actions.duplicate}>
           {labels.duplicate}{@render shortcut("Mod+D")}
@@ -407,6 +439,7 @@
           {messages.fitToView}{@render shortcut("Shift+1")}
         </DropdownMenu.Item>
       {/if}
+      {@render discussItem()}
     {/if}
   </DropdownMenu.Content>
 </DropdownMenu.Root>

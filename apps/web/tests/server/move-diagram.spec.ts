@@ -1,13 +1,13 @@
 // Moving a diagram on the server build: into a folder from a card's menu (DM-02.3), and to another
-// place from there and from Diagram settings (DM-06.4, DM-06.5). Each test starts its own fresh
-// server (server-fixture.ts).
+// place from there and from Diagram settings (DM-06.4, DM-06.5), with its discussions (DS-06.7). Each
+// test starts its own fresh server (server-fixture.ts).
 import type { Locator, Page } from "@playwright/test";
 
 import { openDiagramSettings } from "../e2e/diagram-settings-steps";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { openSwitchDiagram, switchChoices } from "../e2e/switch-diagram-pages";
 import { shareShopWithMember, readTeamId } from "./access-steps";
-import { setUpThroughApi } from "./account-steps";
+import { member, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
 import {
   cardOf,
   expectCardNames,
@@ -17,9 +17,31 @@ import {
   storeDiagram,
   storeFolder,
 } from "./dashboard-pages";
-import { onlineShopId } from "./diagram-steps";
+import {
+  onlineShopId,
+  onlineShopText,
+  openOnlineShop,
+  pageInAnotherBrowser,
+} from "./diagram-steps";
+import {
+  answerThroughApi,
+  discussionRow,
+  discussionsAddress,
+  messageShown,
+  openDiscussion,
+  openDiscussionsTab,
+  resolveThroughApi,
+  startDiscussionThroughApi,
+} from "./discussion-steps";
 import { expect, test } from "./server-fixture";
-import { cleo, createTeam, makeTeamOfThree, readPeople } from "./team-steps";
+import {
+  cleo,
+  createTeam,
+  joinTeam,
+  makeTeamOfThree,
+  readPeople,
+  signUpInPage,
+} from "./team-steps";
 
 const moveToFolder = (page: Page) => page.getByRole("menuitem", { name: "Move to folder" });
 const moveTo = (page: Page) => page.getByRole("menuitem", { name: "Move to", exact: true });
@@ -207,11 +229,80 @@ test("DM-06.4 a personal diagram goes to the team chosen, and nobody loses acces
   await expect(outlook(dialog)).toContainText("Nobody loses access.");
   await expect(outlook(dialog)).toContainText("The people of Shop get the access");
   await expect(outlook(dialog)).not.toContainText("public");
+  await expect(outlook(dialog)).not.toContainText("discussion");
   await moveButton(dialog).click();
   await expect(cardOf(page, ordersId)).toHaveCount(0);
   await expect(page.locator("[data-place-switcher]")).toBeFocused();
   await page.goto(`/?team=${shopId}`);
   await expectCardNames(page, ["Orders"]);
+});
+
+test("DS-06.7 Move to says that the discussions go along, and who lost the diagram finds none", async ({
+  page,
+  request,
+  browser,
+  server,
+}) => {
+  // The page is the member's, who may comment; the team's owner moves the shop.
+  await shareShopWithMember(page, request, "comment");
+  const teamId = await readTeamId(request);
+  const threadId = await startDiscussionThroughApi(page.request, "Why two totals?");
+  await answerThroughApi(request, threadId, "One is a copy.");
+  for (const text of ["Is this table used?", "Who owns this?"]) {
+    await startDiscussionThroughApi(request, text);
+  }
+  await resolveThroughApi(request, await startDiscussionThroughApi(request, "Is this done?"));
+
+  const ownerPage = await pageInAnotherBrowser(browser, server.origin);
+  await ownerPage.goto(`/?team=${teamId}`);
+  const dialog = await openMoveDialog(ownerPage, { id: onlineShopId, name: "Online shop" });
+  await expect(outlook(dialog)).toContainText("1 person loses access.");
+  await expect(outlook(dialog)).toContainText(
+    "Its 4 discussions go with it, and the people there can read them.",
+  );
+  await moveButton(dialog).click();
+  await expect(dialog).toHaveCount(0);
+
+  for (const address of [discussionsAddress, `${discussionsAddress}/${threadId}`]) {
+    expect((await page.request.get(address)).status(), address).toBe(404);
+  }
+  await openOnlineShop(ownerPage);
+  await openDiscussionsTab(ownerPage);
+  await openDiscussion(ownerPage, "Why two totals?");
+  await expect(messageShown(ownerPage, "One is a copy.")).toBeVisible();
+});
+
+test("DS-06.7 the people of the team a diagram comes into read its discussion in the panel", async ({
+  page,
+  request,
+  browser,
+  server,
+}) => {
+  await setUpThroughApi(request);
+  await openSignUpThroughApi(request, true);
+  const teamId = await createTeam(request, "Shop");
+  await signUpInPage(page, member);
+  await joinTeam(request, page.request, teamId, { email: member.email, role: "member" });
+  const created = await request.post("/api/diagrams", {
+    data: onlineShopText,
+    headers: { "Content-Type": "application/json" },
+  });
+  expect(created.status()).toBe(201);
+  await startDiscussionThroughApi(request, "Why two totals?");
+  expect((await page.request.get(discussionsAddress)).status()).toBe(404);
+
+  const ownerPage = await pageInAnotherBrowser(browser, server.origin);
+  await ownerPage.goto("/");
+  const dialog = await openMoveDialog(ownerPage, { id: onlineShopId, name: "Online shop" });
+  await expect(outlook(dialog)).toContainText(
+    "Its discussion goes with it, and the people there can read it.",
+  );
+  await moveButton(dialog).click();
+  await expect(dialog).toHaveCount(0);
+
+  await openOnlineShop(page);
+  await openDiscussionsTab(page);
+  await expect(discussionRow(page, "Why two totals?")).toBeVisible();
 });
 
 test("DM-06.4 a refusal is said in the dialog, and nothing has moved", async ({

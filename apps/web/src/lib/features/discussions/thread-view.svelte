@@ -1,0 +1,415 @@
+<!--
+  One discussion: what it is about, Resolve or Reopen, its messages from the newest page on, and the
+  field for an answer. Somebody who may only read has the messages alone (DS-06.6).
+-->
+<script lang="ts">
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
+  import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
+  import LinkIcon from "@lucide/svelte/icons/link";
+  import LocateIcon from "@lucide/svelte/icons/locate";
+  import { tick } from "svelte";
+
+  import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
+  import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
+
+  import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
+  import type { DiscussionAnchor, DiscussionMessage } from "#lib/server-api/discussions-client.ts";
+
+  import DeleteDiscussionDialog from "./delete-discussion-dialog.svelte";
+  import type { DiscussedObject } from "./discussion-object.ts";
+  import {
+    canChangeMessage,
+    canDeleteMessage,
+    canDeleteThread,
+    canWrite,
+    type DiscussionReader,
+  } from "./discussion-rights.ts";
+  import MessageField from "./message-field.svelte";
+  import MessageText from "./message-text/message-text.svelte";
+  import { readMessage } from "./message-text/read-message.ts";
+  import MessageTime from "./message-time.svelte";
+  import MessageView from "./message-view.svelte";
+  import ObjectLabel from "./object-label.svelte";
+  import ProblemLine from "./problem-line.svelte";
+  import { MessageAnnouncer } from "./message-announcer.ts";
+  import { whenSeen } from "./seen-messages.ts";
+  import type { ThreadState } from "./thread-state.svelte.ts";
+  import UnsentText from "./unsent-text.svelte";
+
+  type Props = {
+    thread: ThreadState;
+    reader: DiscussionReader;
+    /** What stands in place of the field for somebody who may not write. */
+    readOnlyReason: string;
+    /** Whether what is seen is marked as read; not once the access or the session ended. */
+    isMarkingRead: boolean;
+    /** What a thread says that is not there. */
+    goneReason: string;
+    describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
+    now: Date;
+    onBack: () => void;
+    onShowOnCanvas: (anchor: DiscussionAnchor) => void;
+    onCopyLink: (threadId: string) => void;
+    /** Puts the focus on what the panel shows after this thread is gone from it. */
+    onFocusShown: () => void;
+  };
+
+  let {
+    thread,
+    reader,
+    readOnlyReason,
+    isMarkingRead,
+    goneReason,
+    describeObject,
+    now,
+    onBack,
+    onShowOnCanvas,
+    onCopyLink,
+    onFocusShown,
+  }: Props = $props();
+
+  const view = $derived(thread.view);
+  const mayWrite = $derived(canWrite(reader));
+  const discussedObject = $derived(
+    thread.thread === null ? null : describeObject(thread.thread.anchor),
+  );
+
+  /** What was typed and has no field here any more. */
+  const textsWithoutField = $derived.by(() => {
+    const drafts = thread.changesOutOfView.map(({ draft }) => draft);
+    if (!mayWrite) {
+      for (const message of thread.messages) {
+        const change = message.text === null ? null : thread.changeOf(message.id);
+        if (change?.isUnsent) {
+          drafts.push(change);
+        }
+      }
+    }
+    if ((!mayWrite || view.kind === "gone") && thread.answer.isUnsent) {
+      drafts.push(thread.answer);
+    }
+    return drafts.map((draft) => draft.text);
+  });
+
+  let scroller = $state<HTMLElement | null>(null);
+  let hasShownNewest = false;
+
+  function scrollToNewest() {
+    if (scroller) {
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+  }
+
+  // It opens at the newest message.
+  $effect(() => {
+    if (view.kind === "ready" && scroller && !hasShownNewest) {
+      hasShownNewest = true;
+      scrollToNewest();
+    }
+  });
+
+  $effect(() => {
+    if (thread.sendingMessage !== null) {
+      scrollToNewest();
+    }
+  });
+
+  /**
+   * Anew after every reading, also one that brought nothing: a mark that did not get through goes out
+   * again then.
+   */
+  const newestMessage = $derived(isMarkingRead ? thread.messages.at(-1) : undefined);
+
+  const markReadWhenSeen = (message: DiscussionMessage) =>
+    whenSeen(() => void thread.markRead(message));
+
+  const announcer = new MessageAnnouncer();
+  /** What a screen reader hears of messages that came in while the thread is open (DS-02.7). */
+  let announcement = $state.raw({ text: "" });
+
+  $effect(() => {
+    if (view.kind === "ready") {
+      const news = announcer.newsIn(view.messages, reader.userId);
+      if (news !== null) {
+        announcement = { text: news };
+      }
+    }
+  });
+
+  /** The messages in view stay where they are while older ones come in above them. */
+  async function showOlder() {
+    if (thread.isReadingOlder) {
+      return;
+    }
+    const heightBelow = scroller ? scroller.scrollHeight - scroller.scrollTop : 0;
+    await thread.showOlder();
+    await tick();
+    if (scroller) {
+      scroller.scrollTop = scroller.scrollHeight - heightBelow;
+      if (view.kind === "ready" && view.olderCursor === null) {
+        // The button is gone, and the focus with it.
+        scroller.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  /** Resolve becomes Undo and then Reopen in one button, which keeps the focus meanwhile. */
+  function changeStatus() {
+    if (thread.isChangingStatus) {
+      return;
+    }
+    if (view.kind === "ready" && view.thread.status === "open") {
+      void thread.resolve();
+    } else {
+      void thread.reopen();
+    }
+  }
+
+  const statusLabel = $derived(
+    view.kind === "ready" && view.thread.status === "open"
+      ? discussionMessages.resolve
+      : thread.undoOffer.isOpen
+        ? discussionMessages.undo
+        : discussionMessages.reopen,
+  );
+
+  let isDeleteOpen = $state(false);
+  /** The message to delete, null for the whole discussion. */
+  let messageToDelete = $state.raw<DiscussionMessage | null>(null);
+  /** A problem of an earlier try says nothing about this one. */
+  let hasTriedToDelete = $state(false);
+
+  function askToDelete(message: DiscussionMessage | null) {
+    messageToDelete = message;
+    hasTriedToDelete = false;
+    isDeleteOpen = true;
+  }
+
+  async function deleteAsked() {
+    hasTriedToDelete = true;
+    const isDeleted =
+      messageToDelete === null
+        ? await thread.deleteThread()
+        : await thread.deleteMessage(messageToDelete);
+    if (isDeleted) {
+      isDeleteOpen = false;
+      // With the whole thread this view is gone too, and the dialog gives no focus back.
+      await tick();
+      onFocusShown();
+    }
+  }
+
+  let threadMenuButton = $state<HTMLElement | null>(null);
+
+  /** Back to the menu the question came from, unless that is gone with what was deleted. */
+  function focusAfterQuestion() {
+    const menuButton =
+      messageToDelete === null
+        ? threadMenuButton
+        : scroller?.querySelector<HTMLElement>(
+            `[data-discussion-message="${messageToDelete.id}"] [data-message-menu]`,
+          );
+    if (menuButton?.isConnected) {
+      menuButton.focus();
+    } else {
+      onFocusShown();
+    }
+  }
+</script>
+
+<div class="relative flex h-full min-h-0 flex-col" data-discussion-thread={thread.id}>
+  <!-- On the page from the start, since only a change of it is read out. -->
+  <div class="sr-only" role="status" data-thread-announcement>
+    <!-- Anew each time, or the same words a second time would not be read out. -->
+    {#key announcement}<p>{announcement.text}</p>{/key}
+  </div>
+  <div class="flex shrink-0 flex-col gap-1.5 border-b p-2">
+    <div class="flex items-center gap-0.5">
+      <Button variant="ghost" size="sm" class="mr-auto" onclick={onBack} data-discussions-focus>
+        <ArrowLeftIcon aria-hidden="true" />{discussionMessages.back}
+      </Button>
+      {#if view.kind === "ready"}
+        {@const { anchor } = view.thread}
+        {#if anchor.kind !== "diagram"}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            class="text-muted-foreground"
+            title={discussionMessages.showOnCanvas}
+            aria-label={discussionMessages.showOnCanvas}
+            disabled={!discussedObject?.isOnCanvas}
+            onclick={() => onShowOnCanvas(anchor)}
+          >
+            <LocateIcon aria-hidden="true" />
+          </Button>
+        {/if}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="text-muted-foreground"
+          title={discussionMessages.copyLink}
+          aria-label={discussionMessages.copyLink}
+          onclick={() => onCopyLink(thread.id)}
+        >
+          <LinkIcon aria-hidden="true" />
+        </Button>
+        {#if canDeleteThread(reader, view)}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  bind:ref={threadMenuButton}
+                  variant="ghost"
+                  size="icon-sm"
+                  class="text-muted-foreground"
+                  aria-label={discussionMessages.threadActions}
+                >
+                  <EllipsisIcon aria-hidden="true" />
+                </Button>
+              {/snippet}
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Content align="end" class="w-44">
+              <DropdownMenu.Item variant="destructive" onSelect={() => askToDelete(null)}>
+                {discussionMessages.deleteThread}
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Root>
+        {/if}
+      {/if}
+    </div>
+    {#if view.kind === "ready" && discussedObject !== null}
+      <div class="flex min-h-7 items-center justify-between gap-2 pl-2.5 text-sm font-medium">
+        <h2 class="min-w-0"><ObjectLabel {discussedObject} /></h2>
+        {#if mayWrite}
+          <Button
+            variant="outline"
+            size="sm"
+            class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            aria-disabled={thread.isChangingStatus}
+            onclick={changeStatus}
+          >
+            {statusLabel}
+          </Button>
+        {/if}
+      </div>
+      {#if view.thread.status === "resolved"}
+        <p class="pl-2.5 text-xs wrap-anywhere text-muted-foreground" data-resolved-by>
+          {discussionMessages.resolvedBy(
+            view.thread.resolvedBy?.name ?? discussionMessages.deletedAccount,
+          )}
+          {#if view.thread.resolvedAt !== null}
+            · <MessageTime at={view.thread.resolvedAt} {now} />
+          {/if}
+        </p>
+      {/if}
+      {#if thread.statusProblem !== null}
+        <ProblemLine problem={thread.statusProblem} />
+      {/if}
+      {#if thread.readProblem !== null}
+        <ProblemLine problem={thread.readProblem} onTryAgain={() => void thread.load()} />
+      {/if}
+    {/if}
+  </div>
+
+  {#if view.kind === "ready"}
+    <!-- It scrolls, so the keyboard has to reach it. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div
+      bind:this={scroller}
+      role="group"
+      aria-label={discussionMessages.messages}
+      tabindex="0"
+      class="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+    >
+      {#if view.olderCursor !== null}
+        <div class="flex flex-col items-center gap-1 px-3 pt-2">
+          <Button
+            variant="outline"
+            size="xs"
+            class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            aria-disabled={thread.isReadingOlder}
+            onclick={() => void showOlder()}
+          >
+            {discussionMessages.olderMessages}
+          </Button>
+          {#if thread.olderProblem !== null}
+            <ProblemLine problem={thread.olderProblem} />
+          {/if}
+        </div>
+      {/if}
+      <ul class="divide-y">
+        {#each view.messages as message (message.id)}
+          <MessageView
+            {message}
+            {now}
+            change={mayWrite ? thread.changeOf(message.id) : null}
+            onStartChange={canChangeMessage(reader, message)
+              ? () => thread.startChange(message)
+              : undefined}
+            onDelete={canDeleteMessage(reader, message) ? () => askToDelete(message) : undefined}
+            onSaveChange={() => thread.saveChange(message.id)}
+            onCancelChange={() => thread.cancelChange(message.id)}
+          />
+        {/each}
+        {#if thread.sendingMessage !== null}
+          <li class="flex flex-col gap-1 px-3 py-2.5 opacity-70" data-sending-message>
+            <p role="status" class="text-xs text-muted-foreground">{discussionMessages.sending}</p>
+            <MessageText nodes={readMessage(thread.sendingMessage.text)} />
+          </li>
+        {/if}
+      </ul>
+      {#if newestMessage}
+        <!-- The end of the newest message, which takes no space of its own. -->
+        <div aria-hidden="true" class="-mt-px h-px" {@attach markReadWhenSeen(newestMessage)}></div>
+      {/if}
+    </div>
+  {:else}
+    <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+      {#if view.kind === "loading"}
+        <p role="status" class="text-sm text-muted-foreground">
+          {discussionMessages.loadingThread}
+        </p>
+      {:else if view.kind === "failed"}
+        <ProblemLine problem={view.problem} onTryAgain={() => void thread.load()} />
+      {:else}
+        <p role="status" class="text-sm text-muted-foreground">{goneReason}</p>
+      {/if}
+    </div>
+  {/if}
+
+  {#if textsWithoutField.length > 0}
+    <div class="flex max-h-1/2 shrink-0 flex-col gap-2 overflow-y-auto border-t p-2">
+      {#each textsWithoutField as text, index (index)}
+        <UnsentText {text} />
+      {/each}
+    </div>
+  {/if}
+  {#if view.kind === "ready"}
+    <div class="shrink-0 border-t p-2">
+      {#if mayWrite}
+        <MessageField
+          draft={thread.answer}
+          fieldId="discussion-answer"
+          label={discussionMessages.fields.answer}
+          hint={view.thread.status === "resolved" ? discussionMessages.answerReopens : null}
+          isSentTextShownElsewhere
+          onSend={() => void thread.send()}
+          onLeaveEmpty={onBack}
+        />
+      {:else}
+        <p class="text-xs text-muted-foreground">{readOnlyReason}</p>
+      {/if}
+    </div>
+  {/if}
+</div>
+
+<DeleteDiscussionDialog
+  isOpen={isDeleteOpen}
+  kind={messageToDelete === null ? "thread" : "message"}
+  isDeleting={thread.isDeleting}
+  problem={hasTriedToDelete ? thread.deleteProblem : null}
+  onDelete={() => void deleteAsked()}
+  onClose={() => (isDeleteOpen = false)}
+  onReturnFocus={focusAfterQuestion}
+/>

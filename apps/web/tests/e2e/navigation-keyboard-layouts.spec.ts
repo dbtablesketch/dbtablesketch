@@ -11,33 +11,9 @@ import {
   tableCount,
   clickHeader,
 } from "./canvas-behavior-pages";
+import { pressOnLayout } from "./keyboard-layout-events";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
-
-type LayoutKeyEvent = {
-  key: string;
-  code: string;
-  ctrlKey?: boolean;
-  shiftKey?: boolean;
-  altKey?: boolean;
-};
-
-/** Sends one key press the way a keyboard with another layout reports it. */
-async function pressOnLayout(page: Page, keyEvent: LayoutKeyEvent): Promise<void> {
-  await page.evaluate((pressed) => {
-    const eventOptions = {
-      key: pressed.key,
-      code: pressed.code,
-      ctrlKey: pressed.ctrlKey ?? false,
-      shiftKey: pressed.shiftKey ?? false,
-      altKey: pressed.altKey ?? false,
-      bubbles: true,
-      cancelable: true,
-    };
-    document.body.dispatchEvent(new KeyboardEvent("keydown", eventOptions));
-    document.body.dispatchEvent(new KeyboardEvent("keyup", eventOptions));
-  }, keyEvent);
-}
 
 const zoomLevel = (page: Page) => page.locator("[data-zoom-level]");
 const shortcutsSheet = (page: Page) => page.getByRole("dialog", { name: "Keyboard shortcuts" });

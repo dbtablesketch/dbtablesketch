@@ -12,6 +12,7 @@ import {
   type ChangeMarks,
   type MarkedKind,
 } from "#lib/features/canvas-ui/change-marks.ts";
+import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
 import type { ScreenPointer } from "#lib/features/canvas-ui/edge-scroll.ts";
 import type { HoveredLine } from "#lib/features/canvas-ui/line-hover.ts";
 import type { ManualRoute } from "#lib/features/canvas-ui/manual-route.ts";
@@ -32,6 +33,8 @@ export type CanvasCallbacks = {
   showTableInCode?: (tableId: Id) => void;
   /** The table menu's View docs (DC-07.2); without it, as on a canvas with no editor, no such item. */
   viewTableDocs?: (tableId: Id) => void;
+  /** The menu's Discuss (DS-02.1), where the diagram has discussions. */
+  findDiscussMenuItem?: FindDiscussMenuItem;
   /**
    * Double-clicking a column opens its table in the Tables list with the column's name field
    * focused and its text selected, as the design preview does.
