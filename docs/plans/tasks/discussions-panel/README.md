@@ -53,6 +53,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - Server e2e tests go in small files `apps/web/tests/server/discussions-<topic>.spec.ts` with their steps in `discussion-steps.ts`; each opens its own page and diagram.
 - `live-editor` (#1213) is not merged when parts 1 and 2 run: they touch only files of their own. Part 3 begins once it is in `develop` and merges develop in first; what the parts from 3 on say about the live editor is read against the merged code.
 - `presence` may run beside this one from part 3 on: leave `features/presence/`, `features/live/` and the canvas's layers alone.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
