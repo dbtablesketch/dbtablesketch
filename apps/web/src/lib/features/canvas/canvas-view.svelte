@@ -328,13 +328,14 @@
 
   let rectanglesLayer = $state<TableRectanglesLayer | null>(null);
 
-  /** The table drawn under a pointer event while the tables are rectangles, or null. */
-  function rectangleTableAt(event: MouseEvent): Id | null {
+  /** The table drawn at a point, as a pointer event has it, while the tables are rectangles, or null. */
+  function rectangleTableAt({ clientX, clientY }: { clientX: number; clientY: number }): Id | null {
     if (!isDrawingRectangles || !rectanglesLayer) {
       return null;
     }
-    return rectanglesLayer.tableAtClientPoint(event.clientX, event.clientY);
+    return rectanglesLayer.tableAtClientPoint(clientX, clientY);
   }
+  canvas.rectangleTableAt = rectangleTableAt;
 
   /** A rectangle was double-clicked: select its table and zoom to it, as Zoom to selection (D3). */
   function zoomToTable(tableId: Id): void {

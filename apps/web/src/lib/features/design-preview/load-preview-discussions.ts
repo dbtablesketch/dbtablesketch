@@ -21,6 +21,7 @@ export type PreviewDiscussionsAccess = {
   label: string;
   loadTab: () => Promise<typeof import("./preview-discussions-tab.svelte")>;
   loadBadges: () => Promise<typeof import("./preview-discussion-badges.svelte")>;
+  loadChoosingLine: () => Promise<typeof import("./preview-choosing-line.svelte")>;
   /** The numbers of the tab, asked for only where the canvas has badges. */
   loadSummary: () => Promise<DiscussionSummary>;
   unreadNote: string;
@@ -65,6 +66,7 @@ function createAccess(
     label: discussionCommandMessages.discussions,
     loadTab: () => import("./preview-discussions-tab.svelte"),
     loadBadges: () => import("./preview-discussion-badges.svelte"),
+    loadChoosingLine: () => import("./preview-choosing-line.svelte"),
     loadSummary: async () => {
       const { previewDiscussionsOf } = await import("./preview-discussions.ts");
       return (await previewDiscussionsOf(diagram, level, hasBadges)).summary;

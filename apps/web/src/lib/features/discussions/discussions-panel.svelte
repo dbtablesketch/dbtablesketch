@@ -27,6 +27,7 @@
   import ObjectLabel from "./object-label.svelte";
   import { ThreadListPlace } from "./thread-list-place.svelte.ts";
   import ThreadList from "./thread-list.svelte";
+  import type { ThreadState } from "./thread-state.svelte.ts";
   import ThreadView from "./thread-view.svelte";
   import UnsentText from "./unsent-text.svelte";
 
@@ -44,6 +45,8 @@
     /** What a new discussion is about: the one selected object, else the diagram; null for several. */
     newThreadAnchor: () => DiscussionAnchor | null;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
+    /** Calls back once the page has a canvas, where an object can be chosen (DS-05.3). */
+    whenCanvasShown: (then: () => void) => void;
     onCopyLink: (threadId: string) => void;
   };
 
@@ -57,6 +60,7 @@
     end = null,
     newThreadAnchor,
     onShowOnCanvas,
+    whenCanvasShown,
     onCopyLink,
   }: Props = $props();
 
@@ -154,6 +158,15 @@
     void focusAfterShown();
   }
 
+  function attachElsewhere(thread: ThreadState) {
+    whenCanvasShown(() => {
+      // It may have been left before the canvas was there.
+      if (discussions.openThread === thread) {
+        discussions.attachMode.start(thread);
+      }
+    });
+  }
+
   async function startThread(start: () => Promise<boolean>) {
     if ((await start()) && discussions.openThread !== null) {
       await focusAfterShown();
@@ -191,6 +204,8 @@
         onBack={goBack}
         {onShowOnCanvas}
         {onCopyLink}
+        onAttachElsewhere={() => attachElsewhere(thread)}
+        onDetach={() => void discussions.attachMode.detach(thread)}
         onFocusShown={focusShown}
       />
     {/key}

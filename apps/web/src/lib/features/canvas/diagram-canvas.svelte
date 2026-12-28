@@ -58,6 +58,8 @@
     presence?: DiagramPresence | null;
     /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
     layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
+    /** A line at the top of the canvas, before its objects in the order of Tab (DS-05.3). */
+    lineOverCanvas?: Snippet | undefined;
   };
 
   let {
@@ -69,6 +71,7 @@
     controls,
     presence = null,
     layerOverObjects,
+    lineOverCanvas,
   }: Props = $props();
 
   const commands = useCommandRegistry();
@@ -204,6 +207,7 @@
   <!-- Read with the region (TH-04.5); Svelte Flow drops its own node description while its
        keyboard handling is off. -->
   <p id={helpId} class="sr-only">{messages.canvas.help}</p>
+  {@render lineOverCanvas?.()}
   <svelte:boundary>
     <SvelteFlowProvider>
       <CanvasView

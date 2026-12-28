@@ -147,6 +147,7 @@
   import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
 
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
+  import type { AttachMode } from "#lib/features/discussions/attach-mode.svelte.ts";
   import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
   import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
   import type { PreviewCanvasView } from "./preview-canvas-view.ts";
@@ -392,6 +393,8 @@
   if (areBadgesShown) {
     void discussions?.loadSummary().then((summary) => (discussionSummary = summary));
   }
+  /** How an object is chosen for a discussion (DS-05.3), once somebody began to. */
+  let attachMode = $state.raw<AttachMode | null>(null);
   // Without the tab, in the static build, the panel shows Issues.
   if (shownOnOpen === "discussions") {
     editor.showRightPanelTab("discussions");
@@ -1555,6 +1558,13 @@
               {/if}
             {/await}
           {/snippet}
+          {#snippet choosingLine()}
+            {#await discussions?.loadChoosingLine() then PreviewChoosingLine}
+              {#if PreviewChoosingLine && attachMode}
+                <PreviewChoosingLine.default {attachMode} level={shownLevel} />
+              {/if}
+            {/await}
+          {/snippet}
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
@@ -1562,6 +1572,9 @@
             otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
             {otherSelections}
             layerOverObjects={areBadgesShown ? discussionBadges : undefined}
+            lineOverCanvas={attachMode?.thread && !editor.isPresenting && !comparedVersion
+              ? choosingLine
+              : undefined}
           />
         {/snippet}
       </CodeSplit>
@@ -1592,6 +1605,7 @@
               level={shownLevel}
               {now}
               hasBadges={areBadgesShown}
+              onStartChoosing={(startedMode) => (attachMode = startedMode)}
             />
           {/if}
         {/await}

@@ -6,6 +6,7 @@ import { setUpThroughApi } from "./account-steps";
 import {
   answerField,
   chooseInMessageMenu,
+  choicesForDiscussion,
   discussionRow,
   discussionRows,
   discussionsPanel,
@@ -261,7 +262,7 @@ test("DS-06.6 the preview offers what the level allows", async ({ page }) => {
   await expect(panelButton(page, "Resolve")).toBeVisible();
   // Only the person's own message has a menu, and the discussion is somebody else's.
   await expect(messageMenus).toHaveCount(1);
-  await expect(panelButton(page, "Discussion actions")).toHaveCount(0);
+  expect(await choicesForDiscussion(page)).toEqual(["Attach to another object", "Detach"]);
 });
 
 test("DS-10.4 the field counts from 9,000 characters on and sends no more than 10,000", async ({

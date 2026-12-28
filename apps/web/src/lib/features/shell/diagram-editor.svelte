@@ -2195,6 +2195,17 @@
       !host.isBehindDocs,
   );
 
+  /** The panel while an object is chosen for one of its discussions (DS-05.3), else null. */
+  const choosingDiscussions = $derived(
+    layout.isPresenting || comparedVersion !== null || host.isBehindDocs
+      ? null
+      : (discussions?.choosing ?? null),
+  );
+
+  /** The table drawn there as a rectangle, zoomed far out on a large diagram. */
+  const tableAtPoint = (clientX: number, clientY: number) =>
+    canvas.rectangleTableAt({ clientX, clientY });
+
   /** The view commands whose keys still work while presenting (CV-20.2). */
   const presentingCommandIds = ["view.zoomIn", "view.zoomOut", "view.fitToView"] as const;
 
@@ -2518,6 +2529,19 @@
                 {/if}
               {/await}
             {/snippet}
+            {#snippet choosingLine()}
+              {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
+                {#if ChoosingLine && discussions && choosingDiscussions}
+                  <ChoosingLine.default
+                    attachMode={choosingDiscussions.discussions.attachMode}
+                    findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
+                    mayWrite={discussions.level !== "view"}
+                    isOffline={liveSaving?.isOffline ?? false}
+                    {tableAtPoint}
+                  />
+                {/if}
+              {/await}
+            {/snippet}
             <DiagramCanvas
               {session}
               {index}
@@ -2526,6 +2550,7 @@
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
               {presence}
               layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
+              lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
             />
           {/snippet}
         </CodeSplit>
@@ -2557,6 +2582,7 @@
               {discussions}
               openCount={session.openCount}
               onShowOnCanvas={showDiscussedObject}
+              whenCanvasShown={(then) => void withCanvasShown(layout, then)}
             />
           {/if}
         {/snippet}

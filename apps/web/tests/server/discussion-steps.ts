@@ -57,6 +57,25 @@ export async function chooseInMessageMenu(
   await page.getByRole("menuitem", { name: choice }).click();
 }
 
+/** Opens the menu of the open discussion and answers what it offers. */
+export async function choicesForDiscussion(page: Page): Promise<string[]> {
+  await panelButton(page, "Discussion actions").click();
+  const choices = page.getByRole("menuitem");
+  await expect(choices.first()).toBeVisible();
+  const names = (await choices.allTextContents()).map((name) => name.trim());
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  return names;
+}
+
+export async function chooseForDiscussion(
+  page: Page,
+  choice: "Attach to another object" | "Detach" | "Delete discussion",
+): Promise<void> {
+  await panelButton(page, "Discussion actions").click();
+  await page.getByRole("menuitem", { name: choice }).click();
+}
+
 export async function expectNoAxeViolationsInPanel(page: Page, where: string): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
     .include('[data-editor-region="right-panel"]')

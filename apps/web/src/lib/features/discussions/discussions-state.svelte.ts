@@ -10,6 +10,7 @@ import type {
   StartedThread,
 } from "#lib/server-api/discussions-client.ts";
 
+import { AttachMode, type TellOfAttaching } from "./attach-mode.svelte.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import { MessageDrafts, type NewThreadDraft } from "./message-drafts.svelte.ts";
 import { readFirstThreads, readNextThreads, type ReadThreads } from "./thread-list-pages.ts";
@@ -36,6 +37,8 @@ export type DiscussionsPorts = {
    * thread about a table that was just drawn would find no table there.
    */
   whenDiagramStored?: () => Promise<void>;
+  /** Says what came of attaching a thread elsewhere, nothing without it. */
+  tellOfAttaching?: TellOfAttaching;
   /** What ends the offer to undo a Resolve, a timer without it. */
   runLater?: RunLater;
 };
@@ -60,6 +63,8 @@ export class DiscussionsState {
 
   /** What was typed and not sent, here and in every thread. */
   readonly drafts: MessageDrafts;
+  /** While something is chosen that the open thread is to be about (DS-05.3). */
+  readonly attachMode: AttachMode;
 
   readonly listedThreads: ListedThread[] = $derived(
     this.list.kind === "ready" ? this.list.threads : [],
@@ -78,10 +83,12 @@ export class DiscussionsState {
     this.#unexpectedAnswer = unexpectedAnswer;
     this.#whenDiagramStored = ports.whenDiagramStored;
     this.drafts = new MessageDrafts({ makeId: () => ports.makeId(), unexpectedAnswer });
+    this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}));
     this.#threadTools = {
       requests,
       drafts: this.drafts,
       runLater: ports.runLater ?? runLaterByTimer,
+      whenDiagramStored: ports.whenDiagramStored,
       unexpectedAnswer,
       events: {
         onChanged: (thread) => this.#takeChange(thread),
@@ -295,6 +302,7 @@ export class DiscussionsState {
 
   #show(shown: ShownDiscussions): void {
     this.openThread?.leave();
+    this.attachMode.cancel();
     this.shown = shown;
   }
 

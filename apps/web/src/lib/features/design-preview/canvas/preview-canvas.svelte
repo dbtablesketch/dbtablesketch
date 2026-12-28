@@ -200,6 +200,8 @@
     otherSelections?: readonly OtherSelection[];
     /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
     layerOverObjects?: Snippet<[PreviewCanvasView]>;
+    /** A line at the top of the canvas, while an object is chosen for a discussion (DS-05.3). */
+    lineOverCanvas?: Snippet;
   };
 
   let {
@@ -209,6 +211,7 @@
     otherPointers = [],
     otherSelections = [],
     layerOverObjects,
+    lineOverCanvas,
   }: Props = $props();
 
   const editor = useEditorPreviewState();
@@ -1989,7 +1992,7 @@
     }
     if (finishedGesture.kind === "draw") {
       editor.presentation.finishStroke();
-    } else if (finishedGesture.kind === "pan" && !finishedGesture.hasMoved) {
+    } else if (finishedGesture.kind === "pan" && !finishedGesture.hasMoved && !lineOverCanvas) {
       editor.select(null);
     } else if (finishedGesture.kind === "move-tables" && !finishedGesture.hasMoved) {
       selectTableForEditing(finishedGesture.id);
@@ -2139,6 +2142,7 @@
 >
   <!-- Read with the region (TH-04.5), as on the real canvas. -->
   <p id="canvas-help" class="sr-only">{messages.canvas.help}</p>
+  {@render lineOverCanvas?.()}
   <!-- The grid (CV-02.3): the blueprint lines scroll with the board as its background; the
        shared dot grid, which scales with zoom, lies behind the view. -->
   {#if editor.gridStyle === "dots"}

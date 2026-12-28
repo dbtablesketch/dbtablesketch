@@ -96,6 +96,12 @@ export class EditorDiscussions {
       : [],
   );
 
+  /** The loaded panel while an object is chosen for one of its discussions (DS-05.3), else null. */
+  get choosing(): OpenedDiscussions | null {
+    const { opened } = this;
+    return opened === null || opened.discussions.attachMode.thread === null ? null : opened;
+  }
+
   get isOffered(): boolean {
     return this.#ports.level() !== null;
   }

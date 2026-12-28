@@ -2,7 +2,7 @@
 // they come back with the object, and a first message whose object goes while it is written.
 import type { Page } from "@playwright/test";
 
-import { card, clickHeader, header, note } from "../e2e/canvas-behavior-pages";
+import { card, clickHeader, note } from "../e2e/canvas-behavior-pages";
 import {
   askToRestoreVersion,
   confirmRestore,
@@ -12,13 +12,15 @@ import {
 } from "../e2e/version-pages";
 import { shareShopWithMember } from "./access-steps";
 import { setUpThroughApi } from "./account-steps";
+import { onlineShopText, storeOnlineShop } from "./diagram-steps";
 import {
-  onlineShopId,
-  onlineShopText,
-  openOnlineShop,
-  storedDiagram,
-  storeOnlineShop,
-} from "./diagram-steps";
+  openWholeShop,
+  replaceShop,
+  reviewNote,
+  sales,
+  shopWithoutThem,
+  users,
+} from "./discussed-shop";
 import { badgeOf } from "./discussion-badge-steps";
 import {
   answerField,
@@ -45,58 +47,12 @@ import { setPageVisibility } from "./sharing-steps";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-const users = { kind: "table", id: "users" } as const;
-const sales = { kind: "group", id: "sales" } as const;
-const reviewNote = { kind: "note", id: "note-review-key" } as const;
-
 const offer = (page: Page) => discussionsPanel(page).locator("[data-discussion-offer]");
-
-/** The shop with all of it in view. */
-async function openWholeShop(page: Page): Promise<void> {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await openOnlineShop(page);
-  await page.keyboard.press("Shift+1");
-  await expect(header(page, "users")).toBeInViewport();
-}
 
 async function deleteUsers(page: Page): Promise<void> {
   await selectTable(page, "users");
   await page.keyboard.press("Delete");
   await expect(card(page, "users")).toHaveCount(0);
-}
-
-type ShopDocument = {
-  schema: {
-    tables: { group_id: string | null }[];
-    groups: { id: string }[];
-    notes: { id: string }[];
-  };
-  layout: { groups: Record<string, unknown>; notes: Record<string, unknown> };
-};
-
-/** The shop as a file without the group and the note. */
-function shopWithoutThem(): string {
-  const shop = JSON.parse(onlineShopText) as ShopDocument;
-  shop.schema.groups = shop.schema.groups.filter(({ id }) => id !== sales.id);
-  shop.schema.notes = shop.schema.notes.filter(({ id }) => id !== reviewNote.id);
-  for (const table of shop.schema.tables) {
-    if (table.group_id === sales.id) {
-      table.group_id = null;
-    }
-  }
-  delete shop.layout.groups[sales.id];
-  delete shop.layout.notes[reviewNote.id];
-  return JSON.stringify(shop);
-}
-
-/** Saves the whole diagram through the API, as an import that replaces it does. */
-async function replaceShop(page: Page, text: string): Promise<void> {
-  const { revision } = await storedDiagram(page);
-  const stored = await page.request.put(`/api/diagrams/${onlineShopId}?base_revision=${revision}`, {
-    data: text,
-    headers: { "Content-Type": "application/json" },
-  });
-  expect(stored.status()).toBe(200);
 }
 
 test("DS-05.1 the discussions of a deleted table keep its name, and go on", async ({ page }) => {

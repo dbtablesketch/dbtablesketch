@@ -10,6 +10,7 @@ import type { DiscussionReader } from "#lib/features/discussions/discussion-righ
 import { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
 import { DiscussionsState } from "#lib/features/discussions/discussions-state.svelte.ts";
 import { FakeDiscussions } from "#lib/features/discussions/fake-discussions.ts";
+import { tellOfAttaching } from "#lib/features/discussions/tell-of-attaching.ts";
 import { tellingOfChanges } from "#lib/features/discussions/telling-of-changes.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 import type {
@@ -223,6 +224,7 @@ async function createPreviewDiscussions(
       requests: tellingOfChanges(slowed(requests), () => void summary.read()),
       makeId: newObjectId,
       unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
+      tellOfAttaching,
     }),
     reader: { userId: viewer.id, level },
     summary,

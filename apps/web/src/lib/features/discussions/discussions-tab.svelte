@@ -17,9 +17,10 @@
     /** How often the diagram was opened here: what is new meanwhile is read with it. */
     openCount: number;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
+    whenCanvasShown: (then: () => void) => void;
   };
 
-  let { discussions, openCount, onShowOnCanvas }: Props = $props();
+  let { discussions, openCount, onShowOnCanvas, whenCanvasShown }: Props = $props();
 
   /** The times in the panel are told from here, to the minute. */
   let now = $state.raw(new Date());
@@ -50,6 +51,7 @@
     end={discussions.end}
     newThreadAnchor={() => discussions.selectedAnchor}
     {onShowOnCanvas}
+    {whenCanvasShown}
     onCopyLink={(threadId) => void copyLink(threadId)}
   />
 {:else}

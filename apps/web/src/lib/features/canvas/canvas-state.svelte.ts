@@ -217,6 +217,8 @@ export class CanvasState {
    * with many tables in view, Svelte Flow then holds no table nodes. Set by the canvas.
    */
   isDrawingRectangles = $state(false);
+  /** The table drawn as a rectangle at a point of the page, or null. Set by the canvas. */
+  rectangleTableAt: (point: { clientX: number; clientY: number }) => Id | null = () => null;
   /** How many issues name each table, for the badge in its header (CV-23.1). */
   issueCountByTable = $state.raw<Readonly<Record<Id, number>>>({});
   /** Whether the document can be edited here (not read-only, not edited in another tab). */

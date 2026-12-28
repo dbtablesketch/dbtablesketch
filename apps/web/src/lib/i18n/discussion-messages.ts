@@ -66,6 +66,21 @@ export const discussionMessages = {
     copyByHand: "The browser did not allow it.",
   },
   threadActions: "Discussion actions",
+  /** Attaching a discussion to something else (DS-05.3). */
+  attaching: {
+    attachElsewhere: "Attach to another object",
+    detach: "Detach",
+    /** The line over the canvas meanwhile. */
+    choose: "Choose the table, group or note for this discussion.",
+    attached: (kind: DiscussedKind, name: string | null) =>
+      `The discussion is attached to the ${named(kind, name)}`,
+    detached: "The discussion is about the whole diagram",
+    /** Also right for a table that was never saved. */
+    objectGone: (kind: DiscussedKind, name: string | null) =>
+      `The saved diagram does not have the ${named(kind, name)}. The discussion stays where it was.`,
+    notAllowed: "You can no longer write here. The discussion stays where it was.",
+    offline: "The connection was lost. The discussion stays where it was.",
+  },
   /** What a screen reader hears when messages come in or an own one was stored. */
   messageSent: "Message sent",
   messageFrom: (author: string, beginning: string) => `${author}: ${beginning}`,
