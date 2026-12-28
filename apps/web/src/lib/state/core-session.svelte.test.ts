@@ -50,6 +50,22 @@ describe("CoreSession", () => {
     expect(session.isDirty).toBe(false);
   });
 
+  test("RT-01.2 the name, the database and the settings follow a change that is not one's own", async () => {
+    const client = startCoreWorker();
+    const session = new CoreSession(client);
+    sessions.push(session);
+    await session.start("test");
+    await session.open(bytesOf(blogFileText));
+
+    const ops = [
+      { op: "diagram.update" as const, set: { name: "Corner shop" } },
+      { op: "settings.update" as const, set: { comments_collapsed: true } },
+    ];
+    await client.request("apply", { label: "Not this session's", merge_key: null, ops });
+    await expect.poll(() => session.diagramName).toBe("Corner shop");
+    expect(session.areCommentsCollapsed).toBe(true);
+  });
+
   test("CM-03.6 the joined columns are read once, and again when a relationship changes", async () => {
     const session = await startedSession();
     await session.open(bytesOf(blogFileText));

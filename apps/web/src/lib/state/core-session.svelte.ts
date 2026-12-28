@@ -706,6 +706,11 @@ export class CoreSession {
         if (payload.counts) {
           this.counts = payload.counts;
         }
+        const { documentId } = this;
+        if (documentId && !this.isOwnChangePending && payload.ids.includes(documentId)) {
+          // Somebody else changed the name, the database or a setting; an own change reads them itself.
+          void this.#refreshSummary();
+        }
       }),
       client.on("history", (payload) => {
         this.history = {

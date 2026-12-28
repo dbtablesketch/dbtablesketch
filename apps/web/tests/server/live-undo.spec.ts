@@ -141,6 +141,7 @@ test("RT-01.8 a restore by somebody else keeps pan, zoom and what is left of the
   await expect(tableCount(page)).toContainText(/(^|\D)16 tables/);
   await clickHeader(page, "users");
   await clickHeader(page, "orders", ["Shift"]);
+  await page.getByRole("tab", { name: "Inspector" }).click();
   const selected = page.getByRole("region", { name: "Selected tables" });
   await expect(selected).toContainText("orders");
   const view = page.locator(".svelte-flow__viewport").first();

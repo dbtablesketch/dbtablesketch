@@ -200,6 +200,7 @@ test("RT-01.8 the selection, pan and zoom stay, and what is deleted leaves the s
   await clickHeader(page, "users");
   await clickHeader(page, "orders", ["Shift"]);
   await clickHeader(page, "products", ["Shift"]);
+  await page.getByRole("tab", { name: "Inspector" }).click();
   const selected = page.getByRole("region", { name: "Selected tables" });
   await expect(selected).toContainText("products");
   const view = page.locator(".svelte-flow__viewport").first();
