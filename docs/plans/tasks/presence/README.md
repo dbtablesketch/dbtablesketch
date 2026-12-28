@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/presence` | 2026-12-28 |
 | Branch | `feat/presence` from `origin/develop` at `bb9b668a`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#174] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-28 |
+| Pull request | #1243 (draft; part 5 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #174 (RT-02), with #1056 (RT-07.6); part sub-issues #1238 to #1242 (label `part`) | 2026-12-28 |
 | Criteria | RT-02.1 to RT-02.9 and RT-07.6, and RT-05.5's version for Restore (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
