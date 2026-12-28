@@ -87,7 +87,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 7 Offline and back (2026-12-28; what has not run again is in Handoff)
 - [x] Part 8 Code with several people (2026-12-28; its tests have not run yet, see Handoff)
 - [x] Part 9 Without a connection, and pictures (2026-12-28; its tests have not run yet, see Handoff)
-- [ ] Part 10 Fast enough, and ready
+- [x] Part 10 Fast enough, and ready (2026-12-28)
 
 ## Decisions
 
@@ -149,19 +149,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - Browser: `apps/web/tests/performance/live-speed.spec.ts` with the budget `live`, in the performance job, which builds an optimized server first.
   - Server: `tests/live_batch_speed.rs` (in place of the example), judged in the optimized step on both databases, and `live_document_memory.rs` in the core.
   - The two Rust tests of tagging in `live_saving.rs` name RT-07.5 now.
-- CI on `7b076e14` (before the merge of develop) passed its performance job with every live test; CI on the head commit decides, and the pull request is marked ready only once every check on it has passed.
+- CI: every one of the 62 checks passed on `8500a789`, with develop and `single-sign-on` in it: 542 server specs, 25 speed tests, the Rust tests on both databases and on Windows, and the acceptance check. The commit after it changes only this file; the pull request is marked ready once its checks have passed too.
 - What had failed on `5288872c`, mended in `8a311770`:
   - RT-06.1 was a fault of the app. CodeMirror stops measuring, and forgets to scroll by what came above, when nothing in sight has another height and nobody asked for a measurement. The trace had the scroll place at 1818 before and after. `applyCoreEdit` asks for one now; `elementAtHeight(0)` stays, since it makes that happen before the marks of the errors come.
   - RT-07.8, the diagram of the last release: the test was wrong. The file ends with a line break, which no answer has; opening changes nothing.
   - RT-07.8, the private diagram: the test was wrong. The thumbnail's own 60 seconds since the last one (DM-01.6) come on top of the 10.
   - SH-05.6: the window can be gone before the click has its answer; the test takes that.
 - Measured on CI:
-  - RT-01.2, 500 tables, eight rounds: a table added 48 to 75 ms, a column renamed 43 to 118, a table moved 47 to 68, about 48 in the middle. The budget is 200 ms (D49).
+  - RT-01.2, 500 tables, eight rounds: two runs: a table added 48 to 97 ms, a column renamed 39 to 129, a table moved 46 to 76, about 48 in the middle; the slowest is the first rename of each run. The budget is 200 ms (D49).
   - RT-01.9, 2,000 tables, ten changes a second: no task over 50 ms, standing still or panning, and no frame dropped.
   - RT-01.9 on the server, 2,000 tables (5.9 MB), the slowest of 100 beside storing it, SQLite and PostgreSQL: moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20. Storing one took 2.8 ms at most, so the 22 to 447 ms of `live-server` did not come again.
   - Not judged: opening that diagram 151 and 190 ms, saving it whole 252 and 284 ms at most.
   - Typing code while somebody else makes ten changes a second on 2,000 tables: no task over 50 ms (the question of part 8, for the log only).
-- JavaScript: 1,029,247 bytes with `single-sign-on`, measured here, of 1,030,000 (D50), so 753 are left.
+- JavaScript: 1,029,255 bytes with `single-sign-on` on CI, of 1,030,000 (D50), so 745 are left.
 - For the author of `presence` (RT-02): `presence` messages are read by the server and told to nobody yet, and `people` in `joined` is empty. Whether others are there is known only from their changes (`PictureTurn`, D43), which `presence` can replace. `live-speed.spec.ts` has `sendChanges`, a second person without the app, to measure cursors with.
 - Not measured: the bytes of a real diagram of 2,000 tables in the database. `live_log_size.rs` saves a document of 3 MB 20 times beside somebody who is live and checks the sums in the rows: more than 60 MB before the bound, and between 24 MiB and 24 MiB with one document more after it. For 5.9 MB that comes to 118 MB and about 30 MB, by calculation.
 - A "saved view" is in no table of 0.1.0-beta.2, so `live_old_diagrams.rs` has a diagram with two versions and a share link only. The document is the library of that release, which is the same file as today's.
