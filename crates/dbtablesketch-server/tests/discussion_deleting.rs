@@ -213,12 +213,13 @@ async fn ds_01_7_a_deleted_account_leaves_its_messages_and_nothing_of_the_person
         let server = start_discussing("account-deleted", AccessLevel::Comment).await;
         let (owner_token, member_token) = (&server.owner_token, &server.member_token);
         // One the member started and resolved, and one of the owner's with an answer of the member's.
+        // The member's own id is `numbered_id(2)`, so no message has it.
         let (members_thread_id, owners_thread_id) = (numbered_id(1), numbered_id(3));
         has_started(
             &server,
             member_token,
             &members_thread_id,
-            &numbered_id(2),
+            &numbered_id(6),
             "Mine",
         )
         .await;

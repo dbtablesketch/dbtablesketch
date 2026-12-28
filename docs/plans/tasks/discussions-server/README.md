@@ -104,7 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - Done: all five parts. Part 5: `PUBLIC_ROUTES` and `PublicRouter` in `features/sharing/public_routes.rs`, from which the routes with a share id and the embed's are built, with no answer changed; `tests/discussions_in_public.rs` (DS-07.1, DS-07.2, DS-07.3, DS-07.5) and `tests/discussions_in_documents.rs` (DS-01.4, DS-01.5), six tests on both databases.
 - `06-data-model.md` names the table where it says that no public route reads `discussion_count`.
-- CI: the runs of parts 3 and 4 were cancelled by the next push, so the run of part 5's commit is the first one to tell about all the tests of parts 3 to 5. #1202 is a draft until every check of its head commit has passed. If it is still a draft, start with its check runs.
+- CI: the runs of parts 3 and 4 were cancelled by the next push, so the run of `481dddc7` (part 5) was the first to tell about all their tests. One failed, on every system: `ds_01_7_a_deleted_account_...` of part 4 gave a message the id `numbered_id(2)`, which is also the member's user id, and then found it in the rows. The test has another id now; the server was right. #1202 is a draft until every check of its head commit has passed. If it is still a draft, start with its check runs.
 - `cargo clippy --all-targets` and `cargo fmt --check` pass. `bun run check` stops only at the web typecheck, since this worktree has no built `wasm-modules/`.
 - No line in the changelog: there is no screen yet, so nobody notices anything.
 - For `discussions-live-and-mails`: the mention of DS-07.1 goes into `discuss_library` of `tests/common/discussion_steps.rs`, which both new test files use; it counts seven events now.
