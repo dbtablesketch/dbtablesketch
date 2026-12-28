@@ -215,6 +215,8 @@ async fn member_changes(member: &mut LiveClient, number: i64, revision: i64) -> 
 #[tokio::test]
 async fn rt_04_3_a_new_grant_is_told_at_once_and_judges_the_next_batch() {
     let live = LiveServer::start("access-grant").await;
+    // A guest of a diagram gets no edit.
+    start_team(&live).await;
     live.grant(Some("edit")).await;
     let mut owner = live.owner_joins(1).await;
     let mut member = live.member_joins(1).await;
