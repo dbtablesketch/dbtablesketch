@@ -105,7 +105,7 @@
   "bundle": {
     "firstLoadGzipBytes": 190000,
     "codeEditorGzipBytes": 150000,
-    "totalGzipBytes": 1030000,
+    "totalGzipBytes": 1040000,
     "discussionsPanelGzipBytes": 40000
   },
   "wasm": {

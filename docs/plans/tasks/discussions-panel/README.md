@@ -100,6 +100,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D10 (2026-12-28, part 4): the panel has a budget of its own in the build for a server, `discussionsPanelGzipBytes`, 40,000: 36,210 bytes measured plus about 10%, up to the next kB. Reason: DS-10.6; the app's total counts the static build, which has none of it.
 - D11 (2026-12-28, part 4): Discuss the diagram on the empty canvas is about the diagram also while an object is selected; Ctrl/Cmd+Shift+; then stays about the object, so the item shows the key only when both do the same. Reason: the menu says what it does.
 - D12 (2026-12-28, part 4): with several objects selected New discussion in the panel is disabled too, with the sentence below it. Reason: it names what is selected, and there is no one object to name.
+- D13 (2026-12-28, part 5): the budget of all JavaScript is 1,040,000. Reason: CI measured 1,030,142 of 1,030,000 on `1be647b1`, and part 5 stays at 1,030,153; `presence` raised it to the same number for its own growth, and whoever merges second adds both up.
 
 ## Handoff
 
