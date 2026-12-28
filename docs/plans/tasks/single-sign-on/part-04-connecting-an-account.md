@@ -16,6 +16,16 @@ A person ties their account to the provider and unties it, and an account withou
 - `check_current_password` in `crates/dbtablesketch-server/src/features/accounts/account_service.rs` is the one place that asks for the password: changing the email or the password, and deleting the account.
 - `crates/dbtablesketch-server/src/features/accounts/security_notices.rs` sends AC-06.7's notices; a new one is a variant of `AccountChange`.
 - The email settings and other admin actions that ask for a password: `grep -rn current_password` finds them.
+- Every push so far cancelled the run before it, so no Rust, PostgreSQL or server e2e job has finished on this branch. For this part that goes before the rule about not waiting: do not push before the run of `5c2a901b` has ended, read all of it, and fix what failed first. Work on meanwhile, with local commits.
+- No API path but health and setup answers before the first admin exists (`auth/guards.rs`, `setup_required`). A provider from the environment with `sso_creates_accounts` on would else make a member and lock the setup for good: add a test that `start` (both methods) and `callback` answer `setup_required` there and make nobody.
+- What is refused while connecting or signing in again leads back to `/settings/account?error=<code>` (or to the page that asked), not to `/login`: the person is signed in. The session stays as it is, also after a success: connecting starts no new one.
+- The callback of a connecting attempt needs all three: the attempt's cookie, the session it was started from still working, and that session's account not suspended. Test each alone.
+- An account has at most one identity of an issuer (a unique index). Connecting a second one must have an answer of its own and not a 500. After the admin has set another issuer an account can have an identity of the old one: Disconnect and `last_sign_in_method` are about the provider in use, and an old identity is no way to sign in.
+- Two requests at once must not take the last way to sign in away (disconnecting while the password is being removed is not possible today, but disconnecting twice, or while a first password is stored, is): judge it in the transaction.
+- `max_age` obliges the provider to send `auth_time`, and some do not. When it is there and older than 5 minutes, refuse; when it is missing, the way there and back just now counts, as this plan says. Record that with its reason. An `auth_time` in the future counts only within a minute.
+- The mark of having signed in again belongs to the one session, is only good for an account without a password, and ends when that session does. Decide and record whether one action uses it up.
+- Decide and record what Disconnect does to the sessions that the provider started, this one included. Whatever ends a session has to reach live connections as sign-out does: name it in Handoff for `live-editor` (#1213).
+- Begin with the check runs of `5c2a901b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
