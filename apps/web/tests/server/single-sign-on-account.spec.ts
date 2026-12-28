@@ -15,6 +15,7 @@ import {
 } from "./account-steps";
 import {
   adaAtProvider,
+  connect,
   connection,
   continueWithExample,
   mary,
@@ -33,14 +34,6 @@ const maryEmail = String(mary.email);
 const newPassword = "copper kettle ".repeat(2);
 const passwordSection = (page: Page) => page.getByRole("region", { name: "Password" });
 const signInAgain = (page: Page) => page.getByRole("button", { name: "Sign in again at Example" });
-
-/** Connects the account that is signed in on the open account page. */
-async function connect(page: Page, password: string): Promise<void> {
-  await connection(page).getByRole("button", { name: "Connect Example" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Current password").fill(password);
-  await dialog.getByRole("button", { name: "Continue with Example" }).click();
-}
 
 test("TM-08.6 Connect asks for the password, and the provider signs the person in from then on", async ({
   page,

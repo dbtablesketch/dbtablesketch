@@ -21,6 +21,8 @@ export type RunningServer = {
   origin: string;
   /** The data folder the server was started with, which did not exist before. */
   dataFolder: string;
+  /** Every line the server has written until now: its log and what it says on stderr. */
+  outputLines: readonly string[];
 };
 
 /** How long the binary may take to open its database and listen. */
@@ -164,7 +166,7 @@ export const test = base.extend<{
     const outputLines: string[] = [];
     try {
       const { origin } = await startServer(serverProcess, outputLines);
-      await use({ origin, dataFolder });
+      await use({ origin, dataFolder, outputLines });
     } finally {
       await stopServer(serverProcess);
       if (testInfo.status !== testInfo.expectedStatus) {

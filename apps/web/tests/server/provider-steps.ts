@@ -52,7 +52,7 @@ export async function saveProviderSettings(
 /** Sets the server up with the provider, called Example; the page stays signed out. */
 export async function setUpWithProvider(
   request: APIRequestContext,
-  provider: FakeOpenIdProvider,
+  provider: Pick<FakeOpenIdProvider, "issuer">,
   changes: Record<string, unknown> = {},
 ): Promise<void> {
   await setUpThroughApi(request);
@@ -91,4 +91,13 @@ export async function openAccountPage(page: Page, email: string): Promise<void> 
 export const profile = (page: Page) => page.getByRole("region", { name: "Profile" });
 export const connection = (page: Page) =>
   page.getByRole("region", { name: "Sign in with Example" });
+
+/** Sends whoever is signed in on the open account page to the provider, to connect their account. */
+export async function connect(page: Page, password: string): Promise<void> {
+  await connection(page).getByRole("button", { name: "Connect Example" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Current password").fill(password);
+  await dialog.getByRole("button", { name: "Continue with Example" }).click();
+}
+
 export const problem = (page: Page) => page.getByTestId("form-problem");
