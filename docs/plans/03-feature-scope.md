@@ -217,7 +217,7 @@ task, and ticked once the task named here has added the rest:
 | DS-03.5 | the panel, which marks a thread as read | `discussions-panel` |
 | DS-07.4 | the badges | `discussion-badges` |
 | DS-03.6, DS-07.1 | mentions | `discussions-live-and-mails` |
-| AC-05.3, AC-06.7, RT-04.4, SV-12.2 | accounts and sessions of the provider | `single-sign-on` |
+| RT-04.4 | sessions of the provider, which end by time | `live-editor` |
 
 ## Phase 4: API, agents and AI
 
