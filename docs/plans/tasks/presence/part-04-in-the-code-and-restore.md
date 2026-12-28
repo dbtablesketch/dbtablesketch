@@ -18,6 +18,11 @@ Code mode shows the others at their text, and nobody restores a version over som
 - `apps/web/src/lib/features/version-history/restore-version-dialog.svelte` has the checkbox, `version-history-state.svelte.ts` tags and then replaces (`replace-with-version.ts`). Tagging takes the server's document: look in `crates/dbtablesketch-server/src/features/versions/` that changes which are confirmed but not written yet (up to 10 seconds) are in it.
 - `core.wasm` has about 1.2 kB left in its budget; the new field of `document.replace` is in both cores.
 - `apps/web/src/lib/features/live/conflict-notice.ts` and `conflict-sentences.ts` make the notices; RT-05.5's refusal names the version tagged before the restore.
+- In `loadLive` of `diagram-editor.svelte` the live connection and presence are loaded by one `Promise.all`: a presence chunk that does not come takes live saving along. Presence is the smaller thing: without it the editor has to be live all the same. When `loadLive` can run twice, the first `DiagramPresence` has to be closed (its effect and its `visibilitychange` listener stay otherwise).
+- `server e2e` and the Linux and Windows `rust` jobs have not had a result on this branch at all, since each push cancelled them: read them on `bd73982e` before the first push of this part.
+- The code editor is a chunk of its own: `code-cursors.ts` belongs there, and the static build must not grow by it (about 4,700 bytes are left).
+- `core.wasm` has about 1.2 kB left: measure `restored_version` early.
+- Begin with the check runs of `bd73982e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
