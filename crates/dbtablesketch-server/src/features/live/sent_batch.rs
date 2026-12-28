@@ -21,6 +21,7 @@ use crate::error::AppError;
 use crate::features::access::level::LEVEL_TOO_LOW_MESSAGE;
 use crate::features::auth::clock::uuid_v7_at;
 use crate::features::diagrams::service::list_fields_of;
+use crate::features::discussions::anchor::{named_objects, names_of_removed, objects_of};
 
 /// The message when other servers were faster each time.
 const TOO_MANY_CHANGES_MESSAGE: &str =
@@ -240,6 +241,8 @@ pub(super) fn run_sent_batch(
         .collect::<Result<Vec<_>, AppError>>()?;
     let milliseconds = now.unix_timestamp_nanos() / 1_000_000;
     let updated_at = iso_timestamp(u64::try_from(milliseconds).map_err(AppError::internal)?);
+    // Whether something goes is known only after the run, and then its name is gone too.
+    let objects_before = named_objects(live_document.diagram());
     let run = match &sent.change {
         SentChange::Operations {
             operations,
@@ -309,6 +312,11 @@ pub(super) fn run_sent_batch(
         SentChange::Operations { operations, .. } => Some(operations.clone()),
         SentChange::Code(_) => None,
     };
+    let removed_objects = if written.went.is_empty() && !written.is_whole_document {
+        Vec::new()
+    } else {
+        names_of_removed(objects_before, &objects_of(live_document.diagram()))
+    };
     Ok(Ok(NewBatch {
         diagram_id: diagram_id.to_owned(),
         revision: i64::try_from(revision).map_err(AppError::internal)?,
@@ -326,6 +334,7 @@ pub(super) fn run_sent_batch(
         },
         written,
         list_fields: list_fields_of(live_document.diagram())?,
+        removed_objects,
         created_at: now,
     }))
 }

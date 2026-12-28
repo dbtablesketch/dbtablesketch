@@ -127,6 +127,7 @@
   {#if !isOpen}
     <button
       type="button"
+      data-list-table={table.id}
       onclick={() => editor.locateTable(table.id)}
       class="group flex w-full items-center gap-2.5 py-2 pr-3 pl-4 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
     >
@@ -195,6 +196,7 @@
           <button
             type="button"
             class="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-left focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
+            data-list-table={table.id}
             aria-expanded="true"
             onclick={() => editor.selectTable(null)}
           >

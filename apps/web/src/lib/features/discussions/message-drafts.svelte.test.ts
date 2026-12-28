@@ -56,6 +56,24 @@ test("DS-01.6 another text or another target gets ids of its own", async () => {
   expect(new Set(sentTexts.map(({ threadId }) => threadId)).size).toBe(3);
 });
 
+test("DS-05.5 a text whose object the server did not have goes out about something else with the same ids", async () => {
+  const draft = new MessageDraft(draftTools());
+  const noObject = new AuthRequestError({
+    code: "anchor_not_found",
+    message: "No such object.",
+    status: 422,
+  });
+  const { sentTexts, request } = requestFailingWith(noObject, noConnection(), noConnection());
+  draft.text = "Why?";
+  await draft.send(request, "table users");
+  expect(draft.text).toBe("Why?");
+  await draft.send(request, "diagram");
+  expect(sentTexts[1]).toEqual(sentTexts[0]);
+  // That answer may have been lost, so from here on another target is another thread again.
+  await draft.send(request, "table orders");
+  expect(sentTexts[2]?.threadId).not.toBe(sentTexts[1]?.threadId);
+});
+
 test("DS-01.6 the same words after a stored text are a new message", async () => {
   const draft = new MessageDraft(draftTools());
   const { sentTexts, request } = requestFailingWith();

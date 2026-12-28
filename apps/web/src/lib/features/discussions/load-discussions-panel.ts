@@ -25,17 +25,24 @@ export const discussionsInEditor =
         LeaveUnsentTextDialog,
         /** Reads the link to a discussion (DS-02.5). */
         takeAsked: takeAskedDiscussion,
+        /** Loaded once something has a badge, so a diagram without discussions has none of it. */
+        loadBadges: async () =>
+          (await import("#lib/features/canvas/discussion-badges-on-canvas.svelte")).default,
+        unreadNote: discussionCommandMessages.unread,
         create: (
           { diagramId, diagramPath, whenStored }: OpenDiagram,
-          ports: Omit<EditorDiscussionsPorts, "open">,
+          ports: Omit<EditorDiscussionsPorts, "open" | "readSummary">,
         ) =>
           new EditorDiscussions({
             ...ports,
-            open: async () =>
+            readSummary: async () =>
+              (await import("./read-discussion-summary.ts")).readDiscussionSummary(diagramId),
+            open: async (onChange) =>
               (await import("./open-discussions.ts")).openDiscussions(
                 diagramId,
                 diagramPath,
                 whenStored,
+                onChange,
               ),
           }),
       }

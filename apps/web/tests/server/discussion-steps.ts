@@ -7,10 +7,11 @@ import { onlineShopId } from "./diagram-steps";
 
 export const rightPanel = (page: Page): Locator =>
   page.getByRole("complementary", { name: "Right panel" });
+/** Its name goes on with the number of unread discussions. */
 export const discussionsTab = (page: Page): Locator =>
-  rightPanel(page).getByRole("tab", { name: "Discussions", exact: true });
+  rightPanel(page).getByRole("tab", { name: /^Discussions/ });
 export const discussionsPanel = (page: Page): Locator =>
-  rightPanel(page).getByRole("tabpanel", { name: "Discussions", exact: true });
+  rightPanel(page).getByRole("tabpanel", { name: /^Discussions/ });
 
 /** The rows of the list, in its order. */
 export const discussionRows = (page: Page): Locator =>
@@ -56,6 +57,25 @@ export async function chooseInMessageMenu(
   await page.getByRole("menuitem", { name: choice }).click();
 }
 
+/** Opens the menu of the open discussion and answers what it offers. */
+export async function choicesForDiscussion(page: Page): Promise<string[]> {
+  await panelButton(page, "Discussion actions").click();
+  const choices = page.getByRole("menuitem");
+  await expect(choices.first()).toBeVisible();
+  const names = (await choices.allTextContents()).map((name) => name.trim());
+  await page.keyboard.press("Escape");
+  await expect(choices).toHaveCount(0);
+  return names;
+}
+
+export async function chooseForDiscussion(
+  page: Page,
+  choice: "Attach to another object" | "Detach" | "Delete discussion",
+): Promise<void> {
+  await panelButton(page, "Discussion actions").click();
+  await page.getByRole("menuitem", { name: choice }).click();
+}
+
 export async function expectNoAxeViolationsInPanel(page: Page, where: string): Promise<void> {
   const { violations } = await new AxeBuilder({ page })
     .include('[data-editor-region="right-panel"]')
@@ -71,14 +91,15 @@ export const discussionsAddress = `/api/diagrams/${onlineShopId}/discussions`;
 
 type ApiAnchor = { kind: "diagram" } | { kind: "table" | "group" | "note"; id: string };
 
-/** Starts a discussion of the online shop through the API and answers its id. */
+/** Starts a discussion through the API, of the online shop unless told, and answers its id. */
 export async function startDiscussionThroughApi(
   request: APIRequestContext,
   text: string,
   anchor: ApiAnchor = { kind: "diagram" },
+  diagramId = onlineShopId,
 ): Promise<string> {
   const threadId = newObjectId();
-  const started = await request.post(discussionsAddress, {
+  const started = await request.post(`/api/diagrams/${diagramId}/discussions`, {
     data: { thread_id: threadId, message_id: newObjectId(), anchor, text },
   });
   expect(started.status()).toBe(201);
@@ -150,4 +171,19 @@ export async function confirmDeleting(page: Page, what: "message" | "discussion"
   await expect(dialog).toContainText("This cannot be undone.");
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(dialog).toHaveCount(0);
+}
+
+/** Starts so many discussions through the API, spread evenly over the tables of a diagram. */
+export async function startDiscussionsOnTables(
+  request: APIRequestContext,
+  diagramId: string,
+  diagramText: string,
+  discussionCount: number,
+): Promise<void> {
+  const { schema } = JSON.parse(diagramText) as { schema: { tables: { id: string }[] } };
+  for (let number = 0; number < discussionCount; number += 1) {
+    const position = Math.floor((number * schema.tables.length) / discussionCount);
+    const anchor = { kind: "table", id: schema.tables[position]!.id } as const;
+    await startDiscussionThroughApi(request, `Question ${number + 1}`, anchor, diagramId);
+  }
 }

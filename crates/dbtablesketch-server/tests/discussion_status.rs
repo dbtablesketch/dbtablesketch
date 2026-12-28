@@ -490,23 +490,19 @@ async fn ds_05_4_an_attached_thread_keeps_everything_and_stays_when_the_old_obje
         json!([{ "op": "note.delete", "id": NOTE_ID }]),
     )
     .await;
-    server
-        .database
-        .execute(
-            "UPDATE discussion_threads SET last_anchor_name = 'Ask about fees' WHERE id = ?",
-            &[&thread_id],
-        )
-        .await;
     let reading_before = stored_reading(&server).await;
     let thread_path = format!("/{thread_id}");
     let mut expected_thread = read_discussions(&server, owner_token, &thread_path).await;
+    assert!(expected_thread["last_anchor_name"] == "Ask about fees");
     expected_thread["anchor"] = table("books");
+    expected_thread["last_anchor_name"] = Value::Null;
     assert_eq!(unread_count(&server, owner_token).await, 0);
     assert_eq!(unread_count(&server, member_token).await, 1);
 
     let attached = attach(&server, member_token, &thread_id, &table("books")).await;
     assert_eq!(attached.status, StatusCode::OK);
     assert_eq!(attached.json()["status"], "resolved");
+    assert_eq!(attached.json()["last_anchor_name"], Value::Null);
     let count_with_name = server
         .database
         .count(

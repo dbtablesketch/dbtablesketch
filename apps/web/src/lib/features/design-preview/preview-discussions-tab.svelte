@@ -1,6 +1,7 @@
 <!-- The Discussions tab on the preview's diagram: `?show=view-only` and `?show=can-comment` give its level. -->
 <script lang="ts">
   import { withCanvasShown } from "#lib/features/code-mode/show-canvas-beside-code.ts";
+  import type { AttachMode } from "#lib/features/discussions/attach-mode.svelte.ts";
   import { copyDiscussionLink } from "#lib/features/discussions/copy-discussion-link.ts";
   import DiscussionsPanel from "#lib/features/discussions/discussions-panel.svelte";
   import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
@@ -10,9 +11,19 @@
   import { useEditorPreviewState } from "./editor-preview-state.svelte.ts";
   import { selectedPreviewAnchor } from "./load-preview-discussions.ts";
   import { usePreviewDiagram } from "./preview-diagram.svelte.ts";
-  import { nameInPreview, previewDiscussionsOf } from "./preview-discussions.ts";
+  import { findInPreview, previewDiscussionsOf } from "./preview-discussions.ts";
 
-  let { diagramId, level, now }: { diagramId: string; level: AccessLevel; now: Date } = $props();
+  type Props = {
+    diagramId: string;
+    level: AccessLevel;
+    now: Date;
+    /** Whether the canvas has badges, which have more discussions. */
+    hasBadges: boolean;
+    /** An object is to be chosen on the canvas for the open discussion (DS-05.3). */
+    onStartChoosing: (attachMode: AttachMode) => void;
+  };
+
+  let { diagramId, level, now, hasBadges, onStartChoosing }: Props = $props();
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
@@ -32,14 +43,20 @@
   }
 </script>
 
-{#await previewDiscussionsOf(diagram, level) then { discussions, reader }}
+{#await previewDiscussionsOf(diagram, level, hasBadges) then { discussions, reader, summary }}
   <DiscussionsPanel
     {discussions}
     {reader}
-    findObjectName={(kind, objectId) => nameInPreview(diagram, kind, objectId)}
+    findObject={(kind, objectId) => findInPreview(diagram, kind, objectId)}
     {now}
+    unreadCount={summary.unreadCount}
     newThreadAnchor={() => selectedPreviewAnchor(editor)}
     onShowOnCanvas={showOnCanvas}
+    whenCanvasShown={(then) =>
+      void withCanvasShown(editor, () => {
+        then();
+        onStartChoosing(discussions.attachMode);
+      })}
     onCopyLink={(threadId) =>
       void copyDiscussionLink(new URL(place.diagramPath(diagramId), location.origin), threadId)}
   />

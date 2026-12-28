@@ -16,7 +16,7 @@
   import type { DiscussionAnchor, DiscussionMessage } from "#lib/server-api/discussions-client.ts";
 
   import DeleteDiscussionDialog from "./delete-discussion-dialog.svelte";
-  import type { DiscussedObject } from "./discussion-object.ts";
+  import type { DescribeObject } from "./discussion-object.ts";
   import {
     canChangeMessage,
     canDeleteMessage,
@@ -45,11 +45,15 @@
     isMarkingRead: boolean;
     /** What a thread says that is not there. */
     goneReason: string;
-    describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
+    describeObject: DescribeObject;
     now: Date;
     onBack: () => void;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
     onCopyLink: (threadId: string) => void;
+    /** Lets the person choose what the thread is to be about (DS-05.3). */
+    onAttachElsewhere: () => void;
+    /** Puts the thread on the whole diagram. */
+    onDetach: () => void;
     /** Puts the focus on what the panel shows after this thread is gone from it. */
     onFocusShown: () => void;
   };
@@ -65,13 +69,17 @@
     onBack,
     onShowOnCanvas,
     onCopyLink,
+    onAttachElsewhere,
+    onDetach,
     onFocusShown,
   }: Props = $props();
 
   const view = $derived(thread.view);
   const mayWrite = $derived(canWrite(reader));
   const discussedObject = $derived(
-    thread.thread === null ? null : describeObject(thread.thread.anchor),
+    thread.thread === null
+      ? null
+      : describeObject(thread.thread.anchor, thread.thread.lastAnchorName),
   );
 
   /** What was typed and has no field here any more. */
@@ -200,6 +208,8 @@
   }
 
   let threadMenuButton = $state<HTMLElement | null>(null);
+  /** The focus goes to the canvas then, and not back to the menu's button. */
+  let isLeavingForCanvas = false;
 
   /** Back to the menu the question came from, unless that is gone with what was deleted. */
   function focusAfterQuestion() {
@@ -231,17 +241,27 @@
       {#if view.kind === "ready"}
         {@const { anchor } = view.thread}
         {#if anchor.kind !== "diagram"}
+          {@const reason = discussedObject?.notOnCanvasReason ?? null}
+          <!-- Never `disabled`: the keyboard reaches it too, to hear why it does nothing. -->
           <Button
             variant="ghost"
             size="icon-sm"
-            class="text-muted-foreground"
-            title={discussionMessages.showOnCanvas}
+            class="text-muted-foreground aria-disabled:opacity-50"
+            title={reason ?? discussionMessages.showOnCanvas}
             aria-label={discussionMessages.showOnCanvas}
-            disabled={!discussedObject?.isOnCanvas}
-            onclick={() => onShowOnCanvas(anchor)}
+            aria-disabled={reason !== null}
+            aria-describedby={reason === null ? undefined : "discussion-not-on-canvas"}
+            onclick={() => {
+              if (reason === null) {
+                onShowOnCanvas(anchor);
+              }
+            }}
           >
             <LocateIcon aria-hidden="true" />
           </Button>
+          {#if reason !== null}
+            <span id="discussion-not-on-canvas" class="sr-only">{reason}</span>
+          {/if}
         {/if}
         <Button
           variant="ghost"
@@ -253,7 +273,7 @@
         >
           <LinkIcon aria-hidden="true" />
         </Button>
-        {#if canDeleteThread(reader, view)}
+        {#if mayWrite}
           <DropdownMenu.Root>
             <DropdownMenu.Trigger>
               {#snippet child({ props })}
@@ -264,15 +284,42 @@
                   size="icon-sm"
                   class="text-muted-foreground"
                   aria-label={discussionMessages.threadActions}
+                  data-thread-menu
                 >
                   <EllipsisIcon aria-hidden="true" />
                 </Button>
               {/snippet}
             </DropdownMenu.Trigger>
-            <DropdownMenu.Content align="end" class="w-44">
-              <DropdownMenu.Item variant="destructive" onSelect={() => askToDelete(null)}>
-                {discussionMessages.deleteThread}
+            <DropdownMenu.Content
+              align="end"
+              class="w-56"
+              onCloseAutoFocus={(event) => {
+                if (isLeavingForCanvas) {
+                  event.preventDefault();
+                  isLeavingForCanvas = false;
+                }
+              }}
+            >
+              <DropdownMenu.Item
+                disabled={thread.isAttaching}
+                onSelect={() => {
+                  isLeavingForCanvas = true;
+                  onAttachElsewhere();
+                }}
+              >
+                {discussionMessages.attaching.attachElsewhere}
               </DropdownMenu.Item>
+              {#if anchor.kind !== "diagram"}
+                <DropdownMenu.Item disabled={thread.isAttaching} onSelect={onDetach}>
+                  {discussionMessages.attaching.detach}
+                </DropdownMenu.Item>
+              {/if}
+              {#if canDeleteThread(reader, view)}
+                <DropdownMenu.Separator />
+                <DropdownMenu.Item variant="destructive" onSelect={() => askToDelete(null)}>
+                  {discussionMessages.deleteThread}
+                </DropdownMenu.Item>
+              {/if}
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         {/if}

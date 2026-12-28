@@ -2,6 +2,7 @@
 // the server through the requests it is given, and knows no component.
 import { isRefusal } from "#lib/features/teams/request-problem.ts";
 import type {
+  DiscussionAnchor,
   DiscussionMessage,
   DiscussionRequests,
   DiscussionStatus,
@@ -46,6 +47,8 @@ export type ThreadTools = {
   drafts: MessageDrafts;
   events: ThreadEvents;
   runLater: RunLater;
+  /** Resolves once the server has the person's changes of the diagram, or cannot have them now. */
+  whenDiagramStored?: () => Promise<void>;
   unexpectedAnswer: string;
 };
 
@@ -57,6 +60,8 @@ export class ThreadState {
   olderProblem = $state.raw<DiscussionProblem | null>(null);
   isChangingStatus = $state(false);
   statusProblem = $state.raw<DiscussionProblem | null>(null);
+  /** Whether it is on its way to another object, or to the whole diagram. */
+  isAttaching = $state(false);
   isDeleting = $state(false);
   deleteProblem = $state.raw<DiscussionProblem | null>(null);
 
@@ -260,6 +265,28 @@ export class ThreadState {
   async reopen(): Promise<void> {
     if (await this.#setStatus("open")) {
       this.undoOffer.end();
+    }
+  }
+
+  /**
+   * Attaches the thread to another object, or to the whole diagram (DS-05.3). Answers why it was not,
+   * null once it is.
+   */
+  async attach(anchor: DiscussionAnchor): Promise<DiscussionProblem | null> {
+    this.isAttaching = true;
+    try {
+      if (anchor.kind !== "diagram") {
+        // A table that was just drawn is not there before.
+        await this.#tools.whenDiagramStored?.();
+      }
+      const thread = await this.#tools.requests.attachThread(this.id, anchor);
+      this.#store((view) => ({ ...view, thread }));
+      return null;
+    } catch (error) {
+      this.#readAfterRefusal(error);
+      return this.#problemOf(error);
+    } finally {
+      this.isAttaching = false;
     }
   }
 

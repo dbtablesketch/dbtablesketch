@@ -5,7 +5,7 @@
   // and the selection follow its events, and every edit is a `session.apply` (D14). Its storage
   // controller opens and saves it (PG-08, PG-09); one tab edits a diagram at a time (PG-08.6),
   // and leaving with unsaved changes asks first (PG-08.4, PG-08.7).
-  import type { Diagram, Dialect } from "@dbtablesketch/core-protocol";
+  import type { Diagram, Dialect, IndexEntry } from "@dbtablesketch/core-protocol";
   import PresentationIcon from "@lucide/svelte/icons/presentation";
   import { onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
 
@@ -48,6 +48,7 @@
   import { TableActions, provideTableActions } from "#lib/commands/table-actions.svelte.ts";
   import { newObjectId, startCoreWorker } from "#lib/core";
   import { CanvasState, provideCanvasState } from "#lib/features/canvas/canvas-state.svelte.ts";
+  import type { CanvasLayerView } from "#lib/features/canvas/canvas-layer-view.ts";
   import DiagramCanvas from "#lib/features/canvas/diagram-canvas.svelte";
   import CodePane from "#lib/features/code-mode/code-pane.svelte";
   import { CodePaneState } from "#lib/features/code-mode/code-pane-state.svelte.ts";
@@ -387,7 +388,7 @@
                   areOtherCursorsShown: () => layout.areOtherCursorsShown,
                 });
               }
-              const editor = { session, index, selection, expandedTables };
+              const editor = { session, index, selection, expandedTables, discussions };
               liveSaving = new LiveSaving(
                 {
                   session,
@@ -563,6 +564,7 @@
             layout,
             selection,
             index,
+            isIndexLoaded: () => documentVersion > 0 && documentVersion === session.openCount,
             level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
             isAccessEnded: () => access?.isEnded ?? false,
           },
@@ -573,6 +575,7 @@
       const isOtherAccount = liveSaving?.signedOut === "other_account";
       untrack(() => discussions?.followAccount(isOtherAccount));
     });
+    discussions?.followDiagram(() => (controller.status === "ready" ? session.openCount : null));
   }
   const canvas = provideCanvasState(
     new CanvasState({
@@ -1390,6 +1393,9 @@
     if (isServerMode) {
       liveSaving?.noteChange(change);
     }
+    if (discussionsInEditor) {
+      discussions?.noteDeleted(change.removed.flatMap((id) => index.get(id) ?? []));
+    }
     index.applyChange(change);
     renderCache.applyChange(change);
     details.applyChange(change);
@@ -1419,7 +1425,15 @@
       void session
         .setCommentsShown(layout.areCommentsShown)
         .catch(() => {})
-        .then(() => index.load(session))
+        .then(async () => {
+          const entriesBefore = index.entries;
+          await index.load(session);
+          if (discussionsInEditor) {
+            // What went while the diagram was not followed, as during a long absence.
+            const isGone = ({ id }: IndexEntry) => index.get(id) === undefined;
+            discussions?.noteDeleted([...entriesBefore.values()].filter(isGone));
+          }
+        })
         .then(() => {
           documentVersion = openCount;
           const idsStillThere = keptIds.filter((id) => index.get(id));
@@ -2172,6 +2186,26 @@
     });
   }
 
+  /** Whether something on this canvas has a badge now (DS-03.1); never while presenting (DS-08.3). */
+  const hasDiscussionBadges = $derived(
+    discussions !== null &&
+      discussions.discussedObjects.length > 0 &&
+      !layout.isPresenting &&
+      comparedVersion === null &&
+      !host.isBehindDocs,
+  );
+
+  /** The panel while an object is chosen for one of its discussions (DS-05.3), else null. */
+  const choosingDiscussions = $derived(
+    layout.isPresenting || comparedVersion !== null || host.isBehindDocs
+      ? null
+      : (discussions?.choosing ?? null),
+  );
+
+  /** The table drawn there as a rectangle, zoomed far out on a large diagram. */
+  const tableAtPoint = (clientX: number, clientY: number) =>
+    canvas.rectangleTableAt({ clientX, clientY });
+
   /** The view commands whose keys still work while presenting (CV-20.2). */
   const presentingCommandIds = ["view.zoomIn", "view.zoomOut", "view.fitToView"] as const;
 
@@ -2488,6 +2522,26 @@
             />
           {/snippet}
           {#snippet canvas()}
+            {#snippet discussionBadges(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadBadges() then DiscussionBadges}
+                {#if DiscussionBadges && discussions}
+                  <DiscussionBadges {discussions} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
+            {#snippet choosingLine()}
+              {#await choosingDiscussions?.loadChoosingLine() then ChoosingLine}
+                {#if ChoosingLine && discussions && choosingDiscussions}
+                  <ChoosingLine.default
+                    attachMode={choosingDiscussions.discussions.attachMode}
+                    findObject={(kind, objectId) => discussions.findObject(kind, objectId)}
+                    mayWrite={discussions.level !== "view"}
+                    isOffline={liveSaving?.isOffline ?? false}
+                    {tableAtPoint}
+                  />
+                {/if}
+              {/await}
+            {/snippet}
             <DiagramCanvas
               {session}
               {index}
@@ -2495,6 +2549,8 @@
               {documentVersion}
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
               {presence}
+              layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
+              lineOverCanvas={choosingDiscussions ? choosingLine : undefined}
             />
           {/snippet}
         </CodeSplit>
@@ -2526,6 +2582,7 @@
               {discussions}
               openCount={session.openCount}
               onShowOnCanvas={showDiscussedObject}
+              whenCanvasShown={(then) => void withCanvasShown(layout, then)}
             />
           {/if}
         {/snippet}
@@ -2544,6 +2601,12 @@
                   {
                     id: "discussions" as const,
                     label: discussionsInEditor.label,
+                    ...(discussions.summary.unreadCount > 0
+                      ? {
+                          count: discussions.summary.unreadCount,
+                          countNote: discussionsInEditor.unreadNote,
+                        }
+                      : {}),
                     content: discussionsTab,
                   },
                 ]

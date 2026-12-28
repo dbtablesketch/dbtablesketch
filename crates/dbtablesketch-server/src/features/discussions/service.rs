@@ -296,7 +296,7 @@ impl DiscussionService {
         query: &ThreadListQuery,
     ) -> Result<ThreadListPage, AppError> {
         self.require_view(user, diagram_id).await?;
-        let (status, place) = query.read(PAGE_THREAD_COUNT)?;
+        let (filter, place) = query.read(PAGE_THREAD_COUNT)?;
         let position = self
             .discussions
             .find_reading_position(view_check(user), diagram_id)
@@ -307,7 +307,7 @@ impl DiscussionService {
         };
         let mut threads = self
             .discussions
-            .list_threads(diagram_id, reader, status, place)
+            .list_threads(diagram_id, reader, &filter, place)
             .await?;
         let next_cursor = end_page(&mut threads, PAGE_THREAD_COUNT, |thread| {
             thread.newest_stored_at_count

@@ -147,7 +147,10 @@
   import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
 
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
+  import type { AttachMode } from "#lib/features/discussions/attach-mode.svelte.ts";
+  import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
   import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
+  import type { PreviewCanvasView } from "./preview-canvas-view.ts";
   import { createPreviewAccess } from "./preview-access.ts";
   import { provideEditorPreviewState, snapStep } from "./editor-preview-state.svelte.ts";
   import ExportDialog from "#lib/features/canvas-ui/export-dialog/export-dialog.svelte";
@@ -307,14 +310,16 @@
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
    * `?show=live-unavailable` the one that there is no live editing (RT-07.7), and `?show=people` has
    * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02).
-   * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server. Read once, when
-   * the preview opens.
+   * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server, and
+   * `?show=discussion-badges` has more discussions and their badges on the canvas (DS-03), with
+   * `&people` beside the three others. Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
   /** Who else is here (RT-02): only the pointers move. */
   const hasManyPeople = shownOnOpen === "many-people";
-  const arePeopleShown = shownOnOpen === "people" || hasManyPeople;
+  const arePeopleShown =
+    shownOnOpen === "people" || hasManyPeople || page.url.searchParams.has("people");
   const everybodyAtFirst = arePeopleShown ? previewEverybodyHere(0, hasManyPeople) : [];
   const otherPeople = listPresentPeople(everybodyAtFirst, previewOwnUserId);
   const otherSelections = listOtherSelections(everybodyAtFirst, otherPeople);
@@ -382,7 +387,14 @@
     access?.end();
   }
   /** The Discussions tab and what opens it, in a build that has it. */
-  const discussions = createPreviewDiscussionsAccess?.(editor, diagram, shownLevel);
+  const areBadgesShown = shownOnOpen === "discussion-badges";
+  const discussions = createPreviewDiscussionsAccess?.(editor, diagram, shownLevel, areBadgesShown);
+  let discussionSummary = $state.raw<DiscussionSummary | null>(null);
+  if (areBadgesShown) {
+    void discussions?.loadSummary().then((summary) => (discussionSummary = summary));
+  }
+  /** How an object is chosen for a discussion (DS-05.3), once somebody began to. */
+  let attachMode = $state.raw<AttachMode | null>(null);
   // Without the tab, in the static build, the panel shows Issues.
   if (shownOnOpen === "discussions") {
     editor.showRightPanelTab("discussions");
@@ -1539,12 +1551,30 @@
           />
         {/snippet}
         {#snippet canvas()}
+          {#snippet discussionBadges(canvasView: PreviewCanvasView)}
+            {#await discussions?.loadBadges() then PreviewDiscussionBadges}
+              {#if PreviewDiscussionBadges}
+                <PreviewDiscussionBadges.default canvas={canvasView} level={shownLevel} />
+              {/if}
+            {/await}
+          {/snippet}
+          {#snippet choosingLine()}
+            {#await discussions?.loadChoosingLine() then PreviewChoosingLine}
+              {#if PreviewChoosingLine && attachMode}
+                <PreviewChoosingLine.default {attachMode} level={shownLevel} />
+              {/if}
+            {/await}
+          {/snippet}
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
             findDiscussMenuItem={discussions?.findMenuItem}
             otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
             {otherSelections}
+            layerOverObjects={areBadgesShown ? discussionBadges : undefined}
+            lineOverCanvas={attachMode?.thread && !editor.isPresenting && !comparedVersion
+              ? choosingLine
+              : undefined}
           />
         {/snippet}
       </CodeSplit>
@@ -1570,7 +1600,13 @@
       {#snippet discussionsContent()}
         {#await discussions?.loadTab() then PreviewDiscussionsTab}
           {#if PreviewDiscussionsTab}
-            <PreviewDiscussionsTab.default {diagramId} level={shownLevel} {now} />
+            <PreviewDiscussionsTab.default
+              {diagramId}
+              level={shownLevel}
+              {now}
+              hasBadges={areBadgesShown}
+              onStartChoosing={(startedMode) => (attachMode = startedMode)}
+            />
           {/if}
         {/await}
       {/snippet}
@@ -1589,6 +1625,9 @@
                 {
                   id: "discussions" as const,
                   label: discussions.label,
+                  ...(discussionSummary !== null && discussionSummary.unreadCount > 0
+                    ? { count: discussionSummary.unreadCount, countNote: discussions.unreadNote }
+                    : {}),
                   content: discussionsContent,
                 },
               ]

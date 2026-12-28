@@ -20,6 +20,8 @@
     sendLabel?: string;
     /** Something to know before it is sent. */
     hint?: string | null;
+    /** What can be done instead, in place of why the text was not stored (DS-05.5). */
+    offer?: { sentence: string; label: string; onAccept: () => void } | null;
     /** The text on its way already stands among the messages, so the field is empty meanwhile. */
     isSentTextShownElsewhere?: boolean;
     onSend: () => void;
@@ -34,6 +36,7 @@
     label,
     sendLabel = discussionMessages.send,
     hint = null,
+    offer = null,
     isSentTextShownElsewhere = false,
     onSend,
     onCancel,
@@ -58,6 +61,12 @@
       field?.focus();
       onSend();
     }
+  }
+
+  function acceptOffer() {
+    // The button goes away with the offer.
+    field?.focus();
+    offer?.onAccept();
   }
 
   function handleKey(event: KeyboardEvent) {
@@ -106,7 +115,14 @@
   {#if hint !== null}
     <p id="{fieldId}-hint" class="text-xs text-muted-foreground">{hint}</p>
   {/if}
-  {#if draft.problem !== null}
+  {#if offer !== null}
+    <div role="alert" class="flex flex-col items-start gap-1.5 text-xs" data-discussion-offer>
+      <p class="wrap-anywhere text-destructive">{offer.sentence}</p>
+      <Button variant="outline" size="xs" disabled={!isSendable} onclick={acceptOffer}>
+        {offer.label}
+      </Button>
+    </div>
+  {:else if draft.problem !== null}
     <ProblemLine problem={draft.problem} onTryAgain={isSendable ? send : undefined} />
   {/if}
   <div class="flex items-center justify-end gap-1.5">

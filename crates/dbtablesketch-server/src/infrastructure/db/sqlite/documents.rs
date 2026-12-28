@@ -1,13 +1,19 @@
 //! The stored documents in SQLite, read with every batch in them.
 
+use std::collections::HashSet;
+
+use sqlx::SqliteConnection;
+
 use super::SqliteDatabase;
+use super::discussions::read_discussed_objects;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::diagrams::repository::StoredDiagram;
 use crate::features::diagrams::service::diagram_not_found;
+use crate::features::discussions::anchor::{Anchor, NamedObject};
 use crate::features::versions::repository::{NewVersion, TagOutcome};
 use crate::infrastructure::db::document_sql::{
-    self, DiagramRow, DocumentBatchRow, diagram_with_batches, missing_batches, stored_diagram,
+    self, DiagramRow, DocumentBatchRow, diagram_with_batches, missing_batches, objects_removed_from,
 };
 use crate::infrastructure::db::stored_time;
 
@@ -21,26 +27,13 @@ impl SqliteDatabase {
         id_text: &str,
     ) -> Result<Option<StoredDiagram>, AppError> {
         for _ in 0..document_sql::READ_TRIES {
-            let row = sqlx::query_as::<_, DiagramRow>(statement)
-                .bind(id_text)
-                .fetch_optional(&self.readers)
-                .await
-                .map_err(AppError::internal)?;
-            let Some(row) = row else {
+            let mut reader = self.readers.acquire().await.map_err(AppError::internal)?;
+            let rows = read_document_rows(&mut reader, statement, id_text).await?;
+            // Running the batches needs no connection, and others do.
+            drop(reader);
+            let Some((row, batch_rows)) = rows else {
                 return Ok(None);
             };
-            let (diagram_id, revision, document_revision, ..) = &row;
-            if document_revision == revision {
-                return stored_diagram(row).map(Some);
-            }
-            let batch_rows =
-                sqlx::query_as::<_, DocumentBatchRow>(document_sql::SELECT_BATCHES_OF_DOCUMENT)
-                    .bind(diagram_id)
-                    .bind(document_revision)
-                    .bind(revision)
-                    .fetch_all(&self.readers)
-                    .await
-                    .map_err(AppError::internal)?;
             if let Some(diagram) = diagram_with_batches(row, batch_rows).await? {
                 return Ok(Some(diagram));
             }
@@ -123,4 +116,56 @@ impl SqliteDatabase {
         Ok((stored_revision != revision)
             .then_some(TagOutcome::RevisionConflict { stored_revision }))
     }
+}
+
+/// The row of the diagram that `statement` finds by `id_text`, with the batches after its document.
+async fn read_document_rows(
+    connection: &mut SqliteConnection,
+    statement: &'static str,
+    id_text: &str,
+) -> Result<Option<(DiagramRow, Vec<DocumentBatchRow>)>, AppError> {
+    let row = sqlx::query_as::<_, DiagramRow>(statement)
+        .bind(id_text)
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(AppError::internal)?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let (diagram_id, revision, document_revision, ..) = &row;
+    if document_revision == revision {
+        return Ok(Some((row, Vec::new())));
+    }
+    let batch_rows =
+        sqlx::query_as::<_, DocumentBatchRow>(document_sql::SELECT_BATCHES_OF_DOCUMENT)
+            .bind(diagram_id)
+            .bind(document_revision)
+            .bind(revision)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(AppError::internal)?;
+    Ok(Some((row, batch_rows)))
+}
+
+/// What a document with only `objects_after` takes out of the diagram, with the names from before.
+/// Called in the transaction that saves it, before anything is written. The stored document is read
+/// only when an object with threads is not in the new one: that takes many milliseconds on a large
+/// diagram, while other writes wait.
+pub(super) async fn read_removed_objects(
+    connection: &mut SqliteConnection,
+    diagram_id: &str,
+    objects_after: &HashSet<Anchor>,
+) -> Result<Vec<NamedObject>, AppError> {
+    let discussed_objects = read_discussed_objects(connection, diagram_id).await?;
+    if discussed_objects.is_subset(objects_after) {
+        return Ok(Vec::new());
+    }
+    for _ in 0..document_sql::READ_TRIES {
+        let rows = read_document_rows(connection, document_sql::SELECT_DIAGRAM, diagram_id).await?;
+        let (row, batch_rows) = rows.ok_or_else(diagram_not_found)?;
+        if let Some(diagram) = diagram_with_batches(row, batch_rows).await? {
+            return objects_removed_from(diagram.document, objects_after.clone()).await;
+        }
+    }
+    Err(missing_batches())
 }

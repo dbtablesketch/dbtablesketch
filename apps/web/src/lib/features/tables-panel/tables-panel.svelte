@@ -461,6 +461,7 @@
             </span>
             <button
               type="button"
+              data-list-group={folder.group.id}
               aria-expanded={folder.isOpen}
               aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
               class="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 pl-1 text-left focus-visible:bg-accent focus-visible:outline-none"

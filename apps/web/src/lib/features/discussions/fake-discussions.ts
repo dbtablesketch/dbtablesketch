@@ -3,6 +3,7 @@
 // each person has requests of their own on the same threads.
 import type {
   AnchorNumbers,
+  DiscussedObjectId,
   DiscussionAnchor,
   DiscussionMessage,
   DiscussionParticipant,
@@ -86,7 +87,8 @@ export class FakeDiscussions {
         requireComment();
         this.#deleteThread(person, canDeleteAnybodys, threadId);
       },
-      listThreads: async (status, cursor) => this.#listThreads(person, status, cursor),
+      listThreads: async (status, cursor, object) =>
+        this.#listThreads(person, status, cursor, object),
       readSummary: async () => this.#readSummary(person),
       markAllRead: async (discussionCount) => {
         const readBefore = Math.min(discussionCount, this.#discussionCount);
@@ -108,6 +110,16 @@ export class FakeDiscussions {
         return this.#attachThread(threadId, anchor);
       },
     };
+  }
+
+  /** Keeps the name of an object that was deleted, as the server does with the change that does it. */
+  keepLastName(objectId: string, name: string): void {
+    for (const stored of this.#threads.values()) {
+      const { anchor } = stored.thread;
+      if (anchor.kind !== "diagram" && anchor.id === objectId) {
+        stored.thread = { ...stored.thread, lastAnchorName: name };
+      }
+    }
   }
 
   /** Leaves what a person wrote and did as that of a deleted account. */
@@ -156,6 +168,7 @@ export class FakeDiscussions {
       startedAt: message.createdAt,
       resolvedBy: null,
       resolvedAt: null,
+      lastAnchorName: null,
     };
     this.#threads.set(threadId, {
       thread,
@@ -268,7 +281,7 @@ export class FakeDiscussions {
       throw anchorNotFound();
     }
     if (anchorKey(stored.thread.anchor) !== anchorKey(anchor)) {
-      stored.thread = { ...stored.thread, anchor };
+      stored.thread = { ...stored.thread, anchor, lastAnchorName: null };
       this.#discussionCount += 1;
     }
     return stored.thread;
@@ -278,11 +291,17 @@ export class FakeDiscussions {
     person: DiscussionParticipant,
     status: DiscussionStatus,
     cursor: string | null,
+    object: DiscussedObjectId | null,
   ): ThreadListPage {
     const readBefore = this.#readBeforeOf(person);
     const before = cursor === null ? Number.POSITIVE_INFINITY : Number(cursor);
     const found = [...this.#threads.values()]
-      .filter((stored) => stored.thread.status === status && placeOf(stored) < before)
+      .filter(
+        (stored) =>
+          stored.thread.status === status &&
+          placeOf(stored) < before &&
+          (object === null || anchorKey(stored.thread.anchor) === anchorKey(object)),
+      )
       .sort((first, second) => placeOf(second) - placeOf(first));
     const onPage = found.slice(0, threadsOnPage);
     const last = onPage.at(-1);
@@ -431,6 +450,7 @@ function listedThreadOf(
       createdAt: newestMessage?.createdAt ?? thread.startedAt,
     },
     isUnread: isUnread(stored, person, readBefore),
+    lastAnchorName: thread.lastAnchorName,
   };
 }
 

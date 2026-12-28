@@ -5,7 +5,11 @@ import { SvelteMap } from "svelte/reactivity";
 
 import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
 
-import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
+import {
+  anchorNotFoundCode,
+  discussionProblemOf,
+  type DiscussionProblem,
+} from "./discussion-problem.ts";
 
 /** The ids a text is sent with. An answer uses only the message's. */
 export type DraftIds = { threadId: string; messageId: string };
@@ -32,8 +36,11 @@ export class MessageDraft {
   /** What the message had before, for one that is being changed. */
   readonly originalText: string;
   readonly #tools: DraftTools;
-  /** The ids of the last text sent. Another text gets others, or its answer would be the old one. */
-  #lastSent: (SentText & { target: string }) | null = null;
+  /**
+   * The ids of the last text sent. Another text gets others, or its answer would be the old one, and so
+   * does another target unless the last one is known to have none of it (null).
+   */
+  #lastSent: (SentText & { target: string | null }) | null = null;
 
   constructor(tools: DraftTools, originalText = "") {
     this.#tools = tools;
@@ -76,6 +83,9 @@ export class MessageDraft {
       this.problem = discussionProblemOf(error, this.#tools.unexpectedAnswer);
       if (this.problem.code === "id_taken") {
         this.#lastSent = null;
+      } else if (this.problem.code === anchorNotFoundCode && this.#lastSent !== null) {
+        // Nothing was stored, so the same ids serve for what it is about instead (DS-05.5).
+        this.#lastSent = { ...this.#lastSent, target: null };
       }
       return null;
     } finally {
@@ -84,16 +94,14 @@ export class MessageDraft {
   }
 
   #sentTextFor(target: string): SentText {
-    if (this.#lastSent?.text !== this.text || this.#lastSent.target !== target) {
-      this.#lastSent = {
-        threadId: this.#tools.makeId(),
-        messageId: this.#tools.makeId(),
-        text: this.text,
-        target,
-      };
-    }
-    const { threadId, messageId, text } = this.#lastSent;
-    return { threadId, messageId, text };
+    const last = this.#lastSent;
+    const isSentAgain =
+      last !== null && last.text === this.text && (last.target === null || last.target === target);
+    const sentText: SentText = isSentAgain
+      ? { threadId: last.threadId, messageId: last.messageId, text: last.text }
+      : { threadId: this.#tools.makeId(), messageId: this.#tools.makeId(), text: this.text };
+    this.#lastSent = { ...sentText, target };
+    return sentText;
   }
 }
 
@@ -101,7 +109,20 @@ export class MessageDraft {
 export class NewThreadDraft extends MessageDraft {
   /** What the thread will be about. */
   anchor = $state.raw<DiscussionAnchor>({ kind: "diagram" });
+
+  /** Makes it about this. That the server did not have another object says nothing any more. */
+  setAnchor(anchor: DiscussionAnchor): void {
+    if (this.problem?.code === anchorNotFoundCode && !isSameAnchor(this.anchor, anchor)) {
+      this.problem = null;
+    }
+    this.anchor = anchor;
+  }
 }
+
+const isSameAnchor = (first: DiscussionAnchor, second: DiscussionAnchor): boolean =>
+  first.kind === "diagram" || second.kind === "diagram"
+    ? first.kind === second.kind
+    : first.kind === second.kind && first.id === second.id;
 
 export class MessageDrafts {
   readonly newThread: NewThreadDraft;

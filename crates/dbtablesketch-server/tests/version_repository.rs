@@ -4,6 +4,8 @@
 
 mod common;
 
+use std::collections::HashSet;
+
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
 use dbtablesketch_server::features::audit::event::AuditSource;
@@ -137,6 +139,7 @@ async fn save_next_revision(database: &TestDatabase, base_revision: i64) {
             DiagramChange {
                 document: document_text(base_revision + 1),
                 list_fields: list_fields(),
+                objects: HashSet::new(),
                 updated_at: fixed_now() + Duration::seconds(base_revision),
             },
         )

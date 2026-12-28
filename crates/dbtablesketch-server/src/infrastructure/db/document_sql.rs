@@ -2,9 +2,14 @@
 //! that has every batch in it. The stored document can be older than its diagram (RT-07.3),
 //! so no other file reads the column: each adapter does it in its `documents.rs`.
 
+use std::collections::HashSet;
+
+use dbtablesketch_core::file_format::read_document;
+
 use super::{diagram_access, read_time};
 use crate::error::AppError;
 use crate::features::diagrams::repository::StoredDiagram;
+use crate::features::discussions::anchor::{Anchor, NamedObject, named_objects, names_of_removed};
 use crate::features::live::repository::BatchContent;
 use crate::features::live::stored_document::run_stored_batches;
 
@@ -76,11 +81,16 @@ pub(super) fn stored_diagram(
 }
 
 /// The diagram of a row with the batches after its document run on it, away from the threads that
-/// answer requests. `None` when one of them is missing.
+/// answer requests. Without batches after its document it goes out as it is, unread. `None` when a
+/// batch is missing.
 pub(super) async fn diagram_with_batches(
     row: DiagramRow,
     batch_rows: Vec<DocumentBatchRow>,
 ) -> Result<Option<StoredDiagram>, AppError> {
+    let (_, revision, document_revision, ..) = &row;
+    if document_revision == revision {
+        return stored_diagram(row).map(Some);
+    }
     let (id, revision, document_revision, document, updated_at, visibility, share_id) = row;
     let is_complete = batch_rows
         .iter()
@@ -111,6 +121,25 @@ pub(super) async fn diagram_with_batches(
         share_id,
     );
     stored_diagram(row).map(Some)
+}
+
+/// The objects of this document that are not among `objects_after`, with their names. It is read away
+/// from the threads that answer requests.
+pub(super) async fn objects_removed_from(
+    document: String,
+    objects_after: HashSet<Anchor>,
+) -> Result<Vec<NamedObject>, AppError> {
+    let read = move || {
+        let read = read_document(document.as_bytes())
+            .map_err(|_| AppError::internal("a stored document is not readable"))?;
+        Ok(names_of_removed(
+            named_objects(&read.diagram),
+            &objects_after,
+        ))
+    };
+    tokio::task::spawn_blocking(read)
+        .await
+        .map_err(AppError::internal)?
 }
 
 /// The error when the batches after a stored document stay missing.

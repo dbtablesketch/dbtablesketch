@@ -1,10 +1,20 @@
-//! What a thread is about: an object of the document by its id, or the whole diagram.
+//! What a thread is about: an object of the document by its id, or the whole diagram. An object that
+//! goes leaves its name to its threads (D27, "Where a thread hangs").
+
+use std::collections::HashSet;
 
 use dbtablesketch_core::model::Diagram;
+use dbtablesketch_core::schema_names::shown_table_name;
 use serde::{Deserialize, Serialize};
 
+/// The most characters of a note's text that stand for its name.
+const NOTE_NAME_LENGTH: usize = 80;
+
+/// The name of a note without any text.
+const EMPTY_NOTE_NAME: &str = "Empty note";
+
 /// Where a thread hangs, as the API writes it: `kind`, and the `id` of the object.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Anchor {
     /// A table.
@@ -68,6 +78,71 @@ impl Anchor {
     }
 }
 
+/// An object that a thread can hang on, with the name people know it by.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedObject {
+    /// The object.
+    pub anchor: Anchor,
+    /// Its name: a table's with its schema when people see one, the beginning of a note's text.
+    pub name: String,
+}
+
+/// The tables, groups and notes of the diagram.
+pub fn objects_of(diagram: &Diagram) -> HashSet<Anchor> {
+    let schema = &diagram.schema;
+    let tables = schema.tables.iter().map(|table| Anchor::Table {
+        id: table.id.clone(),
+    });
+    let groups = schema.groups.iter().map(|group| Anchor::Group {
+        id: group.id.clone(),
+    });
+    let notes = schema.notes.iter().map(|note| Anchor::Note {
+        id: note.id.clone(),
+    });
+    tables.chain(groups).chain(notes).collect()
+}
+
+/// The tables, groups and notes of the diagram with their names.
+pub fn named_objects(diagram: &Diagram) -> Vec<NamedObject> {
+    let schema = &diagram.schema;
+    let tables = schema.tables.iter().map(|table| NamedObject {
+        anchor: Anchor::Table {
+            id: table.id.clone(),
+        },
+        name: shown_table_name(diagram, table).into_owned(),
+    });
+    let groups = schema.groups.iter().map(|group| NamedObject {
+        anchor: Anchor::Group {
+            id: group.id.clone(),
+        },
+        name: group.name.clone(),
+    });
+    let notes = schema.notes.iter().map(|note| NamedObject {
+        anchor: Anchor::Note {
+            id: note.id.clone(),
+        },
+        name: note_name(&note.content),
+    });
+    tables.chain(groups).chain(notes).collect()
+}
+
+/// The objects of `before` that are not in `after`, each with the name it had.
+pub fn names_of_removed(mut before: Vec<NamedObject>, after: &HashSet<Anchor>) -> Vec<NamedObject> {
+    before.retain(|object| !after.contains(&object.anchor));
+    before
+}
+
+/// What a note is called: the beginning of its first line with something in it, as the panel does it.
+fn note_name(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map_or_else(
+            || EMPTY_NOTE_NAME.to_owned(),
+            |line| line.chars().take(NOTE_NAME_LENGTH).collect(),
+        )
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -120,5 +195,40 @@ mod tests {
         assert_eq!(Anchor::from_parts("table", None), None);
         assert_eq!(Anchor::from_parts("diagram", Some("id".to_owned())), None);
         assert_eq!(Anchor::from_parts("column", Some("id".to_owned())), None);
+    }
+
+    #[test]
+    fn a_note_is_called_by_the_beginning_of_its_first_line_with_text() {
+        assert_eq!(
+            note_name("\n  Prices are per day \nmore"),
+            "Prices are per day"
+        );
+        assert_eq!(note_name(" \n"), "Empty note");
+        assert_eq!(note_name(""), "Empty note");
+        let long_line = "\u{1f600}".repeat(81);
+        assert_eq!(note_name(&long_line), "\u{1f600}".repeat(80));
+    }
+
+    #[test]
+    fn only_what_went_is_named_and_an_id_counts_with_its_kind() {
+        let table = |id: &str| Anchor::Table { id: id.to_owned() };
+        let group = |id: &str| Anchor::Group { id: id.to_owned() };
+        let named = |anchor: Anchor, name: &str| NamedObject {
+            anchor,
+            name: name.to_owned(),
+        };
+        let before = vec![
+            named(table("first"), "users"),
+            named(table("second"), "sales.orders"),
+            named(group("third"), "Sales"),
+        ];
+        let after = HashSet::from([table("first"), table("third"), table("new")]);
+        assert_eq!(
+            names_of_removed(before, &after),
+            [
+                named(table("second"), "sales.orders"),
+                named(group("third"), "Sales"),
+            ]
+        );
     }
 }

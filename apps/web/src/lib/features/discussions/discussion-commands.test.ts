@@ -21,6 +21,9 @@ function startCommands(changes: Partial<DiscussionCommandPorts> = {}) {
       layout.rightPanelTab = tab;
       layout.isRightPanelOpen = true;
     },
+    areDiscussionBadgesShown: true,
+    toggleDiscussionBadges: () =>
+      (layout.areDiscussionBadgesShown = !layout.areDiscussionBadgesShown),
   };
   const ports: DiscussionCommandPorts = {
     layout,
@@ -30,12 +33,13 @@ function startCommands(changes: Partial<DiscussionCommandPorts> = {}) {
     startNew: vi.fn<(anchor: DiscussionAnchor) => void>(),
     ...changes,
   };
-  const [panelCommand, newCommand] = createDiscussionCommands(ports);
+  const [panelCommand, newCommand, badgesCommand] = createDiscussionCommands(ports);
   return {
     layout,
     startNew: ports.startNew,
     panelCommand: panelCommand!,
     newCommand: newCommand!,
+    badgesCommand: badgesCommand!,
     findMenuItem: createDiscussMenuItems(ports),
   };
 }
@@ -61,6 +65,18 @@ test("DS-02.2 the panel's command opens it from another tab and from closed, and
   expect(panelCommand.isChecked?.()).toBe(false);
   panelCommand.run?.();
   expect(layout.isRightPanelOpen).toBe(true);
+});
+
+test("DS-08.1 the switch hides the badges and shows them again", () => {
+  const { badgesCommand, layout } = startCommands();
+  expect(badgesCommand).toMatchObject({
+    label: "Show discussion badges",
+    shortcut: "Mod+Alt+;",
+  });
+  expect(badgesCommand.isChecked?.()).toBe(true);
+  badgesCommand.run?.();
+  expect(layout.areDiscussionBadgesShown).toBe(false);
+  expect(badgesCommand.isChecked?.()).toBe(false);
 });
 
 describe("starting a discussion", () => {
@@ -99,7 +115,10 @@ describe("starting a discussion", () => {
   });
 
   test("DS-02.1 a diagram the server does not have offers none of it", () => {
-    const { findMenuItem, newCommand, panelCommand } = startCommands({ isOffered: () => false });
+    const { badgesCommand, findMenuItem, newCommand, panelCommand } = startCommands({
+      isOffered: () => false,
+    });
+    expect(badgesCommand.isAvailable?.()).toBe(false);
     expect(panelCommand.isAvailable?.()).toBe(false);
     expect(newCommand.isAvailable?.()).toBe(false);
     expect(newCommand.unavailableReason?.()).toBeNull();

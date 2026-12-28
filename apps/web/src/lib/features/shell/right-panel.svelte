@@ -6,6 +6,8 @@
     label: string;
     /** A number beside the label. */
     count?: number;
+    /** What the number counts, for a screen reader, where the label does not say it. */
+    countNote?: string;
     content: Snippet;
     /** Whether the content stays on the page, hidden, while another tab is open. */
     isKeptWhileHidden?: boolean;
@@ -75,7 +77,7 @@
               class="shrink-0 rounded-full bg-muted px-1.5 font-mono text-[11px] font-normal text-muted-foreground"
               data-testid="{tab.id}-tab-count"
             >
-              {tab.count}
+              {tab.count}{#if tab.countNote}<span class="sr-only">&nbsp;{tab.countNote}</span>{/if}
             </span>
           {/if}
         </button>

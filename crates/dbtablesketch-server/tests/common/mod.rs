@@ -72,7 +72,7 @@ use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::discussions::repository::{
     AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
-    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadStatus,
+    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadFilter, ThreadStatus,
 };
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
@@ -1241,7 +1241,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         &self,
         _diagram_id: &str,
         _reader: Reader<'_>,
-        _status: ThreadStatus,
+        _filter: &ThreadFilter,
         _place: PagePlace,
     ) -> Result<Vec<ListedThread>, AppError> {
         Ok(Vec::new())

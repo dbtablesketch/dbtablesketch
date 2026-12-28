@@ -43,7 +43,8 @@ function isTableNode(node: CanvasNode): node is TableNode {
   return node.type !== "group-region" && node.type !== "sticky-note";
 }
 
-function boxOfNode(node: CanvasNode): SelectedPlace & { kind: "box" } {
+/** Where a node is drawn, also while it is dragged. */
+export function boxOfNode(node: CanvasNode): SelectedPlace & { kind: "box" } {
   const { x, y } = node.position;
   // A table's node has its border on top of the height of its rows.
   const height = isTableNode(node)

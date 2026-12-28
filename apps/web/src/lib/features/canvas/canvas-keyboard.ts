@@ -14,12 +14,21 @@ import {
 import { editorRegionAttribute } from "#lib/features/shell/region-cycle.ts";
 
 /** Every table node type's wrapper, the table's focus stop on the real canvas. */
-const tableNodeSelector = ["table", "table-keys", "table-compact", "table-collapsed"]
+export const tableNodeSelector = ["table", "table-keys", "table-compact", "table-collapsed"]
   .map((type) => `.svelte-flow__node-${type}`)
   .join(", ");
 
 /** How long focus waits for a table a pan brings into view. */
 const drawWaitMilliseconds = 1500;
+
+/** The table stops of the real canvas. */
+export function canvasTableStops(tables: () => readonly IndexEntry[]): CanvasTableStops {
+  return {
+    tableStopOf: (element) => element.closest<HTMLElement>(tableNodeSelector),
+    tableIdOf: (tableStop) => tableStop.dataset.id ?? "",
+    tabOrder: () => canvasTabOrder(tables(), canvasTabRowTolerance),
+  };
+}
 
 export interface CanvasKeyboardContext {
   /** The canvas's root element: table nodes are found inside it. */
@@ -44,12 +53,7 @@ export function handleCanvasKeyboard(event: KeyboardEvent, context: CanvasKeyboa
   if (event.target instanceof Element && event.target.matches(`[${editorRegionAttribute}]`)) {
     return;
   }
-  const stops: CanvasTableStops = {
-    tableStopOf: (element) => element.closest<HTMLElement>(tableNodeSelector),
-    tableIdOf: (tableStop) => tableStop.dataset.id ?? "",
-    tabOrder: () => canvasTabOrder(context.tables(), canvasTabRowTolerance),
-  };
-  const step = tableKeyStep(event, stops);
+  const step = tableKeyStep(event, canvasTableStops(context.tables));
   if (!step) {
     return;
   }
@@ -66,7 +70,11 @@ export function handleCanvasKeyboard(event: KeyboardEvent, context: CanvasKeyboa
   }
 }
 
-async function focusTable(tableId: Id, context: CanvasKeyboardContext): Promise<void> {
+/** Focuses a table, after bringing it into view. */
+export async function focusTable(
+  tableId: Id,
+  context: Pick<CanvasKeyboardContext, "root" | "tables" | "viewRect" | "centerOn">,
+): Promise<void> {
   const entry = context.tables().find((table) => table.id === tableId);
   if (!entry) {
     return;

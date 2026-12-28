@@ -212,6 +212,7 @@ async fn ds_01_1_a_thread_starts_on_a_table_a_group_a_note_and_the_whole_diagram
         let expected_thread = json!({
             "id": thread_id,
             "anchor": anchor,
+            "last_anchor_name": null,
             "status": "open",
             "started_by": member,
             "started_at": now,
@@ -392,7 +393,11 @@ async fn ds_01_2_a_thread_sent_again_answers_also_when_its_object_is_gone() {
     let sent_again = library
         .member_starts(&thread_id, &message_id, &anchor, "First")
         .await;
-    assert!(sent_again == started, "the same answer");
+    assert_eq!(sent_again.status, started.status);
+    // The same thread, which has the name of its deleted table by now (DS-05.1).
+    let mut expected_answer = started.json();
+    expected_answer["last_anchor_name"] = json!("books");
+    assert!(sent_again.json() == expected_answer, "the same answer");
     let new_one = library
         .member_starts(&numbered_id(3), &numbered_id(4), &anchor, "First")
         .await;

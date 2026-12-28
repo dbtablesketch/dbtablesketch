@@ -218,6 +218,7 @@ async fn ds_02_6_the_list_tells_what_a_thread_is_about_and_its_newest_message() 
         "threads": [{
             "id": long_thread_id,
             "anchor": table_anchor,
+            "last_anchor_name": null,
             "first_message_beginning": "\u{1f600}".repeat(300),
             "answer_count": 1,
             "newest_message": { "author": owner, "created_at": wire_time(answered_at) },
@@ -232,6 +233,7 @@ async fn ds_02_6_the_list_tells_what_a_thread_is_about_and_its_newest_message() 
         "threads": [{
             "id": resolved_thread_id,
             "anchor": diagram_anchor,
+            "last_anchor_name": null,
             "first_message_beginning": "Short",
             "answer_count": 0,
             "newest_message": { "author": owner, "created_at": wire_time(fixed_now()) },
@@ -322,4 +324,65 @@ async fn ds_02_6_a_query_that_cannot_be_read_and_a_thread_of_elsewhere_are_refus
         assert_eq!(answer.status, StatusCode::METHOD_NOT_ALLOWED, "{path}");
     }
     assert!(server.database.contents().await == contents_before);
+}
+
+#[tokio::test]
+async fn the_list_for_one_object_has_its_threads_alone_page_by_page() {
+    let (server, owner_user_id) = start_with_reader("object").await;
+    insert_threads(&server.database, LIBRARY_ID, &owner_user_id, 120, 1).await;
+    // Every second thread is about one object, which the library does not have to have.
+    server
+        .database
+        .execute(
+            "UPDATE discussion_threads SET anchor_id = 'gone', last_anchor_name = 'desk.gone' \
+             WHERE newest_stored_at_count % 2 = 0",
+            &[],
+        )
+        .await;
+    let member_token = &server.member_token;
+    let of_object = "anchor_kind=table&anchor_id=gone";
+    let ids_of = |numbers: Vec<i64>| -> Vec<String> {
+        numbers
+            .into_iter()
+            .map(|number| inserted_thread_id(number * 2))
+            .collect()
+    };
+
+    let first_page = read_discussions(&server, member_token, &format!("?{of_object}")).await;
+    assert!(thread_ids(&first_page) == ids_of((11..=60).rev().collect()));
+    assert!(first_page["threads"][0]["last_anchor_name"] == "desk.gone");
+    let second_path = format!("?{of_object}&cursor={}", next_cursor(&first_page));
+    let second_page = read_discussions(&server, member_token, &second_path).await;
+    assert!(thread_ids(&second_page) == ids_of((1..=10).rev().collect()));
+    assert_eq!(second_page["next_cursor"], Value::Null);
+
+    server
+        .database
+        .execute(
+            "UPDATE discussion_threads SET resolved_at = '2026-12-13T09:30:00Z' WHERE id = ?",
+            &[&inserted_thread_id(8)],
+        )
+        .await;
+    let resolved_path = format!("?status=resolved&{of_object}");
+    let resolved = read_discussions(&server, member_token, &resolved_path).await;
+    assert!(thread_ids(&resolved) == [inserted_thread_id(8)]);
+    // The same id of another kind is another object.
+    let group_path = "?anchor_kind=group&anchor_id=gone";
+    let of_group = read_discussions(&server, member_token, group_path).await;
+    assert!(thread_ids(&of_group).is_empty());
+
+    for (query, field) in [
+        ("anchor_kind=table", "anchor_id"),
+        ("anchor_id=gone", "anchor_kind"),
+        ("anchor_kind=column&anchor_id=gone", "anchor_kind"),
+    ] {
+        let path = format!("{}?{query}", discussions_path(LIBRARY_ID));
+        let refused = server
+            .send(Method::GET, &path, None, Some(member_token))
+            .await;
+        assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY, "{query}");
+        assert_eq!(refused.error_code(), "invalid_fields", "{query}");
+        let body = String::from_utf8(refused.body).expect("the body is text");
+        assert!(body.contains(&format!("\"{field}\"")), "{query}");
+    }
 }

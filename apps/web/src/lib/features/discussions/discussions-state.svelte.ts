@@ -2,6 +2,7 @@
 // thread or the field for a new one. It asks the server through the requests it is given, and knows
 // no component and nothing of the diagram but the ids of its objects.
 import type {
+  DiscussedObjectId,
   DiscussionAnchor,
   DiscussionRequests,
   DiscussionStatus,
@@ -9,6 +10,7 @@ import type {
   StartedThread,
 } from "#lib/server-api/discussions-client.ts";
 
+import { AttachMode, type TellOfAttaching } from "./attach-mode.svelte.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import { MessageDrafts, type NewThreadDraft } from "./message-drafts.svelte.ts";
 import { readFirstThreads, readNextThreads, type ReadThreads } from "./thread-list-pages.ts";
@@ -35,6 +37,8 @@ export type DiscussionsPorts = {
    * thread about a table that was just drawn would find no table there.
    */
   whenDiagramStored?: () => Promise<void>;
+  /** Says what came of attaching a thread elsewhere, nothing without it. */
+  tellOfAttaching?: TellOfAttaching;
   /** What ends the offer to undo a Resolve, a timer without it. */
   runLater?: RunLater;
 };
@@ -44,7 +48,7 @@ export class DiscussionsState {
   /** The tab of the list. */
   status = $state<DiscussionStatus>("open");
   /** The object whose threads are listed, null for all of them. */
-  listedAnchor = $state.raw<DiscussionAnchor | null>(null);
+  listedObject = $state.raw<DiscussedObjectId | null>(null);
   list = $state.raw<ThreadListView>({ kind: "loading" });
   /** Whether the list is being read from its start; what was there still shows. */
   isReading = $state(false);
@@ -59,10 +63,11 @@ export class DiscussionsState {
 
   /** What was typed and not sent, here and in every thread. */
   readonly drafts: MessageDrafts;
+  /** While something is chosen that the open thread is to be about (DS-05.3). */
+  readonly attachMode: AttachMode;
 
-  /** The threads of the list, or of the one object that is asked for. */
   readonly listedThreads: ListedThread[] = $derived(
-    this.list.kind === "ready" ? this.list.threads.filter((thread) => this.#isListed(thread)) : [],
+    this.list.kind === "ready" ? this.list.threads : [],
   );
 
   readonly #requests: DiscussionRequests;
@@ -78,10 +83,12 @@ export class DiscussionsState {
     this.#unexpectedAnswer = unexpectedAnswer;
     this.#whenDiagramStored = ports.whenDiagramStored;
     this.drafts = new MessageDrafts({ makeId: () => ports.makeId(), unexpectedAnswer });
+    this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}));
     this.#threadTools = {
       requests,
       drafts: this.drafts,
       runLater: ports.runLater ?? runLaterByTimer,
+      whenDiagramStored: ports.whenDiagramStored,
       unexpectedAnswer,
       events: {
         onChanged: (thread) => this.#takeChange(thread),
@@ -118,18 +125,14 @@ export class DiscussionsState {
   }
 
   /** Lists the threads of one object, all with null, and goes back to the list. */
-  async listThreadsOf(anchor: DiscussionAnchor | null): Promise<void> {
-    this.listedAnchor = anchor;
+  async listThreadsOf(object: DiscussedObjectId | null): Promise<void> {
+    this.listedObject = object;
+    this.list = { kind: "loading" };
     this.showList();
-    if (this.listedThreads.length === 0) {
-      await this.showMore();
-    }
+    await this.#readList();
   }
 
-  /**
-   * Adds the next page, and with one object more of them until one of its threads comes. After a
-   * failure only `isAskedAgain` does.
-   */
+  /** Adds the next page. After a failure only `isAskedAgain` does. */
   async showMore(isAskedAgain = false): Promise<void> {
     const { list } = this;
     if (
@@ -142,13 +145,13 @@ export class DiscussionsState {
       return;
     }
     const readNumber = this.#readCount;
-    const knownIds = idsOf(list.threads);
     this.isReadingMore = true;
     this.moreProblem = null;
     try {
-      await this.#readOn(readNumber, list, (threads) =>
-        threads.some((thread) => !knownIds.has(thread.id) && this.#isListed(thread)),
-      );
+      const read = await readNextThreads(this.#readPage, list);
+      if (readNumber === this.#readCount) {
+        this.list = { kind: "ready", ...read };
+      }
     } catch (error) {
       if (readNumber === this.#readCount) {
         this.moreProblem = this.#problemOf(error);
@@ -178,7 +181,7 @@ export class DiscussionsState {
    */
   showNewThread(anchor: DiscussionAnchor): void {
     if (this.newThread.sending === null) {
-      this.newThread.anchor = anchor;
+      this.newThread.setAnchor(anchor);
     }
     this.#show({ kind: "new-thread" });
   }
@@ -193,6 +196,13 @@ export class DiscussionsState {
   askForThread(threadId: string): void {
     this.isFocusWanted = true;
     void this.showThread(threadId);
+  }
+
+  /** Lists the open threads of an object from outside of the panel, by its badge (DS-03.2). */
+  askForThreadsOf(object: DiscussedObjectId): void {
+    this.isFocusWanted = true;
+    this.status = "open";
+    void this.listThreadsOf(object);
   }
 
   /** Starts the thread, or tries again, and opens it; false when it was not stored. */
@@ -215,6 +225,14 @@ export class DiscussionsState {
     }
     void this.#readList();
     return true;
+  }
+
+  /** Starts the thread about the whole diagram, whose object the server does not have (DS-05.5). */
+  startThreadOfDiagram(): Promise<boolean> {
+    if (this.newThread.sending === null) {
+      this.newThread.setAnchor({ kind: "diagram" });
+    }
+    return this.startThread();
   }
 
   /** Marks as read what the list has shown, and nothing that came in after it was read (DS-03.6). */
@@ -246,14 +264,17 @@ export class DiscussionsState {
     this.isReadingMore = false;
     this.moreProblem = null;
     try {
-      const first = await readFirstThreads(this.#readPage);
-      await this.#readOn(
-        readNumber,
-        first,
-        (threads) =>
-          threads.length >= leastCount && threads.some((thread) => this.#isListed(thread)),
-      );
+      // Page after page until there are enough threads or no more, then all of them show at once.
+      let read = await readFirstThreads(this.#readPage);
+      while (
+        readNumber === this.#readCount &&
+        read.nextCursor !== null &&
+        read.threads.length < leastCount
+      ) {
+        read = await readNextThreads(this.#readPage, read);
+      }
       if (readNumber === this.#readCount) {
+        this.list = { kind: "ready", ...read };
         this.readProblem = null;
       }
     } catch (error) {
@@ -267,22 +288,8 @@ export class DiscussionsState {
     }
   }
 
-  /** Reads page after page until there are enough threads or no more, then shows them all at once. */
-  async #readOn(
-    readNumber: number,
-    start: ReadThreads,
-    isEnough: (threads: ListedThread[]) => boolean,
-  ): Promise<void> {
-    let read = start;
-    while (readNumber === this.#readCount && read.nextCursor !== null && !isEnough(read.threads)) {
-      read = await readNextThreads(this.#readPage, read);
-    }
-    if (readNumber === this.#readCount) {
-      this.list = { kind: "ready", ...read };
-    }
-  }
-
-  readonly #readPage = (cursor: string | null) => this.#requests.listThreads(this.status, cursor);
+  readonly #readPage = (cursor: string | null) =>
+    this.#requests.listThreads(this.status, cursor, this.listedObject);
 
   #showReadFailure(error: unknown): void {
     const problem = this.#problemOf(error);
@@ -295,6 +302,7 @@ export class DiscussionsState {
 
   #show(shown: ShownDiscussions): void {
     this.openThread?.leave();
+    this.attachMode.cancel();
     this.shown = shown;
   }
 
@@ -327,21 +335,7 @@ export class DiscussionsState {
     }
   }
 
-  #isListed(thread: ListedThread): boolean {
-    return this.listedAnchor === null || isSameAnchor(thread.anchor, this.listedAnchor);
-  }
-
   #problemOf(error: unknown): DiscussionProblem {
     return discussionProblemOf(error, this.#unexpectedAnswer);
   }
-}
-
-const idsOf = (threads: ListedThread[]): ReadonlySet<string> =>
-  new Set(threads.map((thread) => thread.id));
-
-export function isSameAnchor(first: DiscussionAnchor, second: DiscussionAnchor): boolean {
-  if (first.kind === "diagram" || second.kind === "diagram") {
-    return first.kind === second.kind;
-  }
-  return first.kind === second.kind && first.id === second.id;
 }

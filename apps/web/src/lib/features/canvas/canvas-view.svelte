@@ -31,7 +31,7 @@
     type OnConnectStartParams,
     type Viewport,
   } from "@xyflow/svelte";
-  import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack, type Snippet } from "svelte";
   import { devicePixelRatio } from "svelte/reactivity/window";
 
   import { mode } from "@dbtablesketch/ui/theme.js";
@@ -105,6 +105,7 @@
     restingDotsUnpaintedBelowZoom,
     snapStep,
   } from "./canvas-geometry.ts";
+  import type { CanvasLayerView } from "./canvas-layer-view.ts";
   import { useCanvasState } from "./canvas-state.svelte.ts";
   import RelationshipEdgeView from "./edges/relationship-edge.svelte";
   import {
@@ -165,6 +166,8 @@
     isOptimizedViewOn: boolean;
     /** Who else is here (RT-02); null without a live connection. */
     presence?: DiagramPresence | null;
+    /** Drawn over the objects, in diagram units; without it the canvas has no element for it. */
+    layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
   };
 
   let {
@@ -174,6 +177,7 @@
     documentVersion,
     isOptimizedViewOn,
     presence = null,
+    layerOverObjects,
   }: Props = $props();
 
   const nodeTypes = {
@@ -268,6 +272,25 @@
     width: viewSize.width,
     height: viewSize.height,
   });
+  /** Each part is read by itself, so a pan wakes only what follows the view. */
+  const viewForLayer: CanvasLayerView = {
+    get zoom() {
+      return styledZoom;
+    },
+    get viewRectangle() {
+      const { x, y, zoom, width, height } = screenView;
+      return { x: -x / zoom, y: -y / zoom, width: width / zoom, height: height / zoom };
+    },
+    get detail() {
+      return detail;
+    },
+    get nodes() {
+      return nodes;
+    },
+    get container() {
+      return container;
+    },
+  };
   /** The tables meeting the view, from the light index; one pass, no DOM. */
   const tablesInViewCount = $derived(countTablesInView(index.tables, screenView));
   /**
@@ -305,13 +328,14 @@
 
   let rectanglesLayer = $state<TableRectanglesLayer | null>(null);
 
-  /** The table drawn under a pointer event while the tables are rectangles, or null. */
-  function rectangleTableAt(event: MouseEvent): Id | null {
+  /** The table drawn at a point, as a pointer event has it, while the tables are rectangles, or null. */
+  function rectangleTableAt({ clientX, clientY }: { clientX: number; clientY: number }): Id | null {
     if (!isDrawingRectangles || !rectanglesLayer) {
       return null;
     }
-    return rectanglesLayer.tableAtClientPoint(event.clientX, event.clientY);
+    return rectanglesLayer.tableAtClientPoint(clientX, clientY);
   }
+  canvas.rectangleTableAt = rectangleTableAt;
 
   /** A rectangle was double-clicked: select its table and zoom to it, as Zoom to selection (D3). */
   function zoomToTable(tableId: Id): void {
@@ -2082,7 +2106,7 @@
       isSpaceHeld ||
       canvas.tool === "pan" ||
       !target.closest(".svelte-flow__pane") ||
-      target.closest(".svelte-flow__node, .svelte-flow__edge")
+      target.closest(".svelte-flow__node, .svelte-flow__edge, [data-discussion-badge]")
     ) {
       return;
     }
@@ -2801,6 +2825,11 @@
           {readRectangleTables}
         />
       {/await}
+    {/if}
+    {#if layerOverObjects}
+      <ViewportPortal target="front" class="pointer-events-none absolute top-0 left-0 z-2000">
+        {@render layerOverObjects(viewForLayer)}
+      </ViewportPortal>
     {/if}
     <!-- Snap guides and the lasso in the view's own zoomed layer, as the design preview draws
          them in its scaled one, above every table (also the selected ones Svelte Flow lifts to

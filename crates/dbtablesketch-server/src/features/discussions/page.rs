@@ -6,7 +6,8 @@ use std::borrow::Cow;
 
 use serde::Deserialize;
 
-use super::repository::{PagePlace, ThreadStatus};
+use super::anchor::Anchor;
+use super::repository::{PagePlace, ThreadFilter, ThreadStatus};
 use crate::error::{AppError, FieldError};
 use crate::features::audit::filter::CURSOR_INVALID;
 
@@ -16,11 +17,33 @@ const STATUS_UNKNOWN: FieldError = FieldError {
     message: "Choose open or resolved.",
 };
 
+const ANCHOR_KIND_UNKNOWN: FieldError = FieldError {
+    field: Cow::Borrowed("anchor_kind"),
+    code: "anchor_kind_unknown",
+    message: "Choose table, group or note.",
+};
+
+const ANCHOR_KIND_REQUIRED: FieldError = FieldError {
+    field: Cow::Borrowed("anchor_kind"),
+    code: "anchor_kind_required",
+    message: "Say what kind of object it is.",
+};
+
+const ANCHOR_ID_REQUIRED: FieldError = FieldError {
+    field: Cow::Borrowed("anchor_id"),
+    code: "anchor_id_required",
+    message: "Say which object it is.",
+};
+
 /// The query of the list of threads, as it was sent.
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct ThreadListQuery {
     /// `open` or `resolved`, open without one.
     pub status: Option<String>,
+    /// `table`, `group` or `note` for the threads of one object, only with `anchor_id`.
+    pub anchor_kind: Option<String>,
+    /// That object's id, only with `anchor_kind`.
+    pub anchor_id: Option<String>,
     /// Where the page before ended.
     pub cursor: Option<String>,
 }
@@ -35,17 +58,32 @@ pub struct ThreadQuery {
 impl ThreadListQuery {
     /// Which threads to read, one more than `page_entry_count`; 422 `invalid_fields` with every field
     /// that cannot be read.
-    pub fn read(&self, page_entry_count: usize) -> Result<(ThreadStatus, PagePlace), AppError> {
+    pub fn read(&self, page_entry_count: usize) -> Result<(ThreadFilter, PagePlace), AppError> {
         let status = match self.status.as_deref() {
             None => Ok(ThreadStatus::Open),
             Some(text) => ThreadStatus::parse(text).ok_or(STATUS_UNKNOWN),
         };
         let place = read_place(self.cursor.as_deref(), page_entry_count);
-        match (status, place) {
-            (Ok(status), Ok(place)) => Ok((status, place)),
-            (status, place) => Err(AppError::InvalidFields(
-                [status.err(), place.err()].into_iter().flatten().collect(),
+        match (status, self.read_object(), place) {
+            (Ok(status), Ok(object), Ok(place)) => Ok((ThreadFilter { status, object }, place)),
+            (status, object, place) => Err(AppError::InvalidFields(
+                [status.err(), object.err(), place.err()]
+                    .into_iter()
+                    .flatten()
+                    .collect(),
             )),
+        }
+    }
+
+    /// The one object whose threads are asked for, `None` for those of the whole diagram.
+    fn read_object(&self) -> Result<Option<Anchor>, FieldError> {
+        match (self.anchor_kind.as_deref(), &self.anchor_id) {
+            (None, None) => Ok(None),
+            (None, Some(_)) => Err(ANCHOR_KIND_REQUIRED),
+            (Some(_), None) => Err(ANCHOR_ID_REQUIRED),
+            (Some(kind), Some(id)) => Anchor::from_parts(kind, Some(id.clone()))
+                .map(Some)
+                .ok_or(ANCHOR_KIND_UNKNOWN),
         }
     }
 }
@@ -109,17 +147,25 @@ mod tests {
         let query = |status: Option<&str>, cursor: Option<&str>| ThreadListQuery {
             status: status.map(str::to_owned),
             cursor: cursor.map(str::to_owned),
+            ..ThreadListQuery::default()
+        };
+        let every_thread = |status: ThreadStatus| ThreadFilter {
+            status,
+            object: None,
         };
         let place = |before: i64| PagePlace { before, most: 51 };
         for (asked, expected) in [
-            (query(None, None), (ThreadStatus::Open, place(i64::MAX))),
+            (
+                query(None, None),
+                (every_thread(ThreadStatus::Open), place(i64::MAX)),
+            ),
             (
                 query(Some("open"), Some("7")),
-                (ThreadStatus::Open, place(7)),
+                (every_thread(ThreadStatus::Open), place(7)),
             ),
             (
                 query(Some("resolved"), None),
-                (ThreadStatus::Resolved, place(i64::MAX)),
+                (every_thread(ThreadStatus::Resolved), place(i64::MAX)),
             ),
         ] {
             assert_eq!(asked.read(50).expect("the query is read"), expected);
@@ -133,6 +179,30 @@ mod tests {
                 cursor: Some(refused_cursor.to_owned()),
             };
             assert_eq!(refused_fields(asked.read(100)), ["cursor"]);
+        }
+    }
+
+    #[test]
+    fn the_threads_of_one_object_are_asked_for_by_its_kind_and_id_together() {
+        let query = |anchor_kind: Option<&str>, anchor_id: Option<&str>| ThreadListQuery {
+            anchor_kind: anchor_kind.map(str::to_owned),
+            anchor_id: anchor_id.map(str::to_owned),
+            ..ThreadListQuery::default()
+        };
+        let (filter, _) = query(Some("note"), Some("some-id"))
+            .read(50)
+            .expect("the query is read");
+        let id = "some-id".to_owned();
+        assert_eq!(filter.object, Some(Anchor::Note { id }));
+        for (anchor_kind, anchor_id, refused_field) in [
+            (Some("table"), None, "anchor_id"),
+            (None, Some("some-id"), "anchor_kind"),
+            (Some("column"), Some("some-id"), "anchor_kind"),
+            (Some("diagram"), Some("some-id"), "anchor_kind"),
+            (Some("diagram"), None, "anchor_id"),
+        ] {
+            let refused = query(anchor_kind, anchor_id).read(50);
+            assert_eq!(refused_fields(refused), [refused_field]);
         }
     }
 

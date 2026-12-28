@@ -10,8 +10,10 @@ import {
 } from "#lib/server-api/server-api-request.ts";
 
 /** What a thread is about: an object of the diagram by its id, or the whole diagram. */
-export type DiscussionAnchor =
-  { kind: "table" | "group" | "note"; id: string } | { kind: "diagram" };
+export type DiscussionAnchor = DiscussedObjectId | { kind: "diagram" };
+
+/** One object of the diagram, by its kind and its id. */
+export type DiscussedObjectId = { kind: "table" | "group" | "note"; id: string };
 
 export type DiscussionStatus = "open" | "resolved";
 
@@ -42,7 +44,14 @@ export type DiscussionThread = {
   resolvedBy: DiscussionParticipant | null;
   /** Null while it is open. */
   resolvedAt: string | null;
+  lastAnchorName: LastAnchorName;
 };
+
+/**
+ * The name an object had when it was deleted, to be read only while the diagram lacks it. Null when it
+ * was never deleted, and when the server did not learn it.
+ */
+export type LastAnchorName = string | null;
 
 export type StartedThread = { thread: DiscussionThread; messages: DiscussionMessage[] };
 
@@ -61,6 +70,7 @@ export type ListedThread = {
   newestMessage: { author: DiscussionParticipant | null; createdAt: string };
   /** Whether somebody else wrote in it what the person has not seen. */
   isUnread: boolean;
+  lastAnchorName: LastAnchorName;
 };
 
 export type ThreadListPage = {
@@ -103,7 +113,12 @@ export interface DiscussionRequests {
   /** Takes the thread along when no other message has a text. */
   deleteMessage(threadId: string, messageId: string): Promise<void>;
   deleteThread(threadId: string): Promise<void>;
-  listThreads(status: DiscussionStatus, cursor: string | null): Promise<ThreadListPage>;
+  /** With an object only the threads about it. */
+  listThreads(
+    status: DiscussionStatus,
+    cursor: string | null,
+    object: DiscussedObjectId | null,
+  ): Promise<ThreadListPage>;
   readSummary(): Promise<DiscussionSummary>;
   /** With the count of the list or the summary that the person has seen. */
   markAllRead(discussionCount: number): Promise<void>;
@@ -162,8 +177,16 @@ export class DiscussionsClient implements DiscussionRequests {
     await this.#requester.sendWithoutAnswer("DELETE", this.#threadPath(threadId));
   }
 
-  async listThreads(status: DiscussionStatus, cursor: string | null): Promise<ThreadListPage> {
+  async listThreads(
+    status: DiscussionStatus,
+    cursor: string | null,
+    object: DiscussedObjectId | null,
+  ): Promise<ThreadListPage> {
     const search = new URLSearchParams({ status });
+    if (object !== null) {
+      search.set("anchor_kind", object.kind);
+      search.set("anchor_id", object.id);
+    }
     if (cursor !== null) {
       search.set("cursor", cursor);
     }
@@ -325,6 +348,7 @@ const threadOf = (body: Body): DiscussionThread => ({
   startedAt: textIn(body, "started_at"),
   resolvedBy: participantIn(body, "resolved_by"),
   resolvedAt: optionalTextIn(body, "resolved_at"),
+  lastAnchorName: optionalTextIn(body, "last_anchor_name"),
 });
 
 const startedThreadOf = (body: Body): StartedThread => ({
@@ -349,6 +373,7 @@ function listedThreadOf(body: Body): ListedThread {
       createdAt: textIn(newestMessage, "created_at"),
     },
     isUnread: yesOrNoIn(body, "is_unread"),
+    lastAnchorName: optionalTextIn(body, "last_anchor_name"),
   };
 }
 
