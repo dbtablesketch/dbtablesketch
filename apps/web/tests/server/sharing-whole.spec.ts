@@ -21,6 +21,7 @@ import {
   storedDiagram,
 } from "./diagram-steps";
 import { frameNamed, startEmbeddingSite } from "./embedding-site";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage, setVisibility } from "./sharing-steps";
 
@@ -143,6 +144,8 @@ test("SH-01.3 SH-02.4 SH-03.7 SH-04.3 VH-06.2 a diagram is shared, saved, given 
 test("SH-04.2 DM-09.1 a tab open before the diagram was made public in another one follows at its next save", async ({
   page,
 }) => {
+  // The answer of a whole save says who can look at the diagram.
+  await refuseLiveConnections(page);
   await openOnlineShopFromServer(page);
   await expect(publicBadge(page)).toHaveCount(0);
 

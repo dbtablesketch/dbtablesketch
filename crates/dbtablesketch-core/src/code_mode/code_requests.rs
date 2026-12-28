@@ -272,6 +272,8 @@ fn take_in_reading(
         description,
         #[cfg(feature = "live")]
         created_ids,
+        #[cfg(all(feature = "dbml-import", not(feature = "live")))]
+            created_ids: _,
     } = reading;
     state.code.know_reading(started.reading_id);
     // The reader can know an older name than the one an undo brought back.

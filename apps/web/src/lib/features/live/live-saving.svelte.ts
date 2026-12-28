@@ -31,6 +31,8 @@ export class LiveSaving implements LiveSavingPort {
   /** The live diagram; null before there is one, and after it was left. */
   #live = $state.raw<LiveSession | null>(null);
   #diagramId = "";
+  /** Whether the diagram is saved whole, since there is no connection to be had. */
+  #isGivenUp = false;
   /** Whether changes waited since the server last had all of them. */
   #hadWaiting = false;
   /** Those who wait until the server has every change, or cannot have them. */
@@ -55,14 +57,14 @@ export class LiveSaving implements LiveSavingPort {
   async open(diagramId: string): Promise<void> {
     const live = this.#begin(diagramId);
     try {
-      await live.start();
+      // A file of a newer version is only looked at.
+      await live.start(() => !this.#options.session.isReadOnly);
     } catch (error) {
       if (this.#live === live) {
         this.leave();
       }
       throw error;
     }
-    // A file of a newer version is only looked at.
     if (this.#live === live && this.#options.session.isReadOnly) {
       this.leave();
     }
@@ -118,6 +120,7 @@ export class LiveSaving implements LiveSavingPort {
     this.leave();
     const { session, storage, appVersion, timer } = this.#options;
     this.#diagramId = diagramId;
+    this.#isGivenUp = false;
     this.#draftRevision = null;
     const live: LiveSession = new LiveSession({
       diagramId,
@@ -173,7 +176,9 @@ export class LiveSaving implements LiveSavingPort {
     if (!this.isSending) {
       this.#releaseWaiters();
     }
-    if (live.state === "unavailable") {
+    if (live.state === "unavailable" && !this.#isGivenUp) {
+      // Once only: from here on the revision is the one of the last whole save.
+      this.#isGivenUp = true;
       const { storage } = this.#options;
       storage.setLive(this.#diagramId, false);
       // The document has everything up to here, also when a later one was loaded and not opened.

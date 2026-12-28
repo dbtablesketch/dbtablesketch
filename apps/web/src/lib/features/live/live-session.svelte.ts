@@ -160,14 +160,19 @@ export class LiveSession {
     return userId === null ? null : (this.#names.get(userId) ?? null);
   }
 
-  /** Loads and opens the diagram, and connects. Fails when the diagram cannot be loaded. */
-  async start(): Promise<void> {
+  /**
+   * Loads and opens the diagram, and connects when the open diagram may be live. Fails when the diagram
+   * cannot be loaded.
+   */
+  async start(mayBeLive: () => boolean = () => true): Promise<void> {
     const loaded = await this.#options.loadDiagram();
     if (this.#isClosed) {
       return;
     }
     await this.#openDiagram(loaded);
-    this.#connect();
+    if (mayBeLive()) {
+      this.#connect();
+    }
   }
 
   /**

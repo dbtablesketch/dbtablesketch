@@ -95,6 +95,43 @@ describe("the core of a server", () => {
     expect(toldWaiting.at(-1)).toEqual({ count: 0, has_unsent_code: false });
   });
 
+  const typedTable = "Table customers {\n  id int [pk]\n  name text\n}\n";
+
+  /** Types the table over the text of an empty diagram, and gives the errors. */
+  async function typeTable(client: CoreClient) {
+    const written = await client.request("dbml.get", {});
+    const edited = await client.request("dbml.edit", {
+      changes: [{ from: 0, to: written.text.length, insert: typedTable }],
+      editor_revision: written.text_revision,
+    });
+    return edited.errors;
+  }
+
+  test("RT-06.1 typed code changes the diagram and is a batch that names what is new", async () => {
+    const { client, sentBatches } = await startLiveDiagram();
+
+    expect(await typeTable(client)).toEqual([]);
+
+    expect(await client.request("diagram.summary", {})).toMatchObject({ tables: 1, columns: 2 });
+    expect(sentBatches).toHaveLength(1);
+    const [batch] = sentBatches;
+    const createdObjects = batch && "created_objects" in batch ? batch.created_objects : [];
+    expect(createdObjects.map(({ kind, name }) => `${kind} ${name}`).sort()).toEqual([
+      "column customers.id",
+      "column customers.name",
+      "table customers",
+    ]);
+  });
+
+  test("typed code changes a diagram that is not live, as in the playground of a server", async () => {
+    const client = startCore(startLiveCoreWorkers);
+    await client.request("new", { name: "Shop", dialect: "postgresql" });
+
+    expect(await typeTable(client)).toEqual([]);
+
+    expect(await client.request("diagram.summary", {})).toMatchObject({ tables: 1, columns: 2 });
+  });
+
   test("a refused change is taken back and named", async () => {
     const { client, sentBatches } = await startLiveDiagram();
     await rename(client, "Book shop");

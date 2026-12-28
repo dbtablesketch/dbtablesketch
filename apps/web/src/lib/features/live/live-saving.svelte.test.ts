@@ -129,10 +129,14 @@ test("RT-07.7 without a connection it is not in use, and the revision is the doc
   expect(told).toEqual(["stored", "unavailable"]);
   expect([...liveDiagrams]).toEqual([]);
   expect(revisions.get("shop")).toBe(5);
-  // A whole save does not make it live before the next load.
+  // A whole save does not make it live before the next load, and its revision stays at the next change.
+  revisions.set("shop", 6);
   live.adopt("shop");
+  core.change("after the whole save");
   await settle();
   expect(connection.openedDiagrams).toEqual(["shop"]);
+  expect(revisions.get("shop")).toBe(6);
+  expect(told).toEqual(["stored", "unavailable"]);
 });
 
 test("a diagram that was saved whole is live from then on, without being loaded", async () => {
