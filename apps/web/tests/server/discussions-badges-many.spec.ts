@@ -4,7 +4,7 @@
 // here reads the whole diagram for each discussion that is started, which takes minutes for those.
 import { generateDiagram, waitForCanvas } from "../e2e/canvas-diagrams";
 import { setUpThroughApi } from "./account-steps";
-import { badges } from "./discussion-badge-steps";
+import { badges, zoomTo } from "./discussion-badge-steps";
 import { discussionRows, openDiscussionsTab, startDiscussionsOnTables } from "./discussion-steps";
 import { expect, test } from "./server-fixture";
 
@@ -36,6 +36,8 @@ test(`DS-03.7 with ${discussionCount} discussions on ${tableCount} tables one re
   await page.goto(`/d/${id}`);
   await waitForCanvas(page);
   await expect(badges(page).first()).toBeVisible();
+  // It opens with nearly every table in view.
+  await zoomTo(page, 100);
   // Panning to other tables asks for nothing more, and only the badges in view are in the page.
   await page.mouse.move(700, 500);
   await page.mouse.wheel(0, 1500);
