@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/discussion-badges` | 2026-12-28 |
 | Branch | `feat/discussion-badges` from `origin/develop` at `9ded00f3`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#178] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-28 |
+| Pull request | #1261 (draft; part 5 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #178 (DS-03), with #180 (DS-05), #183 (DS-08) and #182 (DS-07.4); part sub-issues #1256 to #1260 (label `part`) | 2026-12-28 |
 | Criteria | DS-03.1 to DS-03.4, DS-03.7, DS-05.1 to DS-05.3, DS-05.5, DS-08.1 to DS-08.3, and DS-07.4's badges (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
