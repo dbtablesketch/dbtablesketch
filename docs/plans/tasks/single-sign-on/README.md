@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/single-sign-on` | 2026-12-28 |
 | Branch | `feat/single-sign-on` from `origin/develop` at `907348a8`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#172] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 8 marks it ready) | 2026-12-28 |
+| Pull request | #1223 (draft; part 8 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #172 (TM-08), with #1052 (TM-10); part sub-issues #1215 to #1222 (label `part`) | 2026-12-28 |
 | Criteria | TM-08.1 to TM-08.9, TM-10.1 to TM-10.6, AC-05.2, AC-05.3, AC-06.7, SV-12.2 (RT-04.4 needs `live-editor` too: the adviser ticks it when both are merged) (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
