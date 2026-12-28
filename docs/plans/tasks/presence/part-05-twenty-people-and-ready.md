@@ -16,6 +16,12 @@ A crowd costs nobody their editor, and nobody outside sees who is inside.
 - `apps/web/tests/server/live-steps.ts` can open connections without a page: 20 people are one page and 19 sockets.
 - The shared view, its docs and versions and both embeds are pages of their own (`features/sharing/`) and open no live connection.
 - `scripts/bundle-size.ts` measures the static build; its budget has little left.
+- `server e2e` and the `rust` jobs have never ended on this branch: each push cancelled them, so none of the server tests of parts 3 and 4 has a result. Build this part and commit it, but hold the first push until `server e2e`, both `rust` jobs and `server tests (PostgreSQL 15)` have ended on `6f80bbc3` (a background wait on the check runs), and fix what they found in a commit of its own first. This goes before the README's rule not to wait.
+- `live.read_code_edits` copies the shown text and joins the edits of all waiting batches, and is asked for each revision of the text while somebody else is here, so for each typed character. Measure it with the 2,000-table text and somebody typing (CM-03.6's limits hold with others here too); when it costs, ask only for the waiting edits or wait for a pause in typing.
+- What `followCodeEditor` adds goes when the editor's state is replaced as a whole (`setState`): look whether the code view does that on a diagram opened anew, and that the cursors are there afterwards.
+- All JavaScript has 577 bytes left of 1,040,000. `discussions-panel` (#1237) has the same number with 1,030,153 of its own; this branch merges first, and that one settles the sum.
+- When every check is green the adviser merges. Bring `develop` in before the last push if it moved, so that the checks run once.
+- Begin with the check runs of `6f80bbc3`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
