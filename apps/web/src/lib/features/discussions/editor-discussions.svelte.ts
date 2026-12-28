@@ -29,7 +29,8 @@ import type { FoundObject } from "./discussion-object.ts";
 import type { DiscussionsEnd } from "./discussion-rights.ts";
 import { DiscussionSummary } from "./discussion-summary.svelte.ts";
 import type { DiscussionsState } from "./discussions-state.svelte.ts";
-import { LiveDiscussions } from "./live-discussions.ts";
+import { pollWhileVisible } from "./discussion-polling.ts";
+import { LiveDiscussions } from "./live-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
 export type EditorDiscussionsPorts = {
@@ -149,8 +150,9 @@ export class EditorDiscussions {
   }
 
   /**
-   * Reads the numbers each time the diagram was opened, and when the page becomes visible again. To be
-   * called while a component is made; `openCount` is null until the diagram is there.
+   * Reads the numbers each time the diagram was opened, when the page becomes visible again, and again
+   * and again while there is no live connection (RT-03.8). To be called while a component is made;
+   * `openCount` is null until the diagram is there.
    */
   followDiagram(openCount: () => number | null): void {
     const readableOpenCount = $derived(this.isOffered && this.end === null ? openCount() : null);
@@ -165,6 +167,11 @@ export class EditorDiscussions {
           void this.summary.read();
         }
       }),
+    );
+    $effect(() =>
+      readableOpenCount === null || this.live.isFollowing
+        ? undefined
+        : pollWhileVisible(() => void this.live.look()),
     );
   }
 

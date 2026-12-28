@@ -22,8 +22,11 @@ import { UndoOffer, type RunLater } from "./undo-offer.svelte.ts";
 export type ThreadView =
   | { kind: "loading" }
   | { kind: "failed"; problem: DiscussionProblem }
-  /** There is no such thread, or none any more. */
-  | { kind: "gone" }
+  /**
+   * There is no such thread, or none any more: then with who deleted it, null when that is not known,
+   * and whether its answer had text, whose field stays (RT-03.4).
+   */
+  | { kind: "gone"; deletedBy?: string | null; isAnswerKept?: boolean }
   | ReadyThread;
 
 type ReadyThread = {
@@ -129,7 +132,8 @@ export class ThreadState {
    * `withOlder` they are read again too, since something may have been missed in them.
    */
   async load(withOlder = false): Promise<void> {
-    if (this.#isLeft) {
+    // A deleted thread never comes back.
+    if (this.#isLeft || (this.view.kind === "gone" && this.view.deletedBy !== undefined)) {
       return;
     }
     this.#isOlderToRead ||= withOlder;
@@ -191,7 +195,7 @@ export class ThreadState {
   takeEvent(event: LiveDiscussionMessage): void {
     this.#eventCount += 1;
     if (event.kind === "thread_deleted") {
-      this.#becomeGone();
+      this.#becomeGone(event.user_name);
       return;
     }
     if (this.view.kind === "ready") {
@@ -314,7 +318,7 @@ export class ThreadState {
     if (!(await this.#delete(() => this.#tools.requests.deleteThread(this.id)))) {
       return false;
     }
-    this.#becomeGone();
+    this.#becomeGone(null);
     this.#tools.events.onChanged(this);
     this.#leaveDeletedThread();
     return true;
@@ -429,10 +433,10 @@ export class ThreadState {
   }
 
   /** It was deleted, whatever an answer on its way says. */
-  #becomeGone(): void {
+  #becomeGone(deletedBy: string | null): void {
     this.#readCount += 1;
     this.#isReading = false;
-    this.view = { kind: "gone" };
+    this.view = { kind: "gone", deletedBy, isAnswerKept: this.answer.isUnsent };
     this.undoOffer.end();
   }
 
@@ -489,8 +493,11 @@ export class ThreadState {
 
   #showReadFailure(error: unknown): void {
     if (isRefusal(error, "not_found")) {
-      this.undoOffer.end();
-      this.view = { kind: "gone" };
+      if (this.view.kind === "ready") {
+        this.#becomeGone(null);
+      } else {
+        this.view = { kind: "gone" };
+      }
     } else if (this.view.kind === "ready") {
       this.readProblem = this.#problemOf(error);
     } else {

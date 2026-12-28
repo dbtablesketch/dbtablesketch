@@ -1428,6 +1428,9 @@ without passing them to the worker.
 - `discussion_count` with nothing but the number says that another server on the
   same database stored something: each server compares the count every 30 seconds
   while somebody is connected. The editor reads again
+- Without a connection the editor reads the summary every 25 seconds while the
+  page is visible, and the list and the open thread only when its count is another
+  one, so a new message shows within 30 seconds (RT-03.8). It ends with `joined`
 - `discussion_read` goes to every connection of the person whose mark moved, the
   tab that sent the request too, since a request does not name its connection
 - `GET .../discussions` takes `status`, `cursor`, and `anchor_kind` (`table`,

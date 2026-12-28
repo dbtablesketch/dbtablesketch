@@ -1,6 +1,7 @@
 // What the live connection says of the open diagram's discussions (RT-03): each stored write has the
 // next count, so a gap means that something was missed, and then everything that shows is read again.
 // It is there before the panel is loaded, and brings the numbers of the badges and the tab up to date.
+// Without a connection it looks for news itself.
 import type {
   Id,
   LiveDiscussionCountMessage,
@@ -21,7 +22,7 @@ export type LiveDiscussionNews =
   | null;
 
 export type LiveDiscussionsPorts = {
-  summary: Pick<DiscussionSummary, "read">;
+  summary: Pick<DiscussionSummary, "discussionCount" | "read">;
   /** The state of the panel, null until it is loaded. */
   panel: () => Pick<DiscussionsState, "readAgain" | "takeEvent" | "takeReadMark"> | null;
   /** Whether the discussions are within the person's reach; what comes in after that is dropped. */
@@ -30,7 +31,7 @@ export type LiveDiscussionsPorts = {
 
 export class LiveDiscussions {
   /** Whether each write and each read mark is told, an own one too, so that none has to be asked for. */
-  isFollowing = false;
+  isFollowing = $state(false);
 
   readonly #ports: LiveDiscussionsPorts;
   /** The count up to which everything was told or read, null before the first connection. */
@@ -39,6 +40,24 @@ export class LiveDiscussions {
 
   constructor(ports: LiveDiscussionsPorts) {
     this.#ports = ports;
+  }
+
+  /**
+   * Without a connection: reads the numbers, and what the panel shows only when something was stored
+   * since the last time (RT-03.8).
+   */
+  async look(): Promise<void> {
+    const { summary, panel, canRead } = this.#ports;
+    await summary.read();
+    const { discussionCount } = summary;
+    // Joining, which may have come first, looks for itself.
+    if (this.isFollowing || !canRead() || discussionCount === null) {
+      return;
+    }
+    if (discussionCount !== this.#knownCount) {
+      this.#knownCount = discussionCount;
+      panel()?.readAgain(true);
+    }
   }
 
   take(news: LiveDiscussionNews): void {

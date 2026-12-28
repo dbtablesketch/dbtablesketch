@@ -61,6 +61,10 @@ export type PreviewDiscussions = {
   reader: DiscussionReader;
   /** The numbers of the badges on the canvas and of the tab (DS-03.1). */
   summary: DiscussionSummary;
+  /** Cleo answers the open discussion. */
+  answerAsOther: (threadId: string, text: string) => Promise<void>;
+  /** Ana deletes it. */
+  deleteAsOther: (threadId: string) => Promise<void>;
 };
 
 /** How many discussions the badge with the highest number has: more than it writes out. */
@@ -219,15 +223,33 @@ async function createPreviewDiscussions(
     canRead: () => true,
   });
   await summary.read();
+  const discussions = new DiscussionsState({
+    requests: tellingOfChanges(slowed(requests), () => void summary.read()),
+    makeId: newObjectId,
+    unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
+    tellOfAttaching,
+  });
   return {
-    discussions: new DiscussionsState({
-      requests: tellingOfChanges(slowed(requests), () => void summary.read()),
-      makeId: newObjectId,
-      unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
-      tellOfAttaching,
-    }),
+    discussions,
     reader: { userId: viewer.id, level },
     summary,
+    answerAsOther: async (threadId, text) => {
+      await requestsOf(cleo).addMessage(threadId, { messageId: newObjectId(), text });
+      discussions.readAgain(true);
+    },
+    deleteAsOther: async (threadId) => {
+      await requestsOf(ana).deleteThread(threadId);
+      const { discussionCount } = await requestsOf(ana).readSummary();
+      const event = {
+        type: "discussion",
+        kind: "thread_deleted",
+        discussion_count: discussionCount,
+        thread_id: threadId,
+        user_id: ana.id,
+        user_name: ana.name,
+      } as const;
+      discussions.takeEvent(event, false);
+    },
   };
 }
 

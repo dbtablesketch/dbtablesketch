@@ -103,7 +103,8 @@ export function heldBack(): { released: Promise<void>; release: () => void } {
   return { released, release };
 }
 
-class HandClock {
+/** Time that passes only when a test says so. */
+export class HandClock {
   #milliseconds = 0;
   #waiting: { at: number; run: () => void }[] = [];
 

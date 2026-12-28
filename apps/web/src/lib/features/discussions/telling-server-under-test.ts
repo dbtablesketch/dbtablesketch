@@ -18,7 +18,7 @@ import type { AccessLevel } from "#lib/storage/server-storage.ts";
 import { DiscussionSummary } from "./discussion-summary.svelte.ts";
 import { ada, omar, startPanel } from "./discussions-under-test.ts";
 import type { FakeDiscussions } from "./fake-discussions.ts";
-import { LiveDiscussions, type LiveDiscussionNews } from "./live-discussions.ts";
+import { LiveDiscussions, type LiveDiscussionNews } from "./live-discussions.svelte.ts";
 
 const messageBodyOf = (message: DiscussionMessage): LiveDiscussionMessageBody => ({
   id: message.id,

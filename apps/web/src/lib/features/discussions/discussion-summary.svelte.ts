@@ -17,6 +17,7 @@ export class DiscussionSummary {
   #answer = $state.raw<SummaryAnswer | null>(null);
   readonly #ports: DiscussionSummaryPorts;
   #isReading = false;
+  #reading = Promise.resolve();
   /** The count that the numbers have to have, asked for since the request on its way was sent. */
   #wantedCount = -1;
 
@@ -29,6 +30,11 @@ export class DiscussionSummary {
     return this.#answer?.anchors ?? [];
   }
 
+  /** The count of the diagram's discussions that the numbers are from, null before the first answer. */
+  get discussionCount(): number | null {
+    return this.#answer?.discussionCount ?? null;
+  }
+
   /** All unread discussions, resolved ones too. */
   get unreadCount(): number {
     return this.#answer?.unreadCount ?? 0;
@@ -37,13 +43,17 @@ export class DiscussionSummary {
   /**
    * Reads the numbers, one request at a time: asked for meanwhile, they are read once more after it.
    * With a count only when they are from before it. Without an answer the numbers stay as they were
-   * until the next occasion.
+   * until the next occasion. Resolves once nothing is being read any more.
    */
-  async read(upToCount = Number.POSITIVE_INFINITY): Promise<void> {
+  read(upToCount = Number.POSITIVE_INFINITY): Promise<void> {
     this.#wantedCount = Math.max(this.#wantedCount, upToCount);
-    if (this.#isReading) {
-      return;
+    if (!this.#isReading) {
+      this.#reading = this.#readWanted();
     }
+    return this.#reading;
+  }
+
+  async #readWanted(): Promise<void> {
     this.#isReading = true;
     while (this.#wantedCount > (this.#answer?.discussionCount ?? -1) && this.#ports.canRead()) {
       this.#wantedCount = -1;

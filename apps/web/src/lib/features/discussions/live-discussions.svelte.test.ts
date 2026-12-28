@@ -9,6 +9,7 @@ import {
   ada,
   answer,
   heldBack,
+  noConnection,
   openThread,
   settle,
   startThread,
@@ -127,7 +128,7 @@ describe("each kind of event", () => {
     await omars.setThreadStatus(threadId, "resolved");
     expect(panel.attachMode.thread).toBe(thread);
     await omars.deleteThread(threadId);
-    expect(thread.view).toEqual({ kind: "gone" });
+    expect(thread.view).toEqual({ kind: "gone", deletedBy: "Omar", isAnswerKept: false });
     expect(panel.attachMode.thread).toBeNull();
   });
 
@@ -272,6 +273,72 @@ describe("what was missed", () => {
     await settle();
     expect(panel.listedThreads).toEqual([]);
     expect(requests.readSummary).not.toHaveBeenCalled();
+  });
+});
+
+describe("without a connection", () => {
+  /** Ada's panel that never joined, with a discussion open. */
+  async function startWithoutConnection() {
+    const started = startLivePanel();
+    await started.panel.load();
+    const omars = started.omarsRequests;
+    const threadId = await startThread(omars, "Why?", usersTable);
+    const thread = await openThread(started.panel, threadId);
+    await started.live.look();
+    await settle();
+    vi.mocked(started.requests.listThreads).mockClear();
+    vi.mocked(started.requests.readThread).mockClear();
+    vi.mocked(started.requests.readSummary).mockClear();
+    return { ...started, omars, thread, threadId };
+  }
+
+  test("RT-03.8 a look asks for the numbers alone while nothing has changed", async () => {
+    const { live, requests } = await startWithoutConnection();
+    await live.look();
+    await live.look();
+    await settle();
+    expect(requests.readSummary).toHaveBeenCalledTimes(2);
+    expect(requests.listThreads).not.toHaveBeenCalled();
+    expect(requests.readThread).not.toHaveBeenCalled();
+  });
+
+  test("RT-03.8 a look reads the list and the open thread once something was stored", async () => {
+    const started = await startWithoutConnection();
+    const { live, omars, thread, threadId } = started;
+    await answer(omars, threadId, "Because");
+    await startThread(omars, "What is this for?");
+    await live.look();
+    await expectAsReloaded(started);
+    expect(textsOf(thread)).toEqual(["Why?", "Because"]);
+  });
+
+  test("RT-03.8 what a look has read is not read again on joining, and nothing is after it", async () => {
+    const { join, live, omars, requests, threadId } = await startWithoutConnection();
+    await answer(omars, threadId, "Because");
+    await live.look();
+    await settle();
+    vi.mocked(requests.readThread).mockClear();
+    await join();
+    await settle();
+    expect(requests.readThread).not.toHaveBeenCalled();
+    // One that was on its way when the connection came leaves the reading to it.
+    await answer(omars, threadId, "Told by the connection");
+    vi.mocked(requests.listThreads).mockClear();
+    await live.look();
+    await settle();
+    expect(requests.listThreads).not.toHaveBeenCalled();
+  });
+
+  test("RT-03.8 a look that gets no answer changes nothing, and the next one finds it", async () => {
+    const { live, omars, requests, thread, threadId } = await startWithoutConnection();
+    await answer(omars, threadId, "Because");
+    vi.mocked(requests.readSummary).mockRejectedValueOnce(noConnection());
+    await live.look();
+    await settle();
+    expect(textsOf(thread)).toEqual(["Why?"]);
+    await live.look();
+    await settle();
+    expect(textsOf(thread)).toEqual(["Why?", "Because"]);
   });
 });
 

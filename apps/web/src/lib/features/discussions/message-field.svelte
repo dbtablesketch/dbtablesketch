@@ -9,6 +9,7 @@
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 
   import type { MessageDraft } from "./message-drafts.svelte.ts";
+  import CopyTextButton from "./copy-text-button.svelte";
   import { canBeSent, longestMessage, shownCharacterCount } from "./message-length.ts";
   import ProblemLine from "./problem-line.svelte";
 
@@ -24,6 +25,8 @@
     offer?: { sentence: string; label: string; onAccept: () => void } | null;
     /** The text on its way already stands among the messages, so the field is empty meanwhile. */
     isSentTextShownElsewhere?: boolean;
+    /** The discussion was deleted: the text stays to be gone on with and copied, and is never sent. */
+    isEnded?: boolean;
     onSend: () => void;
     onCancel?: () => void;
     /** Escape in the empty field. With text in it the key does nothing. */
@@ -38,6 +41,7 @@
     hint = null,
     offer = null,
     isSentTextShownElsewhere = false,
+    isEnded = false,
     onSend,
     onCancel,
     onLeaveEmpty,
@@ -48,7 +52,7 @@
   const shownText = $derived(isSending && isSentTextShownElsewhere ? "" : draft.text);
   const characterCount = $derived(shownCharacterCount(shownText));
   const isTooLong = $derived(characterCount !== null && characterCount > longestMessage);
-  const isSendable = $derived(!isSending && canBeSent(draft.text));
+  const isSendable = $derived(!isEnded && !isSending && canBeSent(draft.text));
   const descriptionIds = $derived(
     [hint === null ? null : `${fieldId}-hint`, characterCount === null ? null : `${fieldId}-count`]
       .filter((descriptionId) => descriptionId !== null)
@@ -122,7 +126,7 @@
         {offer.label}
       </Button>
     </div>
-  {:else if draft.problem !== null}
+  {:else if draft.problem !== null && !isEnded}
     <ProblemLine problem={draft.problem} onTryAgain={isSendable ? send : undefined} />
   {/if}
   <div class="flex items-center justify-end gap-1.5">
@@ -141,8 +145,12 @@
         {discussionMessages.cancel}
       </Button>
     {/if}
-    <Button type="submit" size="sm" disabled={!isSendable}>
-      {isSending ? discussionMessages.sending : sendLabel}
-    </Button>
+    {#if isEnded}
+      <CopyTextButton text={draft.text} />
+    {:else}
+      <Button type="submit" size="sm" disabled={!isSendable}>
+        {isSending ? discussionMessages.sending : sendLabel}
+      </Button>
+    {/if}
   </div>
 </form>

@@ -162,9 +162,7 @@ for (const what of ["the list", "an open discussion"]) {
         // The next event has a count that is too high.
         await answerThroughApi(request, lastId, `After ${kind}`);
         if (openedId !== null && kind === "discussion deleted") {
-          await expect(discussionsPanel(page)).toContainText(
-            "This discussion does not exist anymore.",
-          );
+          await expect(discussionsPanel(page)).toContainText("This discussion was deleted.");
         } else {
           await expectAsReloaded(page, freshPage, openedId);
         }

@@ -145,7 +145,7 @@ test("RT-03.1 everything that happens in a discussion shows for three people at 
   expect((await request.delete(`${discussionsAddress}/${threadId}`)).status()).toBe(204);
   await forEveryone(async (reader) => {
     await expect(discussionsPanel(reader)).toContainText(
-      "This discussion does not exist anymore.",
+      `${admin.name} deleted this discussion.`,
       atOnce,
     );
     await expect(badges(reader)).toHaveCount(0, atOnce);

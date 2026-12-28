@@ -36,11 +36,12 @@ test("DS-03.7 asked for while it is read, it is read once more and never twice a
     return answerWith(1, 1);
   });
   readSummary.mockResolvedValueOnce(answerWith(3, 3));
+  void summary.read();
+  void summary.read();
   const reading = summary.read();
-  void summary.read();
-  void summary.read();
   expect(readSummary).toHaveBeenCalledTimes(1);
   release();
+  // Whoever asked meanwhile waits for the second answer too.
   await reading;
   expect(readSummary).toHaveBeenCalledTimes(2);
   expect(openCount()).toBe(3);
