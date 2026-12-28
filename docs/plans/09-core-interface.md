@@ -1091,6 +1091,7 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
 | `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
+| `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied` |
 | event `live.send` | `{ message }`: a batch for the server |
 | event `live.waiting` | `{ count, has_unsent_code }`, when it changed: `count` batches the server has not confirmed; `has_unsent_code` when typed code stays here, since it has errors or the server refused it. The save status shows both |
 
@@ -1142,6 +1143,19 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
   received (`conflict` when it is another one) and sends every waiting batch
   again under its first `batch_id`. While connected, `live.start` only takes
   the new `access`; with `view` and `comment` a change is `unsupported`
+- **A page that is gone** leaves its waiting batches in the recovery draft, under the diagram and
+  the account (`kept-changes.ts`); the core of the next page knows nothing of them. That page
+  joins from the lowest `base_revision` among them, though its document is newer: the missing
+  batches tell by their `batch_id` which of them the server has, and those up to the document's
+  own revision do not go to the core. The others are offered to the person, or sent without a
+  question after a crash of the core and after an update of the server, each as it was, and come
+  in as batches of somebody else's do. When the server answers that `join` with `reload_needed`
+  they are too old: the page joins again from its own revision, and only the whole document of the
+  draft can be opened
+- **After an update of the server** (`reload_needed` with `app_version`) nothing can be sent any
+  more. The draft is written before the page is loaded again
+- **After more than 24 hours** with changes that wait the editor asks (Reload or Save as a copy)
+  and sends nothing; without any it loads the diagram again by itself
 - **When a batch cannot be followed** (`conflict` for a missing one, `internal`
   for one that does not run here) `live.receive` fails, the document stays as it
   was, and the editor has to load it again
@@ -1359,7 +1373,7 @@ connection with 1008.
 - The TypeScript core answers `unsupported`, `core.wasm` knows no such request,
   and the static build has neither the adapter nor the requests in its first load.
   The build for a server runs `live-core.wasm` in place of `core.wasm` (D11), whose
-  `hello` lists `live.start`, `live.receive` and `live.stop`
+  `hello` lists `live.start`, `live.receive`, `live.stop` and `live.read_waiting`
 - The types are in `packages/core-protocol/src/live.ts`, with an example of each
   message in `packages/core-protocol/fixtures/live-messages.json` that a test there
   and one of the server hold to

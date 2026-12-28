@@ -13,6 +13,7 @@ import type {
 } from "@dbtablesketch/core-protocol";
 
 import type { CoreClient } from "#lib/core";
+import type { KeptChanges } from "#lib/storage/recovery-drafts.ts";
 
 import { FakeLiveConnection } from "./fake-live-connection.ts";
 import {
@@ -139,6 +140,9 @@ export class FakeCore {
       this.#isConnected = false;
       return {};
     }
+    if (type === "live.read_waiting") {
+      return { changes: this.waiting.map((message) => ({ message, label: "Rename diagram" })) };
+    }
     const { message } = payload as RequestPayload<"live.receive">;
     const own = this.waiting.find((batch) => batch.batch_id === message.batch_id);
     if (own !== undefined) {
@@ -198,6 +202,30 @@ export function batchAt(
     created_ids: [],
     updated_at: "2026-12-28T09:30:00.000Z",
     replaced: [],
+    ...changes,
+  };
+}
+
+/** What an earlier page of Sara's could not bring to the server, made at these revisions. */
+export function keptFrom(
+  revisions: Record<string, number>,
+  changes: Partial<KeptChanges> = {},
+): KeptChanges {
+  return {
+    userId: "sara",
+    revision: Math.max(...Object.values(revisions)),
+    changes: Object.entries(revisions).map(([batchId, revision]) => ({
+      message: {
+        type: "batch",
+        batch_id: batchId,
+        base_revision: revision,
+        created_ids: [],
+        operations: [{ op: "diagram.update", set: { name: batchId } }],
+      },
+      label: `Rename to ${batchId}`,
+    })),
+    hasUnsentCode: false,
+    isSentByItself: false,
     ...changes,
   };
 }

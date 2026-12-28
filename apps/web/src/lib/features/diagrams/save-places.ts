@@ -33,6 +33,8 @@ export function initialSavePlace(places: SavePlace[], lastPlace: SavePlace | nul
 export type SaveStatus =
   | { kind: "never_saved" }
   | { kind: "saving"; place: SaveStatusPlace; fileName: string | null }
+  /** Live without a network (RT-04.5): the changes are sent once it is back. */
+  | { kind: "offline"; place: SaveStatusPlace; fileName: string | null; waitingCount: number }
   | { kind: "unsaved"; place: SaveStatusPlace; fileName: string | null }
   /**
    * A server save failed (SV-06.11, server mode only): the changes are kept and tried again; the
@@ -51,6 +53,9 @@ export function describeSaveStatus(status: SaveStatus, now: Date): string {
   const labels = messages.saveStatus;
   if (status.kind === "never_saved") {
     return labels.neverSaved;
+  }
+  if (status.kind === "offline") {
+    return labels.offline(status.waitingCount);
   }
   const stateText =
     status.kind === "saving"

@@ -236,6 +236,39 @@ impl WaitingBatch {
         json!({ "message": message })
     }
 
+    /// The batch with what a notice about it says, so that it can be sent and told of without this
+    /// document.
+    fn kept(&self) -> Value {
+        let mut kept = self.message();
+        kept["label"] = json!(self.label);
+        if let Some(turned) = self.turned() {
+            kept["turned"] = json!(turned);
+        }
+        if let Some(written_text) = self.written_text() {
+            kept["written_text"] = json!(written_text);
+        }
+        kept
+    }
+
+    /// `undo` or `redo` when it is one of the step with the label.
+    fn turned(&self) -> Option<&'static str> {
+        match &self.step {
+            OwnStep::Turned(turn) => Some(match turn.direction {
+                StepDirection::Undo => "undo",
+                StepDirection::Redo => "redo",
+            }),
+            _ => None,
+        }
+    }
+
+    /// The longest text that the person wrote in it.
+    fn written_text(&self) -> Option<String> {
+        match &self.content {
+            BatchContent::Operations { operations, .. } => written_text(operations),
+            BatchContent::Code(_) => None,
+        }
+    }
+
     /// Whether a batch from the server did what this one did here, in the same document.
     fn is_confirmed_by(&self, received: &ReceivedBatch) -> bool {
         match &self.content {
@@ -262,17 +295,7 @@ impl WaitingBatch {
         message: String,
         details: Option<Map<String, Value>>,
     ) -> NotApplied {
-        let turned = match &self.step {
-            OwnStep::Turned(turn) => Some(match turn.direction {
-                StepDirection::Undo => "undo",
-                StepDirection::Redo => "redo",
-            }),
-            _ => None,
-        };
-        let written_text = match &self.content {
-            BatchContent::Operations { operations, .. } => written_text(operations),
-            BatchContent::Code(_) => None,
-        };
+        let (turned, written_text) = (self.turned(), self.written_text());
         NotApplied {
             batch_id: self.batch_id,
             label: self.label,
@@ -438,6 +461,12 @@ pub(super) fn stop(state: &mut CoreState) {
         state.code.compare_with_document();
     }
     note_who_follows(state);
+}
+
+/// Every own batch that the server has not confirmed, oldest first, as a recovery draft keeps it.
+pub(super) fn read_waiting(state: &CoreState) -> Vec<Value> {
+    let waiting = state.live.iter().flat_map(|live| &live.waiting);
+    waiting.map(WaitingBatch::kept).collect()
 }
 
 /// Lets nothing be read while the server is to tell how the text follows a change.

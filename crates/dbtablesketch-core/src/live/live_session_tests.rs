@@ -388,6 +388,8 @@ fn batches_made_without_a_connection_are_sent_when_it_is_back() {
         room.sara.event("live.waiting"),
         Some(&json!({ "count": 2, "has_unsent_code": false }))
     );
+    let waiting = room.sara.send("live.read_waiting", json!({}));
+    let kept = waiting.expect("it reads")["changes"].clone();
     let other = json!({ "revision": 9, "access": "edit" });
     let failure = room.sara.send("live.start", other).expect_err("not there");
     assert_eq!(failure["code"], "conflict");
@@ -399,6 +401,13 @@ fn batches_made_without_a_connection_are_sent_when_it_is_back() {
     room.omar.receive(answer.text());
     room.sara.start();
     assert_eq!(room.sara.sent.len(), 2);
+    // A draft keeps the very batches that are sent, with their names for a notice.
+    for (kept, sent) in kept.as_array().expect("a list").iter().zip(&room.sara.sent) {
+        let sent: Value = serde_json::from_str(sent).expect("a message");
+        assert_eq!(kept["message"], sent);
+        assert!(kept["label"].is_string());
+    }
+    assert_eq!(kept[1]["written_text"], "Mine");
     let missed = room.server.batches_after(room.sara.revision).to_vec();
     for message in &missed {
         room.sara.receive(message);

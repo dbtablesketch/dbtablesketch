@@ -141,7 +141,12 @@
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
   import { orderPanelIssues } from "#lib/features/issues/order-panel-issues.ts";
   import type { LiveSaving } from "#lib/features/live/live-saving.svelte.ts";
-  import { loadLiveSaving, loadSignedOutBanner } from "#lib/features/live/load-live-saving.ts";
+  import {
+    loadAppUpdatedBanner,
+    loadLiveSaving,
+    loadRefusedChangesDialog,
+    loadSignedOutBanner,
+  } from "#lib/features/live/load-live-saving.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
@@ -174,6 +179,7 @@
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { liveMessages } from "#lib/i18n/live-messages.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { Announcer, setAnnouncerContext } from "#lib/state/announcer.svelte.ts";
   import { CoreSession, provideCoreSession } from "#lib/state/core-session.svelte.ts";
@@ -355,6 +361,7 @@
                 {
                   session,
                   storage: serverStorage,
+                  drafts: storage.recoveryDrafts,
                   appVersion,
                   onAdopted: readCodeAgain,
                   editor,
@@ -1638,7 +1645,11 @@
   }
 
   async function restoreRecoveredChanges() {
-    await controller.restoreRecoveryDraft();
+    const restored = await controller.restoreRecoveryDraft();
+    if (isServerMode && restored === "sent") {
+      toast(liveMessages.keptSent);
+      return;
+    }
     if (controller.status === "ready") {
       toast(messages.recovery.restored);
       await startTabLock();
@@ -1761,6 +1772,17 @@
     } finally {
       isAnsweringConflict = false;
     }
+  }
+
+  /** Reload after an update of the server (RT-04.8), only once the browser has what waits. */
+  async function reloadUpdatedApp() {
+    if (await controller.keepForNextPage()) {
+      isLeaveConfirmed = true;
+      location.reload();
+      return;
+    }
+    const labels = liveMessages.appUpdated;
+    toast.error(labels.notKept, { description: labels.notKeptHint });
   }
 
   async function leave() {
@@ -2259,6 +2281,16 @@
       {/await}
     {/if}
 
+    {#if liveSaving?.isAppUpdated && loadAppUpdatedBanner && !layout.isPresenting}
+      {#await loadAppUpdatedBanner() then AppUpdatedBanner}
+        <AppUpdatedBanner
+          hasUnsavedChanges={controller.hasUnsavedChanges}
+          isBusy={isAnsweringConflict}
+          onReload={() => void answerConflict(reloadUpdatedApp)}
+        />
+      {/await}
+    {/if}
+
     <div class="relative flex min-h-0 flex-1">
       {#if layout.isLeftPanelOpen && !layout.isPresenting}
         <LeftPanel>
@@ -2422,10 +2454,21 @@
     <RevisionConflictDialog
       isOpen={controller.isConflictDialogOpen}
       isBusy={isAnsweringConflict}
+      words={isServerMode && controller.conflictQuestion?.isAfterBeingAway
+        ? liveMessages.changedWhileAway
+        : undefined}
       onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
       onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
       onClose={() => diagramCommands.closeConflictQuestion()}
     />
+    {#if liveSaving && liveSaving.refusedChanges.length > 0 && loadRefusedChangesDialog}
+      {#await loadRefusedChangesDialog() then RefusedChangesDialog}
+        <RefusedChangesDialog
+          changes={liveSaving.refusedChanges}
+          onClose={() => liveSaving?.closeRefusedChanges()}
+        />
+      {/await}
+    {/if}
     <FileChangedDialog
       isOpen={controller.fileChangedQuestion !== null}
       fileName={controller.fileChangedQuestion?.fileName ?? ""}

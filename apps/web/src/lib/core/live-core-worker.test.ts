@@ -8,7 +8,7 @@ import { CoreClient } from "./core-client";
 import { startLiveCoreWorkers, startStaticCoreWorkers } from "./cores-under-test";
 import type { WorkerTransport } from "./worker-transport";
 
-const liveRequests = ["live.start", "live.receive", "live.stop"] as const;
+const liveRequests = ["live.start", "live.receive", "live.stop", "live.read_waiting"] as const;
 const otherPerson = "0193b8a0-0000-7000-8000-0000000000d2";
 
 const openClients: CoreClient[] = [];
@@ -164,10 +164,15 @@ describe("the core of a server", () => {
     await client.request("live.stop", {});
     await rename(client, "Book shop");
     expect(sentBatches).toEqual([]);
+    const { changes } = await client.request("live.read_waiting", {});
 
     await client.request("live.start", { revision: 4, access: "edit" });
 
     expect(sentBatches).toHaveLength(1);
+    // What a recovery draft keeps is what is sent.
+    expect(changes).toEqual([
+      { message: sentBatches[0], label: expect.any(String), written_text: "Book shop" },
+    ]);
     expect(await nameOf(client)).toBe("Book shop");
   });
 });

@@ -4,6 +4,8 @@ import { expect, test } from "vitest";
 
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 
+import type { RecoveryDraft } from "#lib/storage/recovery-drafts.ts";
+
 import type { Conflict } from "./conflict-notice.ts";
 import { FakeLiveConnection } from "./fake-live-connection.ts";
 import { closeCodes } from "./live-connection.ts";
@@ -14,11 +16,17 @@ import {
   FakeCore,
   fakeTimer,
   joinedAt,
+  keptFrom,
   settle,
 } from "./live-session-steps.ts";
 
 /** Saving with everything around it played by the test; the diagram is at revision 4. */
-function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError | null } = {}) {
+function liveSavingWith({
+  isReadOnly = false,
+  loadProblem = null as StorageError | null,
+  /** The drafts in the browser, by their ids. */
+  drafts = new Map<string, RecoveryDraft>(),
+} = {}) {
   const core = new FakeCore();
   const connection = new FakeLiveConnection();
   const revisions = new Map<string, number>();
@@ -27,9 +35,10 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
   const notices: string[][] = [];
   /** Whether the editor lets the person change the diagram. */
   let mayChange = true;
-  const signedIn = { userId: null as string | null };
+  const signedIn = { userId: (drafts.size > 0 ? "sara" : null) as string | null };
   const page = new EventTarget();
   let loadCount = 0;
+  const timer = fakeTimer();
   const live = new LiveSaving(
     {
       session: { liveCore: () => core.client, whenEditsSettle: async () => {}, isReadOnly },
@@ -55,6 +64,10 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
           }
         },
       },
+      drafts: {
+        read: async (draftId) => drafts.get(draftId) ?? null,
+        idsBeginningWith: async (start) => [...drafts.keys()].filter((id) => id.startsWith(start)),
+      },
       appVersion,
       onAdopted: () => told.push("adopted"),
       showConflicts: (conflicts: readonly Conflict[]) =>
@@ -75,12 +88,16 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
         returnEvents: [{ target: page, type: "focus" }],
       },
       connection,
-      timer: fakeTimer(),
+      timer,
     },
     {
       openBytes: async () => core.replaceDocument(),
       stored: () => told.push("stored"),
       confirmed: () => told.push("confirmed"),
+      keptFound: (draft) => told.push(`found ${draft.diagramId}`),
+      keptSettled: (draftId) => told.push(`settled ${draftId}`),
+      changedWhileAway: () => told.push("changed while away"),
+      appUpdated: () => told.push("app updated"),
       unavailable: () => told.push("unavailable"),
     },
   );
@@ -93,6 +110,11 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
     told,
     notices,
     loadCount: () => loadCount,
+    /** The browser says that it is online, and the editor tries at once. */
+    goOnline: async () => {
+      timer.onlineEvents.dispatchEvent(new Event("online"));
+      await settle();
+    },
     /** The person comes back to the tab, with this account signed in by now. */
     comeBackAs: async (userId: string | null) => {
       signedIn.userId = userId;
@@ -213,18 +235,26 @@ test("a diagram that cannot be loaded, or only looked at, is not live", async ()
 });
 
 test("a draft that is opened again is saved over the revision it was made of", async () => {
-  const { live, connection, revisions } = liveSavingWith();
+  const { live, core, connection, revisions } = liveSavingWith();
   await live.open("shop");
   await settle();
   await join(connection);
+  expect(await live.readKept()).toBeNull();
   connection.tell(batchAt(5, "before the draft"));
   await settle();
-  live.noteDraft();
+  core.change("mine");
+  const draft = await live.readKept();
   connection.tell(batchAt(6, "after the draft"));
   await settle();
   live.leave();
   expect(revisions.get("shop")).toBe(6);
-  live.followDraft();
+  expect(await live.readKept()).toBeUndefined();
+  expect(draft).toMatchObject({
+    diagramId: "shop/sara",
+    kept: { userId: "sara", revision: 5, isSentByItself: false },
+  });
+  expect(draft!.kept.changes.map(({ message }) => message.batch_id)).toEqual(["mine"]);
+  live.followDraft(draft!.kept);
   expect(revisions.get("shop")).toBe(5);
 });
 
@@ -365,4 +395,125 @@ test("RT-04.4 signed out, the same account goes on and another one is asked", as
   await comeBackAs("sara");
   expect(live.signedOut).toBe(null);
   expect(connection.openedDiagrams).toHaveLength(2);
+});
+
+test("RT-04.5 after coming back all that was refused is in one list, with name and reason", async () => {
+  const { live, core, connection, notices, goOnline } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  connection.end();
+  await settle();
+  core.change("first");
+  core.change("second");
+  core.change("third");
+  expect(live.isOffline).toBe(true);
+  expect(live.waitingCount).toBe(3);
+
+  await goOnline();
+  await join(connection);
+  const refuse = (batchId: string, message: string) =>
+    connection.tell({ type: "refused", batch_id: batchId, code: "conflict", message });
+  refuse("first", "One reason");
+  connection.tell(batchAt(5, "second", { user_id: "sara", user_name: "Sara" }));
+  await settle();
+  // Not before the last answer is there.
+  expect(live.refusedChanges).toEqual([]);
+  refuse("third", "Another reason");
+  await settle();
+  expect(live.refusedChanges.map(({ text }) => text)).toEqual([
+    '"Rename diagram" was not applied: One reason.',
+    '"Rename diagram" was not applied: Another reason.',
+  ]);
+  expect(notices).toEqual([]);
+  live.closeRefusedChanges();
+
+  // From then on each is told as it happens.
+  core.change("later");
+  refuse("later", "Too late");
+  await settle();
+  expect(live.refusedChanges).toEqual([]);
+  expect(notices).toEqual([['"Rename diagram" was not applied: Too late.']]);
+});
+
+test("RT-04.6 a diagram that is too far ahead asks, and nothing that waits is sent", async () => {
+  const { live, core, connection, told, goOnline } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  connection.end();
+  await settle();
+  core.change("mine");
+  await goOnline();
+  connection.accept();
+  connection.tell({ type: "reload_needed" });
+  await settle();
+  expect(told).toEqual(["changed while away"]);
+  expect(connection.sentMessages.filter(({ type }) => type === "batch")).toEqual([]);
+  expect(core.waiting).toHaveLength(1);
+});
+
+test("RT-04.8 after an update the draft is sent by the next page, which then forgets it", async () => {
+  const before = liveSavingWith();
+  await before.live.open("shop");
+  await settle();
+  await join(before.connection);
+  before.connection.end();
+  await settle();
+  before.core.change("mine");
+  await before.goOnline();
+  before.connection.accept();
+  before.connection.tell({ type: "reload_needed", app_version: "9.9.9" });
+  await settle();
+  expect(before.told).toEqual(["app updated"]);
+  expect(before.live.isAppUpdated).toBe(true);
+  const draft = await before.live.readKept();
+  expect(draft?.kept.isSentByItself).toBe(true);
+  before.live.leave();
+
+  const drafts = new Map([
+    ["shop/sara", { ...draft!, bytes: new ArrayBuffer(0), writtenAt: "2026-12-28T09:30:00.000Z" }],
+  ]);
+  const { live, connection, told } = liveSavingWith({ drafts });
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  expect(connection.sentMessages.at(-1)).toMatchObject({ batch_id: "mine" });
+  expect(live.isSendingKept).toBe(true);
+  const confirmed = live.whenConfirmed();
+  expect(await answerNow(confirmed)).toBe("waiting");
+  connection.tell(batchAt(5, "mine", { user_id: "sara", user_name: "Sara" }));
+  expect(await answerNow(confirmed)).toBe(true);
+  expect(told).toContain("settled shop/sara");
+});
+
+test("PG-08.3 what a closed tab left is offered, sent when the person says so, or dropped", async () => {
+  const drafts = new Map([
+    [
+      "shop/sara",
+      {
+        diagramId: "shop/sara",
+        bytes: new ArrayBuffer(0),
+        writtenAt: "2026-12-28T09:30:00.000Z",
+        kept: keptFrom({ mine: 4 }),
+      },
+    ],
+  ]);
+  const { live, connection, told } = liveSavingWith({ drafts });
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  expect(told).toEqual(["found shop/sara"]);
+  expect(live.waitingCount).toBe(0);
+  expect(live.sendKept()).toBe(true);
+  expect(live.waitingCount).toBe(1);
+  expect(connection.sentMessages.at(-1)).toMatchObject({ batch_id: "mine" });
+
+  const other = liveSavingWith({ drafts });
+  await other.live.open("shop");
+  await settle();
+  await join(other.connection);
+  other.live.dropKept();
+  expect(other.live.sendKept()).toBe(false);
+  expect(other.connection.sentMessages).toHaveLength(1);
 });

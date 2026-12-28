@@ -49,6 +49,9 @@ export async function saveBeforeTagging(options: SaveBeforeTaggingOptions): Prom
   if (result.reason === "signed_out") {
     return messages.saving.signedOut;
   }
+  if (result.reason === "app_updated") {
+    return messages.saving.appUpdated;
+  }
   if (result.downloadedAs !== undefined) {
     reportSaveResult(result);
   }

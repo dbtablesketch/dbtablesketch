@@ -231,6 +231,23 @@ export type LiveReceiveResult = {
   replaced?: LiveReplacedChange[];
 };
 
+/**
+ * An own batch that the server has not confirmed, with what a notice about it says (as in
+ * `LiveNotApplied`), so a page that opens later can send it and tell what became of it.
+ */
+export type LiveWaitingChange = {
+  message: LiveSentBatch;
+  /** The label of its undo step. */
+  label: string;
+  /** When it is the undo or the redo of the step. */
+  turned?: "undo" | "redo";
+  /** The longest text the person wrote in it. */
+  written_text?: string;
+};
+
+/** `live.read_waiting`: what waits, oldest first. */
+export type LiveReadWaitingResult = { changes: LiveWaitingChange[] };
+
 /** `live.send`: a batch for the server. */
 export type LiveSendEvent = { message: LiveSentBatch };
 

@@ -18,7 +18,12 @@ import {
   type FileSystemAccess,
   type OpenedFile,
 } from "#lib/storage/file-storage.ts";
-import { RecoveryDrafts } from "#lib/storage/recovery-drafts.ts";
+import {
+  RecoveryDrafts,
+  type KeptChanges,
+  type KeptInDraft,
+  type RecoveryDraft,
+} from "#lib/storage/recovery-drafts.ts";
 import { ServerStorage } from "#lib/storage/server-storage.ts";
 import { StorageError, type StorageAdapter } from "#lib/storage/storage-adapter.ts";
 import { StoragePersistence } from "#lib/storage/storage-persistence.svelte.ts";
@@ -370,6 +375,14 @@ class FakeLiveSaving implements LiveSavingPort {
   isInUse = false;
   isSending = false;
   isSignedOut = false;
+  isOffline = false;
+  isAppUpdated = false;
+  waitingCount = 0;
+  isSendingKept = false;
+  /** What the draft has to say of the open document. */
+  kept: KeptInDraft | null | undefined = undefined;
+  /** Whether the changes of an earlier page can go over the connection. */
+  canSendKept = false;
   readonly calls: string[] = [];
   /** What `whenConfirmed` answers next. */
   isConfirmed = true;
@@ -385,8 +398,9 @@ class FakeLiveSaving implements LiveSavingPort {
     return this;
   };
 
-  async open(diagramId: string): Promise<void> {
-    this.calls.push(`open ${diagramId}`);
+  async open(diagramId: string, keptDraft?: RecoveryDraft | null): Promise<void> {
+    const sent = keptDraft?.kept?.isSentByItself ? " and sends what waited" : "";
+    this.calls.push(`open ${diagramId}${sent}`);
     await this.events!.openBytes(bytesOf(this.#documentText));
     this.isInUse = true;
     this.isSending = true;
@@ -403,12 +417,21 @@ class FakeLiveSaving implements LiveSavingPort {
     return this.isConfirmed;
   }
 
-  noteDraft(): void {
-    this.calls.push("noteDraft");
+  async readKept(): Promise<KeptInDraft | null | undefined> {
+    return this.kept;
   }
 
-  followDraft(): void {
-    this.calls.push("followDraft");
+  sendKept(): boolean {
+    this.calls.push("sendKept");
+    return this.canSendKept;
+  }
+
+  dropKept(): void {
+    this.calls.push("dropKept");
+  }
+
+  followDraft(kept: KeptChanges): void {
+    this.calls.push(`followDraft ${kept.revision}`);
   }
 
   leave(): void {
@@ -2398,7 +2421,6 @@ describe("while the diagram is live", () => {
     await controller.rename("Company blog");
     controller.noteChange();
     await controller.flushDraft();
-    expect(live.calls).toContain("noteDraft");
     expect(await thisBrowser.recoveryDrafts.read(blogId)).not.toBeNull();
 
     // The real one confirms by the core's `dirty`, which this core tells after a serialize.
@@ -2466,9 +2488,134 @@ describe("while the diagram is live", () => {
     await waiting.controller.flushDraft();
     await crashAndRestartCore(waiting);
     expect(waiting.controller.diagramName).toBe("Company blog");
-    expect(waiting.live.calls.at(-1)).toBe("followDraft");
     expect(waiting.controller.isLive).toBe(false);
     expect(waiting.controller.hasUnsavedChanges).toBe(true);
+  });
+
+  /** What waits of the person's, in a draft of their own. */
+  const keptInDraft = (changes: Partial<KeptChanges> = {}): KeptInDraft => ({
+    diagramId: `${blogId}/sara`,
+    kept: {
+      userId: "sara",
+      revision: 3,
+      changes: [
+        {
+          message: {
+            type: "batch",
+            batch_id: "mine",
+            base_revision: 3,
+            created_ids: [],
+            operations: [{ op: "diagram.update", set: { name: "Company blog" } }],
+          },
+          label: "Rename diagram",
+        },
+      ],
+      hasUnsentCode: false,
+      isSentByItself: false,
+      ...changes,
+    },
+  });
+
+  test("CR-02.4 after a crash what waited is sent from the draft, over nobody's changes", async () => {
+    const { live, session, controller, thisBrowser } = await openLive();
+    thisBrowser.clock.time = "2026-12-28T12:00:00.000Z";
+    live.kept = keptInDraft();
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).toBeNull();
+    expect(await thisBrowser.recoveryDrafts.idsBeginningWith(`${blogId}/`)).toEqual([
+      `${blogId}/sara`,
+    ]);
+    await crashAndRestartCore({ session, controller });
+    expect(live.calls.at(-1)).toBe(`open ${blogId} and sends what waited`);
+    expect(controller.isLive).toBe(true);
+    live.events!.keptSettled(`${blogId}/sara`);
+    await vi.waitFor(async () =>
+      expect(await thisBrowser.recoveryDrafts.read(`${blogId}/sara`)).toBeNull(),
+    );
+  });
+
+  test("no draft is written while the server has everything", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    live.kept = null;
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).toBeNull();
+  });
+
+  test("RT-04.5 without a network the status says how many changes wait", async () => {
+    const { live, controller } = await openLive();
+    await controller.rename("Company blog");
+    live.isSending = false;
+    live.isOffline = true;
+    live.waitingCount = 3;
+    expect(describeSaveStatus(controller.saveStatus, new Date())).toBe(
+      "Offline. 3 changes are waiting.",
+    );
+    live.waitingCount = 1;
+    expect(describeSaveStatus(controller.saveStatus, new Date())).toBe(
+      "Offline. 1 change is waiting.",
+    );
+    expect(controller.hasUnsavedChanges).toBe(true);
+  });
+
+  test("RT-04.6 after too long away it asks, and Reload leaves out what waited", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    live.kept = keptInDraft();
+    await controller.rename("Company blog");
+    controller.noteChange();
+    await controller.flushDraft();
+    live.events!.changedWhileAway();
+    expect(controller.conflictQuestion).toEqual({ storedRevision: null, isAfterBeingAway: true });
+    expect(controller.isConflictDialogOpen).toBe(true);
+    controller.closeConflictDialog();
+    expect(await controller.save()).toEqual({ ok: false, reason: "storage", problem: "conflict" });
+    expect(controller.isConflictDialogOpen).toBe(true);
+
+    await controller.reloadStoredVersion();
+    expect(controller.conflictQuestion).toBeNull();
+    expect(controller.diagramName).toBe("Blog");
+    expect(await thisBrowser.recoveryDrafts.read(`${blogId}/sara`)).toBeNull();
+  });
+
+  test("RT-04.8 after an update what waits is kept before the page is loaded again", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    await controller.rename("Company blog");
+    live.isAppUpdated = true;
+    live.isConfirmed = false;
+    live.kept = keptInDraft({ isSentByItself: true });
+    expect(await controller.save()).toEqual({ ok: false, reason: "app_updated" });
+    expect(await controller.keepForNextPage()).toBe(true);
+    const draft = await thisBrowser.recoveryDrafts.read(`${blogId}/sara`);
+    expect(draft?.kept?.isSentByItself).toBe(true);
+  });
+
+  test("PG-08.3 kept changes are sent on Restore, or opened when they cannot be, and dropped", async () => {
+    const { live, controller } = await openLive();
+    const draft = {
+      ...keptInDraft(),
+      bytes: bytesOf(blogFileText.replace('"name": "Blog"', '"name": "Recovered"')),
+      writtenAt: "2026-12-28T12:00:00.000Z",
+    };
+    live.events!.keptFound(draft);
+    live.canSendKept = true;
+    expect(await controller.restoreRecoveryDraft()).toBe("sent");
+    expect(controller.recoveryDraft).toBeNull();
+    expect(controller.isLive).toBe(true);
+
+    live.events!.keptFound(draft);
+    await controller.discardRecoveryDraft();
+    expect(live.calls.at(-1)).toBe("dropKept");
+    expect(controller.recoveryDraft).toBeNull();
+
+    live.events!.keptFound(draft);
+    live.canSendKept = false;
+    expect(await controller.restoreRecoveryDraft()).toBe("opened");
+    expect(controller.diagramName).toBe("Recovered");
+    expect(live.calls.at(-1)).toBe("followDraft 3");
+    expect(controller.hasUnsavedChanges).toBe(true);
   });
 });
 

@@ -4,16 +4,28 @@ import type { EventPayload } from "@dbtablesketch/core-protocol";
 
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
+import type {
+  KeptChanges,
+  KeptInDraft,
+  RecoveryDraft,
+  RecoveryDrafts,
+} from "#lib/storage/recovery-drafts.ts";
 import type { ServerStorage } from "#lib/storage/server-storage.ts";
 
 import { showConflictNotice, type Conflict } from "./conflict-notice.ts";
 import { conflictsOf } from "./conflict-sentences.ts";
 import { editorOpenObjects, type EditorStates } from "./editor-open-objects.ts";
-import { LiveAccessFollower, type LiveAccessPorts } from "./live-access-follower.svelte.ts";
+import { keptDraftId, keptDraftsStart } from "./kept-changes.ts";
+import {
+  LiveAccessFollower,
+  readSignedInUserId,
+  type LiveAccessPorts,
+} from "./live-access-follower.svelte.ts";
 import type { LiveConnection } from "./live-connection.ts";
 import type { LiveSavingEvents, LiveSavingPort } from "./live-saving-port.ts";
 import {
   LiveSession,
+  type KeptOutcome,
   type LiveEndReason,
   type LiveReceived,
   type LiveSessionOptions,
@@ -27,6 +39,8 @@ export type LiveSavingOptions = {
     ServerStorage,
     "load" | "revisionOf" | "levelOf" | "setLevel" | "readLevel" | "followLive" | "setLive"
   >;
+  /** Where the changes of an earlier page are kept in this browser. */
+  drafts: Pick<RecoveryDrafts, "read" | "idsBeginningWith">;
   /** The version of the app in the browser. */
   appVersion: string;
   /** The open document became live, so an editor that shows its code reads it again. */
@@ -58,8 +72,16 @@ export class LiveSaving implements LiveSavingPort {
   #hadWaiting = false;
   /** Those who wait until the server has every change, or cannot have them. */
   #waiters: (() => void)[] = [];
-  /** The revision under the document that the recovery draft was made of. */
-  #draftRevision: number | null = null;
+  /** The draft of an earlier page whose changes the server has not answered. */
+  #keptDraft: RecoveryDraft | null = null;
+  /**
+   * What became of changes since the editor came back with some that waited, until all are answered
+   * (RT-04.5); null while nothing is collected.
+   */
+  #collected: { conflicts: Conflict[]; isAnyRefused: boolean } | null = null;
+  #wasSending = false;
+  /** What the list of refused changes says; empty while it is closed. */
+  refusedChanges = $state.raw<readonly Conflict[]>([]);
 
   constructor(options: LiveSavingOptions, events: LiveSavingEvents) {
     this.#options = options;
@@ -101,8 +123,35 @@ export class LiveSaving implements LiveSavingPort {
     return this.#access?.signedOut ?? null;
   }
 
-  async open(diagramId: string): Promise<void> {
+  get isOffline(): boolean {
+    return this.#live?.state === "offline";
+  }
+
+  get isAppUpdated(): boolean {
+    return this.#live?.state === "ended" && this.#live.endReason === "app_updated";
+  }
+
+  get waitingCount(): number {
+    return (this.#live?.waitingCount ?? 0) + (this.#live?.keptWaitingCount ?? 0);
+  }
+
+  get isSendingKept(): boolean {
+    return (this.#live?.keptWaitingCount ?? 0) > 0;
+  }
+
+  closeRefusedChanges(): void {
+    this.refusedChanges = [];
+  }
+
+  async open(diagramId: string, keptDraft?: RecoveryDraft | null): Promise<void> {
     const live = this.#begin(diagramId);
+    const draft = keptDraft === undefined ? await this.#findKeptDraft(diagramId) : keptDraft;
+    if (this.#live === live && draft?.kept !== undefined) {
+      this.#keptDraft = draft;
+      if (draft.kept.changes.length > 0) {
+        live.keep(draft.kept);
+      }
+    }
     try {
       // A file of a newer version is only looked at.
       await live.start(() => !this.#options.session.isReadOnly);
@@ -114,6 +163,26 @@ export class LiveSaving implements LiveSavingPort {
     }
     if (this.#live === live && this.#options.session.isReadOnly) {
       this.leave();
+    }
+    if (this.#live === live && draft?.kept?.changes.length === 0) {
+      // Typed code alone, which nobody can send for the person.
+      this.#events.keptFound(draft);
+    }
+  }
+
+  /** The changes that this account left in the browser. */
+  async #findKeptDraft(diagramId: string): Promise<RecoveryDraft | null> {
+    const { drafts, access } = this.#options;
+    try {
+      const draftIds = await drafts.idsBeginningWith(keptDraftsStart(diagramId));
+      if (draftIds.length === 0) {
+        return null;
+      }
+      const userId = await (access?.readUserId ?? readSignedInUserId)();
+      return userId === null ? null : await drafts.read(keptDraftId(diagramId, userId));
+    } catch {
+      // They stay there, and the next opening looks again.
+      return null;
     }
   }
 
@@ -130,20 +199,56 @@ export class LiveSaving implements LiveSavingPort {
 
   async whenConfirmed(): Promise<boolean> {
     await this.#options.session.whenEditsSettle();
-    while (this.isSending && this.#waitingCount > 0) {
+    while (this.isSending && this.waitingCount > 0) {
       await new Promise<void>((resolve) => this.#waiters.push(resolve));
     }
-    return this.isInUse && this.#waitingCount === 0;
+    return this.isInUse && this.waitingCount === 0;
   }
 
-  noteDraft(): void {
-    this.#draftRevision = this.#live?.revision ?? null;
-  }
-
-  followDraft(): void {
-    if (this.#draftRevision !== null) {
-      this.#options.storage.followLive(this.#diagramId, this.#draftRevision);
+  async readKept(): Promise<KeptInDraft | null | undefined> {
+    const live = this.#live;
+    if (live === null || !this.isInUse) {
+      return undefined;
     }
+    const { diagramId, userId, revision } = {
+      diagramId: this.#diagramId,
+      userId: live.userId,
+      revision: live.revision,
+    };
+    const waiting = await this.#options.session.liveCore().request("live.read_waiting", {});
+    const changes = [...live.keptChanges, ...waiting.changes];
+    if (changes.length === 0 && !live.hasUnsentCode) {
+      return null;
+    }
+    return {
+      diagramId: userId === null ? diagramId : keptDraftId(diagramId, userId),
+      kept: {
+        userId,
+        revision,
+        changes,
+        hasUnsentCode: live.hasUnsentCode,
+        isSentByItself: this.isAppUpdated || this.isSendingKept,
+      },
+    };
+  }
+
+  sendKept(): boolean {
+    const live = this.#live;
+    if (live === null || !this.isInUse || live.keptChanges.length === 0) {
+      return false;
+    }
+    this.#collected ??= { conflicts: [], isAnyRefused: false };
+    live.sendKept();
+    return true;
+  }
+
+  dropKept(): void {
+    this.#keptDraft = null;
+    this.#live?.dropKept();
+  }
+
+  followDraft(kept: KeptChanges): void {
+    this.#options.storage.followLive(this.#diagramId, kept.revision);
   }
 
   leave(): void {
@@ -154,13 +259,12 @@ export class LiveSaving implements LiveSavingPort {
     this.#live = null;
     this.#access?.stop();
     this.#hadWaiting = false;
+    this.#wasSending = false;
+    this.#keptDraft = null;
+    this.#showCollected();
     live.close();
     this.#options.storage.setLive(this.#diagramId, false);
     this.#releaseWaiters();
-  }
-
-  get #waitingCount(): number {
-    return this.#live?.waitingCount ?? 0;
   }
 
   /** A session for the diagram, in place of the one before. */
@@ -170,7 +274,6 @@ export class LiveSaving implements LiveSavingPort {
     this.#diagramId = diagramId;
     this.#isGivenUp = false;
     this.#toldEndReason = null;
-    this.#draftRevision = null;
     const live: LiveSession = new LiveSession({
       diagramId,
       core: session.liveCore(),
@@ -197,6 +300,11 @@ export class LiveSaving implements LiveSavingPort {
           this.#access?.levelTold(access);
         }
       },
+      onKept: (outcome) => {
+        if (this.#live === live) {
+          this.#keptTold(outcome);
+        }
+      },
       onChanged: () => {
         if (this.#live === live) {
           this.#changed(live);
@@ -220,9 +328,15 @@ export class LiveSaving implements LiveSavingPort {
       this.#events.stored(savedAt);
     }
     this.#tellConflicts(received);
-    if (this.#waitingCount > 0) {
+    this.#followAnswers();
+  }
+
+  /** Once the server has answered every change, those who wait for that hear it. */
+  #followAnswers(): void {
+    if (this.waitingCount > 0) {
       return;
     }
+    this.#showCollected();
     if (this.#hadWaiting) {
       this.#hadWaiting = false;
       this.#events.confirmed();
@@ -230,7 +344,39 @@ export class LiveSaving implements LiveSavingPort {
     this.#releaseWaiters();
   }
 
-  /** Tells what became of the changes that met somebody else's: one notice for a message. */
+  /** What became of the changes of an earlier page. */
+  #keptTold(outcome: KeptOutcome): void {
+    const draft = this.#keptDraft;
+    if (draft === null) {
+      return;
+    }
+    if (outcome === "settled" && !draft.kept?.hasUnsentCode) {
+      this.#keptDraft = null;
+      this.#events.keptSettled(draft.diagramId);
+    } else {
+      this.#events.keptFound(draft);
+    }
+    this.#followAnswers();
+  }
+
+  /** Tells what came in while everything that waited was sent: in a list when something was refused. */
+  #showCollected(): void {
+    const collected = this.#collected;
+    this.#collected = null;
+    if (collected === null || collected.conflicts.length === 0) {
+      return;
+    }
+    if (collected.isAnyRefused) {
+      this.refusedChanges = [...this.refusedChanges, ...collected.conflicts];
+    } else {
+      (this.#options.showConflicts ?? showConflictNotice)(collected.conflicts);
+    }
+  }
+
+  /**
+   * Tells what became of the changes that met somebody else's: one notice for a message, or all of
+   * them together after coming back with changes that waited.
+   */
   #tellConflicts(received: LiveReceived): void {
     const live = this.#live;
     if (live === null) {
@@ -240,22 +386,35 @@ export class LiveSaving implements LiveSavingPort {
       ownUserId: live.ownUserId,
       nameOf: (userId) => live.nameOf(userId),
     });
-    if (conflicts.length > 0) {
+    if (this.#collected !== null) {
+      this.#collected.conflicts.push(...conflicts);
+      this.#collected.isAnyRefused ||= received.notApplied.length > 0;
+    } else if (conflicts.length > 0) {
       (this.#options.showConflicts ?? showConflictNotice)(conflicts);
     }
   }
 
   /** What waits, or what became of the connection, is something else than before. */
   #changed(live: LiveSession): void {
-    this.#hadWaiting ||= live.waitingCount > 0;
+    this.#hadWaiting ||= this.waitingCount > 0;
     if (!this.isSending) {
       this.#releaseWaiters();
     }
+    const isSending = this.isSending && live.state === "live";
+    if (isSending && !this.#wasSending && this.waitingCount > 0) {
+      this.#collected ??= { conflicts: [], isAnyRefused: false };
+    }
+    this.#wasSending = isSending;
     const endReason = live.state === "ended" ? live.endReason : null;
     if (endReason !== this.#toldEndReason) {
       this.#toldEndReason = endReason;
       if (endReason !== null) {
         this.#access?.ended(endReason, live);
+        if (endReason === "diagram_changed") {
+          this.#events.changedWhileAway();
+        } else if (endReason === "app_updated") {
+          this.#events.appUpdated();
+        }
       }
     }
     if (live.state === "unavailable" && !this.#isGivenUp) {
@@ -266,6 +425,10 @@ export class LiveSaving implements LiveSavingPort {
       // The document has everything up to here, also when a later one was loaded and not opened.
       storage.followLive(this.#diagramId, live.revision);
       this.#events.unavailable();
+      if (this.#keptDraft !== null) {
+        // They can only come back with the whole document.
+        this.#events.keptFound(this.#keptDraft);
+      }
     }
   }
 

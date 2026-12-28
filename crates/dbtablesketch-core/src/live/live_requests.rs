@@ -1,12 +1,14 @@
 //! The requests of a live document (`09-core-interface.md`, Live editing): `live.start`,
-//! `live.receive` and `live.stop`. They are answered beside the registry of `core.rs` and
+//! `live.receive`, `live.stop` and `live.read_waiting`. They are answered beside the registry of `core.rs` and
 //! `REQUEST_TYPES`, so a core without the feature `live` knows nothing of them. One with it names
 //! them in `hello`.
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use super::live_session::{receive_batch, receive_refusal, require_edit_access, start, stop};
+use super::live_session::{
+    read_waiting, receive_batch, receive_refusal, require_edit_access, start, stop,
+};
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
 use crate::session::CoreState;
@@ -15,10 +17,11 @@ use crate::session::CoreState;
 /// before it: many can come in a row, and none of them needs the issues.
 pub(crate) const RECEIVE_REQUEST: &str = "live.receive";
 
-const LIVE_REQUESTS: [(&str, RequestHandler); 3] = [
+const LIVE_REQUESTS: [(&str, RequestHandler); 4] = [
     ("live.start", start_request),
     (RECEIVE_REQUEST, receive_request),
     ("live.stop", stop_request),
+    ("live.read_waiting", read_waiting_request),
 ];
 
 /// The names of the requests, for `hello`.
@@ -85,6 +88,14 @@ fn stop_request(
 ) -> Result<Value, CoreFailure> {
     stop(state);
     Ok(json!({}))
+}
+
+fn read_waiting_request(
+    _payload: &Map<String, Value>,
+    state: &mut CoreState,
+    _environment: &mut dyn CoreEnvironment,
+) -> Result<Value, CoreFailure> {
+    Ok(json!({ "changes": read_waiting(state) }))
 }
 
 fn receive_request(

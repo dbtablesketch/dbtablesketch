@@ -94,9 +94,14 @@
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import RevisionConflictDialog from "#lib/features/diagrams/revision-conflict-dialog.svelte";
   import { liveMessages } from "#lib/i18n/live-messages.ts";
-  import { showConflictNotice } from "#lib/features/live/conflict-notice.ts";
-  import { loadSignedOutBanner } from "#lib/features/live/load-live-saving.ts";
+  import { showConflictNotice, type Conflict } from "#lib/features/live/conflict-notice.ts";
+  import {
+    loadAppUpdatedBanner,
+    loadRefusedChangesDialog,
+    loadSignedOutBanner,
+  } from "#lib/features/live/load-live-saving.ts";
   import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
@@ -274,7 +279,9 @@
    * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
    * `?show=access-ended` are a diagram whose last save was refused (TM-03.5), `?show=diagram-deleted`
    * is one that somebody deleted meanwhile (RT-04.3), `?show=signed-out` and `?show=other-account` are
-   * one whose person was signed out (RT-04.4), and
+   * one whose person was signed out (RT-04.4), `?show=offline` is one whose changes wait for the network
+   * (RT-04.5), `?show=refused-changes` lists what was refused after that, `?show=changed-while-away` asks
+   * after more than a day (RT-04.6), `?show=app-updated` is one after an update of the server (RT-04.8), and
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5). Read once, when
    * the preview opens.
@@ -342,6 +349,27 @@
     saving.fileName = "orders.dbts.json";
     saving.folderName = null;
   }
+  /** A change that was refused, with what was written in it, and one that another one replaced. */
+  function previewConflicts(): [refused: Conflict, replaced: Conflict] {
+    const { conflicts } = liveMessages;
+    const typeOfEmail = conflicts.fieldOf(conflicts.otherField("type"), "users.email");
+    const replaced = conflicts.yoursReplaced("Omar", typeOfEmail, "text", "varchar(255)");
+    const reason = conflicts.deleted("Omar", conflicts.named("table", "users"));
+    const step = conflicts.step(messages.columnEditing.labels.comment("added to", "users.email"));
+    const lostText = "Every address a customer had";
+    return [
+      { text: conflicts.notApplied(step, reason), lostText, isLostTextUnsaid: true },
+      { text: replaced, lostText: null },
+    ];
+  }
+  let refusedChanges = $state.raw<readonly Conflict[]>(
+    shownOnOpen === "refused-changes" ? previewConflicts() : [],
+  );
+  let isAwayQuestionOpen = $state(shownOnOpen === "changed-while-away");
+  function closeAwayQuestion(notice: string) {
+    isAwayQuestionOpen = false;
+    toast(notice);
+  }
   onMount(() => {
     if (shownOnOpen === "deleted-by-others") {
       showRemovalNotice({ person: "Omar", kind: "table", count: 1, typedText: null });
@@ -349,17 +377,9 @@
       showRemovalNotice({ person: "Omar", kind: "column", count: 1, typedText });
     }
     if (shownOnOpen === "conflicts") {
-      const { conflicts } = liveMessages;
-      const typeOfEmail = conflicts.fieldOf(conflicts.otherField("type"), "users.email");
-      const replaced = conflicts.yoursReplaced("Omar", typeOfEmail, "text", "varchar(255)");
-      showConflictNotice([{ text: replaced, lostText: null }]);
-      const reason = conflicts.deleted("Omar", conflicts.named("table", "users"));
-      const step = conflicts.step(messages.columnEditing.labels.comment("added to", "users.email"));
-      const lostText = "Every address a customer had";
-      showConflictNotice([
-        { text: conflicts.notApplied(step, reason), lostText, isLostTextUnsaid: true },
-        { text: replaced, lostText: null },
-      ]);
+      const [refused, replaced] = previewConflicts();
+      showConflictNotice([replaced]);
+      showConflictNotice([refused, replaced]);
     }
     saving.tellFileChanged("opening");
     return dismissFileChangedNotice;
@@ -384,9 +404,11 @@
   });
   const savedState = $derived(
     describeSaveStatus(
-      endedAccess === null
-        ? saving.status
-        : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
+      shownOnOpen === "offline"
+        ? { kind: "offline", place: "server", fileName: null, waitingCount: 3 }
+        : endedAccess === null
+          ? saving.status
+          : { kind: "not_saved", place: "server", fileName: null, reason: readOnlyReason },
       now,
     ),
   );
@@ -1368,6 +1390,26 @@
       />
     {/await}
   {/if}
+
+  {#if shownOnOpen === "app-updated" && loadAppUpdatedBanner && !editor.isPresenting}
+    {#await loadAppUpdatedBanner() then AppUpdatedBanner}
+      <AppUpdatedBanner hasUnsavedChanges onReload={() => location.reload()} />
+    {/await}
+  {/if}
+
+  {#if refusedChanges.length > 0 && loadRefusedChangesDialog}
+    {#await loadRefusedChangesDialog() then RefusedChangesDialog}
+      <RefusedChangesDialog changes={refusedChanges} onClose={() => (refusedChanges = [])} />
+    {/await}
+  {/if}
+  <RevisionConflictDialog
+    isOpen={isAwayQuestionOpen}
+    isBusy={false}
+    words={liveMessages.changedWhileAway}
+    onReload={() => closeAwayQuestion(messages.revisionConflict.reloaded)}
+    onSaveAsCopy={() => closeAwayQuestion(messages.revisionConflict.copySaved)}
+    onClose={() => (isAwayQuestionOpen = false)}
+  />
 
   <div class="relative flex min-h-0 flex-1">
     {#if editor.isLeftPanelOpen && !editor.isPresenting}

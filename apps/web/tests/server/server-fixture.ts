@@ -21,6 +21,10 @@ export type RunningServer = {
   origin: string;
   /** The data folder the server was started with, which did not exist before. */
   dataFolder: string;
+  /** Ends the server at once, as a power cut does: nothing it still had to do is done. */
+  kill: () => Promise<void>;
+  /** Starts it again where it was, on the same port with the same data folder. */
+  startAgain: () => Promise<void>;
 };
 
 /** How long the binary may take to open its database and listen. */
@@ -121,13 +125,13 @@ function parseLogLine(line: string): Record<string, unknown> | null {
 }
 
 /** Kills the binary, if it still runs, and waits until it has exited. */
-function stopServer(serverProcess: ChildProcess): Promise<void> {
+function stopServer(serverProcess: ChildProcess, signal?: NodeJS.Signals): Promise<void> {
   if (serverProcess.exitCode !== null || serverProcess.signalCode !== null) {
     return Promise.resolve();
   }
   return new Promise((resolve) => {
     serverProcess.once("exit", () => resolve());
-    serverProcess.kill();
+    serverProcess.kill(signal);
   });
 }
 
@@ -152,19 +156,29 @@ export const test = base.extend<{
     const publicUrlSetting: Record<string, string> = hasPublicUrl
       ? { DBTABLESKETCH_PUBLIC_URL: `http://127.0.0.1:${port}` }
       : {};
-    const serverProcess = spawn(
-      serverBinaryPath(),
-      ["--host", "127.0.0.1", "--port", String(port), "--data-dir", dataFolder],
-      {
-        cwd: testInfo.outputDir,
-        env: serverEnvironment({ ...publicUrlSetting, ...serverSettings }),
-        stdio: ["ignore", "pipe", "pipe"],
-      },
-    );
+    const startProcess = () =>
+      spawn(
+        serverBinaryPath(),
+        ["--host", "127.0.0.1", "--port", String(port), "--data-dir", dataFolder],
+        {
+          cwd: testInfo.outputDir,
+          env: serverEnvironment({ ...publicUrlSetting, ...serverSettings }),
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      );
+    let serverProcess = startProcess();
     const outputLines: string[] = [];
     try {
       const { origin } = await startServer(serverProcess, outputLines);
-      await use({ origin, dataFolder });
+      await use({
+        origin,
+        dataFolder,
+        kill: () => stopServer(serverProcess, "SIGKILL"),
+        startAgain: async () => {
+          serverProcess = startProcess();
+          await startServer(serverProcess, outputLines);
+        },
+      });
     } finally {
       await stopServer(serverProcess);
       if (testInfo.status !== testInfo.expectedStatus) {

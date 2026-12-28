@@ -30,7 +30,7 @@ export type LiveAccessPorts = {
   returnEvents?: readonly { target: EventTarget; type: string }[];
 };
 
-async function readSignedInUserId(): Promise<string | null> {
+export async function readSignedInUserId(): Promise<string | null> {
   const user = await new AuthClient(messages.accountPages).currentUser();
   return user?.id ?? null;
 }

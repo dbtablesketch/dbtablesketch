@@ -88,7 +88,12 @@ mod tests {
     fn a_core_with_live_editing_alone_reports_its_requests() {
         let capabilities = core_capabilities();
         let is_reported = |name: &str| capabilities.iter().any(|capability| capability == name);
-        for name in ["live.start", "live.receive", "live.stop"] {
+        for name in [
+            "live.start",
+            "live.receive",
+            "live.stop",
+            "live.read_waiting",
+        ] {
             assert_eq!(is_reported(name), cfg!(feature = "live"), "{name}");
         }
     }

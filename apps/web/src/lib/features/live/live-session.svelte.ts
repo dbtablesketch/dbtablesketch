@@ -13,14 +13,17 @@ import type {
   LiveRefusedMessage,
   LiveReplacedChange,
   LiveServerMessage,
+  LiveWaitingChange,
 } from "@dbtablesketch/core-protocol";
 
 import { SvelteMap } from "svelte/reactivity";
 
 import type { CoreClient } from "#lib/core";
+import type { KeptChanges } from "#lib/storage/recovery-drafts.ts";
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 
 import { closeCodes, deletedCloseText, type LiveConnection } from "./live-connection.ts";
+import { keptNotApplied, WaitingKeptChanges } from "./kept-changes.ts";
 import { ReconnectTimer, type ReconnectTimerOptions } from "./reconnect-timer.ts";
 import { SentBatches } from "./sent-batches.ts";
 
@@ -82,10 +85,17 @@ export type LiveSessionOptions = {
    * when who else can look at the diagram is new.
    */
   onAccess?: (access: LiveAccess) => void;
+  /**
+   * What became of the changes of an earlier page (`keep`): the server has not got them all and the
+   * person has to say what is to happen, it answered each of them, or they are too old to be sent.
+   */
+  onKept?: (outcome: KeptOutcome) => void;
   /** Called when `state` or what waits is something else than before. */
   onChanged?: () => void;
   timer?: Omit<ReconnectTimerOptions, "connect">;
 };
+
+export type KeptOutcome = "found" | "settled" | "too_old";
 
 /** The server's own codes, which no proxy or lost network gives. */
 const serverCodes: ReadonlySet<number> = new Set(Object.values(closeCodes));
@@ -144,6 +154,11 @@ export class LiveSession {
   /** The person chose to load the diagram again without the changes that wait. */
   #isDroppingWaiting = false;
   #isClosed = false;
+  /** The changes of an earlier page; null without any. */
+  #kept = $state.raw<WaitingKeptChanges | null>(null);
+  /** How many of them are to be sent and have no answer. */
+  keptWaitingCount = $state(0);
+  #isKeptOffered = false;
 
   constructor(options: LiveSessionOptions) {
     this.#options = options;
@@ -171,6 +186,32 @@ export class LiveSession {
   /** The last revision of the server's that the document has. */
   get revision(): number {
     return this.#revision;
+  }
+
+  /** The changes of an earlier page that the server has not answered. */
+  get keptChanges(): readonly LiveWaitingChange[] {
+    return this.#kept?.changes ?? [];
+  }
+
+  /** Takes the changes of an earlier page along. Call it before the session starts. */
+  keep(kept: KeptChanges): void {
+    this.#kept = new WaitingKeptChanges(kept);
+    this.#countKept();
+  }
+
+  /** The person wants the kept changes in the diagram: they are sent as soon as that can be. */
+  sendKept(): void {
+    if (this.#kept !== null) {
+      this.#kept.isWanted = true;
+      this.#countKept();
+      this.#sendKept();
+    }
+  }
+
+  /** Forgets the kept changes. */
+  dropKept(): void {
+    this.#kept = null;
+    this.#countKept();
   }
 
   /** Whether something of the person's is only here. */
@@ -313,7 +354,7 @@ export class LiveSession {
         }
         this.#connection.send({
           type: "join",
-          revision: this.#revision,
+          revision: this.#kept?.joinRevision(this.#revision) ?? this.#revision,
           app_version: this.#options.appVersion,
         });
       },
@@ -361,7 +402,13 @@ export class LiveSession {
         if (!(await this.#followAccess(message.access, isCurrent))) {
           return;
         }
+        if (this.#kept !== null && this.#kept.userId !== message.user_id) {
+          // They stay in the browser for the account that made them.
+          this.dropKept();
+        }
+        this.#kept?.joined(this.#revision, message.revision);
         this.#become("live");
+        this.#followKept();
         if (this.waitingCount === 0 || this.isHeld) {
           this.#reconnecting.worked();
         }
@@ -376,6 +423,18 @@ export class LiveSession {
           // Not a fault of the change, so it stays. The server says next what the person may do now.
           await this.#hold();
           return;
+        }
+        if (message.type === "refused" && this.#keptRefused(message)) {
+          return;
+        }
+        if (message.type === "batch") {
+          this.#kept?.answered(message.batch_id);
+          this.#kept?.received(message.revision);
+          if (message.revision <= this.#revision) {
+            // The document has it: the answer to one sent twice, or one that was asked for `#kept`.
+            this.#followKept();
+            return;
+          }
         }
         const received = await this.#tryCore(() => this.#core.request("live.receive", { message }));
         if (received === null) {
@@ -398,6 +457,7 @@ export class LiveSession {
           isOwn,
           replaced: received.replaced ?? [],
         });
+        this.#followKept();
         return;
       }
       case "access":
@@ -407,6 +467,14 @@ export class LiveSession {
         return;
       case "reload_needed":
         if (message.app_version === undefined) {
+          if (this.connectionId === null && this.#kept !== null && !this.#kept.isChecked) {
+            // Nobody can say any more what these would change. The document itself may be as new as ever.
+            this.dropKept();
+            this.#options.onKept?.("too_old");
+            this.#leaveConnection();
+            this.#reconnecting.connectSoon();
+            return;
+          }
           await this.#loadIsNeeded();
           return;
         }
@@ -430,6 +498,7 @@ export class LiveSession {
       await this.#hold();
       return isCurrent();
     }
+    const wasHeld = this.isHeld;
     // The batches that wait are sent while the core answers.
     this.isHeld = false;
     this.#isSending = true;
@@ -443,7 +512,68 @@ export class LiveSession {
       await this.#loadIsNeeded();
       return false;
     }
+    if (wasHeld) {
+      this.#options.onChanged?.();
+    }
+    if (this.state === "live") {
+      this.#followKept();
+    }
     return true;
+  }
+
+  /** Does what is due with the kept changes, once the server said which it has. */
+  #followKept(): void {
+    const kept = this.#kept;
+    this.#countKept();
+    if (kept === null || !kept.isChecked) {
+      return;
+    }
+    if (kept.changes.length === 0) {
+      this.dropKept();
+      this.#options.onKept?.("settled");
+    } else if (kept.isWanted) {
+      this.#sendKept();
+    } else if (!this.#isKeptOffered && this.access !== null && canChange(this.access)) {
+      this.#isKeptOffered = true;
+      this.#options.onKept?.("found");
+    }
+  }
+
+  /** Sends what was not sent over this connection. Sent twice, the server takes it once. */
+  #sendKept(): void {
+    const mayBeSent =
+      this.state === "live" && !this.isHeld && this.access !== null && canChange(this.access);
+    if (this.#kept === null || !this.#kept.isChecked || !mayBeSent) {
+      return;
+    }
+    for (const { message } of this.#kept.changes) {
+      if (!this.#sentBatches.isOnItsWay(message.batch_id)) {
+        this.#sentBatches.sent(message.batch_id, this.#connection.send(message));
+      }
+    }
+  }
+
+  /** Tells of a kept change that the server refused. False when it is none. */
+  #keptRefused(message: LiveRefusedMessage): boolean {
+    const change = this.#kept?.find(message.batch_id);
+    if (change === undefined) {
+      return false;
+    }
+    this.#kept?.answered(message.batch_id);
+    this.#countKept();
+    const notApplied = [keptNotApplied(change, message)];
+    this.#options.onReceived?.({ message, notApplied, isOwn: false, replaced: [] });
+    this.#followKept();
+    return true;
+  }
+
+  #countKept(): void {
+    const kept = this.#kept;
+    const count = kept?.isWanted ? kept.changes.length : 0;
+    if (count !== this.keptWaitingCount) {
+      this.keptWaitingCount = count;
+      this.#options.onChanged?.();
+    }
   }
 
   /** Keeps what waits here. The changes of others still come in below it. */
@@ -467,6 +597,7 @@ export class LiveSession {
   async #loadIsNeeded(): Promise<void> {
     this.#leaveConnection();
     this.#isLoadNeeded = true;
+    this.#kept?.askAgain();
     this.#become("connecting");
     await this.#core.request("live.stop", {});
     if (this.hasWaitingChanges) {
@@ -586,6 +717,9 @@ export class LiveSession {
       code: "diagram_too_large",
       message: this.#options.changeTooLargeText,
     };
+    if (this.#keptRefused(message)) {
+      return;
+    }
     const received = await this.#core.request("live.receive", { message });
     const notApplied = received.not_applied;
     this.#options.onReceived?.({ message, notApplied, isOwn: false, replaced: [] });

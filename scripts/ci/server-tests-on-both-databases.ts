@@ -86,6 +86,7 @@ export const databaseTestFiles = [
   "live_connection",
   "live_limits",
   "live_order",
+  "live_restart",
   "live_saving",
   "migrations",
   "notifications",

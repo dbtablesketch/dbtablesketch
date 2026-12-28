@@ -12,3 +12,15 @@ export const loadSignedOutBanner =
   __APP_MODE__ === "server" || __HAS_DESIGN_PREVIEW__
     ? async () => (await import("./signed-out-banner.svelte")).default
     : undefined;
+
+/** Said when the server has another version of the app (RT-04.8), loaded as the one before. */
+export const loadAppUpdatedBanner =
+  __APP_MODE__ === "server" || __HAS_DESIGN_PREVIEW__
+    ? async () => (await import("./app-updated-banner.svelte")).default
+    : undefined;
+
+/** What was refused after coming back (RT-04.5), loaded as the ones before. */
+export const loadRefusedChangesDialog =
+  __APP_MODE__ === "server" || __HAS_DESIGN_PREVIEW__
+    ? async () => (await import("./refused-changes-dialog.svelte")).default
+    : undefined;

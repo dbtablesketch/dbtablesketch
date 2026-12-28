@@ -2,6 +2,11 @@
 // over its connection, a connection whose answers wait, and a page without one.
 import type { Browser, Page, Request } from "@playwright/test";
 
+import {
+  browserDatabaseName,
+  browserDatabaseVersion,
+  storeNames,
+} from "../../src/lib/storage/browser-database";
 import { isOnlineShopAddress, openOnlineShop, pageInAnotherBrowser } from "./diagram-steps";
 import { expect } from "./server-fixture";
 
@@ -45,11 +50,19 @@ export type FollowedConnection = {
   holdAnswers: () => void;
   /** Gives the page what was kept, in order, and everything from then on. */
   releaseAnswers: () => void;
+  /** Ends the connection as a lost network does, and lets no other one through. */
+  loseNetwork: () => void;
+  /** Lets connections through again, and has the browser say that it is online. */
+  comeOnline: () => Promise<void>;
+  /** Changes the next message the page joins with, or answers it in the server's place. */
+  changeNextJoin: (change: JoinChange) => void;
   /** Whether the server has let the page join. */
   hasJoined: () => boolean;
   /** Whether the server has answered every change so far, kept from the page or not. */
   hasEveryAnswer: () => boolean;
 };
+
+export type JoinChange = { appVersion: string } | { answer: Record<string, unknown> };
 
 /** Follows the page's live connection. Call it before the diagram is opened. */
 export async function followLiveConnection(page: Page): Promise<FollowedConnection> {
@@ -57,10 +70,32 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
   let heldAnswers: (() => void)[] | null = null;
   const answeredBatches = new Set<unknown>();
   let hasJoined = false;
+  let isOffline = false;
+  let joinChange: JoinChange | null = null;
+  let endConnection = () => {};
   await page.routeWebSocket(liveAddress, (socket) => {
+    if (isOffline) {
+      // The page's own code for a lost network cannot be given; it comes back after this one too.
+      void socket.close({ code: 1001 });
+      return;
+    }
     const server = socket.connectToServer();
+    endConnection = () => {
+      void server.close();
+      void socket.close({ code: 1001 });
+    };
     socket.onMessage((text) => {
       const message = JSON.parse(String(text)) as Record<string, unknown>;
+      if (message.type === "join" && joinChange !== null) {
+        const change = joinChange;
+        joinChange = null;
+        if ("answer" in change) {
+          socket.send(JSON.stringify(change.answer));
+        } else {
+          server.send(JSON.stringify({ ...message, app_version: change.appVersion }));
+        }
+        return;
+      }
       if (message.type === "batch") {
         sentBatches.push(message);
       }
@@ -81,6 +116,17 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
   });
   return {
     sentBatches,
+    loseNetwork: () => {
+      isOffline = true;
+      endConnection();
+    },
+    comeOnline: async () => {
+      isOffline = false;
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    },
+    changeNextJoin: (change) => {
+      joinChange = change;
+    },
     hasJoined: () => hasJoined,
     hasEveryAnswer: () =>
       sentBatches.every(({ batch_id: batchId }) => answeredBatches.has(batchId)),
@@ -141,4 +187,28 @@ export async function openShopForAdmin(browser: Browser, origin: string): Promis
   await page.setViewportSize({ width: 1600, height: 1000 });
   await openOnlineShop(page);
   return page;
+}
+
+/** How many changes that the server had not confirmed the drafts in this browser have. */
+export function keptChangeCount(page: Page): Promise<number> {
+  return page.evaluate(
+    async ({ databaseName, databaseVersion, storeName }) => {
+      const answerOf = <Answer>(request: IDBRequest<Answer>) =>
+        new Promise<Answer>((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+      const database = await answerOf(indexedDB.open(databaseName, databaseVersion));
+      const drafts = (await answerOf(
+        database.transaction(storeName).objectStore(storeName).getAll(),
+      )) as { kept?: { changes: unknown[] } }[];
+      database.close();
+      return drafts.reduce((count, { kept }) => count + (kept?.changes.length ?? 0), 0);
+    },
+    {
+      databaseName: browserDatabaseName,
+      databaseVersion: browserDatabaseVersion,
+      storeName: storeNames.recoveryDrafts,
+    },
+  );
 }

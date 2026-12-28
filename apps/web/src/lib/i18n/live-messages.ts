@@ -3,6 +3,31 @@ export const liveMessages = {
   /** Under Autosave in Diagram settings while the diagram is live (RT-07.2). */
   autosaveWhileLive: "Changes are saved as you make them.",
   changeTooLarge: "This change is larger than this server takes.",
+  /** After coming back with changes that waited (RT-04.5): each has its name and the reason. */
+  refusedChanges: {
+    title: "Some of your changes met somebody else's",
+    description: "Everything else you changed while you were away is in the diagram.",
+    copyWritten: "Copy text",
+    copyAllWritten: "Copy all your texts",
+    close: "Close",
+  },
+  /** More than a day away with changes that wait (RT-04.6). */
+  changedWhileAway: {
+    title: "This diagram changed while you were away.",
+    description:
+      "You were away for too long for your changes to be added to it, so none of them was sent.",
+  },
+  /** The server has another version of the app (RT-04.8). */
+  appUpdated: {
+    label: "Update",
+    title: "DBTableSketch was updated.",
+    changes: "Your changes are kept in this browser and sent after reloading.",
+    reload: "Reload",
+    notKept: "Your browser did not keep your changes, so the page was not reloaded.",
+    notKeptHint: "Export the diagram to keep them.",
+  },
+  /** The changes of an earlier page, when the person wants them back. */
+  keptSent: "Your changes are added to the diagram.",
   /** Who made a change, when their account is gone and when they gave no name. */
   deletedAccount: "Deleted account",
   somebody: "Somebody",

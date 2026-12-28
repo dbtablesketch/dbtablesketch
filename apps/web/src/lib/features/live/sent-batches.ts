@@ -24,6 +24,11 @@ export class SentBatches {
     this.#lengths.set(batchId, length);
   }
 
+  /** Whether it was sent over this connection and has no answer. */
+  isOnItsWay(batchId: Id): boolean {
+    return this.#lengths.has(batchId);
+  }
+
   /** The server answered the batch. Tells whether it was sent over this connection. */
   answered(batchId: Id): boolean {
     this.#lostSends.delete(batchId);

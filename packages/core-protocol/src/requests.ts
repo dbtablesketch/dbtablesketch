@@ -72,7 +72,12 @@ import type { UndoResult } from "./generated/UndoResult";
 import type { ViewportSetPayload } from "./generated/ViewportSetPayload";
 import type { ViewportSetResult } from "./generated/ViewportSetResult";
 import type { ViewSetPayload } from "./generated/ViewSetPayload";
-import type { LiveReceivePayload, LiveReceiveResult, LiveStartPayload } from "./live";
+import type {
+  LiveReceivePayload,
+  LiveReadWaitingResult,
+  LiveReceiveResult,
+  LiveStartPayload,
+} from "./live";
 
 export type {
   ColumnWithoutExactMatch,
@@ -148,6 +153,7 @@ export type RequestMap = {
   "live.start": { payload: LiveStartPayload; result: Empty };
   "live.receive": { payload: LiveReceivePayload; result: LiveReceiveResult };
   "live.stop": { payload: Empty; result: Empty };
+  "live.read_waiting": { payload: Empty; result: LiveReadWaitingResult };
 };
 
 export type RequestType = keyof RequestMap;
@@ -194,6 +200,7 @@ export const requestTypes = [
   "live.start",
   "live.receive",
   "live.stop",
+  "live.read_waiting",
 ] as const;
 
 export const requestListIsExact: Exact<(typeof requestTypes)[number], RequestType> = true;
