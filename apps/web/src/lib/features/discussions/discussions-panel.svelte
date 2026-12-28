@@ -1,0 +1,157 @@
+<!--
+  The right panel's Discussions tab (DS-02): the list, one discussion, or the field for a new one. It
+  takes the state and what only the editor around it knows, so the design preview and the real editor
+  share it. It reads when it opens and when the page becomes visible again (D4 of the
+  discussions-panel plan).
+-->
+<script lang="ts">
+  import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
+  import { onMount, tick } from "svelte";
+
+  import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
+
+  import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
+  import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
+
+  import { discussedObject, type FindObjectName } from "./discussion-object.ts";
+  import { canWrite, type DiscussionReader } from "./discussion-rights.ts";
+  import type { DiscussionsState } from "./discussions-state.svelte.ts";
+  import MessageField from "./message-field.svelte";
+  import ObjectLabel from "./object-label.svelte";
+  import ThreadList from "./thread-list.svelte";
+  import ThreadView from "./thread-view.svelte";
+  import UnsentText from "./unsent-text.svelte";
+
+  type Props = {
+    discussions: DiscussionsState;
+    reader: DiscussionReader;
+    findObjectName: FindObjectName;
+    now: Date;
+    /** What a new discussion is about: the one selected object, else the diagram. */
+    newThreadAnchor: () => DiscussionAnchor;
+    onShowOnCanvas: (anchor: DiscussionAnchor) => void;
+    onCopyLink: (threadId: string) => void;
+  };
+
+  let {
+    discussions,
+    reader,
+    findObjectName,
+    now,
+    newThreadAnchor,
+    onShowOnCanvas,
+    onCopyLink,
+  }: Props = $props();
+
+  const newThreadFieldId = "discussion-new-message";
+  const mayWrite = $derived(canWrite(reader));
+  const describeObject = (anchor: DiscussionAnchor) => discussedObject(anchor, findObjectName);
+
+  let panel = $state<HTMLElement | null>(null);
+  let listScrollPlace = $state(0);
+  /** The discussion that was opened last, whose row gets the focus back. */
+  let lastOpenedId: string | null = null;
+
+  onMount(() => void discussions.load());
+
+  function readWhenVisible() {
+    if (document.visibilityState === "visible") {
+      void discussions.load();
+    }
+  }
+
+  /** Moves the focus to what shows now, since what had it is gone from the page. */
+  function focusShown() {
+    const target =
+      discussions.shown.kind === "list"
+        ? (document.getElementById(`discussion-row-${lastOpenedId}`) ??
+          document.getElementById(`discussions-${discussions.status}-tab`))
+        : panel?.querySelector<HTMLElement>("[data-discussions-focus]");
+    target?.focus();
+  }
+
+  async function openThread(threadId: string) {
+    lastOpenedId = threadId;
+    void discussions.showThread(threadId);
+    await tick();
+    focusShown();
+  }
+
+  async function openNewThread() {
+    discussions.showNewThread(newThreadAnchor());
+    await tick();
+    document.getElementById(newThreadFieldId)?.focus();
+  }
+
+  async function goBack() {
+    discussions.showList();
+    await tick();
+    focusShown();
+  }
+
+  async function startThread() {
+    if ((await discussions.startThread()) && discussions.openThread !== null) {
+      lastOpenedId = discussions.openThread.id;
+      await tick();
+      focusShown();
+    }
+  }
+</script>
+
+<svelte:document onvisibilitychange={readWhenVisible} />
+
+<div bind:this={panel} class="h-full min-h-0" data-discussions-panel>
+  {#if discussions.shown.kind === "list"}
+    <ThreadList
+      {discussions}
+      canWrite={mayWrite}
+      {describeObject}
+      {now}
+      bind:scrollPlace={listScrollPlace}
+      onOpenThread={(threadId) => void openThread(threadId)}
+      onNewThread={() => void openNewThread()}
+    />
+  {:else if discussions.shown.kind === "thread"}
+    {@const { thread } = discussions.shown}
+    {#key thread}
+      <ThreadView
+        {thread}
+        {reader}
+        {describeObject}
+        {now}
+        onBack={() => void goBack()}
+        {onShowOnCanvas}
+        {onCopyLink}
+        onFocusShown={focusShown}
+      />
+    {/key}
+  {:else}
+    <div class="flex h-full flex-col overflow-y-auto" data-new-discussion>
+      <div class="border-b p-2">
+        <Button variant="ghost" size="sm" onclick={() => void goBack()} data-discussions-focus>
+          <ArrowLeftIcon aria-hidden="true" />{discussionMessages.back}
+        </Button>
+      </div>
+      <div class="flex flex-col gap-3 p-3">
+        <h2 class="text-sm font-medium">{discussionMessages.newDiscussion}</h2>
+        <div class="flex items-center gap-2 text-sm">
+          <span class="shrink-0 text-muted-foreground">{discussionMessages.about}</span>
+          <ObjectLabel discussedObject={describeObject(discussions.newThread.anchor)} />
+        </div>
+        {#if mayWrite}
+          <MessageField
+            draft={discussions.newThread}
+            fieldId={newThreadFieldId}
+            label={discussionMessages.fields.newThread}
+            onSend={() => void startThread()}
+          />
+        {:else}
+          <p class="text-xs text-muted-foreground">{discussionMessages.viewOnly}</p>
+          {#if discussions.newThread.isUnsent}
+            <UnsentText text={discussions.newThread.text} />
+          {/if}
+        {/if}
+      </div>
+    </div>
+  {/if}
+</div>

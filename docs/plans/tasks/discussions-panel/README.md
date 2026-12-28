@@ -135,7 +135,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   of 100 ms that made the other test fail; `hold_diagram` and `wait_for_waiting_writes` of
   `tests/common/test_database.rs` fit it too. On SQLite nothing tells who waits, so there it is still a time.
 - Checked by the adviser on part 2 read (the client, the state of the panel and of a thread, the drafts with their ids, the pretend server), nothing to change; its CI ended with the failures part 3 starts from
-- Part 3 under way: `ds_06_4_an_answer_at_the_same_moment_...` waits for the waiting writes and not for a time. `isSlowToRead` lets less through (`maximumWork` 600, lines cost by their nesting), so CI's runner stays under 50 ms.
+- Part 3 under way: `ds_06_4_an_answer_at_the_same_moment_...` waits for the waiting writes and not for a time. `isSlowToRead` lets less through (`maximumWork` 600, lines cost by their nesting), so CI's runner stays under 50 ms. The components are there (`discussions-panel.svelte` and what it draws) with the preview's samples; the right panel and the preview wait for `live-editor` (#1213).
 - Left: parts 3 to 9.
 - Decisions: D1 to D9.
 - Files: those above, `crates/dbtablesketch-server/tests/discussion_status.rs`.
