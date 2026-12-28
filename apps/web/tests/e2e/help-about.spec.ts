@@ -21,7 +21,7 @@ for (const side of sides) {
     await expect(about).toBeVisible();
     await expect(about.getByTestId("about-version")).toHaveText(appVersion);
     await expect(about.getByTestId("about-channel")).toHaveText("dev");
-    const sourceLink = about.getByRole("link", { name: "Source code" });
+    const sourceLink = about.getByRole("link", { name: "Star on GitHub" });
     // A development build made in git links the commit it was built from (SV-09.1).
     await expect(sourceLink).toHaveAttribute(
       "href",

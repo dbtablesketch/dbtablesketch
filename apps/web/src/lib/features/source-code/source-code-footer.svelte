@@ -5,8 +5,6 @@
   // footer's other text, shown before the link.
   import type { Snippet } from "svelte";
 
-  import { messages } from "#lib/i18n/en.ts";
-
   import { sourceLink } from "./source-link.svelte.ts";
 
   let { class: className = "", children }: { class?: string; children?: Snippet } = $props();
@@ -22,6 +20,6 @@
     class="underline underline-offset-4 hover:text-foreground"
     href={sourceLink.url}
     target="_blank"
-    rel="external noopener">{messages.sourceCode}</a
+    rel="external noopener">{sourceLink.label}</a
   >
 </footer>

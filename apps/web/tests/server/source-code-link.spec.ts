@@ -14,6 +14,11 @@ const exactSourceLink = /^https:\/\/github\.com\/shibbirweb\/dbtablesketch\/tree
 /** A modified build's own source, as an admin would set it. */
 const modifiedSourceUrl = "https://git.example.com/fork";
 
+/** What the link says: a modified build's leads to its own source. */
+function sourceLinkName(sourceUrl: string): string {
+  return sourceUrl === modifiedSourceUrl ? "Source code" : "Star on GitHub";
+}
+
 /** The `source_url` the server answers to anyone, signed in or not. */
 async function publicSourceUrl(request: APIRequestContext): Promise<string> {
   const answer = await request.get("/api/instance/public");
@@ -25,7 +30,9 @@ async function publicSourceUrl(request: APIRequestContext): Promise<string> {
 
 /** The page's footer links the source, opening it in a new tab. */
 async function expectFooterLink(page: Page, sourceUrl: string): Promise<void> {
-  const link = page.getByTestId("source-code-footer").getByRole("link", { name: "Source code" });
+  const link = page
+    .getByTestId("source-code-footer")
+    .getByRole("link", { name: sourceLinkName(sourceUrl) });
   await expect(link).toHaveAttribute("href", sourceUrl);
   await expect(link).toHaveAttribute("target", "_blank");
 }
@@ -35,7 +42,10 @@ async function expectAboutLink(page: Page, sourceUrl: string): Promise<void> {
   await page.getByRole("button", { name: "Help", exact: true }).click();
   await page.getByRole("menuitem", { name: "About DBTableSketch" }).click();
   const about = page.getByRole("dialog", { name: "About DBTableSketch" });
-  await expect(about.getByRole("link", { name: "Source code" })).toHaveAttribute("href", sourceUrl);
+  await expect(about.getByRole("link", { name: sourceLinkName(sourceUrl) })).toHaveAttribute(
+    "href",
+    sourceUrl,
+  );
 }
 
 /**
@@ -45,10 +55,9 @@ async function expectAboutLink(page: Page, sourceUrl: string): Promise<void> {
 async function expectDashboardLinks(page: Page, sourceUrl: string): Promise<void> {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Your diagrams" })).toBeVisible();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Source code" })).toHaveAttribute(
-    "href",
-    sourceUrl,
-  );
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: sourceLinkName(sourceUrl) }),
+  ).toHaveAttribute("href", sourceUrl);
   await expectFooterLink(page, sourceUrl);
 }
 

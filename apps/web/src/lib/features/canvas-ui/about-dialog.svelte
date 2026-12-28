@@ -36,7 +36,7 @@
         class="underline underline-offset-4 hover:text-foreground"
         href={isServerMode ? sourceLink.url : sourceCodeUrl}
         target="_blank"
-        rel="noopener noreferrer">{labels.sourceCode}</a
+        rel="noopener noreferrer">{sourceLink.label}</a
       >
       <a
         class="underline underline-offset-4 hover:text-foreground"
