@@ -136,6 +136,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   server cannot list one object's threads, so `listThreadsOf(anchor)` reads on until one comes. A 404 shows
   a thread as gone also when the person lost the diagram (part 5). The time to draw a message in the
   browser is not measured yet (DS-10.5, part 9).
+- Checked by the adviser on part 3 read (the panel, one discussion, the field, the list of tabs in the right panel), nothing to change in what was read; its CI still ran
 - Left: parts 4 to 9.
 - Decisions: D1 to D9.
 - Files: those above, `components/tab-keys.ts`, `tests/server/discussion-steps.ts`.

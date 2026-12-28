@@ -18,6 +18,11 @@ Every way to start a discussion opens the panel with the right object, on every 
 - `shortcutMatch` is tested over layouts in `shortcuts.test.ts`; the sheet and the palette read the registry.
 - `canvas-context-menu-view.svelte` is shared by both canvases. Its items are left out without an action, and a person who cannot change the diagram still gets Discuss with comment.
 - `scripts/bundle-size.ts` measures the static build; the build for a server is made in the `server e2e` job. DS-10.6 needs a budget for the panel's files of that build (`performance-budgets.json`, `discussionsPanelGzipBytes`).
+- `live-editor` is in this branch. In the editor `liveSaving` says whether one is live, and who may comment has a read-only editor with a live connection: the tab, Discuss and the shortcuts are there for them.
+- The size of the static build decides first: 753 bytes were left before part 3. When the raise is needed, do it once for this whole plan, with the measured number, to the next 10 kB.
+- `presence` (#1243) runs beside this and will touch `diagram-editor.svelte`, `preview-editor.svelte`, `canvas-view.svelte` and `menu-bar.svelte` too: keep the changes there small and in one place each.
+- An object somebody just drew may not be on the server yet: only opening the field is this part's; waiting for the confirmation before the first message goes out is part 5's.
+- Begin with the check runs of `6f7c63bd`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
