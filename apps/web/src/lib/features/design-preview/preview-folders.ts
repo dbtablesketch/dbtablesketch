@@ -120,15 +120,21 @@ export function previewFolderRequests(
   };
 }
 
+/** How many discussions the sample diagrams have; the others have none. */
+const sampleThreadCounts: Readonly<Record<string, number>> = { "sample-1": 4, "sample-2": 1 };
+
 /**
  * Moving a sample diagram (DM-06.4): into the team the person owns four people lose access and the
- * link stays, into the one they are a plain member of the server refuses, and else nobody does.
+ * link stays, into the one they are a plain member of the server refuses, and else nobody does. Its
+ * discussions go along everywhere (DS-06.7).
  */
 export const previewMoveRequests: MoveRequests = {
-  readMoveOutlook: async (_diagramId, teamId) =>
-    teamId === "owner"
+  readMoveOutlook: async (diagramId, teamId) => ({
+    ...(teamId === "owner"
       ? { losingAccessCount: 4, isPublic: true }
-      : { losingAccessCount: 0, isPublic: false },
+      : { losingAccessCount: 0, isPublic: false }),
+    threadCount: sampleThreadCounts[diagramId] ?? 0,
+  }),
   moveDiagram: async (_diagramId, teamId) => {
     if (teamId === "member") {
       throw new AuthRequestError({

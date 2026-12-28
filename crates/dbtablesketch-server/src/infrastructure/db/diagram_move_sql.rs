@@ -65,6 +65,11 @@ pub(super) const COUNT_LOSING_ACCESS: &str = "SELECT COUNT(*) FROM (\
      AND user_groups.default_level IS NOT NULL\
      ) AS people WHERE user_id <> $2";
 
+/// How many discussions the diagram `$1` has, open and resolved. `diagrams.discussion_count` counts
+/// their events instead.
+pub(super) const COUNT_THREADS: &str =
+    "SELECT COUNT(*) FROM discussion_threads WHERE diagram_id = $1";
+
 /// The owner and the team of a diagram, the person's roles in that team and in the target team, and
 /// the diagram's visibility.
 pub(super) type MoverStandingRow = (

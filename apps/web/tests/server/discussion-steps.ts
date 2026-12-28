@@ -96,6 +96,17 @@ export async function answerThroughApi(
   expect(answered.status()).toBe(201);
 }
 
+/** Resolves a discussion through the API. */
+export async function resolveThroughApi(
+  request: APIRequestContext,
+  threadId: string,
+): Promise<void> {
+  const resolved = await request.put(`${discussionsAddress}/${threadId}/status`, {
+    data: { status: "resolved" },
+  });
+  expect(resolved.status()).toBe(200);
+}
+
 /** The texts of a discussion as the server has them, null for a deleted first message. */
 export async function storedTexts(
   request: APIRequestContext,

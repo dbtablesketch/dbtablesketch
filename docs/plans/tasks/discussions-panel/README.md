@@ -83,7 +83,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 5 Writing (2026-12-28; its tests have only CI to run them)
 - [x] Part 6 Finding a discussion (2026-12-28; its tests have only CI to run them)
 - [x] Part 7 Settling and reading (2026-12-28; its tests have only CI to run them)
-- [ ] Part 8 Moves and documents
+- [x] Part 8 Moves and documents (2026-12-28; its tests have only CI to run them)
 - [ ] Part 9 Keyboard, attacks, and ready
 
 ## Decisions
@@ -113,7 +113,16 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 7. Part 7, settling and reading:
+- Done: parts 1 to 8. Part 8, moves and documents:
+  - `GET .../place` answers `thread_count` too, open and resolved, counted by rows in the snapshot that counts who
+    loses access (`COUNT_THREADS` in `diagram_move_sql.rs`), also for the place the diagram is in. The dialog
+    says it with `discussionsGoAlong`, nothing for none. `DiagramPlaceClient` refuses an answer without it.
+  - `downloadEveryFormat` answers the files by format. DS-01.5 compares them byte for byte, but for the zips, whose
+    entries have the time of the export in headers and names: there the names without it and the texts.
+    A copy is compared without its ids and times; thumbnail and share image are the same bytes.
+  - DS-01.4 renames a table, a group and a note on the canvas, and in the code. The Rust tests of DS-01.4 and
+    DS-01.5 were there since `discussions-server`.
+- Part 7, settling and reading:
   - Read once seen: `whenSeen` in `seen-messages.ts` watches the end of the newest message with an
     `IntersectionObserver` and `visibilitychange`; `thread-view.svelte` attaches it anew after every reading, so a
     mark that failed goes out again then. `ThreadState.markRead` sends each message once. Nothing is marked once
@@ -135,20 +144,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
   Do not import from `features/discussions/` in `diagram-editor.svelte` directly. The canvas menu gets its item
   through `canvas.callbacks.findDiscussMenuItem`. `DiscussionsState.askForNewThread(anchor)` and
   `askForThread(threadId)` open something from outside. The panel reads again when `openCount` changes.
-- State: format, lint and type checks and the server build pass here. No Rust changed. Nobody has looked at the
+- State: format, lint and type checks and clippy pass here. `presence` (#1243) is not merged yet, so its size was
+  not added up (D13). Nobody has looked at the
   windowed list or the reading marks in a browser.
 - Sizes, built here before the code block's fix: the panel 38,089 of 40,000. The static build has none
   of part 7; it was 1,030,065 of 1,040,000 (D13) in part 6.
-- CI of `2cdb33d2`, where part 7 began: only `server e2e` failed, 3 tests of `discussions-preview`, the first run
-  past their first step (rust on Windows was still running). Fixed in a commit of its own: a wide code block in a
-  message could not be scrolled by keyboard (axe), so it takes the focus and is named "Code"; and a sample of
-  the preview that is 5 minutes old showed as 4, since the page's clock is a little behind. The axe test
-  stopped at that block, so what it looks at after it has not been checked yet. The list of 500 had no task
-  over 50 ms and at most 22 rows.
-- CI: open on the head commit. Never run yet: `tests/server/discussions-settling.spec.ts`,
-  `tests/server/discussions-reading.spec.ts`, `seen-messages.test.ts`, the new cases in
-  `thread-state.svelte.test.ts` and `message-text.test.ts`, and in `discussions-preview.spec.ts` the new test of
-  DS-03.5 and the rest of the axe test.
+- CI of `15e59e9f`, where part 8 began: every check passed (`acceptance` still ran), the tests of part 7 and the rest
+  of the axe test of `discussions-preview` among them, so nothing had to be fixed.
+- CI: open on the head commit. Never run yet, from part 8: the two `ds_06_7` and the changed `dm_06_*` tests in
+  `diagram_moves.rs`, `tests/server/discussions-in-documents.spec.ts`, the two tests of DS-06.7 in
+  `move-diagram.spec.ts`, the one in `dashboard-move-preview.spec.ts` and the cases in
+  `diagram-place-client.test.ts`.
 - Known gaps: Mark all as read is disabled when nothing unread is among the discussions loaded in the tab that
   shows, also when the other tab has some; the summary's number comes with `discussion-badges`.
   Without a live connection nobody notices that another account signed in, so the panel keeps the first person's id until the page is loaded again, and a lowered level shows only as the server's refusal. The
@@ -161,8 +167,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `discussion-badges`.
 - To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion; the menu, the palette
   and the panel's button do it. `discussions-many` starts 500 discussions through the API, one after another.
-- Checked by the adviser on reading once seen and the status that holds read, nothing to change; its CI still ran
-- Left: parts 8 and 9.
+- Left: part 9.
 - Decisions: D1 to D22.
-- Files: those above, `tests/server/discussion-steps.ts` (discussions through the API, `storedStatus`, `listTab`).
+- Files: those above, `tests/server/discussion-steps.ts` (discussions through the API, `storedStatus`, `listTab`,
+  `resolveThroughApi`).
 - Open questions: none.

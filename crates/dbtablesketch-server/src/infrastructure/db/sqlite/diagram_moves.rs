@@ -61,10 +61,16 @@ impl SqliteDatabase {
                     .map_err(AppError::internal)?
             }
         };
+        let thread_count = sqlx::query_scalar::<_, i64>(diagram_move_sql::COUNT_THREADS)
+            .bind(diagram_id)
+            .fetch_one(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(MoveOutlook {
             losing_access_count,
             is_public,
+            thread_count,
         })
     }
 

@@ -165,6 +165,8 @@ pub struct MoveOutlookBody {
     pub losing_access_count: i64,
     /// Whether the diagram has a public link, which stays.
     pub is_public: bool,
+    /// How many discussions go with it, open and resolved (DS-06.7).
+    pub thread_count: i64,
 }
 
 impl From<MoveOutlook> for MoveOutlookBody {
@@ -172,6 +174,7 @@ impl From<MoveOutlook> for MoveOutlookBody {
         Self {
             losing_access_count: outlook.losing_access_count,
             is_public: outlook.is_public,
+            thread_count: outlook.thread_count,
         }
     }
 }

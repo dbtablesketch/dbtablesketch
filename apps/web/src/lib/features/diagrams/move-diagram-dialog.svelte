@@ -1,7 +1,8 @@
 <script lang="ts">
   // The question before a diagram moves to another place (DM-06.4, DM-06.5): where to, how many people
-  // lose access and whether its public link stays, all read before Move works. Open while `asked` is
-  // set. The dashboard, Diagram settings and the design preview show it.
+  // lose access, whether its public link stays and how many discussions go along (DS-06.7), all read
+  // before Move works. Open while `asked` is set. The dashboard, Diagram settings and the design
+  // preview show it.
   import { untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
@@ -110,6 +111,11 @@
           {/if}
           {#if moveState.outlook.isPublic}
             <p class="text-muted-foreground">{labels.publicLinkStays}</p>
+          {/if}
+          {#if moveState.outlook.threadCount > 0}
+            <p class="text-muted-foreground">
+              {labels.discussionsGoAlong(moveState.outlook.threadCount)}
+            </p>
           {/if}
         {:else if moveState.problem === null}
           <p class="text-muted-foreground">{labels.counting}</p>

@@ -320,7 +320,7 @@ async fn dm_06_4_a_move_to_the_same_place_or_without_a_place_changes_nothing() {
             .await;
         assert_eq!(
             outlook.json(),
-            json!({ "losing_access_count": 0, "is_public": false }),
+            json!({ "losing_access_count": 0, "is_public": false, "thread_count": 0 }),
             "{place}"
         );
         for body in ["{}", "[", r#"{ "team_id": 7 }"#] {
@@ -533,7 +533,7 @@ async fn dm_06_5_before_a_move_the_mover_reads_how_many_people_lose_access() {
         assert_eq!(answer.status, StatusCode::OK);
         answer.json()
     };
-    let expected = |losing_access_count: i64, is_public: bool| json!({ "losing_access_count": losing_access_count, "is_public": is_public });
+    let expected = |losing_access_count: i64, is_public: bool| json!({ "losing_access_count": losing_access_count, "is_public": is_public, "thread_count": 0 });
 
     // The member as an admin of the team, the colleague by the group, and the guest.
     assert_eq!(outlook(None).await, expected(3, false));
@@ -763,6 +763,65 @@ async fn assert_only_in_lab(team_server: &TeamServer, lab_id: &str, case: &str) 
         "{case}: the groups' grants"
     );
     assert_eq!(team_server.member_level().await, None, "{case}");
+}
+
+// AC: DS-06.7
+#[tokio::test]
+async fn ds_06_7_before_a_move_the_mover_reads_how_many_discussions_go_along() {
+    let team_server = TeamServer::start("move-thread-count").await;
+    let server = &team_server.server;
+    let shop = Some(team_server.team_id.as_str());
+    let thread_count = async |team_id: Option<&str>| -> Value {
+        let answer = team_server
+            .owner_sends(Method::GET, &outlook_path(LIBRARY_ID, team_id), None)
+            .await;
+        assert_eq!(answer.status, StatusCode::OK);
+        answer.json()["thread_count"].clone()
+    };
+    assert_eq!(thread_count(shop).await, json!(0));
+
+    let owner_user_id = team_server.owner_user_id.as_str();
+    for number in 0xd0..0xd4 {
+        insert_thread(
+            &server.database,
+            &numbered_id(number),
+            LIBRARY_ID,
+            owner_user_id,
+        )
+        .await;
+    }
+    // A resolved one goes along too, and the counter of events is no number of discussions.
+    team_server
+        .change(
+            "UPDATE discussion_threads SET resolved_at = '2026-12-14T09:30:00Z' WHERE id = ?",
+            &[&numbered_id(0xd0)],
+        )
+        .await;
+    team_server
+        .change("UPDATE diagrams SET discussion_count = 9", &[])
+        .await;
+    assert_eq!(thread_count(shop).await, json!(4));
+    assert_eq!(thread_count(None).await, json!(4), "the place it is in");
+
+    // Only the diagram's own are counted.
+    let other_id = numbered_id(0xe0);
+    team_server
+        .change(
+            "INSERT INTO diagrams (id, name, description, dialect, table_count, revision, \
+             created_at, updated_at, owner_user_id) \
+             SELECT ?, name, description, dialect, table_count, revision, created_at, updated_at, \
+             owner_user_id FROM diagrams WHERE id = ?",
+            &[&other_id, LIBRARY_ID],
+        )
+        .await;
+    insert_thread(
+        &server.database,
+        &numbered_id(0xe1),
+        &other_id,
+        owner_user_id,
+    )
+    .await;
+    assert_eq!(thread_count(shop).await, json!(4));
 }
 
 // AC: DS-06.7

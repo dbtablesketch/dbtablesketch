@@ -1,4 +1,5 @@
-// The client that moves a diagram to another place, on a fake `fetch` (DM-06.4, DM-06.5).
+// The client that moves a diagram to another place, on a fake `fetch` (DM-06.4, DM-06.5,
+// DS-06.7).
 import { expect, test } from "vitest";
 
 import { DiagramPlaceClient } from "./diagram-place-client.ts";
@@ -14,11 +15,11 @@ function clientAnswering(answer: () => Response) {
   return { client: new DiagramPlaceClient(messages, fetchFunction), sent };
 }
 
-test("DM-06.5 what a move would do is asked for the place it goes to", async () => {
+test("DM-06.5 DS-06.7 what a move would do is asked for the place it goes to", async () => {
   const { client, sent } = clientAnswering(() =>
-    Response.json({ losing_access_count: 4, is_public: true }),
+    Response.json({ losing_access_count: 4, is_public: true, thread_count: 5 }),
   );
-  const outlook = { losingAccessCount: 4, isPublic: true };
+  const outlook = { losingAccessCount: 4, isPublic: true, threadCount: 5 };
   expect(await client.readMoveOutlook("orders", "shop")).toEqual(outlook);
   expect(await client.readMoveOutlook("orders", null)).toEqual(outlook);
   expect(sent).toEqual([
@@ -27,8 +28,14 @@ test("DM-06.5 what a move would do is asked for the place it goes to", async () 
   ]);
 });
 
-test("DM-06.5 an answer without the number is not read as nobody", async () => {
-  for (const body of [null, {}, { is_public: false }, { losing_access_count: 0 }]) {
+test("DM-06.5 DS-06.7 an answer without a number is not read as nobody or none", async () => {
+  for (const body of [
+    null,
+    {},
+    { is_public: false, thread_count: 0 },
+    { losing_access_count: 0, thread_count: 0 },
+    { losing_access_count: 0, is_public: false },
+  ]) {
     const { client } = clientAnswering(() => Response.json(body));
     await expect(client.readMoveOutlook("orders", null)).rejects.toThrow("Not understood.");
   }
