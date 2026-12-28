@@ -98,6 +98,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Website: `/schema-patch-contract.json` is `website/app/schema-patch-contract.json/route.ts`, which answers the file's bytes. Part 5 can make `/agents.md` the same way.
 - AL-03.5: `scripts/ci/stable-patch-fixtures.ts`, a step of the Rust job on Ubuntu. It ran here against GitHub: "There is no stable release yet, so there is nothing to compare with."
 - Length: 47,015 characters of the 48,000, so 985 are left.
+- Checked by the adviser on Status, D7 to D9, Handoff and the list of changed files; the diff is read while part 3 runs, and what is found goes into its tab. Its tests had not run yet
 - Left: parts 3 to 5.
 - For part 3: the valid patches are examples that both the core and the contract take, `table.add.json` and `relationship.add.json` with every field. What a schema cannot say and a prompt may have to: ids have to exist, `horizontal_ys` is one shorter than `vertical_xs`, a table has no `height`, a row has one value for each column, and `objects.recolor` takes a hex color or a note color by the kind of object.
 - Decisions: D1 to D9.

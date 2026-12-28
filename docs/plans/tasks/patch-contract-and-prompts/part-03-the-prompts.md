@@ -16,6 +16,8 @@ A chat that follows the prompt to the letter gives a link that works.
 - `apps/web/src/lib/features/diagram-links/diagram-link.ts` reads `#ddl=` and `#patch=` with `?driver=` (`mysql`, `mariadb`, `pgsql`, `sqlsrv`, `sqlite`).
 - Chats write links into Markdown: a bracket, a parenthesis, an asterisk, an underscore, a quote or a space that is not encoded cuts or changes the link. So the rule has to name every character that may stay as it is, and all others are encoded.
 - A `#patch=` diagram without places is laid out by itself (PG-04.3), so the prompt needs no coordinates.
+- For part 3, from the adviser: no test of parts 1 and 2 has run to its end yet, since each push cancelled the run before. Hold your first push until both Rust jobs (ubuntu-latest, windows-latest), js, website build, docker image and the e2e jobs have ended on `90a920a1`; read each by its own line, and mend what failed in a commit of its own. Write the size of `core.wasm` from the js job here.
+- Begin with the check runs of `90a920a1`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
