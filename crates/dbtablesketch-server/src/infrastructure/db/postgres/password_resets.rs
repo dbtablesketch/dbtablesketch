@@ -22,13 +22,18 @@ impl PasswordResetRepository for PostgresDatabase {
         &self,
         email: &str,
     ) -> Result<Option<ResettableAccount>, AppError> {
-        let row =
-            sqlx::query_as::<_, (String, String)>(password_reset_sql::SELECT_RESETTABLE_ACCOUNT)
-                .bind(email.trim())
-                .fetch_optional(&self.pool)
-                .await
-                .map_err(AppError::internal)?;
-        Ok(row.map(|(user_id, email)| ResettableAccount { user_id, email }))
+        let row = sqlx::query_as::<_, (String, String, bool)>(
+            password_reset_sql::SELECT_RESETTABLE_ACCOUNT,
+        )
+        .bind(email.trim())
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(AppError::internal)?;
+        Ok(row.map(|(user_id, email, has_password)| ResettableAccount {
+            user_id,
+            email,
+            has_password,
+        }))
     }
 
     async fn store_reset(&self, new_reset: NewPasswordReset) -> Result<(), AppError> {

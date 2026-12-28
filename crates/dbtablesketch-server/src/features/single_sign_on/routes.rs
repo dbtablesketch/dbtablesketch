@@ -5,7 +5,9 @@ use axum::http::Method;
 use axum::routing::get;
 
 use super::handlers::{read_single_sign_on_settings, save_single_sign_on_settings};
-use super::sign_in_handlers::{finish_provider_sign_in, start_provider_sign_in};
+use super::sign_in_handlers::{
+    finish_provider_sign_in, start_provider_sign_in, start_provider_sign_in_with_invitation,
+};
 use crate::features::instance::route_rules::{INSTANCE_ROUTE_RULES, InstanceRouter};
 use crate::state::AppState;
 
@@ -13,13 +15,16 @@ use crate::state::AppState;
 /// address at the provider.
 pub const CALLBACK_PATH: &str = "/api/auth/oidc/callback";
 
-/// `GET` and `PUT /instance/single-sign-on` (TM-08.1), and the way to the provider and back (TM-08.3),
-/// which are open to everybody, as signing in is.
+/// `GET` and `PUT /instance/single-sign-on` (TM-08.1), and the way to the provider and back (TM-08.3,
+/// TM-08.5), which are open to everybody, as signing in is.
 pub fn single_sign_on_routes() -> Router<AppState> {
     InstanceRouter::from_instance_rules(INSTANCE_ROUTE_RULES)
         .route(Method::GET, "/single-sign-on", read_single_sign_on_settings)
         .route(Method::PUT, "/single-sign-on", save_single_sign_on_settings)
         .into_router()
-        .route("/auth/oidc/start", get(start_provider_sign_in))
+        .route(
+            "/auth/oidc/start",
+            get(start_provider_sign_in).post(start_provider_sign_in_with_invitation),
+        )
         .route("/auth/oidc/callback", get(finish_provider_sign_in))
 }

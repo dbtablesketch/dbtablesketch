@@ -16,7 +16,7 @@ use super::invitation::{
 use super::invitation_mail::{InvitationMail, InvitationMailOutcome};
 use super::mail_limits::InvitationMailLimits;
 use super::repository::{
-    AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink,
+    AcceptedInvitation, InvitationRepository, NewInvitation, NewInvitationLink, UsedInvitation,
 };
 use super::token::InvitationToken;
 use crate::error::AppError;
@@ -383,13 +383,9 @@ impl InvitationService {
 
     /// What the link's page shows, signed in or not.
     pub async fn read(&self, token: &InvitationToken) -> Result<OpenedInvitation, AppError> {
-        let invitation = self.find_open(token).await?;
-        let settings = self.instance_settings_service.read().await?;
-        Ok(OpenedInvitation {
-            can_create_account: invitation.target.is_instance()
-                || settings.is_invited_sign_up_open(),
-            invitation,
-        })
+        self.find_open_by_hash(&token.hash())
+            .await?
+            .ok_or(AppError::InvitationNotFound)
     }
 
     /// Lets the user into the invitation's team or onto its diagram, which uses the invitation up, and
@@ -403,14 +399,38 @@ impl InvitationService {
             .invitations
             .accept(&token.hash(), &user.id, self.clock.now())
             .await?;
+        self.tell_inviter(&used, &user.id).await;
+        Ok(used.accepted)
+    }
+
+    /// Tells whoever made the invitation that this person used it (AC-06.3).
+    pub async fn tell_inviter(&self, used: &UsedInvitation, invited_user_id: &str) {
         self.notification_service
             .notify(InvitationAccepted {
-                inviter_user_id: used.inviter_user_id,
-                invited_user_id: user.id.clone(),
+                inviter_user_id: used.inviter_user_id.clone(),
+                invited_user_id: invited_user_id.to_owned(),
                 place: (&used.accepted).into(),
             })
             .await;
-        Ok(used.accepted)
+    }
+
+    /// The invitation whose token has this hash while it works, and whether an account can be made with
+    /// it now (TM-01.5). `None` for every other.
+    pub async fn find_open_by_hash(
+        &self,
+        token_hash: &str,
+    ) -> Result<Option<OpenedInvitation>, AppError> {
+        let now = self.clock.now();
+        let found_invitation = self.invitations.find_invitation(token_hash).await?;
+        let Some(invitation) = found_invitation.filter(|invitation| invitation.is_open(now)) else {
+            return Ok(None);
+        };
+        let settings = self.instance_settings_service.read().await?;
+        Ok(Some(OpenedInvitation {
+            can_create_account: invitation.target.is_instance()
+                || settings.is_invited_sign_up_open(),
+            invitation,
+        }))
     }
 
     /// Stores a new member with the invited email. An invitation to a team or a diagram stays, since

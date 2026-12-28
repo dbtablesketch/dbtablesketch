@@ -109,6 +109,7 @@ use dbtablesketch_server::features::sharing::repository::{
     SharedVersionListEntry, SharingRepository,
 };
 use dbtablesketch_server::features::sharing::share_id::ShareId;
+use dbtablesketch_server::features::single_sign_on::joining::{JoinedMember, JoiningMember};
 use dbtablesketch_server::features::single_sign_on::repository::SingleSignOnRepository;
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::features::single_sign_on::sign_in_attempt::SignInAtProvider;
@@ -341,7 +342,7 @@ impl PasswordHasher for CountingPasswordHasher {
 /// Users kept in memory, with the same first-user rule as the database.
 #[derive(Default)]
 pub struct FakeUserRepository {
-    pub users: Mutex<Vec<(User, String)>>,
+    pub users: Mutex<Vec<(User, Option<String>)>>,
 }
 
 #[async_trait]
@@ -404,7 +405,7 @@ impl UserRepository for FakeUserRepository {
             .find(|(user, _)| user.email.eq_ignore_ascii_case(email.trim()))
             .map(|(user, password_hash)| UserWithPasswordHash {
                 user: user.clone(),
-                password_hash: Some(password_hash.clone()),
+                password_hash: password_hash.clone(),
             }))
     }
 
@@ -418,7 +419,7 @@ impl UserRepository for FakeUserRepository {
             .find(|(user, _)| user.id == user_id)
             .map(|(user, password_hash)| UserWithPasswordHash {
                 user: user.clone(),
-                password_hash: Some(password_hash.clone()),
+                password_hash: password_hash.clone(),
             }))
     }
 
@@ -459,7 +460,7 @@ impl UserRepository for FakeUserRepository {
         let stored_user = users.iter_mut().find(|(user, _)| user.id == user_id);
         Ok(match stored_user {
             Some((_, stored_hash)) => {
-                *stored_hash = password_hash.to_owned();
+                *stored_hash = Some(password_hash.to_owned());
                 true
             }
             None => false,
@@ -1576,6 +1577,14 @@ impl SingleSignOnRepository for NoSingleSignOnRepository {
         _issuer: &str,
         _subject: &str,
     ) -> Result<Option<User>, AppError> {
+        Ok(None)
+    }
+
+    async fn create_joining_member(
+        &self,
+        _joining: JoiningMember<'_>,
+        _client_address: IpAddr,
+    ) -> Result<Option<JoinedMember>, AppError> {
         Ok(None)
     }
 }

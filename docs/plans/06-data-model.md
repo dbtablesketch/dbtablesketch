@@ -422,7 +422,7 @@ Email, single sign-on and the audit log (Phase 3, D25):
 | `account_tokens` | `token_hash`, `user_id`, `purpose` (`reset_password`, `confirm_email`), `email` it was sent to, `expires_at` | the user |
 | `notification_choices` | `user_id`, `kind`, `is_on`; no row means the kind's default | the user |
 | `external_identities` | `issuer`, `subject` (unique together), `user_id` (one identity of an issuer per account), `connected_at` | the user |
-| `sign_in_attempts` | `state_hash`, `browser_token_hash` (of the browser's cookie), `issuer`, `nonce`, the PKCE verifier, `next`, `client_address` (bounds how many one address has), the session that connects an identity, `expires_at` (TM-08.3) | |
+| `sign_in_attempts` | `state_hash`, `browser_token_hash` (of the browser's cookie), `issuer`, `nonce`, the PKCE verifier, `next`, `client_address` (bounds how many one address has), the session that connects an identity, `invitation_token_hash` (of the invitation it started from, TM-08.5), `expires_at` (TM-08.3) | |
 | `team_claim_values` | `team_id`, `value`, `role` (`member`, `admin`) | the team |
 | `audit_events` | `id`, `at`, `actor_user_id`, `kind`, the subject's type and id, `details` (JSON), `concerned_user_id` (the other person it is about, null for none), `team_id` (null for an instance event), `client_address` | the team, or its age (`audit_days`, SV-12.6) |
 

@@ -7,13 +7,15 @@ use time::OffsetDateTime;
 
 use crate::error::AppError;
 
-/// An account that may get a link.
+/// An account that may get a mail.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResettableAccount {
     /// The user's id.
     pub user_id: String,
     /// The account's address as it is stored, where the mail goes.
     pub email: String,
+    /// Whether it has a password. One without gets no link (AC-05.3).
+    pub has_password: bool,
 }
 
 /// A link to store. Only the token's hash, never the token (AC-05.4). Not `Debug`, so the hash stays

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::header::{ACCEPT, COOKIE, LOCATION, SET_COOKIE};
-use axum::http::{Request, StatusCode};
+use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::auth::clock::Clock;
 use serde_json::{Value, json};
 
@@ -41,6 +41,23 @@ pub struct BrowserAtProvider {
 }
 
 impl BrowserAtProvider {
+    /// The browser that was sent to this address by this answer.
+    fn new(provider_address: &str, answer: &Answer) -> Self {
+        let mut query = query_of(provider_address);
+        let cookie = set_cookies(answer).remove(0);
+        let browser_token = cookie
+            .strip_prefix("dbtablesketch_provider_sign_in=")
+            .and_then(|rest| rest.split(';').next())
+            .expect("the cookie of the attempt")
+            .to_owned();
+        Self {
+            provider_address: provider_address.to_owned(),
+            state: query.remove("state").expect("a state"),
+            nonce: query.remove("nonce").expect("a nonce"),
+            browser_token,
+        }
+    }
+
     /// The address the provider sends it back to, below the server.
     pub fn way_back(&self) -> String {
         format!("{CALLBACK_PATH}?code={PROVIDER_CODE}&state={}", self.state)
@@ -115,20 +132,39 @@ impl SingleSignOnServer {
             .open(&format!("{START_PATH}?next={next}"), "", PAGE_ACCEPT)
             .await;
         assert_eq!(answer.status, StatusCode::SEE_OTHER);
-        let provider_address = answer.header(LOCATION).expect("a redirect").to_owned();
-        let mut query = query_of(&provider_address);
-        let cookie = set_cookies(&answer).remove(0);
-        let browser_token = cookie
-            .strip_prefix("dbtablesketch_provider_sign_in=")
-            .and_then(|rest| rest.split(';').next())
-            .expect("the cookie of the attempt")
-            .to_owned();
-        BrowserAtProvider {
-            state: query.remove("state").expect("a state"),
-            nonce: query.remove("nonce").expect("a nonce"),
-            provider_address,
-            browser_token,
+        let provider_address = answer.header(LOCATION).expect("a redirect");
+        BrowserAtProvider::new(provider_address, &answer)
+    }
+
+    /// The same from the link of an invitation, as the page does it.
+    pub async fn send_to_provider_with_invitation(&self, token: &str) -> BrowserAtProvider {
+        let body = json!({ "invitation_token": token }).to_string();
+        let answer = self.send(Method::POST, START_PATH, Some(&body), None).await;
+        assert_eq!(answer.status, StatusCode::OK);
+        let answered = answer.json();
+        let provider_address = answered["provider_address"].as_str().expect("an address");
+        BrowserAtProvider::new(provider_address, &answer)
+    }
+
+    /// The browser comes back with a good token that also has these claims, or lacks those that are
+    /// null.
+    pub async fn come_back_with_claims(
+        &self,
+        provider: &FakeOpenIdProvider,
+        browser: &BrowserAtProvider,
+        changes: &Value,
+    ) -> Answer {
+        let mut claims = self.good_claims(provider, browser);
+        let claims_by_name = claims.as_object_mut().expect("the claims are an object");
+        for (name, value) in changes.as_object().expect("the changes are an object") {
+            if value.is_null() {
+                claims_by_name.remove(name);
+            } else {
+                claims_by_name.insert(name.clone(), value.clone());
+            }
         }
+        provider.give_token(&provider.signing_key.token(&claims));
+        self.come_back(browser).await
     }
 
     /// The claims of a good token for this browser's sign-in, by the connected person.

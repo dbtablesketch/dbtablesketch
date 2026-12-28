@@ -1,8 +1,11 @@
 //! The port single sign-on reads and writes: the sign-ins under way and who is connected.
 
+use std::net::IpAddr;
+
 use async_trait::async_trait;
 use time::OffsetDateTime;
 
+use super::joining::{JoinedMember, JoiningMember};
 use super::sign_in_attempt::SignInAtProvider;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
@@ -29,4 +32,15 @@ pub trait SingleSignOnRepository: Send + Sync {
         issuer: &str,
         subject: &str,
     ) -> Result<Option<User>, AppError>;
+
+    /// Makes the account with its identity, uses its invitation up, and writes the events, all in one
+    /// transaction (TM-08.5). An invitation to a team or a diagram lets the person in there, as
+    /// accepting it does. `None`, and nothing stored, when somebody has the email, compared without
+    /// case, when the identity is connected by now, or when the invitation does not work any more: of
+    /// two first sign-ins at once, one makes the account. The client's address is for the event.
+    async fn create_joining_member(
+        &self,
+        joining: JoiningMember<'_>,
+        client_address: IpAddr,
+    ) -> Result<Option<JoinedMember>, AppError>;
 }

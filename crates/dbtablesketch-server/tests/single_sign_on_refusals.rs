@@ -52,17 +52,9 @@ async fn sign_in_with_claims(
     changes: &Value,
 ) -> Answer {
     let browser = server.send_to_provider("%2F").await;
-    let mut claims = server.good_claims(provider, &browser);
-    for (name, value) in changes.as_object().expect("the changes are an object") {
-        let claims = claims.as_object_mut().expect("the claims are an object");
-        if value.is_null() {
-            claims.remove(name);
-        } else {
-            claims.insert(name.clone(), value.clone());
-        }
-    }
-    provider.give_token(&provider.signing_key.token(&claims));
-    server.come_back(&browser).await
+    server
+        .come_back_with_claims(provider, &browser, changes)
+        .await
 }
 
 // AC: TM-08.3
@@ -379,6 +371,7 @@ fn attempt(number: i64, client_address: &str) -> SignInAtProvider {
         nonce: "nonce".to_owned(),
         pkce_verifier: "verifier".to_owned(),
         next: "/".to_owned(),
+        invitation_token_hash: None,
         client_address: client_address.to_owned(),
         expires_at: fixed_now() + Duration::seconds(number),
     }

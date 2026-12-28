@@ -5,6 +5,7 @@
 pub mod dto;
 pub mod handlers;
 pub mod identity;
+pub mod joining;
 pub mod provider;
 pub mod repository;
 pub mod routes;

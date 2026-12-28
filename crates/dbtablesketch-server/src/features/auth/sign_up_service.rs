@@ -145,7 +145,8 @@ impl SignUpService {
             id: uuid_v7_at(created_at),
             name: name.trim().to_owned(),
             email: email.trim().to_owned(),
-            password_hash,
+            password_hash: Some(password_hash),
+            email_confirmed_at: None,
             role: MEMBER_ROLE.to_owned(),
             created_at,
         };

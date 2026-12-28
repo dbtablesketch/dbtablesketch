@@ -27,8 +27,10 @@ CREATE UNIQUE INDEX external_identities_user_id ON external_identities (user_id,
 
 -- A sign-in at the provider that is under way (TM-08.3). `state_hash` is the SHA-256 of the `state` the
 -- browser brings back, `browser_token_hash` that of the cookie of the browser that started. `issuer` is
--- the provider it was sent to, and `client_address` bounds how many one address can have. `next` is the page to open afterwards. `session_token_hash` is the session that
--- connects an identity, NULL for signing in; the attempt ends with it.
+-- the provider it was sent to, and `client_address` bounds how many one address can have. `next` is the
+-- page to open afterwards. `session_token_hash` is the session that connects an identity, NULL for
+-- signing in; the attempt ends with it. `invitation_token_hash` is that of the invitation it started
+-- from, NULL without one; the invitation is looked up again when the browser is back, so it may be gone.
 CREATE TABLE sign_in_attempts (
     state_hash TEXT PRIMARY KEY NOT NULL,
     browser_token_hash TEXT NOT NULL,
@@ -38,6 +40,7 @@ CREATE TABLE sign_in_attempts (
     next TEXT NOT NULL,
     client_address TEXT NOT NULL,
     session_token_hash TEXT REFERENCES sessions(token_hash) ON DELETE CASCADE,
+    invitation_token_hash TEXT,
     expires_at TEXT NOT NULL
 );
 

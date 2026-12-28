@@ -20,9 +20,9 @@ pub(super) const SELECT_RESET: &str = select_reset_sql!("");
 /// [`SELECT_RESET`] with the person locked, for PostgreSQL.
 pub(super) const SELECT_RESET_LOCKING_USER: &str = select_reset_sql!(" FOR UPDATE OF users");
 
-/// The id and address of the account with the email `$1`, unless it is suspended.
-pub(super) const SELECT_RESETTABLE_ACCOUNT: &str =
-    "SELECT id, email FROM users WHERE lower(email) = lower($1) AND suspended_at IS NULL";
+/// The id and address of the account with the email `$1` and whether it has a password, unless it is
+/// suspended.
+pub(super) const SELECT_RESETTABLE_ACCOUNT: &str = "SELECT id, email, password_hash IS NOT NULL FROM users WHERE lower(email) = lower($1) AND suspended_at IS NULL";
 
 /// Stores a link in place of the person's earlier one.
 pub(super) const STORE_RESET: &str = "INSERT INTO password_resets \

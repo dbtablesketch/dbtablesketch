@@ -21,6 +21,8 @@ path = "src/main.rs"
 argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "getrandom", "password-hash"] }
 async-trait = "=0.1.92"
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "json", "original-uri", "query", "tokio", "ws"] }
+# Reads the claims of an ID token that `openidconnect` has checked. Already here with it.
+base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
 # The clock for `openidconnect`, whose times are this crate's. Already here with it.
 chrono = { version = "=0.4.46", default-features = false }
 clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
@@ -45,7 +47,9 @@ ring = "=0.17.14"
 # second HTTP client, whose CA roots have a license the allow list does not take. The server gives it
 # the client it has. It brings `rsa`, which has the open advisory RUSTSEC-2023-0071 about the timing
 # of private keys: this server only checks signatures with public keys and never holds an RSA key.
-openidconnect = { version = "=4.1.0", default-features = false }
+# Some providers write `email_verified` or `updated_at` as a text: without the two features nobody
+# could sign in there.
+openidconnect = { version = "=4.1.0", default-features = false, features = ["accept-rfc3339-timestamps", "accept-string-booleans"] }
 rpassword = "=7.5.5"
 # The update check's TLS provider is ring (Apache-2.0 AND ISC); aws-lc-rs carries an OpenSSL license
 # the allow list does not take. CA roots come from the system (`rustls-native-certs`).
@@ -69,8 +73,7 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
 uuid = { version = "=1.29.3", default-features = false, features = ["std", "v7"] }
 
 [dev-dependencies]
-# The fake mail server of the email tests: it reads sign-ins, and makes a certificate for each run.
-base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
+# The fake mail server of the email tests makes a certificate for each run.
 rcgen = { version = "=0.14.12", default-features = false, features = ["ring"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
 # The editor's end of a live connection, in the version axum has.

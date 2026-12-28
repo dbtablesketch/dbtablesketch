@@ -19,8 +19,9 @@ use crate::features::auth::session_service::{
 };
 use crate::features::email::mail_queue::MailQueueService;
 use crate::features::email::mail_sender::Mail;
-use crate::features::email::mail_text::{AccountChange, PasswordResetMail};
+use crate::features::email::mail_text::{AccountChange, NoPasswordMail, PasswordResetMail};
 use crate::features::email::service::EmailSettingsService;
+use crate::features::single_sign_on::settings_service::SingleSignOnSettingsService;
 use crate::state::AppState;
 
 /// How long a link works (AC-05.4). The mail says it too.
@@ -37,6 +38,7 @@ pub struct ResetByMailService {
     requests: Arc<PasswordResetRequests>,
     operator_reset: PasswordResetService,
     email_settings: EmailSettingsService,
+    single_sign_on_settings: SingleSignOnSettingsService,
     mail_queue: MailQueueService,
     security_notices: SecurityNoticeService,
     clock: Arc<dyn Clock>,
@@ -50,6 +52,7 @@ impl FromRef<AppState> for ResetByMailService {
             requests: state.password_reset_requests.clone(),
             operator_reset: PasswordResetService::from_ref(state),
             email_settings: EmailSettingsService::from_ref(state),
+            single_sign_on_settings: SingleSignOnSettingsService::from_ref(state),
             mail_queue: MailQueueService::from_ref(state),
             security_notices: SecurityNoticeService::from_ref(state),
             clock: state.clock.clone(),
@@ -90,7 +93,8 @@ impl ResetByMailService {
     }
 
     /// Stores a new link and puts its mail into the queue, unless the address has no account that may
-    /// get one or got enough mails (AC-05.3, AC-05.6).
+    /// get one or got enough mails (AC-05.3, AC-05.6). An account without a password gets a mail that
+    /// names the provider instead, and no link.
     async fn send_link(&self, email: &str) -> Result<(), AppError> {
         let Some(public_url) = &self.public_url else {
             return Ok(());
@@ -104,6 +108,13 @@ impl ResetByMailService {
             .mails_by_address
             .count(account.email.to_lowercase(), now);
         if counted.is_err() {
+            return Ok(());
+        }
+        if !account.has_password {
+            let mail = NoPasswordMail {
+                provider_name: self.single_sign_on_settings.provider_name().await?,
+            };
+            self.mail_queue.enqueue(Mail::new(account.email, &mail));
             return Ok(());
         }
         let token = random_token_text()?;

@@ -1,12 +1,13 @@
 //! The way to the provider and back. A browser opens both addresses as pages, so it is led on to a page
 //! also when something is refused; anything else gets the API's answer.
 
-use axum::extract::rejection::QueryRejection;
+use axum::Json;
+use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{Query, State};
 use axum::http::header::{ACCEPT, CACHE_CONTROL, REFERRER_POLICY, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{AppendHeaders, IntoResponse, Redirect, Response};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::sign_in_attempt::ATTEMPT_LIFETIME;
 use super::sign_in_service::{ProviderAnswer, ProviderSignInService};
@@ -16,12 +17,26 @@ use crate::features::auth::cookie::{
     PROVIDER_SIGN_IN_COOKIE_NAME, SessionCookies, cookie_from_headers,
 };
 use crate::features::auth::guards::{SIGN_IN_PAGE_PATH, percent_encoded_query_value};
+use crate::features::invitations::token::InvitationToken;
 use crate::routes::START_PAGE_PATH;
 
 /// The query of the way to the provider.
 #[derive(Deserialize)]
 pub struct StartQuery {
     next: Option<String>,
+}
+
+/// The body of the way to the provider from `/invite`. Not `Debug`: it holds the token.
+#[derive(Deserialize)]
+pub struct StartWithInvitationRequest {
+    invitation_token: String,
+    next: Option<String>,
+}
+
+/// Where the page sends its browser.
+#[derive(Serialize)]
+pub struct ProviderAddressBody {
+    provider_address: String,
 }
 
 /// The query of the way back. Not `Debug`: it holds the code and the state.
@@ -56,9 +71,34 @@ pub async fn start_provider_sign_in(
     kept_private(answer)
 }
 
-/// `GET /api/auth/oidc/callback` (TM-08.3, TM-08.4, TM-08.7): 303 to the page asked for, signed in. 401
-/// `sign_in_failed`, 403 `no_account` or `account_suspended`, 404 without a provider, 429
-/// `too_many_sign_ins`.
+/// `POST /api/auth/oidc/start` (TM-08.5): the same from `/invite`, with the invitation's token in the
+/// body, since an address is kept in histories and in the logs of proxies. 200 with the address at the
+/// provider for the page to open, and the attempt's cookie. 404 without a provider and 404
+/// `invitation_not_found`, 400 `invalid_json`, 401 `sign_in_failed`, 429 `too_many_sign_ins`.
+pub async fn start_provider_sign_in_with_invitation(
+    State(sign_in_service): State<ProviderSignInService>,
+    State(cookies): State<SessionCookies>,
+    ClientAddress(client_address): ClientAddress,
+    request: Result<Json<StartWithInvitationRequest>, JsonRejection>,
+) -> Result<Response, AppError> {
+    sign_in_service.ensure_provider().await?;
+    let Json(request) = request.map_err(|_| AppError::InvalidJson)?;
+    let token = InvitationToken::from_request(request.invitation_token);
+    let started = sign_in_service
+        .start_with_invitation(&token, request.next.as_deref(), client_address)
+        .await?;
+    let cookie = cookies.set_provider_sign_in(&started.browser_token, ATTEMPT_LIFETIME);
+    let body = ProviderAddressBody {
+        provider_address: started.provider_address,
+    };
+    Ok(kept_private(
+        (AppendHeaders([(SET_COOKIE, cookie)]), Json(body)).into_response(),
+    ))
+}
+
+/// `GET /api/auth/oidc/callback` (TM-08.3 to TM-08.5, TM-08.7): 303 to the page asked for, or to what an
+/// invitation let the person into, signed in. 401 `sign_in_failed`, 403 `no_account`,
+/// `invitation_email_mismatch` or `account_suspended`, 404 without a provider, 429 `too_many_sign_ins`.
 pub async fn finish_provider_sign_in(
     State(sign_in_service): State<ProviderSignInService>,
     State(cookies): State<SessionCookies>,
@@ -82,12 +122,13 @@ pub async fn finish_provider_sign_in(
         .await
     {
         Ok(accepted) => match sign_in_service.sign_in(&accepted, client_address).await {
-            Ok(started_session) => {
+            Ok(signed_in) => {
+                let started_session = signed_in.started_session;
                 let session_cookie =
                     cookies.set(started_session.token.as_str(), started_session.lifetime);
                 (
                     AppendHeaders([(SET_COOKIE, session_cookie)]),
-                    Redirect::to(accepted.next()),
+                    Redirect::to(&signed_in.page),
                 )
                     .into_response()
             }

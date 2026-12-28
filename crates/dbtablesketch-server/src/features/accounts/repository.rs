@@ -23,8 +23,10 @@ pub struct NewUser {
     pub name: String,
     /// The email address, trimmed.
     pub email: String,
-    /// The password's PHC string.
-    pub password_hash: String,
+    /// The password's PHC string, `None` for an account without a password (TM-08.5).
+    pub password_hash: Option<String>,
+    /// Since when the address counts as confirmed, `None` while it does not.
+    pub email_confirmed_at: Option<OffsetDateTime>,
     /// `admin` or `member`.
     pub role: String,
     /// When the user was created; also the first `updated_at`.

@@ -301,11 +301,13 @@ async fn insert_member(
     client_address: IpAddr,
 ) -> Result<Option<User>, AppError> {
     let created_at = stored_time(new_user.created_at)?;
+    let email_confirmed_at = new_user.email_confirmed_at.map(stored_time).transpose()?;
     // The email column is `UNIQUE COLLATE NOCASE`, so `ON CONFLICT DO NOTHING` skips an email
     // that differs only in case, in the same statement as the insert (AC-01.3).
     let inserted = sqlx::query(
-        "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+        "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at, \
+         email_confirmed_at) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
     )
     .bind(&new_user.id)
     .bind(&new_user.name)
@@ -314,6 +316,7 @@ async fn insert_member(
     .bind(&new_user.role)
     .bind(&created_at)
     .bind(&created_at)
+    .bind(&email_confirmed_at)
     .execute(&mut *connection)
     .await
     .map_err(AppError::internal)?;

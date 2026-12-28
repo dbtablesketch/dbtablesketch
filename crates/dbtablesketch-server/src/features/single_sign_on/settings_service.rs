@@ -60,6 +60,12 @@ impl SingleSignOnSettingsService {
         Ok(is_working.then_some(settings))
     }
 
+    /// The provider's name for people, also while signing in there does not work.
+    pub async fn provider_name(&self) -> Result<String, AppError> {
+        let settings = self.settings_in_use(&self.stored_settings().await?);
+        Ok(settings.provider_name().to_owned())
+    }
+
     /// What keeps signing in at the provider from working although one is set.
     pub async fn problem(&self) -> Result<Option<SingleSignOnProblem>, AppError> {
         let settings = self.settings_in_use(&self.stored_settings().await?);

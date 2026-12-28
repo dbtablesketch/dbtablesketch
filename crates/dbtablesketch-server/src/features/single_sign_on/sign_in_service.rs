@@ -1,5 +1,6 @@
 //! Signing in at the provider (TM-08.3, TM-08.4, TM-08.7): the authorization code flow with PKCE, a
-//! state and a nonce, each attempt good for one way back from the browser that started it.
+//! state and a nonce, each attempt good for one way back from the browser that started it. An identity
+//! nobody is connected to gets an account only where `joining` allows it (TM-08.5).
 
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -7,6 +8,11 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use time::Duration;
 
+use super::identity::ProviderIdentity;
+use super::joining::{
+    InvitationToUse, JoinedMember, JoiningMember, has_required_claim, is_invited, new_member,
+    usable_email,
+};
 use super::provider::{AuthorizationRequest, ClientAtProvider, CodeExchange, OpenIdProvider};
 use super::repository::SingleSignOnRepository;
 use super::routes::CALLBACK_PATH;
@@ -16,11 +22,15 @@ use super::sign_in_attempt::{
     ATTEMPT_LIFETIME, AttemptSecrets, SignInAtProvider, page_after_sign_in,
 };
 use crate::error::AppError;
+use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::session_service::{
     SessionService, StartedSession, seconds_until, session_token_hash,
 };
 use crate::features::auth::sign_in_limit::SignInLimiter;
+use crate::features::invitations::repository::AcceptedInvitation;
+use crate::features::invitations::service::InvitationService;
+use crate::features::invitations::token::InvitationToken;
 use crate::state::AppState;
 
 /// Where the browser goes, and the token of the cookie that ties the attempt to it.
@@ -57,6 +67,14 @@ impl AcceptedAnswer {
     }
 }
 
+/// Somebody the provider vouched for, signed in.
+pub struct SignedInAtProvider {
+    /// Their session.
+    pub started_session: StartedSession,
+    /// The page to open now, a path on this server.
+    pub page: String,
+}
+
 /// Signs people in at the provider, with the ports it needs.
 #[derive(Clone)]
 pub struct ProviderSignInService {
@@ -64,6 +82,7 @@ pub struct ProviderSignInService {
     openid_provider: Arc<dyn OpenIdProvider>,
     single_sign_on: Arc<dyn SingleSignOnRepository>,
     sessions: SessionService,
+    invitations: InvitationService,
     sign_in_limiter: Arc<SignInLimiter>,
     clock: Arc<dyn Clock>,
     public_url: Option<String>,
@@ -76,6 +95,7 @@ impl FromRef<AppState> for ProviderSignInService {
             openid_provider: state.openid_provider.clone(),
             single_sign_on: state.single_sign_on.clone(),
             sessions: SessionService::from_ref(state),
+            invitations: InvitationService::from_ref(state),
             sign_in_limiter: state.sign_in_limiter.clone(),
             clock: state.clock.clone(),
             public_url: state.public_url.clone(),
@@ -92,6 +112,32 @@ impl ProviderSignInService {
     ) -> Result<StartedAttempt, AppError> {
         let settings = self.settings_in_use().await?;
         self.refuse_locked_address(client_address)?;
+        self.start_attempt(settings, next, None, client_address)
+            .await
+    }
+
+    /// The same for somebody who has the link of an invitation, which the attempt remembers by its
+    /// token's hash (TM-08.5). 404 `invitation_not_found` for one that does not work.
+    pub async fn start_with_invitation(
+        &self,
+        token: &InvitationToken,
+        next: Option<&str>,
+        client_address: IpAddr,
+    ) -> Result<StartedAttempt, AppError> {
+        let settings = self.settings_in_use().await?;
+        self.refuse_locked_address(client_address)?;
+        self.invitations.read(token).await?;
+        self.start_attempt(settings, next, Some(token.hash()), client_address)
+            .await
+    }
+
+    async fn start_attempt(
+        &self,
+        settings: SingleSignOnSettings,
+        next: Option<&str>,
+        invitation_token_hash: Option<String>,
+        client_address: IpAddr,
+    ) -> Result<StartedAttempt, AppError> {
         let secrets = AttemptSecrets::generate()?;
         let now = self.clock.now();
         let redirect_address = self.redirect_address()?;
@@ -114,6 +160,7 @@ impl ProviderSignInService {
             nonce: secrets.nonce,
             pkce_verifier: secrets.pkce_verifier,
             next: page_after_sign_in(next),
+            invitation_token_hash,
             client_address: client_address.to_string(),
             expires_at: now + ATTEMPT_LIFETIME,
         };
@@ -158,12 +205,14 @@ impl ProviderSignInService {
         })
     }
 
-    /// Changes the code into an identity and starts a session for the person connected to it.
+    /// Changes the code into an identity and starts a session for the person connected to it, or for
+    /// the account it makes. Without the claim the admin asks of everybody it answers what a stranger
+    /// gets, and nobody looks who it was (TM-08.5).
     pub async fn sign_in(
         &self,
         accepted: &AcceptedAnswer,
         client_address: IpAddr,
-    ) -> Result<StartedSession, AppError> {
+    ) -> Result<SignedInAtProvider, AppError> {
         let settings = &accepted.settings;
         // Without a code the person turned back, or the provider refused them.
         let code = accepted.code.as_deref().ok_or(AppError::SignInFailed)?;
@@ -184,15 +233,112 @@ impl ProviderSignInService {
             .exchange_code(&exchange, self.clock.now())
             .await
             .map_err(|_| AppError::SignInFailed)?;
-        let user = self
-            .single_sign_on
-            .find_user_by_identity(&identity.issuer, &identity.subject)
-            .await?
-            .ok_or_else(|| no_account(settings))?;
+        if !has_required_claim(settings, &identity.claims) {
+            return Err(no_account(settings));
+        }
         let lifetime = Duration::hours(i64::from(settings.session_hours));
-        self.sessions
+        let mut connected_user = self.find_connected_user(&identity).await?;
+        if connected_user.is_none() {
+            if let Some(joined) = self.join(accepted, &identity, client_address).await? {
+                return self.start_first_session(accepted, joined, lifetime).await;
+            }
+            // Of two first sign-ins at once the other one may have made the account.
+            connected_user = self.find_connected_user(&identity).await?;
+        }
+        let user = connected_user.ok_or_else(|| no_account(settings))?;
+        let started_session = self
+            .sessions
             .start_provider_session(user, client_address, lifetime)
+            .await?;
+        Ok(SignedInAtProvider {
+            started_session,
+            page: accepted.next().to_owned(),
+        })
+    }
+
+    async fn find_connected_user(
+        &self,
+        identity: &ProviderIdentity,
+    ) -> Result<Option<User>, AppError> {
+        self.single_sign_on
+            .find_user_by_identity(&identity.issuer, &identity.subject)
             .await
+    }
+
+    /// Makes an account for an identity nobody is connected to, `None` where it may not join. With an
+    /// invitation that works, the provider's email has to be the invited one, and it lets the person in
+    /// by TM-01.5's rules or by the admin's setting; without one only that setting does. An address
+    /// that has an account makes none, and nobody is told.
+    async fn join(
+        &self,
+        accepted: &AcceptedAnswer,
+        identity: &ProviderIdentity,
+        client_address: IpAddr,
+    ) -> Result<Option<JoinedMember>, AppError> {
+        let email = usable_email(&identity.claims);
+        let token_hash = accepted.attempt.invitation_token_hash.as_deref();
+        // Looked up again: it may be used, revoked or expired since the browser was sent away.
+        let opened_invitation = match token_hash {
+            Some(token_hash) => self.invitations.find_open_by_hash(token_hash).await?,
+            None => None,
+        };
+        if let Some(opened) = &opened_invitation
+            && !is_invited(&opened.invitation, email)
+        {
+            return Err(AppError::InvitationEmailMismatch);
+        }
+        let may_join = accepted.settings.creates_accounts
+            || opened_invitation
+                .as_ref()
+                .is_some_and(|opened| opened.can_create_account);
+        let Some(email) = email.filter(|_| may_join) else {
+            return Ok(None);
+        };
+        let invitation = opened_invitation
+            .as_ref()
+            .zip(token_hash)
+            .map(|(opened, token_hash)| InvitationToUse {
+                token_hash,
+                target: &opened.invitation.target,
+            });
+        let joining = JoiningMember {
+            new_user: new_member(email, &identity.claims, self.clock.now()),
+            identity,
+            invitation,
+        };
+        self.single_sign_on
+            .create_joining_member(joining, client_address)
+            .await
+    }
+
+    /// The first session of an account that was just made, on the team or the diagram its invitation was
+    /// to, whose maker is told.
+    async fn start_first_session(
+        &self,
+        accepted: &AcceptedAnswer,
+        joined: JoinedMember,
+        lifetime: Duration,
+    ) -> Result<SignedInAtProvider, AppError> {
+        let page = match &joined.used_invitation {
+            Some(used) => {
+                self.invitations.tell_inviter(used, &joined.user.id).await;
+                page_of(&used.accepted)
+            }
+            None => accepted.next().to_owned(),
+        };
+        let started_session = self
+            .sessions
+            .start_first_provider_session(joined.user, lifetime)
+            .await?;
+        Ok(SignedInAtProvider {
+            started_session,
+            page,
+        })
+    }
+
+    /// 404 while nobody can sign in at a provider, before a request's body is judged.
+    pub async fn ensure_provider(&self) -> Result<(), AppError> {
+        self.settings_in_use().await.map(|_| ())
     }
 
     /// The settings, 404 as for any unknown path while nobody can sign in at a provider.
@@ -243,6 +389,14 @@ fn client_at_provider<'a>(
         issuer: &settings.client.issuer,
         client_id: &settings.client.client_id,
         redirect_address,
+    }
+}
+
+/// The page of what an invitation let somebody into.
+fn page_of(accepted: &AcceptedInvitation) -> String {
+    match accepted {
+        AcceptedInvitation::Team(team) => format!("/?team={}", team.id),
+        AcceptedInvitation::Diagram(diagram) => format!("/d/{}", diagram.id),
     }
 }
 

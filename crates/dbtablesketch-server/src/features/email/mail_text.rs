@@ -183,6 +183,37 @@ impl MailKind for PasswordResetMail {
     }
 }
 
+/// The answer to a reset of an account without a password (AC-05.3): there is nothing to reset, and no
+/// link. Like the reset it names nobody.
+pub struct NoPasswordMail {
+    /// The name the instance admin gave the sign-in provider.
+    pub provider_name: String,
+}
+
+impl MailKind for NoPasswordMail {
+    fn name(&self) -> &'static str {
+        "no_password"
+    }
+
+    fn subject(&self) -> String {
+        "Your DBTableSketch account has no password".to_owned()
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        vec![
+            Paragraph::Text(
+                "Somebody asked to reset the password of your DBTableSketch account.".to_owned(),
+            ),
+            Paragraph::Text(format!(
+                "Your account has no password. To sign in, choose \"Continue with {}\" on the \
+                 sign-in page.",
+                self.provider_name
+            )),
+            Paragraph::Text("If you did not ask for this, ignore this email.".to_owned()),
+        ]
+    }
+}
+
 /// The link to confirm an account's address (AC-06.1). Like the reset it names nobody: the address can
 /// be a stranger's.
 pub struct EmailConfirmationMail {
@@ -571,6 +602,9 @@ pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
         Box::new(TestMail),
         Box::new(PasswordResetMail {
             reset_link: format!("https://diagrams.example.com/reset-password#{chosen_text}"),
+        }),
+        Box::new(NoPasswordMail {
+            provider_name: chosen_text.to_owned(),
         }),
         Box::new(EmailConfirmationMail {
             confirmation_link: format!("https://diagrams.example.com/confirm-email#{chosen_text}"),

@@ -63,6 +63,8 @@ pub struct SignInAtProvider {
     pub pkce_verifier: String,
     /// The page to open afterwards, a path on this server.
     pub next: String,
+    /// The SHA-256 of the token of the invitation it started from, `None` without one.
+    pub invitation_token_hash: Option<String>,
     /// Where the request came from, for [`MAX_ATTEMPTS_OF_ADDRESS`].
     pub client_address: String,
     /// When it is too late to come back.

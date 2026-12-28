@@ -10,6 +10,8 @@ use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
 use http_body_util::{BodyExt, Full, Limited};
 use hyper::body::Bytes;
@@ -31,7 +33,7 @@ use openidconnect::{
 use time::OffsetDateTime;
 use tokio::sync::Mutex;
 
-use crate::features::single_sign_on::identity::ProviderIdentity;
+use crate::features::single_sign_on::identity::{ProviderClaims, ProviderIdentity};
 use crate::features::single_sign_on::provider::{
     AuthorizationRequest, CodeExchange, OpenIdProvider, ProviderProblem,
 };
@@ -434,6 +436,17 @@ fn checked_claims<'token>(
     Ok(claims)
 }
 
+/// Every claim of a token that passed [`checked_claims`], as the provider wrote them: the crate's own type
+/// knows only the standard ones and reads the text `"true"` as `true`. They come from the very text the
+/// signature is over.
+fn written_claims(token: &CoreIdToken) -> Option<ProviderClaims> {
+    let token_text = token.to_string();
+    let payload = URL_SAFE_NO_PAD.decode(token_text.split('.').nth(1)?).ok()?;
+    serde_json::from_slice(&payload)
+        .ok()
+        .map(ProviderClaims::new)
+}
+
 /// The reason for the log. The crate's own texts quote the token.
 fn reason_of(error: &ClaimsVerificationError) -> &'static str {
     match error {
@@ -572,9 +585,12 @@ impl OpenIdProvider for HttpOpenIdProvider {
         if subject.is_empty() || subject.chars().count() > SUBJECT_MAX_CHARACTERS {
             return Err(refused("the ID token names nobody"));
         }
+        let claims =
+            written_claims(&token).ok_or_else(|| refused("the ID token's claims are no object"))?;
         Ok(ProviderIdentity {
             issuer: issuer.to_owned(),
             subject: subject.to_owned(),
+            claims,
         })
     }
 }

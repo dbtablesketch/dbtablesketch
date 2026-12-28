@@ -16,13 +16,18 @@ pub(super) const DELETE_OLDEST_ATTEMPTS: &str = "DELETE FROM sign_in_attempts \
 
 /// Stores an attempt.
 pub(super) const INSERT_ATTEMPT: &str = "INSERT INTO sign_in_attempts \
-     (state_hash, browser_token_hash, issuer, nonce, pkce_verifier, next, client_address, expires_at) \
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)";
+     (state_hash, browser_token_hash, issuer, nonce, pkce_verifier, next, client_address, expires_at, \
+     invitation_token_hash) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
 
 /// Takes an attempt out by the hash of its state (`$1`).
 pub(super) const TAKE_ATTEMPT: &str = "DELETE FROM sign_in_attempts WHERE state_hash = $1 \
      RETURNING state_hash, browser_token_hash, issuer, nonce, pkce_verifier, next, client_address, \
-     expires_at";
+     expires_at, invitation_token_hash";
+
+/// Connects the identity with this issuer (`$1`) and subject (`$2`) to the person `$3` at the time
+/// `$4`, unless it is connected.
+pub(super) const INSERT_IDENTITY: &str = "INSERT INTO external_identities \
+     (issuer, subject, user_id, connected_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING";
 
 /// The person connected to the identity with this issuer (`$1`) and subject (`$2`).
 pub(super) const SELECT_USER_BY_IDENTITY: &str = "SELECT users.id, users.name, users.email, \

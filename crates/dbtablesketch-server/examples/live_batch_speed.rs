@@ -73,7 +73,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
         id: USER_ID.to_owned(),
         name: "Ada Lovelace".to_owned(),
         email: "ada@example.com".to_owned(),
-        password_hash: "not-a-hash".to_owned(),
+        password_hash: Some("not-a-hash".to_owned()),
+        email_confirmed_at: None,
         role: "admin".to_owned(),
         created_at: now,
     };

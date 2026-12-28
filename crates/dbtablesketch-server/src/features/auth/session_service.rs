@@ -221,6 +221,17 @@ impl SessionService {
             .await
     }
 
+    /// The same for somebody whose account this sign-in has just made. As after sign-up, that is no
+    /// sign-in of its own in the audit log.
+    pub async fn start_first_provider_session(
+        &self,
+        user: User,
+        lifetime: Duration,
+    ) -> Result<StartedSession, AppError> {
+        self.store_session(user, None, SignedInWith::Provider, lifetime)
+            .await
+    }
+
     /// Starts the session of a sign-in, with its event. For a suspended account it writes the event of
     /// a failed one instead (SV-10.3).
     async fn start_signed_in_session(
@@ -274,7 +285,7 @@ impl SessionService {
         }
     }
 
-    /// Starts the session of somebody who just made their account, which is no sign-in of its own
+    /// Starts the session of somebody who just made their account with a password, which is no sign-in of its own
     /// in the audit log.
     pub async fn start_session(&self, user: User) -> Result<StartedSession, AppError> {
         self.store_session(user, None, SignedInWith::Password, SESSION_LIFETIME)
