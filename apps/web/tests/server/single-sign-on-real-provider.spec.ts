@@ -134,7 +134,7 @@ test("TM-08.6 TM-08.9 an account connects to Keycloak, signs in there, and signs
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByRole("link", { name: "Sign out of Example too" }).click();
   await page.getByRole("button", { name: "Logout" }).click();
-  await expect(page.getByText("You are logged out")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You are logged out" })).toBeVisible();
   await page.goto("/login");
   await continueWithExample(page).click();
   await expect(passwordField(page), "Keycloak asks who it is again").toBeVisible();
