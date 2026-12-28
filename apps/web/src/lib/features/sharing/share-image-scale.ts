@@ -12,3 +12,32 @@ export function shareImageScale(
   // Rounded down, so the image's rounded-up pixel size never passes the limit.
   return Math.floor(scale * 100_000) / 100_000;
 }
+
+/** The longer side's limit in pixels (SH-04.2), then smaller ones for an image over 5 MiB. */
+const longestSides: readonly number[] = [4096, 2896, 2048];
+
+/** An image that was small enough, and what it was drawn from. */
+export type FittingImage = {
+  fullSize: { width: number; height: number };
+  objectCount: number;
+  longestSide: number;
+};
+
+/**
+ * The limits to try in turn. A larger one that was too much for the last image is left out while the
+ * diagram has the same size and no fewer objects, so a large diagram is not drawn whole twice after
+ * each change.
+ */
+export function longestSidesFor(
+  { fullSize, objectCount }: Pick<FittingImage, "fullSize" | "objectCount">,
+  lastImage: FittingImage | null,
+): readonly number[] {
+  const isLikeTheLast =
+    lastImage !== null &&
+    fullSize.width === lastImage.fullSize.width &&
+    fullSize.height === lastImage.fullSize.height &&
+    objectCount >= lastImage.objectCount;
+  return isLikeTheLast
+    ? longestSides.filter((longestSide) => longestSide <= lastImage.longestSide)
+    : longestSides;
+}

@@ -417,6 +417,14 @@ export class DiagramStorageController {
   }
 
   /**
+   * Whether the open document is the one that was saved whole last. False while it is being saved,
+   * since nobody knows yet whether the server took it.
+   */
+  get isDocumentSaved(): boolean {
+    return !this.isSaving && !this.hasUnsavedChanges;
+  }
+
+  /**
    * Server mode (DM-03.1): whether Save has nothing to send, so it sends no request. A diagram the
    * server never saved always has something to send.
    */

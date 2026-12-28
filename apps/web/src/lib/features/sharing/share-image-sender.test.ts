@@ -1,5 +1,7 @@
 // When the share image is sent (SH-04.2, SH-04.5), with drawing and uploading under the test's hand.
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+
+import { drawingLimitMilliseconds } from "#lib/features/canvas-ui/image-export/drawing-limit.ts";
 
 import { ShareImageSender } from "./share-image-sender.ts";
 
@@ -7,7 +9,7 @@ const image = new Blob(["image"], { type: "image/png" });
 
 /** Lets every step that waits for nothing else run. */
 async function settle(): Promise<void> {
-  for (let turn = 0; turn < 20; turn += 1) {
+  for (let turn = 0; turn < 40; turn += 1) {
     await Promise.resolve();
   }
 }
@@ -33,6 +35,7 @@ function senderOn(server: { revision: number; isPublic: boolean }) {
       uploads.push(revision);
     },
     waitForIdle: async () => undefined,
+    waitForQuiet: async () => undefined,
   });
   return {
     sender,
@@ -70,6 +73,54 @@ describe("ShareImageSender", () => {
     await finishDrawing();
     expect(uploads).toEqual([3]);
     expect(drawingCount()).toBe(2);
+  });
+
+  test("PF-04.1 an overtaken image is not finished, and the next begins when nothing changes", async () => {
+    const quietTimes: (() => void)[] = [];
+    const uploads: number[] = [];
+    let revision = 1;
+    let stepCount = 0;
+    let nextStep: () => void = () => undefined;
+    const sender = new ShareImageSender({
+      isPublic: () => true,
+      draw: async ({ pause }) => {
+        const drawnRevision = revision;
+        for (let step = 0; step < 3; step += 1) {
+          await new Promise<void>((resolve) => (nextStep = resolve));
+          await pause();
+          stepCount += 1;
+        }
+        return { revision: drawnRevision, image };
+      },
+      upload: async (uploadedRevision) => void uploads.push(uploadedRevision),
+      waitForIdle: async () => undefined,
+      waitForQuiet: () => new Promise((resolve) => quietTimes.push(resolve)),
+    });
+    const step = async () => {
+      nextStep();
+      await settle();
+    };
+    sender.request();
+    await settle();
+    await step();
+    revision = 2;
+    sender.request();
+    await step();
+    expect(stepCount).toBe(1);
+    // A change within the quiet time begins it again.
+    revision = 3;
+    sender.request();
+    quietTimes.shift()!();
+    await settle();
+    await step();
+    expect(stepCount).toBe(1);
+    quietTimes.shift()!();
+    await settle();
+    await step();
+    await step();
+    await step();
+    expect(stepCount).toBe(4);
+    expect(uploads).toEqual([3]);
   });
 
   test("SH-04.5 a failed upload is dropped without an error, and the next save sends again", async () => {
@@ -125,5 +176,39 @@ describe("ShareImageSender", () => {
     await finishDrawing();
     expect(drawingCount()).toBe(1);
     expect(uploads).toEqual([]);
+  });
+
+  test("PF-04.4 a drawing that never ends is given up after 60 seconds, and the next save sends again", async () => {
+    vi.useFakeTimers();
+    try {
+      const uploads: number[] = [];
+      const signals: AbortSignal[] = [];
+      let finishLate: () => void = () => undefined;
+      const sender = new ShareImageSender({
+        isPublic: () => true,
+        draw: ({ signal }) => {
+          signals.push(signal);
+          return signals.length === 1
+            ? new Promise((resolve) => (finishLate = () => resolve({ revision: 1, image })))
+            : Promise.resolve({ revision: 2, image });
+        },
+        upload: async (revision) => void uploads.push(revision),
+        waitForIdle: async () => undefined,
+      });
+      sender.request();
+      await settle();
+      await vi.advanceTimersByTimeAsync(drawingLimitMilliseconds);
+      expect(signals[0]!.aborted).toBe(true);
+      finishLate();
+      await settle();
+      expect(uploads).toEqual([]);
+
+      sender.request();
+      await settle();
+      expect(uploads).toEqual([2]);
+      expect(signals[1]!.aborted).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

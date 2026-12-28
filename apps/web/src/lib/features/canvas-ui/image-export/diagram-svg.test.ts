@@ -11,6 +11,7 @@ import { CoreSession } from "#lib/state/core-session.svelte.ts";
 import { columnRowMiddles } from "../../canvas/canvas-geometry.ts";
 import {
   diagramSvg,
+  diagramImageSize,
   diagramSvgLayers,
   imageMargin,
   type DiagramSvgOptions,
@@ -340,5 +341,14 @@ describe("diagramSvgLayers", () => {
 
   test("SH-04.2 nothing to draw gives no layer", () => {
     expect([...diagramSvgLayers([], onlineDocs, 1)]).toEqual([]);
+    expect(diagramImageSize([], 1)).toBeNull();
+  });
+
+  test("PF-04.1 the size is known without the drawing", async () => {
+    const render = await renderFixture(onlineShopFileText);
+    for (const scale of [1, 1.25, 0.1234]) {
+      const { width, height } = diagramSvg(render, { ...onlineDocs, scale })!;
+      expect(diagramImageSize(render, scale)).toEqual({ width, height });
+    }
   });
 });

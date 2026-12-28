@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";
 
-import { cutDocumentOut } from "./document-in-answer.ts";
+import { cutDocumentOut, fieldsBeforeDocument } from "./document-in-answer.ts";
 
 function bytesOf(text: string): ArrayBuffer {
   return new TextEncoder().encode(text).buffer as ArrayBuffer;
@@ -45,4 +45,16 @@ test.each([
   ["a document in another object", '{"other":{"document":{"id":"shop"}}}'],
 ])("DC-01.4 %s is left to be read whole", (_name, answer) => {
   expect(cutDocumentOut(bytesOf(answer))).toBeNull();
+});
+
+test("PF-04.1 the fields before the document are read without it", () => {
+  const answer = `{"revision":3,"visibility":"public","share_id":"a\\"b","document":{"id":"shop"}}`;
+  expect(fieldsBeforeDocument(bytesOf(answer))).toEqual({
+    revision: 3,
+    visibility: "public",
+    share_id: 'a"b',
+    document: null,
+  });
+  expect(fieldsBeforeDocument(bytesOf('{"revision":1}'))).toBeNull();
+  expect(fieldsBeforeDocument(bytesOf('{"revision":,"document":{}}'))).toBeNull();
 });

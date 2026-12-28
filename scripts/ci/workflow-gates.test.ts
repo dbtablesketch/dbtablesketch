@@ -176,6 +176,13 @@ describe("ci.yml", () => {
     });
     expect(areasFor(["apps/web/src/lib/features/docs/docs-page.svelte"]).canvas).toBe(true);
     expect(areasFor(["apps/web/src/lib/features/diagram-pdf/draw-page.ts"]).canvas).toBe(true);
+    for (const pictureFile of [
+      "thumbnails/thumbnail-uploader.ts",
+      "sharing/share-image-scale.ts",
+    ]) {
+      expect(areasFor([`apps/web/src/lib/features/${pictureFile}`]).canvas).toBe(true);
+    }
+    expect(areasFor(["apps/web/src/lib/features/sharing/embed-code.ts"]).canvas).toBe(false);
     expect(areasFor([".github/dependabot.yml"])).toEqual({
       rust: false,
       js: true,

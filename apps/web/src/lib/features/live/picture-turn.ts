@@ -3,9 +3,9 @@
 // that from the changes that come in, and nobody has to be asked.
 //
 // Until somebody else is here or their change comes in, the person counts as alone and each confirmed
-// change is told at once, as a save is. Drawing a large diagram stops the page for a moment, which
-// nobody should meet while they type. Nobody takes the turn of somebody who closes the tab within the 10 seconds:
-// the next change sends the pictures, as after an upload that failed.
+// change is told at once, as a save is. The wait is only about who sends the pictures: they are drawn in
+// steps that nobody notices (PF-04.1). Nobody takes the turn of somebody who closes the tab within the
+// 10 seconds: the next change sends the pictures, as after an upload that failed.
 import type { ReconnectTimerOptions } from "./reconnect-timer.ts";
 
 /** How long nobody may change anything before the pictures are sent. */

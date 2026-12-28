@@ -532,6 +532,8 @@ test("RT-04.5 after coming back all that was refused is in one list, with name a
   core.change("second");
   core.change("third");
   expect(live.isOffline).toBe(true);
+  // PF-04.3: no revision of the server's has these.
+  expect(live.documentRevision).toBe(null);
   expect(live.waitingCount).toBe(3);
 
   await goOnline();

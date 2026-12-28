@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 
 import { generateDiagram, waitForCanvas } from "../e2e/canvas-diagrams";
+import { codeText, pasteCode, putCursorBehind, showView } from "../e2e/code-mode-pages";
 import { member, openSignUpThroughApi, setUpThroughApi } from "../server/account-steps";
 import { pageInAnotherBrowser } from "../server/diagram-steps";
 import { expect } from "../server/server-fixture";
@@ -17,6 +18,7 @@ import {
   gridColumns,
   saveViewAt,
 } from "./canvas-speed-pages";
+import { generateLargeDbml } from "./large-dbml";
 
 type LiveBudget = {
   tableCount: number;
@@ -94,6 +96,23 @@ export async function openLargeDiagram(
   const adaPage = await pageInAnotherBrowser(browser, origin);
   const { schema } = JSON.parse(text) as { schema: { tables: GeneratedTable[] } };
   return { id, teamId, tables: schema.tables, adaPage };
+}
+
+/** Opens the diagram in the page and makes its code the large text of CM-03.6, stored on the server. */
+export async function openLargeText(
+  page: Page,
+  diagramId: string,
+  tableCount: number,
+): Promise<void> {
+  await page.goto(`/d/${diagramId}`);
+  await showView(page, "Split");
+  await expect(codeText(page)).not.toHaveAttribute("aria-readonly", "true");
+  await putCursorBehind(page, null);
+  await pasteCode(page, `\n\n${generateLargeDbml(tableCount)}`);
+  await expect(page.getByTestId("status-bar")).toContainText(`${tableCount + 1} tables`, {
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId("saved-state")).toHaveText(/^saved /, { timeout: 60_000 });
 }
 
 /** One change after the other, in the view and out of it: moves, renames and new tables. */

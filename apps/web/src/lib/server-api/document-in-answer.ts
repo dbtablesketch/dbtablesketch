@@ -39,6 +39,20 @@ export function cutDocumentOut(
   return diagramId === null ? null : { diagramId, bytes: answer.slice(documentStart, documentEnd) };
 }
 
+/** The fields of such an answer that come before its document, or null when they cannot be read. */
+export function fieldsBeforeDocument(answer: ArrayBuffer): unknown {
+  const start = new TextDecoder().decode(new Uint8Array(answer).subarray(0, longestStart));
+  const fieldsText = documentField.exec(start)?.[0];
+  if (fieldsText === undefined) {
+    return null;
+  }
+  try {
+    return JSON.parse(`${fieldsText}null}`);
+  } catch {
+    return null;
+  }
+}
+
 function isBlank(bytes: Uint8Array): boolean {
   return bytes.every((byte) => byte === 0x20 || byte === 0x0a || byte === 0x0d || byte === 0x09);
 }
