@@ -96,10 +96,12 @@ test("RT-05.6 the history ends with the tab", async ({ page }) => {
   expect((await undoItem(page)).isDisabled).toBe(true);
 });
 
-/** Restores the version without tagging the open diagram first. */
-async function restore(page: Page, versionName: string): Promise<void> {
+/** Restores the version without tagging the open diagram first; with others here that is always done. */
+async function restore(page: Page, versionName: string, isAlone = true): Promise<void> {
   await askToRestoreVersion(page, versionName);
-  await tagCurrentFirst(page).uncheck();
+  if (isAlone) {
+    await tagCurrentFirst(page).uncheck();
+  }
   await confirmRestore(page, versionName).click();
 }
 
@@ -147,7 +149,7 @@ test("RT-01.8 a restore by somebody else keeps pan, zoom and what is left of the
   const view = page.locator(".svelte-flow__viewport").first();
   const viewBefore = await view.getAttribute("style");
 
-  await restore(adminPage, "First draft");
+  await restore(adminPage, "First draft", false);
   await expect(tableCount(page)).toContainText(/(^|\D)17 tables/);
   await expect(selected).toContainText("users");
   await expect(selected).toContainText("orders");

@@ -59,6 +59,18 @@ test("RT-07.8 for changes by three people one of them sends the pictures, the la
   expect(sentCounts()).toEqual([before[0], before[1], before[2]! + 1]);
 });
 
+test("RT-07.8 with somebody else here a change waits, also when they have changed nothing yet", () => {
+  const { turn, timer, state } = pictureTurn();
+  turn.meetOthers();
+  change(turn);
+  timer.advance(quietMilliseconds - 1);
+  change(turn);
+  timer.advance(quietMilliseconds - 1);
+  expect(state.sentCount).toBe(0);
+  timer.advance(1);
+  expect(state.sentCount).toBe(1);
+});
+
 test("alone each confirmed change is told at once, as a save is", () => {
   const { turn, timer, state } = pictureTurn();
   change(turn);

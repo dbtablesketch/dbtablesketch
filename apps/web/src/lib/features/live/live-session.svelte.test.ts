@@ -1,5 +1,6 @@
 // The live session against a connection, a core and a clock that the test plays: joining, sending
 // and receiving in order, each way a connection ends, and coming back (RT-04.5, RT-04.6, RT-07.7).
+import type { LivePeopleMessage, LivePosition } from "@dbtablesketch/core-protocol";
 import { describe, expect, test } from "vitest";
 
 import { StorageError } from "#lib/storage/storage-adapter.ts";
@@ -703,4 +704,64 @@ test("RT-06.4 code that is refused after being sent again says who was the reaso
     { diagnostics, object, user_id: "omar" },
     { diagnostics },
   ]);
+});
+
+describe("RT-02 who is here", () => {
+  const nobodyNew: LivePeopleMessage = { type: "presence", people: [], left: [] };
+  const position: LivePosition = {
+    cursor: { x: 1, y: 2 },
+    selection: ["users"],
+    code_selection: null,
+    code_revision: null,
+    view: null,
+  };
+  /** What a session told of who is here: the types of the messages, and null for a lost connection. */
+  function followedPeople() {
+    const told: (string | null)[] = [];
+    return {
+      told,
+      onPeople: (message: { type: string } | null) => told.push(message?.type ?? null),
+    };
+  }
+
+  test("is told without waiting for the core, and ends with the connection", async () => {
+    const { told, onPeople } = followedPeople();
+    const live = await startLiveSession({ onPeople: (message) => void onPeople(message) });
+    const requestCount = live.core.requests.length;
+    live.connection.tell(nobodyNew);
+    // At once: nothing was awaited since.
+    expect(told).toEqual(["joined", "presence"]);
+    await loseConnection(live);
+    expect(told).toEqual(["joined", "presence", null]);
+    expect(live.core.requests.slice(requestCount).map(({ type }) => type)).toEqual(["live.stop"]);
+    await comeBack(live);
+    expect(told).toEqual(["joined", "presence", null, "joined"]);
+    live.session.close();
+    expect(told.at(-1)).toBeNull();
+  });
+
+  test("a message before joining is not told", async () => {
+    const { told, onPeople } = followedPeople();
+    const live = liveSessionWith({ onPeople: (message) => void onPeople(message) });
+    await live.session.start();
+    await settle();
+    live.connection.accept();
+    live.connection.tell(nobodyNew);
+    expect(told).toEqual([]);
+  });
+
+  test("a position is sent only over a connection that has joined", async () => {
+    const live = liveSessionWith();
+    await live.session.start();
+    await settle();
+    live.connection.accept();
+    live.session.sendPosition(position);
+    expect(live.connection.sentMessages).toEqual([joinMessage(4)]);
+    live.connection.tell(joinedAt(4));
+    live.session.sendPosition(position);
+    expect(live.connection.sentMessages).toEqual([
+      joinMessage(4),
+      { type: "presence", ...position },
+    ]);
+  });
 });

@@ -21,10 +21,10 @@ import {
 } from "../e2e/manage-access-people-pages";
 import { expectLevelBadge } from "../e2e/read-only-editor-pages";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
-import { makeGuest } from "./access-steps";
 import { admin, openSignUpThroughApi, placesKeeping, setUpThroughApi } from "./account-steps";
 import { cardOf, storeDiagram } from "./dashboard-pages";
 import { onlineShopId, onlineShopText, openOnlineShop, storeOnlineShop } from "./diagram-steps";
+import { makeGuest, tokenOf } from "./guest-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage } from "./sharing-steps";
 import { invitationDetail, recordAddresses } from "./team-invitation-steps";
@@ -32,7 +32,6 @@ import { cleo, createTeam, signUpInPage } from "./team-steps";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-const tokenOf = (link: string) => new URL(link).hash.slice(1);
 const openDiagramButton = (page: Page) => page.getByRole("button", { name: "Open the diagram" });
 const notWorking = (page: Page) => page.getByText("This invitation does not work.");
 

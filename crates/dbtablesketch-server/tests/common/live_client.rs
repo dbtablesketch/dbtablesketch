@@ -198,7 +198,13 @@ pub fn rename_diagram(name: &str) -> Value {
     json!([{ "op": "diagram.update", "set": { "name": name } }])
 }
 
-/// An editor's end of a connection. It answers pings while it receives.
+/// Whether the frame tells what the other people do.
+fn is_presence(frame: &Message) -> bool {
+    matches!(frame, Message::Text(text) if text.starts_with(r#"{"type":"presence""#))
+}
+
+/// An editor's end of a connection. It answers pings while it receives, and passes over what the other
+/// people do unless a test asks for that.
 pub struct LiveClient {
     socket: WebSocketStream<TcpStream>,
 }
@@ -246,12 +252,26 @@ impl LiveClient {
         loop {
             match self.next_frame().await {
                 Some(Message::Ping(_)) => {}
+                Some(frame) if is_presence(&frame) => {}
                 frame => return frame,
             }
         }
     }
 
-    /// The next message; the test fails when the connection ends instead.
+    /// The next message, also when it tells what the other people do.
+    pub async fn receive_any(&mut self) -> Value {
+        loop {
+            match self.next_frame().await {
+                Some(Message::Ping(_)) => {}
+                Some(Message::Text(text)) => {
+                    return serde_json::from_str(&text).expect("a message is JSON");
+                }
+                frame => panic!("no message but {frame:?}"),
+            }
+        }
+    }
+
+    /// The next message but what the other people do; the test fails when the connection ends instead.
     pub async fn receive(&mut self) -> Value {
         match self.next_but_pings().await {
             Some(Message::Text(text)) => serde_json::from_str(&text).expect("a message is JSON"),

@@ -113,6 +113,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D23 (2026-12-28, part 9): a button whose request runs is `aria-disabled`, not `disabled`, and Send moves the focus into the field. Reason: a disabled button loses the focus, and the keyboard would begin anew at the top of the page.
 - D24 (2026-12-28, part 9): Esc in the field of a changed message gives the change up only when the field is empty. Reason: DS-02.7 keeps text on Esc, and Cancel is beside it.
 - D25 (2026-12-28, part 9): an own message is announced as "Message sent", one of somebody else with the name and its beginning. Reason: the person knows what they wrote, and only has to hear that it arrived.
+- D26 (2026-12-28, part 9): the budget of all JavaScript is 1,046,000. Reason: with `presence` merged the static build needs 1,040,574, over the 1,040,000 both had set, and the plan gives about 5 kB on top.
 
 ## Handoff
 

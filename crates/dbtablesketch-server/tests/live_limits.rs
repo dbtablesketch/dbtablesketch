@@ -43,6 +43,9 @@ async fn read_to_the_end(client: &mut LiveClient) -> (Vec<i64>, Option<u16>) {
         match frame {
             Message::Text(text) => {
                 let message: Value = serde_json::from_str(&text).expect("a message is JSON");
+                if message["type"] == "presence" {
+                    continue;
+                }
                 assert_eq!(message["type"], "batch");
                 revisions.push(message["revision"].as_i64().expect("a revision"));
             }
@@ -165,7 +168,7 @@ async fn rt_04_10_a_presence_over_16_kib_closes_with_1009_and_a_smaller_one_does
     let presence_of = |length: usize| {
         let with_id = |id: &str| {
             json!({ "type": "presence", "cursor": null, "selection": [id],
-                "code_selection": null, "view": null })
+                "code_selection": null, "code_revision": null, "view": null })
             .to_string()
         };
         with_id(&"a".repeat(length - with_id("").len()))

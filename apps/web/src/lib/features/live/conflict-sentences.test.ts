@@ -1,11 +1,16 @@
 // What people read when their changes met (RT-01.4 to RT-01.6, RT-05.5): each sentence, with names and
 // values and never an id.
-import type { LiveNotApplied, LiveReplacedChange } from "@dbtablesketch/core-protocol";
+import type {
+  LiveBatchMessage,
+  LiveNotApplied,
+  LiveReplacedChange,
+} from "@dbtablesketch/core-protocol";
 import { describe, expect, test } from "vitest";
 
 import { conflictNoticeWords } from "./conflict-notice.ts";
 import { conflictsOf } from "./conflict-sentences.ts";
 import { batchAt } from "./live-session-steps.ts";
+import type { LiveReceived } from "./live-session.svelte.ts";
 
 const email = { kind: "column", name: "email", table: "users" };
 const users = { kind: "table", name: "users" };
@@ -270,6 +275,38 @@ describe("RT-05.5 a change of the whole diagram", () => {
     expect(notApplied({ code: "not_found", deleted, details: { user_id: "omar" } })?.text).toBe(
       '"Column users.email changed" was not applied: Omar replaced the whole diagram.',
     );
+  });
+});
+
+describe("RT-07.6 a version that somebody restored", () => {
+  function restoredBy(userName: string | null, changes: Partial<LiveReceived> = {}) {
+    const message: LiveBatchMessage = {
+      ...batchAt(6, "theirs", { user_id: "omar", user_name: userName }),
+      operations: [{ op: "document.replace", json: "{}", restored_version: "Before launch" }],
+      schema_change: undefined,
+    };
+    return conflictsOf({ message, notApplied: [], isOwn: false, replaced: [], ...changes }, people);
+  }
+
+  test("is told by its name, also to somebody whose changes met nothing", () => {
+    expect(textsOf(restoredBy("Omar"))).toEqual(["Omar restored the version Before launch."]);
+    expect(textsOf(restoredBy(" "))).toEqual(["Somebody restored the version Before launch."]);
+    expect(restoredBy("Omar", { isOwn: true })).toEqual([]);
+  });
+
+  test("is one sentence for everything that went with it, and keeps what was written", () => {
+    const deleted = { kind: "diagram", name: "Shop" };
+    const replaced = [
+      { ...typeChange, user_id: "sara", deleted },
+      { ...typeChange, user_id: "sara", deleted, field: "comment", before: "My comment" },
+    ];
+    expect(restoredBy("Omar", { replaced })).toEqual([
+      {
+        text: "Omar restored the version Before launch.",
+        lostText: "My comment",
+        isLostTextUnsaid: true,
+      },
+    ]);
   });
 });
 

@@ -76,7 +76,7 @@ pub(crate) enum StepDirection {
 #[derive(Debug, Default)]
 pub struct CodeSession {
     /// One more with each change of the text; `0` until it is first asked for.
-    pub(super) text_revision: u64,
+    pub(crate) text_revision: u64,
     /// Whether an editor shows the text: from a `dbml.get` to `dbml.close`. Then the text follows
     /// every change at once, else before it is next needed (D3 of the code-mode plan).
     pub(super) is_followed: bool,

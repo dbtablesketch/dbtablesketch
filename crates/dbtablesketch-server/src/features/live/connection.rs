@@ -26,6 +26,7 @@ use super::open_connections::{ConnectionNotice, ConnectionPlace};
 use super::outgoing_queue::{
     OutgoingMessage, OutgoingQueue, QueueFailure, WaitingMessages, outgoing_queue,
 };
+use super::present_people::PresencePlace;
 use super::sent_batch::SentBatch;
 use super::service::LiveService;
 use crate::error::AppError;
@@ -36,8 +37,10 @@ use crate::features::auth::current_user::CurrentUser;
 use crate::features::auth::session_service::SessionService;
 use crate::state::AppState;
 
-/// How often the server asks whether the editor is still there.
-pub const PING_INTERVAL: Duration = Duration::from_secs(20);
+/// How often the server asks whether the editor is still there. Three of them, each up to a round of
+/// the upkeep late, have to end within the 60 seconds after which somebody is gone for the others
+/// (RT-02.8).
+pub const PING_INTERVAL: Duration = Duration::from_secs(19);
 
 /// After how many pings without an answer the connection is dropped.
 pub const UNANSWERED_PINGS: u32 = 2;
@@ -275,6 +278,8 @@ struct Conversation {
     outgoing: OutgoingQueue,
     /// What happens to the diagram, while the editor has joined.
     events: Option<UnboundedReceiver<LiveEvent>>,
+    /// The person's place among those who are there, while the editor has joined.
+    presence: Option<PresencePlace>,
     last_ping_at: OffsetDateTime,
     /// The pings since the editor answered last.
     unanswered_pings: u32,
@@ -288,6 +293,7 @@ impl Conversation {
             connection,
             outgoing,
             events: None,
+            presence: None,
             last_ping_at: now,
             unanswered_pings: 0,
             access_checked_at: now,
@@ -307,7 +313,7 @@ impl Conversation {
                         Err(ConnectionEnd::Closed(CloseReason::ServerStops))
                     }
                     ConnectionNotice::AccessChanged { is_visibility_new } => {
-                        self.check_access(is_visibility_new).await
+                        self.hear_of_access(is_visibility_new).await
                     }
                 },
                 round = rounds.changed() => match round {
@@ -322,9 +328,17 @@ impl Conversation {
                 },
             };
             if let Err(end) = done {
+                // At once for the others, and not only when the editor has answered the close.
+                self.leave();
                 return self.explain(end).await;
             }
         }
+    }
+
+    /// Gives up what joining gave.
+    fn leave(&mut self) {
+        self.events = None;
+        self.presence = None;
     }
 
     /// Tells a deleted diagram apart from a lost level.
@@ -353,7 +367,13 @@ impl Conversation {
                     EditorMessage::Presence(_) if length > MOST_PRESENCE_BYTES => {
                         Err(ConnectionEnd::Closed(CloseReason::MessageTooLarge))
                     }
-                    EditorMessage::Presence(_) => Ok(()),
+                    EditorMessage::Presence(position) => {
+                        // One from an editor that has not joined is nobody's concern.
+                        if let Some(presence) = &self.presence {
+                            presence.set_position(position);
+                        }
+                        Ok(())
+                    }
                 }
             }
             Message::Binary(_) => Err(UnreadableMessage.into()),
@@ -368,7 +388,7 @@ impl Conversation {
 
     /// Joins, or joins again: what the editor misses, then everything after it.
     async fn join(&mut self, message: JoinMessage) -> Result<(), ConnectionEnd> {
-        self.events = None;
+        self.leave();
         let app_version = &self.connection.app_version;
         if message.app_version != *app_version {
             // Every copy of a diagram has to write the same first text for the same code.
@@ -391,17 +411,30 @@ impl Conversation {
             JoinAnswer::ReloadNeeded => return self.send(&ServerMessage::RELOAD_NEEDED),
         };
         self.connection.level = seat.access;
+        let connection = &self.connection;
+        let (presence, people) = connection
+            .live
+            .show_person(
+                &connection.current_user.user.id,
+                &connection.diagram_id,
+                &connection.connection_id,
+                seat.access,
+            )
+            .await?;
         self.send(&ServerMessage::Joined {
             revision: seat.revision,
             access: seat.access,
             connection_id: &self.connection.connection_id,
             user_id: &self.connection.current_user.user.id,
-            people: [],
+            people: people.iter().map(AsRef::as_ref).collect(),
         })?;
         for batch in seat.missing_batches {
             self.queue(OutgoingMessage::Missing(batch))?;
         }
         self.events = Some(seat.events);
+        // Behind `joined`, which has everybody it is about.
+        self.outgoing.follow_presence(presence.news());
+        self.presence = Some(presence);
         Ok(())
     }
 
@@ -463,7 +496,7 @@ impl Conversation {
         match event {
             Some(LiveEvent::Batch(told)) => self.queue(OutgoingMessage::Text(told.text()?)),
             Some(LiveEvent::ReloadNeeded) | None => {
-                self.events = None;
+                self.leave();
                 self.send(&ServerMessage::RELOAD_NEEDED)
             }
         }
@@ -482,6 +515,28 @@ impl Conversation {
         if now - self.access_checked_at >= ACCESS_CHECK_INTERVAL {
             self.access_checked_at = now;
             self.check_access(false).await?;
+        }
+        Ok(())
+    }
+
+    /// Asks for the access after a change of it, and for what the others are told of the person: who
+    /// joins the team is no guest any more, whatever their level.
+    async fn hear_of_access(&mut self, is_visibility_new: bool) -> Result<(), ConnectionEnd> {
+        self.check_access(is_visibility_new).await?;
+        let Some(presence) = &self.presence else {
+            return Ok(());
+        };
+        let connection = &self.connection;
+        let user_id = &connection.current_user.user.id;
+        match connection
+            .live
+            .find_person(user_id, &connection.diagram_id)
+            .await
+        {
+            Ok(person) => presence.set_person(person),
+            Err(error) => {
+                tracing::warn!(%error, "a live connection could not ask for its person");
+            }
         }
         Ok(())
     }
@@ -518,6 +573,9 @@ impl Conversation {
         };
         let is_new = level != self.connection.level;
         self.connection.level = level;
+        if let Some(presence) = &self.presence {
+            presence.set_access(level);
+        }
         // One that has not joined is told its level when it does.
         if self.events.is_some() && (is_new || is_told_anyway) {
             self.send(&ServerMessage::Access { access: level })?;

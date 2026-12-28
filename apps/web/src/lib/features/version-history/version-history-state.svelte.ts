@@ -16,7 +16,14 @@ import type {
 
 import { beforeRestoringName } from "./version-dialog.ts";
 
-type VersionHistoryOptions = {
+/** What a restore is told by. */
+export type RestoredVersion = {
+  versionName: string;
+  /** The version tagged of the diagram before it; null without one. */
+  versionBefore: string | null;
+};
+
+export type VersionHistoryOptions = {
   diagramId: string;
   /** The build's version storage, loaded on the first call. */
   openStorage: () => Promise<VersionStorage>;
@@ -30,7 +37,7 @@ type VersionHistoryOptions = {
    * Puts a version's document in the open one's place and saves it (VH-04.3). Rejects only when
    * the document was not replaced; how the save went is told by the save.
    */
-  replaceDocument: (documentText: string) => Promise<void>;
+  replaceDocument: (documentText: string, restored: RestoredVersion) => Promise<void>;
   isOnServer: boolean;
 };
 
@@ -169,8 +176,9 @@ export class VersionHistoryState {
     if (!read.ok) {
       return read.problem.message;
     }
-    if (isCurrentTaggedFirst) {
-      const tagProblem = await this.tag({ name: beforeRestoringName(version.name), note: "" });
+    const versionBefore = isCurrentTaggedFirst ? beforeRestoringName(version.name) : null;
+    if (versionBefore !== null) {
+      const tagProblem = await this.tag({ name: versionBefore, note: "" });
       if (tagProblem !== null) {
         return tagProblem;
       }
@@ -181,7 +189,10 @@ export class VersionHistoryState {
       return laterReadOnlyReason;
     }
     try {
-      await this.#options.replaceDocument(new TextDecoder().decode(bytes));
+      await this.#options.replaceDocument(new TextDecoder().decode(bytes), {
+        versionName: version.name,
+        versionBefore,
+      });
       return null;
     } catch (error) {
       // The core's refusals are sentences for the user.

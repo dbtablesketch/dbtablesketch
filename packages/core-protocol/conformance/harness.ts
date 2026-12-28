@@ -113,6 +113,7 @@ export const phaseOneExceptions = {
     "live.receive",
     "live.stop",
     "live.read_waiting",
+    "live.read_code_edits",
   ] as RequestType[],
   // No request causes it on purpose.
   errors: ["internal"] as ErrorCode[],

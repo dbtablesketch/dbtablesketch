@@ -81,10 +81,14 @@
   import { lineLabelText } from "#lib/features/canvas-ui/line-label.ts";
   import LineHoverTooltip from "#lib/features/canvas-ui/line-hover-tooltip.svelte";
   import { lineHoverText, type HoveredLine } from "#lib/features/canvas-ui/line-hover.ts";
+  import { loadPresenceViews } from "#lib/features/presence/load-presence.ts";
+  import type { OtherPointer, OtherSelection } from "#lib/features/presence/present-people-list.ts";
+  import { placeSelections, type SelectedPlace } from "#lib/features/presence/selected-place.ts";
   import RelationshipLine from "#lib/features/canvas-ui/relationship-line.svelte";
   import RouteHandles from "#lib/features/canvas-ui/route-handles.svelte";
   import SelectionOverlays from "#lib/features/canvas-ui/selection-overlays.svelte";
   import {
+    columnRowHeight,
     columnRowMiddle,
     groupRegion,
     type Rectangle,
@@ -187,9 +191,18 @@
     onShowInCode: (tableId: string) => void;
     /** The menu's Discuss (DS-02.1), where the build has discussions. */
     findDiscussMenuItem?: FindDiscussMenuItem;
+    /** Where the others point and what they have selected (RT-02.2, RT-02.3). */
+    otherPointers?: readonly OtherPointer[];
+    otherSelections?: readonly OtherSelection[];
   };
 
-  let { isOptimizedViewOn = false, onShowInCode, findDiscussMenuItem }: Props = $props();
+  let {
+    isOptimizedViewOn = false,
+    onShowInCode,
+    findDiscussMenuItem,
+    otherPointers = [],
+    otherSelections = [],
+  }: Props = $props();
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
@@ -532,6 +545,38 @@
       ];
     }),
   );
+
+  /** Where an object is that somebody else has selected; a hidden column is its table (RT-02.3). */
+  function placeOfObject(objectId: string): SelectedPlace | null {
+    const line = relationshipLines.find(({ relationship }) => relationship.id === objectId);
+    if (line) {
+      return { kind: "line", path: line.path, middle: line.middle };
+    }
+    const region = groupRegions.find(({ id }) => id === objectId)?.region;
+    if (region) {
+      return { kind: "box", ...region };
+    }
+    const note = diagram.notes.find(({ id }) => id === objectId);
+    if (note) {
+      return { kind: "box", x: note.x, y: note.y, width: note.width, height: note.height };
+    }
+    const table = displayedTables.find(({ id }) => id === objectId);
+    const columnTable = diagram.tables.find(({ columns }) =>
+      columns.some(({ id }) => id === objectId),
+    );
+    const shownTable =
+      table ?? displayedTables.find(({ id }) => columnTable !== undefined && id === columnTable.id);
+    if (!shownTable) {
+      return null;
+    }
+    const { x, y, width } = shownTable;
+    if (!shownTable.isCollapsed && shownTable.columns.some(({ id }) => id === objectId)) {
+      const middle = columnRowMiddle(shownTable, objectId, editor.areCommentsShown);
+      return { kind: "row", x, y: middle - columnRowHeight / 2, width, height: columnRowHeight };
+    }
+    return { kind: "box", x, y, width, height: tableHeight(shownTable, editor.areCommentsShown) };
+  }
+  const placedSelections = $derived(placeSelections(otherSelections, placeOfObject));
 
   const highlightedColumnIds = $derived(
     new Set([
@@ -2147,6 +2192,12 @@
             />
           {/each}
 
+          {#if placedSelections.length > 0 && loadPresenceViews}
+            {#await loadPresenceViews() then { OtherSelections }}
+              <OtherSelections selections={placedSelections} layer="back" zoom={renderZoom} />
+            {/await}
+          {/if}
+
           <svg class="absolute top-0 left-0 overflow-visible" width="1" height="1" fill="none">
             {#each relationshipLines as line (line.relationship.id)}
               <RelationshipLine
@@ -2325,6 +2376,13 @@
           {/if}
 
           <SelectionOverlays guides={alignmentGuides} lasso={lassoRectangle} zoom={renderZoom} />
+
+          {#if (placedSelections.length > 0 || otherPointers.length > 0) && loadPresenceViews}
+            {#await loadPresenceViews() then { OtherPointers, OtherSelections }}
+              <OtherSelections selections={placedSelections} layer="front" zoom={renderZoom} />
+              <OtherPointers pointers={otherPointers} zoom={renderZoom} />
+            {/await}
+          {/if}
 
           {#if selectedRelationshipLine && selectedLineHandles && !diagram.isReadOnly}
             <!-- Handles on every segment and corner of the selected line (pointer only). A

@@ -284,6 +284,10 @@ pub struct DocumentReplaceOperation {
     /// The other document, as the text of a `.dbts.json` file; an older format version is
     /// upgraded, a newer one is refused.
     pub json: String,
+    /// The name of the version it is, for what the others are told (RT-07.6). It changes nothing.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub restored_version: Option<String>,
 }
 
 // Schemas and enums.

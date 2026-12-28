@@ -69,6 +69,7 @@ export type CommandId =
   | "view.snapToGrid"
   | "view.gridStyle"
   | "view.comments"
+  | "view.otherCursors"
   | "view.focusMode"
   | "view.collapseAllTables"
   | "view.expandAllTables"

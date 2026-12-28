@@ -1,7 +1,6 @@
 // The whole way of a discussion against the real binary (DS-02, DS-04, DS-06): a guest asks about a
 // table, the owner answers and resolves, and the guest opens it again.
 import { header } from "../e2e/canvas-behavior-pages";
-import { makeGuest } from "./access-steps";
 import { admin, openSignUpThroughApi } from "./account-steps";
 import { onlineShopId, openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import {
@@ -21,6 +20,7 @@ import {
   storedStatus,
   storedTexts,
 } from "./discussion-steps";
+import { makeGuest } from "./guest-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage, setPageVisibility } from "./sharing-steps";
 import { cleo, signUpInPage } from "./team-steps";

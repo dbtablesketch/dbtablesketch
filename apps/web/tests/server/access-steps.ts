@@ -5,7 +5,7 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { member, openSignUpThroughApi, setUpThroughApi } from "./account-steps";
 import { onlineShopId, onlineShopText } from "./diagram-steps";
 import { expect } from "./server-fixture";
-import { cleo, createTeam, joinTeam, readPeople, signUpInPage } from "./team-steps";
+import { createTeam, joinTeam, readPeople, signUpInPage } from "./team-steps";
 
 export type Level = "view" | "comment" | "edit" | "admin";
 
@@ -65,22 +65,4 @@ export async function shareShopWithMember(
   const memberId = people.find((person) => person.email === member.email)?.user_id ?? "";
   await grantLevel(request, memberId, level);
   return memberId;
-}
-
-/** Makes Cleo a guest of the diagram through the API, in a browser of their own. */
-export async function makeGuest(
-  owner: APIRequestContext,
-  guestPage: Page,
-  diagramId: string,
-  level: "view" | "comment",
-): Promise<void> {
-  const invited = await owner.post(`/api/diagrams/${diagramId}/invitations`, {
-    data: { email: cleo.email, level },
-  });
-  expect(invited.status()).toBe(201);
-  const { link } = (await invited.json()) as { link: string };
-  const accepted = await guestPage.request.post("/api/invitations/accept", {
-    data: { token: new URL(link).hash.slice(1) },
-  });
-  expect(accepted.status()).toBe(200);
 }

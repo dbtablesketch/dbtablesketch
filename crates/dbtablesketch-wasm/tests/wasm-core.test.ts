@@ -214,7 +214,13 @@ test("core.wasm answers hello as the Rust core, with the import requests and for
 });
 
 test("live-core.wasm names the requests of live editing in hello, and core.wasm does not", async () => {
-  const liveRequests = ["live.start", "live.receive", "live.stop", "live.read_waiting"];
+  const liveRequests = [
+    "live.start",
+    "live.receive",
+    "live.stop",
+    "live.read_waiting",
+    "live.read_code_edits",
+  ];
   for (const [moduleName, expected] of [
     ["live-core", liveRequests],
     ["core", []],

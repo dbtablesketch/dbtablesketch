@@ -73,6 +73,16 @@ export class RemovedObjects {
     }
   }
 
+  /**
+   * Forgets what went with a change that is told in one sentence, such as a Restore. Gives what the
+   * person was typing about it.
+   */
+  takeTypedTexts(): string[] {
+    const removals = this.#removals;
+    this.#removals = [];
+    return removals.flatMap(({ typedText }) => (typedText === null ? [] : [typedText]));
+  }
+
   /** The most of what is open: the selection, the table open in the list, a line, a column. */
   #findOpen(
     removedIds: ReadonlySet<Id>,

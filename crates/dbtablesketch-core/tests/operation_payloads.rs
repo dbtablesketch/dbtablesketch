@@ -316,7 +316,11 @@ fn an_example_of_every_operation_the_core_applies_reads_as_a_typed_operation() {
         "json": String::from_utf8(bytes).expect("a diagram file is text"),
     });
     apply_one(&mut core, &mut environment, &replace);
-    examples.push(replace);
+    examples.push(replace.clone());
+    let mut restore = replace;
+    restore["restored_version"] = json!("Before launch");
+    apply_one(&mut core, &mut environment, &restore);
+    examples.push(restore);
     for operation in deleting_operations() {
         apply_one(&mut core, &mut environment, &operation);
         examples.push(operation);

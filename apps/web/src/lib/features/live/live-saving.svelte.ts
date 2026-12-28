@@ -1,6 +1,11 @@
 // Saving a diagram of a server as it is changed (RT-07.1): one LiveSession for the diagram that is
 // open, the revision it leaves for whoever saves or tags it, and what waits for its confirmations.
-import type { EventPayload, LiveUnsentCode } from "@dbtablesketch/core-protocol";
+import type {
+  EventPayload,
+  LiveBatchMessage,
+  LivePosition,
+  LiveUnsentCode,
+} from "@dbtablesketch/core-protocol";
 
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
@@ -13,7 +18,7 @@ import type {
 import type { ServerStorage } from "#lib/storage/server-storage.ts";
 
 import { showConflictNotice, type Conflict } from "./conflict-notice.ts";
-import { conflictsOf } from "./conflict-sentences.ts";
+import { conflictsOf, restoredVersionOf } from "./conflict-sentences.ts";
 import { editorOpenObjects, type EditorStates } from "./editor-open-objects.ts";
 import { keptDraftId, keptDraftsStart } from "./kept-changes.ts";
 import {
@@ -52,6 +57,10 @@ export type LiveSavingOptions = {
   editor?: EditorStates;
   /** What the editor does when the person's level changes or their session ends (RT-04.3, RT-04.4). */
   access?: LiveAccessPorts;
+  /** Hears who else is here (RT-02). */
+  onPeople?: LiveSessionOptions["onPeople"];
+  /** Hears of each change that the document has now, whether it is of this tab (RT-02.4). */
+  onBatch?: (message: LiveBatchMessage, isOwn: boolean) => void;
   /** Replaced in tests. */
   showConflicts?: (conflicts: readonly Conflict[]) => void;
   showUnavailable?: () => void;
@@ -149,6 +158,11 @@ export class LiveSaving implements LiveSavingPort {
   /** The name of somebody whose change came in; null when nobody knows it. */
   nameOf(userId: string): string | null {
     return this.#live?.nameOf(userId) ?? null;
+  }
+
+  /** Tells the others where the person is (RT-02). */
+  sendPosition(position: LivePosition): void {
+    this.#live?.sendPosition(position);
   }
 
   get isInUse(): boolean {
@@ -390,6 +404,15 @@ export class LiveSaving implements LiveSavingPort {
           this.#access?.levelTold(access);
         }
       },
+      // Also when this one was left: that nobody is here any more is said then.
+      onPeople: (message) => {
+        // `joined` has this connection too, what follows never.
+        const ownCount = message?.type === "joined" ? 1 : 0;
+        if (message !== null && message.people.length > ownCount) {
+          this.#pictures.meetOthers();
+        }
+        this.#options.onPeople?.(message);
+      },
       onKept: (outcome) => {
         if (this.#live === live) {
           this.#keptTold(outcome);
@@ -409,10 +432,15 @@ export class LiveSaving implements LiveSavingPort {
 
   #received(received: LiveReceived): void {
     const { message } = received;
+    let typedTexts: string[] = [];
     if (message.type === "batch") {
       const connectionId = this.#live?.connectionId ?? null;
       const isOwn = connectionId !== null && message.connection_id === connectionId;
-      this.#removedObjects?.tell(message, isOwn);
+      if (!isOwn && !received.isOwn && restoredVersionOf(message) !== null) {
+        typedTexts = this.#removedObjects?.takeTypedTexts() ?? [];
+      } else {
+        this.#removedObjects?.tell(message, isOwn);
+      }
       if (isOwn || received.isOwn) {
         this.#pictures.changedHere();
       } else {
@@ -421,8 +449,9 @@ export class LiveSaving implements LiveSavingPort {
       const { revision, updated_at: savedAt } = message;
       this.#options.storage.followLive(this.#diagramId, revision, savedAt);
       this.#events.stored(savedAt);
+      this.#options.onBatch?.(message, isOwn || received.isOwn);
     }
-    this.#tellConflicts(received);
+    this.#tellConflicts(received, typedTexts);
     this.#followAnswers();
   }
 
@@ -474,9 +503,10 @@ export class LiveSaving implements LiveSavingPort {
 
   /**
    * Tells what became of the changes that met somebody else's: one notice for a message, or all of
-   * them together after coming back with changes that waited.
+   * them together after coming back with changes that waited. `typedTexts` were in fields that went
+   * with a Restore, whose one sentence is there then.
    */
-  #tellConflicts(received: LiveReceived): void {
+  #tellConflicts(received: LiveReceived, typedTexts: readonly string[]): void {
     const live = this.#live;
     if (live === null) {
       return;
@@ -485,6 +515,11 @@ export class LiveSaving implements LiveSavingPort {
       ownUserId: live.ownUserId,
       nameOf: (userId) => live.nameOf(userId),
     });
+    const [first] = conflicts;
+    if (first !== undefined && typedTexts.length > 0) {
+      const lostTexts = first.lostText === null ? typedTexts : [first.lostText, ...typedTexts];
+      conflicts[0] = { ...first, lostText: lostTexts.join("\n\n") };
+    }
     if (this.#collected !== null) {
       this.#collected.conflicts.push(...conflicts);
       this.#collected.isAnyRefused ||= received.notApplied.length > 0;

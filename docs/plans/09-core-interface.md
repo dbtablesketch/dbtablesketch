@@ -331,7 +331,8 @@ Operation rules (settled 2026-11-30, while building the TypeScript core):
   read-only fails with `unsupported` ("This version was tagged by a newer app."). It is one undo
   step. Every id of the old and of the new document is touched, so `changed` lists what went in
   `removed` and every table, group and note there is now in `index`, and the schema counts as
-  changed
+  changed. An optional `restored_version` has the name of the version it is, as long as such a name may
+  be; running it ignores that, and the others read it in a notice (RT-07.6, added 2026-12-28)
 
 Canvas drags are local to Svelte Flow while dragging; one `layout.move` is
 sent when the drag ends, so a drag is one undo step and costs one message.
@@ -1092,6 +1093,7 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
+| `live.read_code_edits` | how the text in the editor differs from the server's, by which a place in one is found in the other (RT-02.4): `{ revision, text_revision, changes }`, the revision of the server's text, that of the editor's as in `dbml.get`, and what makes the second of the first: the waiting batches and the code that no batch has. `changes` is null while nobody can tell, since the diagram keeps no text behind a waiting batch |
 | event `live.send` | `{ message }`: a batch for the server |
 | event `live.waiting` | `{ count, has_unsent_code }`, when it changed: `count` batches the server has not confirmed; `has_unsent_code` when typed code stays here, since it has errors or the server refused it. The save status shows both |
 
@@ -1180,17 +1182,16 @@ connection with 1008.
 | --- | --- |
 | `join` | `revision` (what `GET` answered or the last one received), `app_version` (the version of the app in the browser, which has to be the server's, below) |
 | `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`), `created_objects` (`[{ id, kind, name }]`) and, for an undo or a redo of typed code, `reverts` (`{ mode, changes }`), below |
-| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `view` (the visible rectangle) |
+| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `code_revision` (the revision of the text that `code_selection` is placed in, null exactly when that is), `view` (the visible rectangle `{ x, y, width, height }`, or null) |
 
 | From the server | Fields |
 | --- | --- |
-| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people`; the missing batches follow |
+| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people` (everybody who is here, in the order of joining, this connection last, each as in `presence`); the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (after 24 hours, or earlier when those after them take 24 MiB), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
-| `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
-| `presence` | the latest of every connection that changed, in one message |
+| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_read` | `thread_id`, `last_read_number`: only to the same person's other tabs |
 
@@ -1334,6 +1335,16 @@ connection with 1008.
 - **The order of what an editor is told**: `joined`, the missing batches, then
   everything else as it happens. An answer to its own batch comes after all that
   happened before it, so the change that is the reason for a `refused` is there
+- **Presence** (RT-02) is stored nowhere and has no revision. It goes beside the queue of batches:
+  for each connection the server only notes who is new to it, and writes one `presence` with them
+  as they are then, when no other message waits and at least 50 ms after the last one. So older
+  positions are dropped and batches never, and nobody is closed with 4408 for the pointers of
+  others. One's own entry is only in `joined`. A connection in both `left` and `people` has joined
+  again, so `left` goes first. A connection is here from `joined` until it ends, joins again or is
+  told `reload_needed`, whatever its level and also when it sends no `presence`, as the docs do;
+  it has an empty position until then. The name and `is_guest` are read with `joined` and when
+  the server is told of a change of access, and the level is the one the connection was told.
+  The server names no color
 - **Session and level** are asked again every 30 seconds, and the level with each
   `join` and `batch`. An open connection does not renew the session. Whatever changes a
   level or ends a session on this server tells its connections to ask at once, by one
@@ -1351,8 +1362,9 @@ connection with 1008.
   account has signed in in this browser
 - **The docs** of a signed-in person join too, send nothing, and read the diagram again
   (`GET` with `If-None-Match`) when a `batch` comes, at most once a second
-- The server sends a ping every 20 seconds and drops a connection that has not
-  answered two
+- The server sends a ping every 19 seconds and drops a connection that has not
+  answered two, so somebody whose network is lost is gone for the others within 60
+  seconds, the server's rounds of one second included (RT-02.8)
 - **Reading code** happens beside the threads that answer requests, at most as many
   whole texts at once as the machine has processors less one, and at least one. A
   change on the canvas whose text was read already does not wait for them
@@ -1360,7 +1372,9 @@ connection with 1008.
   `created_objects` and `reverts` together, are longer than
   `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, or after which the document would be, is
   `refused` with `diagram_too_large`; one that makes the document no longer runs
-  in any case. A `presence` over 16 KiB closes with 1009, and so does any message
+  in any case. A `presence` has at most 1,000 ids, none of them empty, a `from` that is not
+  behind its `to`, and no negative size or revision, else 1008; about 400 ids of the usual
+  length fill the 16 KiB. A `presence` over 16 KiB closes with 1009, and so does any message
   more than 1 MiB over the limit of a batch. The server stops reading at the start
   of such a message, so a browser still sending it may see a lost connection
   instead of the code: the editor must not send the same message again and again
@@ -1380,7 +1394,8 @@ connection with 1008.
 - The TypeScript core answers `unsupported`, `core.wasm` knows no such request,
   and the static build has neither the adapter nor the requests in its first load.
   The build for a server runs `live-core.wasm` in place of `core.wasm` (D11), whose
-  `hello` lists `live.start`, `live.receive`, `live.stop` and `live.read_waiting`
+  `hello` lists `live.start`, `live.receive`, `live.stop`, `live.read_waiting` and
+  `live.read_code_edits`
 - The types are in `packages/core-protocol/src/live.ts`, with an example of each
   message in `packages/core-protocol/fixtures/live-messages.json` that a test there
   and one of the server hold to

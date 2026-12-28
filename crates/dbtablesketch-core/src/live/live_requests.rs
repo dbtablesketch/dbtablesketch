@@ -1,14 +1,15 @@
 //! The requests of a live document (`09-core-interface.md`, Live editing): `live.start`,
-//! `live.receive`, `live.stop` and `live.read_waiting`. They are answered beside the registry of `core.rs` and
-//! `REQUEST_TYPES`, so a core without the feature `live` knows nothing of them. One with it names
+//! `live.receive`, `live.stop`, `live.read_waiting` and `live.read_code_edits`. They are answered beside
+//! the registry of `core.rs` and `REQUEST_TYPES`, so a core without the feature `live` knows nothing of them. One with it names
 //! them in `hello`.
 
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use super::live_code_session::read_code_edits;
 use super::live_session::{
-    read_unsent_code, read_waiting, receive_batch, receive_refusal, require_edit_access, start,
-    stop,
+    no_live_document, read_unsent_code, read_waiting, receive_batch, receive_refusal,
+    require_edit_access, start, stop,
 };
 use crate::core::{CoreEnvironment, RequestHandler};
 use crate::protocol::{CoreFailure, ErrorCode, javascript_text};
@@ -18,11 +19,12 @@ use crate::session::CoreState;
 /// before it: many can come in a row, and none of them needs the issues.
 pub(crate) const RECEIVE_REQUEST: &str = "live.receive";
 
-const LIVE_REQUESTS: [(&str, RequestHandler); 4] = [
+const LIVE_REQUESTS: [(&str, RequestHandler); 5] = [
     ("live.start", start_request),
     (RECEIVE_REQUEST, receive_request),
     ("live.stop", stop_request),
     ("live.read_waiting", read_waiting_request),
+    ("live.read_code_edits", read_code_edits_request),
 ];
 
 /// The names of the requests, for `hello`.
@@ -101,6 +103,20 @@ fn read_waiting_request(
         answer["unsent_code"] = unsent_code;
     }
     Ok(answer)
+}
+
+fn read_code_edits_request(
+    _payload: &Map<String, Value>,
+    state: &mut CoreState,
+    _environment: &mut dyn CoreEnvironment,
+) -> Result<Value, CoreFailure> {
+    let changes = read_code_edits(state);
+    let live = state.live.as_ref().ok_or_else(no_live_document)?;
+    Ok(json!({
+        "revision": live.revision,
+        "text_revision": state.code.text_revision,
+        "changes": changes,
+    }))
 }
 
 fn receive_request(

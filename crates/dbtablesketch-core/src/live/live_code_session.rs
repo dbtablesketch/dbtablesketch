@@ -12,7 +12,7 @@ use super::moved_code::{move_behind, move_in_front};
 use super::typed_code::OwnWaiting;
 use crate::code_mode::{StepDirection, TextEdit, TextStep, shown_text};
 use crate::model::Diagram;
-use crate::protocol::{CoreFailure, ErrorCode};
+use crate::protocol::{CoreFailure, ErrorCode, TextChange};
 use crate::session::CoreState;
 
 /// What a waiting batch does to the text.
@@ -134,6 +134,25 @@ pub(super) fn take_text(state: &mut CoreState) -> TextBefore {
         unsent,
         levels,
     }
+}
+
+/// How the text in the editor differs from the server's: what the waiting batches do to it and the code
+/// that no batch has. A place in one of the two is found in the other by it (RT-02.4). `None` while
+/// nobody can tell, since the diagram keeps no text behind one of those batches.
+pub(super) fn read_code_edits(state: &mut CoreState) -> Option<Vec<TextChange>> {
+    state.live.as_ref()?;
+    let before = take_text(state);
+    put_text(state, before.shown.clone());
+    let live = state.live.as_ref()?;
+    if live.waiting.iter().any(|batch| !batch.text.keeps_text) {
+        return None;
+    }
+    let layers = live.waiting.iter().map(|batch| &batch.text.edit);
+    let edit = layers
+        .chain([&before.unsent])
+        .fold(TextEdit::default(), |edit, next| edit.then(next));
+    let server_text = before.levels.first()?.as_deref().unwrap_or_default();
+    Some(edit.to_changes(server_text))
 }
 
 /// How each of the first `count` waiting batches changed the text, as a batch of code tells it.

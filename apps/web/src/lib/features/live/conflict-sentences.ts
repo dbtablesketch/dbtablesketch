@@ -3,6 +3,7 @@
 // told by name only.
 import type {
   Id,
+  LiveBatchMessage,
   LiveConflictObject,
   LiveNotApplied,
   LiveReplacedChange,
@@ -13,6 +14,7 @@ import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { Conflict } from "./conflict-notice.ts";
 import { fieldText, objectText, valueText } from "./conflict-values.ts";
 import type { LiveReceived } from "./live-session.svelte.ts";
+import { shortened } from "./typed-text.ts";
 
 /** Who edits the diagram, as far as the messages told. */
 export type KnownPeople = {
@@ -23,6 +25,8 @@ export type KnownPeople = {
 };
 
 const texts = liveMessages.conflicts;
+/** The longest name a version may have; the operation could bring any text. */
+const longestVersionName = 100;
 /** An id as the app makes them, which no sentence may show. */
 const idPattern = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
 
@@ -34,8 +38,34 @@ export function personName(userId: Id | null, name: string | null): string {
   return name === null || name.trim() === "" ? liveMessages.somebody : name;
 }
 
-/** What the person has to be told of a message of the server's, each thing once. */
+/** The name of the version that the change put in the diagram's place; null for any other change. */
+export function restoredVersionOf(message: LiveBatchMessage): string | null {
+  for (const operation of message.operations ?? []) {
+    if (operation.op === "document.replace" && operation.restored_version) {
+      return shortened(operation.restored_version, longestVersionName);
+    }
+  }
+  return null;
+}
+
+/**
+ * What the person has to be told of a message of the server's, each thing once. Of somebody else's
+ * Restore that is one sentence, with every text of the person's that went with it.
+ */
 export function conflictsOf(received: LiveReceived, people: KnownPeople): Conflict[] {
+  const conflicts = singleConflictsOf(received, people);
+  const { message, isOwn } = received;
+  const versionName = message.type === "batch" && !isOwn ? restoredVersionOf(message) : null;
+  if (message.type !== "batch" || versionName === null) {
+    return conflicts;
+  }
+  const person = personName(message.user_id, message.user_name);
+  const lostTexts = conflicts.flatMap(({ lostText }) => (lostText === null ? [] : [lostText]));
+  const lostText = lostTexts.length === 0 ? null : lostTexts.join("\n\n");
+  return [{ text: texts.restored(person, versionName), lostText, isLostTextUnsaid: true }];
+}
+
+function singleConflictsOf(received: LiveReceived, people: KnownPeople): Conflict[] {
   const conflicts = [
     ...received.notApplied.map((notApplied) => notAppliedConflict(notApplied, people)),
     ...replacedConflicts(received, people),

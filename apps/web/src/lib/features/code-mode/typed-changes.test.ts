@@ -164,3 +164,13 @@ describe("typed changes", () => {
     }
   });
 });
+
+test("RT-02.4 a place in the editor's text is one in the core's, without what only the editor has", () => {
+  const editor = new Editor("Table a {\n}\n");
+  editor.type(0, 0, "// new\n");
+  editor.typed.send();
+  editor.type(16, 16, "\n  id int");
+  expect(editor.typed.positionInCore(7)).toBe(0);
+  expect(editor.typed.positionInCore(20)).toBe(9);
+  expect(editor.typed.positionInCore(editor.text.length)).toBe("Table a {\n}\n".length);
+});

@@ -4,7 +4,7 @@
 import type { Page } from "@playwright/test";
 
 import { signedOutBanner, signedOutSentences } from "../e2e/access-ended-pages";
-import { grantLevel, makeGuest, removeLevel, shareShopWithMember } from "./access-steps";
+import { grantLevel, removeLevel, shareShopWithMember } from "./access-steps";
 import { admin, member, openSignUpThroughApi, setUpThroughApi, signInPage } from "./account-steps";
 import { onlineShopId, onlineShopText, openOnlineShop } from "./diagram-steps";
 import {
@@ -26,6 +26,7 @@ import {
   unsentText,
 } from "./discussion-steps";
 import { followLiveConnection } from "./live-steps";
+import { makeGuest } from "./guest-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage, setPageVisibility } from "./sharing-steps";
 import { cleo, signUpInPage } from "./team-steps";
