@@ -16,7 +16,7 @@ use super::joining::{
 };
 use super::provider::{AuthorizationRequest, ClientAtProvider, CodeExchange, OpenIdProvider};
 use super::repository::SingleSignOnRepository;
-use super::routes::CALLBACK_PATH;
+use super::routes::callback_address;
 use super::settings::SingleSignOnSettings;
 use super::settings_service::SingleSignOnSettingsService;
 use super::sign_in_attempt::{
@@ -484,17 +484,13 @@ impl ProviderSignInService {
         }
     }
 
-    /// Where the provider sends the browser back to: below the public URL, never the request's host,
-    /// which its sender chooses.
+    /// Where the provider sends the browser back to.
     fn redirect_address(&self) -> Result<String, AppError> {
         let public_url = self
             .public_url
             .as_deref()
             .ok_or_else(|| AppError::internal("a provider works only with a public URL"))?;
-        Ok(format!(
-            "{}{CALLBACK_PATH}",
-            public_url.trim_end_matches('/')
-        ))
+        Ok(callback_address(public_url))
     }
 }
 

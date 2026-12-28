@@ -5,6 +5,7 @@ import { defaultLevelName, defaultLevels } from "#lib/features/teams/default-lev
 import { auditMessages } from "#lib/i18n/audit-messages.ts";
 import { emailMessages } from "#lib/i18n/email-messages.ts";
 import { messages } from "#lib/i18n/en.ts";
+import { singleSignOnMessages } from "#lib/i18n/single-sign-on-messages.ts";
 import type { AuditEvent, AuditLogName, AuditPerson } from "#lib/server-api/audit-client.ts";
 
 const { sentences } = auditMessages;
@@ -140,12 +141,18 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
   diagram_deleted: ofTeam((event) => sentences.diagramDeleted(actorOf(event))),
   team_log_exported: ofTeam(describeExport),
 
-  signed_in: ofInstance((event) =>
-    event.details.way === "password"
+  signed_in: ofInstance((event) => {
+    if (isByProvider(event)) {
+      return sentences.signedInAtProvider(subjectOf(event));
+    }
+    return event.details.way === "password"
       ? sentences.signedInWithPassword(subjectOf(event))
-      : sentences.signedIn(subjectOf(event)),
-  ),
+      : sentences.signedIn(subjectOf(event));
+  }),
   sign_in_failed: ofInstance((event) => {
+    if (isByProvider(event) && event.details.failure === "account_suspended") {
+      return sentences.suspendedAtProvider(subjectOf(event));
+    }
     const describeFailure = entryOf(sentences.signInRefusedFor, event.details.failure);
     return (describeFailure ?? sentences.signInFailed)(subjectOf(event));
   }),
@@ -237,7 +244,7 @@ function actorOf({ person }: Pick<AuditEvent, "person">): string {
   return person === null ? auditMessages.operator : personName(person);
 }
 
-/** Whether a membership follows the organization's sign-in provider, and nobody changed it by hand. */
+/** Whether it came about at the organization's sign-in provider, and nobody did it by hand. */
 function isByProvider({ details }: AuditEvent): boolean {
   return details.way === "provider";
 }
@@ -318,6 +325,23 @@ const settingNames: Record<string, string> = {
   "email.password": auditMessages.emailSetting(emailMessages.passwordLabel),
   "email.sender_address": auditMessages.emailSetting(emailMessages.senderAddressLabel),
   "email.sender_name": auditMessages.emailSetting(emailMessages.senderNameLabel),
+  ...Object.fromEntries(
+    Object.entries({
+      issuer: singleSignOnMessages.issuerLabel,
+      client_id: singleSignOnMessages.clientIdLabel,
+      client_secret: singleSignOnMessages.clientSecretLabel,
+      button_name: singleSignOnMessages.buttonNameLabel,
+      sso_creates_accounts: singleSignOnMessages.createsAccountsLabel,
+      required_claim: singleSignOnMessages.requiredClaimLabel,
+      required_claim_value: singleSignOnMessages.requiredClaimValueLabel,
+      sso_groups_claim: singleSignOnMessages.groupsClaimLabel,
+      sso_session_hours: singleSignOnMessages.sessionHoursLabel,
+      password_sign_in: singleSignOnMessages.passwordSignInLabel,
+    }).map(([field, label]) => [
+      `single_sign_on.${field}`,
+      auditMessages.singleSignOnSetting(label),
+    ]),
+  ),
 };
 
 const settingName = (key: string) => entryOf(settingNames, key) ?? key;

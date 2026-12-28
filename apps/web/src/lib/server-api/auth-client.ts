@@ -44,11 +44,13 @@ export type SignUpDetails = { name: string; email: string; password: string };
 
 /**
  * What `GET /api/instance/public` tells the signed-out pages (SV-05.7): whether sign-up is open,
- * whether the instance sends email (AC-05.1), and the source of the running server (SV-09.3), null when the answer has no web address.
+ * whether the instance sends email (AC-05.1), the sign-in provider's name, and the source of the running server (SV-09.3), null when the answer has no web address.
  */
 export type PublicInstance = {
   isSignUpOpen: boolean;
   isEmailOn: boolean;
+  /** What the sign-in provider is called; null while people can sign in at none (TM-08.2). */
+  providerName: string | null;
   sourceUrl: string | null;
 };
 
@@ -130,12 +132,14 @@ export class AuthClient {
     const answer = await this.#requester.send<{
       sign_up_open?: unknown;
       email_on?: unknown;
+      provider_name?: unknown;
       source_url?: unknown;
     }>("GET", "/api/instance/public");
-    const sourceUrl = answer.source_url;
+    const { source_url: sourceUrl, provider_name: providerName } = answer;
     return {
       isSignUpOpen: answer.sign_up_open === true,
       isEmailOn: answer.email_on === true,
+      providerName: typeof providerName === "string" ? providerName : null,
       sourceUrl: typeof sourceUrl === "string" && webAddress.test(sourceUrl) ? sourceUrl : null,
     };
   }

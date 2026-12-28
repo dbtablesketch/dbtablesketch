@@ -49,6 +49,9 @@ pub struct SingleSignOnSettingsBody {
     pub people_not_connected: Option<i64>,
     /// Whether `DBTABLESKETCH_PUBLIC_URL` is set, without which no provider can be set.
     pub public_url_set: bool,
+    /// The address the provider sends people back to, which the admin enters there; null without a public
+    /// URL.
+    pub redirect_address: Option<String>,
     /// The fields the environment sets, which `PUT` refuses.
     pub set_by_environment: Vec<&'static str>,
 }
@@ -59,7 +62,7 @@ impl SingleSignOnSettingsBody {
         settings: SingleSignOnSettings,
         problem: Option<SingleSignOnProblem>,
         people_not_connected: Option<i64>,
-        public_url_set: bool,
+        redirect_address: Option<String>,
         set_by_environment: Vec<&'static str>,
     ) -> Self {
         Self {
@@ -75,7 +78,8 @@ impl SingleSignOnSettingsBody {
             sso_session_hours: settings.session_hours,
             password_sign_in: settings.password_sign_in,
             people_not_connected,
-            public_url_set,
+            public_url_set: redirect_address.is_some(),
+            redirect_address,
             set_by_environment,
         }
     }

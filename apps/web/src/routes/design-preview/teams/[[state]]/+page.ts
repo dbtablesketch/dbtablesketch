@@ -14,6 +14,8 @@ const viewNames = [
   "admin",
   "owner",
   "owner-email",
+  "provider",
+  "provider-empty",
   "groups",
   "groups-member",
 ] as const;

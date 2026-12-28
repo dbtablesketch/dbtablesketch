@@ -37,6 +37,7 @@ fn new_instance_settings() -> Value {
         "password_sign_in": true,
         "people_not_connected": null,
         "public_url_set": true,
+        "redirect_address": "https://diagrams.example.com/api/auth/oidc/callback",
         "set_by_environment": [],
     })
 }
@@ -147,6 +148,36 @@ async fn tm_08_1_the_admin_sets_a_provider_and_takes_it_away_again() {
     let rows = server.stored_rows().await;
     let stored: Value = serde_json::from_str(&rows[0][1]).expect("the row is JSON");
     assert_eq!(stored["encrypted_client_secret"], Value::Null);
+}
+
+// AC: TM-08.1, TM-10.1
+#[tokio::test]
+async fn tm_08_1_everybody_can_read_what_a_working_provider_is_called_and_nothing_more() {
+    let mut server = SingleSignOnServer::start("public-name").await;
+    let provider = FakeOpenIdProvider::start().await;
+    async fn read_public(server: &SingleSignOnServer) -> Value {
+        let answer = server
+            .send(Method::GET, "/api/instance/public", None, None)
+            .await;
+        assert_eq!(answer.status, StatusCode::OK);
+        answer.json()
+    }
+    let before = read_public(&server).await;
+    assert_eq!(before.get("provider_name"), None);
+
+    server
+        .save_accepted(working_single_sign_on_settings(&provider.issuer))
+        .await;
+    let mut expected = before.clone();
+    expected["provider_name"] = json!("Example");
+    assert_eq!(read_public(&server).await, expected);
+    server.save_accepted(json!({ "button_name": "" })).await;
+    expected["provider_name"] = json!("single sign-on");
+    assert_eq!(read_public(&server).await, expected);
+
+    // Nobody can sign in there without the address the provider sends people back to.
+    server.public_url = None;
+    assert_eq!(read_public(&server).await.get("provider_name"), None);
 }
 
 // AC: TM-08.1
@@ -285,7 +316,9 @@ async fn tm_08_1_a_provider_needs_everything_that_belongs_to_it() {
         "public_url_required",
         "no public URL",
     );
-    assert_eq!(server.read().await["public_url_set"], false);
+    let without_public_url = server.read().await;
+    assert_eq!(without_public_url["public_url_set"], false);
+    assert_eq!(without_public_url["redirect_address"], Value::Null);
     assert!(server.stored_rows().await.is_empty());
     assert!(provider.requested_paths().is_empty());
 }

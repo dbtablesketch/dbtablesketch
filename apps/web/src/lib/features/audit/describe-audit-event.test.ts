@@ -149,6 +149,33 @@ test.each<[string, Partial<AuditEvent>, string]>([
     "Mara changed the setting Email, Password",
   ],
   [
+    "setting_changed",
+    {
+      subject: {
+        type: "setting",
+        id: "single_sign_on.password_sign_in",
+        name: null,
+        isDeleted: false,
+      },
+    },
+    "Mara changed the setting Single sign-on, Sign in with a password",
+  ],
+  [
+    "signed_in",
+    { person: ben, details: { way: "provider" } },
+    "Ben signed in at the sign-in provider",
+  ],
+  [
+    "sign_in_failed",
+    { person: null, details: { way: "provider", failure: "account_suspended" } },
+    "Somebody signed in at the sign-in provider to the suspended account of Ben and was not let in",
+  ],
+  [
+    "account_created",
+    { person: ben, details: { way: "provider" } },
+    "Ben got an account by signing in at the sign-in provider",
+  ],
+  [
     "password_reset",
     { person: null, details: { way: "command" } },
     "The operator of the server reset the password of Ben",

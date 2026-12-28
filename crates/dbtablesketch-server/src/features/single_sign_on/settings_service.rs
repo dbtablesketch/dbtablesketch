@@ -14,6 +14,7 @@ use super::dto::{
 };
 use super::provider::{OpenIdProvider, ProviderProblem};
 use super::repository::SingleSignOnRepository;
+use super::routes::callback_address;
 use super::settings::{
     GivenSingleSignOnSettings, SINGLE_SIGN_ON_SETTINGS_KEY, SingleSignOnProblem,
     SingleSignOnSettings, StoredSingleSignOnSettings,
@@ -36,7 +37,8 @@ pub struct SingleSignOnSettingsService {
     clock: Arc<dyn Clock>,
     instance_key: InstanceKey,
     given: Arc<GivenSingleSignOnSettings>,
-    has_public_url: bool,
+    /// Where the provider sends people back to, `None` without a public URL.
+    redirect_address: Option<String>,
 }
 
 impl FromRef<AppState> for SingleSignOnSettingsService {
@@ -48,7 +50,7 @@ impl FromRef<AppState> for SingleSignOnSettingsService {
             clock: state.clock.clone(),
             instance_key: state.instance_key.clone(),
             given: state.given_single_sign_on_settings.clone(),
-            has_public_url: state.public_url.is_some(),
+            redirect_address: state.public_url.as_deref().map(callback_address),
         }
     }
 }
@@ -58,8 +60,10 @@ impl SingleSignOnSettingsService {
     /// working.
     pub async fn working_settings(&self) -> Result<Option<SingleSignOnSettings>, AppError> {
         let settings = self.settings_in_use(&self.stored_settings().await?);
-        let is_working =
-            settings.has_provider() && settings.problems(self.has_public_url).is_empty();
+        let is_working = settings.has_provider()
+            && settings
+                .problems(self.redirect_address.is_some())
+                .is_empty();
         Ok(is_working.then_some(settings))
     }
 
@@ -177,7 +181,7 @@ impl SingleSignOnSettingsService {
         }
 
         let after = self.settings_in_use(&changed);
-        if let Some(refusal) = refusal_of(&after.problems(self.has_public_url)) {
+        if let Some(refusal) = refusal_of(&after.problems(self.redirect_address.is_some())) {
             return Err(refusal);
         }
         let turned_password_off =
@@ -205,7 +209,10 @@ impl SingleSignOnSettingsService {
     }
 
     fn problem_of(&self, settings: &SingleSignOnSettings) -> Option<SingleSignOnProblem> {
-        settings.problems(self.has_public_url).into_iter().next()
+        settings
+            .problems(self.redirect_address.is_some())
+            .into_iter()
+            .next()
     }
 
     async fn settings_body(
@@ -228,7 +235,7 @@ impl SingleSignOnSettingsService {
             settings,
             problem,
             people_not_connected,
-            self.has_public_url,
+            self.redirect_address.clone(),
             self.given.field_names(),
         ))
     }

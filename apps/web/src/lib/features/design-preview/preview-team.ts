@@ -1,5 +1,6 @@
 // The sample team of the design preview (TM-02.6), kept in the page: its buttons work, but nothing is
 // asked of a server and nothing outlives a reload.
+import type { ProviderMembersPorts } from "#lib/features/teams/provider-members-state.svelte.ts";
 import type { TeamGroupsPorts } from "#lib/features/teams/team-groups-state.svelte.ts";
 import type { TeamSettingsPorts } from "#lib/features/teams/team-settings-state.svelte.ts";
 import type {
@@ -12,6 +13,7 @@ import type {
 } from "#lib/server-api/teams-client.ts";
 import type { PendingEmailStatus } from "#lib/server-api/invitation-email.ts";
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+import type { ClaimValue } from "#lib/server-api/single-sign-on-client.ts";
 
 export const previewTeamName = "Online shop";
 
@@ -201,6 +203,31 @@ export function previewGroupRequests(viewerRole: TeamRole): Omit<TeamGroupsPorts
         ...group,
         memberUserIds: group.memberUserIds.filter((memberUserId) => memberUserId !== userId),
       }));
+    },
+  };
+}
+
+/** The requests of Members from the provider (TM-10.1), as the server would answer them. */
+export function previewProviderRequests(
+  viewName: string,
+): Omit<ProviderMembersPorts, "onForbidden" | "onSignedOut"> {
+  let claimValues: ClaimValue[] =
+    viewName === "provider"
+      ? [
+          { value: "/staff/leads", role: "admin" },
+          { value: "designers", role: "member" },
+        ]
+      : [];
+  return {
+    readProviderName: async () => (viewName.startsWith("provider") ? "Example" : null),
+    listClaimValues: async () => claimValues,
+    addClaimValue: async (added) => {
+      claimValues = [...claimValues.filter(({ value }) => value !== added.value), added].toSorted(
+        (one, other) => (one.value < other.value ? -1 : 1),
+      );
+    },
+    removeClaimValue: async (removedValue) => {
+      claimValues = claimValues.filter(({ value }) => value !== removedValue);
     },
   };
 }

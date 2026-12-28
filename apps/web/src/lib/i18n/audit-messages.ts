@@ -48,6 +48,7 @@ export const auditMessages = {
   off: "Off",
   emptyValue: "nothing",
   emailSetting: (fieldName: string) => `Email, ${fieldName}`,
+  singleSignOnSetting: (fieldName: string) => `Single sign-on, ${fieldName}`,
 
   /** What the filter calls each kind of event. */
   kindNames: {
@@ -181,6 +182,8 @@ export const auditMessages = {
       setup: (person: string) => `${person} set the server up and created its first account`,
       sign_up: (person: string) => `${person} created an account by public sign-up`,
       invitation: (person: string) => `${person} created an account with an invitation`,
+      provider: (person: string) =>
+        `${person} got an account by signing in at the sign-in provider`,
     },
     ownAccountDeleted: "Somebody deleted their account",
     accountDeleted: (actor: string) => `${actor} deleted the account of somebody else`,
@@ -199,6 +202,7 @@ export const auditMessages = {
       `${actor} changed their own role on this server from ${oldRole} to ${newRole}`,
     signedIn: (person: string) => `${person} signed in`,
     signedInWithPassword: (person: string) => `${person} signed in with their password`,
+    signedInAtProvider: (person: string) => `${person} signed in at the sign-in provider`,
     signInFailed: (person: string) =>
       `Somebody tried to sign in to the account of ${person} with a wrong password`,
     signInRefusedFor: {
@@ -207,6 +211,8 @@ export const auditMessages = {
       password_sign_in_off: (person: string) =>
         `Somebody tried to sign in to the account of ${person} with the right password, but only server admins can sign in with one`,
     },
+    suspendedAtProvider: (person: string) =>
+      `Somebody signed in at the sign-in provider to the suspended account of ${person} and was not let in`,
     signedOutEverywhere: (person: string) => `${person} signed out everywhere`,
     passwordChanged: (person: string) => `${person} changed their password`,
     passwordResetByMail: (person: string) =>

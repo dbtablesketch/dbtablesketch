@@ -18,6 +18,12 @@ use crate::state::AppState;
 /// address at the provider.
 pub const CALLBACK_PATH: &str = "/api/auth/oidc/callback";
 
+/// Where the provider sends the browser back to: below the public URL, never the request's host, which
+/// its sender chooses. The admin enters it at the provider.
+pub fn callback_address(public_url: &str) -> String {
+    format!("{}{CALLBACK_PATH}", public_url.trim_end_matches('/'))
+}
+
 /// `GET` and `PUT /instance/single-sign-on` (TM-08.1), and the way to the provider and back (TM-08.3,
 /// TM-08.5), which are open to everybody, as signing in is. Below them what a signed-in person does
 /// there: connecting their account and disconnecting it (TM-08.6), and signing in again (TM-08.9).

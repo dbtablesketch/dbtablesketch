@@ -288,6 +288,7 @@ describe("the auth client", () => {
     expect(await client.publicInstance()).toEqual({
       isSignUpOpen: false,
       isEmailOn: false,
+      providerName: null,
       sourceUrl: "https://git.example.com/fork",
     });
     expect((await client.publicInstance()).sourceUrl).toBe("http://git.example.com/fork");
@@ -304,6 +305,7 @@ describe("the auth client", () => {
       expect(await client.publicInstance()).toEqual({
         isSignUpOpen: true,
         isEmailOn: false,
+        providerName: null,
         sourceUrl: null,
       });
     }
@@ -318,6 +320,17 @@ describe("the auth client", () => {
     expect((await client.publicInstance()).isEmailOn).toBe(true);
     expect((await client.publicInstance()).isEmailOn).toBe(false);
     expect((await client.publicInstance()).isEmailOn).toBe(false);
+  });
+
+  test("TM-10.1 the public instance names the sign-in provider where there is one", async () => {
+    const { client } = fakeFetch([
+      jsonResponse(200, { provider_name: "Example" }),
+      jsonResponse(200, {}),
+      jsonResponse(200, { provider_name: 7 }),
+    ]);
+    expect((await client.publicInstance()).providerName).toBe("Example");
+    expect((await client.publicInstance()).providerName).toBeNull();
+    expect((await client.publicInstance()).providerName).toBeNull();
   });
 
   test("Retry-After reads whole seconds only", () => {

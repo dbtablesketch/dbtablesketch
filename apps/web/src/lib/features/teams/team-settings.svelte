@@ -5,7 +5,7 @@
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
   import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
@@ -31,9 +31,11 @@
     groupsHref: string;
     /** The team's audit log (SV-12.7), which its owners and admins read. */
     auditHref: string;
+    /** Members from the provider (TM-10.1), shown to whoever runs the team. */
+    providerMembers: Snippet;
   };
 
-  let { teamState, teamListHref, groupsHref, auditHref }: Props = $props();
+  let { teamState, teamListHref, groupsHref, auditHref, providerMembers }: Props = $props();
 
   const labels = messages.teamSettings;
   const view = $derived(teamState.view);
@@ -295,6 +297,8 @@
           </ul>
         {/if}
       </section>
+
+      {@render providerMembers()}
 
       <section class={sectionClass} aria-labelledby="team-audit-heading">
         <h2 id="team-audit-heading" class="text-lg font-semibold tracking-tight">
