@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 What stops the page
 - [x] Part 2 Drawn in steps
 - [x] Part 3 The same picture, of the right revision
-- [ ] Part 4 Controls the keyboard reaches, and ready
+- [x] Part 4 Controls the keyboard reaches, and ready
 
 ## Decisions
 

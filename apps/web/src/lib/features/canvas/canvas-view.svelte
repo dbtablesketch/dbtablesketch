@@ -71,6 +71,7 @@
   import { lassoBox, tablesInLasso } from "#lib/features/canvas-ui/lasso.ts";
   import DotGrid from "#lib/features/canvas-ui/dot-grid.svelte";
   import { handleCanvasKeyboard } from "./canvas-keyboard.ts";
+  import { keepFocusedControlInView } from "./focused-control-view.ts";
   import PresentationLayer from "#lib/features/canvas-ui/presentation/presentation-layer.svelte";
   import PresentationTextField from "#lib/features/canvas-ui/presentation/presentation-text-field.svelte";
   import type {
@@ -2613,10 +2614,16 @@
         void flow.setViewport(next, duration > 0 ? { duration, interpolate } : undefined);
       },
     });
+    // Before the table keys, which move the focus within the same key press.
+    const stopKeepingFocusInView = keepFocusedControlInView(element, {
+      viewRect: () => viewport.viewRect(),
+      centerOn: (box) => viewport.centerOn(box),
+    });
     // The whole page, so Tab into the tables from the left panel or the canvas tools starts at
     // the first (or last) table in reading order.
     document.addEventListener("keydown", handleTableKeys, { capture: true });
     return () => {
+      stopKeepingFocusInView();
       element.removeEventListener("wheel", handleWheel, { capture: true });
       document.removeEventListener("keydown", handleTableKeys, { capture: true });
       resizeObserver.disconnect();
