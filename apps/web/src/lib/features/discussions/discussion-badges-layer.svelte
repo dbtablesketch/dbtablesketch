@@ -7,12 +7,19 @@
   import { waitForElement } from "#lib/features/canvas-ui/canvas-table-keys.ts";
 
   import {
+    badgesInView,
+    isWhollyInView,
     placeBadges,
     type BadgeBox,
     type BadgeObstacle,
     type DiscussedBox,
   } from "./badge-places.ts";
-  import { badgeAttribute, badgeTabStep, type BadgeTabStops } from "./badge-tab-step.ts";
+  import {
+    badgeAttribute,
+    badgeTabStep,
+    tabPressOf,
+    type BadgeTabStops,
+  } from "./badge-tab-step.ts";
   import DiscussionBadge from "./discussion-badge.svelte";
 
   type Props = {
@@ -40,7 +47,9 @@
     onShowCorner,
   }: Props = $props();
 
-  const placedBadges = $derived(placeBadges(discussedBoxes, obstacles, view, zoom));
+  // In two steps, so a pan only chooses among the badges.
+  const placedBadges = $derived(placeBadges(discussedBoxes, obstacles, zoom));
+  const shownBadges = $derived(badgesInView(placedBadges, view));
 
   /** As long as the canvas may take to move there. */
   const longestWaitMilliseconds = 1000;
@@ -48,47 +57,74 @@
   const findBadge = (objectId: string) =>
     document.querySelector<HTMLElement>(`[${badgeAttribute}="${CSS.escape(objectId)}"]`);
 
-  async function focusBadge(objectId: string) {
-    const badge = findBadge(objectId);
-    if (badge) {
-      badge.focus();
-      return;
-    }
+  /**
+   * Moves the canvas to the object's corner and waits for what comes into the page there; null also when
+   * the person has gone on meanwhile.
+   */
+  async function findAtCorner(
+    objectId: string,
+    find: () => HTMLElement | null,
+  ): Promise<HTMLElement | null> {
     const discussedBox = discussedBoxes.find((box) => box.objectId === objectId);
-    if (discussedBox) {
-      const focusedBefore = document.activeElement;
-      onShowCorner(discussedBox);
-      const shownBadge = await waitForElement(() => findBadge(objectId), longestWaitMilliseconds);
-      // Not when the person has gone on meanwhile.
-      if (document.activeElement === focusedBefore) {
-        shownBadge?.focus({ preventScroll: true });
-      }
+    if (!discussedBox) {
+      return null;
+    }
+    const focusedBefore = document.activeElement;
+    onShowCorner(discussedBox);
+    const found = await waitForElement(find, longestWaitMilliseconds);
+    return document.activeElement === focusedBefore ? found : null;
+  }
+
+  async function focusBadge(objectId: string) {
+    const isShown = shownBadges.some(
+      (badge) => badge.objectId === objectId && isWhollyInView(badge, view),
+    );
+    const find = () => findBadge(objectId);
+    const badge = isShown ? find() : await findAtCorner(objectId, find);
+    // The canvas moves by itself; scrolled by the browser it would be out of its place.
+    badge?.focus({ preventScroll: true });
+  }
+
+  /** Whether a badge has a part in the step; the browser takes it otherwise. */
+  function takeStep(target: HTMLElement, direction: 1 | -1): boolean {
+    const step = badgeTabStep(target, direction, {
+      ...tabStops,
+      hasBadge: (objectId) => discussedBoxes.some((box) => box.objectId === objectId),
+    });
+    switch (step?.kind) {
+      case undefined:
+        return false;
+      case "focus-badge":
+        void focusBadge(step.objectId);
+        return true;
+      case "focus-table":
+        onFocusTable(step.tableId);
+        return true;
+      case "focus-element":
+        step.element.focus();
+        return true;
+      case "draw-object":
+        void findAtCorner(step.objectId, () => tabStops.stopOf(step.objectId)).then((stop) => {
+          if (stop !== null) {
+            takeStep(target, direction);
+          }
+        });
+        return true;
     }
   }
 
   /** On the window, so it comes before the canvas's own Tab between tables. */
   function handleTab(event: KeyboardEvent) {
-    const step = badgeTabStep(event, {
-      ...tabStops,
-      hasBadge: (objectId) => discussedBoxes.some((box) => box.objectId === objectId),
-    });
-    if (step === null) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    if (step.kind === "focus-badge") {
-      void focusBadge(step.objectId);
-    } else if (step.kind === "focus-table") {
-      onFocusTable(step.tableId);
-    } else {
-      step.element.focus();
+    const press = tabPressOf(event);
+    if (press !== null && takeStep(press.target, press.direction)) {
+      event.preventDefault();
+      event.stopPropagation();
     }
   }
 </script>
 
 <svelte:window onkeydowncapture={discussedBoxes.length > 0 ? handleTab : undefined} />
 
-{#each placedBadges as badge (badge.objectId)}
+{#each shownBadges as badge (badge.objectId)}
   <DiscussionBadge {badge} onOpen={() => onOpen(badge)} />
 {/each}

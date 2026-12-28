@@ -9,6 +9,7 @@ import {
   type DiscussionCommandPorts,
   type ShortcutSection,
 } from "#lib/features/discussions/discussion-commands.ts";
+import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
 import { discussionCommandMessages } from "#lib/i18n/discussion-command-messages.ts";
 import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
@@ -20,6 +21,9 @@ export type PreviewDiscussionsAccess = {
   label: string;
   loadTab: () => Promise<typeof import("./preview-discussions-tab.svelte")>;
   loadBadges: () => Promise<typeof import("./preview-discussion-badges.svelte")>;
+  /** The numbers of the tab, asked for only where the canvas has badges. */
+  loadSummary: () => Promise<DiscussionSummary>;
+  unreadNote: string;
   commands: EditorCommand[];
   findMenuItem: FindDiscussMenuItem;
   shortcutSection: ShortcutSection;
@@ -61,6 +65,11 @@ function createAccess(
     label: discussionCommandMessages.discussions,
     loadTab: () => import("./preview-discussions-tab.svelte"),
     loadBadges: () => import("./preview-discussion-badges.svelte"),
+    loadSummary: async () => {
+      const { previewDiscussionsOf } = await import("./preview-discussions.ts");
+      return (await previewDiscussionsOf(diagram, level, hasBadges)).summary;
+    },
+    unreadNote: discussionCommandMessages.unread,
     commands: createDiscussionCommands(ports),
     findMenuItem: createDiscussMenuItems(ports),
     shortcutSection: createDiscussionShortcutSection(),

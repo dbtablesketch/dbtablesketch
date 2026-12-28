@@ -3,11 +3,12 @@
 import { newObjectId } from "#lib/core";
 import { noteName, type FindObjectName } from "#lib/features/discussions/discussion-object.ts";
 import type { DiscussionReader } from "#lib/features/discussions/discussion-rights.ts";
+import { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
 import { DiscussionsState } from "#lib/features/discussions/discussions-state.svelte.ts";
 import { FakeDiscussions } from "#lib/features/discussions/fake-discussions.ts";
+import { tellingOfChanges } from "#lib/features/discussions/telling-of-changes.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 import type {
-  AnchorNumbers,
   DiscussionAnchor,
   DiscussionParticipant,
   DiscussionRequests,
@@ -53,10 +54,8 @@ const longDiscussionLength = 130;
 export type PreviewDiscussions = {
   discussions: DiscussionsState;
   reader: DiscussionReader;
-  /** The numbers of the badges on the canvas (DS-03.1). */
-  readNumbers: () => Promise<readonly AnchorNumbers[]>;
-  /** Calls after everything the person changes or reads, until the returned function is called. */
-  listenForChanges: (onChange: () => void) => () => void;
+  /** The numbers of the badges on the canvas and of the tab (DS-03.1). */
+  summary: DiscussionSummary;
 };
 
 /** How many discussions the badge with the highest number has: more than it writes out. */
@@ -199,42 +198,19 @@ async function createPreviewDiscussions(
   }
 
   writtenBefore = 0;
-  const listeners = new Set<() => void>();
-  const tellListeners = () => listeners.forEach((onChange) => onChange());
+  const summary = new DiscussionSummary({
+    readSummary: () => requests.readSummary(),
+    canRead: () => true,
+  });
+  await summary.read();
   return {
     discussions: new DiscussionsState({
-      requests: tellingOfChanges(slowed(requests), tellListeners),
+      requests: tellingOfChanges(slowed(requests), () => void summary.read()),
       makeId: newObjectId,
       unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
     }),
     reader: { userId: viewer.id, level },
-    readNumbers: async () => (await requests.readSummary()).anchors,
-    listenForChanges: (onChange) => {
-      listeners.add(onChange);
-      return () => listeners.delete(onChange);
-    },
-  };
-}
-
-/** The same requests, and a call after each that may have changed a number. */
-function tellingOfChanges(requests: DiscussionRequests, onChange: () => void): DiscussionRequests {
-  const andTell =
-    <Values extends unknown[], Answer>(request: (...values: Values) => Promise<Answer>) =>
-    async (...values: Values): Promise<Answer> => {
-      const answer = await request(...values);
-      onChange();
-      return answer;
-    };
-  return {
-    ...requests,
-    startThread: andTell(requests.startThread),
-    addMessage: andTell(requests.addMessage),
-    deleteMessage: andTell(requests.deleteMessage),
-    deleteThread: andTell(requests.deleteThread),
-    markAllRead: andTell(requests.markAllRead),
-    markThreadRead: andTell(requests.markThreadRead),
-    setThreadStatus: andTell(requests.setThreadStatus),
-    attachThread: andTell(requests.attachThread),
+    summary,
   };
 }
 

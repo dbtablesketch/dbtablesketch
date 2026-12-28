@@ -40,12 +40,13 @@
   }
 </script>
 
-{#await previewDiscussionsOf(diagram, level, hasBadges) then { discussions, reader }}
+{#await previewDiscussionsOf(diagram, level, hasBadges) then { discussions, reader, summary }}
   <DiscussionsPanel
     {discussions}
     {reader}
     findObjectName={(kind, objectId) => nameInPreview(diagram, kind, objectId)}
     {now}
+    unreadCount={summary.unreadCount}
     newThreadAnchor={() => selectedPreviewAnchor(editor)}
     onShowOnCanvas={showOnCanvas}
     onCopyLink={(threadId) =>

@@ -147,6 +147,7 @@
   import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
 
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
+  import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
   import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
   import type { PreviewCanvasView } from "./preview-canvas-view.ts";
   import { createPreviewAccess } from "./preview-access.ts";
@@ -387,6 +388,10 @@
   /** The Discussions tab and what opens it, in a build that has it. */
   const areBadgesShown = shownOnOpen === "discussion-badges";
   const discussions = createPreviewDiscussionsAccess?.(editor, diagram, shownLevel, areBadgesShown);
+  let discussionSummary = $state.raw<DiscussionSummary | null>(null);
+  if (areBadgesShown) {
+    void discussions?.loadSummary().then((summary) => (discussionSummary = summary));
+  }
   // Without the tab, in the static build, the panel shows Issues.
   if (shownOnOpen === "discussions") {
     editor.showRightPanelTab("discussions");
@@ -1606,6 +1611,9 @@
                 {
                   id: "discussions" as const,
                   label: discussions.label,
+                  ...(discussionSummary !== null && discussionSummary.unreadCount > 0
+                    ? { count: discussionSummary.unreadCount, countNote: discussions.unreadNote }
+                    : {}),
                   content: discussionsContent,
                 },
               ]

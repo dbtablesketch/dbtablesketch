@@ -45,6 +45,7 @@
     reader={{ userId, level: discussions.level }}
     findObjectName={(kind, objectId) => discussions.nameOf(kind, objectId)}
     {now}
+    unreadCount={discussions.summary.unreadCount}
     {openCount}
     end={discussions.end}
     newThreadAnchor={() => discussions.selectedAnchor}

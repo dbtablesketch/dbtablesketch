@@ -2,16 +2,15 @@ import { describe, expect, test } from "vitest";
 
 import {
   badgeHeight,
+  badgesInView,
   badgeText,
+  boxOfBadge,
   groupNameBox,
   peopleNamesBox,
   placeBadges,
   type BadgeBox,
   type DiscussedBox,
-  type PlacedBadge,
 } from "./badge-places.ts";
-
-const wholeCanvas: BadgeBox = { x: -5000, y: -5000, width: 10_000, height: 10_000 };
 
 function discussedBox(changes: Partial<DiscussedBox> = {}): DiscussedBox {
   return {
@@ -30,21 +29,11 @@ function discussedBox(changes: Partial<DiscussedBox> = {}): DiscussedBox {
   };
 }
 
-/** What the badge covers, in diagram units. */
-function coveredBy(badge: PlacedBadge): BadgeBox {
-  return {
-    x: badge.badgeX,
-    y: badge.badgeY,
-    width: badge.badgeWidth * badge.scale,
-    height: badgeHeight * badge.scale,
-  };
-}
-
 function placeOne(box: DiscussedBox, obstacles: BadgeBox[] = [], zoom = 1): BadgeBox {
   const others = obstacles.map((obstacle, index) => ({ ...obstacle, objectId: `other-${index}` }));
-  const badges = placeBadges([box], [{ ...box }, ...others], wholeCanvas, zoom);
+  const badges = placeBadges([box], [{ ...box }, ...others], zoom);
   expect(badges).toHaveLength(1);
-  return coveredBy(badges[0]!);
+  return boxOfBadge(badges[0]!);
 }
 
 const areMeeting = (first: BadgeBox, second: BadgeBox) =>
@@ -104,6 +93,19 @@ describe("DS-03.3 a discussion badge covers nothing of its object or another", (
     }
   });
 
+  test("it covers no other badge, as that of a group around it or of a table that touches it", () => {
+    const group = discussedBox({ objectId: "sales", kind: "group", x: -20, y: -50, width: 280 });
+    const table = discussedBox();
+    const neighbor = discussedBox({ objectId: "orders", x: 240 });
+    const boxes = [group, table, neighbor];
+    for (const zoom of [0.25, 0.33, 0.5, 1, 2]) {
+      const [first, second, third] = placeBadges(boxes, [table, neighbor], zoom).map(boxOfBadge);
+      expect(areMeeting(first!, second!), `at ${zoom}`).toBe(false);
+      expect(areMeeting(first!, third!), `at ${zoom}`).toBe(false);
+      expect(areMeeting(second!, third!), `at ${zoom}`).toBe(false);
+    }
+  });
+
   test("the empty part of a group's header is free, and its name is not", () => {
     const region = { x: -20, y: -50, width: 600, height: 300 };
     // At 50% the badge reaches into the header of the group around its table.
@@ -130,7 +132,8 @@ test("DS-03.1 only the badges in view are drawn", () => {
     discussedBox({ objectId: "wide", x: 100, y: 300, width: 3000 }),
   ];
   const view = { x: -100, y: -100, width: 800, height: 600 };
-  expect(placeBadges(boxes, [], view, 1).map(({ objectId }) => objectId)).toEqual(["users"]);
+  const shown = badgesInView(placeBadges(boxes, [], 1), view);
+  expect(shown.map(({ objectId }) => objectId)).toEqual(["users"]);
 });
 
 test("DS-03.1 a badge writes out numbers up to 99", () => {

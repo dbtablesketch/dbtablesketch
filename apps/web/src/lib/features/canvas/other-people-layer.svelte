@@ -60,6 +60,11 @@
         }),
   );
 
+  $effect(() => {
+    canvas.placedOtherSelections = placedSelections;
+    return () => (canvas.placedOtherSelections = []);
+  });
+
   /** Null beside the canvas, where a drag that began on it may have taken the pointer. */
   function pointOnCanvas({ clientX, clientY }: ScreenPoint) {
     const { left, top, right, bottom } = container.getBoundingClientRect();

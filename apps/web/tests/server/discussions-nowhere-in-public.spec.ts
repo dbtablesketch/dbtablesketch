@@ -7,6 +7,7 @@ import { docsHeading } from "../e2e/docs-public-pages";
 import { expectFrameMessage, openConnectWindow, signInTitle } from "../e2e/private-embed-pages";
 import { expectSharedView } from "../e2e/shared-view-pages";
 import { expectVersionPage } from "../e2e/version-pages";
+import { badgeOf, badgesShortcut } from "./discussion-badge-steps";
 import { onlineShopId, openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import { discussionRows, openDiscussionsTab, startDiscussionThroughApi } from "./discussion-steps";
 import { expect, test } from "./server-fixture";
@@ -45,7 +46,7 @@ function followDiscussions(page: Page): {
 
 async function expectNoDiscussions(page: Page): Promise<void> {
   const parts = page.locator(
-    "[data-discussions-panel], [data-discussion-row], [data-discussion-thread]",
+    "[data-discussions-panel], [data-discussion-row], [data-discussion-thread], [data-discussion-badge]",
   );
   const words = page.getByText(/discuss/i);
   const named = page.locator('[aria-label*="iscuss"], [title*="iscuss"]');
@@ -53,10 +54,9 @@ async function expectNoDiscussions(page: Page): Promise<void> {
     await expect(parts).toHaveCount(0);
     await expect(words).toHaveCount(0);
     await expect(named).toHaveCount(0);
-    // discussion-badges: the badges of tables, groups and notes go in here (DS-07.4).
   };
   await expectNone();
-  for (const key of ["ControlOrMeta+;", "ControlOrMeta+Shift+;"]) {
+  for (const key of ["ControlOrMeta+;", "ControlOrMeta+Shift+;", badgesShortcut]) {
     await page.keyboard.press(key);
     await expectNone();
   }
@@ -127,6 +127,7 @@ for (const visitorKind of ["a visitor", "the signed-in owner"]) {
     if (isOwner) {
       // The editor has both, so what is looked for above is the right thing.
       await openOnlineShop(page);
+      await expect(badgeOf(page, "orders")).toBeAttached();
       await openDiscussionsTab(page);
       await expect(discussionRows(page)).toHaveCount(1);
       expect(followed.requests).not.toEqual([]);

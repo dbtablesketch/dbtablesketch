@@ -39,6 +39,7 @@
   import { useViewportState } from "#lib/state/viewport-state.svelte.ts";
 
   import { detailForZoom } from "./canvas-geometry.ts";
+  import type { CanvasLayerView } from "./canvas-layer-view.ts";
   import CanvasControls from "./canvas-controls.svelte";
   import CanvasView from "./canvas-view.svelte";
   import { groupRegionFor } from "./flow-elements.ts";
@@ -55,6 +56,8 @@
     controls?: Snippet | undefined;
     /** Who else is here (RT-02); null without a live connection. */
     presence?: DiagramPresence | null;
+    /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
+    layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
   };
 
   let {
@@ -65,6 +68,7 @@
     isOptimizedViewOn,
     controls,
     presence = null,
+    layerOverObjects,
   }: Props = $props();
 
   const commands = useCommandRegistry();
@@ -209,6 +213,7 @@
         {documentVersion}
         {isOptimizedViewOn}
         {presence}
+        {layerOverObjects}
       />
     </SvelteFlowProvider>
     {#snippet failed(error)}

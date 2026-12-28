@@ -29,6 +29,8 @@
     reader: DiscussionReader;
     findObjectName: FindObjectName;
     now: Date;
+    /** The unread discussions of the whole diagram, where that is known. */
+    unreadCount?: number;
     /** Another number reads everything again: the diagram was opened anew, as after a long absence. */
     openCount?: number;
     /** Why nothing is read or written here any more. What shows stays. */
@@ -44,6 +46,7 @@
     reader,
     findObjectName,
     now,
+    unreadCount = 0,
     openCount = 0,
     end = null,
     newThreadAnchor,
@@ -149,6 +152,7 @@
       {readOnlyReason}
       {describeObject}
       {now}
+      {unreadCount}
       place={listPlace}
       onOpenThread={openThread}
       newThreadProblem={newThreadAnchor() === null ? discussionCommandMessages.selectOne : null}

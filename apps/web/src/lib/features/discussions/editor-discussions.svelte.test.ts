@@ -3,30 +3,40 @@ import { expect, test, vi } from "vitest";
 
 import { newObjectId } from "#lib/core";
 
-import { startPanel, usersTable, wholeDiagram } from "./discussions-under-test.ts";
+import {
+  settle,
+  startPanel,
+  startThread,
+  usersTable,
+  wholeDiagram,
+} from "./discussions-under-test.ts";
 import { EditorDiscussions } from "./editor-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
 function startEditor() {
-  const { panel } = startPanel();
+  const { omarsRequests, panel, requests } = startPanel();
   const access = { isEnded: false };
   const opened = { discussions: panel, userId: "ada" } as OpenedDiscussions;
-  const open = vi.fn<() => Promise<OpenedDiscussions>>(async () => opened);
+  const open = vi.fn<(onChange: () => void) => Promise<OpenedDiscussions>>(async () => opened);
   const showRightPanelTab = vi.fn();
+  const layout = {
+    isRightPanelOpen: false,
+    rightPanelTab: "issues" as const,
+    setRightPanelOpen: vi.fn(),
+    showRightPanelTab,
+    areDiscussionBadgesShown: true,
+    toggleDiscussionBadges: vi.fn(),
+  };
   const discussions = new EditorDiscussions({
-    layout: {
-      isRightPanelOpen: false,
-      rightPanelTab: "issues",
-      setRightPanelOpen: vi.fn(),
-      showRightPanelTab,
-    },
+    layout,
     selection: { selectedIds: [] },
     index: { get: () => undefined },
     level: () => "comment",
     isAccessEnded: () => access.isEnded,
+    readSummary: requests.readSummary,
     open,
   });
-  return { access, discussions, open, panel, showRightPanelTab };
+  return { access, discussions, omarsRequests, open, panel, requests, showRightPanelTab };
 }
 
 test("DS-10.6 the panel is loaded when it is first asked for, and once", async () => {
@@ -112,4 +122,35 @@ test("RT-04.4 an account that stays gets a panel of its own, without what the ot
   await vi.waitFor(() => expect(discussions.opened?.userId).toBe("omar"));
   expect(discussions.opened?.discussions).toBe(omarsPanel);
   expect(discussions.hasUnsentText).toBe(false);
+});
+
+test("DS-03.1 the objects with open discussions have badges, and the whole diagram has none", async () => {
+  const { discussions, omarsRequests } = startEditor();
+  await startThread(omarsRequests, "Why?", usersTable);
+  await startThread(omarsRequests, "What is this for?");
+  await discussions.summary.read();
+  expect(discussions.discussedObjects).toEqual([
+    { anchor: usersTable, openCount: 1, unreadCount: 0 },
+  ]);
+});
+
+test("DS-03.2 a badge opens the panel with the discussions of its object", async () => {
+  const { discussions, omarsRequests, panel, showRightPanelTab } = startEditor();
+  const threadId = await startThread(omarsRequests, "Why?", usersTable);
+  await startThread(omarsRequests, "What is this for?");
+  discussions.showThreadsOf({ kind: "table", id: "users" });
+  expect(showRightPanelTab).toHaveBeenCalledWith("discussions");
+  await vi.waitFor(() => expect(panel.listedThreads.map(({ id }) => id)).toEqual([threadId]));
+});
+
+test("DS-03.4 the numbers of another account are forgotten and none are read for it", async () => {
+  const { discussions, omarsRequests, requests } = startEditor();
+  await startThread(omarsRequests, "Why?", usersTable);
+  await discussions.summary.read();
+  discussions.followAccount(true);
+  expect(discussions.discussedObjects).toEqual([]);
+  vi.mocked(requests.readSummary).mockClear();
+  await discussions.summary.read();
+  await settle();
+  expect(requests.readSummary).not.toHaveBeenCalled();
 });

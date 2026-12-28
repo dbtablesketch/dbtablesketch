@@ -112,7 +112,7 @@ describe("each request and its answer", () => {
 
   test("DS-02.6 the list is read by its status and cursor", async () => {
     const { client, requests } = clientAnswering(listBody);
-    expect(await client.listThreads("open", null)).toEqual({
+    expect(await client.listThreads("open", null, null)).toEqual({
       threads: [
         {
           id: "thread",
@@ -126,10 +126,12 @@ describe("each request and its answer", () => {
       nextCursor: "7",
       discussionCount: 9,
     });
-    await client.listThreads("resolved", "7");
+    await client.listThreads("resolved", "7", null);
+    await client.listThreads("open", null, { kind: "table", id: "a&b" });
     expect(requests.map(({ path }) => path)).toEqual([
       `${discussionsPath}?status=open`,
       `${discussionsPath}?status=resolved&cursor=7`,
+      `${discussionsPath}?status=open&anchor_kind=table&anchor_id=a%26b`,
     ]);
   });
 
@@ -192,7 +194,7 @@ describe("each request and its answer", () => {
 
 describe("an answer with another shape is refused", () => {
   const readThread = (client: DiscussionRequests) => client.readThread("thread", null);
-  const listThreads = (client: DiscussionRequests) => client.listThreads("open", null);
+  const listThreads = (client: DiscussionRequests) => client.listThreads("open", null, null);
   const readSummary = (client: DiscussionRequests) => client.readSummary();
   const threadPageBody = { ...threadBody, messages: [messageBody], next_cursor: null };
   const withMessage = (changes: object) => ({

@@ -101,30 +101,87 @@ export function peopleNamesBox({ people, place }: PlacedSelection, zoom: number)
   return { x, y: place.y - heightOfNames(names.length, zoom), width, height };
 }
 
-/** The badges to draw in this view (`view` in diagram units). */
+/**
+ * Every badge at its place, in the order of the boxes, whatever the canvas shows: a pan moves none and
+ * asks for none of this again. Each keeps clear of the obstacles and of the badges before it.
+ */
 export function placeBadges(
   discussedBoxes: readonly DiscussedBox[],
   obstacles: readonly BadgeObstacle[],
-  view: BadgeBox,
   zoom: number,
 ): PlacedBadge[] {
-  const scale = badgeScale(zoom);
-  // The farthest that a badge reaches from its object.
-  const reach = (badgeWidthOf(100, 1) + distanceFromCorner) * scale + distanceFromCorner;
-  const boxesNear = discussedBoxes.filter((box) => areMeeting(box, grownBy(view, reach)));
-  if (boxesNear.length === 0) {
+  if (discussedBoxes.length === 0) {
     return [];
   }
-  const obstaclesNear = obstacles.filter((box) => areMeeting(box, grownBy(view, reach)));
-  return boxesNear.flatMap((box) => {
+  const scale = badgeScale(zoom);
+  const taken = new ObstacleGrid();
+  for (const obstacle of obstacles) {
+    taken.add(obstacle);
+  }
+  return discussedBoxes.map((box) => {
     const badgeWidth = badgeWidthOf(box.openCount, box.unreadCount);
     const size = { width: badgeWidth * scale, height: badgeHeight * scale };
-    const others = obstaclesNear.filter(({ objectId }) => objectId !== box.objectId);
-    const place = freestOf(placesAround(box, size, scale, zoom), others);
-    return areMeeting(place, view)
-      ? [{ ...box, badgeX: place.x, badgeY: place.y, badgeWidth, scale }]
-      : [];
+    const places = placesAround(box, size, scale, zoom);
+    const others = taken.near(places).filter(({ objectId }) => objectId !== box.objectId);
+    const place = freestOf(places, others);
+    taken.add({ ...place, objectId: `badge of ${box.objectId}` });
+    return { ...box, badgeX: place.x, badgeY: place.y, badgeWidth, scale };
   });
+}
+
+/** What a badge covers, in diagram units. */
+export function boxOfBadge({ badgeX, badgeY, badgeWidth, scale }: PlacedBadge): BadgeBox {
+  return { x: badgeX, y: badgeY, width: badgeWidth * scale, height: badgeHeight * scale };
+}
+
+/** The badges of which something shows in this view (in diagram units). */
+export function badgesInView(badges: readonly PlacedBadge[], view: BadgeBox): PlacedBadge[] {
+  return badges.filter((badge) => areMeeting(boxOfBadge(badge), view));
+}
+
+/** Whether all of a badge shows in this view. */
+export function isWhollyInView(badge: PlacedBadge, view: BadgeBox): boolean {
+  const { x, y, width, height } = boxOfBadge(badge);
+  return (
+    x >= view.x &&
+    y >= view.y &&
+    x + width <= view.x + view.width &&
+    y + height <= view.y + view.height
+  );
+}
+
+/** The obstacles by the cells they reach into, so a badge looks only at those near it. */
+class ObstacleGrid {
+  static readonly #cellSize = 400;
+  readonly #cells = new Map<string, BadgeObstacle[]>();
+
+  add(obstacle: BadgeObstacle): void {
+    for (const cell of ObstacleGrid.#cellsOf(obstacle)) {
+      const known = this.#cells.get(cell);
+      if (known) {
+        known.push(obstacle);
+      } else {
+        this.#cells.set(cell, [obstacle]);
+      }
+    }
+  }
+
+  /** Each obstacle once that may meet one of these boxes. */
+  near(boxes: readonly BadgeBox[]): BadgeObstacle[] {
+    const cells = new Set(boxes.flatMap((box) => ObstacleGrid.#cellsOf(box)));
+    return [...new Set([...cells].flatMap((cell) => this.#cells.get(cell) ?? []))];
+  }
+
+  static #cellsOf({ x, y, width, height }: BadgeBox): string[] {
+    const cellAt = (position: number) => Math.floor(position / ObstacleGrid.#cellSize);
+    const cells: string[] = [];
+    for (let column = cellAt(x); column <= cellAt(x + width); column += 1) {
+      for (let row = cellAt(y); row <= cellAt(y + height); row += 1) {
+        cells.push(`${column} ${row}`);
+      }
+    }
+    return cells;
+  }
 }
 
 /** The places for a badge, the best one first. */
@@ -190,13 +247,4 @@ function areMeeting(first: BadgeBox, second: BadgeBox): boolean {
     first.y < second.y + second.height &&
     second.y < first.y + first.height
   );
-}
-
-function grownBy(box: BadgeBox, distance: number): BadgeBox {
-  return {
-    x: box.x - distance,
-    y: box.y - distance,
-    width: box.width + distance * 2,
-    height: box.height + distance * 2,
-  };
 }

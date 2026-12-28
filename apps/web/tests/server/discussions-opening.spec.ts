@@ -19,6 +19,7 @@ import { setUpThroughApi } from "./account-steps";
 import { openOnlineShop, openOnlineShopFromServer } from "./diagram-steps";
 import {
   discussedObject,
+  discussionsAddress,
   discussionsPanel,
   discussionsTab,
   newDiscussionField,
@@ -205,13 +206,18 @@ for (const side of sides) {
       .getByRole("region", { name: "Discussions" });
     await expect(section).toContainText("Show or hide discussions");
     await expect(section).toContainText("New discussion");
+    await expect(section).toContainText("Show or hide discussion badges");
     await page.keyboard.press("Escape");
     await expect(section).toHaveCount(0);
 
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill("discussion");
-    await expect(palette.getByRole("option")).toHaveText([/Discussions/, /New discussion/]);
+    await expect(palette.getByRole("option")).toHaveText([
+      /Discussions/,
+      /New discussion/,
+      /Show discussion badges/,
+    ]);
     await palette.getByRole("option", { name: /New discussion/ }).click();
     await expectEmptyFieldAbout(page, "Whole diagram");
   });
@@ -236,7 +242,8 @@ test("DS-10.6 the panel and its Markdown parser are loaded when the tab is first
   await expect(discussionsTab(page)).toBeVisible();
   expect(await hasPanel()).toBe(false);
   expect(await hasParser()).toBe(false);
-  expect(requests).toEqual([]);
+  // The numbers of the badges and of the tab (DS-03.7).
+  await expect.poll(() => requests).toEqual([`GET ${discussionsAddress}/summary`]);
 
   await discussionsTab(page).click();
   await expect(discussionsPanel(page)).toContainText("No open discussions.");

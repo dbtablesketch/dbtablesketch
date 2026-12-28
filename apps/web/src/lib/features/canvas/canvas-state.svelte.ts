@@ -17,6 +17,7 @@ import type { ScreenPointer } from "#lib/features/canvas-ui/edge-scroll.ts";
 import type { HoveredLine } from "#lib/features/canvas-ui/line-hover.ts";
 import type { ManualRoute } from "#lib/features/canvas-ui/manual-route.ts";
 import type { NoteResizeHandle } from "#lib/features/canvas-ui/note-styles.ts";
+import type { PlacedSelection } from "#lib/features/presence/selected-place.ts";
 import { IdFlags } from "#lib/state/id-flags.svelte.ts";
 
 import { tableColorStyle } from "./table-colors.ts";
@@ -205,6 +206,9 @@ export class CanvasState {
   isDimmed(tableId: Id): boolean {
     return this.#dimmedFlags.isOn(tableId);
   }
+
+  /** What other people have selected with their names beside it (RT-02.3), set by their layer. */
+  placedOtherSelections = $state.raw<readonly PlacedSelection[]>([]);
 
   /** The canvas zoom, for sizes that stay the same on screen (resize edges, dots). */
   zoom = $state(1);

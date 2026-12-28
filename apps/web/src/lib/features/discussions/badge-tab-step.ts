@@ -9,7 +9,9 @@ import { pageTabbables } from "#lib/features/shell/focus-outside-region.ts";
 
 export type BadgeTabStep =
   | Extract<TableKeyStep, { kind: "focus-table" | "focus-element" }>
-  | { kind: "focus-badge"; objectId: string };
+  | { kind: "focus-badge"; objectId: string }
+  /** The badge's object is not in the page: it has to be drawn before the step can be told. */
+  | { kind: "draw-object"; objectId: string };
 
 /** How a canvas's objects are found in its page. */
 export type BadgeTabStops = {
@@ -28,8 +30,10 @@ function objectIdOfBadge(element: Element | undefined): string | null {
   return element?.getAttribute(badgeAttribute) ?? null;
 }
 
-/** Where a key press goes when a badge has a part in it, or null for what happens without badges. */
-export function badgeTabStep(event: KeyboardEvent, stops: BadgeTabStops): BadgeTabStep | null {
+/** What Tab was pressed on, null for another key and where Tab belongs to a dialog or a menu. */
+export function tabPressOf(
+  event: KeyboardEvent,
+): { target: HTMLElement; direction: 1 | -1 } | null {
   const { target } = event;
   if (
     event.key !== "Tab" ||
@@ -41,13 +45,24 @@ export function badgeTabStep(event: KeyboardEvent, stops: BadgeTabStops): BadgeT
   ) {
     return null;
   }
-  const direction = event.shiftKey ? -1 : 1;
+  return { target, direction: event.shiftKey ? -1 : 1 };
+}
+
+/** Where Tab goes when a badge has a part in it, or null for what happens without badges. */
+export function badgeTabStep(
+  target: HTMLElement,
+  direction: 1 | -1,
+  stops: BadgeTabStops,
+): BadgeTabStep | null {
   const everyStop = pageTabbables();
   const otherStops = everyStop.filter((element) => objectIdOfBadge(element) === null);
 
   const badgeObjectId = objectIdOfBadge(target);
   const objectId = badgeObjectId ?? stops.objectIdAt(target);
   const objectStop = objectId === null ? null : stops.stopOf(objectId);
+  if (badgeObjectId !== null && objectStop === null) {
+    return { kind: "draw-object", objectId: badgeObjectId };
+  }
   // An object can have stops of its own, as a table's comment icons.
   const lastOwnStop = objectStop
     ? otherStops.findLast((element) => objectStop.contains(element))

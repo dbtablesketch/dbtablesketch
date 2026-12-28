@@ -77,18 +77,25 @@ describe("pages of the list", () => {
     expect(listedIds()).toHaveLength(60);
   });
 
-  test("DS-03.2 the threads of one object are looked for on later pages too", async () => {
-    const started = startPanel();
-    const { panel, omarsRequests } = started;
+  test("DS-03.2 the server gives the threads of one object, wherever they are in the list", async () => {
+    const { panel, omarsRequests, requests } = startPanel();
     const threadId = await startThread(omarsRequests, "Why?", usersTable);
     for (let number = 1; number <= 110; number += 1) {
       await startThread(omarsRequests, `Question ${number}`);
     }
     await panel.load();
-    await panel.listThreadsOf(usersTable);
+    await panel.showStatus("resolved");
+    vi.mocked(requests.listThreads).mockClear();
+    panel.askForThreadsOf({ kind: "table", id: "users" });
+    await vi.waitFor(() => expect(panel.list.kind).toBe("ready"));
+    // A badge counts open discussions.
+    expect(panel.status).toBe("open");
+    expect(panel.isFocusWanted).toBe(true);
     expect(panel.listedThreads.map((thread) => thread.id)).toEqual([threadId]);
+    expect(requests.listThreads).toHaveBeenCalledTimes(1);
+
     await panel.listThreadsOf(null);
-    expect(panel.listedThreads).toHaveLength(111);
+    expect(panel.listedThreads).toHaveLength(50);
   });
 });
 

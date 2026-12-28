@@ -3,6 +3,7 @@
 // each person has requests of their own on the same threads.
 import type {
   AnchorNumbers,
+  DiscussedObjectId,
   DiscussionAnchor,
   DiscussionMessage,
   DiscussionParticipant,
@@ -86,7 +87,8 @@ export class FakeDiscussions {
         requireComment();
         this.#deleteThread(person, canDeleteAnybodys, threadId);
       },
-      listThreads: async (status, cursor) => this.#listThreads(person, status, cursor),
+      listThreads: async (status, cursor, object) =>
+        this.#listThreads(person, status, cursor, object),
       readSummary: async () => this.#readSummary(person),
       markAllRead: async (discussionCount) => {
         const readBefore = Math.min(discussionCount, this.#discussionCount);
@@ -278,11 +280,17 @@ export class FakeDiscussions {
     person: DiscussionParticipant,
     status: DiscussionStatus,
     cursor: string | null,
+    object: DiscussedObjectId | null,
   ): ThreadListPage {
     const readBefore = this.#readBeforeOf(person);
     const before = cursor === null ? Number.POSITIVE_INFINITY : Number(cursor);
     const found = [...this.#threads.values()]
-      .filter((stored) => stored.thread.status === status && placeOf(stored) < before)
+      .filter(
+        (stored) =>
+          stored.thread.status === status &&
+          placeOf(stored) < before &&
+          (object === null || anchorKey(stored.thread.anchor) === anchorKey(object)),
+      )
       .sort((first, second) => placeOf(second) - placeOf(first));
     const onPage = found.slice(0, threadsOnPage);
     const last = onPage.at(-1);

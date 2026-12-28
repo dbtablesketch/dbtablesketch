@@ -1,9 +1,17 @@
-// The discussions of the diagram open in the editor (DS-02): the commands that open them, and the
-// panel with its state once it was loaded, which outlives the tab. Nothing of the panel is loaded
-// before the tab is first shown (DS-10.6).
+// The discussions of the diagram open in the editor (DS-02): the commands that open them, their numbers
+// (DS-03), and the panel with its state once it was loaded, which outlives the tab. Nothing of the
+// panel is loaded before the tab is first shown (DS-10.6).
+import { untrack } from "svelte";
+import { on } from "svelte/events";
+
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
 import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
-import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
+import type {
+  AnchorNumbers,
+  DiscussedObjectId,
+  DiscussionAnchor,
+  DiscussionSummary as SummaryAnswer,
+} from "#lib/server-api/discussions-client.ts";
 import type { DiagramIndex } from "#lib/state/diagram-index.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
@@ -15,6 +23,7 @@ import {
   type DiscussionCommandPorts,
 } from "./discussion-commands.ts";
 import type { DiscussionsEnd } from "./discussion-rights.ts";
+import { DiscussionSummary } from "./discussion-summary.svelte.ts";
 import type { DiscussionsState } from "./discussions-state.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
@@ -26,14 +35,20 @@ export type EditorDiscussionsPorts = {
   level: () => AccessLevel | null;
   /** Whether the diagram was deleted or is out of the person's reach. */
   isAccessEnded: () => boolean;
-  /** Loads the panel and who reads it. */
-  open: () => Promise<OpenedDiscussions>;
+  readSummary: () => Promise<SummaryAnswer>;
+  /** Loads the panel and who reads it. `onChange` is to be called after each own write and read mark. */
+  open: (onChange: () => void) => Promise<OpenedDiscussions>;
 };
+
+/** An object of the diagram with open discussions, and how many. */
+export type ObjectNumbers = AnchorNumbers & { anchor: DiscussedObjectId };
 
 export class EditorDiscussions {
   /** The panel and its state, null until they are loaded. */
   opened = $state.raw<OpenedDiscussions | null>(null);
   hasFailed = $state(false);
+
+  readonly summary: DiscussionSummary;
 
   readonly commands: EditorCommand[];
   readonly findMenuItem: FindDiscussMenuItem;
@@ -49,6 +64,10 @@ export class EditorDiscussions {
 
   constructor(ports: EditorDiscussionsPorts) {
     this.#ports = ports;
+    this.summary = new DiscussionSummary({
+      readSummary: ports.readSummary,
+      canRead: () => this.isOffered && this.end === null,
+    });
     const commandPorts: DiscussionCommandPorts = {
       layout: ports.layout,
       isOffered: () => this.isOffered,
@@ -59,6 +78,15 @@ export class EditorDiscussions {
     this.commands = createDiscussionCommands(commandPorts);
     this.findMenuItem = createDiscussMenuItems(commandPorts);
   }
+
+  /** What has a badge while the badges show (DS-03.1, DS-08.1); the whole diagram never has one. */
+  readonly discussedObjects: readonly ObjectNumbers[] = $derived.by(() =>
+    this.isOffered && this.#ports.layout.areDiscussionBadgesShown
+      ? this.summary.anchors.filter(
+          (numbers): numbers is ObjectNumbers => numbers.anchor.kind !== "diagram",
+        )
+      : [],
+  );
 
   get isOffered(): boolean {
     return this.#ports.level() !== null;
@@ -89,11 +117,35 @@ export class EditorDiscussions {
   followAccount(isOtherAccount: boolean): void {
     const wasOtherAccount = this.#isOtherAccount;
     this.#isOtherAccount = isOtherAccount;
+    if (isOtherAccount) {
+      // `followDiagram` reads those of whoever is signed in afterwards.
+      this.summary.forget();
+    }
     if (wasOtherAccount && !isOtherAccount && this.opened !== null) {
       this.#earlier = this.opened;
       this.opened = null;
       void this.load();
     }
+  }
+
+  /**
+   * Reads the numbers each time the diagram was opened, and when the page becomes visible again. To be
+   * called while a component is made; `openCount` is null until the diagram is there.
+   */
+  followDiagram(openCount: () => number | null): void {
+    const readableOpenCount = $derived(this.isOffered && this.end === null ? openCount() : null);
+    $effect(() => {
+      if (readableOpenCount !== null) {
+        untrack(() => void this.summary.read());
+      }
+    });
+    $effect(() =>
+      on(document, "visibilitychange", () => {
+        if (document.visibilityState === "visible" && readableOpenCount !== null) {
+          void this.summary.read();
+        }
+      }),
+    );
   }
 
   /** What a new discussion is about, null with several objects selected (DS-02.1). */
@@ -118,6 +170,11 @@ export class EditorDiscussions {
     this.#showInPanel((discussions) => discussions.askForThread(threadId));
   }
 
+  /** Opens the tab with the open discussions of an object, as its badge does (DS-03.2). */
+  showThreadsOf(object: DiscussedObjectId): void {
+    this.#showInPanel((discussions) => discussions.askForThreadsOf(object));
+  }
+
   #showInPanel(show: (discussions: DiscussionsState) => void): void {
     this.#ports.layout.showRightPanelTab("discussions");
     if (this.opened !== null) {
@@ -136,7 +193,7 @@ export class EditorDiscussions {
     this.#isLoading = true;
     this.hasFailed = false;
     try {
-      const newlyOpened = await this.#ports.open();
+      const newlyOpened = await this.#ports.open(() => void this.summary.read());
       const opened = this.#earlier?.userId === newlyOpened.userId ? this.#earlier : newlyOpened;
       this.#earlier = null;
       this.#showAsked?.(opened.discussions);

@@ -1,6 +1,6 @@
-// Every way to open the Discussions tab (DS-02.1, DS-02.2): two commands, the canvas menu's item and
-// their lines in the shortcuts sheet, shared by the editor and the design preview. Only an editor
-// with discussions registers them.
+// Every way to open the Discussions tab (DS-02.1, DS-02.2) and the switch of the badges (DS-08.1): the
+// commands, the canvas menu's item and their lines in the shortcuts sheet, shared by the editor and the
+// design preview. Only an editor with discussions registers them.
 import type { EditorCommand } from "#lib/commands/command-registry.ts";
 import type {
   DiscussMenuItem,
@@ -12,6 +12,7 @@ import type { LayoutState } from "#lib/state/layout-state.svelte.ts";
 
 export const discussionsShortcut = "Mod+;";
 export const newDiscussionShortcut = "Mod+Shift+;";
+export const discussionBadgesShortcut = "Mod+Alt+;";
 
 export type ShortcutSection = { title: string; shortcuts: [string, string][] };
 
@@ -22,6 +23,7 @@ export function createDiscussionShortcutSection(): ShortcutSection {
     shortcuts: [
       [discussionsShortcut, discussionCommandMessages.showOrHide],
       [newDiscussionShortcut, discussionCommandMessages.newDiscussion],
+      [discussionBadgesShortcut, discussionCommandMessages.showOrHideBadges],
     ],
   };
 }
@@ -29,7 +31,12 @@ export function createDiscussionShortcutSection(): ShortcutSection {
 export type DiscussionCommandPorts = {
   layout: Pick<
     LayoutState,
-    "isRightPanelOpen" | "rightPanelTab" | "setRightPanelOpen" | "showRightPanelTab"
+    | "isRightPanelOpen"
+    | "rightPanelTab"
+    | "setRightPanelOpen"
+    | "showRightPanelTab"
+    | "areDiscussionBadgesShown"
+    | "toggleDiscussionBadges"
   >;
   /** Whether the diagram has discussions now: one that was never saved has none. */
   isOffered: () => boolean;
@@ -96,6 +103,14 @@ export function createDiscussionCommands(ports: DiscussionCommandPorts): EditorC
           startNew(anchor);
         }
       },
+    },
+    {
+      id: "view.discussionBadges",
+      label: discussionCommandMessages.showBadges,
+      shortcut: discussionBadgesShortcut,
+      isAvailable: isOffered,
+      isChecked: () => layout.areDiscussionBadgesShown,
+      run: () => layout.toggleDiscussionBadges(),
     },
   ];
 }

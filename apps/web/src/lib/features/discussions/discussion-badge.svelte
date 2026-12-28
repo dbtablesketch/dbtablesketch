@@ -12,9 +12,8 @@
 
   let { badge, onOpen }: { badge: PlacedBadge; onOpen: () => void } = $props();
 
-  const label = $derived(
-    discussionBadgeMessages.label(badge.name, badge.openCount, badge.unreadCount),
-  );
+  const shownCount = $derived(badgeText(badge.openCount));
+  const label = $derived(discussionBadgeMessages.label(badge.name, shownCount, badge.unreadCount));
 </script>
 
 <button
@@ -35,7 +34,7 @@
   }}
 >
   <MessagesSquareIcon aria-hidden="true" class="size-[11px] shrink-0 text-muted-foreground" />
-  <span data-open-count>{badgeText(badge.openCount)}</span>
+  <span data-open-count>{shownCount}</span>
   {#if badge.unreadCount > 0}
     <span data-unread-dot class="size-1.5 shrink-0 rounded-full bg-blueprint"></span>
   {/if}

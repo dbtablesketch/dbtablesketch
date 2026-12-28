@@ -1,9 +1,7 @@
 // The discussion badges on the design preview's canvas (DS-03, `?show=discussion-badges`), with the
 // numbers of a pretend server in the page.
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
-import pixelmatch from "pixelmatch";
-import { PNG } from "pngjs";
+import type { Page } from "@playwright/test";
 
 import {
   boxOf,
@@ -12,10 +10,16 @@ import {
   note,
   selectGroup,
   selectedTables,
-  waitUntilStill,
 } from "../e2e/canvas-behavior-pages";
 import { withOptimizedView } from "../e2e/canvas-diagrams";
 import { setUpThroughApi } from "./account-steps";
+import {
+  badgeOf,
+  badges,
+  expectBadgesMoveNothing,
+  expectNothingCovered,
+  zoomTo,
+} from "./discussion-badge-steps";
 import {
   discussionRows,
   discussionsPanel,
@@ -30,68 +34,9 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 // Until the server is set up every page leads to its setup.
 test.beforeEach(({ request }) => setUpThroughApi(request));
 
-const badges = (page: Page): Locator => page.locator("[data-discussion-badge]");
-const badgeOf = (page: Page, objectId: string): Locator =>
-  page.locator(`[data-discussion-badge="${objectId}"]`);
-const canvas = (page: Page): Locator => page.locator('[data-editor-region="canvas"]');
-const zoomLevel = (page: Page): Locator => page.locator("[data-zoom-level]");
-
 async function openPreview(page: Page, search = "?show=discussion-badges"): Promise<void> {
   await page.goto(`/draw/d/online-shop${search}`);
   await expect(card(page, "orders")).toBeVisible();
-}
-
-/** Sets the zoom with the buttons, whose steps are 100, 90, 75, 67, 50, 33, 25 and 10%. */
-async function zoomTo(page: Page, percent: number): Promise<void> {
-  await page.keyboard.press("ControlOrMeta+0");
-  await expect(zoomLevel(page)).toContainText("100%");
-  for (let press = 0; press < 12; press += 1) {
-    if ((await zoomLevel(page).textContent())?.trim().startsWith(`${percent}%`)) {
-      break;
-    }
-    await page.getByRole("button", { name: "Zoom out" }).click();
-  }
-  await expect(zoomLevel(page)).toContainText(`${percent}%`);
-  await waitUntilStill(card(page, "orders"));
-}
-
-type Box = { x: number; y: number; width: number; height: number };
-const areMeeting = (first: Box, second: Box) =>
-  first.x < second.x + second.width &&
-  second.x < first.x + first.width &&
-  first.y < second.y + second.height &&
-  second.y < first.y + first.height;
-
-/** The badges and what they must not cover, as they are on the screen. */
-async function expectNothingCovered(page: Page, where: string): Promise<void> {
-  const [badgeBoxes, otherBoxes] = await page.evaluate(() => {
-    const boxesOf = (selector: string) =>
-      [...document.querySelectorAll(selector)].map((element) => {
-        const { x, y, width, height } = element.getBoundingClientRect();
-        return { what: `${selector} ${element.textContent?.trim() ?? ""}`, x, y, width, height };
-      });
-    return [
-      boxesOf("[data-discussion-badge]"),
-      [
-        "[data-testid=table-name]",
-        "[data-key-icon]",
-        "[data-column-name]",
-        "[data-connection-handle]",
-        "[data-issue-badge]",
-        "[data-group-name]",
-        "[data-note-node]",
-        "[data-note-resize]",
-        "[data-note-controls]",
-        "[data-group-controls]",
-        "[data-other-selection-names] > span",
-      ].flatMap(boxesOf),
-    ] as const;
-  });
-  expect(badgeBoxes.length, where).toBeGreaterThan(0);
-  const covered = badgeBoxes.flatMap((badge) =>
-    otherBoxes.filter((other) => areMeeting(badge, other)).map((other) => [badge.what, other.what]),
-  );
-  expect(covered, where).toEqual([]);
 }
 
 test("DS-03.1 DS-03.2 tables, groups and notes have badges with their numbers and names", async ({
@@ -101,7 +46,7 @@ test("DS-03.1 DS-03.2 tables, groups and notes have badges with their numbers an
   const names: [objectId: string, shownText: string, name: string][] = [
     ["orders", "3", "orders, 3 open discussions, 1 unread"],
     ["products", "1", "products, 1 open discussion"],
-    ["shipments", "99+", "shipments, 104 open discussions"],
+    ["shipments", "99+", "shipments, 99+ open discussions"],
     ["catalog", "1", "Catalog, 1 open discussion"],
     ["sales", "2", "Sales, 2 open discussions, 2 unread"],
   ];
@@ -151,34 +96,12 @@ test("DS-03.3 a collapsed table has no badge until it is expanded", async ({ pag
   await expect(badgeOf(page, "orders")).toBeVisible();
 });
 
-test("DS-03.3 with the badges hidden the canvas is the same picture as without discussions", async ({
+test("DS-03.3 DS-08.1 with the badges hidden the canvas is the same picture as without them", async ({
   page,
 }) => {
-  const pictures: Record<string, PNG[]> = { "?show=discussion-badges": [], "": [] };
-  for (const [search, picturesHere] of Object.entries(pictures)) {
-    await openPreview(page, search);
-    if (search !== "") {
-      await expect(badges(page).first()).toBeVisible();
-      await page.addStyleTag({
-        content: "[data-discussion-badge] { visibility: hidden !important; }",
-      });
-    }
-    for (const percent of [100, 50, 25]) {
-      await zoomTo(page, percent);
-      await page.mouse.move(0, 0);
-      picturesHere.push(PNG.sync.read(await canvas(page).screenshot({ animations: "disabled" })));
-    }
-  }
-  const [withBadges, without] = Object.values(pictures) as [PNG[], PNG[]];
-  for (const [index, picture] of withBadges.entries()) {
-    const { width, height } = picture;
-    const other = without[index]!;
-    expect([other.width, other.height]).toEqual([width, height]);
-    const differentPixels = pixelmatch(picture.data, other.data, undefined, width, height, {
-      threshold: 0.1,
-    });
-    expect(differentPixels, `picture ${index + 1}`).toBe(0);
-  }
+  await openPreview(page);
+  await expect(badges(page).first()).toBeVisible();
+  await expectBadgesMoveNothing(page, [100, 50, 25]);
 });
 
 test("DS-03.3 a badge makes room for the tools of a selected group and note", async ({ page }) => {
@@ -220,7 +143,7 @@ test("DS-03.2 a click on a badge opens its object's discussions, selects nothing
   expect([tableAfter.width, tableAfter.height]).toEqual([tableBefore.width, tableBefore.height]);
 
   await panelButton(page, "All discussions").click();
-  await expect(discussionRows(page).filter({ hasText: "products" })).toHaveCount(1);
+  await expect(discussionRows(page).filter({ hasText: "for refunds?" })).toHaveCount(1);
 });
 
 test("DS-03.1 DS-03.4 reading and resolving a discussion change its badge", async ({ page }) => {

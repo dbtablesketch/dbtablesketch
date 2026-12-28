@@ -48,6 +48,7 @@
   import { TableActions, provideTableActions } from "#lib/commands/table-actions.svelte.ts";
   import { newObjectId, startCoreWorker } from "#lib/core";
   import { CanvasState, provideCanvasState } from "#lib/features/canvas/canvas-state.svelte.ts";
+  import type { CanvasLayerView } from "#lib/features/canvas/canvas-layer-view.ts";
   import DiagramCanvas from "#lib/features/canvas/diagram-canvas.svelte";
   import CodePane from "#lib/features/code-mode/code-pane.svelte";
   import { CodePaneState } from "#lib/features/code-mode/code-pane-state.svelte.ts";
@@ -573,6 +574,7 @@
       const isOtherAccount = liveSaving?.signedOut === "other_account";
       untrack(() => discussions?.followAccount(isOtherAccount));
     });
+    discussions?.followDiagram(() => (controller.status === "ready" ? session.openCount : null));
   }
   const canvas = provideCanvasState(
     new CanvasState({
@@ -2172,6 +2174,15 @@
     });
   }
 
+  /** Whether something on this canvas has a badge now (DS-03.1); never while presenting (DS-08.3). */
+  const hasDiscussionBadges = $derived(
+    discussions !== null &&
+      discussions.discussedObjects.length > 0 &&
+      !layout.isPresenting &&
+      comparedVersion === null &&
+      !host.isBehindDocs,
+  );
+
   /** The view commands whose keys still work while presenting (CV-20.2). */
   const presentingCommandIds = ["view.zoomIn", "view.zoomOut", "view.fitToView"] as const;
 
@@ -2488,6 +2499,13 @@
             />
           {/snippet}
           {#snippet canvas()}
+            {#snippet discussionBadges(canvasView: CanvasLayerView)}
+              {#await discussionsInEditor?.loadBadges() then DiscussionBadges}
+                {#if DiscussionBadges && discussions}
+                  <DiscussionBadges {discussions} {canvasView} />
+                {/if}
+              {/await}
+            {/snippet}
             <DiagramCanvas
               {session}
               {index}
@@ -2495,6 +2513,7 @@
               {documentVersion}
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
               {presence}
+              layerOverObjects={hasDiscussionBadges ? discussionBadges : undefined}
             />
           {/snippet}
         </CodeSplit>
@@ -2544,6 +2563,12 @@
                   {
                     id: "discussions" as const,
                     label: discussionsInEditor.label,
+                    ...(discussions.summary.unreadCount > 0
+                      ? {
+                          count: discussions.summary.unreadCount,
+                          countNote: discussionsInEditor.unreadNote,
+                        }
+                      : {}),
                     content: discussionsTab,
                   },
                 ]

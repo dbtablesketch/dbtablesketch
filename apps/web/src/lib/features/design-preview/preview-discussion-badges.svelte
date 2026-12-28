@@ -1,6 +1,8 @@
 <!-- The discussion badges on the preview's canvas (`?show=discussion-badges`, DS-03), with the numbers of
      its pretend server. -->
 <script lang="ts">
+  import { untrack } from "svelte";
+
   import {
     groupNameBox,
     peopleNamesBox,
@@ -8,6 +10,7 @@
     type DiscussedBox,
   } from "#lib/features/discussions/badge-places.ts";
   import DiscussionBadgesLayer from "#lib/features/discussions/discussion-badges-layer.svelte";
+  import type { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
   import type { AnchorNumbers } from "#lib/server-api/discussions-client.ts";
   import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
@@ -21,27 +24,12 @@
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
 
-  let numbers = $state.raw<readonly AnchorNumbers[]>([]);
-  $effect(() => {
-    let isShown = true;
-    let stopListening: (() => void) | undefined;
-    void previewDiscussionsOf(diagram, level, true).then(({ readNumbers, listenForChanges }) => {
-      const read = async () => {
-        const newNumbers = await readNumbers();
-        if (isShown) {
-          numbers = newNumbers;
-        }
-      };
-      if (isShown) {
-        stopListening = listenForChanges(() => void read());
-        void read();
-      }
-    });
-    return () => {
-      isShown = false;
-      stopListening?.();
-    };
-  });
+  let summary = $state.raw<DiscussionSummary | null>(null);
+  void previewDiscussionsOf(
+    diagram,
+    untrack(() => level),
+    true,
+  ).then((discussions) => (summary = discussions.summary));
 
   const obstacles = $derived<BadgeObstacle[]>([
     ...canvas.tables.map(({ id, box }) => ({ objectId: id, ...box })),
@@ -88,13 +76,15 @@
 
   /** None while presenting (DS-08.3), and none where tables are names alone (DS-03.3). */
   const discussedBoxes = $derived(
-    canvas.areColumnNamesDrawn && !editor.isPresenting ? numbers.flatMap(discussedBoxOf) : [],
+    canvas.areColumnNamesDrawn && editor.areDiscussionBadgesShown && !editor.isPresenting
+      ? (summary?.anchors ?? []).flatMap(discussedBoxOf)
+      : [],
   );
 
   function openDiscussionsOf({ kind, objectId }: DiscussedBox) {
     editor.showRightPanelTab("discussions");
     void previewDiscussionsOf(diagram, level, true).then(({ discussions }) =>
-      discussions.listThreadsOf({ kind, id: objectId }),
+      discussions.askForThreadsOf({ kind, id: objectId }),
     );
   }
 
