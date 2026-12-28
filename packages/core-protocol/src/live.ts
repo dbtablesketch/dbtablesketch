@@ -66,20 +66,36 @@ export type LiveCodeMessage = {
 /** A change for the server: the payload's `message` of the event `live.send`. */
 export type LiveSentBatch = LiveOperationsMessage | LiveCodeMessage;
 
-/** Where the person is. */
-export type LivePresenceMessage = {
-  type: "presence";
+/** Where somebody is in the diagram and what they have selected. */
+export type LivePosition = {
   /** The place on the canvas, or null when the pointer is elsewhere. */
   cursor: { x: number; y: number } | null;
+  /** At most 1,000 ids. */
   selection: Id[];
   code_selection: { from: number; to: number } | null;
+  /** The revision of the text that `code_selection` is placed in; null exactly when that is. */
+  code_revision: number | null;
   /** The rectangle of the canvas on the screen. */
   view: { x: number; y: number; width: number; height: number } | null;
 };
 
+/** Where the person is: at most 16 KiB, or the server closes the connection. */
+export type LivePresenceMessage = { type: "presence" } & LivePosition;
+
 export type LiveEditorMessage = LiveJoinMessage | LiveSentBatch | LivePresenceMessage;
 
 // From the server.
+
+/** Somebody who has the diagram open. Somebody with two tabs is there twice. */
+export type LivePresentPerson = {
+  connection_id: Id;
+  user_id: Id;
+  /** Their name, never their email; empty when they gave none. */
+  name: string;
+  access: LiveAccess;
+  /** Whether they are neither the diagram's owner nor in its team. */
+  is_guest: boolean;
+} & LivePosition;
 
 /** The editor has joined; the batches it misses follow. */
 export type LiveJoinedMessage = {
@@ -89,8 +105,8 @@ export type LiveJoinedMessage = {
   connection_id: Id;
   /** The person whose connection it is. */
   user_id: Id;
-  /** Who is here. Empty until the server tells them (RT-02). */
-  people: unknown[];
+  /** Everybody who is here, in the order of joining, this connection last. */
+  people: LivePresentPerson[];
 };
 
 /** The diagram has to be loaded again before joining. */
@@ -157,12 +173,25 @@ export type LiveRefusedMessage = {
 /** The person's level is another one now. */
 export type LiveAccessMessage = { type: "access"; access: LiveAccess };
 
+/**
+ * What is new of the others who are here, at most 20 times a second. `left` goes first: a connection
+ * in both has joined again.
+ */
+export type LivePeopleMessage = {
+  type: "presence";
+  /** Those who came or changed, each whole, in the order of joining. */
+  people: LivePresentPerson[];
+  /** The ids of the connections that are gone. */
+  left: Id[];
+};
+
 export type LiveServerMessage =
   | LiveJoinedMessage
   | LiveReloadNeededMessage
   | LiveBatchMessage
   | LiveRefusedMessage
-  | LiveAccessMessage;
+  | LiveAccessMessage
+  | LivePeopleMessage;
 
 // Between the UI and the core.
 

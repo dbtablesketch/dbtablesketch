@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 The server tells who is here
+- [x] Part 1 The server tells who is here (2026-12-28; its tests have only run in CI, see Handoff)
 - [ ] Part 2 People in the preview
 - [ ] Part 3 On the canvas
 - [ ] Part 4 In the code, and Restore
@@ -85,12 +85,18 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-28, adviser): a person's name and level are read when they join and when the server says their level is new; a changed name is seen after the next join. Reason: nothing is asked of the database for a pointer.
 - D6 (2026-12-28, adviser): the version's name goes along in the operation `document.replace` as an optional `restored_version`, a text of the length a version's name may have, which running it ignores. Reason: the batch is stored and sent to who comes back later, so the sentence of RT-07.6 is right for them too; whoever may edit may write any text anyway.
 - D7 (2026-12-28, adviser): somebody who only watches and never moved a pointer is there too, and a tab in the background stays. Reason: D26, nobody watches unseen.
+- D8 (2026-12-28, part 1): `joined.people` has the joining connection too, as the last one. Reason: D3 gives colors by the order of joining, and only a list with everybody in it is the same for all. What follows never has one's own.
+- D9 (2026-12-28, part 1): `presence` from the editor has a field `code_revision`, the revision of the text its `code_selection` is placed in, null exactly when that is. Reason: only the editor knows it; the server would have to guess.
+- D10 (2026-12-28, part 1): name and guest are read again with every change of access the server is told of, not only when the level is new (D5). Reason: a guest who joins the team with the same level is no guest any more.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D7.
-- Files: none yet.
+- Done: part 1. The server sends `presence` with `people` and `left`, and everybody in `joined.people`; positions are held in `features/live/present_people.rs` and written from `outgoing_queue.rs`, at most every 50 ms and only when no batch waits. `cargo clippy`, `cargo fmt --check`, prettier and eslint pass.
+- Not run yet: every test. CI on part 1's commit is open; part 2 reads it first. New: `tests/live_presence.rs` (6 tests), unit tests in `present_people.rs` and `outgoing_queue.rs`, the shared examples in `messages.rs` and `live.test.ts`. Changed: `LiveClient::receive` passes over `presence` (`receive_any` does not), so the other live tests should hold.
+- `bun run check` ends locally with 5 type errors about `wasm-modules/`, which are not built in this worktree; nothing else.
+- Left: parts 2 to 5. The app ignores `presence` so far, and no changelog line is there yet: part 3 adds it, when people see something.
+- For part 2: the shape of a person is `LivePresentPerson` in `packages/core-protocol/src/live.ts` (`LivePosition` for the position).
+- For part 3: take `left` before `people`; filter out the own `connection_id`; send the position again after every `joined`, since joining again starts with an empty one; send at most about 400 ids, since more than 16 KiB closes the connection with 1009; the message is `LivePresenceMessage`, a missing field closes with 1008. Somebody reading the docs is here too, with no `view`. `live-session.svelte.ts` reads messages in one line behind the core's work: presence should not wait there.
+- Decisions: D1 to D10.
+- Files: `crates/dbtablesketch-server/src/features/live/` (`present_people.rs`, `messages.rs`, `outgoing_queue.rs`, `connection.rs`, `service.rs`, `live_diagram.rs`), `AccessRepository::find_person`, `packages/core-protocol/`, `docs/plans/09-core-interface.md`.
 - Open questions: none.

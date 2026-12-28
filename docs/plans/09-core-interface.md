@@ -1180,17 +1180,16 @@ connection with 1008.
 | --- | --- |
 | `join` | `revision` (what `GET` answered or the last one received), `app_version` (the version of the app in the browser, which has to be the server's, below) |
 | `batch` | `batch_id` (UUIDv7), `base_revision` (the last revision received), and either `operations` with `created_ids`, or `code_changes` (as `dbml.edit`'s `changes`, placed in the text of `base_revision` with the batches of `own_waiting` made) with `own_waiting` (`[{ batch_id, code_changes }]`), `created_objects` (`[{ id, kind, name }]`) and, for an undo or a redo of typed code, `reverts` (`{ mode, changes }`), below |
-| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `view` (the visible rectangle) |
+| `presence` | `cursor` (`{ x, y }` on the canvas, or null), `selection` (ids), `code_selection` (`{ from, to }` or null), `code_revision` (the revision of the text that `code_selection` is placed in, null exactly when that is), `view` (the visible rectangle `{ x, y, width, height }`, or null) |
 
 | From the server | Fields |
 | --- | --- |
-| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people`; the missing batches follow |
+| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people` (everybody who is here, in the order of joining, this connection last, each as in `presence`); the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (after 24 hours, or earlier when those after them take 24 MiB), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
-| `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
-| `presence` | the latest of every connection that changed, in one message |
+| `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_read` | `thread_id`, `last_read_number`: only to the same person's other tabs |
 
@@ -1334,6 +1333,16 @@ connection with 1008.
 - **The order of what an editor is told**: `joined`, the missing batches, then
   everything else as it happens. An answer to its own batch comes after all that
   happened before it, so the change that is the reason for a `refused` is there
+- **Presence** (RT-02) is stored nowhere and has no revision. It goes beside the queue of batches:
+  for each connection the server only notes who is new to it, and writes one `presence` with them
+  as they are then, when no other message waits and at least 50 ms after the last one. So older
+  positions are dropped and batches never, and nobody is closed with 4408 for the pointers of
+  others. One's own entry is only in `joined`. A connection in both `left` and `people` has joined
+  again, so `left` goes first. A connection is here from `joined` until it ends, joins again or is
+  told `reload_needed`, whatever its level and also when it sends no `presence`, as the docs do;
+  it has an empty position until then. The name and `is_guest` are read with `joined` and when
+  the server is told of a change of access, and the level is the one the connection was told.
+  The server names no color
 - **Session and level** are asked again every 30 seconds, and the level with each
   `join` and `batch`. An open connection does not renew the session. Whatever changes a
   level or ends a session on this server tells its connections to ask at once, by one
@@ -1360,7 +1369,9 @@ connection with 1008.
   `created_objects` and `reverts` together, are longer than
   `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, or after which the document would be, is
   `refused` with `diagram_too_large`; one that makes the document no longer runs
-  in any case. A `presence` over 16 KiB closes with 1009, and so does any message
+  in any case. A `presence` has at most 1,000 ids, none of them empty, a `from` that is not
+  behind its `to`, and no negative size or revision, else 1008; about 400 ids of the usual
+  length fill the 16 KiB. A `presence` over 16 KiB closes with 1009, and so does any message
   more than 1 MiB over the limit of a batch. The server stops reading at the start
   of such a message, so a browser still sending it may see a lost connection
   instead of the code: the editor must not send the same message again and again
