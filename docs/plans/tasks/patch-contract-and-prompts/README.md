@@ -50,6 +50,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The design preview gets the page first and is built from the same component. Never change what the preview had before.
 - No request leaves the page with anything a person typed or chose; the editor loads no file of it.
 - Other tasks run beside this one in the canvas, the discussions and the pictures: leave `features/canvas/`, `features/discussions/`, `features/sharing/` and `features/thumbnails/` alone.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
