@@ -1,6 +1,6 @@
 // Hiding the discussion badges (DS-08), and the pictures and views that never have them, against the real
 // binary.
-import type { Page, Request } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { card, header } from "../e2e/canvas-behavior-pages";
 import { downloadBytes, openExportWithFormat } from "../e2e/export-images-pages";
@@ -8,6 +8,7 @@ import { pressOnLayout } from "../e2e/keyboard-layout-events";
 import { compareWithCurrent, exitCompare } from "../e2e/version-compare-pages";
 import { openHistoryTab, openVersionPreview, tagVersion } from "../e2e/version-pages";
 import {
+  onlineShopId,
   openOnlineShop,
   pageInAnotherBrowser,
   renameDiagram,
@@ -129,17 +130,22 @@ test("DS-08.3 the exported image is the same with the badges shown and hidden", 
   expect(withBadges.equals(without)).toBe(true);
 });
 
-/** The picture the page sends after a save of the diagram under this name. */
-async function sentPicture(
+/** The picture the server has once the page sent one after a save of the diagram under this name. */
+async function storedPicture(
   page: Page,
   addressEnd: "/thumbnail" | "/share-image",
+  pictureAddress: string,
   diagramName: string,
 ): Promise<Buffer> {
-  const isPicture = (request: Request) =>
-    request.method() === "PUT" && new URL(request.url()).pathname.endsWith(addressEnd);
-  const sent = page.waitForRequest(isPicture);
+  const stored = page.waitForResponse(
+    (answer) =>
+      answer.request().method() === "PUT" && new URL(answer.url()).pathname.endsWith(addressEnd),
+  );
   await renameDiagram(page, diagramName);
-  return (await sent).postDataBuffer()!;
+  expect((await stored).ok()).toBe(true);
+  const picture = await page.request.get(pictureAddress);
+  expect(picture.status()).toBe(200);
+  return picture.body();
 }
 
 for (const addressEnd of ["/thumbnail", "/share-image"] as const) {
@@ -147,15 +153,19 @@ for (const addressEnd of ["/thumbnail", "/share-image"] as const) {
     page,
   }) => {
     await storeOnlineShop(page);
-    await shareOnlineShop(page.request);
+    const shareId = await shareOnlineShop(page.request);
+    const pictureAddress =
+      addressEnd === "/thumbnail"
+        ? `/api/diagrams/${onlineShopId}/thumbnail`
+        : `/api/shared/${shareId}/image.png`;
     await openWholeShop(page);
-    const without = await sentPicture(page, addressEnd, "Corner shop");
+    const without = await storedPicture(page, addressEnd, pictureAddress, "Corner shop");
 
     await startDiscussionThroughApi(page.request, "Why two totals?", orders);
     await openOnlineShop(page, "Corner shop");
     await page.keyboard.press("Shift+1");
     await expect(badgeOf(page, "orders")).toBeVisible();
-    const withBadges = await sentPicture(page, addressEnd, "Market shop");
+    const withBadges = await storedPicture(page, addressEnd, pictureAddress, "Market shop");
     expect(withBadges.length).toBeGreaterThan(500);
     // Neither picture has the diagram's name in it.
     expect(withBadges.equals(without)).toBe(true);

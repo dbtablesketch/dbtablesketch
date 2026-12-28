@@ -52,6 +52,13 @@ for (const zoom of [1, 0.35]) {
     });
     expect(created.status()).toBe(201);
     await startDiscussionsOnTables(page.request, id, text, discussionCount);
+    const discussionRequests: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (pathname.startsWith("/api/") && pathname.includes("/discussions")) {
+        discussionRequests.push(`${request.method()} ${pathname}`);
+      }
+    });
     await page.addInitScript(installFrameRecorder);
     await withOptimizedView(page);
     await saveViewAt(page, id, tableCount, zoom);
@@ -84,6 +91,8 @@ for (const zoom of [1, 0.35]) {
       body: JSON.stringify({ pans, zoomed, panWithout, zoomedWithout }, null, 2),
       contentType: "application/json",
     });
+    // One request has every number, whatever came into view.
+    expect(discussionRequests).toEqual([`GET /api/diagrams/${id}/discussions/summary`]);
     expect(isWithinBudget(pans.at(-1)!), describeReport("pan", pans.at(-1)!)).toBe(true);
     if (zoomed !== null && zoomedWithout !== null) {
       const line = `${describeReport("Zoom with badges", zoomed)}; ${describeReport("without", zoomedWithout)}`;

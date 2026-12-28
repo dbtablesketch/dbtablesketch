@@ -104,7 +104,10 @@ test("DS-03.2 a click on a badge and Enter on it list the open discussions of it
   await expect(discussionRows(page)).toHaveCount(2);
   await expect(discussionRow(page, "Which currency?")).toBeVisible();
   // Nothing was selected, and nothing moved.
-  await expect(card(page, "orders")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('.svelte-flow__node[data-id="orders"]')).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);
   await panelButton(page, "All discussions").click();
   await expect(discussionRows(page)).toHaveCount(3);

@@ -1,6 +1,7 @@
-// 500 discussions on a diagram of 2,000 tables (DS-03.7) against the real binary: the editor asks for the
-// numbers once and for nothing else of discussions before the panel is opened. How fast the canvas stays
-// is measured in tests/performance/discussion-badges-speed.spec.ts.
+// Many discussions on many tables (DS-03.7) against the real binary: the editor asks for the numbers once
+// and for nothing else of discussions before the panel is opened. The 500 on 2,000 tables, and how fast
+// the canvas stays with them, are in tests/performance/discussion-badges-speed.spec.ts: the debug binary
+// here reads the whole diagram for each discussion that is started, which takes minutes for those.
 import { generateDiagram, waitForCanvas } from "../e2e/canvas-diagrams";
 import { setUpThroughApi } from "./account-steps";
 import { badges } from "./discussion-badge-steps";
@@ -9,13 +10,13 @@ import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
-const tableCount = 2000;
-const discussionCount = 500;
+const tableCount = 500;
+const discussionCount = 125;
 
 test(`DS-03.7 with ${discussionCount} discussions on ${tableCount} tables one request has every number`, async ({
   page,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(120_000);
   await setUpThroughApi(page.request);
   const { id, text } = generateDiagram(tableCount);
   const created = await page.request.post("/api/diagrams", {
