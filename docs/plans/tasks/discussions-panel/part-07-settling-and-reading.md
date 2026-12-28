@@ -16,6 +16,10 @@ A thread can be settled and opened again, and is read when it was really seen.
 - One's own answer writes no mark (D11 of the server's plan), and the mark only goes up.
 - Undo of Resolve is `PUT .../status` with `open`; Ctrl/Cmd+Z never does it.
 - A resolved thread can be answered by somebody else a moment before: the server's answer has the status that holds.
+- Holding the first push worked in part 6 (it found a real fault of Ctrl/Cmd+Shift+;): do the same. Build and commit this part, wait in the background until `server e2e` has ended on `2cdb33d2`, and fix what it found in a commit of its own before the first push. The preview tests (`discussions-preview`, the preview half of `discussions-opening`) run past their first step there for the first time.
+- `discussions-many` measures the 50 ms of a long list there for the first time. The limit is not widened: when it is missed, read the attached numbers and draw less at once.
+- `presence` (#1243) merges soon and changes `diagram-editor.svelte`, `preview-editor.svelte` and `performance-budgets.json` too. When its merge is on `develop`, merge it in at the start or the end of a part, not in the middle, and measure the size of the static build anew: 1,039,423 there and about 900 bytes of this branch.
+- Begin with the check runs of `2cdb33d2`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
