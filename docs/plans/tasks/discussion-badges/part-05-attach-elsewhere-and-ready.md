@@ -15,6 +15,10 @@ A discussion that lost its table finds another home.
 - `PUT .../discussions/{thread_id}/anchor` is there and keeps messages, status and marks (DS-05.4).
 - Drawing a relationship and the presentation's pen are modes of the canvas already: see how Esc and the cursor work there, and that Esc does only one thing. `apps/web/src/lib/features/tables-panel/` lists tables and groups; notes are on the canvas alone, so by keyboard they are reached there.
 - With comment one may attach (D27), though the canvas is read-only then: selecting works there.
+- Nobody has seen the badges on the real canvas, and no server binary is built on the laptop: let one server e2e test take a full page picture at 100%, 50% and 25% zoom, with badges on a table, a group and a note and with the mode of this part, and keep them in what the job uploads (`ci.yml` says when it uploads; when it does so only after a failure, attach them in a way that needs no change of the required checks). Download them, look at them, and say in Handoff what you saw.
+- `develop` has the fold of `discussions-panel` and the criteria up to 1.0.0 by now: merge it in before your first push. `docs/plans/acceptance/` stays as it is there; the adviser ticks.
+- This is the last part: begin with the results of part 4's tests, wait for every check on the head commit, write the pull request's description and run `gh pr ready`.
+- Begin with the check runs of `fa66a788`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
