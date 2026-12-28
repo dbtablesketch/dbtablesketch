@@ -1,0 +1,16 @@
+{
+  "ops": [
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "sales",
+        "name": "sales",
+        "comment": ""
+      }
+    },
+    {
+      "op": "schema.delete",
+      "id": "sales"
+    }
+  ]
+}

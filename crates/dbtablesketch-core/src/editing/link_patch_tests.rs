@@ -150,6 +150,62 @@ fn a_failing_operation_is_named_by_its_index_and_the_links_own_ids() {
     assert_eq!(field["details"]["op_index"], json!(1));
 }
 
+/// A move with a field that no operation reads, beside `op` and in the move.
+fn move_with_unknown_fields(id: &str) -> Value {
+    json!({ "op": "layout.move", "speed": "slow",
+        "moves": [{ "id": id, "x": 10.0, "y": 20.0, "width": 300 }] })
+}
+
+// AC: AL-03.3
+#[test]
+fn a_field_that_nothing_reads_is_named_and_refused() {
+    let mut session = LinkSession::new("mysql");
+    let error = session.refused(json!([table("users"), move_with_unknown_fields("users")]));
+    assert_eq!(error["code"], json!("invalid_op"));
+    assert_eq!(
+        error["details"],
+        json!({ "field": "speed", "op_index": 1 }),
+        "{error}"
+    );
+    assert_eq!(
+        error["message"],
+        json!("layout.move: speed is not a field that can be set")
+    );
+
+    let mut only_in_the_move = move_with_unknown_fields("users");
+    only_in_the_move
+        .as_object_mut()
+        .expect("an operation")
+        .remove("speed");
+    let error = session.refused(json!([table("users"), only_in_the_move]));
+    assert_eq!(
+        error["message"],
+        json!("layout.move, moves: width is not a field that can be set")
+    );
+}
+
+/// Only a patch is refused for such a field: an editor or a file of a later version may have one.
+#[test]
+fn apply_and_a_newer_file_go_on_passing_over_unknown_fields() {
+    let mut session = LinkSession::new("mysql");
+    let document = session.opened(json!([table("users")]));
+    let users = id_of(&document, "tables", "users").to_string();
+    let response = session.send(
+        "apply",
+        json!({ "ops": [move_with_unknown_fields(&users)], "label": "Move", "merge_key": null }),
+    );
+    assert_eq!(response["ok"], json!(true), "{response}");
+    let mut document = session.document();
+    assert_eq!(place_of(&document, "tables", "users"), (10.0, 20.0));
+
+    document["format_version"] = json!(99);
+    document["layout"]["tables"][&users]["speed"] = json!("slow");
+    let read = crate::file_format::read_document(document.to_string().as_bytes())
+        .expect("a newer file can be shown");
+    assert!(read.is_read_only);
+    assert!(read.diagram.layout.tables.contains_key(&users));
+}
+
 // AC: PG-04.3
 #[test]
 fn an_id_made_twice_fails_also_after_its_object_was_deleted() {

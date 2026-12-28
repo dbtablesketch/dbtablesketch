@@ -1,5 +1,6 @@
 // The text of a link with changes (PG-04.3): `{ "ops": [...] }`, a list of the core's operations
-// with ids the link's writer chose. Only its shape is checked here; the core checks each change.
+// with ids the link's writer chose, and the `version` of the format when it has one (AL-03.4).
+// Only its shape is checked here; the core checks each change.
 import type { Operation } from "@dbtablesketch/core-protocol";
 
 import { CoreRequestError } from "#lib/core";
@@ -10,6 +11,9 @@ const largestTextBytes = 10 * 1024 * 1024;
 
 /** Far deeper than any change goes; the core drops a message nested over its own limit. */
 const deepestNesting = 64;
+
+/** The version of the patch format this app reads, as the published contract names it (AL-03.4). */
+const patchVersion = 1;
 
 export type LinkChanges = { ok: true; operations: Operation[] } | { ok: false; message: string };
 
@@ -25,6 +29,12 @@ function isNestedDeeperThan(value: unknown, levels: number): boolean {
 const hasName = (operation: unknown): boolean =>
   typeof (operation as { op?: unknown } | null)?.op === "string";
 
+/** Whether the content names another version than the one this app reads; without one it is 1. */
+function isOfOtherVersion(content: unknown): boolean {
+  const version = (content as { version?: unknown } | null)?.version;
+  return version !== undefined && version !== patchVersion;
+}
+
 /** The link's operations, or what is wrong with the text in words. */
 export function readLinkChanges(text: string): LinkChanges {
   const { changes } = diagramLinkMessages;
@@ -37,9 +47,15 @@ export function readLinkChanges(text: string): LinkChanges {
   } catch (error) {
     return { ok: false, message: changes.notJson((error as Error).message) };
   }
+  // Before anything else of it is read: a later version may have changes this app does not know.
+  if (isOfOtherVersion(content)) {
+    return { ok: false, message: changes.otherVersion };
+  }
   const operations = (content as { ops?: unknown } | null)?.ops;
-  const isOnlyOps = Array.isArray(operations) && Object.keys(content as object).length === 1;
-  if (!isOnlyOps || operations.length === 0) {
+  const hasOnlyKnownFields =
+    Array.isArray(operations) &&
+    Object.keys(content as object).every((field) => field === "ops" || field === "version");
+  if (!hasOnlyKnownFields || operations.length === 0) {
     return { ok: false, message: changes.wrongShape };
   }
   const unnamedIndex = operations.findIndex((operation) => !hasName(operation));

@@ -123,6 +123,18 @@ fn two_columns_added_at_one_place_both_stay() {
     assert_eq!(ids, ["users-id", "users-mood", "saras", "omars"]);
 }
 
+/// `patch.apply` refuses such fields (AL-03.3); an editor of another version is not refused for them.
+#[test]
+fn a_batch_with_fields_nobody_knows_is_read_as_before() {
+    let mut room = Room::new();
+    room.omar
+        .step(json!([{ "op": "layout.move", "speed": "slow",
+        "moves": [{ "id": "users", "x": 10, "y": 6, "width": 300 }] }]));
+    let outcome = room.settle();
+    assert!(outcome.omars_gone.is_empty() && outcome.saras_gone.is_empty());
+    assert_eq!(room.diagram().layout.tables["users"].x, 10.0);
+}
+
 // AC: RT-01.4
 #[test]
 fn the_same_field_keeps_the_last_value_and_names_whose_went() {

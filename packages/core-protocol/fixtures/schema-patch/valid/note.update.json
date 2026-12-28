@@ -1,0 +1,30 @@
+{
+  "ops": [
+    {
+      "op": "group.add",
+      "group": {
+        "id": "content",
+        "name": "Content"
+      },
+      "member_ids": []
+    },
+    {
+      "op": "note.add",
+      "note": {
+        "id": "todo",
+        "content": "Add roles"
+      }
+    },
+    {
+      "op": "note.update",
+      "id": "todo",
+      "set": {
+        "name": null,
+        "content": "Done",
+        "color": "green",
+        "font_size": "s",
+        "group_id": "content"
+      }
+    }
+  ]
+}

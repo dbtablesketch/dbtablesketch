@@ -1,0 +1,51 @@
+{
+  "ops": [
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "sales",
+        "name": "sales",
+        "comment": ""
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "table.update",
+      "id": "users",
+      "set": {
+        "schema_id": "sales",
+        "name": "people",
+        "alias": null,
+        "comment": "Who can sign in",
+        "color": null
+      }
+    }
+  ]
+}

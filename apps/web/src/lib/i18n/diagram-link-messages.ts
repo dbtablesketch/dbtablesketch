@@ -18,6 +18,8 @@ export const diagramLinkMessages = {
     label: "Open a link",
     notJson: (reason: string) => `The changes in this link are not valid JSON: ${reason}`,
     wrongShape: 'The changes in this link must be written as { "ops": [...] }, with at least one.',
+    /** A patch of another version of the format (AL-03.4). */
+    otherVersion: "This link was written for another version of the app.",
     tooDeep: "The changes in this link are nested too deep.",
     tooLarge: "The input is over the 10 MB import limit",
     noName: 'it has no name in "op"',

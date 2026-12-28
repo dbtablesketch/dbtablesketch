@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 The contract (2026-12-29)
-- [ ] Part 2 One truth, one version
+- [x] Part 2 One truth, one version (2026-12-29)
 - [ ] Part 3 The prompts
 - [ ] Part 4 The page
 - [ ] Part 5 The file for agents, and ready
@@ -83,20 +83,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-28, adviser): the source of the rules and examples is a module without imports from the app or the website, in `packages/core-protocol/`. Reason: both use that package's workspace, and neither may import the other.
 - D5 (2026-12-28, adviser): a patch with another `version` is refused before its operations are read. Reason: a later version may have operations that this app would report as mistakes.
 - D6 (2026-12-29, part 1): the contract refuses every unknown field (`additionalProperties: false`), as the operations' types do. The core refuses one inside `set` and inside a new object, but ignores one beside `op` and in a position, a move, a bend, a route or a record's cell; part 2 makes `patch.apply` refuse those too. Reason: AL-03.3 wants an unknown field to fail both, and an ignored typing mistake would lose what the writer meant.
+- D7 (2026-12-29, part 2): `patch.apply` holds the fields beside `op` and in the five inner objects in a list of its own (`editing/patch_fields.rs`), which a test compares with the contract. Reason: the types themselves are also those of files and live batches, which go on passing over unknown fields, and reading each operation into its type would add their readers to `core.wasm`.
+- D8 (2026-12-29, part 2): the app checks a link's `version`; the core gets only `ops`. Any `version` but the number 1 is another version, a text or `null` too. Reason: D5, and a link's text never reaches the core. `/v1` checks its own (`api-creating`).
+- D9 (2026-12-29, part 2): the check for AL-03.5 warns and passes when GitHub does not give the tag, and fails when a stable tag has no patches. Reason: a moved folder would otherwise turn it off unnoticed.
 
 ## Handoff
 
-- Done: part 1. `packages/core-protocol/schema-patch-contract.json` is made from the operations' Rust types: `bun scripts/ci/schema-patch-contract.ts --write` writes it, and the CI step "The patch contract matches its Rust source (AL-03.1)" runs the script without `--write`. It holds a patch for a new diagram at its root (47 operations) and `$defs/proposal` (42), each with `version` (1, optional) and `ops`.
-- Length: 46,921 characters of the 48,000. The bare schema was 73,455 with line breaks and 44,890 without; now each definition has a line of its own, and `op` and `kind` have descriptions too. 1,079 are left, so a longer description needs a shorter one elsewhere (D3).
-- Names for part 2: the refused operations are `$defs/RefusedOperation` (3) and `$defs/RefusedInProposal` (5 more) as an `enum`, from `REFUSED_OPERATIONS` (`editing/link_patch.rs`, which `patch.apply` uses) and `REFUSED_IN_PROPOSALS` (`patch_contract.rs`). Each operation is a definition under its own name, `$defs/table.add`. The package exports the file as `@dbtablesketch/core-protocol/schema-patch-contract.json`. `ajv` compiles it with `strict: true, allowUnionTypes: true`.
-- Size: `core.wasm` before `wasm-bindgen` has 1,714,901 bytes before and after this part, and `schemars` is in neither the server's nor the WebAssembly modules' dependencies.
-- Checked by the adviser on Status, D6, Handoff and the list of changed files; the diff is read while part 2 runs, and what is found goes into its tab. Its tests had not run yet
-- Left: parts 2 to 5.
-- For part 2, where the core and the contract still differ:
-  - The core takes unknown fields in the places D6 names; the contract does not.
-  - The core takes a `schema.add` without `comment` and an `enum.add` without `schema_id`, `values` or `comment`; the contract asks for them, as the types `Schema` and `Enum` do. Types of their own (as `NewTable`) would fix it; the generated protocol types change with them.
-  - A schema cannot say everything the core checks: ids that exist, `horizontal_ys` one fewer than `vertical_xs`, no `height` for a table, a hex color or a note color in `objects.recolor` by the kind of object.
-- Decisions: D1 to D6.
-- Files: `crates/dbtablesketch-core/src/patch_contract.rs`, its example `examples/patch_contract.rs` and the feature `patch-contract`; the marks in `operations/operation_types.rs` and `model/`; `scripts/ci/schema-patch-contract.ts` with its test; `packages/core-protocol/src/schema-patch-contract.test.ts`; `ci.yml`, `changes.ts`, `workflow-gates.test.ts`; `docs/plans/09-core-interface.md`.
-- CI on the commit before this part (`44cda393`) passed. CI on this part's commit is still open. Not run yet: the tests of this part (`schema-patch-contract.test.ts` in both places, `workflow-gates.test.ts`). Part 2 reads those check runs first.
+- Done: parts 1 and 2. The contract and the core are held to each other by `packages/core-protocol/fixtures/schema-patch/`: 54 valid patches (one named after each of the 47 operations, and `.only-required` ones) and 17 invalid ones, each wrong in its last operation alone.
+  - Rust, `tests/schema_patch_fixtures.rs`: `patch.apply` takes the valid ones and refuses the invalid ones at the right `op_index`. It also puts an unknown field into every object of each valid patch, and swaps or removes every value: what the operations' types refuse, the core has to refuse.
+  - Vitest, `schema-patch-contract.test.ts`: the same files and the same unknown fields against the contract, and the walk over `operationTypes`.
+  - `patch.apply` refuses unknown fields everywhere (D6, D7) with "layout.move: speed is not a field that can be set". Tests show that `apply`, a live batch and a newer file still pass over them.
+- `schema.add` and `enum.add` may leave out all but `id` and `name` in the contract, as the core always took them: new types `NewSchema` and `NewEnum`. `ids` of `objects.delete` and `objects.recolor` need at least one entry, as in the core.
+- Version (AL-03.4): `readLinkChanges` refuses another version before it reads anything else of the link. Links without one, or with 1, open.
+- Website: `/schema-patch-contract.json` is `website/app/schema-patch-contract.json/route.ts`, which answers the file's bytes. Part 5 can make `/agents.md` the same way.
+- AL-03.5: `scripts/ci/stable-patch-fixtures.ts`, a step of the Rust job on Ubuntu. It ran here against GitHub: "There is no stable release yet, so there is nothing to compare with."
+- Length: 47,015 characters of the 48,000, so 985 are left.
+- Left: parts 3 to 5.
+- For part 3: the valid patches are examples that both the core and the contract take, `table.add.json` and `relationship.add.json` with every field. What a schema cannot say and a prompt may have to: ids have to exist, `horizontal_ys` is one shorter than `vertical_xs`, a table has no `height`, a row has one value for each column, and `objects.recolor` takes a hex color or a note color by the kind of object.
+- Decisions: D1 to D9.
+- Files: `crates/dbtablesketch-core/src/editing/patch_fields.rs`, `link_patch.rs`, `operations/operation_types.rs`, `model/diagram.rs`; the tests and the fixtures above; `link-changes.ts`, `diagram-link-messages.ts`; `website/lib/schema-patch/`, `website/tests/e2e/schema-patch-contract.spec.ts`; `ci.yml`, `changes.ts`, `workflow-gates.test.ts`; `docs/plans/09-core-interface.md`, `CHANGELOG.md`.
+- Written by hand, since `ts-rs` writes them only in a `cargo test` run: `generated/NewSchema.ts`, `NewEnum.ts`, `SchemaAddOperation.ts` and `EnumAddOperation.ts`. The CI step "Protocol types match their Rust source" compares them.
+- CI on part 1's commit (`572ab93b`) had no failure when part 2 pushed, but was not finished: `wasm`, `pr`, `version` and the macOS Rust job had passed, the Ubuntu and Windows Rust jobs and `website build` were running, and `js`, `docs` and e2e were queued. This push cancels the rest. CI on part 2's commit is still open. Not run yet, none of them ever: every test of parts 1 and 2 not named as passed there, among them `schema_patch_fixtures.rs`, `patch_fields.rs`, `link_patch_tests.rs`, `live_session_tests.rs`, `schema-patch-contract.test.ts` (three places), `link-changes.test.ts`, `stable-patch-fixtures.test.ts` and the website's two. The size of `core.wasm` with the new list was not measured here; the size checks in CI say. Part 3 reads those check runs first.
 - Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.

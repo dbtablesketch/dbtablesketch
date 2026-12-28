@@ -38,11 +38,11 @@ const rustPatterns = [
 // its tests read the fixtures, and the Rust job runs the protocol package's conformance suite
 // against the native core (CR-03.3). They also stay JavaScript changes (the TypeScript side uses
 // them). The generated protocol types' check runs in the Rust job too (CR-03.13), and so do the
-// patch contract's (AL-03.1) and the WebAssembly modules' build with the pinned wasm-bindgen CLI (CR-04.1).
+// patch contract's (AL-03.1, AL-03.5) and the WebAssembly modules' build with the pinned wasm-bindgen CLI (CR-04.1).
 const rustInputPatterns = [
   /^packages\/file-format\/(schema|fixtures)\//,
   /^packages\/core-protocol\//,
-  /^scripts\/ci\/(generated-protocol-types|schema-patch-contract)\.ts$/,
+  /^scripts\/ci\/(generated-protocol-types|schema-patch-contract|stable-patch-fixtures)\.ts$/,
   /^scripts\/build-wasm\.ts$/,
   /^scripts\/ci\/(install-wasm-bindgen|wasm-bindgen-version)\.ts$/,
 ];

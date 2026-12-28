@@ -1,0 +1,21 @@
+{
+  "ops": [
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "status",
+        "name": "status",
+        "values": [
+          {
+            "name": "new",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "enum.delete",
+      "id": "status"
+    }
+  ]
+}

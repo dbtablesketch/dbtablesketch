@@ -166,13 +166,11 @@ pub struct SchemaSection {
 /// A database schema (namespace) such as `public`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
-#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Schema {
     /// The schema's id.
     pub id: Id,
     /// The schema's name.
-    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub name: String,
     /// A free text comment.
     pub comment: String,
@@ -194,17 +192,14 @@ pub struct EnumValue {
 /// A named enum type that columns can use.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
-#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Enum {
     /// The enum's id.
     pub id: Id,
     /// The schema it belongs to, if any.
     #[serde(deserialize_with = "Option::deserialize")]
-    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
     pub schema_id: Option<Id>,
     /// The enum's name.
-    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub name: String,
     /// Its values, in order.
     pub values: Vec<EnumValue>,

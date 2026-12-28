@@ -14,9 +14,9 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::model::{
-    Bend, Check, CodeRelationships, ColumnDefault, ColumnType, Dialect, Enum, EnumValue, FontSize,
-    Id, Identity, Index, IndexKind, IndexPart, RecordValue, Records, ReferentialAction,
-    RelationshipEnd, RelationshipKind, RelationshipRoute, RelationshipStyle, Schema,
+    Bend, Check, CodeRelationships, ColumnDefault, ColumnType, Dialect, EnumValue, FontSize, Id,
+    Identity, Index, IndexKind, IndexPart, RecordValue, Records, ReferentialAction,
+    RelationshipEnd, RelationshipKind, RelationshipRoute, RelationshipStyle,
 };
 
 #[cfg(feature = "patch-contract")]
@@ -265,7 +265,24 @@ pub struct DocumentReplaceOperation {
 #[serde(deny_unknown_fields)]
 pub struct SchemaAddOperation {
     /// The new schema, with a client-made id.
-    pub schema: Schema,
+    pub schema: NewSchema,
+}
+
+/// A new schema: a client-made id and a name, and a comment, which may be left out.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct NewSchema {
+    /// The schema's id.
+    pub id: Id,
+    /// The schema's name.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
+    pub name: String,
+    /// A free text comment.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub comment: Option<String>,
 }
 
 /// Renames a schema or changes its comment.
@@ -315,7 +332,33 @@ pub struct SchemaDeleteOperation {
 pub struct EnumAddOperation {
     /// The new enum, with a client-made id.
     #[serde(rename = "enum")]
-    pub named_enum: Enum,
+    pub named_enum: NewEnum,
+}
+
+/// A new enum: a client-made id and a name, and any other field; those left out take defaults.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct NewEnum {
+    /// The enum's id.
+    pub id: Id,
+    /// The schema it belongs to, or `null` for none.
+    #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub schema_id: Option<Option<Id>>,
+    /// The enum's name.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
+    pub name: String,
+    /// Its values, in order.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub values: Option<Vec<EnumValue>>,
+    /// A free text comment.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub comment: Option<String>,
 }
 
 /// Changes a named enum type.
@@ -1327,6 +1370,7 @@ pub struct LayoutLockOperation {
 #[serde(deny_unknown_fields)]
 pub struct ObjectsDeleteOperation {
     /// The objects' ids.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minItems" = 1)))]
     pub ids: Vec<Id>,
 }
 
@@ -1337,6 +1381,7 @@ pub struct ObjectsDeleteOperation {
 #[serde(deny_unknown_fields)]
 pub struct ObjectsRecolorOperation {
     /// The objects' ids.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minItems" = 1)))]
     pub ids: Vec<Id>,
     /// A hex color (a note takes a note color), or `null` for each object's default.
     #[serde(deserialize_with = "Option::deserialize")]

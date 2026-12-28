@@ -69,6 +69,11 @@ the script without `--write`. A field that takes `null` says so with
 `schemars(extend("nullable" = "optional"))` (`"required"` when it may not be
 left out), since `schemars` cannot tell it from one that may only be left out;
 `schema-patch-contract.test.ts` compares both with the generated types.
+The website serves the same bytes at `/schema-patch-contract.json`. The shared
+patches in `packages/core-protocol/fixtures/schema-patch/` hold the contract
+and the core to each other (AL-03.3): both take each valid one and refuse each
+invalid one, and `scripts/ci/stable-patch-fixtures.ts` runs the valid ones of
+the last stable release too (AL-03.5).
 
 ## Message envelope
 
@@ -214,12 +219,17 @@ link's writer chose them, which may look like names (`"id": "users"`):
 - Every operation is taken but `document.replace`, `objects.paste` and
   `changes.revert`, which carry whole objects with ids of their own
   (`invalid_request`); so are an empty list and a diagram that has objects
+- A field that nothing reads fails with `invalid_op` and `details.field`, also
+  beside `op` and in a position, a move, a bend, a route and a changed cell,
+  where `apply`, live batches and files pass over it (AL-03.3): the writer of
+  a patch follows the contract, so a misspelled field is told
 - Tables and notes the link gives no position (in the operation or by a later
   `layout.move`) are laid out in the same step as `layout.auto` does, rounded
   to `snap_step`, and placed as one block beside the tables they are related
   to, else right of the others, as an import is (CV-06). A copy of a table
   counts as placed when its source is
-- The core never sees the link's text, so the app checks its size and that it
+- The core never sees the link's text, so the app checks its `version` (1, or
+  left out, AL-03.4), its size and that it
   is not nested deeper than JSON messages may be. The TypeScript core answers
   `unsupported`
 

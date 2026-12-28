@@ -1,0 +1,61 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "records.set",
+      "table_id": "users",
+      "records": {
+        "columns": ["users.id", "users.email"],
+        "rows": [
+          [1, "ann@example.com"],
+          [2, null]
+        ]
+      }
+    },
+    {
+      "op": "records.update_cells",
+      "table_id": "users",
+      "cells": [
+        {
+          "row": 1,
+          "column_id": "users.email",
+          "value": "bob@example.com"
+        },
+        {
+          "row": 0,
+          "column_id": "users.id",
+          "value": {
+            "expression": "1 + 2"
+          }
+        }
+      ]
+    }
+  ]
+}

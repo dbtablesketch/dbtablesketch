@@ -15,6 +15,7 @@ mod link_layout;
 mod link_patch;
 mod list_change;
 mod other_batch;
+mod patch_fields;
 mod revert;
 mod revert_fit;
 

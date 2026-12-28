@@ -1,0 +1,66 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "index.add",
+      "table_id": "users",
+      "index": {
+        "id": "users-email",
+        "name": "users_email",
+        "kind": "unique",
+        "method": null,
+        "parts": [
+          {
+            "column_id": "users.email",
+            "order": "asc"
+          }
+        ],
+        "comment": ""
+      }
+    },
+    {
+      "op": "index.update",
+      "id": "users-email",
+      "set": {
+        "name": null,
+        "kind": "index",
+        "method": "btree",
+        "parts": [
+          {
+            "column_id": "users.email",
+            "order": "desc",
+            "length": 20
+          }
+        ],
+        "comment": "To find people"
+      }
+    }
+  ]
+}

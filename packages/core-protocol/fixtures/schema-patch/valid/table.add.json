@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "sales",
+        "name": "sales",
+        "comment": ""
+      }
+    },
+    {
+      "op": "enum.add",
+      "enum": {
+        "id": "status",
+        "name": "status",
+        "values": [
+          {
+            "name": "new",
+            "comment": ""
+          }
+        ]
+      }
+    },
+    {
+      "op": "group.add",
+      "group": {
+        "id": "content",
+        "name": "Content"
+      },
+      "member_ids": []
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "orders",
+        "schema_id": "sales",
+        "name": "orders",
+        "alias": "o",
+        "comment": "Every order",
+        "color": "#3b82f6",
+        "group_id": "content",
+        "records": {
+          "columns": ["orders.id", "orders.placed_at"],
+          "rows": [
+            [
+              1,
+              {
+                "expression": "now()"
+              }
+            ],
+            [2, null]
+          ]
+        },
+        "columns": [
+          {
+            "id": "orders.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "nullable": false,
+            "primary_key": true,
+            "unique": false,
+            "auto_increment": true,
+            "unsigned": true,
+            "identity": {
+              "seed": 1,
+              "increment": 1
+            },
+            "default": null,
+            "checks": [],
+            "comment": "The order's number"
+          },
+          {
+            "id": "orders.status",
+            "name": "status",
+            "type": {
+              "enum_id": "status",
+              "array_dims": 0
+            },
+            "default": {
+              "kind": "string",
+              "value": "new"
+            }
+          },
+          {
+            "id": "orders.size",
+            "name": "size",
+            "type": {
+              "name": "enum",
+              "params": [],
+              "array_dims": 0,
+              "values": ["s", "m"]
+            },
+            "nullable": true,
+            "default": {
+              "kind": "null"
+            }
+          },
+          {
+            "id": "orders.total",
+            "name": "total",
+            "type": {
+              "name": "decimal",
+              "params": [10, 2],
+              "array_dims": 0
+            },
+            "default": {
+              "kind": "number",
+              "value": 0
+            },
+            "checks": [
+              {
+                "id": "orders-total-check",
+                "name": "total_not_negative",
+                "expression": "total >= 0"
+              }
+            ]
+          },
+          {
+            "id": "orders.is_gift",
+            "name": "is_gift",
+            "type": {
+              "name": "boolean",
+              "params": [],
+              "array_dims": 0
+            },
+            "default": {
+              "kind": "boolean",
+              "value": false
+            }
+          },
+          {
+            "id": "orders.placed_at",
+            "name": "placed_at",
+            "type": {
+              "name": "datetime",
+              "params": [],
+              "array_dims": 0
+            },
+            "default": {
+              "kind": "expression",
+              "value": "now()"
+            }
+          }
+        ],
+        "indexes": [
+          {
+            "id": "orders-placed",
+            "name": null,
+            "kind": "index",
+            "method": "btree",
+            "parts": [
+              {
+                "column_id": "orders.placed_at",
+                "order": "desc"
+              },
+              {
+                "column_id": "orders.size",
+                "order": "asc",
+                "length": 1
+              },
+              {
+                "expression": "lower(size)",
+                "order": "asc"
+              }
+            ],
+            "comment": ""
+          }
+        ],
+        "checks": [
+          {
+            "id": "orders-check",
+            "name": null,
+            "expression": "id > 0"
+          }
+        ]
+      },
+      "position": {
+        "x": 80,
+        "y": 120.5
+      }
+    }
+  ]
+}

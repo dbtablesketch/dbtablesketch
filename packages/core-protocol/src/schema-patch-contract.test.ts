@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, test } from "vitest";
@@ -133,6 +133,74 @@ describe("what a patch may hold", () => {
       readFileSync(join(packageFolder, "fixtures", "link-patch", "blog.link.json"), "utf8"),
     );
     expect(forNewDiagram(link), JSON.stringify(forNewDiagram.errors)).toBe(true);
+  });
+});
+
+type PatchFixture = { name: string; patch: { version?: number; ops: Record<string, unknown>[] } };
+
+/** The shared patches, which the Rust core's `schema_patch_fixtures.rs` applies too. */
+function readPatchFixtures(kind: "valid" | "invalid"): PatchFixture[] {
+  const folder = join(packageFolder, "fixtures", "schema-patch", kind);
+  return readdirSync(folder)
+    .sort()
+    .map((fileName) => ({
+      name: basename(fileName, ".json"),
+      patch: JSON.parse(readFileSync(join(folder, fileName), "utf8")) as PatchFixture["patch"],
+    }));
+}
+
+/** Every object in `value`, itself included. */
+function objectsIn(value: unknown): Record<string, unknown>[] {
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  const inner = Object.values(value).flatMap(objectsIn);
+  return Array.isArray(value) ? inner : [value as Record<string, unknown>, ...inner];
+}
+
+describe("the shared patches", () => {
+  test("AL-03.3 every operation is described and has a valid patch, or is named as refused", () => {
+    const refused = definitions.RefusedOperation?.enum ?? [];
+    const patchNames = readPatchFixtures("valid").map(({ name }) => name);
+    for (const operation of operationTypes) {
+      const isDescribed = definitions[operation]?.properties?.op?.const === operation;
+      expect(isDescribed, operation).toBe(!refused.includes(operation));
+      expect(patchNames.includes(operation), `a patch for ${operation}`).toBe(isDescribed);
+    }
+  });
+
+  test("AL-03.3 the valid patches pass, for an existing diagram when it may hold them", () => {
+    const { forNewDiagram, forExistingDiagram } = compileContract();
+    for (const { name, patch } of readPatchFixtures("valid")) {
+      expect(forNewDiagram(patch), `${name}: ${JSON.stringify(forNewDiagram.errors)}`).toBe(true);
+      const mayBeProposed = patch.ops.every(({ op }) => !refusedInProposal.includes(op as string));
+      expect(forExistingDiagram(patch), `${name} as a proposal`).toBe(mayBeProposed);
+    }
+  });
+
+  test("AL-03.3 the invalid patches fail, for their last operation and nothing else", () => {
+    const { forNewDiagram, forExistingDiagram } = compileContract();
+    for (const { name, patch } of readPatchFixtures("invalid")) {
+      expect(forNewDiagram(patch), name).toBe(false);
+      const lastOperation = `/ops/${patch.ops.length - 1}`;
+      for (const { instancePath } of forNewDiagram.errors ?? []) {
+        expect(`${instancePath}/`.startsWith(`${lastOperation}/`), `${name}: ${instancePath}`).toBe(
+          true,
+        );
+      }
+      expect(forExistingDiagram(patch), `${name} as a proposal`).toBe(false);
+    }
+  });
+
+  test("AL-03.3 an unknown field fails wherever it is", () => {
+    const { forNewDiagram } = compileContract();
+    for (const { name, patch } of readPatchFixtures("valid")) {
+      for (const fields of objectsIn(patch)) {
+        fields.unexpected = true;
+        expect(forNewDiagram(patch), `${name}: ${JSON.stringify(fields)}`).toBe(false);
+        delete fields.unexpected;
+      }
+    }
   });
 });
 
