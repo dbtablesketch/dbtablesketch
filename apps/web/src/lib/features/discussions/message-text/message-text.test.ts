@@ -9,10 +9,12 @@ import { readMessage } from "./read-message.ts";
 const knownElements = new Set("div p br strong em code pre blockquote ol ul li a".split(" "));
 const knownAttributes = new Set(["class", "dir", "start", "href", "title", "target", "rel"]);
 
-/** The HTML without the comments Svelte leaves for the browser. */
+/** The HTML between the comments Svelte leaves for the browser. No other comment may be in it. */
 function messageHtml(text: string): string {
   const { body } = render(MessageText, { props: { nodes: readMessage(text) } });
-  return body.replace(/<!--[^>]*-->/g, "");
+  const html = body.split(/<!--[^>]*-->/).join("");
+  expect(html).not.toContain("<!--");
+  return html;
 }
 
 /** The HTML without classes, to compare its elements. */
