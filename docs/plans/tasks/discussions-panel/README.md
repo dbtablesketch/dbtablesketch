@@ -113,6 +113,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   text. A text node can hold line breaks (what shows as typed), so its paragraph keeps `whitespace-pre-wrap`.
   Nothing imports the parser yet; from part 3 on it must stay behind the loader (DS-10.6). The time to
   draw a message in the browser is not measured yet (DS-10.5, part 9).
+- Checked by the adviser on part 1 read (the nodes, the parser behind a cheap look at the text, safe addresses, the attack texts), nothing to change; its CI still ran
 - Left: parts 2 to 9.
 - Decisions: D1 to D7.
 - Files: the folder above, `features/discussions/no-html-from-text.test.ts`, `apps/web/package.json`,

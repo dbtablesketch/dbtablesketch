@@ -20,6 +20,10 @@ Everything the panel does is a tested class before anything is drawn.
 - `request-problem.ts` of `features/teams/` turns a failure into words and knows a lost session.
 - Look for how the app makes a UUID v7 already; the server refuses any other version and spelling.
 - `ds_04_3_a_reply_and_a_resolve_at_once_leave_what_the_last_one_stored` (`crates/dbtablesketch-server/tests/`) failed once on a slow PostgreSQL runner: it gives one request a head start of 100 ms. Have it wait for what it needs (that the first request holds or waits for the row) in place of a time, in a commit of its own.
+- None of part 1's tests had a result at the handover. `slow-texts.timing` allows 50 ms for a text: if it misses on CI, lower `maximumWork` and leave the 50 ms.
+- `plainBeginning` pulls the Markdown parser in with it, so the list needs it too: keep the state's classes free of it and let the components call it, or the parser ends up outside the loader (DS-10.6).
+- `live-editor` (#1213) is about to be merged. This part still touches only files of its own and the one Rust test; the next one merges develop in.
+- Begin with the check runs of `7873a23b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
