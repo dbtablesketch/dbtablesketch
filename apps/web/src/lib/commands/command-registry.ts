@@ -79,6 +79,7 @@ export type CommandId =
   | "view.leftPanel"
   | "view.rightPanel"
   | "view.discussions"
+  | "view.discussionBadges"
   | "discussions.new"
   | "view.nextRegion"
   | "view.previousRegion"

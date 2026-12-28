@@ -174,6 +174,19 @@ discussions, account) is not rendered in static mode.
     proposals' review (PR-03). Its code is loaded when it is first opened
   - Take to your AI (AI-10) is a dialog, not a part of this panel, and is in
     both modes: copy on one side, the pasted answer on the other
+  - What has a badge comes from the summary alone, never from the light index.
+    One layer over the objects draws the badges in view
+    (`discussion-badges-layer.svelte`), and `badge-places.ts` finds each a
+    place where it covers no name and no other object. They show at the levels
+    that have the names of columns, and are loaded once something has one
+  - An object that is gone is "Deleted table users" in the panel, with the
+    name seen here or the one the server kept (DS-05.1)
+  - Attach to another object (DS-05.3) is a mode (`AttachMode`) with a line
+    over the canvas (`choosing-line.svelte`, loaded when it begins). Meanwhile
+    `choosing-input.ts` takes clicks, Enter and Esc on the window, before the
+    canvas or the Tables list has them, so nothing is selected or moved;
+    panning and zooming go on. The two lists mark the names that can be chosen
+    with `data-list-table` and `data-list-group`
   - Message text is drawn as elements from the parser's tree, never through
     `{@html}` (DS-10.3)
 - Status bar: dialect, object counts (from `changed.counts`), issue counts

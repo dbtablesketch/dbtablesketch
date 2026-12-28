@@ -4,6 +4,10 @@ export const discussionCommandMessages = {
   discussions: "Discussions",
   newDiscussion: "New discussion",
   showOrHide: "Show or hide discussions",
+  showBadges: "Show discussion badges",
+  showOrHideBadges: "Show or hide discussion badges",
+  /** After the number on the tab, for a screen reader (DS-03.4). */
+  unread: "unread",
   discuss: "Discuss",
   discussDiagram: "Discuss the diagram",
   /** With several objects selected (DS-02.1). */

@@ -1,4 +1,9 @@
 // The words of discussions (DS-01 to DS-06), apart from `en.ts` since only a server has them.
+type DiscussedKind = "table" | "group" | "note";
+
+const named = (kind: DiscussedKind, name: string | null): string =>
+  name === null ? kind : `${kind} ${name}`;
+
 export const discussionMessages = {
   /** What a request says that the server did not answer in its own words. */
   requests: {
@@ -25,8 +30,25 @@ export const discussionMessages = {
   objectKinds: { table: "Table", group: "Group", note: "Note" },
   emptyNote: "Empty note",
   about: "About",
-  /** In place of the name of an object that is not in the diagram (D6). */
-  deletedObjects: { table: "Deleted table", group: "Deleted group", note: "Deleted note" },
+  /** In place of the name of an object that is not in the diagram, with its last name if known (DS-05.1). */
+  deletedObject: (kind: DiscussedKind, lastName: string | null) =>
+    `Deleted ${named(kind, lastName)}`,
+  /** Why Show on canvas can do nothing. */
+  notOnCanvas: {
+    deleted: (kind: DiscussedKind) => `This ${kind} was deleted.`,
+    loading: "The diagram is still loading.",
+  },
+  /** A first message about an object that the server does not have (DS-05.5). */
+  objectGone: {
+    deletedBy: (person: string, kind: DiscussedKind, lastName: string | null) =>
+      `${person} deleted the ${named(kind, lastName)}. Discuss the whole diagram?`,
+    deleted: (kind: DiscussedKind, lastName: string | null) =>
+      `The ${named(kind, lastName)} was deleted. Discuss the whole diagram?`,
+    /** The diagram here still has it, as without a live connection or with autosave off. */
+    notSaved: (kind: DiscussedKind, name: string) =>
+      `The saved diagram did not have the ${named(kind, name)}. Discuss the whole diagram?`,
+    discussDiagram: "Discuss the whole diagram",
+  },
   deletedAccount: "Deleted account",
   messageDeleted: "Message deleted",
   edited: "edited",
@@ -44,6 +66,21 @@ export const discussionMessages = {
     copyByHand: "The browser did not allow it.",
   },
   threadActions: "Discussion actions",
+  /** Attaching a discussion to something else (DS-05.3). */
+  attaching: {
+    attachElsewhere: "Attach to another object",
+    detach: "Detach",
+    /** The line over the canvas meanwhile. */
+    choose: "Choose the table, group or note for this discussion.",
+    attached: (kind: DiscussedKind, name: string | null) =>
+      `The discussion is attached to the ${named(kind, name)}`,
+    detached: "The discussion is about the whole diagram",
+    /** Also right for a table that was never saved. */
+    objectGone: (kind: DiscussedKind, name: string | null) =>
+      `The saved diagram does not have the ${named(kind, name)}. The discussion stays where it was.`,
+    notAllowed: "You can no longer write here. The discussion stays where it was.",
+    offline: "The connection was lost. The discussion stays where it was.",
+  },
   /** What a screen reader hears when messages come in or an own one was stored. */
   messageSent: "Message sent",
   messageFrom: (author: string, beginning: string) => `${author}: ${beginning}`,

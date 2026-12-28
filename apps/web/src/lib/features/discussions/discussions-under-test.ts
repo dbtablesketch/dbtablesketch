@@ -31,7 +31,7 @@ export const noConnection = () =>
  */
 export function startPanel(
   level: AccessLevel = "comment",
-  ports: Pick<DiscussionsPorts, "whenDiagramStored"> = {},
+  ports: Pick<DiscussionsPorts, "whenDiagramStored" | "tellOfAttaching"> = {},
 ) {
   const server = new FakeDiscussions();
   const requests = server.requestsOf(ada, level);

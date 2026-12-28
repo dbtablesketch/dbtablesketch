@@ -96,8 +96,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - PF-04.3, PF-04.4 (two) and RT-07.8 (private within the 10 seconds): the test's clock jumped 60 or 70 seconds while a picture was being drawn, so the limit of PF-04.4 gave it up. They now wait for the share image first, or let the time pass in steps of 10 seconds.
   - TM-08.9 (flaky, its log was read): axe looked at the Delete account button while it faded back in. The test now waits for that.
 - The first share image of the 2,000 tables was sent 37.9 s after the work (`performance` on `0e621dbd`), with the wait before it, so under the 60 seconds.
-- Tests that have not run yet: `focused-control-view.test.ts`, `canvas-focus-in-view.spec.ts` (both pages) and the mended ones above. The commit of this handover runs them.
-- Left: every check green on the head commit, then the pull request ready; develop merged in first when #1261 is merged by then.
+- Tests that have not run yet: `focused-control-view.test.ts`, `canvas-focus-in-view.spec.ts` (both pages) and the mended ones above. The merge commit runs them; the run on `e0bd5db5` was cancelled by it.
+- Develop is merged in up to `5f5a7428` (#1261, discussion badges), without a conflict. The badges are in the canvas's zoomed layer, so #1097's repair covers them too.
+- Left: every check green on the head commit, then the pull request ready.
 - Decisions: D7 to D15.
 - Files: `apps/web/src/lib/features/canvas/focused-control-view.ts`, `canvas-view.svelte`, `apps/web/tests/e2e/canvas-focus-in-view.spec.ts`, `apps/web/tests/server/live-pictures.spec.ts`, `pictures-of-a-revision.spec.ts`, `single-sign-on-account.spec.ts`, `CHANGELOG.md`.
 - Open questions: none.

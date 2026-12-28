@@ -6,6 +6,7 @@ import { setUpThroughApi } from "./account-steps";
 import {
   answerField,
   chooseInMessageMenu,
+  choicesForDiscussion,
   discussionRow,
   discussionRows,
   discussionsPanel,
@@ -46,7 +47,7 @@ test("DS-02.3 the preview lists open discussions by their newest message, and Ba
   await expect(newest).toContainText("Cleo Example");
   await expect(newest).toContainText("5 minutes ago");
   await expect(newest.getByText("Unread")).toBeAttached();
-  await expect(discussionRow(page, "Deleted table")).toHaveCount(1);
+  await expect(discussionRow(page, "Deleted table coupons")).toHaveCount(1);
   await expect(discussionRow(page, "Whole diagram")).toHaveCount(1);
   await expect(discussionRow(page, "Message deleted")).toHaveCount(1);
 
@@ -261,7 +262,7 @@ test("DS-06.6 the preview offers what the level allows", async ({ page }) => {
   await expect(panelButton(page, "Resolve")).toBeVisible();
   // Only the person's own message has a menu, and the discussion is somebody else's.
   await expect(messageMenus).toHaveCount(1);
-  await expect(panelButton(page, "Discussion actions")).toHaveCount(0);
+  expect(await choicesForDiscussion(page)).toEqual(["Attach to another object", "Detach"]);
 });
 
 test("DS-10.4 the field counts from 9,000 characters on and sends no more than 10,000", async ({

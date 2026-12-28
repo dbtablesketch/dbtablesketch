@@ -8,6 +8,9 @@ export type DiscussionProblem = {
   reason: string;
 };
 
+/** The code for an object that the stored diagram does not have. */
+export const anchorNotFoundCode = "anchor_not_found";
+
 export function discussionProblemOf(error: unknown, unexpectedAnswer: string): DiscussionProblem {
   const refusedText = error instanceof AuthRequestError ? error.fields.text : undefined;
   if (refusedText !== undefined) {

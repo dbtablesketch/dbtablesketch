@@ -42,6 +42,7 @@ const threadBody = {
   started_at: time,
   resolved_by: { id: "bea", name: "Bea" },
   resolved_at: time,
+  last_anchor_name: "users",
 };
 const thread = {
   id: "thread",
@@ -51,6 +52,7 @@ const thread = {
   startedAt: time,
   resolvedBy: { id: "bea", name: "Bea" },
   resolvedAt: time,
+  lastAnchorName: "users",
 };
 const listedThreadBody = {
   id: "thread",
@@ -59,6 +61,7 @@ const listedThreadBody = {
   answer_count: 2,
   newest_message: { author: null, created_at: time },
   is_unread: true,
+  last_anchor_name: null,
 };
 const listBody = { threads: [listedThreadBody], next_cursor: "7", discussion_count: 9 };
 const summaryBody = {
@@ -112,7 +115,7 @@ describe("each request and its answer", () => {
 
   test("DS-02.6 the list is read by its status and cursor", async () => {
     const { client, requests } = clientAnswering(listBody);
-    expect(await client.listThreads("open", null)).toEqual({
+    expect(await client.listThreads("open", null, null)).toEqual({
       threads: [
         {
           id: "thread",
@@ -121,15 +124,18 @@ describe("each request and its answer", () => {
           answerCount: 2,
           newestMessage: { author: null, createdAt: time },
           isUnread: true,
+          lastAnchorName: null,
         },
       ],
       nextCursor: "7",
       discussionCount: 9,
     });
-    await client.listThreads("resolved", "7");
+    await client.listThreads("resolved", "7", null);
+    await client.listThreads("open", null, { kind: "table", id: "a&b" });
     expect(requests.map(({ path }) => path)).toEqual([
       `${discussionsPath}?status=open`,
       `${discussionsPath}?status=resolved&cursor=7`,
+      `${discussionsPath}?status=open&anchor_kind=table&anchor_id=a%26b`,
     ]);
   });
 
@@ -192,7 +198,7 @@ describe("each request and its answer", () => {
 
 describe("an answer with another shape is refused", () => {
   const readThread = (client: DiscussionRequests) => client.readThread("thread", null);
-  const listThreads = (client: DiscussionRequests) => client.listThreads("open", null);
+  const listThreads = (client: DiscussionRequests) => client.listThreads("open", null, null);
   const readSummary = (client: DiscussionRequests) => client.readSummary();
   const threadPageBody = { ...threadBody, messages: [messageBody], next_cursor: null };
   const withMessage = (changes: object) => ({

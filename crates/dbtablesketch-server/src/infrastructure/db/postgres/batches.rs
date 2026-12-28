@@ -4,6 +4,7 @@ use async_trait::async_trait;
 use time::OffsetDateTime;
 
 use super::PostgresDatabase;
+use super::discussions::keep_last_names;
 use crate::error::AppError;
 use crate::features::access::level::LevelCheck;
 use crate::features::live::repository::{
@@ -69,6 +70,7 @@ impl BatchRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        keep_last_names(&mut transaction, diagram_id, &new_batch.removed_objects).await?;
         let user_name = sqlx::query_scalar::<_, String>(batch_sql::SELECT_SENDER_NAME)
             .bind(level_check.user_id)
             .fetch_optional(&mut *transaction)

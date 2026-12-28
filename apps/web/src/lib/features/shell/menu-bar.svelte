@@ -116,6 +116,7 @@
       "view.gridStyle",
       "view.comments",
       "view.otherCursors",
+      "view.discussionBadges",
       "view.collapseAllTables",
       "view.expandAllTables",
       "view.minimap",

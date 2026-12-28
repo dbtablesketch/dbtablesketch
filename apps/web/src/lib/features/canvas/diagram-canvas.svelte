@@ -39,6 +39,7 @@
   import { useViewportState } from "#lib/state/viewport-state.svelte.ts";
 
   import { detailForZoom } from "./canvas-geometry.ts";
+  import type { CanvasLayerView } from "./canvas-layer-view.ts";
   import CanvasControls from "./canvas-controls.svelte";
   import CanvasView from "./canvas-view.svelte";
   import { groupRegionFor } from "./flow-elements.ts";
@@ -55,6 +56,10 @@
     controls?: Snippet | undefined;
     /** Who else is here (RT-02); null without a live connection. */
     presence?: DiagramPresence | null;
+    /** Drawn over the objects, in diagram units (the discussion badges, DS-03). */
+    layerOverObjects?: Snippet<[CanvasLayerView]> | undefined;
+    /** A line at the top of the canvas, before its objects in the order of Tab (DS-05.3). */
+    lineOverCanvas?: Snippet | undefined;
   };
 
   let {
@@ -65,6 +70,8 @@
     isOptimizedViewOn,
     controls,
     presence = null,
+    layerOverObjects,
+    lineOverCanvas,
   }: Props = $props();
 
   const commands = useCommandRegistry();
@@ -200,6 +207,7 @@
   <!-- Read with the region (TH-04.5); Svelte Flow drops its own node description while its
        keyboard handling is off. -->
   <p id={helpId} class="sr-only">{messages.canvas.help}</p>
+  {@render lineOverCanvas?.()}
   <svelte:boundary>
     <SvelteFlowProvider>
       <CanvasView
@@ -209,6 +217,7 @@
         {documentVersion}
         {isOptimizedViewOn}
         {presence}
+        {layerOverObjects}
       />
     </SvelteFlowProvider>
     {#snippet failed(error)}

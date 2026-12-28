@@ -14,9 +14,9 @@
   import { tabIndexAfterKey } from "#lib/components/tab-keys.ts";
   import { windowWithKeptRow } from "#lib/features/shell/window-with-kept-row.ts";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
-  import type { DiscussionAnchor, DiscussionStatus } from "#lib/server-api/discussions-client.ts";
+  import type { DiscussionStatus } from "#lib/server-api/discussions-client.ts";
 
-  import type { DiscussedObject } from "./discussion-object.ts";
+  import type { DescribeObject } from "./discussion-object.ts";
   import type { DiscussionsState } from "./discussions-state.svelte.ts";
   import ObjectLabel from "./object-label.svelte";
   import ProblemLine from "./problem-line.svelte";
@@ -30,8 +30,10 @@
     canWrite: boolean;
     /** What it says to somebody who may not write. */
     readOnlyReason: string;
-    describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
+    describeObject: DescribeObject;
     now: Date;
+    /** The unread discussions of the whole diagram, also those that are not listed here. */
+    unreadCount: number;
     /** Where the list was scrolled to, which outlives it (DS-02.3). */
     place: ThreadListPlace;
     onOpenThread: (threadId: string) => void;
@@ -46,6 +48,7 @@
     readOnlyReason,
     describeObject,
     now,
+    unreadCount,
     place,
     onOpenThread,
     newThreadProblem,
@@ -54,13 +57,15 @@
 
   const statuses: DiscussionStatus[] = ["open", "resolved"];
   const emptyText = $derived(
-    discussions.listedAnchor !== null
+    discussions.listedObject !== null
       ? discussionMessages.noneHere
       : discussions.status === "open"
         ? discussionMessages.noOpen
         : discussionMessages.noResolved,
   );
-  const hasUnread = $derived(discussions.listedThreads.some((thread) => thread.isUnread));
+  const hasUnread = $derived(
+    unreadCount > 0 || discussions.listedThreads.some((thread) => thread.isUnread),
+  );
 
   /** The button is never `disabled`, which would take the focus from it (DS-02.7). */
   const isMarkingOffered = $derived(hasUnread && !discussions.isMarkingAllRead);
@@ -97,8 +102,7 @@
   });
 
   // The next page is read before the end comes into view, also where the threads do not fill the
-  // panel, or none of a page is about the listed object. A hidden panel has no height: it would read
-  // page after page.
+  // panel. A hidden panel has no height: it would read page after page.
   $effect(() => {
     if (
       hasMore &&
@@ -205,9 +209,15 @@
         </button>
       {/each}
     </div>
-    {#if discussions.listedAnchor !== null}
+    {#if discussions.listedObject !== null}
       <div class="flex items-center justify-between gap-2 text-xs font-medium">
-        <ObjectLabel discussedObject={describeObject(discussions.listedAnchor)} />
+        <ObjectLabel
+          discussedObject={describeObject(
+            discussions.listedObject,
+            // All of them are about it.
+            discussions.listedThreads[0]?.lastAnchorName,
+          )}
+        />
         <Button variant="ghost" size="xs" onclick={() => void discussions.listThreadsOf(null)}>
           {discussionMessages.allDiscussions}
         </Button>
@@ -283,7 +293,7 @@
             aria-setsize={hasMore ? -1 : threadIds.length}
             {@attach observed}
             {thread}
-            discussedObject={describeObject(thread.anchor)}
+            discussedObject={describeObject(thread.anchor, thread.lastAnchorName)}
             {now}
             onOpen={() => onOpenThread(thread.id)}
           />

@@ -14,11 +14,20 @@ export type OpenObjects = {
   selectedColumnId: () => Id | null;
   selectedRelationshipId: () => Id | null;
   isOpenInList: (tableId: Id) => boolean;
+  /** What a first message is being written about (DS-05.5); its field says itself who deleted it. */
+  discussedId: () => Id | null;
+  tellWhoDeleted: (discussedId: Id, person: string) => void;
   /** Whether a change of the person's own is on its way to the core. */
   isOwnChangePending: () => boolean;
   /** Takes what is typed about these objects out of its field; null for nothing. */
   takeTypedText: (removedIds: ReadonlySet<Id>) => string | null;
   show: (notice: RemovalNotice) => void;
+};
+
+type DiscussedRemoval = {
+  id: Id;
+  /** As in `Removal`. */
+  isMaybeOwn: boolean;
 };
 
 type Removal = {
@@ -33,6 +42,7 @@ type Removal = {
 export class RemovedObjects {
   readonly #open: OpenObjects;
   #removals: Removal[] = [];
+  #discussedRemovals: DiscussedRemoval[] = [];
 
   constructor(open: OpenObjects) {
     this.#open = open;
@@ -45,6 +55,10 @@ export class RemovedObjects {
     }
     const open = this.#open;
     const removedIds = new Set(change.removed);
+    const discussedId = open.discussedId();
+    if (discussedId !== null && removedIds.has(discussedId)) {
+      this.#discussedRemovals.push({ id: discussedId, isMaybeOwn: open.isOwnChangePending() });
+    }
     const found = this.#findOpen(removedIds, change.removed);
     if (found !== null) {
       const typedText = open.takeTypedText(removedIds);
@@ -55,17 +69,26 @@ export class RemovedObjects {
   /** The document has this batch: tells what went with it, unless the person's own change did it. */
   tell(message: LiveBatchMessage, isOwn: boolean): void {
     const removals = this.#removals;
-    this.#removals = [];
-    if (isOwn || removals.length === 0) {
+    const discussedRemovals = this.#discussedRemovals;
+    this.#forget();
+    if (isOwn || (removals.length === 0 && discussedRemovals.length === 0)) {
       return;
     }
     const content = JSON.stringify(message.operations ?? message.schema_change);
+    const isInMessage = (ids: readonly Id[]) =>
+      ids.some((id) => content.includes(JSON.stringify(id)));
+    const person = personName(message.user_id, message.user_name);
+    for (const { id, isMaybeOwn } of discussedRemovals) {
+      if (!isMaybeOwn || isInMessage([id])) {
+        this.#open.tellWhoDeleted(id, person);
+      }
+    }
     for (const { ids, kind, typedText, isMaybeOwn } of removals) {
-      if (isMaybeOwn && !ids.some((id) => content.includes(JSON.stringify(id)))) {
+      if (isMaybeOwn && !isInMessage(ids)) {
         continue;
       }
       this.#open.show({
-        person: personName(message.user_id, message.user_name),
+        person,
         kind,
         count: ids.length,
         typedText,
@@ -79,8 +102,13 @@ export class RemovedObjects {
    */
   takeTypedTexts(): string[] {
     const removals = this.#removals;
-    this.#removals = [];
+    this.#forget();
     return removals.flatMap(({ typedText }) => (typedText === null ? [] : [typedText]));
+  }
+
+  #forget(): void {
+    this.#removals = [];
+    this.#discussedRemovals = [];
   }
 
   /** The most of what is open: the selection, the table open in the list, a line, a column. */

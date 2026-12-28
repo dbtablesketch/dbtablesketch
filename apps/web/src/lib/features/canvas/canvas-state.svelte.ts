@@ -17,6 +17,7 @@ import type { ScreenPointer } from "#lib/features/canvas-ui/edge-scroll.ts";
 import type { HoveredLine } from "#lib/features/canvas-ui/line-hover.ts";
 import type { ManualRoute } from "#lib/features/canvas-ui/manual-route.ts";
 import type { NoteResizeHandle } from "#lib/features/canvas-ui/note-styles.ts";
+import type { PlacedSelection } from "#lib/features/presence/selected-place.ts";
 import { IdFlags } from "#lib/state/id-flags.svelte.ts";
 
 import { tableColorStyle } from "./table-colors.ts";
@@ -206,6 +207,9 @@ export class CanvasState {
     return this.#dimmedFlags.isOn(tableId);
   }
 
+  /** What other people have selected with their names beside it (RT-02.3), set by their layer. */
+  placedOtherSelections = $state.raw<readonly PlacedSelection[]>([]);
+
   /** The canvas zoom, for sizes that stay the same on screen (resize edges, dots). */
   zoom = $state(1);
   /**
@@ -213,6 +217,8 @@ export class CanvasState {
    * with many tables in view, Svelte Flow then holds no table nodes. Set by the canvas.
    */
   isDrawingRectangles = $state(false);
+  /** The table drawn as a rectangle at a point of the page, or null. Set by the canvas. */
+  rectangleTableAt: (point: { clientX: number; clientY: number }) => Id | null = () => null;
   /** How many issues name each table, for the badge in its header (CV-23.1). */
   issueCountByTable = $state.raw<Readonly<Record<Id, number>>>({});
   /** Whether the document can be edited here (not read-only, not edited in another tab). */

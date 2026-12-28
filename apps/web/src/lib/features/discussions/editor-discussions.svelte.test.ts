@@ -1,32 +1,45 @@
 // The discussions of the open diagram before and after their panel is loaded (DS-02.1, DS-10.6).
+import type { IndexEntry } from "@dbtablesketch/core-protocol";
 import { expect, test, vi } from "vitest";
 
 import { newObjectId } from "#lib/core";
 
-import { startPanel, usersTable, wholeDiagram } from "./discussions-under-test.ts";
+import {
+  settle,
+  startPanel,
+  startThread,
+  usersTable,
+  wholeDiagram,
+} from "./discussions-under-test.ts";
 import { EditorDiscussions } from "./editor-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
 function startEditor() {
-  const { panel } = startPanel();
+  const { omarsRequests, panel, requests } = startPanel();
   const access = { isEnded: false };
+  const diagram = { entries: new Map<string, IndexEntry>(), isLoaded: true };
   const opened = { discussions: panel, userId: "ada" } as OpenedDiscussions;
-  const open = vi.fn<() => Promise<OpenedDiscussions>>(async () => opened);
+  const open = vi.fn<(onChange: () => void) => Promise<OpenedDiscussions>>(async () => opened);
   const showRightPanelTab = vi.fn();
+  const layout = {
+    isRightPanelOpen: false,
+    rightPanelTab: "issues" as const,
+    setRightPanelOpen: vi.fn(),
+    showRightPanelTab,
+    areDiscussionBadgesShown: true,
+    toggleDiscussionBadges: vi.fn(),
+  };
   const discussions = new EditorDiscussions({
-    layout: {
-      isRightPanelOpen: false,
-      rightPanelTab: "issues",
-      setRightPanelOpen: vi.fn(),
-      showRightPanelTab,
-    },
+    layout,
     selection: { selectedIds: [] },
-    index: { get: () => undefined },
+    index: { get: (id) => diagram.entries.get(id) },
+    isIndexLoaded: () => diagram.isLoaded,
     level: () => "comment",
     isAccessEnded: () => access.isEnded,
+    readSummary: requests.readSummary,
     open,
   });
-  return { access, discussions, open, panel, showRightPanelTab };
+  return { access, diagram, discussions, omarsRequests, open, panel, requests, showRightPanelTab };
 }
 
 test("DS-10.6 the panel is loaded when it is first asked for, and once", async () => {
@@ -112,4 +125,77 @@ test("RT-04.4 an account that stays gets a panel of its own, without what the ot
   await vi.waitFor(() => expect(discussions.opened?.userId).toBe("omar"));
   expect(discussions.opened?.discussions).toBe(omarsPanel);
   expect(discussions.hasUnsentText).toBe(false);
+});
+
+test("DS-03.1 the objects with open discussions have badges, and the whole diagram has none", async () => {
+  const { discussions, omarsRequests } = startEditor();
+  await startThread(omarsRequests, "Why?", usersTable);
+  await startThread(omarsRequests, "What is this for?");
+  await discussions.summary.read();
+  expect(discussions.discussedObjects).toEqual([
+    { anchor: usersTable, openCount: 1, unreadCount: 0 },
+  ]);
+});
+
+test("DS-03.2 a badge opens the panel with the discussions of its object", async () => {
+  const { discussions, omarsRequests, panel, showRightPanelTab } = startEditor();
+  const threadId = await startThread(omarsRequests, "Why?", usersTable);
+  await startThread(omarsRequests, "What is this for?");
+  discussions.showThreadsOf({ kind: "table", id: "users" });
+  expect(showRightPanelTab).toHaveBeenCalledWith("discussions");
+  await vi.waitFor(() => expect(panel.listedThreads.map(({ id }) => id)).toEqual([threadId]));
+});
+
+test("DS-03.4 the numbers of another account are forgotten and none are read for it", async () => {
+  const { discussions, omarsRequests, requests } = startEditor();
+  await startThread(omarsRequests, "Why?", usersTable);
+  await discussions.summary.read();
+  discussions.followAccount(true);
+  expect(discussions.discussedObjects).toEqual([]);
+  vi.mocked(requests.readSummary).mockClear();
+  await discussions.summary.read();
+  await settle();
+  expect(requests.readSummary).not.toHaveBeenCalled();
+});
+
+const usersEntry = { id: "users", kind: "table", name: "users", schema_name: null } as IndexEntry;
+
+test("DS-05.1 DS-05.2 an object is there, deleted with its last name, and there again", () => {
+  const { diagram, discussions } = startEditor();
+  const find = () => discussions.findObject("table", "users");
+  diagram.entries.set("users", usersEntry);
+  expect(find()).toEqual({ state: "there", name: "users" });
+  discussions.noteDeleted([usersEntry]);
+  diagram.entries.delete("users");
+  expect(find()).toEqual({ state: "deleted", lastName: "users", deletedBy: null });
+  diagram.entries.set("users", { ...usersEntry, name: "people" });
+  expect(find()).toEqual({ state: "there", name: "people" });
+});
+
+test("DS-05.1 nothing is called deleted while the diagram is being loaded", () => {
+  const { diagram, discussions } = startEditor();
+  diagram.isLoaded = false;
+  expect(discussions.findObject("table", "users")).toEqual({ state: "unknown" });
+  diagram.isLoaded = true;
+  expect(discussions.findObject("table", "users")).toEqual({
+    state: "deleted",
+    lastName: null,
+    deletedBy: null,
+  });
+});
+
+test("DS-05.5 who deleted the object of a first message is known", async () => {
+  const { discussions, panel } = startEditor();
+  expect(discussions.newThreadObjectId).toBeNull();
+  await discussions.load();
+  expect(discussions.newThreadObjectId).toBeNull();
+  panel.showNewThread(usersTable);
+  expect(discussions.newThreadObjectId).toBe("users");
+  discussions.noteDeleted([usersEntry]);
+  discussions.noteWhoDeleted("users", "Omar");
+  expect(discussions.findObject("table", "users")).toEqual({
+    state: "deleted",
+    lastName: "users",
+    deletedBy: "Omar",
+  });
 });

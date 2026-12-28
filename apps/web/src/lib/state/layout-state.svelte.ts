@@ -34,6 +34,7 @@ type RememberedLayout = {
   areCommentsShown: boolean;
   areCommentFieldsShown: boolean;
   areOtherCursorsShown: boolean;
+  areDiscussionBadgesShown: boolean;
   isRelationshipPopupExpanded: boolean;
   isNoteToolbarShown: boolean;
   isSnapToGridOn: boolean;
@@ -107,6 +108,8 @@ export class LayoutState {
   areCommentFieldsShown = $state(false);
   /** Whether the pointers and the cursors of the others who are here show (RT-02.9), on a server. */
   areOtherCursorsShown = $state(true);
+  /** Whether what is discussed has a badge on the canvas (DS-08.1), on a server. */
+  areDiscussionBadgesShown = $state(true);
   /** Whether the relationship popup shows every option or only the kind (RL-03). */
   isRelationshipPopupExpanded = $state(false);
   /**
@@ -183,6 +186,7 @@ export class LayoutState {
     this.areCommentsShown = this.#rememberedCommentsShown;
     this.areCommentFieldsShown = rememberedLayout.areCommentFieldsShown ?? false;
     this.areOtherCursorsShown = rememberedLayout.areOtherCursorsShown ?? true;
+    this.areDiscussionBadgesShown = rememberedLayout.areDiscussionBadgesShown ?? true;
     this.isRelationshipPopupExpanded = rememberedLayout.isRelationshipPopupExpanded ?? false;
     this.isNoteToolbarShown = rememberedLayout.isNoteToolbarShown ?? false;
     this.isSnapToGridOn = rememberedLayout.isSnapToGridOn ?? true;
@@ -272,6 +276,11 @@ export class LayoutState {
 
   toggleOtherCursors() {
     this.areOtherCursorsShown = !this.areOtherCursorsShown;
+    this.rememberLayout();
+  }
+
+  toggleDiscussionBadges() {
+    this.areDiscussionBadgesShown = !this.areDiscussionBadgesShown;
     this.rememberLayout();
   }
 
@@ -420,6 +429,7 @@ export class LayoutState {
       areCommentsShown: this.#rememberedCommentsShown,
       areCommentFieldsShown: this.areCommentFieldsShown,
       areOtherCursorsShown: this.areOtherCursorsShown,
+      areDiscussionBadgesShown: this.areDiscussionBadgesShown,
       isRelationshipPopupExpanded: this.isRelationshipPopupExpanded,
       isNoteToolbarShown: this.isNoteToolbarShown,
       isSnapToGridOn: this.isSnapToGridOn,

@@ -14,21 +14,30 @@
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
   import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
 
-  import { discussedObject, type FindObjectName } from "./discussion-object.ts";
+  import {
+    discussedObject,
+    objectGoneSentence,
+    type DescribeObject,
+    type FindObject,
+  } from "./discussion-object.ts";
+  import { anchorNotFoundCode } from "./discussion-problem.ts";
   import { canWrite, type DiscussionReader, type DiscussionsEnd } from "./discussion-rights.ts";
   import type { DiscussionsState } from "./discussions-state.svelte.ts";
   import MessageField from "./message-field.svelte";
   import ObjectLabel from "./object-label.svelte";
   import { ThreadListPlace } from "./thread-list-place.svelte.ts";
   import ThreadList from "./thread-list.svelte";
+  import type { ThreadState } from "./thread-state.svelte.ts";
   import ThreadView from "./thread-view.svelte";
   import UnsentText from "./unsent-text.svelte";
 
   type Props = {
     discussions: DiscussionsState;
     reader: DiscussionReader;
-    findObjectName: FindObjectName;
+    findObject: FindObject;
     now: Date;
+    /** The unread discussions of the whole diagram, where that is known. */
+    unreadCount?: number;
     /** Another number reads everything again: the diagram was opened anew, as after a long absence. */
     openCount?: number;
     /** Why nothing is read or written here any more. What shows stays. */
@@ -36,18 +45,22 @@
     /** What a new discussion is about: the one selected object, else the diagram; null for several. */
     newThreadAnchor: () => DiscussionAnchor | null;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
+    /** Calls back once the page has a canvas, where an object can be chosen (DS-05.3). */
+    whenCanvasShown: (then: () => void) => void;
     onCopyLink: (threadId: string) => void;
   };
 
   let {
     discussions,
     reader,
-    findObjectName,
+    findObject,
     now,
+    unreadCount = 0,
     openCount = 0,
     end = null,
     newThreadAnchor,
     onShowOnCanvas,
+    whenCanvasShown,
     onCopyLink,
   }: Props = $props();
 
@@ -56,7 +69,20 @@
   const readOnlyReason = $derived(
     end === null ? discussionMessages.viewOnly : discussionMessages.ended[end],
   );
-  const describeObject = (anchor: DiscussionAnchor) => discussedObject(anchor, findObjectName);
+  const describeObject: DescribeObject = (anchor, lastAnchorName) =>
+    discussedObject(anchor, findObject, lastAnchorName);
+
+  /** The whole diagram in place of an object that the server does not have (DS-05.5). */
+  const diagramOffer = $derived.by(() => {
+    const { anchor, problem } = discussions.newThread;
+    return problem?.code !== anchorNotFoundCode || anchor.kind === "diagram"
+      ? null
+      : {
+          sentence: objectGoneSentence(anchor, findObject),
+          label: discussionMessages.objectGone.discussDiagram,
+          onAccept: () => void startThread(() => discussions.startThreadOfDiagram()),
+        };
+  });
 
   let panel = $state<HTMLElement | null>(null);
   /** Also which discussion was opened last, whose row gets the focus back. */
@@ -132,8 +158,17 @@
     void focusAfterShown();
   }
 
-  async function startThread() {
-    if ((await discussions.startThread()) && discussions.openThread !== null) {
+  function attachElsewhere(thread: ThreadState) {
+    whenCanvasShown(() => {
+      // It may have been left before the canvas was there.
+      if (discussions.openThread === thread) {
+        discussions.attachMode.start(thread);
+      }
+    });
+  }
+
+  async function startThread(start: () => Promise<boolean>) {
+    if ((await start()) && discussions.openThread !== null) {
       await focusAfterShown();
     }
   }
@@ -149,6 +184,7 @@
       {readOnlyReason}
       {describeObject}
       {now}
+      {unreadCount}
       place={listPlace}
       onOpenThread={openThread}
       newThreadProblem={newThreadAnchor() === null ? discussionCommandMessages.selectOne : null}
@@ -168,6 +204,8 @@
         onBack={goBack}
         {onShowOnCanvas}
         {onCopyLink}
+        onAttachElsewhere={() => attachElsewhere(thread)}
+        onDetach={() => void discussions.attachMode.detach(thread)}
         onFocusShown={focusShown}
       />
     {/key}
@@ -189,7 +227,8 @@
             draft={discussions.newThread}
             fieldId={newThreadFieldId}
             label={discussionMessages.fields.newThread}
-            onSend={() => void startThread()}
+            offer={diagramOffer}
+            onSend={() => void startThread(() => discussions.startThread())}
             onLeaveEmpty={goBack}
           />
         {:else}

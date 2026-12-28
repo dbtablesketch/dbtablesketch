@@ -1,6 +1,8 @@
 // The panel's list and what it opens, on the pretend server (DS-02.3, DS-02.6, DS-03.6).
 import { describe, expect, test, vi } from "vitest";
 
+import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
+
 import {
   answer,
   emptyListPage,
@@ -77,18 +79,25 @@ describe("pages of the list", () => {
     expect(listedIds()).toHaveLength(60);
   });
 
-  test("DS-03.2 the threads of one object are looked for on later pages too", async () => {
-    const started = startPanel();
-    const { panel, omarsRequests } = started;
+  test("DS-03.2 the server gives the threads of one object, wherever they are in the list", async () => {
+    const { panel, omarsRequests, requests } = startPanel();
     const threadId = await startThread(omarsRequests, "Why?", usersTable);
     for (let number = 1; number <= 110; number += 1) {
       await startThread(omarsRequests, `Question ${number}`);
     }
     await panel.load();
-    await panel.listThreadsOf(usersTable);
+    await panel.showStatus("resolved");
+    vi.mocked(requests.listThreads).mockClear();
+    panel.askForThreadsOf({ kind: "table", id: "users" });
+    await vi.waitFor(() => expect(panel.list.kind).toBe("ready"));
+    // A badge counts open discussions.
+    expect(panel.status).toBe("open");
+    expect(panel.isFocusWanted).toBe(true);
     expect(panel.listedThreads.map((thread) => thread.id)).toEqual([threadId]);
+    expect(requests.listThreads).toHaveBeenCalledTimes(1);
+
     await panel.listThreadsOf(null);
-    expect(panel.listedThreads).toHaveLength(111);
+    expect(panel.listedThreads).toHaveLength(50);
   });
 });
 
@@ -270,4 +279,38 @@ test("DS-03.6 Mark all as read takes the count that was seen, never a fresh one"
   vi.mocked(requests.markAllRead).mockRejectedValueOnce(noConnection());
   await panel.markAllRead();
   expect(panel.markAllReadProblem?.reason).toBe("No connection.");
+});
+
+describe("a first message whose object is gone", () => {
+  const noObject = () =>
+    new AuthRequestError({ code: "anchor_not_found", message: "No such object.", status: 422 });
+
+  test("DS-05.5 the text stays and goes out about the whole diagram with the same ids", async () => {
+    const { panel, requests } = startPanel();
+    vi.mocked(requests.startThread).mockRejectedValueOnce(noObject());
+    panel.showNewThread(usersTable);
+    panel.newThread.text = "Why?";
+    expect(await panel.startThread()).toBe(false);
+    expect(panel.newThread.problem?.code).toBe("anchor_not_found");
+    expect(panel.newThread.text).toBe("Why?");
+
+    expect(await panel.startThreadOfDiagram()).toBe(true);
+    const [first, second] = vi.mocked(requests.startThread).mock.calls.map(([sent]) => sent);
+    expect(second).toEqual({ ...first, anchor: wholeDiagram });
+    expect(panel.openThread?.thread?.anchor).toEqual(wholeDiagram);
+    expect(panel.newThread.text).toBe("");
+  });
+
+  test("DS-05.5 a discussion about another object begins without the problem", async () => {
+    const { panel, requests } = startPanel();
+    vi.mocked(requests.startThread).mockRejectedValueOnce(noObject());
+    panel.showNewThread(usersTable);
+    panel.newThread.text = "Why?";
+    await panel.startThread();
+    panel.showNewThread(usersTable);
+    expect(panel.newThread.problem).not.toBeNull();
+    panel.showNewThread({ kind: "table", id: "orders" });
+    expect(panel.newThread.problem).toBeNull();
+    expect(panel.newThread.text).toBe("Why?");
+  });
 });

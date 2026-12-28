@@ -1,10 +1,17 @@
 // The design preview's discussions: a pretend server with a few threads that show every state of the
 // panel. It keeps nothing after a reload.
 import { newObjectId } from "#lib/core";
-import { noteName, type FindObjectName } from "#lib/features/discussions/discussion-object.ts";
+import {
+  noteName,
+  type FindObject,
+  type FoundObject,
+} from "#lib/features/discussions/discussion-object.ts";
 import type { DiscussionReader } from "#lib/features/discussions/discussion-rights.ts";
+import { DiscussionSummary } from "#lib/features/discussions/discussion-summary.svelte.ts";
 import { DiscussionsState } from "#lib/features/discussions/discussions-state.svelte.ts";
 import { FakeDiscussions } from "#lib/features/discussions/fake-discussions.ts";
+import { tellOfAttaching } from "#lib/features/discussions/tell-of-attaching.ts";
+import { tellingOfChanges } from "#lib/features/discussions/telling-of-changes.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 import type {
   DiscussionAnchor,
@@ -52,7 +59,12 @@ const longDiscussionLength = 130;
 export type PreviewDiscussions = {
   discussions: DiscussionsState;
   reader: DiscussionReader;
+  /** The numbers of the badges on the canvas and of the tab (DS-03.1). */
+  summary: DiscussionSummary;
 };
+
+/** How many discussions the badge with the highest number has: more than it writes out. */
+const mostDiscussionsOfTable = 104;
 
 /** One for each open preview, so the panel is as it was left when its tab opens again. */
 const discussionsByDiagram = new WeakMap<PreviewDiagram, Promise<PreviewDiscussions>>();
@@ -60,21 +72,34 @@ const discussionsByDiagram = new WeakMap<PreviewDiagram, Promise<PreviewDiscussi
 export function previewDiscussionsOf(
   diagram: PreviewDiagram,
   level: AccessLevel,
+  hasBadges: boolean,
 ): Promise<PreviewDiscussions> {
   let discussions = discussionsByDiagram.get(diagram);
   if (discussions === undefined) {
-    discussions = createPreviewDiscussions(level);
+    discussions = createPreviewDiscussions(diagram, level, hasBadges);
     discussionsByDiagram.set(diagram, discussions);
   }
   return discussions;
 }
 
 /** The panel of somebody with this level: Ada's own diagram, or one that Bea was given access to. */
-async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDiscussions> {
+async function createPreviewDiscussions(
+  diagram: PreviewDiagram,
+  level: AccessLevel,
+  hasBadges: boolean,
+): Promise<PreviewDiscussions> {
   const viewer = level === "admin" ? ada : bea;
   // Set back while the samples are written, so each has a time of its own.
   let writtenBefore = 0;
-  const server = new FakeDiscussions({ now: () => new Date(Date.now() - writtenBefore) });
+  // Only the samples may be about a table that is not there.
+  let areSamplesWritten = false;
+  const server = new FakeDiscussions({
+    now: () => new Date(Date.now() - writtenBefore),
+    hasObject: (anchor) =>
+      !areSamplesWritten ||
+      anchor.kind === "diagram" ||
+      nameInPreview(diagram, anchor.kind, anchor.id) !== null,
+  });
   const requestsOf = (person: DiscussionParticipant) => server.requestsOf(person, "admin");
   const requests = server.requestsOf(viewer, level);
 
@@ -120,6 +145,7 @@ async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDisc
   );
   await answer(viewer, ofDeletedAccount.threadId, "No, it can go.", 11 * day);
   server.deleteAccount(finn.id);
+  server.keepLastName("removed-table", "coupons");
 
   const long = await start(
     ana,
@@ -148,6 +174,19 @@ async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDisc
   );
   await requestsOf(cleo).deleteMessage(withDeletedMessage.threadId, withDeletedMessage.messageId);
 
+  // One, several and very many on an object, some of them unread below (`?show=discussion-badges`).
+  if (hasBadges) {
+    const twoLines: DiscussionAnchor = { kind: "note", id: "note-two-lines" };
+    await start(cleo, { kind: "table", id: "orders" }, "Do we keep cancelled orders?", 4 * day);
+    await start(ana, { kind: "table", id: "orders" }, "Which time zone is placed_at in?", 4 * day);
+    await start(ana, { kind: "note", id: "note-review-key" }, "Who decides this?", 4 * day);
+    await start(cleo, twoLines, "One of the two may go.", 4 * day);
+    for (let question = 1; question <= mostDiscussionsOfTable; question += 1) {
+      const before = 4 * day + question * minute;
+      await start(ana, { kind: "table", id: "shipments" }, `Question ${question}`, before);
+    }
+  }
+
   // What is there at the first look counts as read, and what comes after it is unread.
   await requests.readSummary();
 
@@ -166,14 +205,29 @@ async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDisc
   // Half a minute more, since the page's clock is a little behind.
   await answer(cleo, formatted.threadId, "Finance answers by Friday.", 5.5 * minute);
 
+  if (hasBadges) {
+    const sales: DiscussionAnchor = { kind: "group", id: "sales" };
+    await start(ana, sales, "Should payments be in this group?", 3 * hour);
+    await start(cleo, sales, "Is there a table for refunds?", 3 * hour);
+    await start(ana, { kind: "note", id: "note-two-lines" }, "Which one is the origin?", 3 * hour);
+  }
+
   writtenBefore = 0;
+  areSamplesWritten = true;
+  const summary = new DiscussionSummary({
+    readSummary: () => requests.readSummary(),
+    canRead: () => true,
+  });
+  await summary.read();
   return {
     discussions: new DiscussionsState({
-      requests: slowed(requests),
+      requests: tellingOfChanges(slowed(requests), () => void summary.read()),
       makeId: newObjectId,
       unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
+      tellOfAttaching,
     }),
     reader: { userId: viewer.id, level },
+    summary,
   };
 }
 
@@ -200,7 +254,7 @@ function slowed(requests: DiscussionRequests): DiscussionRequests {
 /** The name of one of the preview's objects, as it is at the moment. */
 export function nameInPreview(
   diagram: PreviewDiagram,
-  ...[kind, objectId]: Parameters<FindObjectName>
+  ...[kind, objectId]: Parameters<FindObject>
 ): string | null {
   switch (kind) {
     case "table":
@@ -212,4 +266,21 @@ export function nameInPreview(
       return note === undefined ? null : noteName(note.text);
     }
   }
+}
+
+/** The names that the panel has shown, by the objects' ids, for those that are deleted afterwards. */
+const shownNames = new WeakMap<PreviewDiagram, Map<string, string>>();
+
+export function findInPreview(
+  diagram: PreviewDiagram,
+  ...[kind, objectId]: Parameters<FindObject>
+): FoundObject {
+  const names = shownNames.get(diagram) ?? new Map<string, string>();
+  shownNames.set(diagram, names);
+  const name = nameInPreview(diagram, kind, objectId);
+  if (name === null) {
+    return { state: "deleted", lastName: names.get(objectId) ?? null, deletedBy: null };
+  }
+  names.set(objectId, name);
+  return { state: "there", name };
 }

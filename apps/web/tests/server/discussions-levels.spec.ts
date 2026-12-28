@@ -11,6 +11,7 @@ import {
   answerField,
   answerThroughApi,
   chooseInMessageMenu,
+  choicesForDiscussion,
   confirmDeleting,
   discussionRow,
   discussionsPanel,
@@ -137,12 +138,14 @@ test("DS-06.6 with comment only one's own messages have a menu, with edit all ca
   await openDiscussion(page, "Why two totals?");
   await expect(answerField(page)).toBeVisible();
   await expect(panelButton(page, "Resolve")).toBeVisible();
-  await expect(panelButton(page, "Discussion actions")).toHaveCount(0);
+  expect(await choicesForDiscussion(page)).toEqual(["Attach to another object"]);
   await expect(menuOf(page, "Why two totals?")).toHaveCount(0);
   expect(await choicesFor(page, "One is a copy.")).toEqual(["Change", "Delete"]);
 
   await grantLevel(request, memberId, "edit");
-  await expect(panelButton(page, "Discussion actions")).toBeVisible();
+  await expect
+    .poll(() => choicesForDiscussion(page))
+    .toEqual(["Attach to another object", "Delete discussion"]);
   expect(await choicesFor(page, "Why two totals?")).toEqual(["Delete"]);
   expect(await choicesFor(page, "One is a copy.")).toEqual(["Change", "Delete"]);
   await panelButton(page, "Discussion actions").click();
@@ -169,7 +172,7 @@ test("DS-06.4 a discussion that somebody answered meanwhile is not deleted, and 
   await expect(dialog.getByRole("alert")).not.toBeEmpty();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(messageShown(page, "Ours.")).toBeVisible();
-  await expect(panelButton(page, "Discussion actions")).toHaveCount(0);
+  expect(await choicesForDiscussion(page)).toEqual(["Attach to another object"]);
   expect(await storedTexts(request, threadId)).toEqual(["Is this one mine?", "Ours."]);
 });
 
