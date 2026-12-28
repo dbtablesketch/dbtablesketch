@@ -2,6 +2,8 @@
 export const liveMessages = {
   /** Under Autosave in Diagram settings while the diagram is live (RT-07.2). */
   autosaveWhileLive: "Changes are saved as you make them.",
+  /** No live connection can be opened, as behind a proxy that takes none (RT-07.7). */
+  unavailable: "Live editing is not available. Others see your changes after a reload.",
   changeTooLarge: "This change is larger than this server takes.",
   /** After coming back with changes that waited (RT-04.5): each has its name and the reason. */
   refusedChanges: {

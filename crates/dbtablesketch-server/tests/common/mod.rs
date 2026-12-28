@@ -572,6 +572,14 @@ impl BatchRepository for NoBatchRepository {
         Ok(0)
     }
 
+    async fn delete_batches_over(
+        &self,
+        _diagram_id: &str,
+        _most_newer_bytes: i64,
+    ) -> Result<u64, AppError> {
+        Ok(0)
+    }
+
     async fn find_batch(
         &self,
         _diagram_id: &str,

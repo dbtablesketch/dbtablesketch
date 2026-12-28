@@ -116,6 +116,20 @@ impl BatchRepository for PostgresDatabase {
         Ok(deleted.rows_affected())
     }
 
+    async fn delete_batches_over(
+        &self,
+        diagram_id: &str,
+        most_newer_bytes: i64,
+    ) -> Result<u64, AppError> {
+        let deleted = sqlx::query(batch_sql::DELETE_BATCHES_OVER)
+            .bind(diagram_id)
+            .bind(most_newer_bytes)
+            .execute(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(deleted.rows_affected())
+    }
+
     async fn find_batch(
         &self,
         diagram_id: &str,

@@ -1185,7 +1185,7 @@ connection with 1008.
 | From the server | Fields |
 | --- | --- |
 | `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people`; the missing batches follow |
-| `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
+| `reload_needed` | the batches after the editor's revision are gone (after 24 hours, or earlier when those after them take 24 MiB), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
 | `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |

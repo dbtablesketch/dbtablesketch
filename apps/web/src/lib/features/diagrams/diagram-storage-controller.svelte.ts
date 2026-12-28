@@ -446,6 +446,7 @@ export class DiagramStorageController {
             openBytes: (bytes) => this.#openLoaded(bytes),
             stored: (savedAt) => (this.savedAt = savedAt),
             confirmed: () => this.#changesConfirmed(),
+            picturesDue: () => this.#tellServerSaved(this.#session.documentId ?? ""),
             keptFound: (draft) => (this.recoveryDraft = draft),
             keptSettled: (draftId) => void this.#dropKeptDraft(draftId),
             changedWhileAway: () => this.#askAfterBeingAway(),
@@ -480,11 +481,10 @@ export class DiagramStorageController {
     return this.#openBytes(bytes);
   }
 
-  /** Live: the server has every change of the person's, as after a save. */
+  /** Live: the server has every change of the person's. */
   #changesConfirmed(): void {
     const diagramId = this.#session.documentId;
     if (diagramId !== null) {
-      this.#tellServerSaved(diagramId);
       void this.#dropDraftOfThisVisit(diagramId);
     }
   }

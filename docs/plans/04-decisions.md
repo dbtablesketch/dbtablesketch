@@ -1259,8 +1259,9 @@ the work when a second one comes:
 - The level is asked for each batch. Whoever only receives is told at once
   when a grant, a suspension or a session ends in this process, and every
   connection is checked again every 30 seconds for what happened elsewhere
-- **Batches are kept for 24 hours.** Whoever comes back within that time gets
-  what they missed and sends what they made. After it, the editor offers
+- **Batches are kept for 24 hours**, and at most about 24 MiB of them for a
+  diagram, which only whole documents saved without a connection reach. Whoever
+  comes back within that time gets what they missed and sends what they made. After it, the editor offers
   Reload or Save as a copy (SV-06.10) instead of putting day-old changes over
   newer ones
 - **An instance is one server process.** Two on one PostgreSQL database, as

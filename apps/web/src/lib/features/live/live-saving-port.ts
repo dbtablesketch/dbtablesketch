@@ -60,6 +60,8 @@ export type LiveSavingEvents = {
   stored: (savedAt: string) => void;
   /** The server has every change of the person's. */
   confirmed: () => void;
+  /** The thumbnail and the share image are old, and it is this editor that sends new ones (RT-07.8). */
+  picturesDue: () => void;
   /** An earlier page left changes that the server does not have, which the person is asked about. */
   keptFound: (draft: RecoveryDraft) => void;
   /** The server answered every change of an earlier page, so their draft is not needed. */

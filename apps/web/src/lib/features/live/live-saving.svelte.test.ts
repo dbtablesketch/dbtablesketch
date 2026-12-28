@@ -1,5 +1,6 @@
 // What saves a live diagram, against a connection, a core and a storage that the test plays: opening
 // it, the revision it leaves for whoever tags or saves, and who waits for the confirmations (RT-07).
+import type { LiveAccess } from "@dbtablesketch/core-protocol";
 import { expect, test } from "vitest";
 
 import { StorageError } from "#lib/storage/storage-adapter.ts";
@@ -10,6 +11,7 @@ import type { Conflict } from "./conflict-notice.ts";
 import { FakeLiveConnection } from "./fake-live-connection.ts";
 import { closeCodes } from "./live-connection.ts";
 import { LiveSaving } from "./live-saving.svelte.ts";
+import { mostRefusedTries } from "./live-session.svelte.ts";
 import {
   appVersion,
   batchAt,
@@ -20,11 +22,14 @@ import {
   settle,
   unfinishedCode,
 } from "./live-session-steps.ts";
+import { longestWaitMilliseconds, quietMilliseconds } from "./picture-turn.ts";
+import { longestDelayMilliseconds } from "./reconnect-timer.ts";
 
 /** Saving with everything around it played by the test; the diagram is at revision 4. */
 function liveSavingWith({
   isReadOnly = false,
   loadProblem = null as StorageError | null,
+  level = "edit" as LiveAccess,
   /** The drafts in the browser, by their ids. */
   drafts = new Map<string, RecoveryDraft>(),
 } = {}) {
@@ -34,6 +39,7 @@ function liveSavingWith({
   const liveDiagrams = new Set<string>();
   const told: string[] = [];
   const notices: string[][] = [];
+  const counts = { pictures: 0, unavailableNotices: 0 };
   /** Whether the editor lets the person change the diagram. */
   let mayChange = true;
   const signedIn = { userId: (drafts.size > 0 ? "sara" : null) as string | null };
@@ -58,7 +64,7 @@ function liveSavingWith({
           return new ArrayBuffer(0);
         },
         revisionOf: (diagramId) => revisions.get(diagramId) ?? null,
-        levelOf: () => "edit",
+        levelOf: () => level,
         setLevel: (_diagramId, level) => void told.push(`level ${level}`),
         readLevel: async () => "edit",
         followLive: (diagramId, revision) => void revisions.set(diagramId, revision),
@@ -78,6 +84,7 @@ function liveSavingWith({
       onAdopted: () => told.push("adopted"),
       showConflicts: (conflicts: readonly Conflict[]) =>
         notices.push(conflicts.map(({ text }) => text)),
+      showUnavailable: () => void (counts.unavailableNotices += 1),
       access: {
         mayChange: () => mayChange,
         endAccess: (endedAccess) => {
@@ -100,6 +107,7 @@ function liveSavingWith({
       openBytes: async () => core.replaceDocument(),
       stored: () => told.push("stored"),
       confirmed: () => told.push("confirmed"),
+      picturesDue: () => void (counts.pictures += 1),
       keptFound: (draft) => told.push(`found ${draft.diagramId}`),
       keptSettled: (draftId) => told.push(`settled ${draftId}`),
       changedWhileAway: () => told.push("changed while away"),
@@ -115,6 +123,8 @@ function liveSavingWith({
     liveDiagrams,
     told,
     notices,
+    counts,
+    timer,
     loadCount: () => loadCount,
     /** The browser says that it is online, and the editor tries at once. */
     goOnline: async () => {
@@ -204,6 +214,114 @@ test("RT-07.7 without a connection it is not in use, and the revision is the doc
   expect(connection.openedDiagrams).toEqual(["shop"]);
   expect(revisions.get("shop")).toBe(6);
   expect(told).toEqual(["stored", "unavailable"]);
+});
+
+/** Every try to connect is refused, as by a proxy that takes no WebSocket. */
+async function refuseEveryTry({ connection, timer }: ReturnType<typeof liveSavingWith>) {
+  for (let refusedTry = 0; refusedTry < mostRefusedTries; refusedTry += 1) {
+    connection.end();
+    await settle();
+    timer.advance(longestDelayMilliseconds);
+    await settle();
+  }
+}
+
+test("RT-07.7 that there is no live editing is told once, also when the diagram is loaded again", async () => {
+  const saving = liveSavingWith();
+  const { live, connection, counts, told } = saving;
+  for (const loadCount of [1, 2]) {
+    await live.open("shop");
+    await settle();
+    await refuseEveryTry(saving);
+    expect(live.isInUse).toBe(false);
+    expect(connection.openedDiagrams).toHaveLength(loadCount * mostRefusedTries);
+    expect(counts.unavailableNotices).toBe(1);
+  }
+  expect(told).toEqual(["unavailable", "unavailable"]);
+
+  // After it was live again it is news, and so it is for another diagram.
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  connection.end(closeCodes.unreadableMessage);
+  await settle();
+  expect(counts.unavailableNotices).toBe(2);
+  await live.open("blog");
+  await settle();
+  await refuseEveryTry(saving);
+  expect(counts.unavailableNotices).toBe(3);
+});
+
+test("RT-07.7 somebody who may only comment is not told that others do not see their changes", async () => {
+  const saving = liveSavingWith({ level: "comment" });
+  await saving.live.open("shop");
+  await settle();
+  await refuseEveryTry(saving);
+  expect(saving.told).toEqual(["unavailable"]);
+  expect(saving.counts.unavailableNotices).toBe(0);
+});
+
+test("RT-07.8 alone the pictures go out with each change, and with others 10 seconds after the last", async () => {
+  const { live, core, connection, counts, timer } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  core.change("alone");
+  connection.tell(batchAt(5, "alone"));
+  await settle();
+  expect(counts.pictures).toBe(1);
+  expect(live.hasPicturesToSend).toBe(false);
+
+  connection.tell(batchAt(6, "theirs"));
+  core.change("mine");
+  connection.tell(batchAt(7, "mine"));
+  await settle();
+  expect(live.hasPicturesToSend).toBe(true);
+  timer.advance(quietMilliseconds);
+  expect(counts.pictures).toBe(2);
+
+  core.change("mine again");
+  connection.tell(batchAt(8, "mine again"));
+  connection.tell(batchAt(9, "theirs again"));
+  await settle();
+  timer.advance(longestWaitMilliseconds);
+  expect(counts.pictures).toBe(2);
+
+  // Leaving sends them at once.
+  core.change("the last");
+  connection.tell(batchAt(10, "the last"));
+  await settle();
+  live.finishPictures();
+  live.leave();
+  timer.advance(longestWaitMilliseconds);
+  expect(counts.pictures).toBe(3);
+});
+
+test("RT-07.8 a lost network or a lower level keeps the pictures from being sent", async () => {
+  const { live, core, connection, counts, timer } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  connection.tell(batchAt(5, "theirs"));
+  core.change("mine");
+  connection.tell(batchAt(6, "mine"));
+  await settle();
+  connection.end();
+  await settle();
+  timer.advance(quietMilliseconds);
+  await settle();
+  expect(counts.pictures).toBe(0);
+  // Back again, it is still this person's turn.
+  await join(connection, 6);
+  timer.advance(quietMilliseconds);
+  expect(counts.pictures).toBe(1);
+
+  core.change("before the level went");
+  connection.tell(batchAt(7, "before the level went"));
+  connection.tell({ type: "access", access: "comment" });
+  await settle();
+  timer.advance(longestWaitMilliseconds);
+  expect(counts.pictures).toBe(1);
 });
 
 test("a diagram that was saved whole is live from then on, without being loaded", async () => {

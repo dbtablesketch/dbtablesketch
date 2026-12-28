@@ -16,6 +16,12 @@ use crate::features::sharing::repository::DiagramAccess;
 /// How long a batch stays once it is in the stored document, for editors that come back.
 pub const BATCH_LIFETIME: Duration = Duration::hours(24);
 
+/// The most bytes that the batches after one may take before it goes too, though it is younger than
+/// [`BATCH_LIFETIME`]. An editor without a connection saves the whole document every few seconds,
+/// 5.9 MB on 2,000 tables, and each one is a batch while others are connected (RT-07.4): this leaves
+/// the newest five of those, and a day of any usual change.
+pub const MOST_BATCH_BYTES: i64 = 24 * 1024 * 1024;
+
 /// A batch with what running it made: enough to run it again with the same result and without reading
 /// any code, and to answer its sender as the first time (RT-04.7). It has either `operations` or a
 /// `schema_change`.
@@ -145,6 +151,15 @@ pub trait BatchRepository: Send + Sync {
     /// Deletes up to `most` batches of any diagrams that are in the stored document and older than
     /// [`BATCH_LIFETIME`], and tells how many. The server does this by itself.
     async fn delete_old_batches(&self, now: OffsetDateTime, most: i64) -> Result<u64, AppError>;
+
+    /// Deletes the diagram's batches that are in the stored document and have `most_newer_bytes` or
+    /// more in the batches after them, and tells how many. The newest always stays. The server does
+    /// this by itself.
+    async fn delete_batches_over(
+        &self,
+        diagram_id: &str,
+        most_newer_bytes: i64,
+    ) -> Result<u64, AppError>;
 
     /// The batch with this id in the diagram, unless it is deleted by now. The service asked for the
     /// level before.

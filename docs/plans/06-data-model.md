@@ -744,6 +744,12 @@ database holds the last written document plus the batches after it:
   is the reason when typed code no longer fits (RT-06.4)
 - A batch is deleted once it is 24 hours old and in the stored document, when
   that diagram's document is written
+- A younger one goes too once the batches after it take 24 MiB
+  (`MOST_BATCH_BYTES`) and it is in the stored document. An editor without a
+  live connection saves whole documents every few seconds beside others, 5.9 MB
+  each on 2,000 tables, and each is a batch: the newest five of those stay. The
+  server measures when it writes the document, after 4 MiB of new batches or
+  when nobody has the diagram open any more
 - `PUT` while nobody is connected to the server that takes it raises both
   revisions and stores the document as it was sent, without a batch, so the
   batches before it do not lead to the revision after it: an editor from before

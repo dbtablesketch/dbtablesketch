@@ -24,13 +24,16 @@ import {
 import type { LiveConnection } from "./live-connection.ts";
 import type { LiveSavingEvents, LiveSavingPort } from "./live-saving-port.ts";
 import {
+  canChange,
   LiveSession,
   type KeptOutcome,
   type LiveEndReason,
   type LiveReceived,
   type LiveSessionOptions,
 } from "./live-session.svelte.ts";
+import { PictureTurn, type PictureMoment } from "./picture-turn.ts";
 import { RemovedObjects } from "./removed-objects.ts";
+import { showUnavailableNotice } from "./unavailable-notice.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
 export type LiveSavingOptions = {
@@ -51,6 +54,7 @@ export type LiveSavingOptions = {
   access?: LiveAccessPorts;
   /** Replaced in tests. */
   showConflicts?: (conflicts: readonly Conflict[]) => void;
+  showUnavailable?: () => void;
   connection?: LiveConnection;
   timer?: LiveSessionOptions["timer"];
 };
@@ -66,6 +70,9 @@ export class LiveSaving implements LiveSavingPort {
   #diagramId = "";
   /** Whether the diagram is saved whole, since there is no connection to be had. */
   #isGivenUp = false;
+  /** Whether that was told since the diagram was live last, so that loading it again says it no more. */
+  #isUnavailableTold = false;
+  #pictures: PictureTurn;
   /** Why the connection ended, as it was told last. */
   #toldEndReason: LiveEndReason | null = null;
   /** Whether changes waited since the server last had all of them. */
@@ -97,6 +104,39 @@ export class LiveSaving implements LiveSavingPort {
       ? new RemovedObjects(editorOpenObjects(options.editor))
       : null;
     this.#access = options.access ? new LiveAccessFollower(options.access) : null;
+    this.#pictures = this.#newPictureTurn();
+  }
+
+  #newPictureTurn(): PictureTurn {
+    return new PictureTurn({
+      send: () => this.#events.picturesDue(),
+      moment: () => this.#pictureMoment(),
+      setTimer: this.#options.timer?.setTimer,
+      clearTimer: this.#options.timer?.clearTimer,
+    });
+  }
+
+  #pictureMoment(): PictureMoment {
+    const live = this.#live;
+    if (
+      live === null ||
+      live.state === "ended" ||
+      live.access === null ||
+      !canChange(live.access)
+    ) {
+      return "never";
+    }
+    return live.state === "live" || live.state === "unavailable" ? "now" : "later";
+  }
+
+  /** Whether the thumbnail and the share image wait for their time. */
+  get hasPicturesToSend(): boolean {
+    return this.#pictures.isWaiting;
+  }
+
+  /** The person leaves the editor, so what waits of them is sent now. */
+  finishPictures(): void {
+    this.#pictures.finish();
   }
 
   /** The core changed the document; called before the editor's state follows the change. */
@@ -294,6 +334,7 @@ export class LiveSaving implements LiveSavingPort {
       return;
     }
     this.#live = null;
+    this.#pictures.stop();
     this.#access?.stop();
     this.#hadWaiting = false;
     this.#wasSending = false;
@@ -311,6 +352,11 @@ export class LiveSaving implements LiveSavingPort {
   #begin(diagramId: string): LiveSession {
     this.leave();
     const { session, storage, appVersion, timer } = this.#options;
+    if (diagramId !== this.#diagramId) {
+      // Who else changes it is not known yet.
+      this.#pictures = this.#newPictureTurn();
+      this.#isUnavailableTold = false;
+    }
     this.#diagramId = diagramId;
     this.#isGivenUp = false;
     this.#toldEndReason = null;
@@ -367,6 +413,11 @@ export class LiveSaving implements LiveSavingPort {
       const connectionId = this.#live?.connectionId ?? null;
       const isOwn = connectionId !== null && message.connection_id === connectionId;
       this.#removedObjects?.tell(message, isOwn);
+      if (isOwn || received.isOwn) {
+        this.#pictures.changedHere();
+      } else {
+        this.#pictures.changedByOther();
+      }
       const { revision, updated_at: savedAt } = message;
       this.#options.storage.followLive(this.#diagramId, revision, savedAt);
       this.#events.stored(savedAt);
@@ -384,6 +435,7 @@ export class LiveSaving implements LiveSavingPort {
     if (this.#hadWaiting) {
       this.#hadWaiting = false;
       this.#events.confirmed();
+      this.#pictures.confirmed();
     }
     this.#releaseWaiters();
   }
@@ -452,6 +504,9 @@ export class LiveSaving implements LiveSavingPort {
       this.#collected ??= { conflicts: [], isAnyRefused: false };
     }
     this.#wasSending = isSending;
+    if (live.state === "live") {
+      this.#isUnavailableTold = false;
+    }
     const endReason = live.state === "ended" ? live.endReason : null;
     if (endReason !== this.#toldEndReason) {
       this.#toldEndReason = endReason;
@@ -472,6 +527,10 @@ export class LiveSaving implements LiveSavingPort {
       // The document has everything up to here, also when a later one was loaded and not opened.
       storage.followLive(this.#diagramId, live.revision);
       this.#events.unavailable();
+      if (!this.#isUnavailableTold && live.access !== null && canChange(live.access)) {
+        this.#isUnavailableTold = true;
+        (this.#options.showUnavailable ?? showUnavailableNotice)();
+      }
       if (this.#keptDraft !== null && this.keptCode === null) {
         // They can only come back with the whole document.
         this.#events.keptFound(this.#keptDraft);

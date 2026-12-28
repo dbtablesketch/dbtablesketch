@@ -56,6 +56,18 @@ pub(super) const DELETE_SOME_OLD_BATCHES: &str = "DELETE FROM diagram_batches \
      WHERE old_batches.created_at < $1 AND old_batches.revision <= diagram_documents.revision \
      LIMIT $2)";
 
+/// Deletes the batches of the diagram `$1` that are in its stored document and have `$2` bytes or more
+/// in the batches after them. Neither database reads the texts for their length.
+pub(super) const DELETE_BATCHES_OVER: &str = "DELETE FROM diagram_batches \
+     WHERE diagram_id = $1 \
+     AND revision <= (SELECT MAX(sized_batches.revision) FROM (SELECT revision, \
+     SUM(octet_length(batch) + octet_length(written_fields)) OVER (ORDER BY revision DESC \
+     ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS newer_bytes \
+     FROM diagram_batches WHERE diagram_id = $1) AS sized_batches \
+     WHERE sized_batches.newer_bytes >= $2) \
+     AND revision <= (SELECT diagram_documents.revision FROM diagram_documents \
+     WHERE diagram_documents.diagram_id = $1)";
+
 /// A batch as [`SELECT_KNOWN_BATCH`] reads it: `revision`, `batch_id`, `user_id`, the person's
 /// name, `batch` and `written_fields`.
 pub(super) type BatchRow = (i64, String, Option<String>, Option<String>, String, String);

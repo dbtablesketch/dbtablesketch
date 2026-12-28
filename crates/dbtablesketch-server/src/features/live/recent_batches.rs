@@ -31,8 +31,9 @@ struct RecentBatch {
 }
 
 impl RecentBatches {
-    /// Adds the batch right after the newest one, and forgets the oldest ones over the limits.
-    pub(super) fn add(&mut self, batch: Arc<StoredBatch>) {
+    /// Adds the batch right after the newest one, and forgets the oldest ones over the limits. Tells
+    /// about how many bytes the batch takes.
+    pub(super) fn add(&mut self, batch: Arc<StoredBatch>) -> usize {
         let bytes = approximate_bytes(&batch);
         self.bytes += bytes;
         self.batches.push_back(RecentBatch { batch, bytes });
@@ -43,6 +44,7 @@ impl RecentBatches {
                 self.bytes -= oldest.bytes;
             }
         }
+        bytes
     }
 
     /// Forgets all of them, when what comes next does not follow them.

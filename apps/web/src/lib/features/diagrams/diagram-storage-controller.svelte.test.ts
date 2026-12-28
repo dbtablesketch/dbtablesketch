@@ -2433,6 +2433,22 @@ describe("while the diagram is live", () => {
     await vi.waitFor(async () => expect(await thisBrowser.recoveryDrafts.read(blogId)).toBeNull());
   });
 
+  test("RT-07.8 the pictures are asked for when it is this editor's turn, not with each change", async () => {
+    const live = new FakeLiveSaving(blogFileText);
+    const askedFor: string[] = [];
+    const thisBrowser = browser({
+      server: fakeDiagramServer(blogFileText),
+      loadLive: live.load,
+      afterServerSave: (diagramId) => void askedFor.push(diagramId),
+    });
+    const { controller } = await thisBrowser.openPage();
+    await controller.openSaved(blogId);
+    live.events!.confirmed();
+    expect(askedFor).toEqual([]);
+    live.events!.picturesDue();
+    expect(askedFor).toEqual([blogId]);
+  });
+
   test("RT-07.7 without a connection the changes are saved whole by themselves", async () => {
     const { server, live, controller } = await openLive();
     // What the real one loads through this storage, which has to know the revision to save over.

@@ -19,7 +19,9 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use super::code_readings::CodeReadingPlaces;
 use super::messages::ToldBatch;
 use super::recent_batches::RecentBatches;
-use super::repository::{AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch};
+use super::repository::{
+    AppendOutcome, BatchRepository, BatchesAfter, MOST_BATCH_BYTES, NewBatch, StoredBatch,
+};
 use super::sent_batch::{RefusedBatch, SentBatch, run_sent_batch};
 use super::stored_document::{run_stored_batch, run_stored_batches};
 use crate::error::AppError;
@@ -37,6 +39,10 @@ pub const WRITE_DELAY: Duration = Duration::from_secs(10);
 
 /// How often an open diagram looks for changes that another server took.
 pub const LOOK_INTERVAL: Duration = Duration::from_secs(30);
+
+/// How many bytes of batches come in, about, until the stored ones are held to
+/// [`MOST_BATCH_BYTES`] again. So a diagram with usual changes is not measured each time it is written.
+const MEASURE_STEP: usize = 4 * 1024 * 1024;
 
 /// Where diagrams and their batches are stored, how large a diagram may be, and the time.
 #[derive(Clone)]
@@ -135,6 +141,8 @@ struct DiagramState {
     looked_at: Option<OffsetDateTime>,
     /// When writing the document failed last; `None` once it is written.
     write_failed_at: Option<OffsetDateTime>,
+    /// About how many bytes of batches came since the stored ones were measured.
+    unmeasured_bytes: usize,
 }
 
 impl DiagramState {
@@ -146,7 +154,7 @@ impl DiagramState {
     /// Tells the batch that comes right after the last one.
     fn tell_batch(&mut self, batch: &Arc<StoredBatch>) {
         self.told_revision = Some(batch.revision);
-        self.recent.add(batch.clone());
+        self.unmeasured_bytes += self.recent.add(batch.clone());
         self.tell(&LiveEvent::Batch(ToldBatch::new(batch.clone())));
     }
 
@@ -475,6 +483,9 @@ impl LiveDiagram {
 
     /// Writes the document as it is now over the stored one, when that lacks a change. Batches go on
     /// while the database writes. After a failure it is due again in [`WRITE_DELAY`].
+    ///
+    /// Only batches in the stored document may go, so this is also when those over
+    /// [`MOST_BATCH_BYTES`] do.
     pub(super) async fn write_document(&self, storage: &LiveStorage) -> Result<(), AppError> {
         let now = storage.clock.now();
         let mut state = self.state.lock().await;
@@ -491,19 +502,35 @@ impl LiveDiagram {
         })
         .await?;
         state.open = Some(open);
+        let unmeasured_bytes = state.unmeasured_bytes;
+        // What was counted is forgotten with the diagram, once nobody receives.
+        let is_measure_due = unmeasured_bytes >= MEASURE_STEP || !state.has_receivers();
         drop(state);
         let written = storage
             .batches
             .write_document(&self.diagram_id, revision, &document, now)
             .await;
+        let measured = if written.is_ok() && is_measure_due {
+            storage
+                .batches
+                .delete_batches_over(&self.diagram_id, MOST_BATCH_BYTES)
+                .await
+                .map(|_| unmeasured_bytes)
+        } else {
+            Ok(0)
+        };
         let mut state = self.state.lock().await;
+        if let Ok(measured_bytes) = measured {
+            state.unmeasured_bytes = state.unmeasured_bytes.saturating_sub(measured_bytes);
+        }
         state.write_failed_at = written.is_err().then_some(now);
         if written.is_err()
             && let Some(open) = &mut state.open
         {
             open.unwritten_since.get_or_insert(now);
         }
-        written.map(|_| ())
+        written?;
+        measured.map(|_| ())
     }
 
     /// Every batch after `revision` up to the open document, which is opened when it is not; `None`

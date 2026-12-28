@@ -97,6 +97,7 @@
   import RevisionConflictDialog from "#lib/features/diagrams/revision-conflict-dialog.svelte";
   import { liveMessages } from "#lib/i18n/live-messages.ts";
   import { showConflictNotice, type Conflict } from "#lib/features/live/conflict-notice.ts";
+  import { showUnavailableNotice } from "#lib/features/live/unavailable-notice.ts";
   import {
     loadAppUpdatedBanner,
     loadRefusedChangesDialog,
@@ -286,7 +287,8 @@
    * `?show=code-errors` is one whose typed code has errors (RT-06.2), `?show=unplaced-code` shows code of
    * an earlier page that has no place any more,
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
-   * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5). Read once, when
+   * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
+   * `?show=live-unavailable` the one that there is no live editing (RT-07.7). Read once, when
    * the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
@@ -383,6 +385,9 @@
       showRemovalNotice({ person: "Omar", kind: "table", count: 1, typedText: null });
       const typedText = "Every address a customer had";
       showRemovalNotice({ person: "Omar", kind: "column", count: 1, typedText });
+    }
+    if (shownOnOpen === "live-unavailable") {
+      showUnavailableNotice();
     }
     if (shownOnOpen === "conflicts") {
       const [refused, replaced] = previewConflicts();

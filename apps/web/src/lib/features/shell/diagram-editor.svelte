@@ -719,7 +719,10 @@
       .catch(() => (shareImageLoading = null));
   }
 
-  /** After each server save: its thumbnail, with the revision the server answered (DM-01.6). */
+  /**
+   * After each server save, and while live when it is this person's turn (RT-07.8): its thumbnail,
+   * with the revision the server answered (DM-01.6).
+   */
   function noteServerSave(savedDiagramId: string) {
     const revision = serverStorage?.revisionOf(savedDiagramId) ?? null;
     if (savedDiagramId !== diagramId || revision === null) {
@@ -735,11 +738,15 @@
 
   /** Whether a thumbnail waits or renders, so leaving inside the app finishes it first. */
   function hasThumbnailWork(): boolean {
-    return thumbnailUploaderLoading !== null && (thumbnailUploader?.hasPendingWork ?? true);
+    return (
+      liveSaving?.hasPicturesToSend ||
+      (thumbnailUploaderLoading !== null && (thumbnailUploader?.hasPendingWork ?? true))
+    );
   }
 
   /** Before leaving: the last save's thumbnail is rendered while the session is still open. */
   async function finishThumbnail() {
+    liveSaving?.finishPictures();
     if (!thumbnailUploaderLoading) {
       return;
     }
