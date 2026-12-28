@@ -492,29 +492,35 @@ Changed 2026-12-28 to fit live editing (D30).
 
 ## 23. AI assistant
 
-- AI-01 Chat panel (sparkle icon), needs edit access; enable once
+Changed 2026-12-28 to fit what was built since (D32). Server mode only, but for
+AI-10.
+
+- AI-01 Chat panel (sparkle icon), needs edit access; off until the admin sets
+  a provider up; says once to whom what is sent
 - AI-02 Quick actions: Generate schema, Review schema, Explain schema, Add
   tables
 - AI-03 Generate full schemas incl. groups and sticky notes with open
-  questions; large schemas in batches with progress
+  questions; large schemas in parts with progress; each part checked by the
+  core before it is offered
 - AI-04 Review: missing indexes, naming drift, normalization issues; detects
   the schema's naming convention; suggestion cards pinned to tables; apply
   one, batch apply, dismiss
 - AI-05 Refactor: rename, add FKs, split wide tables, junction tables
-- AI-06 Q&A about the schema; organize layout
-- AI-07 Diff summary per response, "View changes", "Undo all", stop and
-  regenerate
+- AI-06 Q&A about the schema; organize layout (by the app's own layout)
+- AI-07 Diff summary per response, "View changes", Apply only by a person,
+  "Undo all", stop and ask again
 - AI-08 Layout-aware placement of new tables
 - AI-09 Chat history stored in browser only; `/new` resets
 - AI-10 "Take to your AI" (Alt/Option+K): copy the diagram or selected
   tables and notes as Markdown with instructions, shows table count and a
   token estimate; paste the AI's reply back and the changes are extracted
   for review before applying
-- AI-11 Optional per-user usage limits (admin setting, off by default);
-  clear error when the AI provider fails
+- AI-11 Optional limit of messages per user and day (admin setting, off by
+  default); a test request; clear error when the AI provider fails
 
-Self-host note: bring your own LLM endpoint and key (OpenAI compatible,
-Anthropic, local).
+Self-host note: the admin brings the endpoint and key (OpenAI compatible,
+Anthropic, local). Static mode has AI-10 and the prompts of AL-01, no key in
+the browser (D32).
 
 ## 24. AI link generation
 

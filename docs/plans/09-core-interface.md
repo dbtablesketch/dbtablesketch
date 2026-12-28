@@ -672,7 +672,8 @@ from the canvas, which only holds what is on screen
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
 | `patch.apply` | `{ ops, label, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing) |
-| `patch.review` | `{ ops, first_changes? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4; below) |
+| `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
+| `patch.review` | `{ ops, first_changes?, gives_ids? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops? }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4; below) |
 
 `sql.format` (settled 2026-12-24, TL-01) changes white space and, where asked,
 the case of words, and nothing else:
@@ -745,6 +746,17 @@ runs the operations on a copy of the open document, waiting batches included:
 - `digest` is a hash of `added`, `changed` with its values, `removed` with the
   whole objects, and `schemas`, never of the layout. The server makes the same
   one with the same core and compares them (PR-05.4)
+- `new_issues` and `solved_issues` are the issues (EX-12) that the operations
+  would add and take away (AI-05.3)
+- `gives_ids: true` is for an answer pasted from a chat (AI-10): made objects
+  get new ids as PR-01.3 has them, and `ops` answers the operations with them.
+  The server does it with the same function for proposals and for the assistant
+
+Applying a suggestion of the assistant or a pasted answer (Phase 4, D32; a plan
+too) is `patch.apply` with `digest`, on a diagram that has objects. It takes
+the ids as they are, fails with `conflict` when the digest is another one by
+then, places what has no position as above, and is one undo step that goes back
+whole. In a live diagram it is sent as a batch like any other.
 
 Issue codes (settled 2026-11-30, `06-data-model.md`, Validation): errors
 `missing_reference`, `duplicate_table_name` (same schema, names compared

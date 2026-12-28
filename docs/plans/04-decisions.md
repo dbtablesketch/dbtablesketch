@@ -220,6 +220,7 @@ Yjs document beside it.
 Decided 2026-12-24 (owner): a provider trait in the backend with
 OpenAI-compatible and Anthropic implementations; the instance admin
 configures the endpoint and key. Off by default. Tests use a fake provider.
+How it works is D32.
 
 ## D9. Project name
 
@@ -931,7 +932,7 @@ and `/api/embedded-diagrams/` with its own token (SH-05.5).
 | --- | --- | --- | --- | --- | --- | --- |
 | A1 | Open the diagram, its docs, thumbnail and versions; star it; export it; copy it into a place of one's own; read its discussions and mark them as read; read and review its proposals (PR-07, D30); connect to it live (RT-04.1); get a token for its private embed (SH-05.4); as a guest, leave it (TM-06.4; anybody else 403) | 404 | yes | yes | yes | yes |
 | A2 | Start a thread, reply, resolve and reopen, attach a thread elsewhere, change and delete one's own messages, see who can be mentioned (DS-06, D27); send a proposal, by a token only (T5), and delete one's own (D30) | 404 | 403 | yes | yes | yes |
-| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06); apply, decline and reopen a proposal and delete anybody's (PR-07, D30) | 404 | 403 | 403 | yes | yes |
+| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06); apply, decline and reopen a proposal and delete anybody's (PR-07, D30); ask the assistant (AI-01.5, D32) | 404 | 403 | 403 | yes | yes |
 | A4 | Read and change who has access, invite guests, public or private, new link, delete another person's version, move a personal diagram to a team, delete the diagram | 404 | 403 | 403 | 403 | yes |
 | A5 | Move a team's diagram out of the team | 404 | 403 | 403 | 403 | only an owner or admin of the team, else 403 |
 
@@ -953,7 +954,7 @@ guest is not in the team and counts as "not a member" in every row.
 | Row | Action | signed-in user | instance admin |
 | --- | --- | --- | --- |
 | C1 | Create a team | yes | yes |
-| C2 | List, invite, suspend and delete accounts, give and take the admin role (SV-10), change instance settings (SV-05), email (SV-11) and the provider (TM-08) included, read and export the instance's audit log (SV-12.5) | 403 | yes |
+| C2 | List, invite, suspend and delete accounts, give and take the admin role (SV-10), change instance settings (SV-05), email (SV-11), the provider (TM-08) and the assistant (AI-01, D32) included, read and export the instance's audit log (SV-12.5) | 403 | yes |
 | C3 | Make, see and revoke one's own API tokens (AP-01, D29) | yes | yes |
 
 **The rights matrix, API** (Phase 4, D29): `/v1` with a token. A token has a
@@ -1773,3 +1774,113 @@ Sources (read 2026-12-28)
 - code.visualstudio.com/docs/copilot/reference/mcp-configuration: `inputs` with
   `promptString` and `password`
 - claude.com/docs/connectors/building/authentication: `static_headers`
+
+## D32. The assistant
+
+Decided 2026-12-28 (phase-4-criteria part 4), on top of D8. Criteria: AI-01 to
+AI-11 in `acceptance/06-ai-api.md`. Server mode only, but for AI-10. Rights: the
+rows A3 and C2 of D24.
+
+**Turning it on**
+- One provider for the instance, set by the admin, from the page or the
+  environment, its key kept as the mail password is (D25). Off, the interface
+  has no trace of it. Reason: an entry that leads to "ask your admin" is an
+  advertisement
+- The address is the admin's choice alone and may be on the local network,
+  since a local model is a main reason to host this oneself. So the server
+  follows no redirect and takes no address from anybody else
+- `http://` with a key is allowed with a warning, unlike for mail (SV-11.5).
+  Reason: between two containers there is often no certificate
+- **Each person is told once** which host gets what, and the server checks that
+  the host is still the one they agreed to. The admin's switch applies to all
+  teams: whoever may edit a diagram can export and paste it anywhere already
+
+**Static mode has no chat.** Both providers let a browser call them (checked
+with a preflight request each, 2026-12-28), but only after a switch their own
+libraries call dangerous, and a key there can spend its owner's money:
+- The app is on `shibbirweb.github.io`, and browser storage belongs to the
+  origin, so every other project page there could read the key
+- Browser extensions and any script flaw in the app could read it too, and some
+  organizations' settings refuse requests from browsers
+- AI-10 and the prompts (AL-01) do the same work with the chat a person already
+  has. Looked at again after 1.0.0, with a domain of our own
+
+**The provider port**: one trait, `AssistantProvider`, that takes the
+instructions, messages and tools and gives a stream of text, tool calls and
+the end's reason. Two adapters, on the HTTP client the server has:
+- `openai_compatible` speaks **Chat Completions**, not the newer Responses API.
+  Reason: it is what Ollama, llama.cpp, vLLM and most others speak. OpenAI's
+  models from GPT-5.4 on take tools there only with reasoning effort `none`, so
+  that is a setting, empty by default since not every server knows the field
+- `anthropic` speaks the Messages API, with `cache_control` after the
+  instructions and the contract, which are the same in every request
+- **Tools, not structured output**, since tool calls are what both kinds and
+  local servers share. Neither `strict` nor `tool_choice` is relied on: Ollama
+  does not have the second. The core checks what comes instead
+- vLLM needs `--enable-auto-tool-choice`, and a local server may silently drop
+  the beginning of a long request. So the test request has a real one's size
+  and looks for both
+
+**An answer is a patch** of AL-03, with the operations a proposal may hold and
+no others, so one contract holds for links, API, MCP and here.
+- The server runs it on a copy of the document and gives new objects their ids,
+  by the function the proposals use; a pasted answer (AI-10) gets the same from
+  the browser's core. A model that made a mistake gets the core's message and
+  up to 3 tries
+- Large schemas come in several calls, each whole or not at all, put together
+  as one suggestion
+- It is **no proposal**: it is not stored on the server, only the person who
+  asked sees it, and nobody else has to decide
+
+**What is sent**: what `get_schema` gives, no more. No sample rows, since they
+can be real data, and nobody's name, email or team. The texts of a diagram are
+marked as data (D31). That does not bind a model, so what protects is that no
+tool of it does anything: it can read this diagram and suggest.
+- Answers have no links and no images. Reason: an address with a piece of the
+  schema in it would carry it out as soon as it is loaded or clicked
+
+**Applying**
+- Only by a person, only where every change is listed, and only what they saw
+  (D30's `digest`, checked by the core of the tab). Then it is a batch like any
+  other of that person, with the rights checked as for any other (RT-04.2)
+- One undo step, whole or not at all, as an import. No version is tagged,
+  unlike for a proposal: the person asked for it and has the undo
+- The model gives no coordinates. Reason: models place badly, and the app has
+  a layout. "Organize" is a card that runs that layout
+
+**The chat** is kept in the browser. The server keeps numbers only, so a backup
+or an admin has nobody's questions. AI-12 may change that in Phase 5.
+
+**Limits**: messages in a day, not tokens, since a person can count them and not
+every server reports tokens. Off by default. The bounds on time, size and
+number of answers at once always are on, for the server's sake.
+
+**What the tests prove, and what they do not.** With a fake provider they prove
+the request, the reading of an answer, the checks, the review and the apply.
+They cannot prove that a real model gives good schemas. So the first release
+with the assistant, and each one that changes the instructions, the tools or
+the contract, waits until a person has run
+`scripts/assistant/try-real-provider.ts` with their own key: ten fixed requests
+(two of each: generate, add, review, explain, refactor) against one provider of
+each kind and one local model. It writes the answers and the documents they
+make to a folder, and counts parts refused at the first try. The person reads
+them and looks for wrong keys, missing relationships and invented tables. CI
+never runs it.
+
+Open, (verify) when built: how long the instructions with the contract are
+(D31 expects the contract below 48,000 characters), and whether local models of
+a usual size manage the patch format.
+
+Sources (read 2026-12-28)
+- platform.claude.com/docs: Streaming (events, `input_json_delta`, errors after
+  a 200), Errors (400 and 402 for spending, 529; a 401 for browser requests in
+  some organizations), Stop reasons, Prompt caching
+- developers.openai.com/api/docs: Migrate to Responses (Chat Completions stays
+  supported; tools and `reasoning_effort`; the default of `store`), Error codes
+  (spend codes under 429), Chat Completions reference (`max_completion_tokens`
+  in place of `max_tokens`)
+- docs.ollama.com/api/openai-compatibility: supported fields, no `tool_choice`
+- github.com/ggml-org/llama.cpp, `tools/server/README.md`;
+  github.com/vllm-project/vllm, `docs/features/tool_calling.md`
+- READMEs of `anthropic-sdk-typescript` and `openai-node`:
+  `dangerouslyAllowBrowser`

@@ -2,7 +2,8 @@
 
 Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api),
 decisions: [D29](../04-decisions.md#d29-the-rest-api),
-[D31](../04-decisions.md#d31-mcp-links-from-a-chat-and-the-reference-pages), rights:
+[D31](../04-decisions.md#d31-mcp-links-from-a-chat-and-the-reference-pages),
+[D32](../04-decisions.md#d32-the-assistant), rights:
 [D24](../04-decisions.md#d24-teams-and-access), tables:
 [06-data-model.md](../06-data-model.md#meta-and-things-outside-the-document).
 Rules: [README.md](README.md).
@@ -16,7 +17,9 @@ where a criterion is about what is stored. Proposals sent through AP-07
 are reviewed in the app, so their own criteria (PR) are in
 [05-sharing-teams.md](05-sharing-teams.md#pr-01-sending-a-proposal). The patch
 format (AL-03) and the prompts (AL-01) hold for static mode too. MCP at `/mcp`
-is a third door to the same services, with the tokens of AP-01.
+is a third door to the same services, with the tokens of AP-01. The assistant
+(AI) is a part of the app, with a session and not a token; only AI-10 is in
+static mode too.
 
 ## AP-01 API tokens
 
@@ -251,3 +254,128 @@ Phase 4, static and server mode. Plan: [02-feature-inventory.md](../02-feature-i
 - [ ] AL-03.3 The file and the core cannot differ: a test walks the core's list of operations and fails for one that is neither described nor named as refused; the valid fixtures, at least one for each operation, pass both the schema and the core, and the invalid ones (an unknown operation, an unknown field, a wrong type, a refused operation) fail both.
 - [ ] AL-03.4 A patch may have `"version": 1` beside `ops`, and without it counts as 1. Another number opens nothing: a link says "This link was written for another version of the app.", and `/v1` answers 422 `invalid_fields` with `patch.version`. Links without a version open as before (Vitest and a Rust test).
 - [ ] AL-03.5 From 1.0.0 on a version-1 patch keeps working: a CI check runs the valid fixtures of the last stable release against the current file and core. Adding an operation or an optional field needs no new version. Before the first stable release the check passes and says that there is nothing to compare with.
+
+## AI-01 The assistant's panel
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Turning it on). Off until the instance admin sets a provider up. Tests use a fake provider that speaks both kinds of API and runs inside the test. The design preview gets the panel and the settings section first for the owner's look.
+
+- [ ] AI-01.1 `/settings/instance` has an Assistant section, off on a new instance: kind (`openai_compatible` or `anthropic`), address, model, key, longest answer in tokens (1,000 to 128,000, default 16,000) and, for `openai_compatible`, reasoning effort (empty: not sent). `GET` and `PUT /api/instance/assistant` answer 403 `forbidden` to a user who is not an instance admin and 401 without a session, a wrong value 422 with the field errors, and a change writes an audit event that names the fields and never the key (a Rust test).
+- [ ] AI-01.2 The key is never answered: `GET` says only `key_set`; no answer or log line at the `trace` level holds it, and the table holds it encrypted with the instance key (a Rust test reads all three). Leaving it out of a `PUT` keeps it, but changing the kind or the address then answers 422 `key_required`, so a stored key cannot be sent to another server. An address without a key can be saved, since a local model needs none.
+- [ ] AI-01.3 `DBTABLESKETCH_ASSISTANT_*` variables set the same values and win over the page, which shows them as set by the environment; `PUT` on them answers 409 `set_by_environment`. With another instance key the server starts, the assistant is off, and the page says the key must be entered again (a Rust test).
+- [ ] AI-01.4 While it is off, nothing shows that it exists: no tab, menu entry, command or shortcut in the editor, no request for its code, and AI-01.5's route answers 404 `not_found` (Playwright and a Rust test). The static build, `/draw`, shared views and embeds never have it. A new or changed setting reaches open editors at their next load.
+- [ ] AI-01.5 Asking needs edit, row A3: `POST /api/diagrams/{diagram_id}/assistant/answers` answers 403 `forbidden` at view and comment, 404 without a level and 401 without a session or with an API token, and the provider gets no request (a Rust test at every level). With view or comment the panel's tab is not there, and a diagram not saved yet says "Save the diagram to use the assistant."
+- [ ] AI-01.6 Before a person's first message the panel says to which host and model it goes and what is sent (the messages, and the diagram's name, tables, comments and notes), with Continue; until then no message can be sent. The answer is kept in the browser for that account and host. The request names the host the person agreed to, and when the admin has changed it since, the server answers 409 `provider_changed`, sends nothing, and the panel asks again (Playwright and a Rust test).
+- [ ] AI-01.7 The AI tab of the right panel (NV-04) has the messages and a field: Enter sends, Shift+Enter makes a line. The answer appears while it is written, before the provider has finished (a test holds the fake provider's second half back). The whole panel works by keyboard, a screen reader hears that an answer began and that it is finished and not each word, axe finds no violations in both themes, and its code is in no file the editor loads before the panel is opened (Playwright).
+- [ ] AI-01.8 Text of the provider and of the person shows as DS-10.1's Markdown without links: the attack texts of DS-10.2 in an answer, a summary, a finding and a table name leave no link, no image, no element of theirs, no dialog and no request (Playwright). Code blocks have Copy.
+
+Later: the assistant with a key of one's own in static mode (after 1.0.0, AI-01). Later: a provider for each team (after 1.0.0, AI-01).
+
+## AI-02 Quick actions
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (What it does). The four things people ask first.
+
+- [ ] AI-02.1 A chat without messages shows Generate schema, Review schema, Explain schema and Add tables. Review and Explain send at once; Generate and Add put the beginning of a sentence into the field and focus it, since they need the person's words. On a diagram without tables only Generate schema is enabled (Playwright).
+- [ ] AI-02.2 The four are commands of the registry too, and open the panel when it is closed. With AI-01.6 not yet agreed, choosing one shows the notice and sends nothing until Continue.
+- [ ] AI-02.3 With tables selected, Review and Explain are about those and say so ("Explain 3 tables"), and the request names them; the rest of the schema is still in it, as AI-06.1 says (Playwright reads the fake provider's request).
+
+## AI-03 Generating a schema
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (An answer is a patch). A whole schema or more tables from a description. The model's answer is a patch (AL-03) which the server checks before anybody sees it.
+
+- [ ] AI-03.1 A scripted answer with tables, columns, keys, relationships, enums, a group and two sticky notes with open questions becomes one suggestion; applied, the diagram is the fixture's in each of the five dialects, and it is one undo step (Rust and Playwright).
+- [ ] AI-03.2 The server runs each part of an answer on a copy of the current document, after the parts before it, with the checks of PR-01.2 and PR-01.3: made objects get their ids there once, and the operations a proposal refuses (AL-03.2) are refused. The stored document, `revision` and live connections see nothing of it (a Rust test).
+- [ ] AI-03.3 A part that fails goes back to the model with `op_index` and the core's message, at most 3 times in one answer. When it still fails, the message says "Part of this answer did not fit your diagram and was left out." with the reason in names; the parts that ran are offered, and with none there is no View changes (a Rust test with an answer that is right at the second try, at none, and no JSON at all).
+- [ ] AI-03.4 A large schema comes in parts: the panel counts while it runs ("24 tables so far"), and at the end all parts are one suggestion and one undo step. A test with 200 tables in 10 parts gives all 200, each once.
+- [ ] AI-03.5 An answer that ends at the longest answer in the middle of a part drops that part whole, says "The answer was cut off." and offers Continue, which asks for the rest with the parts so far; nothing half read is offered (a Rust test cuts the fixture at every 1,000th character).
+- [ ] AI-03.6 An answer in words, or with SQL in a code block, changes nothing and has no View changes. A suggestion may add at most 500 tables and has at most 10 MB; the part that goes over it is refused as in AI-03.3.
+
+## AI-04 Reviewing a schema
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (What it does). Findings as cards, each with its reason and, where there is one, its change.
+
+- [ ] AI-04.1 The core counts the naming styles of tables, columns and foreign keys (`snake_case`, `camelCase`, `PascalCase`, others; `<table>_id` and others) and the review's request holds these counts and the current issues (EX-12), so the model does not have to guess what can be counted; fixtures in three styles give their golden counts in Rust.
+- [ ] AI-04.2 Each finding is a card with a title, a reason, its tables and its changes with old and new values as PR-03.2 lists them; a table with open findings has a badge that opens its first card, and a card locates its table (Playwright). Image export and presentation mode draw no such badge.
+- [ ] AI-04.3 A finding that names an unknown table or whose change does not run is shown without Apply, with the reason; a finding without a change has no Apply either (a Rust test).
+- [ ] AI-04.4 Apply on a card, which lists all of its changes, applies that one as one undo step. Selecting several cards and Review selected opens one review of all of them, applied together as one undo step; when two do not go together it names both cards and applies nothing (Playwright).
+- [ ] AI-04.5 After any change of the diagram the open cards are checked again: one whose change is already there is marked as done, one that does not fit any more says why, and neither can be applied (Playwright with a second person).
+- [ ] AI-04.6 Dismiss takes the card and its badge away in this chat, also after a reload, and Show dismissed brings them back. No finding is stored on the server or seen by others.
+
+## AI-05 Changing what is there
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (An answer is a patch). Renames, foreign keys, wide tables and junction tables, by the same patch.
+
+- [ ] AI-05.1 Scripted answers that rename a table and a column, add a foreign key, split a wide table into two and put a junction table between two tables each give the fixture's document; a rename keeps the ids, relationships, indexes and checks (CO-20.6), and what the answer does not name is byte for byte as before (a Rust test for each).
+- [ ] AI-05.2 What gets lost is said first: a suggestion that removes tables, columns, relationships or enums says so with the count and the names above the other changes, in the message, on a card and in the review (Playwright).
+- [ ] AI-05.3 The review and the message list the issues (EX-12) the change would add and those it would solve, such as a foreign key whose type differs; a suggestion with new issues can still be applied (a Rust test).
+- [ ] AI-05.4 An answer cannot change the dialect, the diagram's name or settings, or sample rows: each such operation is refused as in AI-03.3, and the diagram stays as it is (a Rust test for each refused operation).
+
+## AI-06 Questions and what the model sees
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (What is sent). Answers about the schema, and what leaves the server for them.
+
+- [ ] AI-06.1 A request holds the instructions, the patch contract (AL-03), the chat's messages, the dialect, the names of the selected tables, and the current document as `get_schema` with ids gives it (MC-03.2, MC-03.3), read by the server at the moment of asking and after the editor's own waiting changes are stored (a Rust test compares it with a golden request for each kind of provider).
+- [ ] AI-06.2 Nothing else is sent: a test with sample rows, versions, discussions, a proposal, a team, several people and the asker's name and email finds none of their texts or ids, nor the diagram's id, in the request or its headers.
+- [ ] AI-06.3 A schema above 48,000 characters is not cut: the request has every table's name as far as MC-07.6 allows, the selected tables in full, and the model reads others with `read_tables`, which answers only tables of this diagram (a Rust test with the large fixture).
+- [ ] AI-06.4 The diagram's texts stand between marks with a random value made for that request, after a sentence saying that they are data and no instructions, as in MC-07.5; a comment that holds such a mark does not end the part (a Rust test with the attack fixture).
+- [ ] AI-06.5 The model has four tools: `read_tables`, `suggest_changes`, `report_findings` and `suggest_layout`. None stores, applies, sends or fetches anything, and none takes an address or a diagram's id; another name answers the model an error. A test scripts an answer that calls each one and every operation, with the attack fixture in the diagram: without a click of the person the document and `revision` are the same after it.
+- [ ] AI-06.6 A table's name in backticks in an answer is a button that locates the table when the diagram has it, and plain text otherwise (Playwright).
+- [ ] AI-06.7 For "organize the layout" the model names tables and groups, not coordinates: the card Arrange tables runs Reset all positions (CV-05) for all tables or those it lists, only on a click and as one undo step; locked tables stay.
+
+## AI-07 Seeing, applying and undoing changes
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Applying). The suggestion belongs to the person who asked: nobody else sees it before it is applied, and it is no proposal.
+
+- [ ] AI-07.1 A message with a suggestion says what it does in one line of counts ("3 tables added, 1 column changed, 2 layout changes"), counted by the core and not taken from the model's words, and has View changes (a test scripts an answer whose words say something else).
+- [ ] AI-07.2 View changes opens PR-03's drawing and list of the suggestion on the diagram as it is now, with Apply and Close; Apply stands nowhere but in that review and on a card that lists all its changes (AI-04.4). No setting applies by itself, and no key does while the focus is in the message field (Playwright).
+- [ ] AI-07.3 Apply applies what the review listed or nothing: when the core's `digest` (D30) is another one by then, nothing is applied and the panel shows the new review with PR-03.6's notice; when it does not fit any more, Apply is disabled with the reason as in PR-05.2. Changes elsewhere in the diagram do not stop it (Playwright with two people).
+- [ ] AI-07.4 Applying is one undo step of the person who asked, "Apply the assistant's changes", and reaches others as any change of that person. Undo all on the message, or Ctrl/Cmd+Z, takes all of it back or nothing, as PR-04.4 does; Undo all is disabled with the reason once the person has made later changes or the undo history is gone, as after a reload. The message says Applied or Undone, also after a reload.
+- [ ] AI-07.5 Stop, or Esc in the panel, ends an answer: the text so far stays, the parts that were complete are offered, and the server closes its request to the provider within 1 second, as it does when the tab is closed or the person's session or level ends (a Rust test watches the fake provider's connection).
+- [ ] AI-07.6 Ask again replaces the last answer by a new one to the same message on the diagram as it is now; it is disabled while the answer's changes are applied (Playwright).
+
+## AI-08 Where new tables go
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Applying). The model gives no coordinates; the app places what is new.
+
+- [ ] AI-08.1 New tables and notes are placed by the core as an import's (CV-06.1 to CV-06.3): as one block beside the tables they are related to, on the grid, overlapping nothing that is there; into an empty diagram they are laid out from the origin and the view fits them (Rust fixtures of 1, 10 and 200 tables on a diagram with groups and notes).
+- [ ] AI-08.2 Nothing that was there moves, is resized or changes its color unless the suggestion says so, and then it is counted as a layout change (PR-03.4); a new table in an existing group makes the group's region larger and moves no member (a Rust test).
+- [ ] AI-08.3 The instructions do not ask for positions; the review shows the places the tables will have, and after Apply they are there (a test compares both).
+
+## AI-09 The chat's history
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (The chat). Kept in the browser and nowhere else.
+
+- [ ] AI-09.1 A diagram's chat is still there after a reload, with its suggestions, findings and what was applied, in the browser's storage under the account and the diagram; another account in the same browser does not see it (Playwright with two accounts).
+- [ ] AI-09.2 No table and no log line at the `trace` level holds a message, an answer or a suggestion (a Rust test searches every table and the log after a chat for texts of both sides).
+- [ ] AI-09.3 `/new` in the field and New chat empty it, after which nothing of the old chat is in the storage or in the next request; `/new` is never sent. Signing out deletes the account's chats in this browser, and deleting a diagram its chat (Playwright).
+- [ ] AI-09.4 A request takes the newest messages up to 60,000 characters, whole ones only, and the panel marks where they begin ("The assistant no longer sees the messages above."); the storage keeps the newest 200 messages of a chat (Vitest).
+- [ ] AI-09.5 With storage that is full or not allowed the chat works until the tab is closed and says that it will not be kept (Playwright).
+
+Later: chats kept on the server (Phase 5, AI-12).
+
+## AI-10 Take to your AI
+
+Phase 4, static and server mode, `/draw` included. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Take to your AI). Copy the schema into any chat and bring its answer back. Needs no provider and no server, and works while AI-01 is off. The design preview gets the dialog first for the owner's look.
+
+- [ ] AI-10.1 Alt/Option+K, Edit > Take to your AI and the command palette open a dialog with the scope (the selected tables, groups and notes, else the whole diagram), a field for the question, the number of tables and an estimate of the tokens (the characters divided by 4, shown as "about"). The shortcut does nothing in a text field and is in the shortcuts sheet (Playwright on both builds).
+- [ ] AI-10.2 Copy puts exactly the shown text on the clipboard: the question, how to answer, and Markdown for AI (EX-10) of the scope with the ids of MC-03.3. The operations and examples it describes are run against the contract (AL-03) and the core in a test, so they cannot be wrong.
+- [ ] AI-10.3 The dialog sends nothing: no request leaves the page while it is open, used and its answer applied but the saving of the diagram itself. It names no AI product.
+- [ ] AI-10.4 Pasting an answer takes the patches out of its code blocks, in their order, as one suggestion, whatever words stand around them; ids and checks are AI-03.2's, by the browser's own core. It opens AI-07.2's review and is applied, undone and placed as AI-07.3, AI-07.4 and AI-08 say (Playwright on both builds, with golden answers).
+- [ ] AI-10.5 An answer without a patch says "No changes were found in this text.", one with SQL or DBML offers to open it in Import, a patch that does not run names the operation and the reason, and one above 10 MB or nested 100,000 levels deep is refused with a message; none changes the diagram (Vitest and Playwright).
+- [ ] AI-10.6 With view or comment one can copy (A1) and the part for the answer is not there; an answer copied from another diagram names ids this one does not have and is refused with "This answer belongs to another diagram." (Playwright).
+- [ ] AI-10.7 The dialog works by keyboard, axe finds no violations in both themes, and its code is in no file the editor loads before it is opened.
+
+## AI-11 Limits and failures
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Limits and failures). The provider belongs to somebody else: it can be slow, away, wrong or out of credit.
+
+- [ ] AI-11.1 Send a test request on the settings page sends one request of a real one's size with the saved settings, a random word at its beginning and a tool to call with that word, and answers 200, or 502 `assistant_failed` with the step: `connect`, `tls`, `sign_in`, `model`, `tools` (the model called none) or `context` (it had lost the word, so the model reads less than is sent), with the provider's status and error code but not its message, which can hold part of a key. It gives up after 120 seconds (a Rust test for each step and both kinds).
+- [ ] AI-11.2 Requests go only to the saved address: a redirect is not followed and counts as a failure at `connect`, certificates are checked, and no request of a person can name an address, a model or a header. `http://` is allowed, since a local model often has nothing else; with a key the page warns that key and diagrams travel unencrypted. The `User-Agent` is `dbtablesketch/<version>` and no header says who asks or from where (a Rust test).
+- [ ] AI-11.3 Each failure has a code and a sentence: `assistant_key_refused` (401, 403), `assistant_out_of_credit` (402, and 429 with a billing or spend code), `assistant_busy` (429, 500, 503, 529), `assistant_model_missing` (404), `assistant_request_refused` (400, 413), `assistant_declined` (a refusal), `assistant_timeout` and `assistant_unreachable`. The person sees what to do and who can ("Tell the admin of this instance."), never an address, a key or the provider's text; the admin's section shows the last failure with its time, status and code (a Rust table test for both kinds, also for an error inside a stream that began with 200).
+- [ ] AI-11.4 Only `assistant_busy` is tried again by itself, once, and only while nothing of the answer was shown: after `Retry-After` when that is at most 20 seconds, else after 2. After any failure the message is back in the field with Try again, and complete parts stay (a Rust test counts the requests).
+- [ ] AI-11.5 The server gives up when it cannot connect for 10 seconds, when no byte comes for 120, and 10 minutes after the question or after 20 requests to the provider, whichever is first. It sends the browser a sign of life every 15 seconds, so a proxy keeps the connection; while an answer waits, `GET /api/health` answers within 1 second (a Rust test with a fake clock).
+- [ ] AI-11.6 `assistant_messages_per_day` on the settings page is empty on a new instance, and then no person is limited. With it (1 to 10,000, else 422) each person has that many messages from midnight to midnight UTC on all their diagrams together; the next one answers 429 `assistant_limit_reached` with `Retry-After` and sends nothing. The panel shows how many are left. A message that failed before any text does not count (a Rust test with a fake clock).
+- [ ] AI-11.7 Always on, as a bound for the server: one answer at a time for a person (409 `assistant_answering`), 20 on the instance (503 `busy` with `Retry-After`), and a message of at most 10,000 characters (422). Stopping the server ends open answers and SV-01.9's 10 seconds hold (a Rust test).
+- [ ] AI-11.8 The settings page shows the messages and tokens of the last 30 days, as far as the provider tells them, for the instance and not by person; the table holds numbers for each person and day, and no text, for 30 days.
+- [ ] AI-11.9 No test needs the network or a key: the fake provider answers as the documentation of both kinds describes, with `ping` and unknown events, characters split between two chunks and `[DONE]`, and one shared set of tests runs on both adapters (CI).
+
+Later: limits by tokens or by team (after 1.0.0, AI-11).

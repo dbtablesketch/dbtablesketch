@@ -28,7 +28,7 @@ storage, and server mode as a self-hosted Rust binary.
 | Sharing and embeds (18) | share by URL-encoded link, file download | public/private, embeds |
 | Teams and permissions (19) | no | yes |
 | Real-time (20), discussions (21), proposals (22) | no | yes |
-| AI assistant (23) | user's own API key from the browser (verify provider CORS) | admin-configured provider |
+| AI assistant (23) | only Take to your AI (AI-10): copy the schema, paste the answer; no key in the browser (D32) | admin-configured provider, and AI-10 |
 | AI links (24) | yes (URL-encoded links) | yes |
 | REST API (25), MCP (26) | no | yes |
 | Templates (27) | five, part of the build (TP-01) | the same five; the diagram goes to Personal or a team |
@@ -225,7 +225,7 @@ task, and ticked once the task named here has added the rest:
 - Website: WS-08 REST API and MCP reference pages
 - MCP server: MC-01 to MC-07
 - Proposals: PR-01 to PR-07, VH-07
-- AI assistant with bring-your-own provider: AI-01 to AI-11
+- AI assistant with the admin's own provider: AI-01 to AI-11
 - AI links: AL-01 to AL-03
 
 ## Phase 4b: stable release

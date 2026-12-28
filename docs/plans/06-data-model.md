@@ -484,6 +484,16 @@ Proposals (Phase 4, D30):
 - Applying locks the diagram's row, then the proposal's, so two decisions at
   the same moment come one after the other
 
+The assistant (Phase 4, D32):
+
+| Table | Holds | Goes with |
+| --- | --- | --- |
+| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code` | nothing |
+| `assistant_usage` | `user_id` and `day` (UTC, unique together), `messages`, `input_tokens`, `output_tokens` (as the provider tells them); rows are kept 30 days | the user |
+
+- No table holds a message, an answer or a suggestion: a chat is in the
+  browser's IndexedDB under the account's and the diagram's id (AI-09)
+
 Static mode keeps versions in IndexedDB the same way, beside the diagram
 and without an author; a `.dbts.json` file never holds versions.
 

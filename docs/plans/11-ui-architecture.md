@@ -90,7 +90,7 @@ website's 404 page. So:
 | `/snapshot/[snapshotId]` | none | a playground snapshot: read-only view of a frozen copy with Open a copy, signed out (PG-07, PG-05, Phase 2) |
 | `/tools`, `/tools/sql-to-diagram`, `/tools/dbml-to-diagram`, `/tools/sql-formatter`, `/tools/ai-prompts` (Phase 4, AL-01) | the tools list and the quick tools pages, read and formatted in the browser by the core; Create diagram makes a local diagram (IM-12, TL-01, Phase 2) | same, without signing in; Create diagram makes a draft until saved |
 | `/login`, `/sign-up`, `/setup` | none | sign in; sign up while the instance allows it; first-run admin setup (SV-03, SV-04, AC-01; Phase 1b) |
-| `/settings/...` | app settings (theme, memory panel) | plus account, team and instance settings; Phase 3: `/settings/teams`, `/settings/teams/[teamId]` (TM-01, TM-02), its groups at `/settings/teams/[teamId]/groups` (TM-05.6), `/settings/users` (SV-10), `/settings/notifications` (AC-06), `/settings/audit` and `/settings/teams/[teamId]/audit` (SV-12); Phase 4: `/settings/tokens`, one's API tokens with New token and Revoke, and `/settings/teams/[teamId]/tokens`, those that open the team, for its owners and admins (AP-01.8, D29); Connect an agent on `/settings/tokens` (MC-05.3, D31) |
+| `/settings/...` | app settings (theme, memory panel) | plus account, team and instance settings; Phase 3: `/settings/teams`, `/settings/teams/[teamId]` (TM-01, TM-02), its groups at `/settings/teams/[teamId]/groups` (TM-05.6), `/settings/users` (SV-10), `/settings/notifications` (AC-06), `/settings/audit` and `/settings/teams/[teamId]/audit` (SV-12); Phase 4: `/settings/tokens`, one's API tokens with New token and Revoke, and `/settings/teams/[teamId]/tokens`, those that open the team, for its owners and admins (AP-01.8, D29); Connect an agent on `/settings/tokens` (MC-05.3, D31); the Assistant section of `/settings/instance` (AI-01, AI-11, D32) |
 
 Mode and capabilities come from the build (`PUBLIC_APP_MODE=static` or
 `server`) plus the core's `hello` capabilities. Server-only UI (share, teams,
@@ -154,6 +154,12 @@ discussions, account) is not rendered in static mode.
   - Badges stand on the corner of a table, group or note without changing its
     size, so the core's heights know nothing of them; image export and
     presentation mode draw none (DS-08.3)
+  - AI (AI-01, D32, server mode, only while the admin has a provider set and
+    for people with edit): the messages, the field with Stop, the quick actions
+    in an empty chat, finding cards, and View changes, which opens the
+    proposals' review (PR-03). Its code is loaded when it is first opened
+  - Take to your AI (AI-10) is a dialog, not a part of this panel, and is in
+    both modes: copy on one side, the pasted answer on the other
   - Message text is drawn as elements from the parser's tree, never through
     `{@html}` (DS-10.3)
 - Status bar: dialect, object counts (from `changed.counts`), issue counts
