@@ -13,6 +13,7 @@ use super::email_server::{EmailServer, working_email_settings};
 use super::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan};
 use super::invitation_steps::NEW_EMAIL;
 use super::sharing_server::{Answer, MEMBER_EMAIL};
+use super::single_sign_on_server::working_single_sign_on_settings;
 use super::team_requests::INVITATION_ID;
 use super::team_server::MEMBER_USER_ID;
 
@@ -28,6 +29,7 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             "/public"
             | "/settings"
             | "/email"
+            | "/single-sign-on"
             | "/update-check"
             | "/audit"
             | "/audit/people"
@@ -65,6 +67,10 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             StatusCode::NO_CONTENT,
         ),
         ("PUT", "/email") => (Some(working_email_settings().to_string()), StatusCode::OK),
+        ("PUT", "/single-sign-on") => (
+            Some(working_single_sign_on_settings("https://id.example.com").to_string()),
+            StatusCode::OK,
+        ),
         (method, path) => panic!("add a request for {method} {INSTANCE_PATH}{path} to this test"),
     }
 }

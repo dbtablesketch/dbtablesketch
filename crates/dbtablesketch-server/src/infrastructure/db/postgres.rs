@@ -436,7 +436,7 @@ impl UserRepository for PostgresDatabase {
 
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError> {
         // The unique index `users_email_lower` is on `lower(email)`.
-        let row = sqlx::query_as::<_, (String, String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             "SELECT id, name, email, role, password_hash FROM users WHERE lower(email) = lower($1)",
         )
         .bind(email.trim())
@@ -460,7 +460,7 @@ impl UserRepository for PostgresDatabase {
         &self,
         user_id: &str,
     ) -> Result<Option<UserWithPasswordHash>, AppError> {
-        let row = sqlx::query_as::<_, (String, String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             "SELECT id, name, email, role, password_hash FROM users WHERE id = $1",
         )
         .bind(user_id)
@@ -609,14 +609,15 @@ impl SessionRepository for PostgresDatabase {
             return Err(user_list_sql::sign_in_refusal(person_count));
         }
         sqlx::query(
-            "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) \
-             VALUES ($1, $2, $3, $4, $5)",
+            "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at, \
+             signed_in_at) VALUES ($1, $2, $3, $4, $5, $6)",
         )
         .bind(&new_session.token_hash)
         .bind(&new_session.user_id)
         .bind(&created_at)
         .bind(&created_at)
         .bind(&expires_at)
+        .bind(&created_at)
         .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;

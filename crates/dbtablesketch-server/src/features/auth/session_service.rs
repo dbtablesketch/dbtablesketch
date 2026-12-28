@@ -159,16 +159,20 @@ impl SessionService {
         } = input;
         let found_user = self.users.find_by_email(&email).await?;
         let password_hasher = self.password_hasher.clone();
-        let (user, is_right_password) = tokio::task::spawn_blocking(move || match found_user {
-            Some(found_user) => {
-                let is_right_password =
-                    password_hasher.verify(&password, &found_user.password_hash);
-                (Some(found_user.user), is_right_password)
-            }
-            None => {
-                password_hasher.verify(&password, &password_hasher.dummy_hash());
-                (None, false)
-            }
+        let (user, is_right_password) = tokio::task::spawn_blocking(move || {
+            let (user, password_hash) = match found_user {
+                Some(found_user) => (Some(found_user.user), found_user.password_hash),
+                None => (None, None),
+            };
+            let is_right_password = match password_hash {
+                Some(password_hash) => password_hasher.verify(&password, &password_hash),
+                // An unknown email and an account without a password take as long as a wrong one.
+                None => {
+                    password_hasher.verify(&password, &password_hasher.dummy_hash());
+                    false
+                }
+            };
+            (user, is_right_password)
         })
         .await
         .map_err(AppError::internal)?;

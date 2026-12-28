@@ -11,6 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, SecretSetting, Settings};
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
+use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::infrastructure::db::{
     AppDatabase, DatabaseLocation, POSTGRES_MIGRATOR, SQLITE_MIGRATOR, open_postgres_database,
     open_sqlite_database,
@@ -317,6 +318,7 @@ pub fn sqlite_settings(data_dir: PathBuf) -> Settings {
         max_diagram_bytes: 64 * 1024 * 1024,
         secret_key: None,
         email: GivenEmailSettings::default(),
+        single_sign_on: GivenSingleSignOnSettings::default(),
         log_format: LogFormat::Text,
         log_level: LogLevel::Info,
     }

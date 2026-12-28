@@ -397,9 +397,9 @@ async fn ac_01_5_the_repository_updates_a_profile_once_per_email_without_regard_
         .expect("the admin is found by id");
     assert_eq!(found.user.email, ADMIN_EMAIL);
     assert!(
-        server
+        found.password_hash.is_some_and(|password_hash| server
             .password_hasher
-            .verify(&valid_password(), &found.password_hash),
+            .verify(&valid_password(), &password_hash)),
         "the stored hash"
     );
 

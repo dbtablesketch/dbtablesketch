@@ -115,6 +115,7 @@ async fn stored_password_hash(database: &AppDatabase) -> String {
         .expect("the user is read")
         .expect("the admin exists")
         .password_hash
+        .expect("the admin has a password")
 }
 
 /// Whether the set-up session is still stored.

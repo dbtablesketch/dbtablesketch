@@ -17,6 +17,7 @@ use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
 use serde_json::{Value, json};
 
+use super::fake_openid_provider::ReadableOpenIdProvider;
 use super::sharing_server::{Answer, SharingServer, send_to};
 use super::{fixture_assets, test_password};
 
@@ -83,6 +84,7 @@ impl EmailServer {
             clock: self.people.clock.clone(),
             password_hasher: self.people.password_hasher.clone(),
             mail_sender: Arc::clone(&self.mail_sender),
+            openid_provider: Arc::new(ReadableOpenIdProvider),
             mail_queue: Arc::clone(&self.mail_queue),
             password_reset_requests: Arc::clone(&self.password_reset_requests),
             invitation_mail_limits: Arc::clone(&self.invitation_mail_limits),

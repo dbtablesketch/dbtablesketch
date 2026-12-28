@@ -39,6 +39,11 @@ getrandom = { version = "=0.4.4", default-features = false }
 lettre = { version = "=0.11.26", default-features = false, features = ["builder", "ring", "rustls-native-certs", "smtp-transport", "tokio1", "tokio1-rustls"] }
 # Encrypts the secrets an admin enters on a page (D25); already here for TLS.
 ring = "=0.17.14"
+# Signing in through an OpenID Connect provider (D25), without its default features: they bring a
+# second HTTP client, whose CA roots have a license the allow list does not take. The server gives it
+# the client it has. It brings `rsa`, which has the open advisory RUSTSEC-2023-0071 about the timing
+# of private keys: this server only checks signatures with public keys and never holds an RSA key.
+openidconnect = { version = "=4.1.0", default-features = false }
 rpassword = "=7.5.5"
 # The update check's TLS provider is ring (Apache-2.0 AND ISC); aws-lc-rs carries an OpenSSL license
 # the allow list does not take. CA roots come from the system (`rustls-native-certs`).

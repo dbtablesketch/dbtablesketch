@@ -49,8 +49,8 @@ pub struct User {
 pub struct UserWithPasswordHash {
     /// The user.
     pub user: User,
-    /// The password's PHC string.
-    pub password_hash: String,
+    /// The password's PHC string, `None` for an account without a password.
+    pub password_hash: Option<String>,
 }
 
 /// What [`UserRepository::update_profile`] did.

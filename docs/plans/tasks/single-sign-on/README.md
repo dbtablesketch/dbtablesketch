@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 The provider and its settings
+- [x] Part 1 The provider and its settings (its tests have not run yet: CI on its commit is open)
 - [ ] Part 2 Signing in
 - [ ] Part 3 Who may join
 - [ ] Part 4 Connecting an account
@@ -92,12 +92,22 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-28, adviser): the real provider in CI is Keycloak in a container, pinned to a version, with a realm file in the repository. Reason: it is Apache-2.0, can be self-hosted as D25 names it, and has groups, a sign-out address and users with and without a confirmed email.
 - D5 (2026-12-28, adviser): on SQLite `password_hash` becomes null-able by a new column, a copy, dropping the old one and renaming, never by making the table `users` again. Reason: dropping `users` with foreign keys on would delete everything that hangs on it, and `PRAGMA foreign_keys` does nothing inside a migration's transaction.
 - D6 (2026-12-28, adviser): the settings are one row of `instance_settings` with the secret encrypted for its issuer and client id, as the email settings are. Reason: a stored secret must not be sent to another provider (SV-11.2's rule).
+- D7 (2026-12-28, part 1): saving reads the discovery document only when the issuer, the client id or the client secret is in the request. Reason: while the provider is down an admin must still be able to change the rest, above all to turn password sign-in on again.
+- D8 (2026-12-28, part 1): a provider needs a client secret, `DBTABLESKETCH_PUBLIC_URL`, and the required claim and its value together; an empty issuer means no provider and forgets the secret. A secret or a claim from the environment takes what it belongs to from there too. Reason: SV-11.2's rule, and half a required claim must never let everybody in.
+- D9 (2026-12-28, part 1): `issuer_unreachable` also answers for a document this server cannot use (no token endpoint, an address without `https`, no usable key). Reason: TM-08.1 has two codes, and what is unclear is refused.
+- D10 (2026-12-28, part 1): an account has one identity of an issuer (a unique index). Reason: Disconnect and signing in again are about the one identity.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 8.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Done: part 1. Migration `0020_single_sign_on.sql` for both databases; `features/single_sign_on/` with `GET` and `PUT /api/instance/single-sign-on`; `DBTABLESKETCH_SSO_*` (ten settings); `infrastructure/openid_provider.rs`; the fake provider. Fields of the API: `issuer`, `client_id`, `client_secret` (answered as `client_secret_set`), `button_name`, `sso_creates_accounts`, `required_claim`, `required_claim_value`, `sso_groups_claim`, `sso_session_hours`, `password_sign_in`, with `problem`, `public_url_set` and `set_by_environment`.
+- Checked here: `cargo clippy --all-targets`, `cargo fmt`, formatting and ESLint. `bun run typecheck` fails in this worktree on four modules of the WebAssembly build that was not made here, and on nothing else. No test has run: the new files are `openid_provider`, `single_sign_on_settings`, `single_sign_on_secrets` and `single_sign_on_migration`, and `settings`, `audit_events_of_settings`, `account` and `reset_password` changed.
+- Left: parts 2 to 8. CI on part 1's commit is still open: part 2 reads its check runs first.
+- For part 2, to record: the image's size and build time with the crate, from the docker image job on part 1's commit, against `develop` without it (`907348a8`: 20,526,638 bytes, `cargo build --release` in it 4 min 3 s). When it is over `docker.compressedBytes` (21,560,000), raise that by its rule.
+- For part 2: `SingleSignOnSettingsService::working_settings` gives the settings to sign in with, `None` without a provider or with a problem. `HttpOpenIdProvider::discovery` and `discovery_for_unknown_key` answer the kept metadata; the port `OpenIdProvider` has only `read_discovery` and gets the operations of a sign-in there, so that the crate's types stay in the adapter. `BoundedHttpClient` in it is the client for the token request too. `sign_in_attempts` has only the columns of the data model: what part 2 to 4 need more (the browser's cookie, the invitation, the kind of attempt) goes into migration 0020 itself, since it is not released. New sessions store `signed_in_at`, and `signed_in_with` is still the column's default `password`.
+- For part 3: `UserWithPasswordHash.password_hash` is an `Option`; sign-in without one takes the dummy hash's time, and `check_current_password` answers `wrong_password`. `NewUser.password_hash` is still a `String`.
+- For part 5: the database refuses an owner with `is_from_provider`, so making a member an owner has to clear it in the same statement. Turning password sign-in off without a provider already answers 422 `invalid_fields` with `provider_required`; from the environment alone it is not checked.
+- For part 6: the audit page shows the keys `single_sign_on.<field>` as they are, since `settingNames` in `describe-audit-event.ts` has no labels for them yet.
+- The fake provider (`tests/common/fake_openid_provider.rs`) signs with ES256 (`SigningKey::token`), also with a key it does not list, and makes `unsigned_token`. It has no token endpoint yet.
+- Decisions: D1 to D10.
+- Files: `crates/dbtablesketch-server/src/features/single_sign_on/`, `src/infrastructure/openid_provider.rs`, `migrations/*/0020_single_sign_on.sql`, `src/config.rs`, `src/error.rs`, `tests/common/fake_openid_provider.rs`, `tests/common/single_sign_on_server.rs`, `tests/openid_provider.rs`, `tests/single_sign_on_*.rs`.
 - Open questions: none.

@@ -122,6 +122,12 @@ fn expected_changes(rule: &InstanceRouteRule) -> Vec<(&'static str, Value)> {
             ("email.sender_name", json!({})),
             ("email.username", json!({})),
         ],
+        ("PUT", "/single-sign-on") => vec![
+            ("single_sign_on.button_name", json!({})),
+            ("single_sign_on.client_id", json!({})),
+            ("single_sign_on.client_secret", json!({})),
+            ("single_sign_on.issuer", json!({})),
+        ],
         _ => panic!("say what {} writes to the audit log", case_name(rule)),
     }
 }

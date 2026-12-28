@@ -416,7 +416,7 @@ impl UserRepository for SqliteDatabase {
 
     async fn find_by_email(&self, email: &str) -> Result<Option<UserWithPasswordHash>, AppError> {
         // The email column compares with `COLLATE NOCASE`.
-        let row = sqlx::query_as::<_, (String, String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             "SELECT id, name, email, role, password_hash FROM users WHERE email = ?",
         )
         .bind(email.trim())
@@ -440,7 +440,7 @@ impl UserRepository for SqliteDatabase {
         &self,
         user_id: &str,
     ) -> Result<Option<UserWithPasswordHash>, AppError> {
-        let row = sqlx::query_as::<_, (String, String, String, String, String)>(
+        let row = sqlx::query_as::<_, (String, String, String, String, Option<String>)>(
             "SELECT id, name, email, role, password_hash FROM users WHERE id = ?",
         )
         .bind(user_id)
@@ -579,14 +579,15 @@ impl SessionRepository for SqliteDatabase {
             return Err(user_list_sql::sign_in_refusal(person_count));
         }
         sqlx::query(
-            "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at) \
-             VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at, \
+             signed_in_at) VALUES (?, ?, ?, ?, ?, ?)",
         )
         .bind(&new_session.token_hash)
         .bind(&new_session.user_id)
         .bind(&created_at)
         .bind(&created_at)
         .bind(&expires_at)
+        .bind(&created_at)
         .execute(&mut *transaction)
         .await
         .map_err(AppError::internal)?;

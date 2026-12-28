@@ -138,6 +138,17 @@ const SET_BY_ENVIRONMENT_MESSAGE: &str =
 const EMAIL_PASSWORD_REQUIRED_CODE: &str = "password_required";
 const EMAIL_PASSWORD_REQUIRED_MESSAGE: &str = "Enter the password for this mail server.";
 
+const CLIENT_SECRET_REQUIRED_CODE: &str = "client_secret_required";
+const CLIENT_SECRET_REQUIRED_MESSAGE: &str = "Enter the client secret for this provider.";
+
+const ISSUER_UNREACHABLE_CODE: &str = "issuer_unreachable";
+const ISSUER_UNREACHABLE_MESSAGE: &str =
+    "The server found no provider it can use at this address. Check the address and try again.";
+
+const ISSUER_MISMATCH_CODE: &str = "issuer_mismatch";
+const ISSUER_MISMATCH_MESSAGE: &str = "The provider at this address calls itself by another one. \
+     Enter its issuer exactly as it writes it, also a slash at the end.";
+
 const INSECURE_SIGN_IN_CODE: &str = "insecure_sign_in";
 const INSECURE_SIGN_IN_MESSAGE: &str =
     "A username needs STARTTLS or TLS: without them anybody on the way could read the password.";
@@ -393,7 +404,20 @@ pub enum AppError {
     /// with the field `security` (SV-11.5).
     #[error("insecure sign-in")]
     InsecureSignIn,
-    /// Email is turned on without a public URL: 422, code `public_url_required` (SV-11.1).
+    /// The single sign-on settings need the client secret: 422, code `client_secret_required`, with the
+    /// field `client_secret` (TM-08.1).
+    #[error("client secret required")]
+    ClientSecretRequired,
+    /// The provider's discovery document cannot be read or used: 422, code `issuer_unreachable`, with
+    /// the field `issuer` (TM-08.1).
+    #[error("issuer unreachable")]
+    IssuerUnreachable,
+    /// The provider's discovery document names another issuer: 422, code `issuer_mismatch`, with the
+    /// field `issuer` (TM-08.1).
+    #[error("issuer mismatch")]
+    IssuerMismatch,
+    /// Email is turned on, or a provider set, without a public URL: 422, code `public_url_required`
+    /// (SV-11.1, TM-08.1).
     #[error("public URL required")]
     PublicUrlRequired,
     /// A request for a mail, such as a reset link, while the server sends no email: 409, code `email_not_configured`
@@ -511,6 +535,9 @@ impl AppError {
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_CODE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
+            Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_CODE,
+            Self::IssuerUnreachable => ISSUER_UNREACHABLE_CODE,
+            Self::IssuerMismatch => ISSUER_MISMATCH_CODE,
             Self::PublicUrlRequired => "public_url_required",
             Self::EmailNotConfigured => "email_not_configured",
             Self::TooManyPasswordResets { .. } => "too_many_password_resets",
@@ -550,6 +577,9 @@ impl AppError {
             | Self::GuestLevel
             | Self::EmailPasswordRequired
             | Self::InsecureSignIn
+            | Self::ClientSecretRequired
+            | Self::IssuerUnreachable
+            | Self::IssuerMismatch
             | Self::PublicUrlRequired
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
             Self::InvalidCredentials | Self::Unauthenticated => StatusCode::UNAUTHORIZED,
@@ -618,6 +648,21 @@ impl AppError {
                 "password",
                 EMAIL_PASSWORD_REQUIRED_CODE,
                 EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            )]),
+            Self::ClientSecretRequired => Cow::Owned(vec![same_error(
+                "client_secret",
+                CLIENT_SECRET_REQUIRED_CODE,
+                CLIENT_SECRET_REQUIRED_MESSAGE,
+            )]),
+            Self::IssuerUnreachable => Cow::Owned(vec![same_error(
+                "issuer",
+                ISSUER_UNREACHABLE_CODE,
+                ISSUER_UNREACHABLE_MESSAGE,
+            )]),
+            Self::IssuerMismatch => Cow::Owned(vec![same_error(
+                "issuer",
+                ISSUER_MISMATCH_CODE,
+                ISSUER_MISMATCH_MESSAGE,
             )]),
             Self::InsecureSignIn => Cow::Owned(vec![same_error(
                 "security",
@@ -699,8 +744,12 @@ impl AppError {
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_MESSAGE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_MESSAGE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_MESSAGE,
+            Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_MESSAGE,
+            Self::IssuerUnreachable => ISSUER_UNREACHABLE_MESSAGE,
+            Self::IssuerMismatch => ISSUER_MISMATCH_MESSAGE,
             Self::PublicUrlRequired => {
-                "Set DBTABLESKETCH_PUBLIC_URL first: the links in mails start with it."
+                "Set DBTABLESKETCH_PUBLIC_URL first: links in mails and the way back from a sign-in \
+                 provider start with it."
             }
             Self::EmailNotConfigured => "This instance does not send email.",
             Self::TooManyPasswordResets { .. } => "Too many password resets. Try again later.",

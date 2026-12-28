@@ -1,0 +1,62 @@
+-- Signing in through the organization's provider (TM-08, TM-10, decision D25, "Email, single sign-on
+-- and the audit log" in docs/plans/06-data-model.md).
+
+-- An account the provider made has no password. SQLite cannot make a column null-able, so it is copied
+-- to a new one that takes its name. The table is not built again: dropping `users` would take
+-- everything that hangs on it along.
+ALTER TABLE users ADD COLUMN password_hash_or_none TEXT;
+UPDATE users SET password_hash_or_none = password_hash;
+ALTER TABLE users DROP COLUMN password_hash;
+ALTER TABLE users RENAME COLUMN password_hash_or_none TO password_hash;
+
+-- A session says how it started, and when its person last proved who they are. Every session there was
+-- came from a password. The time is the one it started at, and for a row that names none one so long
+-- ago that it never counts as recent.
+ALTER TABLE sessions ADD COLUMN signed_in_with TEXT NOT NULL DEFAULT 'password'
+    CHECK (signed_in_with IN ('password', 'provider'));
+ALTER TABLE sessions ADD COLUMN signed_in_at TEXT NOT NULL DEFAULT '1970-01-01T00:00:00Z';
+UPDATE sessions SET signed_in_at = created_at;
+
+-- Who a person is at the provider: the issuer and the subject together, never the email. An account
+-- has one identity of an issuer.
+CREATE TABLE external_identities (
+    issuer TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    connected_at TEXT NOT NULL,
+    PRIMARY KEY (issuer, subject)
+);
+
+-- Deleting a user finds their identities.
+CREATE UNIQUE INDEX external_identities_user_id ON external_identities (user_id, issuer);
+
+-- A sign-in at the provider that is under way (TM-08.3). `state_hash` is the SHA-256 of the `state` the
+-- browser brings back. `next` is the page to open afterwards. `session_token_hash` is the session that
+-- connects an identity, NULL for signing in; the attempt ends with it.
+CREATE TABLE sign_in_attempts (
+    state_hash TEXT PRIMARY KEY NOT NULL,
+    nonce TEXT NOT NULL,
+    pkce_verifier TEXT NOT NULL,
+    next TEXT NOT NULL,
+    session_token_hash TEXT REFERENCES sessions(token_hash) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL
+);
+
+-- Ending a session finds its attempts, and cleaning up the old ones.
+CREATE INDEX sign_in_attempts_session_token_hash ON sign_in_attempts (session_token_hash);
+CREATE INDEX sign_in_attempts_expires_at ON sign_in_attempts (expires_at);
+
+-- The values of the provider's claim whose people a team takes (TM-10), each with the role they get.
+CREATE TABLE team_claim_values (
+    team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+    value TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'member')),
+    PRIMARY KEY (team_id, value)
+);
+
+-- A sign-in looks for the teams of its values.
+CREATE INDEX team_claim_values_value ON team_claim_values (value);
+
+-- The provider changes and ends only the memberships it made, and it never makes an owner.
+ALTER TABLE team_members ADD COLUMN is_from_provider BOOLEAN NOT NULL DEFAULT FALSE
+    CHECK (NOT is_from_provider OR role <> 'owner');

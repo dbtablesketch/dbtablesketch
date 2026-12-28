@@ -248,7 +248,9 @@ impl AccountService {
             .ok_or(AppError::Unauthenticated)?;
         let password_hasher = self.password_hasher.clone();
         let is_right_password = tokio::task::spawn_blocking(move || {
-            password_hasher.verify(&current_password, &stored_user.password_hash)
+            stored_user
+                .password_hash
+                .is_some_and(|hash| password_hasher.verify(&current_password, &hash))
         })
         .await
         .map_err(AppError::internal)?;
