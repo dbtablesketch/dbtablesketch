@@ -147,7 +147,7 @@ impl SingleSignOnServer {
 
     /// The same from the link of an invitation, as the page does it.
     pub async fn send_to_provider_with_invitation(&self, token: &str) -> BrowserAtProvider {
-        let body = json!({ "invitation_token": token }).to_string();
+        let body = json!({ "invitation_token": token, "next": "/invite" }).to_string();
         let answer = self.send(Method::POST, START_PATH, Some(&body), None).await;
         assert_eq!(answer.status, StatusCode::OK);
         let answered = answer.json();

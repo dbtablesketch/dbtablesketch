@@ -350,9 +350,9 @@ impl ProviderSignInService {
         };
         let mut connected_user = self.find_connected_user(&identity).await?;
         if connected_user.is_none() {
-            if let Some(joined) = self.join(accepted, &identity, client_address).await? {
+            if let Some((joined, page)) = self.join(accepted, &identity, client_address).await? {
                 return self
-                    .start_first_session(accepted, joined, visit, lifetime)
+                    .start_first_session(accepted, joined, page, visit, lifetime)
                     .await;
             }
             // Of two first sign-ins at once the other one may have made the account.
@@ -383,13 +383,14 @@ impl ProviderSignInService {
     /// Makes an account for an identity nobody is connected to, `None` where it may not join. With an
     /// invitation that works, the provider's email has to be the invited one, and it lets the person in
     /// by TM-01.5's rules or by the admin's setting; without one only that setting does. An address
-    /// that has an account makes none, and nobody is told.
+    /// that has an account makes none, and nobody is told. Comes with the page to open: the team or the
+    /// diagram of the invitation, or the start page after one to the instance, whose link is used up.
     async fn join(
         &self,
         accepted: &AcceptedAnswer,
         identity: &ProviderIdentity,
         client_address: IpAddr,
-    ) -> Result<Option<JoinedMember>, AppError> {
+    ) -> Result<Option<(JoinedMember, String)>, AppError> {
         let email = usable_email(&identity.claims);
         let token_hash = accepted.attempt.invitation_token_hash.as_deref();
         // Looked up again: it may be used, revoked or expired since the browser was sent away.
@@ -421,27 +422,35 @@ impl ProviderSignInService {
             identity,
             invitation,
         };
-        self.single_sign_on
+        let joined = self
+            .single_sign_on
             .create_joining_member(joining, client_address)
-            .await
+            .await?;
+        let is_invited_to_instance =
+            invitation.is_some_and(|invitation| invitation.target.is_instance());
+        Ok(joined.map(|joined| {
+            let page = match &joined.used_invitation {
+                Some(used) => page_of(&used.accepted),
+                None if is_invited_to_instance => START_PAGE_PATH.to_owned(),
+                None => accepted.next().to_owned(),
+            };
+            (joined, page)
+        }))
     }
 
-    /// The first session of an account that was just made, on the team or the diagram its invitation was
-    /// to, whose maker is told.
+    /// The first session of an account that was just made, on this page. Whoever made the invitation it
+    /// used is told.
     async fn start_first_session(
         &self,
         accepted: &AcceptedAnswer,
         joined: JoinedMember,
+        page: String,
         visit: ProviderVisit<'_>,
         lifetime: Duration,
     ) -> Result<SignedInAtProvider, AppError> {
-        let page = match &joined.used_invitation {
-            Some(used) => {
-                self.invitations.tell_inviter(used, &joined.user.id).await;
-                page_of(&used.accepted)
-            }
-            None => accepted.next().to_owned(),
-        };
+        if let Some(used) = &joined.used_invitation {
+            self.invitations.tell_inviter(used, &joined.user.id).await;
+        }
         let started_session = self
             .sessions
             .start_first_provider_session(joined.user, visit, lifetime)

@@ -508,7 +508,11 @@ async fn tm_08_5_a_connected_person_with_an_invitation_signs_in_and_does_not_use
     let (token, _) = invite(&server, InvitedTo::Team, MEMBER_EMAIL).await;
     let answer = sign_in_with_invitation(&server, &provider, &token, &json!({})).await;
     assert_eq!(answer.status, StatusCode::SEE_OTHER);
-    assert_eq!(answer.header(LOCATION), Some("/"));
+    assert_eq!(
+        answer.header(LOCATION),
+        Some("/invite"),
+        "to accept it there"
+    );
     assert!(starts_session(&answer));
     assert_eq!(invitation_count(&server).await, 1);
 }
