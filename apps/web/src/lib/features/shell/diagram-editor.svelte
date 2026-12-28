@@ -1324,6 +1324,7 @@
       return;
     }
     untrack(() => {
+      console.info(`DIAGNOSIS openCount ${openCount}`);
       details.clear();
       codePaneState.forgetPlace();
       dialectActions.switchReport = null;

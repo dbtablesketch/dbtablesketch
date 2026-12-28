@@ -84,7 +84,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Nobody's work is disturbed (2026-12-28; its tests have not run yet)
 - [x] Part 5 Conflicts have a notice (2026-12-28; its tests have not run yet)
 - [x] Part 6 Levels and sessions (2026-12-28; its tests have not run yet, and two tests of part 4 still fail, see Handoff)
-- [ ] Part 7 Offline and back (under way)
+- [ ] Part 7 Offline and back (under way; the diagnosis of the selection is in a commit that is taken back)
 - [ ] Part 8 Code with several people
 - [ ] Part 9 Without a connection, and pictures
 - [ ] Part 10 Fast enough, and ready
