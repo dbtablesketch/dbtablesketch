@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue single-sign-on part N from docs/plans/tasks/single-sign-on/README.md.
+Continue single-sign-on part N from docs/plans/archive/single-sign-on/README.md.
 ```
 
 The session then:

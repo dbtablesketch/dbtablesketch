@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 280 features accepted, 993 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 280 features accepted, 1012 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -247,12 +247,17 @@ in [HISTORY.md](HISTORY.md).
   milestone 0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels`,
   `own-undo`, `start-page-templates`, `canvas-pdf` and `email-sending` are
   merged, and `people-and-guests`, `audit-log`, `live-server`,
-  `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code` and
-  `discussions-server` too. Running: `live-editor` (#1213 for #173) and `single-sign-on` (#1223 for #172 and #1052); several may run
+  `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code`,
+  `discussions-server` and `single-sign-on` too. Running: `live-editor` (#1213
+  for #173); several may run
   at once (owner, 2026-12-27).
-- "Star on GitHub" in place of "Source code" in the app and in the website's
-  `llms.txt` (owner, 2026-12-28; #1225, branch `fix/star-on-github`): its pull
-  request waits for its checks. A modified build keeps "Source code".
+- Single sign-on merged and folded (#1223 for #172 and #1052, part issues
+  #1215 to #1222; plan in `archive/single-sign-on/`). RT-04.4 is ticked after
+  `live-editor`, which closes connections when a session from the provider
+  ends. The server e2e job signs in at a real Keycloak in a container.
+  `ds_04_3_a_reply_and_a_resolve_at_once_leave_what_the_last_one_stored` can
+  fail on a slow PostgreSQL runner, since it gives a request 100 ms of head
+  start: to be mended in `discussions-panel`.
 - Discussions on the server merged and folded (#1202 for #176, part issues
   #1197 to #1201; plan in `archive/discussions-server/`). No screen shows them
   yet. DS-03.5 is ticked after `discussions-panel`, which marks a thread as
@@ -867,3 +872,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   ticked, 993 / 1105; archived.
 - 2026-12-28: The source link says "Star on GitHub" in place of "Source code"
   (owner; #1225); its address stays (SV-09).
+- 2026-12-28: Merged single sign-on (#1223, eight parts): 19 criteria
+  ticked, 1012 / 1105; archived.
