@@ -4,8 +4,6 @@
 
 mod common;
 
-use std::time::Duration;
-
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::discussions::service::THREAD_NOT_FOUND_MESSAGE;
@@ -318,33 +316,26 @@ async fn ds_04_3_a_reply_and_a_resolve_at_once_leave_what_the_last_one_stored() 
         let case = format!("reply first: {is_reply_first}");
         let (server, thread_id) = start_with_thread("at-once", &whole_diagram()).await;
         let count_before = discussion_count(&server).await;
-        // Another transaction holds the library, so both have started before either can go on. The one
-        // that is first starts a moment earlier.
-        let holding = server
-            .database
-            .execute_uncommitted(
-                "UPDATE diagrams SET name = name WHERE id = ?",
-                &[LIBRARY_ID],
-            )
-            .await;
-        let head_start = Duration::from_millis(100);
-        let (reply_delay, resolve_delay) = if is_reply_first {
-            (Duration::ZERO, head_start)
-        } else {
-            (head_start, Duration::ZERO)
-        };
+        // Another transaction holds the library, so both wait before either can go on. The second one
+        // is sent once the first one waits.
+        let database = &server.database;
+        let holding = database.hold_diagram(LIBRARY_ID).await;
         let message_id = numbered_id(3);
         let replying = async {
-            tokio::time::sleep(reply_delay).await;
+            if !is_reply_first {
+                database.wait_for_waiting_writes(1).await;
+            }
             let member_token = &server.member_token;
             add_message(&server, member_token, &thread_id, &message_id, "Wait").await
         };
         let resolving = async {
-            tokio::time::sleep(resolve_delay).await;
+            if is_reply_first {
+                database.wait_for_waiting_writes(1).await;
+            }
             set_status(&server, &server.owner_token, &thread_id, "resolved").await
         };
         let let_go_later = async {
-            tokio::time::sleep(Duration::from_millis(400)).await;
+            database.wait_for_waiting_writes(2).await;
             holding.commit().await;
         };
         let (replied, resolved, ()) = tokio::join!(replying, resolving, let_go_later);

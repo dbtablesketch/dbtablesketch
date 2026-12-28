@@ -114,6 +114,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   Nothing imports the parser yet; from part 3 on it must stay behind the loader (DS-10.6). The time to
   draw a message in the browser is not measured yet (DS-10.5, part 9).
 - Checked by the adviser on part 1 read (the nodes, the parser behind a cheap look at the text, safe addresses, the attack texts), nothing to change; its CI still ran
+- Part 2 under way: the test `ds_04_3_a_reply_and_a_resolve_at_once_...` waits for the waiting writes and not for a time (`hold_diagram`, `wait_for_waiting_writes` in `tests/common/test_database.rs`).
 - Left: parts 2 to 9.
 - Decisions: D1 to D7.
 - Files: the folder above, `features/discussions/no-html-from-text.test.ts`, `apps/web/package.json`,
