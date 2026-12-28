@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/patch-contract-and-prompts` | 2026-12-28 |
 | Branch | `feat/patch-contract-and-prompts` from `origin/develop` at `1c23e487`; each part pulls it first | 2026-12-28 |
 | Commits | `<type>:[#204] summary` | 2026-12-28 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-28 |
+| Pull request | #1285 (draft; part 5 marks it ready) | 2026-12-28 |
 | CI | every part | 2026-12-28 |
 | Issues | #204 (AL-03), with #202 (AL-01) and #203 (AL-02); part sub-issues #1280 to #1284 (label `part`) | 2026-12-28 |
 | Criteria | AL-01.1 to AL-01.6, AL-02.1, AL-02.4 and AL-03.1 to AL-03.5; AL-03.1 waits for `api-reading` and AL-03.4 for `api-creating` with their server halves, AL-02.2 and AL-02.3 are `mcp-setup-and-reference`'s (tests name them; the adviser ticks them at the fold) | 2026-12-28 |
