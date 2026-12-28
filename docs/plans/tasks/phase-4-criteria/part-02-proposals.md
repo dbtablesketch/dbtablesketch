@@ -17,6 +17,10 @@ A change can be proposed, looked at on the canvas and applied or declined by a p
 - Compare mode shows two versions side by side on the canvas with added, changed and removed objects (VH-05): a proposal's view should be the same thing with other words.
 - Restore tags a version first and is one undo step that is all or nothing (RT-05.5); on a server the document changes under a proposal all the time.
 - The core's operations are the one way to change a document; a patch has to become operations.
+- Restore and undo changed since the inventory: a Restore tags first and names who is editing (RT-07.6), a step that changes the whole diagram goes back whole or not at all (RT-05.5), and the others get one sentence about it. Applying a proposal should be told the same way.
+- A person's own tokens can send a proposal (`read_write`); applying one is never open to a token.
+- The presence, discussions and mail features of 0.4.0 stand beside this: say whether a new proposal is a kind of notification (AC-06), and keep it small.
+- Begin with the check runs of `14a2db16`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
