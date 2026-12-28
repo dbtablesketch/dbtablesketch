@@ -45,7 +45,7 @@ export type LiveEndReason = "signed_out" | "diagram_missing" | "diagram_changed"
 export type LoadedDiagram = {
   revision: number;
   access: LiveAccess;
-  /** Opens it in the core, in place of the document there. */
+  /** Opens it in the core, in place of the document there. The core is asked before this returns. */
   open: () => Promise<void>;
 };
 
@@ -375,7 +375,12 @@ export class LiveSession {
     if (this.#isClosed) {
       return false;
     }
-    // Somebody may have gone on editing while it was loaded.
+    // Somebody may have gone on editing while it was loaded. The core tells of every change that is on
+    // its way to it before it answers this.
+    await this.#core.request("live.stop", {});
+    if (this.#isClosed) {
+      return false;
+    }
     if (this.hasWaitingChanges && !this.#isDroppingWaiting) {
       this.#end("diagram_changed");
       return false;
@@ -384,20 +389,40 @@ export class LiveSession {
     return true;
   }
 
-  /** Opens a diagram as the server's. Its changes wait from now on, until it has joined. */
+  /**
+   * Opens a diagram as the server's. Its changes wait from now on, until it has joined. The core is
+   * asked for all of it before anything is waited for, so a change made from here on is one of the
+   * new document, and none comes between its opening and the start of the waiting.
+   */
   async #openDiagram(loaded: LoadedDiagram): Promise<void> {
-    await loaded.open();
+    const opening = loaded.open();
+    const isWaitingStarted = this.#startWaiting(loaded);
     // The core tells only what changes, and a new document begins with nothing.
     this.waitingCount = 0;
     this.hasUnsentCode = false;
     this.#sentBatches.forget();
-    const { revision, access } = loaded;
-    this.#revision = revision;
-    this.access = access;
-    await this.#core.request("live.start", { revision, access });
-    await this.#core.request("live.stop", {});
+    await opening;
+    if (!(await isWaitingStarted)) {
+      throw new Error("The core cannot make the diagram live");
+    }
     this.#isLoadNeeded = false;
     this.#isDroppingWaiting = false;
+  }
+
+  /** Makes the core's document the server's, whose changes wait; false when it cannot. */
+  #startWaiting({
+    revision,
+    access,
+  }: Pick<LoadedDiagram, "revision" | "access">): Promise<boolean> {
+    this.#revision = revision;
+    this.access = access;
+    return Promise.all([
+      this.#core.request("live.start", { revision, access }),
+      this.#core.request("live.stop", {}),
+    ]).then(
+      () => true,
+      () => false,
+    );
   }
 
   /** `wasTaken` says that the server itself had the connection. */

@@ -418,27 +418,60 @@ describe("a diagram that has to be loaded again", () => {
     }
   });
 
-  test("a change made while it is loaded is not dropped", async () => {
-    let answerLoad = () => {};
-    let openCount = 0;
-    let loadCount = 0;
-    const live = await startLiveSession({
-      loadDiagram: async () => {
-        loadCount += 1;
-        if (loadCount > 1) {
-          await new Promise<void>((resolve) => (answerLoad = resolve));
-        }
-        return { revision: 4, access: "edit", open: async () => void (openCount += 1) };
-      },
+  for (const [when, makeChange] of [
+    ["while it is loaded", (core: StartedLiveSession["core"]) => core.change("meanwhile")],
+    [
+      "just before it is opened",
+      (core: StartedLiveSession["core"]) => (core.changeOnItsWay = "meanwhile"),
+    ],
+  ] as const) {
+    test(`a change made ${when} is not dropped`, async () => {
+      let answerLoad = () => {};
+      let openCount = 0;
+      let loadCount = 0;
+      const live = await startLiveSession({
+        loadDiagram: async () => {
+          loadCount += 1;
+          if (loadCount > 1) {
+            await new Promise<void>((resolve) => (answerLoad = resolve));
+          }
+          return { revision: 4, access: "edit", open: async () => void (openCount += 1) };
+        },
+      });
+      live.connection.tell({ type: "reload_needed" });
+      await settle();
+      makeChange(live.core);
+      answerLoad();
+      await settle();
+      expect(openCount).toBe(1);
+      expect(live.session.endReason).toBe("diagram_changed");
+      expect(live.session.waitingCount).toBe(1);
     });
-    live.connection.tell({ type: "reload_needed" });
+  }
+
+  test("nothing is waited for between the opening and the start of the waiting", async () => {
+    const requestsAtOpening: number[] = [];
+    let answerOpening = () => {};
+    const opening = new Promise<void>((resolve) => (answerOpening = resolve));
+    const { session, core } = liveSessionWith({
+      loadDiagram: async () => ({
+        revision: 4,
+        access: "edit",
+        open: () => {
+          requestsAtOpening.push(core.requests.length);
+          return opening;
+        },
+      }),
+    });
+    const starting = session.start();
     await settle();
-    live.core.change("meanwhile");
-    answerLoad();
-    await settle();
-    expect(openCount).toBe(1);
-    expect(live.session.endReason).toBe("diagram_changed");
-    expect(live.session.waitingCount).toBe(1);
+    expect(requestsAtOpening).toEqual([0]);
+    expect(core.requestTypes).toEqual(["live.start", "live.stop"]);
+    // Changed behind the opening, so it is one of the new document.
+    core.change("in the new document");
+    answerOpening();
+    await starting;
+    expect(session.waitingCount).toBe(1);
   });
 
   test("a server that asks for it again and again is asked less and less often", async () => {

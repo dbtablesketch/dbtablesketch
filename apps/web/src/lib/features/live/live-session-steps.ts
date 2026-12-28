@@ -68,6 +68,8 @@ export class FakeCore {
   waiting: LiveSentBatch[] = [];
   /** Makes the next request of this type fail. */
   failingRequest: RequestType | null = null;
+  /** A change that is on its way to the core, which has it before the next `live.stop`. */
+  changeOnItsWay: string | null = null;
   #isConnected = false;
   readonly #listeners = new Map<EventType, (payload: unknown) => void>();
 
@@ -126,6 +128,10 @@ export class FakeCore {
       return {};
     }
     if (type === "live.stop") {
+      if (this.changeOnItsWay !== null) {
+        this.change(this.changeOnItsWay);
+        this.changeOnItsWay = null;
+      }
       this.#isConnected = false;
       return {};
     }
