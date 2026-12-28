@@ -1996,3 +1996,40 @@ Sources (read 2026-12-28)
   question before the first file, better an ending of one's own than `.json`
 - www.w3.org/TR/png-3/: 11.3.3.4 `iTXt`, 12.10.1 (text for people belongs in
   `iTXt`, not in a private chunk)
+
+## D34. Building Phase 4 and the stable release
+
+Decided 2026-12-28 (phase-4-criteria part 6). The order itself is in
+`03-feature-scope.md`, Building order of Phase 4 and Phase 4b.
+
+**Two lanes**, as in Phase 3: the API, proposals on the server, MCP and the site
+in one; the canvas, the right panel and saving in the other.
+- **The review comes before both of its users.** A patch drawn on the canvas is
+  what a proposal, the assistant and a pasted answer have in common, so it is a
+  task of its own and reaches people first through AI-10, which needs no server
+- **The assistant does not wait for the API or MCP**, though their criteria were
+  written first. Reason: it needs only the patch format, the review and the text
+  with ids. So neither lane stands still while the other builds the API
+- The task for the pictures comes first in its lane. Reason: people meet the
+  stop of 2.7 seconds today, and PR-03.7 could not be proved on a server
+- The checks of upgrades and backups come early, not at the end: each beta is
+  then checked as it appears
+
+**PF-04 is a feature of its own** (#1245), not a criterion under DM-01. Reason:
+DM-01 is accepted, and CI refuses an accepted feature with an open criterion;
+the share image (SH-04) has the same fault. The criteria say what a person
+notices and not how it is drawn, since whether a worker can do it has to be
+measured.
+
+**Changed while reading the criteria as one**
+- The Definition of Done asked that every schema operation can be reached
+  through the API and MCP. D29 and D30 decided otherwise: a token reads and
+  proposes, and what a review cannot show is not proposed. It says that now
+- No patch may lock or unlock a diagram (DM-12.7)
+- A file or docs link made by a beta up to 1.0.0 leads to `/app/` and `/docs/`,
+  since `/next/` exists only once there is a stable release (EX-14.3, WS-04.3)
+- An `Idempotency-Key` whose diagram was deleted makes a new one (AP-06.6), as
+  the same call through MCP does
+- Locking a diagram whose file changed elsewhere merges first (PG-19.8)
+- Prepare release writes the sample file of its version (DR-08.3), or every
+  release would turn the checks on `develop` red

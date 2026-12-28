@@ -701,6 +701,8 @@ Performance
 - PF-02 Memory and performance panel, opt-in (D12)
 - PF-03 Performance budgets checked in CI (frame rate, import time, WASM
   size)
+- PF-04 The thumbnail and share image of a very large diagram are drawn
+  without stopping the page (#1245, D34)
 
 Theme and access
 - TH-01 Light and dark theme, following the system setting by default

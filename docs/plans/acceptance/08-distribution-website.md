@@ -63,7 +63,7 @@ Phase 4b. Plan: [08-releases.md](../08-releases.md#before-100) (Before 1.0.0), d
 
 - [ ] DR-08.1 A server of every release published so far is upgraded: a job reads the list of releases from GitHub, so none is forgotten, starts each one's Linux binary with an account, a session, settings, diagrams and versions made through its own API, then starts the new binary on the same data. The session still works, and every document, version and setting reads as before, on SQLite and on PostgreSQL.
 - [ ] DR-08.2 The backup page works as written: a job takes the commands out of `docs/wiki/self-hosting/backup-and-upgrade.md`, backs up a server, changes and deletes diagrams, restores, and finds the server as it was, for SQLite in Docker and for PostgreSQL with Compose; then it follows Going back to the release before.
-- [ ] DR-08.3 A `.dbts.json` saved by every release opens with the same tables, columns, relationships, notes and places: the repository has one file for each release, and a test fails when a published release has none.
+- [ ] DR-08.3 A `.dbts.json` saved by every release opens with the same tables, columns, relationships, notes and places: the repository has one file for each release, and a test fails when a published release has none. Prepare release adds the file of the version it makes, so `develop` does not fail after a release.
 - [ ] DR-08.4 Prepare release refuses `stable` while a feature of Phase 0 to Phase 4b is neither Accepted nor Dropped, and names those features (a unit test, and a dry run).
 - [ ] DR-08.5 Publish stable refuses a commit on which the Rust tests did not run on macOS and pass, and `release.yml` a stable without both macOS archives (DR-05.6); without a free Mac the release waits (workflow tests).
 - [ ] DR-08.6 No build of the Pages site and no released binary has the design preview any more: `/d/online-shop` is an unknown diagram in `/app/`, `/next/app/` and the server's app, none of its code is in the files, and no page of the docs names it. `bun run dev` keeps it.
@@ -113,9 +113,9 @@ Phase 1.
 
 Phase 4b (moved from Phase 5, 2026-12-28). Plan: [07-site.md](../07-site.md#versioned-builds), decision: [D33](../04-decisions.md#d33-before-the-stable-release) (The site). Today every merge into `develop` changes `/app/` and `/docs/`; from 1.0.0 on these are the stable release. Tests build the site from a fixture repository with tags.
 
-- [ ] WS-04.1 Once a stable tag exists, `/`, `/docs/` and `/app/` are built from the newest one, with the channel `stable`, and `/next/`, `/next/docs/` and `/next/app/` from `develop`, with the channel `beta` and a Beta banner that links the stable page. Without a stable tag the site is as it is today (a test for no tag, betas only, one stable, and a stable with a newer beta).
+- [ ] WS-04.1 Once a stable tag exists, `/`, `/docs/` and `/app/` are built from the newest one, with the channel `stable`, and `/next/`, `/next/docs/` and `/next/app/` from `develop`, with the channel `beta` and a Beta banner that links the stable page; `/next/download/` shows the newest beta, and `/api/` and `/mcp/` exist only at the root. Without a stable tag the site is as it is today (a test for no tag, betas only, one stable, and a stable with a newer beta).
 - [ ] WS-04.2 A merge into `develop` after a stable release changes only `/next/`: a table type that only `develop` has is in `/next/app/` and in `/next/docs/` and not in `/app/` and `/docs/`, and About in each names its own version.
-- [ ] WS-04.3 Help and NV-12 lead from each app to the docs of its own site, the docs' switch between stable and beta keeps the page, or goes to the first one when the other has none, and each search finds only its own pages. A server's app does the same by its channel.
+- [ ] WS-04.3 Help and NV-12 lead from each app to the docs of its own site, the docs' switch between stable and beta keeps the page, or goes to the first one when the other has none, and each search finds only its own pages. A server's app does the same by EX-14.3's rule.
 - [ ] WS-04.4 A deep link into either app survives a reload (WS-01.3), `/sitemap.xml` and `/llms.txt` name only stable pages, `/next/` sends `noindex` in its pages, and WS-10.1's link check covers both.
 
 Later: the site of older stable versions at `/vX.Y/` (after 1.0.0, WS-04).
@@ -161,7 +161,7 @@ Phase 4. Plan: [07-site.md](../07-site.md#site-map) (`/api/`, `/mcp/`, Reference
 - [ ] WS-08.6 A release that is published brings its reference with WS-07.6's run, with no new commit. A description's text shows as text: a fixture with HTML in one leaves no element of its own.
 - [ ] WS-08.7 Every route and tool has a heading with a link to it, the pages load nothing from other sites, axe finds no violations on either, and WS-10.1's link check covers both.
 
-Later: the reference of an older version and of the beta beside a stable release (with versioned docs, WS-04). Later: finding routes and tools with the docs search (after 1.0.0, WS-08).
+Later: the reference of the beta beside a stable release, and of older versions (after 1.0.0, WS-08). Later: finding routes and tools with the docs search (after 1.0.0, WS-08).
 
 ## WS-10 Website tests
 

@@ -204,8 +204,8 @@ As in SendMock:
 | `/vX.Y/` | newest tag of each older minor | "Older release" with a link to latest |
 | `/` before the first stable tag | `develop` | "Preview" |
 
-- Before 1.0.0 only `/` and `/next/` are built (WS-04, Phase 4b, D33); the
-  older minors at `/vX.Y/` come later
+- WS-04 (Phase 4b, D33) builds `/` and, once a stable tag exists, `/next/`; the
+  older minors at `/vX.Y/` come later. `/api/` and `/mcp/` exist only at the root
 - The version list comes from git tags through one unit-tested function
 - Each tag builds in a temporary `git worktree` with today's `website/`
   code copied over it, so old versions get the current look and switcher

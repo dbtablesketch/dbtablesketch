@@ -162,7 +162,8 @@ Checked in CI
 - The Rust tests pass on macOS, and both macOS binaries are built and tested
   (DR-08.5). When GitHub has no Mac free, the release waits
 - A server of every published release upgrades with all its data, on SQLite and
-  PostgreSQL (DR-08.1), and files saved by each one open (DR-08.3)
+  PostgreSQL (DR-08.1), and files saved by each one open (DR-08.3); Prepare
+  release writes the file of the version it makes
 - A backup is made and restored with the commands of the docs (DR-08.2)
 - The user docs cover every feature (WS-03.4)
 - The site has the stable release at `/` and the beta at `/next/` (WS-04)
