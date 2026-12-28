@@ -151,6 +151,8 @@ export const messages = {
       `Downloaded ${fileName}, but this browser did not keep a copy`,
     readOnly:
       "This diagram is open read-only: it was saved by a newer version of DBTableSketch. Update the app to edit or save it.",
+    /** Server mode (RT-04.4), where a version cannot be tagged for it. */
+    signedOut: "You have been signed out.",
     notSaved: "The diagram was not saved",
     saveAsInstead: "Save as...",
     fileNotWritten: (fileName: string) => `Saved in this browser, but ${fileName} was not written`,

@@ -72,6 +72,7 @@ export const databaseTestFiles = [
   "instance_settings",
   "invitation_mails",
   "invitations",
+  "live_access",
   "live_code",
   "live_code_speed",
   "live_connection",

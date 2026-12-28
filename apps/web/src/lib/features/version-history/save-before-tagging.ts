@@ -46,6 +46,9 @@ export async function saveBeforeTagging(options: SaveBeforeTaggingOptions): Prom
   if (result.reason === "read_only") {
     return messages.saving.readOnly;
   }
+  if (result.reason === "signed_out") {
+    return messages.saving.signedOut;
+  }
   if (result.downloadedAs !== undefined) {
     reportSaveResult(result);
   }

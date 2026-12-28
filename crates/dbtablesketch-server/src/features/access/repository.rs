@@ -16,4 +16,8 @@ pub trait AccessRepository: Send + Sync {
         user_id: &str,
         diagram_id: &str,
     ) -> Result<Option<AccessLevel>, AppError>;
+
+    /// Whether there is a diagram with this id. Only for telling somebody who had a level on it until
+    /// now why they have none: anybody else gets the same answer for both.
+    async fn is_diagram_there(&self, diagram_id: &str) -> Result<bool, AppError>;
 }

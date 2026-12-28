@@ -153,6 +153,58 @@ describe("messages", () => {
   });
 });
 
+describe("a level that changes", () => {
+  test("RT-04.3 what waits is kept back from the start when the level is lower by then", async () => {
+    const live = await startLiveSession();
+    const { session, core, connection, toldLevels } = live;
+    connection.end();
+    core.change("offline");
+    await settle();
+    await comeBack(live, 5, "view");
+    expect(toldLevels).toEqual(["view"]);
+    expect(session.state).toBe("live");
+    expect(session.isHeld).toBe(true);
+    expect(connection.sentMessages.at(-1)).toMatchObject({ type: "join" });
+
+    // The changes of others still come in.
+    connection.tell(batchAt(5, "theirs"));
+    await settle();
+    expect(session.revision).toBe(5);
+
+    connection.tell({ type: "access", access: "admin" });
+    await settle();
+    expect(session.isHeld).toBe(false);
+    expect(connection.sentMessages.at(-1)).toMatchObject({ batch_id: "offline" });
+  });
+
+  test("RT-04.3 a refusal for the level takes nothing out and is told to nobody", async () => {
+    const { session, core, connection, received, toldLevels } = await startLiveSession();
+    core.change("mine");
+    connection.tell({ type: "refused", batch_id: "mine", code: "forbidden", message: "No" });
+    await settle();
+    expect(core.waiting).toHaveLength(1);
+    expect(received).toEqual([]);
+    expect(session.isHeld).toBe(true);
+    // It was raised again meanwhile, and the server says so.
+    connection.tell({ type: "access", access: "edit" });
+    await settle();
+    expect(toldLevels).toEqual(["edit"]);
+    expect(connection.sentMessages.slice(-2)).toMatchObject([
+      { batch_id: "mine" },
+      { batch_id: "mine" },
+    ]);
+  });
+
+  test("a level that is the same after joining is no news", async () => {
+    const live = await startLiveSession();
+    live.connection.end();
+    await settle();
+    await comeBack(live);
+    expect(live.toldLevels).toEqual([]);
+    expect(live.session.userId).toBe("sara");
+  });
+});
+
 describe("a lost connection", () => {
   test("RT-04.5 it is opened again after 1 second, doubling to 30", async () => {
     const live = await startLiveSession({ readLevel: unreachable });

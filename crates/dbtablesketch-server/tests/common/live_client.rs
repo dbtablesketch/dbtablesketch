@@ -51,6 +51,7 @@ impl LiveServer {
             .await;
         let state = change_state(AppState {
             clock: server.clock.clone(),
+            password_hasher: server.password_hasher.clone(),
             ..server.database.state()
         });
         let service = LiveService::from_ref(&state);
@@ -263,8 +264,13 @@ impl LiveClient {
 
     /// The code the server closes with, which is the next thing it says.
     pub async fn receive_close_code(&mut self) -> u16 {
+        self.receive_close().await.0
+    }
+
+    /// The code and the text the server closes with, which is the next thing it says.
+    pub async fn receive_close(&mut self) -> (u16, String) {
         match self.next_but_pings().await {
-            Some(Message::Close(Some(frame))) => frame.code.into(),
+            Some(Message::Close(Some(frame))) => (frame.code.into(), frame.reason.to_string()),
             frame => panic!("not closed but {frame:?}"),
         }
     }

@@ -116,7 +116,7 @@ async fn rt_04_1_from_view_on_the_connection_opens_and_tells_the_level() {
         assert_eq!(
             joined,
             json!({ "type": "joined", "revision": 1, "access": level,
-                "connection_id": connection_id, "people": [] })
+                "connection_id": connection_id, "user_id": MEMBER_USER_ID, "people": [] })
         );
         connection_ids.push(connection_id);
     }
@@ -249,6 +249,9 @@ async fn rt_04_2_a_batch_from_view_or_comment_is_refused_and_reaches_nobody() {
             assert_eq!(refused["type"], "refused", "{level}: {refused}");
             assert_eq!(refused["batch_id"], message["batch_id"], "{level}");
             assert_eq!(refused["code"], "forbidden", "{level}");
+            // The editor keeps the change, and is told what it may do.
+            let access = json!({ "type": "access", "access": level });
+            assert_eq!(member.receive().await, access, "{level}");
         }
         assert!(live.server.database.contents().await == contents, "{level}");
 
@@ -410,8 +413,9 @@ async fn a_batch_or_a_join_after_the_access_ended_closes_with_4404_at_once() {
     assert_eq!(live.stored().await.0, 1);
 }
 
+// AC: RT-04.4
 #[tokio::test]
-async fn who_is_signed_out_or_whose_session_ran_out_is_closed_with_4401() {
+async fn rt_04_4_who_is_signed_out_or_whose_session_ran_out_is_closed_with_4401() {
     let live = LiveServer::start("session-ended").await;
     live.grant(Some("view")).await;
     let mut owner = live.owner_joins(1).await;

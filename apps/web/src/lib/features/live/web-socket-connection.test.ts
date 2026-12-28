@@ -33,9 +33,9 @@ class PlayedSocket extends EventTarget {
     this.dispatchEvent(Object.assign(new Event("message"), { data }));
   }
 
-  end(code: number): void {
+  end(code: number, reason = ""): void {
     this.readyState = WebSocket.CLOSED;
-    this.dispatchEvent(Object.assign(new Event("close"), { code }));
+    this.dispatchEvent(Object.assign(new Event("close"), { code, reason }));
   }
 }
 
@@ -53,7 +53,7 @@ function connectionWithPlayedSockets() {
   const listeners = {
     opened: () => heard.push("opened"),
     received: (message: LiveServerMessage) => heard.push(message),
-    closed: (code: number) => heard.push(code),
+    closed: (code: number, text: string) => heard.push(text === "" ? code : `${code} ${text}`),
   };
   return { connection, listeners, sockets, heard };
 }
@@ -96,6 +96,13 @@ describe("the live connection over a WebSocket", () => {
       expect(heard).toEqual(["opened", closeCodes.unreadableMessage]);
       expect(sockets[0]!.isClosed).toBe(true);
     }
+  });
+
+  test("RT-04.3 what the server says beside the code is heard too", () => {
+    const { connection, listeners, sockets, heard } = connectionWithPlayedSockets();
+    connection.open("shop", listeners);
+    sockets[0]!.end(closeCodes.diagramMissing, "deleted");
+    expect(heard).toEqual(["4404 deleted"]);
   });
 
   test("nothing is heard of a connection that was closed here or followed by another", () => {

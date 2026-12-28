@@ -184,6 +184,9 @@ pub enum ServerMessage<'message> {
         access: AccessLevel,
         /// This connection, as its batches name it.
         connection_id: &'message str,
+        /// The person whose connection it is, so that the editor knows whether the same one signs in
+        /// again (RT-04.4).
+        user_id: &'message str,
         /// Who is here; nobody is named yet.
         people: [(); 0],
     },
@@ -358,6 +361,7 @@ mod tests {
                 revision: 4,
                 access: AccessLevel::Edit,
                 connection_id: "0193b8a0-0000-7000-8000-0000000000c1",
+                user_id: "0193b8a0-0000-7000-8000-0000000000d1",
                 people: [],
             },
             ServerMessage::RELOAD_NEEDED,

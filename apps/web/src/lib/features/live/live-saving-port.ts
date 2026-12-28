@@ -10,6 +10,8 @@ export interface LiveSavingPort {
   readonly isInUse: boolean;
   /** Whether what waits is on its way: false without a network, and when the person has to act. */
   readonly isSending: boolean;
+  /** Whether the person was signed out, which a banner says (RT-04.4). */
+  readonly isSignedOut: boolean;
   /** Loads and opens a diagram and makes it live. Fails with a StorageError when it is not there. */
   open(diagramId: string): Promise<void>;
   /**

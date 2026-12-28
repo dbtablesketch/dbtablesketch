@@ -9,9 +9,15 @@ import type { ServerStorage } from "#lib/storage/server-storage.ts";
 import { showConflictNotice, type Conflict } from "./conflict-notice.ts";
 import { conflictsOf } from "./conflict-sentences.ts";
 import { editorOpenObjects, type EditorStates } from "./editor-open-objects.ts";
+import { LiveAccessFollower, type LiveAccessPorts } from "./live-access-follower.svelte.ts";
 import type { LiveConnection } from "./live-connection.ts";
 import type { LiveSavingEvents, LiveSavingPort } from "./live-saving-port.ts";
-import { LiveSession, type LiveReceived, type LiveSessionOptions } from "./live-session.svelte.ts";
+import {
+  LiveSession,
+  type LiveEndReason,
+  type LiveReceived,
+  type LiveSessionOptions,
+} from "./live-session.svelte.ts";
 import { RemovedObjects } from "./removed-objects.ts";
 import { WebSocketConnection } from "./web-socket-connection.ts";
 
@@ -19,7 +25,7 @@ export type LiveSavingOptions = {
   session: Pick<CoreSession, "liveCore" | "whenEditsSettle" | "isReadOnly">;
   storage: Pick<
     ServerStorage,
-    "load" | "revisionOf" | "levelOf" | "readLevel" | "followLive" | "setLive"
+    "load" | "revisionOf" | "levelOf" | "setLevel" | "readLevel" | "followLive" | "setLive"
   >;
   /** The version of the app in the browser. */
   appVersion: string;
@@ -27,6 +33,8 @@ export type LiveSavingOptions = {
   onAdopted?: () => void;
   /** The editor's states, for the notice that somebody else deleted what is open (RT-01.8). */
   editor?: EditorStates;
+  /** What the editor does when the person's level changes or their session ends (RT-04.3, RT-04.4). */
+  access?: LiveAccessPorts;
   /** Replaced in tests. */
   showConflicts?: (conflicts: readonly Conflict[]) => void;
   connection?: LiveConnection;
@@ -38,11 +46,14 @@ export class LiveSaving implements LiveSavingPort {
   readonly #events: LiveSavingEvents;
   readonly #connection: LiveConnection;
   readonly #removedObjects: RemovedObjects | null;
+  readonly #access: LiveAccessFollower | null;
   /** The live diagram; null before there is one, and after it was left. */
   #live = $state.raw<LiveSession | null>(null);
   #diagramId = "";
   /** Whether the diagram is saved whole, since there is no connection to be had. */
   #isGivenUp = false;
+  /** Why the connection ended, as it was told last. */
+  #toldEndReason: LiveEndReason | null = null;
   /** Whether changes waited since the server last had all of them. */
   #hadWaiting = false;
   /** Those who wait until the server has every change, or cannot have them. */
@@ -57,6 +68,7 @@ export class LiveSaving implements LiveSavingPort {
     this.#removedObjects = options.editor
       ? new RemovedObjects(editorOpenObjects(options.editor))
       : null;
+    this.#access = options.access ? new LiveAccessFollower(options.access) : null;
   }
 
   /** The core changed the document; called before the editor's state follows the change. */
@@ -76,7 +88,17 @@ export class LiveSaving implements LiveSavingPort {
   }
 
   get isSending(): boolean {
-    return this.#live?.state === "live" || this.#live?.state === "connecting";
+    const live = this.#live;
+    return live !== null && !live.isHeld && (live.state === "live" || live.state === "connecting");
+  }
+
+  get isSignedOut(): boolean {
+    return this.signedOut !== null;
+  }
+
+  /** Whether the person was signed out, or another account signed in since; null while neither. */
+  get signedOut() {
+    return this.#access?.signedOut ?? null;
   }
 
   async open(diagramId: string): Promise<void> {
@@ -130,6 +152,7 @@ export class LiveSaving implements LiveSavingPort {
       return;
     }
     this.#live = null;
+    this.#access?.stop();
     this.#hadWaiting = false;
     live.close();
     this.#options.storage.setLive(this.#diagramId, false);
@@ -146,6 +169,7 @@ export class LiveSaving implements LiveSavingPort {
     const { session, storage, appVersion, timer } = this.#options;
     this.#diagramId = diagramId;
     this.#isGivenUp = false;
+    this.#toldEndReason = null;
     this.#draftRevision = null;
     const live: LiveSession = new LiveSession({
       diagramId,
@@ -165,6 +189,12 @@ export class LiveSaving implements LiveSavingPort {
       onReceived: (received) => {
         if (this.#live === live) {
           this.#received(received);
+        }
+      },
+      onAccess: (access) => {
+        if (this.#live === live) {
+          storage.setLevel(diagramId, access);
+          this.#access?.levelTold(access);
         }
       },
       onChanged: () => {
@@ -220,6 +250,13 @@ export class LiveSaving implements LiveSavingPort {
     this.#hadWaiting ||= live.waitingCount > 0;
     if (!this.isSending) {
       this.#releaseWaiters();
+    }
+    const endReason = live.state === "ended" ? live.endReason : null;
+    if (endReason !== this.#toldEndReason) {
+      this.#toldEndReason = endReason;
+      if (endReason !== null) {
+        this.#access?.ended(endReason, live);
+      }
     }
     if (live.state === "unavailable" && !this.#isGivenUp) {
       // Once only: from here on the revision is the one of the last whole save.

@@ -20,6 +20,7 @@ use super::repository::{
 };
 use super::token::InvitationToken;
 use crate::error::AppError;
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::access::level::LevelCheck;
 use crate::features::accounts::email_field_error;
 use crate::features::accounts::repository::User;
@@ -67,6 +68,7 @@ pub struct InvitedSignUpInput {
 pub struct InvitationService {
     invitations: Arc<dyn InvitationRepository>,
     teams: Arc<dyn TeamRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     clock: Arc<dyn Clock>,
     instance_settings_service: InstanceSettingsService,
     sign_up_service: SignUpService,
@@ -82,6 +84,7 @@ impl FromRef<AppState> for InvitationService {
         Self {
             invitations: state.invitations.clone(),
             teams: state.teams.clone(),
+            access_changes: state.access_changes.clone(),
             clock: state.clock.clone(),
             instance_settings_service: InstanceSettingsService::from_ref(state),
             sign_up_service: SignUpService::from_ref(state),
@@ -403,6 +406,8 @@ impl InvitationService {
             .invitations
             .accept(&token.hash(), &user.id, self.clock.now())
             .await?;
+        self.access_changes
+            .tell(AccessChange::OfPerson(user.id.clone()));
         self.notification_service
             .notify(InvitationAccepted {
                 inviter_user_id: used.inviter_user_id,

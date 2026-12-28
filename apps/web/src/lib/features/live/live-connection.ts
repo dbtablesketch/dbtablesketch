@@ -14,14 +14,18 @@ export const closeCodes = {
   tooSlow: 4408,
 } as const;
 
+/** The text beside `diagramMissing` when the diagram was deleted. */
+export const deletedCloseText = "deleted";
+
 export type LiveConnectionListeners = {
   opened: () => void;
   received: (message: LiveServerMessage) => void;
   /**
    * The connection ended, or never opened, which a browser does not tell apart from a lost network.
-   * Without a code of the server's it is one of the browser's (1006).
+   * Without a code of the server's it is one of the browser's (1006). `text` is what the server
+   * says beside the code.
    */
-  closed: (code: number) => void;
+  closed: (code: number, text: string) => void;
 };
 
 export interface LiveConnection {

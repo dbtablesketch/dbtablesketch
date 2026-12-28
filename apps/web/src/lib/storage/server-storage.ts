@@ -148,16 +148,28 @@ export class ServerStorage implements StorageAdapter {
     return this.#levels.get(diagramId) ?? null;
   }
 
+  /** The live connection said what the person may do now (RT-04.3). */
+  setLevel(diagramId: string, level: AccessLevel): void {
+    this.#levels.set(diagramId, level);
+  }
+
   /**
-   * Asks the server again what the person may do with the diagram, after it refused a save (TM-03.5).
+   * Asks the server again what the person may do with the diagram, after it refused a save (TM-03.5),
+   * and who can look at it.
    * The revision this tab holds stays, so a later save still finds somebody else's newer one. Fails
    * with the `not_found` problem when the person has no level any more.
    */
   async readLevel(diagramId: string): Promise<AccessLevel> {
-    const answer = await this.#requests.send<{ access?: unknown } | null>(
+    const accessBefore = this.#access.get(diagramId);
+    const answer = await this.#requests.send<(AccessAnswer & { access?: unknown }) | null>(
       "GET",
       diagramPath(diagramId),
     );
+    const storedAccess = storedAccessOf(answer ?? {});
+    if (storedAccess !== null && this.#access.get(diagramId) === accessBefore) {
+      // Not over the answer of a choice made in this tab meanwhile.
+      this.#access.set(diagramId, storedAccess);
+    }
     const level = accessLevelOf(answer?.access) ?? "view";
     this.#levels.set(diagramId, level);
     return level;

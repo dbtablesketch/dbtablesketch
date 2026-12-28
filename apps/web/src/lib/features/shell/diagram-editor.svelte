@@ -141,7 +141,7 @@
   import IssuesPanel from "#lib/features/issues/issues-panel.svelte";
   import { orderPanelIssues } from "#lib/features/issues/order-panel-issues.ts";
   import type { LiveSaving } from "#lib/features/live/live-saving.svelte.ts";
-  import { loadLiveSaving } from "#lib/features/live/load-live-saving.ts";
+  import { loadLiveSaving, loadSignedOutBanner } from "#lib/features/live/load-live-saving.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
@@ -278,7 +278,7 @@
   };
   function takeAccess() {
     if (access !== null && serverStorage !== null) {
-      if (controller.endedAccess === "gone") {
+      if (controller.endedAccess !== null && controller.endedAccess !== "lowered") {
         access.end();
         return;
       }
@@ -289,8 +289,14 @@
   }
   /** After a refused save (TM-03.5): the badge and Share follow what the person may do now. */
   async function followEndedAccess(endedAccess: EndedAccess): Promise<void> {
-    if (endedAccess === "gone" || serverStorage === null) {
+    if (endedAccess !== "lowered") {
       takeAccess();
+      return;
+    }
+    await readAccessAgain();
+  }
+  async function readAccessAgain(): Promise<void> {
+    if (serverStorage === null) {
       return;
     }
     try {
@@ -305,7 +311,8 @@
   }
   /** Manage access was refused (TM-07.4): the editor turns to the level that is left. */
   async function followEndedManaging(): Promise<void> {
-    if (serverStorage === null) {
+    // The live connection may have told it first.
+    if (serverStorage === null || controller.endedAccess !== null) {
       return;
     }
     try {
@@ -323,7 +330,7 @@
     }
   }
   /** Live editing of the open diagram, for what the port of the controller does not have. */
-  let liveSaving: LiveSaving | null = null;
+  let liveSaving = $state.raw<LiveSaving | null>(null);
   const controller = provideDiagramStorageController(
     new DiagramStorageController({
       session,
@@ -345,7 +352,20 @@
               const { LiveSaving } = await loadLive();
               const editor = { session, index, selection, expandedTables };
               liveSaving = new LiveSaving(
-                { session, storage: serverStorage, appVersion, onAdopted: readCodeAgain, editor },
+                {
+                  session,
+                  storage: serverStorage,
+                  appVersion,
+                  onAdopted: readCodeAgain,
+                  editor,
+                  access: {
+                    mayChange: isChangeAllowed,
+                    endAccess: (endedAccess) => controller.endAccess(endedAccess),
+                    regainAccess: () => controller.regainAccess(),
+                    showLevel: takeAccess,
+                    readAccess: readAccessAgain,
+                  },
+                },
                 events,
               );
               return liveSaving;
@@ -2222,6 +2242,19 @@
           isBusy={isAnsweringConflict}
           onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
           onExport={() => layout.openExport()}
+        />
+      {/await}
+    {/if}
+
+    {#if liveSaving?.signedOut && loadSignedOutBanner && !layout.isPresenting}
+      {@const signedOut = liveSaving.signedOut}
+      {#await loadSignedOutBanner() then SignedOutBanner}
+        <SignedOutBanner
+          {signedOut}
+          hasUnsavedChanges={controller.hasUnsavedChanges}
+          isBusy={isAnsweringConflict}
+          onReload={() => void answerConflict(diagramCommands.reloadStoredVersion)}
+          onSaveAsCopy={() => void answerConflict(diagramCommands.saveChangesAsCopy)}
         />
       {/await}
     {/if}

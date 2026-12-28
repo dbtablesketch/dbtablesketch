@@ -1170,11 +1170,11 @@ connection with 1008.
 
 | From the server | Fields |
 | --- | --- |
-| `joined` | `revision`, `access`, `connection_id`, `people`; the missing batches follow |
+| `joined` | `revision`, `access`, `connection_id`, `user_id` (the person's own, by which the editor knows whether the same account signed in again), `people`; the missing batches follow |
 | `reload_needed` | the batches after the editor's revision are gone (24 hours), or the revision is unknown; `app_version`, the server's, only when the app in the browser has another one |
 | `batch` | `revision`, `batch_id`, `connection_id`, `user_id`, `user_name` (their name when it is told, also for the missing ones after `join`; null for a deleted account), `operations` or `schema_change`, `code_changes`, `is_code_written_again`, `created_ids`, `updated_at`, `replaced` (`[{ user_id, id, field }]`, values of others set at the same moment, below); the sender gets it too, as the confirmation |
 | `refused` | `batch_id`, `code`, `message`, `details` (with `user_id` when somebody else's change is the reason) |
-| `access` | `access`, the new level |
+| `access` | `access`, the new level; the same one again when somebody made the diagram public or private or gave it a new link, which the editor then asks for, and after a `refused` with `forbidden` |
 | `people` | who is here: `connection_id`, `user_id`, `name`, `is_guest`, `color` |
 | `presence` | the latest of every connection that changed, in one message |
 | `discussion` | something in a discussion changed (below) |
@@ -1320,14 +1320,22 @@ connection with 1008.
   everything else as it happens. An answer to its own batch comes after all that
   happened before it, so the change that is the reason for a `refused` is there
 - **Session and level** are asked again every 30 seconds, and the level with each
-  `join` and `batch`. An open connection does not renew the session
+  `join` and `batch`. An open connection does not renew the session. Whatever changes a
+  level or ends a session on this server tells its connections to ask at once, by one
+  call of the port `AccessChanges` after its transaction (`features/access/access_changes.rs`)
+- **Without edit** the editor sends nothing: what waits when the level drops, or is
+  `refused` with `forbidden`, stays in the document after `live.stop`, while `live.receive`
+  goes on with the changes of others. With edit again `live.start` sends it
 - **Close codes**: 1001 the server stops, 1008 a message that cannot be read, 1009
   too large, 1011 the server failed, 4401 no session, 4404 no diagram or no access
-  to it, 4408 too slow to receive. After 1001, 1011, 4408 and a lost network the
+  to it, with the text `deleted` beside the code when the diagram was deleted, 4408 too slow to receive. After 1001, 1011, 4408 and a lost network the
   editor connects again, and after 1009 too, without the batch that was too long: the
   core gets a `refused` with `diagram_too_large` for it from the editor itself. So it does
   when the network is lost three times with the same batch of over 1 MiB on its way. After
-  1008 it does not connect again before the next load
+  1008 it does not connect again before the next load, and after 4401 once the same
+  account has signed in in this browser
+- **The docs** of a signed-in person join too, send nothing, and read the diagram again
+  (`GET` with `If-None-Match`) when a `batch` comes, at most once a second
 - The server sends a ping every 20 seconds and drops a connection that has not
   answered two
 - **Reading code** happens beside the threads that answer requests, at most as many

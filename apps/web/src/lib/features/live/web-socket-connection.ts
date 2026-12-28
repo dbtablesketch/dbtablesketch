@@ -14,17 +14,21 @@ export type WebSocketConnectionOptions = {
   makeSocket?: (address: string) => WebSocket;
   /** The address of the page, whose server has the diagram. */
   pageAddress?: string;
+  /** Reads a message, null for what is none; all of it when not given. */
+  readMessage?: (text: unknown) => LiveServerMessage | null;
 };
 
 export class WebSocketConnection implements LiveConnection {
   readonly #makeSocket: (address: string) => WebSocket;
   readonly #pageAddress: string;
+  readonly #readMessage: (text: unknown) => LiveServerMessage | null;
   /** The socket whose events count; null when there is none. */
   #socket: WebSocket | null = null;
 
   constructor(options: WebSocketConnectionOptions = {}) {
     this.#makeSocket = options.makeSocket ?? ((address) => new WebSocket(address));
     this.#pageAddress = options.pageAddress ?? globalThis.location.href;
+    this.#readMessage = options.readMessage ?? readMessage;
   }
 
   open(diagramId: string, listeners: LiveConnectionListeners): void {
@@ -40,10 +44,10 @@ export class WebSocketConnection implements LiveConnection {
       if (this.#socket !== socket) {
         return;
       }
-      const message = readMessage(event.data);
+      const message = this.#readMessage(event.data);
       if (message === null) {
         this.close();
-        listeners.closed(closeCodes.unreadableMessage);
+        listeners.closed(closeCodes.unreadableMessage, "");
         return;
       }
       listeners.received(message);
@@ -51,7 +55,7 @@ export class WebSocketConnection implements LiveConnection {
     socket.addEventListener("close", (event) => {
       if (this.#socket === socket) {
         this.#socket = null;
-        listeners.closed(event.code);
+        listeners.closed(event.code, event.reason);
       }
     });
   }
@@ -79,7 +83,7 @@ export function liveAddress(pageAddress: string, diagramId: string): string {
 }
 
 /** The message, or null for what is none. Which types there are is for its reader to know. */
-function readMessage(text: unknown): LiveServerMessage | null {
+export function readMessage(text: unknown): LiveServerMessage | null {
   if (typeof text !== "string") {
     return null;
   }

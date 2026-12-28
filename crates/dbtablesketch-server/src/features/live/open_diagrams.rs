@@ -8,6 +8,7 @@ use tokio::sync::watch;
 use super::code_readings::CodeReadingPlaces;
 use super::live_diagram::LiveDiagram;
 use super::open_connections::OpenConnections;
+use crate::features::access::access_changes::AccessChanges;
 
 /// The open diagrams of this server by their ids. The lock of the list is held only to look up, never
 /// while a diagram is read or changed.
@@ -58,6 +59,11 @@ impl OpenDiagrams {
     /// Tells the connections that a round of the upkeep begins.
     pub(super) fn begin_round(&self) {
         self.rounds.send_replace(());
+    }
+
+    /// Where changes of levels and ended sessions are told: the live connections.
+    pub fn access_changes(&self) -> Arc<dyn AccessChanges> {
+        self.connections.clone()
     }
 
     /// How many diagrams are open.

@@ -22,7 +22,7 @@ use tokio::sync::oneshot;
 
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveEvent};
 use super::messages::{BatchMessage, EditorMessage, JoinMessage, ServerMessage, UnreadableMessage};
-use super::open_connections::ConnectionPlace;
+use super::open_connections::{ConnectionNotice, ConnectionPlace};
 use super::outgoing_queue::{
     OutgoingMessage, OutgoingQueue, QueueFailure, WaitingMessages, outgoing_queue,
 };
@@ -69,8 +69,10 @@ enum CloseReason {
     ServerFailure,
     /// The person is signed out.
     SignedOut,
-    /// The diagram is gone or the person has no level on it, which nobody is told apart.
+    /// The person has no level on the diagram any more.
     DiagramMissing,
+    /// The diagram was deleted. Only somebody who had a level on it until then hears that.
+    DiagramDeleted,
     /// Too much waits for the editor, which gets it when it comes back.
     TooSlow,
 }
@@ -84,8 +86,16 @@ impl CloseReason {
             Self::MessageTooLarge => 1009,
             Self::ServerFailure => 1011,
             Self::SignedOut => 4401,
-            Self::DiagramMissing => 4404,
+            Self::DiagramMissing | Self::DiagramDeleted => 4404,
             Self::TooSlow => 4408,
+        }
+    }
+
+    /// The text beside the code, for what the code alone does not say.
+    fn text(self) -> &'static str {
+        match self {
+            Self::DiagramDeleted => "deleted",
+            _ => "",
         }
     }
 }
@@ -182,8 +192,8 @@ impl LiveConnection {
     pub(super) async fn run(self, socket: WebSocket) {
         let (sink, mut stream) = socket.split();
         let (outgoing, waiting) = outgoing_queue();
-        let (closing, close_code) = oneshot::channel();
-        let mut writing = pin!(write_messages(sink, waiting, close_code));
+        let (closing, close_reason) = oneshot::channel();
+        let mut writing = pin!(write_messages(sink, waiting, close_reason));
         let mut conversation = Conversation::new(self, outgoing);
         let end = tokio::select! {
             () = &mut writing => return,
@@ -197,7 +207,7 @@ impl LiveConnection {
             // After what waits, the answer to the editor's last batch among it.
             let _ = conversation.queue(OutgoingMessage::Close(reason.code()));
         } else {
-            let _ = closing.send(reason.code());
+            let _ = closing.send(reason);
         }
         // What the editor still sends is read, or the network could drop the close code.
         let reading = async { while let Some(Ok(_)) = stream.next().await {} };
@@ -205,19 +215,19 @@ impl LiveConnection {
     }
 }
 
-/// Writes what waits, in order. A code from `close_code` goes before all that still waits: the editor
+/// Writes what waits, in order. A reason from `close_reason` goes before all that still waits: the editor
 /// gets that again when it comes back.
 async fn write_messages(
     mut sink: SplitSink<WebSocket, Message>,
     mut waiting: WaitingMessages,
-    mut close_code: oneshot::Receiver<u16>,
+    mut close_reason: oneshot::Receiver<CloseReason>,
 ) {
     loop {
         let message = tokio::select! {
             biased;
-            code = &mut close_code => {
-                if let Ok(code) = code {
-                    let _ = sink.send(close_message(code)).await;
+            reason = &mut close_reason => {
+                if let Ok(reason) = reason {
+                    let _ = sink.send(close_message(reason.code(), reason.text())).await;
                 }
                 return;
             }
@@ -233,7 +243,7 @@ async fn write_messages(
             }
             Some(OutgoingMessage::Ping) => Message::Ping(Bytes::new()),
             Some(OutgoingMessage::Close(code)) => {
-                let _ = sink.send(close_message(code)).await;
+                let _ = sink.send(close_message(code, "")).await;
                 return;
             }
             None => return,
@@ -244,10 +254,10 @@ async fn write_messages(
     }
 }
 
-fn close_message(code: u16) -> Message {
+fn close_message(code: u16, text: &'static str) -> Message {
     Message::Close(Some(CloseFrame {
         code,
-        reason: Utf8Bytes::default(),
+        reason: Utf8Bytes::from_static(text),
     }))
 }
 
@@ -291,9 +301,15 @@ impl Conversation {
         loop {
             let done = tokio::select! {
                 biased;
-                () = self.connection.place.server_stops() => {
-                    Err(ConnectionEnd::Closed(CloseReason::ServerStops))
-                }
+                // Before what happens to the diagram: who has no level any more hears nothing of it.
+                notice = self.connection.place.next_notice() => match notice {
+                    ConnectionNotice::ServerStops => {
+                        Err(ConnectionEnd::Closed(CloseReason::ServerStops))
+                    }
+                    ConnectionNotice::AccessChanged { is_visibility_new } => {
+                        self.check_access(is_visibility_new).await
+                    }
+                },
                 round = rounds.changed() => match round {
                     Ok(()) => self.do_what_is_due().await,
                     Err(_) => Err(ConnectionEnd::Gone),
@@ -306,8 +322,24 @@ impl Conversation {
                 },
             };
             if let Err(end) = done {
-                return end;
+                return self.explain(end).await;
             }
+        }
+    }
+
+    /// Tells a deleted diagram apart from a lost level.
+    async fn explain(&self, end: ConnectionEnd) -> ConnectionEnd {
+        if !matches!(end, ConnectionEnd::Closed(CloseReason::DiagramMissing)) {
+            return end;
+        }
+        let connection = &self.connection;
+        match connection
+            .live
+            .is_diagram_there(&connection.diagram_id)
+            .await
+        {
+            Ok(false) => ConnectionEnd::Closed(CloseReason::DiagramDeleted),
+            _ => end,
         }
     }
 
@@ -363,6 +395,7 @@ impl Conversation {
             revision: seat.revision,
             access: seat.access,
             connection_id: &self.connection.connection_id,
+            user_id: &self.connection.current_user.user.id,
             people: [],
         })?;
         for batch in seat.missing_batches {
@@ -401,7 +434,14 @@ impl Conversation {
             BatchAnswer::AlreadyConfirmed(batch) => {
                 self.send(&ServerMessage::Batch(batch.as_ref().into()))
             }
-            BatchAnswer::Refused(refused) => self.send(&ServerMessage::Refused(&refused)),
+            BatchAnswer::Refused(refused) => {
+                self.send(&ServerMessage::Refused(&refused))?;
+                if refused.is_for_the_level() {
+                    // The editor keeps the change, and has to know when it may send it again.
+                    self.check_access(true).await?;
+                }
+                Ok(())
+            }
             BatchAnswer::ReloadNeeded => self.pass_on(Some(LiveEvent::ReloadNeeded)),
         }
     }
@@ -441,14 +481,16 @@ impl Conversation {
         }
         if now - self.access_checked_at >= ACCESS_CHECK_INTERVAL {
             self.access_checked_at = now;
-            self.check_access().await?;
+            self.check_access(false).await?;
         }
         Ok(())
     }
 
-    /// Asks again for the session and the level. When the database does not answer, the connection
-    /// stays until the next time: no change can be made or told meanwhile either.
-    async fn check_access(&mut self) -> Result<(), ConnectionEnd> {
+    /// Asks again for the session and the level, and tells the editor a new one, or the same again when
+    /// `is_told_anyway`: who can look at the diagram is new, which the editor then asks for, or a batch
+    /// was refused for the level. When the database does not
+    /// answer, the connection stays until the next time: no change can be made or told meanwhile either.
+    async fn check_access(&mut self, is_told_anyway: bool) -> Result<(), ConnectionEnd> {
         let connection = &self.connection;
         let current_user = &connection.current_user;
         let is_signed_in = connection
@@ -474,8 +516,10 @@ impl Conversation {
                 return Ok(());
             }
         };
-        if level != self.connection.level {
-            self.connection.level = level;
+        let is_new = level != self.connection.level;
+        self.connection.level = level;
+        // One that has not joined is told its level when it does.
+        if self.events.is_some() && (is_new || is_told_anyway) {
             self.send(&ServerMessage::Access { access: level })?;
         }
         Ok(())

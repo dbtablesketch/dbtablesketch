@@ -3,6 +3,7 @@
 import type {
   EventPayload,
   EventType,
+  LiveAccess,
   LiveBatchMessage,
   LiveReplacedChange,
   LiveSentBatch,
@@ -168,12 +169,13 @@ export class FakeCore {
   }
 }
 
-export function joinedAt(revision: number): LiveServerMessage {
+export function joinedAt(revision: number, access: LiveAccess = "edit"): LiveServerMessage {
   return {
     type: "joined",
     revision,
-    access: "edit",
+    access,
     connection_id: "0193b8a0-0000-7000-8000-0000000000c1",
+    user_id: "sara",
     people: [],
   };
 }
@@ -206,6 +208,7 @@ export function liveSessionWith(changes: Partial<LiveSessionOptions> = {}) {
   const connection = new FakeLiveConnection();
   const timer = fakeTimer();
   const received: LiveReceived[] = [];
+  const toldLevels: LiveAccess[] = [];
   const server = { revision: 4, loadCount: 0 };
   const loadDiagram = async (): Promise<LoadedDiagram> => {
     server.loadCount += 1;
@@ -224,10 +227,11 @@ export function liveSessionWith(changes: Partial<LiveSessionOptions> = {}) {
     appVersion,
     changeTooLargeText,
     onReceived: (change) => received.push(change),
+    onAccess: (access) => toldLevels.push(access),
     timer,
     ...changes,
   });
-  return { session, core, connection, timer, received, server };
+  return { session, core, connection, timer, received, toldLevels, server };
 }
 
 /** A session that is live at revision 4. */
@@ -244,10 +248,14 @@ export async function startLiveSession(changes: Partial<LiveSessionOptions> = {}
 export type StartedLiveSession = Awaited<ReturnType<typeof startLiveSession>>;
 
 /** The next try is due, and the server takes the connection and lets it join. */
-export async function comeBack(live: StartedLiveSession, revision = 4): Promise<void> {
+export async function comeBack(
+  live: StartedLiveSession,
+  revision = 4,
+  access: LiveAccess = "edit",
+): Promise<void> {
   live.timer.advance(live.timer.nextDelay ?? 0);
   await settle();
   live.connection.accept();
-  live.connection.tell(joinedAt(revision));
+  live.connection.tell(joinedAt(revision, access));
   await settle();
 }

@@ -87,6 +87,8 @@ export type LiveJoinedMessage = {
   revision: number;
   access: LiveAccess;
   connection_id: Id;
+  /** The person whose connection it is. */
+  user_id: Id;
   /** Who is here. Empty until the server tells them (RT-02). */
   people: unknown[];
 };

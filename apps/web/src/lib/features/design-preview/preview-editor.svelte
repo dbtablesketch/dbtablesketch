@@ -96,6 +96,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { liveMessages } from "#lib/i18n/live-messages.ts";
   import { showConflictNotice } from "#lib/features/live/conflict-notice.ts";
+  import { loadSignedOutBanner } from "#lib/features/live/load-live-saving.ts";
   import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
@@ -271,7 +272,9 @@
    * with Share (SH-02), `?show=sharing-team` is one in a team, with its people and groups in Manage
    * access (TM-04), and `?show=view-only` and `?show=can-comment` are somebody else's diagram on
    * a server, which this person may not change (TM-03.4), and `?show=access-lowered` and
-   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5), and
+   * `?show=access-ended` are a diagram whose last save was refused (TM-03.5), `?show=diagram-deleted`
+   * is one that somebody deleted meanwhile (RT-04.3), `?show=signed-out` and `?show=other-account` are
+   * one whose person was signed out (RT-04.4), and
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5). Read once, when
    * the preview opens.
@@ -283,7 +286,19 @@
     shownOnOpen === "playground" || (isServerMode && place.kind === "browser");
   /** Share (SH-02): where the server keeps the diagrams, and where `?show=sharing` asks for it. */
   const endedAccess: EndedAccess | null =
-    shownOnOpen === "access-lowered" ? "lowered" : shownOnOpen === "access-ended" ? "gone" : null;
+    shownOnOpen === "access-lowered"
+      ? "lowered"
+      : shownOnOpen === "access-ended"
+        ? "gone"
+        : shownOnOpen === "diagram-deleted"
+          ? "deleted"
+          : null;
+  const signedOut =
+    shownOnOpen === "signed-out"
+      ? "signed_out"
+      : shownOnOpen === "other-account"
+        ? "other_account"
+        : null;
   const shownLevel =
     shownOnOpen === "view-only" || endedAccess === "lowered"
       ? "view"
@@ -298,7 +313,7 @@
     (isServerMode && place.kind === "server")
       ? createPreviewAccess(shownLevel, shownOnOpen === "sharing-team")
       : null;
-  if (endedAccess === "gone") {
+  if (endedAccess === "gone" || endedAccess === "deleted") {
     access?.end();
   }
   /** Why the diagram cannot be changed, in the app's words. */
@@ -1339,6 +1354,17 @@
         {endedAccess}
         onSaveAsCopy={() => toast.success(messages.revisionConflict.copySaved)}
         onExport={() => editor.openExport()}
+      />
+    {/await}
+  {/if}
+
+  {#if signedOut !== null && loadSignedOutBanner && !editor.isPresenting}
+    {#await loadSignedOutBanner() then SignedOutBanner}
+      <SignedOutBanner
+        {signedOut}
+        hasUnsavedChanges
+        onReload={() => toast(messages.revisionConflict.reloaded)}
+        onSaveAsCopy={() => toast.success(messages.revisionConflict.copySaved)}
       />
     {/await}
   {/if}

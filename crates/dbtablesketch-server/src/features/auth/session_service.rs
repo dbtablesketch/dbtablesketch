@@ -14,6 +14,7 @@ use super::password::PasswordHasher;
 use super::repository::{NewSession, SessionRepository, SignInAttempt};
 use super::sign_in_limit::SignInLimiter;
 use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::repository::{User, UserRepository};
 use crate::features::after_answer::AfterAnswerTasks;
 use crate::features::audit::event::{AccountWay, AuditSource, SignInFailure};
@@ -101,6 +102,7 @@ pub struct AuthenticatedSession {
 #[derive(Clone)]
 pub struct SessionService {
     sessions: Arc<dyn SessionRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     users: Arc<dyn UserRepository>,
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
@@ -112,6 +114,7 @@ impl FromRef<AppState> for SessionService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             sessions: state.sessions.clone(),
+            access_changes: state.access_changes.clone(),
             users: state.users.clone(),
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
@@ -299,9 +302,11 @@ impl SessionService {
 
     /// Ends the session this token belongs to, if there is one (SV-04.9).
     pub async fn sign_out(&self, token: &str) -> Result<(), AppError> {
-        self.sessions
-            .delete_session(&session_token_hash(token))
-            .await
+        let token_hash = session_token_hash(token);
+        self.sessions.delete_session(&token_hash).await?;
+        self.access_changes
+            .tell(AccessChange::OfSession(token_hash));
+        Ok(())
     }
 
     /// Ends every session of the user, in every browser (SV-04.9).
@@ -314,7 +319,10 @@ impl SessionService {
             AuditSource::by_user(user_id, self.clock.now()).from_address(client_address);
         self.sessions
             .delete_user_sessions(user_id, audit_source)
-            .await
+            .await?;
+        self.access_changes
+            .tell(AccessChange::OfPerson(user_id.to_owned()));
+        Ok(())
     }
 }
 

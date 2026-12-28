@@ -16,6 +16,7 @@ pub mod keeping_sender;
 pub mod live_client;
 pub mod mailing_server;
 pub mod notification_steps;
+pub mod recorded_access_changes;
 mod running_server;
 pub mod sharing_server;
 pub mod signed_in_routes;
@@ -731,6 +732,10 @@ impl AccessRepository for NoAccessRepository {
         _diagram_id: &str,
     ) -> Result<Option<AccessLevel>, AppError> {
         Ok(None)
+    }
+
+    async fn is_diagram_there(&self, _diagram_id: &str) -> Result<bool, AppError> {
+        Ok(false)
     }
 }
 
@@ -1449,6 +1454,7 @@ pub fn fixture_state() -> AppState {
 
 /// The fixture build with the given health and setup fakes.
 pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppState {
+    let open_diagrams = Arc::new(OpenDiagrams::default());
     AppState {
         assets: fixture_assets(),
         health: Arc::new(FakeHealthCheck { database_answers }),
@@ -1459,6 +1465,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         clock: Arc::new(FixedClock::default()),
         sessions: Arc::new(SignedInSessionRepository),
         access: Arc::new(NoAccessRepository),
+        access_changes: open_diagrams.access_changes(),
         grants: Arc::new(NoGrantRepository),
         teams: Arc::new(NoTeamRepository),
         user_groups: Arc::new(NoUserGroupRepository),
@@ -1472,7 +1479,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         diagrams: Arc::new(NoDiagramRepository),
         folders: Arc::new(NoFolderRepository),
         batches: Arc::new(NoBatchRepository),
-        open_diagrams: Arc::new(OpenDiagrams::default()),
+        open_diagrams,
         versions: Arc::new(NoVersionRepository),
         sharing: Arc::new(NoSharingRepository),
         embed_tokens: Arc::new(NoEmbedTokenRepository),

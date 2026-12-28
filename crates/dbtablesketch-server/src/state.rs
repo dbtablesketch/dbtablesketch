@@ -3,6 +3,7 @@
 use std::sync::{Arc, LazyLock};
 
 use crate::assets::{AppAssets, EmbeddedApp};
+use crate::features::access::access_changes::AccessChanges;
 use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
@@ -72,6 +73,8 @@ pub struct AppState {
     pub sessions: Arc<dyn SessionRepository>,
     /// Where a person's level on a diagram is read (TM-03).
     pub access: Arc<dyn AccessRepository>,
+    /// Where changes of levels and ended sessions are told (RT-04.3): the live connections.
+    pub access_changes: Arc<dyn AccessChanges>,
     /// Where grants on diagrams are stored (TM-04).
     pub grants: Arc<dyn GrantRepository>,
     /// Where teams and their members are stored (TM-01, TM-02).
@@ -165,6 +168,7 @@ impl AppState {
     /// given app files, the argon2id hasher and the system clock.
     pub fn with_database(assets: Arc<dyn AppAssets>, database: impl Into<AppDatabase>) -> Self {
         let database = database.into();
+        let open_diagrams = Arc::new(OpenDiagrams::default());
         Self {
             assets,
             health: database.health,
@@ -175,6 +179,7 @@ impl AppState {
             clock: Arc::new(SystemClock),
             sessions: database.sessions,
             access: database.access,
+            access_changes: open_diagrams.access_changes(),
             grants: database.grants,
             teams: database.teams,
             user_groups: database.user_groups,
@@ -188,7 +193,7 @@ impl AppState {
             diagrams: database.diagrams,
             folders: database.folders,
             batches: database.batches,
-            open_diagrams: Arc::new(OpenDiagrams::default()),
+            open_diagrams,
             versions: database.versions,
             sharing: database.sharing,
             embed_tokens: database.embed_tokens,

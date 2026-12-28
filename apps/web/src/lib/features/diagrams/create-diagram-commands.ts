@@ -184,6 +184,10 @@ export function createDiagramCommands(options: CommandOptions): DiagramCommands 
       // The editor's banner says it, with the ways to keep the changes (TM-03.5).
       return;
     }
+    if (!result.ok && result.reason === "signed_out") {
+      // So does the one of a session that ended (RT-04.4).
+      return;
+    }
     if (!result.ok && result.reason === "never_saved") {
       openSaveAsDialog();
       return;

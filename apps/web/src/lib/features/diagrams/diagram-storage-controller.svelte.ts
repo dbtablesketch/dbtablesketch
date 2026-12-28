@@ -68,14 +68,17 @@ import type { StoragePersistence } from "#lib/storage/storage-persistence.svelte
 export type DiagramLoadStatus = "loading" | "ready" | "not_found" | "failed";
 
 /**
- * How the person's access ended while the diagram was open (TM-03.5), as a refused save told it:
- * `lowered` may still look at the diagram, `gone` has no part in it any more, or it was deleted.
+ * How the person's access ended while the diagram was open (TM-03.5), as a refused save or the live
+ * connection told it: `lowered` may still look at the diagram, `gone` has no part in it any more, or
+ * it was deleted, and `deleted` when the server said so.
  */
-export type EndedAccess = "lowered" | "gone";
+export type EndedAccess = "lowered" | "gone" | "deleted";
 
 export type SaveResult =
   | { ok: true; fileProblem: LinkedFileProblem | null }
   | { ok: false; reason: "read_only" }
+  /** The person is signed out, which the editor's banner says (RT-04.4). */
+  | { ok: false; reason: "signed_out" }
   /** The diagram was never saved: nothing is written and the editor opens Save as (PG-11.3). */
   | { ok: false; reason: "never_saved" }
   | { ok: false; reason: "file_changed"; fileName: string }
@@ -359,8 +362,9 @@ export class DiagramStorageController {
     }
     // SV-06.11: static mode keeps its words (the save's toast says what went wrong).
     const reason = this.storageProblemReason;
-    if (this.#isServerStorage && reason !== null) {
-      return { kind: "not_saved", place, fileName, reason };
+    const isKeptHere = this.endedAccess !== null && this.hasUnsavedChanges;
+    if (this.#isServerStorage && (reason !== null || isKeptHere)) {
+      return { kind: "not_saved", place, fileName, reason: reason ?? "" };
     }
     if (this.hasUnsavedChanges || this.savedAt === null) {
       return { kind: "unsaved", place, fileName };
@@ -443,7 +447,7 @@ export class DiagramStorageController {
   }
 
   #openLoaded(bytes: ArrayBuffer): Promise<void> {
-    this.#forgetEndedAccess();
+    this.regainAccess();
     return this.#openBytes(bytes);
   }
 
@@ -485,6 +489,9 @@ export class DiagramStorageController {
   async #saveLive(live: LiveSavingPort): Promise<SaveResult | null> {
     if (await live.whenConfirmed()) {
       return { ok: true, fileProblem: null };
+    }
+    if (live.isSignedOut) {
+      return { ok: false, reason: "signed_out" };
     }
     return this.isLive ? { ok: false, reason: "storage", problem: "offline" } : null;
   }
@@ -1049,8 +1056,11 @@ export class DiagramStorageController {
     this.#onAccessEnded?.(endedAccess);
   }
 
-  /** The diagram was opened from the server again, which said anew what the person may do. */
-  #forgetEndedAccess(): void {
+  /**
+   * The person may do again what the server says: the diagram was opened from it again, or the live
+   * connection told their level (RT-04.3).
+   */
+  regainAccess(): void {
     if (this.endedAccess !== null) {
       this.endedAccess = null;
       this.#clearStorageProblem();

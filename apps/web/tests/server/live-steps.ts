@@ -45,6 +45,8 @@ export type FollowedConnection = {
   holdAnswers: () => void;
   /** Gives the page what was kept, in order, and everything from then on. */
   releaseAnswers: () => void;
+  /** Whether the server has let the page join. */
+  hasJoined: () => boolean;
   /** Whether the server has answered every change so far, kept from the page or not. */
   hasEveryAnswer: () => boolean;
 };
@@ -54,6 +56,7 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
   const sentBatches: Record<string, unknown>[] = [];
   let heldAnswers: (() => void)[] | null = null;
   const answeredBatches = new Set<unknown>();
+  let hasJoined = false;
   await page.routeWebSocket(liveAddress, (socket) => {
     const server = socket.connectToServer();
     socket.onMessage((text) => {
@@ -65,6 +68,7 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
     });
     server.onMessage((text) => {
       const { type, batch_id: batchId } = JSON.parse(String(text)) as Record<string, unknown>;
+      hasJoined ||= type === "joined";
       if (type === "batch" || type === "refused") {
         answeredBatches.add(batchId);
       }
@@ -77,6 +81,7 @@ export async function followLiveConnection(page: Page): Promise<FollowedConnecti
   });
   return {
     sentBatches,
+    hasJoined: () => hasJoined,
     hasEveryAnswer: () =>
       sentBatches.every(({ batch_id: batchId }) => answeredBatches.has(batchId)),
     holdAnswers: () => {

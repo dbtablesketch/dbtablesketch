@@ -12,6 +12,7 @@ use super::repository::{PasswordSetter, ProfileUpdate, User, UserRepository};
 use super::security_notices::SecurityNoticeService;
 use super::{check_deletion_confirmation, email_field_error, name_field_error};
 use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::password::{PasswordHasher, password_field_error};
@@ -60,6 +61,7 @@ pub struct AccountDeletion {
 #[derive(Clone)]
 pub struct AccountService {
     users: Arc<dyn UserRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
     sign_in_limiter: Arc<SignInLimiter>,
@@ -71,6 +73,7 @@ impl FromRef<AppState> for AccountService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             users: state.users.clone(),
+            access_changes: state.access_changes.clone(),
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
             sign_in_limiter: state.sign_in_limiter.clone(),
@@ -193,6 +196,8 @@ impl AccountService {
         if !was_stored {
             return Err(AppError::Unauthenticated);
         }
+        self.access_changes
+            .tell(AccessChange::OfPerson(user.id.clone()));
         self.security_notices
             .notify(user.email.clone(), AccountChange::PasswordChanged)
             .await;
@@ -223,6 +228,7 @@ impl AccountService {
         if !self.users.delete_account(&user.id, audit_source).await? {
             return Err(AppError::Unauthenticated);
         }
+        self.access_changes.tell(AccessChange::OfEverybody);
         Ok(())
     }
 

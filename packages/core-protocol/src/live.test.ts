@@ -49,7 +49,14 @@ const fromEditor: LiveEditorMessage[] = [
 ];
 
 const fromServer: LiveServerMessage[] = [
-  { type: "joined", revision: 4, access: "edit", connection_id: connectionId, people: [] },
+  {
+    type: "joined",
+    revision: 4,
+    access: "edit",
+    connection_id: connectionId,
+    user_id: "0193b8a0-0000-7000-8000-0000000000d1",
+    people: [],
+  },
   { type: "reload_needed" },
   { type: "reload_needed", app_version: "0.3.1" },
   {

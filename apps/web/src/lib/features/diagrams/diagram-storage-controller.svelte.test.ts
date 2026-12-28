@@ -369,6 +369,7 @@ function fakeDiagramServer(documentText: string) {
 class FakeLiveSaving implements LiveSavingPort {
   isInUse = false;
   isSending = false;
+  isSignedOut = false;
   readonly calls: string[] = [];
   /** What `whenConfirmed` answers next. */
   isConfirmed = true;
@@ -2356,6 +2357,40 @@ describe("while the diagram is live", () => {
     expect(controller.savesBeforeLeaving).toBe(true);
     expect(await controller.saveBeforeLeaving()).toBe(false);
     expect(server.saves).toEqual([]);
+  });
+
+  test("RT-04.4 signed out, Save leaves the words to the banner and leaving asks", async () => {
+    const { server, live, controller } = await openLive();
+    await controller.rename("Company blog");
+    live.isSending = false;
+    live.isConfirmed = false;
+    live.isSignedOut = true;
+    expect(await controller.save()).toEqual({ ok: false, reason: "signed_out" });
+    expect(await controller.saveBeforeLeaving()).toBe(false);
+    expect(controller.hasUnsavedChanges).toBe(true);
+    expect(server.saves).toEqual([]);
+  });
+
+  test("RT-04.3 a lost level keeps the changes as not saved, and edit lets them go on", async () => {
+    const { live, controller, thisBrowser } = await openLive();
+    controller.endAccess("lowered");
+    // With nothing unsaved the diagram is as saved as before.
+    expect(controller.saveStatus.kind).toBe("saved");
+    controller.regainAccess();
+
+    await controller.rename("Company blog");
+    live.isSending = false;
+    controller.endAccess("lowered");
+    expect(controller.saveStatus.kind).toBe("not_saved");
+    expect(await controller.save()).toEqual({ ok: false, reason: "read_only" });
+    await controller.flushDraft();
+    expect(await thisBrowser.recoveryDrafts.read(blogId)).not.toBeNull();
+
+    controller.regainAccess();
+    live.isSending = true;
+    expect(controller.endedAccess).toBeNull();
+    expect(controller.saveStatus.kind).toBe("saving");
+    expect(await controller.save()).toEqual({ ok: true, fileProblem: null });
   });
 
   test("a stored change gives the time, and a confirmed one drops the draft of this visit", async () => {

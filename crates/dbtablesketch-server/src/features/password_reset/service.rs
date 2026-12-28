@@ -10,6 +10,7 @@ use time::Duration;
 use super::repository::{NewPasswordReset, PasswordResetRepository};
 use super::requests::PasswordResetRequests;
 use crate::error::AppError;
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::email_field_error;
 use crate::features::accounts::reset_password::{PasswordResetError, PasswordResetService};
 use crate::features::accounts::security_notices::SecurityNoticeService;
@@ -34,6 +35,7 @@ pub const RESET_PAGE_PATH: &str = "/reset-password";
 #[derive(Clone)]
 pub struct ResetByMailService {
     password_resets: Arc<dyn PasswordResetRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     requests: Arc<PasswordResetRequests>,
     operator_reset: PasswordResetService,
     email_settings: EmailSettingsService,
@@ -47,6 +49,7 @@ impl FromRef<AppState> for ResetByMailService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             password_resets: state.password_resets.clone(),
+            access_changes: state.access_changes.clone(),
             requests: state.password_reset_requests.clone(),
             operator_reset: PasswordResetService::from_ref(state),
             email_settings: EmailSettingsService::from_ref(state),
@@ -159,6 +162,8 @@ impl ResetByMailService {
             )
             .await?
             .ok_or(AppError::ResetLinkNotFound)?;
+        // The link says only the address, and this is rare.
+        self.access_changes.tell(AccessChange::OfEverybody);
         self.security_notices
             .notify(email, AccountChange::PasswordReset)
             .await;

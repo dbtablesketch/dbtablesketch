@@ -50,10 +50,10 @@ export class FakeLiveConnection implements LiveConnection {
   }
 
   /** The connection ends, or cannot be opened. */
-  end(code: number = lostNetworkCode): void {
+  end(code: number = lostNetworkCode, text = ""): void {
     const listeners = this.#used();
     this.close();
-    listeners.closed(code);
+    listeners.closed(code, text);
   }
 
   #used(): LiveConnectionListeners {

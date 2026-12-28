@@ -20,7 +20,7 @@ import { SvelteMap } from "svelte/reactivity";
 import type { CoreClient } from "#lib/core";
 import { StorageError } from "#lib/storage/storage-adapter.ts";
 
-import { closeCodes, type LiveConnection } from "./live-connection.ts";
+import { closeCodes, deletedCloseText, type LiveConnection } from "./live-connection.ts";
 import { ReconnectTimer, type ReconnectTimerOptions } from "./reconnect-timer.ts";
 import { SentBatches } from "./sent-batches.ts";
 
@@ -36,11 +36,13 @@ export type LiveState = "connecting" | "live" | "offline" | "unavailable" | "end
 /**
  * - `signed_out`: the session ended.
  * - `diagram_missing`: the diagram is gone, or the person has no level on it any more.
+ * - `diagram_deleted`: the server said that it was deleted.
  * - `diagram_changed`: the diagram has to be loaded again, which would drop the changes that wait
  *   (RT-04.6).
  * - `app_updated`: the server has another version of the app, so the page has to be loaded again.
  */
-export type LiveEndReason = "signed_out" | "diagram_missing" | "diagram_changed" | "app_updated";
+export type LiveEndReason =
+  "signed_out" | "diagram_missing" | "diagram_deleted" | "diagram_changed" | "app_updated";
 
 /** The diagram as the server answered it, not opened yet. */
 export type LoadedDiagram = {
@@ -75,6 +77,11 @@ export type LiveSessionOptions = {
   changeTooLargeText: string;
   /** Called for each batch and refusal, once the document has it. */
   onReceived?: (received: LiveReceived) => void;
+  /**
+   * Called when the server says what the person may do: another level than before, or the same again
+   * when who else can look at the diagram is new.
+   */
+  onAccess?: (access: LiveAccess) => void;
   /** Called when `state` or what waits is something else than before. */
   onChanged?: () => void;
   timer?: Omit<ReconnectTimerOptions, "connect">;
@@ -85,6 +92,11 @@ const serverCodes: ReadonlySet<number> = new Set(Object.values(closeCodes));
 
 /** How many tries in a row without joining mean that there is no live connection (RT-07.7). */
 export const mostRefusedTries = 3;
+
+/** Whether somebody with this level may change the diagram. */
+export function canChange(access: LiveAccess): boolean {
+  return access === "edit" || access === "admin";
+}
 
 const cannotBeLive = "The core cannot make the diagram live";
 
@@ -98,6 +110,13 @@ export class LiveSession {
   waitingCount = $state(0);
   /** Whether typed code stays here, since it has errors or the server refused it. */
   hasUnsentCode = $state(false);
+  /**
+   * Whether what waits is kept from the server, since the person may not change the diagram any more
+   * (RT-04.3). It stays in the document, and is sent once they may again.
+   */
+  isHeld = $state(false);
+  /** The person's id, as the server named it when the connection joined; null before. */
+  userId = $state<Id | null>(null);
   /** This connection, as its batches name it; null until it has joined. */
   connectionId = $state<Id | null>(null);
 
@@ -317,9 +336,9 @@ export class LiveSession {
           this.#reconnecting.worked();
         }
       },
-      closed: (code) => {
+      closed: (code, text) => {
         if (isCurrent()) {
-          this.#connectionEnded(code, hasJoined || serverCodes.has(code));
+          this.#connectionEnded(code, text, hasJoined || serverCodes.has(code));
         }
       },
     });
@@ -336,28 +355,28 @@ export class LiveSession {
   async #receive(message: LiveServerMessage, isCurrent: () => boolean): Promise<void> {
     switch (message.type) {
       case "joined": {
-        this.access = message.access;
+        const isNews = message.access !== this.access;
         this.connectionId = message.connection_id;
-        // The batches that wait are sent while the core answers.
-        this.#isSending = true;
-        const isStarted = await this.#tryCore(() =>
-          this.#core.request("live.start", { revision: this.#revision, access: message.access }),
-        );
-        if (!isCurrent()) {
-          return;
-        }
-        if (isStarted === null) {
-          await this.#loadIsNeeded();
+        this.userId = message.user_id;
+        if (!(await this.#followAccess(message.access, isCurrent))) {
           return;
         }
         this.#become("live");
-        if (this.waitingCount === 0) {
+        if (this.waitingCount === 0 || this.isHeld) {
           this.#reconnecting.worked();
+        }
+        if (isNews) {
+          this.#options.onAccess?.(message.access);
         }
         return;
       }
       case "batch":
       case "refused": {
+        if (message.type === "refused" && message.code === "forbidden") {
+          // Not a fault of the change, so it stays. The server says next what the person may do now.
+          await this.#hold();
+          return;
+        }
         const received = await this.#tryCore(() => this.#core.request("live.receive", { message }));
         if (received === null) {
           if (isCurrent()) {
@@ -382,11 +401,9 @@ export class LiveSession {
         return;
       }
       case "access":
-        this.access = message.access;
-        await this.#core.request("live.start", {
-          revision: this.#revision,
-          access: message.access,
-        });
+        if (await this.#followAccess(message.access, isCurrent)) {
+          this.#options.onAccess?.(message.access);
+        }
         return;
       case "reload_needed":
         if (message.app_version === undefined) {
@@ -401,6 +418,40 @@ export class LiveSession {
       default:
       // Messages of later versions, and those that are not the core's.
     }
+  }
+
+  /**
+   * Lets the core send, or not, as the person's level says. False when the connection does not count
+   * any more, or the core cannot follow it.
+   */
+  async #followAccess(access: LiveAccess, isCurrent: () => boolean): Promise<boolean> {
+    this.access = access;
+    if (!canChange(access) && this.hasWaitingChanges) {
+      await this.#hold();
+      return isCurrent();
+    }
+    // The batches that wait are sent while the core answers.
+    this.isHeld = false;
+    this.#isSending = true;
+    const isStarted = await this.#tryCore(() =>
+      this.#core.request("live.start", { revision: this.#revision, access }),
+    );
+    if (!isCurrent()) {
+      return false;
+    }
+    if (isStarted === null) {
+      await this.#loadIsNeeded();
+      return false;
+    }
+    return true;
+  }
+
+  /** Keeps what waits here. The changes of others still come in below it. */
+  async #hold(): Promise<void> {
+    this.#isSending = false;
+    this.isHeld = true;
+    this.#options.onChanged?.();
+    await this.#core.request("live.stop", {});
   }
 
   /** The core's answer, or null when it cannot follow the server any more. */
@@ -462,6 +513,7 @@ export class LiveSession {
     // The core tells only what changes, and a new document begins with nothing.
     this.waitingCount = 0;
     this.hasUnsentCode = false;
+    this.isHeld = false;
     this.#sentBatches.forget();
     await opening;
     if (!(await isWaitingStarted)) {
@@ -488,7 +540,7 @@ export class LiveSession {
   }
 
   /** `wasTaken` says that the server itself had the connection. */
-  #connectionEnded(code: number, wasTaken: boolean): void {
+  #connectionEnded(code: number, text: string, wasTaken: boolean): void {
     const batchTooLong = this.#sentBatches.connectionEnded(code);
     this.#leaveConnection();
     switch (code) {
@@ -496,7 +548,7 @@ export class LiveSession {
         this.#end("signed_out");
         break;
       case closeCodes.diagramMissing:
-        this.#end("diagram_missing");
+        this.#end(text === deletedCloseText ? "diagram_deleted" : "diagram_missing");
         break;
       case closeCodes.unreadableMessage:
         // The same messages would close the next connection too.

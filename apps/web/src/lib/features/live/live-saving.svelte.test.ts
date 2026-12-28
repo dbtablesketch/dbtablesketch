@@ -25,6 +25,10 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
   const liveDiagrams = new Set<string>();
   const told: string[] = [];
   const notices: string[][] = [];
+  /** Whether the editor lets the person change the diagram. */
+  let mayChange = true;
+  const signedIn = { userId: null as string | null };
+  const page = new EventTarget();
   let loadCount = 0;
   const live = new LiveSaving(
     {
@@ -40,6 +44,7 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
         },
         revisionOf: (diagramId) => revisions.get(diagramId) ?? null,
         levelOf: () => "edit",
+        setLevel: (_diagramId, level) => void told.push(`level ${level}`),
         readLevel: async () => "edit",
         followLive: (diagramId, revision) => void revisions.set(diagramId, revision),
         setLive: (diagramId, isLive) => {
@@ -54,6 +59,21 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
       onAdopted: () => told.push("adopted"),
       showConflicts: (conflicts: readonly Conflict[]) =>
         notices.push(conflicts.map(({ text }) => text)),
+      access: {
+        mayChange: () => mayChange,
+        endAccess: (endedAccess) => {
+          mayChange = false;
+          told.push(endedAccess);
+        },
+        regainAccess: () => {
+          mayChange = true;
+          told.push("regained");
+        },
+        showLevel: () => told.push("shown"),
+        readAccess: async () => void told.push("read"),
+        readUserId: async () => signedIn.userId,
+        returnEvents: [{ target: page, type: "focus" }],
+      },
       connection,
       timer: fakeTimer(),
     },
@@ -73,6 +93,12 @@ function liveSavingWith({ isReadOnly = false, loadProblem = null as StorageError
     told,
     notices,
     loadCount: () => loadCount,
+    /** The person comes back to the tab, with this account signed in by now. */
+    comeBackAs: async (userId: string | null) => {
+      signedIn.userId = userId;
+      page.dispatchEvent(new Event("focus"));
+      await settle();
+    },
   };
 }
 
@@ -251,13 +277,92 @@ test("RT-01.5 a refused change is told once, also when the refusal comes twice",
   const refusal = {
     type: "refused",
     batch_id: "mine",
-    code: "forbidden",
-    message: "You can view this diagram but not change it",
+    code: "conflict",
+    message: "Another change came first",
   } as const;
   connection.tell(refusal);
   connection.tell(refusal);
   await settle();
-  expect(notices).toEqual([
-    ['"Rename diagram" was not applied: You can view this diagram but not change it.'],
-  ]);
+  expect(notices).toEqual([['"Rename diagram" was not applied: Another change came first.']]);
+});
+
+test("RT-04.3 a lower level keeps what waits on the screen, and edit sends it", async () => {
+  const { live, core, connection, told } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  expect(told).toEqual([]);
+
+  // On its way when the level went, so the server refuses it.
+  core.change("mine");
+  const confirmed = live.whenConfirmed();
+  connection.tell({ type: "refused", batch_id: "mine", code: "forbidden", message: "No" });
+  connection.tell({ type: "access", access: "view" });
+  expect(await answerNow(confirmed)).toBe(false);
+  expect(told).toEqual(["level view", "lowered"]);
+  expect(core.waiting).toHaveLength(1);
+  expect(live.isSending).toBe(false);
+
+  connection.tell({ type: "access", access: "comment" });
+  await settle();
+  expect(told.slice(2)).toEqual(["level comment", "shown", "read"]);
+
+  const sentBefore = connection.sentMessages.length;
+  connection.tell({ type: "access", access: "edit" });
+  await settle();
+  expect(told.slice(5)).toEqual(["level edit", "regained", "shown", "read"]);
+  expect(connection.sentMessages.slice(sentBefore)).toMatchObject([{ batch_id: "mine" }]);
+  connection.tell(batchAt(5, "mine"));
+  expect(await answerNow(live.whenConfirmed())).toBe(true);
+});
+
+test("RT-04.3 4404 says whether the diagram was deleted or the access is gone", async () => {
+  for (const [text, expected] of [
+    ["", "gone"],
+    ["deleted", "deleted"],
+  ] as const) {
+    const { live, core, connection, told } = liveSavingWith();
+    await live.open("shop");
+    await settle();
+    await join(connection);
+    core.change("mine");
+    connection.end(closeCodes.diagramMissing, text);
+    await settle();
+    expect(told).toEqual([expected]);
+    expect(core.waiting).toHaveLength(1);
+    expect(live.isSignedOut).toBe(false);
+  }
+});
+
+test("RT-04.4 signed out, the same account goes on and another one is asked", async () => {
+  const { live, core, connection, comeBackAs } = liveSavingWith();
+  await live.open("shop");
+  await settle();
+  await join(connection);
+  connection.end(closeCodes.signedOut);
+  core.change("while signed out");
+  await settle();
+  expect(live.signedOut).toBe("signed_out");
+  expect(live.isSignedOut).toBe(true);
+  expect(live.isSending).toBe(false);
+
+  await comeBackAs(null);
+  expect(live.signedOut).toBe("signed_out");
+  await comeBackAs("omar");
+  expect(live.signedOut).toBe("other_account");
+  expect(connection.openedDiagrams).toHaveLength(1);
+
+  await comeBackAs("sara");
+  expect(live.signedOut).toBe(null);
+  await join(connection);
+  expect(connection.sentMessages.at(-1)).toMatchObject({ batch_id: "while signed out" });
+
+  // Signed out again, it is said again, and nobody is asked after the diagram is left.
+  connection.end(closeCodes.signedOut);
+  await settle();
+  expect(live.signedOut).toBe("signed_out");
+  live.leave();
+  await comeBackAs("sara");
+  expect(live.signedOut).toBe(null);
+  expect(connection.openedDiagrams).toHaveLength(2);
 });

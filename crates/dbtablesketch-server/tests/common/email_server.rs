@@ -89,6 +89,7 @@ impl EmailServer {
             confirmation_mail_limit: Arc::clone(&self.confirmation_mail_limit),
             sign_in_limiter: Arc::clone(&self.people.sign_in_limiter),
             failed_sign_in_events: Arc::clone(&self.people.failed_sign_in_events),
+            access_changes: self.people.access_changes.clone(),
             ..self.people.database.state()
         };
         state

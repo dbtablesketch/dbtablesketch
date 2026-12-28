@@ -48,6 +48,7 @@
       "revision": 4,
       "access": "edit",
       "connection_id": "0193b8a0-0000-7000-8000-0000000000c1",
+      "user_id": "0193b8a0-0000-7000-8000-0000000000d1",
       "people": []
     },
     { "type": "reload_needed" },
