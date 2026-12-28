@@ -19,6 +19,12 @@ A badge says what waits, leads there, and is gone when nothing does or nobody wa
 - `apps/web/src/lib/state/layout-state.svelte.ts` keeps choices in this browser. `Mod+Alt+;` is matched by the key's position on layouts where `;` moves: `apps/web/src/lib/commands/shortcuts.ts` says how.
 - Compare mode, a version's preview, presentation mode, the docs, the shared view and the embeds are the same canvas or parts of it: the layer is given to the editor's own canvas alone.
 - Image export draws its own picture; the thumbnail and the share image use it.
+- D9 stands for now: no badge on a table collapsed by itself. Build it as the preview has it.
+- `large-diagram-pictures` (#1268) runs beside this one and changes how the thumbnail and the share image are drawn. For DS-08.3 test what they show, not how they are made.
+- Write the times of `live_batch_speed` from part 2's run into Handoff, beside those of `7b11a114` there.
+- `placeBadges` is measured with 500 threads on 2,000 tables in this part: while panning it runs for each frame, so keep what does not depend on the view out of that step.
+- Begin with the check runs of `f95e6097`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
+- `placeBadges` keeps a badge off tables, notes and names, but not off other badges: a group's and that of the table in its corner, or two tables that touch, can lie over each other from 50% down. Let each badge count those placed before it as obstacles, with a unit test.
 
 ## Code
 
