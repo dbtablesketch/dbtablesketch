@@ -250,6 +250,9 @@ in [HISTORY.md](HISTORY.md).
   `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code` and
   `discussions-server` too. Running: `live-editor` (#1213 for #173) and `single-sign-on` (#1223 for #172 and #1052); several may run
   at once (owner, 2026-12-27).
+- "Star on GitHub" in place of "Source code" in the app and in the website's
+  `llms.txt` (owner, 2026-12-28; #1225, branch `fix/star-on-github`): its pull
+  request waits for its checks. A modified build keeps "Source code".
 - Discussions on the server merged and folded (#1202 for #176, part issues
   #1197 to #1201; plan in `archive/discussions-server/`). No screen shows them
   yet. DS-03.5 is ticked after `discussions-panel`, which marks a thread as
@@ -862,3 +865,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   3 criteria ticked, 981 / 1105; archived.
 - 2026-12-28: Merged discussions on the server (#1202, five parts): 12 criteria
   ticked, 993 / 1105; archived.
+- 2026-12-28: The source link says "Star on GitHub" in place of "Source code"
+  (owner; #1225); its address stays (SV-09).

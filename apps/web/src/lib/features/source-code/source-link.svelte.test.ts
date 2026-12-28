@@ -30,6 +30,7 @@ describe("SourceLink", () => {
     const sourceLink = new SourceLink(buildSourceUrl, null);
     await sourceLink.askServer();
     expect(sourceLink.url).toBe(buildSourceUrl);
+    expect(sourceLink.label).toBe("Star on GitHub");
   });
 
   test("SV-09.3 server mode takes the server's link and asks only once", async () => {
@@ -41,6 +42,7 @@ describe("SourceLink", () => {
     await Promise.all([sourceLink.askServer(), sourceLink.askServer()]);
     await sourceLink.askServer();
     expect(sourceLink.url).toBe("https://git.example.com/fork");
+    expect(sourceLink.label).toBe("Source code");
     expect(calls.count).toBe(1);
   });
 

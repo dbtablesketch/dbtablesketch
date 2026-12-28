@@ -119,6 +119,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Changed
 
+- The link to DBTableSketch's repository says Star on GitHub in place of Source code, on the start page, on a server's sign-in and setup pages and in Help > About. It still opens the source of the exact version you are running. On a server with `DBTABLESKETCH_SOURCE_URL` set it says Source code, since it leads to that copy's own source.
 - Redo of a large change, such as deleting every table of a diagram with thousands, is much faster.
 - Add an id primary key in the Issues panel adds an `int unsigned` that counts up in MySQL and MariaDB diagrams, not a `uuid`, a type MySQL does not have.
 - The message after an undo or redo stands above the canvas controls, so it no longer covers their Undo and Redo buttons.
