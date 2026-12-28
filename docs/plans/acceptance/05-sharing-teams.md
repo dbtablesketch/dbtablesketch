@@ -308,13 +308,13 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D27](../04-decisions.md#d27-discussions), tables: [06-data-model.md](../06-data-model.md#meta-and-things-outside-the-document). A thread hangs on a table, a group, a sticky note or the whole diagram and holds one message or more. Starting one is DS-02, who may do it DS-06.
 
-- [ ] DS-01.1 `POST /api/diagrams/{diagram_id}/discussions` with `thread_id`, `message_id`, `anchor` (`kind` `table`, `group` or `note` with its `id`, or `diagram`) and `text` answers 201 with the thread; an id that is not in the document as last confirmed, or is of another kind, answers 422 `anchor_not_found` and stores nothing (a Rust test for each kind).
-- [ ] DS-01.2 `POST .../discussions/{thread_id}/messages` with `message_id` and `text` answers 201. Sending either request again with the same ids answers as the first time and makes nothing new, so a lost answer never doubles a message; an id that somebody else's message or another thread has answers 409 `id_taken` (a Rust test).
-- [ ] DS-01.3 Messages stand in the order the server stored them, the same for everybody, each with its author's name and time; two replies sent at once both stay (a Rust test with 20 at once on SQLite and PostgreSQL).
+- [x] DS-01.1 `POST /api/diagrams/{diagram_id}/discussions` with `thread_id`, `message_id`, `anchor` (`kind` `table`, `group` or `note` with its `id`, or `diagram`) and `text` answers 201 with the thread; an id that is not in the document as last confirmed, or is of another kind, answers 422 `anchor_not_found` and stores nothing (a Rust test for each kind). (#1202)
+- [x] DS-01.2 `POST .../discussions/{thread_id}/messages` with `message_id` and `text` answers 201. Sending either request again with the same ids answers as the first time and makes nothing new, so a lost answer never doubles a message; an id that somebody else's message or another thread has answers 409 `id_taken` (a Rust test). (#1202)
+- [x] DS-01.3 Messages stand in the order the server stored them, the same for everybody, each with its author's name and time; two replies sent at once both stay (a Rust test with 20 at once on SQLite and PostgreSQL). (#1202)
 - [ ] DS-01.4 A renamed table, group or note keeps its threads, whether renamed on the canvas or in code (CM-03.7), and the panel shows the new name; a thread id of another diagram answers 404 `not_found` as an unknown one.
 - [ ] DS-01.5 Threads are in nothing made from the document: with 5 threads on a diagram, its `GET`, a tagged version, Make a copy, every export format, the thumbnail and the share image are the same as without them (a Rust test, and Playwright for the exports).
 - [ ] DS-01.6 A changed message shows "edited", and its earlier text is in no answer and no table; a failed send leaves the text in the field with the reason and Try again (Playwright with the request failing).
-- [ ] DS-01.7 Deleting the diagram deletes its threads, messages and read marks; deleting an account keeps its messages with "Deleted account" for the name and leaves its name, email and id in no discussion table (a Rust test).
+- [x] DS-01.7 Deleting the diagram deletes its threads, messages and read marks; deleting an account keeps its messages with "Deleted account" for the name and leaves its name, email and id in no discussion table (a Rust test). (#1202)
 
 Later: threads on a column or a relationship (Phase 5, DS-01). Later: discussions in the docs view (Phase 5, DC-01).
 
@@ -352,7 +352,7 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 - [ ] DS-04.1 Resolve moves the thread to the Resolved tab with who resolved it and when, takes it off its badge's number, and keeps every message; Reopen moves it back (`PUT .../discussions/{thread_id}/status` with `open` or `resolved`, 200; another value 422 `invalid_status`).
 - [ ] DS-04.2 A reply to a resolved thread reopens it in the same transaction, and the field says so before sending ("Your reply opens this discussion again."); changing or deleting a message, and marking as read, do not (a Rust test).
-- [ ] DS-04.3 Resolving a resolved thread answers 200 and keeps the first person and time; when a reply and a resolve come at the same moment the thread ends as the one stored last left it, and everybody sees the same (a Rust test with both orders).
+- [x] DS-04.3 Resolving a resolved thread answers 200 and keeps the first person and time; when a reply and a resolve come at the same moment the thread ends as the one stored last left it, and everybody sees the same (a Rust test with both orders). (#1202)
 - [ ] DS-04.4 After Resolve in an open thread the panel stays on it and offers Undo for 10 seconds, which reopens it; Ctrl/Cmd+Z never touches a discussion (Playwright).
 
 ## DS-05 Deleted objects and attaching elsewhere
@@ -362,17 +362,17 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [ ] DS-05.1 Deleting a table, group or note keeps its threads, open and resolved, with every message; the panel shows "Deleted table users" with the last name it had, Show on canvas is disabled, and one can still reply and resolve (Playwright, and a Rust test for each kind).
 - [ ] DS-05.2 The threads are back on the object, badge and unread marks included, after each way the object returns with its id: Undo and Redo (RT-05.4), a restored version (VH-04) and a save by `PUT`; a restored version without the object shows the chip (a Rust test for each way; nothing about it is stored but the last name).
 - [ ] DS-05.3 Attach to another object lets the person select one table, group or note on the canvas or in the Tables list, and Detach puts the thread on the whole diagram; both work for a thread whose object still exists too, Esc cancels, and `PUT .../discussions/{thread_id}/anchor` checks the object as DS-01.1.
-- [ ] DS-05.4 Attaching elsewhere keeps the messages, the status and everybody's read marks, and the thread then stays with the new object when the old one comes back (a Rust test).
+- [x] DS-05.4 Attaching elsewhere keeps the messages, the status and everybody's read marks, and the thread then stays with the new object when the old one comes back (a Rust test). (#1202)
 - [ ] DS-05.5 When the object is deleted by somebody else while a first message is being written, Send answers 422 `anchor_not_found`, the text stays, and the field offers the whole diagram instead ("Omar deleted the table users. Discuss the whole diagram?") (Playwright).
 
 ## DS-06 Who may write, resolve and delete
 
 Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D24](../04-decisions.md#d24-teams-and-access) (rows A1 to A3), [D27](../04-decisions.md#d27-discussions) (Who may do what). Every discussion route is in the table of TM-03.1's test.
 
-- [ ] DS-06.1 With view a person reads threads and marks them as read, and gets 403 `forbidden` on starting, replying, changing, deleting, resolving, reopening and attaching, with nothing stored; with none every discussion route answers 404 `not_found`, the same body as for an unknown diagram, and 401 without a session (a Rust test over every route).
+- [x] DS-06.1 With view a person reads threads and marks them as read, and gets 403 `forbidden` on starting, replying, changing, deleting, resolving, reopening and attaching, with nothing stored; with none every discussion route answers 404 `not_found`, the same body as for an unknown diagram, and 401 without a session (a Rust test over every route). (#1202)
 - [ ] DS-06.2 With comment, a member and a guest alike, a person starts, replies, resolves and reopens anybody's thread, attaches it elsewhere, and changes and deletes their own messages, while every request that changes the document still answers 403 (a Rust test, and Playwright with a guest).
-- [ ] DS-06.3 With comment, changing or deleting somebody else's message answers 403; with edit or admin, deleting it answers 204 and changing it 403: nobody changes what another person wrote.
-- [ ] DS-06.4 `DELETE .../discussions/{thread_id}` answers 204 with edit or admin, and to the thread's starter with comment while every message in it is theirs, 403 otherwise; a reply by somebody else that comes in at the same moment is never deleted by the starter's request (a Rust test).
+- [x] DS-06.3 With comment, changing or deleting somebody else's message answers 403; with edit or admin, deleting it answers 204 and changing it 403: nobody changes what another person wrote. (#1202)
+- [x] DS-06.4 `DELETE .../discussions/{thread_id}` answers 204 with edit or admin, and to the thread's starter with comment while every message in it is theirs, 403 otherwise; a reply by somebody else that comes in at the same moment is never deleted by the starter's request (a Rust test). (#1202)
 - [ ] DS-06.5 Deleting asks first, takes the text out of the database, and cannot be undone. A deleted first message with answers after it shows "Message deleted"; a deleted later one is gone; deleting the last one that is left deletes the thread.
 - [ ] DS-06.6 The editor offers only what the level allows: with view the panel has no New discussion, field, Resolve or Discuss, and says "You can read discussions here. Ask for comment access to write." (Playwright for view, comment and edit).
 - [ ] DS-06.7 Moving a diagram to another place (DM-06.4) takes its threads along, and the dialog says so ("Its 4 discussions go with it, and the people there can read them."); afterwards a person who lost access gets 404 on them (a Rust test, Playwright for the dialog).
@@ -382,10 +382,10 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 Phase 3, server mode; DS-07.6 is for static mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D27](../04-decisions.md#d27-discussions) (What a public visitor can learn). Sharing: SH-01, SH-03, SH-05.
 
 - [ ] DS-07.1 Threads change nothing in any shared answer: a Rust test requests every route under `/api/shared/` and `/s/`, `/embed/` and `/api/embedded-diagrams/`, read from the router's own table, before and after 5 threads, a reply, a resolve and a mention, and finds status, headers (`ETag` and `Content-Length` included, `Date` left out) and body equal byte for byte. A route added later without being in the test fails it.
-- [ ] DS-07.2 The same answers come to a signed-out visitor, a signed-in stranger, a guest and the diagram's owner: a Rust test sends each request of DS-07.1 with each of the four sessions and compares the bodies.
-- [ ] DS-07.3 For a public diagram the discussion routes under its diagram id answer 401 without a session and 404 `not_found` to a signed-in stranger, with threads and without, in one body; the share id in place of the diagram id answers the same 404 (a Rust test).
+- [x] DS-07.2 The same answers come to a signed-out visitor, a signed-in stranger, a guest and the diagram's owner: a Rust test sends each request of DS-07.1 with each of the four sessions and compares the bodies. (#1202)
+- [x] DS-07.3 For a public diagram the discussion routes under its diagram id answer 401 without a session and 404 `not_found` to a signed-in stranger, with threads and without, in one body; the share id in place of the diagram id answers the same 404 (a Rust test). (#1202)
 - [ ] DS-07.4 The shared view, its docs and versions, and both embeds show no Discussions tab, badge, menu item or command, their shortcuts do nothing, and the page requests no discussion route and no file of the panel, signed out and signed in as the owner (Playwright reads every request).
-- [ ] DS-07.5 `GET /api/shared/{share_id}` with `If-None-Match` still answers 304 after a thread is started (SH-03.6), so nobody sees from a changed answer that people are talking (a Rust test).
+- [x] DS-07.5 `GET /api/shared/{share_id}` with `If-None-Match` still answers 304 after a thread is started (SH-03.6), so nobody sees from a changed answer that people are talking (a Rust test). (#1202)
 - [ ] DS-07.6 The static build has no Discussions in the panel, menus, command palette and shortcuts sheet, does not mention them, and holds no file of the panel (Playwright, and the build's file list).
 
 ## DS-08 Hiding the badges

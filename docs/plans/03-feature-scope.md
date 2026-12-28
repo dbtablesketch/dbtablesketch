@@ -214,6 +214,7 @@ task, and ticked once the task named here has added the rest:
 | RT-05.6 | a connection that can be lost | `live-editor` |
 | RT-06.3, RT-06.4 | their tests in the browser, with an editor that is live | `live-editor` |
 | DM-06.5 | discussions that move along (DS-06.7) | `discussions-panel` |
+| DS-03.5 | the panel, which marks a thread as read | `discussions-panel` |
 | DS-07.4 | the badges | `discussion-badges` |
 | DS-03.6, DS-07.1 | mentions | `discussions-live-and-mails` |
 | AC-05.3, AC-06.7, RT-04.4, SV-12.2 | accounts and sessions of the provider | `single-sign-on` |
