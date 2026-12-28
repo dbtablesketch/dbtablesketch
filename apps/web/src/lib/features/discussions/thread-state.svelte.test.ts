@@ -291,6 +291,14 @@ describe("resolving", () => {
     expect(thread.undoOffer.isOpen).toBe(false);
   });
 
+  test("DS-04.4 a thread that the server answers as open offers no Undo", async () => {
+    const { thread, requests } = await startWithThread();
+    vi.mocked(requests.setThreadStatus).mockResolvedValueOnce(thread.thread!);
+    await thread.resolve();
+    expect(thread.thread?.status).toBe("open");
+    expect(thread.undoOffer.isOpen).toBe(false);
+  });
+
   test("DS-04.4 a thread that is left while it is being resolved offers nothing", async () => {
     const { panel, thread, requests, serverRequests, clock } = await startWithThread();
     const { released, release } = heldBack();

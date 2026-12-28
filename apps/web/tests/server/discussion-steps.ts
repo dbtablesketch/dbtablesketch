@@ -107,6 +107,17 @@ export async function storedTexts(
   return messages.map(({ text }) => text);
 }
 
+/** Whether a discussion is open or resolved, as the server has it. */
+export async function storedStatus(request: APIRequestContext, threadId: string): Promise<string> {
+  const answer = await request.get(`${discussionsAddress}/${threadId}`);
+  expect(answer.status()).toBe(200);
+  return ((await answer.json()) as { status: string }).status;
+}
+
+/** The tab of the list with the open or the resolved discussions. */
+export const listTab = (page: Page, name: "Open" | "Resolved"): Locator =>
+  discussionsPanel(page).getByRole("tab", { name, exact: true });
+
 /** The ids of the open discussions as the server has them. */
 export async function storedDiscussionIds(request: APIRequestContext): Promise<string[]> {
   const answer = await request.get(`${discussionsAddress}?status=open`);

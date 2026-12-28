@@ -54,7 +54,27 @@ test("DS-02.3 the preview lists open discussions by their newest message, and Ba
   await expect(panelButton(page, "Back")).toBeFocused();
   await goBackToList(page);
   await expect(newest.getByRole("button")).toBeFocused();
+});
 
+test("DS-03.5 DS-03.6 in the preview a discussion is read once it was opened, or with Mark all as read", async ({
+  page,
+}) => {
+  await openPreview(page);
+  await expect(discussionsPanel(page).getByText("Unread")).toHaveCount(1);
+  await openDiscussion(page, "The order total");
+  // It is seen a frame after it is drawn.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))),
+      ),
+  );
+  await goBackToList(page);
+  await expect(discussionsPanel(page).getByText("Unread")).toHaveCount(0);
+  await expect(panelButton(page, "Mark all as read")).toBeDisabled();
+
+  // Loaded again the preview has its discussions anew.
+  await openPreview(page);
   await panelButton(page, "Mark all as read").click();
   await expect(discussionsPanel(page).getByText("Unread")).toHaveCount(0);
   await expect(panelButton(page, "Mark all as read")).toBeDisabled();

@@ -250,7 +250,8 @@ export class ThreadState {
 
   /** Resolves the thread, which stays open in the panel and offers Undo. */
   async resolve(): Promise<void> {
-    if (await this.#setStatus("resolved")) {
+    // The status that holds is the one the server answered.
+    if ((await this.#setStatus("resolved")) && this.thread?.status === "resolved") {
       this.undoOffer.open();
     }
   }

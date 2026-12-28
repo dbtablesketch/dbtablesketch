@@ -31,6 +31,7 @@
   import MessageView from "./message-view.svelte";
   import ObjectLabel from "./object-label.svelte";
   import ProblemLine from "./problem-line.svelte";
+  import { whenSeen } from "./seen-messages.ts";
   import type { ThreadState } from "./thread-state.svelte.ts";
   import UnsentText from "./unsent-text.svelte";
 
@@ -39,6 +40,8 @@
     reader: DiscussionReader;
     /** What stands in place of the field for somebody who may not write. */
     readOnlyReason: string;
+    /** Whether what is seen is marked as read; not once the access or the session ended. */
+    isMarkingRead: boolean;
     /** What a thread says that is not there. */
     goneReason: string;
     describeObject: (anchor: DiscussionAnchor) => DiscussedObject;
@@ -54,6 +57,7 @@
     thread,
     reader,
     readOnlyReason,
+    isMarkingRead,
     goneReason,
     describeObject,
     now,
@@ -108,6 +112,15 @@
       scrollToNewest();
     }
   });
+
+  /**
+   * Anew after every reading, also one that brought nothing: a mark that did not get through goes out
+   * again then.
+   */
+  const newestMessage = $derived(isMarkingRead ? thread.messages.at(-1) : undefined);
+
+  const markReadWhenSeen = (message: DiscussionMessage) =>
+    whenSeen(() => void thread.markRead(message));
 
   /** The messages in view stay where they are while older ones come in above them. */
   async function showOlder() {
@@ -300,6 +313,10 @@
           </li>
         {/if}
       </ul>
+      {#if newestMessage}
+        <!-- The end of the newest message, which takes no space of its own. -->
+        <div aria-hidden="true" class="-mt-px h-px" {@attach markReadWhenSeen(newestMessage)}></div>
+      {/if}
     </div>
   {:else}
     <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
