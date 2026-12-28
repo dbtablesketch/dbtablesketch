@@ -448,7 +448,7 @@ Later: a mail about a new proposal (after 1.0.0, PR-02 and AC-06). Later: open p
 
 ## PR-03 A proposal on the canvas
 
-Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (Reading one), core: `patch.review` in [09-core-interface.md](../09-core-interface.md#tools). Compare mode (VH-05) with the current diagram on one side and the same diagram with the proposal applied on the other. The design preview gets the review first for the owner's look.
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (Reading one), core: `patch.review` in [09-core-interface.md](../09-core-interface.md#planned-requests-phase-4-and-phase-4b). Compare mode (VH-05) with the current diagram on one side and the same diagram with the proposal applied on the other. The design preview gets the review first for the owner's look.
 
 - [ ] PR-03.1 Opening a proposal draws the diagram with it applied: added tables, columns and lines in green with a dashed outline, changed ones in amber, removed ones at their place in red with their names struck through, untouched ones faded; each state also has a sign or a text, so color is never the only one (a pixel comparison on the online shop fixture in both themes).
 - [ ] PR-03.2 The panel lists every change with its old and new value ("price: decimal(8,2) to decimal(10,2)") and the counts, from the same answer the canvas is drawn from; Left and Right, or Previous and Next, step through them and locate each as VH-05.3 does (Playwright).

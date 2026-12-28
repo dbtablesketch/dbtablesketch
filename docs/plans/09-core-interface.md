@@ -675,10 +675,6 @@ from the canvas, which only holds what is on screen
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
 | `patch.apply` | `{ ops, label, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing) |
-| `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
-| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
-| `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
-| `patch.review` | `{ ops, first_changes?, gives_ids? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops? }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4; below) |
 
 `sql.format` (settled 2026-12-24, TL-01) changes white space and, where asked,
 the case of words, and nothing else:
@@ -734,34 +730,6 @@ storage and sends their bytes: the core knows no version ids.
   `font_size` in the schema section. Neither are the diagram's name, settings
   and `meta`. A named schema is no kind of its own: a table or enum put in
   another one has a changed `schema_id`, and renaming a schema is not listed
-
-`patch.review` (Phase 4, D30; a plan until it is built, as Live editing says)
-runs the operations on a copy of the open document, waiting batches included:
-- `bytes` is the document with them applied, for the canvas. `added`, `changed`
-  and `removed` are those of `diff` from the document to `bytes`, `schemas` the
-  same three lists for named schemas, and `layout_changes` lists what `diff`
-  leaves out: place, size, color, collapsed and locked state, line shapes
-- Tables without a position are placed as `patch.apply` does. Ids stay as they
-  are, since the server has given them; the operations a proposal may not hold
-  fail with `invalid_request` (AL-03.2)
-- An operation that cannot run fails the request with its code and
-  `details.op_index`, and `message` has names in the place of ids
-- `first_changes` are the listed changes when the proposal was sent;
-  `edited_since` names those whose `before` is another one now, with both values
-- `digest` is a hash of `added`, `changed` with its values, `removed` with the
-  whole objects, and `schemas`, never of the layout. The server makes the same
-  one with the same core and compares them (PR-05.4)
-- `new_issues` and `solved_issues` are the issues (EX-12) that the operations
-  would add and take away (AI-05.3)
-- `gives_ids: true` is for an answer pasted from a chat (AI-10): made objects
-  get new ids as PR-01.3 has them, and `ops` answers the operations with them.
-  The server does it with the same function for proposals and for the assistant
-
-Applying a suggestion of the assistant or a pasted answer (Phase 4, D32; a plan
-too) is `patch.apply` with `digest`, on a diagram that has objects. It takes
-the ids as they are, fails with `conflict` when the digest is another one by
-then, places what has no position as above, and is one undo step that goes back
-whole. In a live diagram it is sent as a batch like any other.
 
 Issue codes (settled 2026-11-30, `06-data-model.md`, Validation): errors
 `missing_reference`, `duplicate_table_name` (same schema, names compared
@@ -1126,7 +1094,6 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | --- | --- |
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
 | `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
-| `live.expect_own` | `{ batch_id, label }`: the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
 | `live.read_code_edits` | how the text in the editor differs from the server's, by which a place in one is found in the other (RT-02.4): `{ revision, text_revision, changes }`, the revision of the server's text, that of the editor's as in `dbml.get`, and what makes the second of the first: the waiting batches and the code that no batch has. `changes` is null while nobody can tell, since the diagram keeps no text behind a waiting batch |
@@ -1457,6 +1424,49 @@ without passing them to the worker.
   `invalid_fields`
 - Nothing about discussions is a `batch`: it raises no `revision` and is not
   among the batches kept for 24 hours
+
+## Planned requests (Phase 4 and Phase 4b)
+
+Not built yet. The tables above name only what the core answers today, which a
+test compares with `packages/core-protocol` (CR-01.1). The task that builds one
+of these moves its row to the table it belongs to: `live.expect_own` to Live
+editing, the others to Tools.
+
+| Request | Payload | Result |
+| --- | --- | --- |
+| `patch.review` | `{ ops, first_changes?, gives_ids? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops? }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4) |
+| `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
+| `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
+| `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
+| `live.expect_own` | `{ batch_id, label }` | the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
+
+`patch.review` (D30) runs the operations on a copy of the open document, waiting
+batches included:
+- `bytes` is the document with them applied, for the canvas. `added`, `changed`
+  and `removed` are those of `diff` from the document to `bytes`, `schemas` the
+  same three lists for named schemas, and `layout_changes` lists what `diff`
+  leaves out: place, size, color, collapsed and locked state, line shapes
+- Tables without a position are placed as `patch.apply` does. Ids stay as they
+  are, since the server has given them; the operations a proposal may not hold
+  fail with `invalid_request` (AL-03.2)
+- An operation that cannot run fails the request with its code and
+  `details.op_index`, and `message` has names in the place of ids
+- `first_changes` are the listed changes when the proposal was sent;
+  `edited_since` names those whose `before` is another one now, with both values
+- `digest` is a hash of `added`, `changed` with its values, `removed` with the
+  whole objects, and `schemas`, never of the layout. The server makes the same
+  one with the same core and compares them (PR-05.4)
+- `new_issues` and `solved_issues` are the issues (EX-12) that the operations
+  would add and take away (AI-05.3)
+- `gives_ids: true` is for an answer pasted from a chat (AI-10): made objects
+  get new ids as PR-01.3 has them, and `ops` answers the operations with them.
+  The server does it with the same function for proposals and for the assistant
+
+Applying a suggestion of the assistant or a pasted answer (Phase 4, D32) is
+`patch.apply` with `digest`, on a diagram that has objects. It takes the ids as
+they are, fails with `conflict` when the digest is another one by
+then, places what has no position as above, and is one undo step that goes back
+whole. In a live diagram it is sent as a batch like any other.
 
 ## Temporary TypeScript core
 
