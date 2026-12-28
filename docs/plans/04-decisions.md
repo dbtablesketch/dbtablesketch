@@ -929,9 +929,9 @@ and `/api/embedded-diagrams/` with its own token (SH-05.5).
 
 | Row | Action | none | view | comment | edit | admin |
 | --- | --- | --- | --- | --- | --- | --- |
-| A1 | Open the diagram, its docs, thumbnail and versions; star it; export it; copy it into a place of one's own; read its discussions and mark them as read; connect to it live (RT-04.1); get a token for its private embed (SH-05.4); as a guest, leave it (TM-06.4; anybody else 403) | 404 | yes | yes | yes | yes |
-| A2 | Start a thread, reply, resolve and reopen, attach a thread elsewhere, change and delete one's own messages, see who can be mentioned (DS-06, D27) | 404 | 403 | yes | yes | yes |
-| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06) | 404 | 403 | 403 | yes | yes |
+| A1 | Open the diagram, its docs, thumbnail and versions; star it; export it; copy it into a place of one's own; read its discussions and mark them as read; read and review its proposals (PR-07, D30); connect to it live (RT-04.1); get a token for its private embed (SH-05.4); as a guest, leave it (TM-06.4; anybody else 403) | 404 | yes | yes | yes | yes |
+| A2 | Start a thread, reply, resolve and reopen, attach a thread elsewhere, change and delete one's own messages, see who can be mentioned (DS-06, D27); send a proposal, by a token only (T5), and delete one's own (D30) | 404 | 403 | yes | yes | yes |
+| A3 | Save, by `PUT` or as a live batch (RT-04.2), rename, restore a version, tag one and delete one's own, upload the thumbnail and the share image, put it in a folder, delete anybody's thread or message (DS-06); apply, decline and reopen a proposal and delete anybody's (PR-07, D30) | 404 | 403 | 403 | yes | yes |
 | A4 | Read and change who has access, invite guests, public or private, new link, delete another person's version, move a personal diagram to a team, delete the diagram | 404 | 403 | 403 | 403 | yes |
 | A5 | Move a team's diagram out of the team | 404 | 403 | 403 | 403 | only an owner or admin of the team, else 403 |
 
@@ -966,6 +966,10 @@ may. The rows A to C are for sessions and answer 401 to a token.
 | T2 | `GET /v1/diagrams/{diagram_id}`, `.../schema`, `.../schema-full` | read | A1: view, else 404; also 404 for a diagram outside the token's place |
 | T3 | `POST /v1/diagrams` | read and write, else 403 `insufficient_scope` | Personal, or B2 in the token's team |
 | T4 | `GET /v1/data-types`, `GET /v1/schema-patch-contract` | read | none |
+| T5 | `POST /v1/diagrams/{diagram_id}/proposals` | read and write, else 403 `insufficient_scope` | A2: comment, else 403, or 404 with none; also 404 for a diagram outside the token's place |
+| T6 | `GET /v1/proposals/{proposal_id}` | read | A1 on its diagram: view, else 404; also 404 for a diagram outside the token's place |
+
+No row lets a token apply, decline, reopen or delete a proposal (PR-07.2).
 
 - Every team starts with a user group **Everyone** that always holds all
   its members and gives edit on each new diagram. Reason: a new team can
@@ -1557,3 +1561,95 @@ Sources (read 2026-12-28)
 - OpenAPI versions, 3.2.1 and 3.1.2 the newest of each: spec.openapis.org/oas/
 - crates.io: `utoipa` 6.0.0 (MIT or Apache-2.0), `jsonschema` 0.68.0 (MIT);
   docs.rs/utoipa: "Rust implementation of Openapi Spec V3.2"
+
+## D30. Proposals
+
+Decided 2026-12-28 (phase-4-criteria part 2), server mode only, but for the
+patch format. Criteria: PR-01 to PR-07 in `acceptance/05-sharing-teams.md`,
+VH-07 in `acceptance/02-diagrams-and-storage.md`, AP-07 and AL-03 in
+`acceptance/06-ai-api.md`. Rights: rows A1 to A3, T5 and T6 of D24. The table
+is in `06-data-model.md`, the core's part in `09-core-interface.md`.
+
+**One patch format** (AL-03): the core's own operations, as `#patch=` has them
+(D22), described by one JSON Schema.
+- **By id, not by name.** AP-04 gives the id beside each name. Reason: a name
+  can change between reading and applying, and then the patch would hit
+  another table or none; a rename by id is a rename, where a schema sent whole
+  would look like a removal and an addition
+- New objects have ids the writer chooses, short ones too. The server
+  replaces them once, when the proposal is sent, and keeps the result: so each
+  review and the applied diagram have the same ids
+- `version` is 1 and may be left out, since links without it exist already
+- A whole new schema in place of a patch is not taken. Reason: what it leaves
+  out by mistake would count as deleted
+
+**What it can hold**: what the review can show, and nothing else. The diff of
+VH-05 does not list the diagram's name, settings and dialect or sample rows, so
+a proposal cannot change them; named schemas, which it does not list either,
+are added to the review. Layout changes are allowed and always counted. Reason:
+a person can only answer for what they saw.
+
+**Who may**
+- view reads proposals, as it reads discussions
+- comment sends them, through a token. Reason: a proposal changes nothing; it
+  says what somebody thinks should change, which is what comment is for
+- edit applies, declines and reopens, in a session. The routes are only under
+  `/api`, which no token opens (D29), so an agent cannot apply its own
+- A person may apply what their own token sent. Reason: on a personal diagram
+  there is nobody else, and the review by a person is what counts, not that it
+  is a second one
+- The panel names the person and "through the API" or "through MCP", never the
+  token's name, which only its owner and the team's admins see (AP-01.7)
+
+**States**: `open`, then `applied`, `declined` or `expired` after 30 days.
+Expiry is worked out from the time and needs no job. Each closed one can be
+reopened, for 30 days from then (the inventory's "adds 30 days"). Closed ones
+stay as a record until somebody deletes them. At most 100 are open on one
+diagram, a bound against an agent in a loop, like the connections of D26.
+
+**Reading one**
+- The review is compare mode (VH-05), with the diagram now on one side and the
+  diagram with the proposal on the other, and follows changes while it is open
+- Title, message and names are plain text without links or Markdown. Reason:
+  an agent may have written them from a text somebody else controls
+- "Edited since" is on the changes whose old value is no longer what it was
+  when the proposal was sent. The inventory had it on the whole proposal once
+  the diagram had changed at all, which on a live diagram is always
+
+**Against a newer document**
+- The patch runs again on the diagram as it is now. All of it fits or it is
+  not applied. Applying what fits was turned down: half a change (the column
+  without its index, the table without its relationship) is something nobody
+  proposed or saw
+- The inventory's stale check refused every proposal once the diagram had
+  changed. With live editing somebody who only moves a table would block it
+  for ever. So Apply sends a `digest` of the listed changes, with their old and
+  new values and whole removed objects, and the server refuses it only when
+  that differs now. What was seen is what is applied
+
+**Applying**
+- One transaction: the version (VH-07), the batch and the state. It is a route
+  of its own, not a batch the editor sends over the socket. Reason: the server
+  takes the operations it stored, not those a browser says they are
+- The batch carries the `batch_id` the editor chose, by which that tab makes it
+  its own undo step. Undo is whole or not at all, as for Restore (RT-05.5)
+- The version is always tagged. Restore lets a person who is alone turn that
+  off; here the change was written by somebody else
+- Undoing does not reopen the proposal by itself, but offers to. Reason: the
+  server sees an undo as a change like any other (D26), and a state that
+  followed it would need a tie between the two
+
+**No mail and no audit event.** The agent has the address of the review in its
+answer and its person is the one who waits for it; the badge tells the others.
+Who applied or declined stands on the proposal itself, and edits are not in the
+audit log either (SV-12.1).
+
+Open: what the `digest` hash adds to `core.wasm` (budget: CR-04): (verify) when
+PR-05 is built. `crypto.subtle` cannot make it, as browsers have it only in
+secure contexts and an instance may run on plain `http`.
+
+Sources (read 2026-12-28)
+- `SubtleCrypto`: "available only in secure contexts"
+  (developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto)
+- JSON Schema draft 2020-12, `$defs`: draft-bhutton-json-schema-01, 8.2.4
+  (www.ietf.org/archive/id/draft-bhutton-json-schema-01.txt)

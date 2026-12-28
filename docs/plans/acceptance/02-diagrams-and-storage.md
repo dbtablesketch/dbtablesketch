@@ -314,6 +314,14 @@ Phase 2, server mode; static mode has no public diagrams (SH-01.9). Plan: [02-fe
 - [x] VH-06.2 `GET /api/shared/{share_id}/versions` answers `version_id`, `name` and `created_at` for each version and never `note`, `author` or `revision`, and `GET /api/shared/{share_id}/versions/{version_id}` answers the version's document; once the diagram is private or has a new link, both answer 404 `not_found` for the old share id, and both send `X-Robots-Tag: noindex` (Rust tests). (#1014)
 - [x] VH-06.3 A version opened from the shared view shows at `/s/<share id>/versions/<version id>` read-only as VH-03.1 with Compare with current (VH-05) and without Restore; the embed (SH-03) shows no history (Playwright on the server build, signed out). (#1014)
 
+## VH-07 A version before a proposal is applied
+
+Phase 4, server mode; static mode has no proposals. Plan: [02-feature-inventory.md](../02-feature-inventory.md#17-version-history), decision: [D30](../04-decisions.md#d30-proposals) (Applying).
+
+- [ ] VH-07.1 Applying a proposal tags the diagram first as "Before applying: <title>", without a choice to leave it out: the version holds the document of the revision just before, every confirmed change of others included, and its author is the person who applied (a Rust test compares the bytes).
+- [ ] VH-07.2 A refused or failed Apply leaves no version, and a proposal applied, undone, reopened and applied again leaves two (a Rust test).
+- [ ] VH-07.3 It is a version like any other: the History panel lists it, and Preview, Compare with current, Restore and Delete version work on it. The applied proposal in the Proposals panel links to its preview, and says "The version was deleted." after that (Playwright on the server build).
+
 ## VH-08 Compare two versions side by side
 
 Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#17-version-history), decision: [D23](../04-decisions.md#d23-version-history). The list view of compare mode (VH-05), from the same `diff`. The design preview gets it first for the owner's look.

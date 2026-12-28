@@ -9,9 +9,12 @@ Rules: [README.md](README.md).
 The REST API is in server mode only: static mode has no server to ask, shows
 nothing of it and does not mention it (AP-01.8). It is a second door at `/v1`
 to the services the app uses at `/api`, with a token in place of a cookie.
-Criteria name the rows of D24's rights matrices, T1 to T4 for the API. Rust
+Criteria name the rows of D24's rights matrices, T1 to T6 for the API. Rust
 tests run the real router with a test `AppState`, on SQLite and PostgreSQL
-where a criterion is about what is stored. AP-07 stands with the proposals.
+where a criterion is about what is stored. Proposals sent through AP-07
+are reviewed in the app, so their own criteria (PR) are in
+[05-sharing-teams.md](05-sharing-teams.md#pr-01-sending-a-proposal). The patch
+format (AL-03) holds for static mode too.
 
 ## AP-01 API tokens
 
@@ -19,7 +22,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 - [ ] AP-01.1 `POST /api/account/tokens` with a session, a `name` (1 to 100 characters), a `team_id` (null for Personal), a `scope` (`read` or `read_write`), `expires_in_days` (30, 90, 365 or 730) and the `current_password` answers 201 with the token; any other value answers 422 `invalid_fields` with the field, a wrong password 422 `wrong_password` (counted as in AC-01.7), an account without a password needs TM-08.9's sign-in (403 `sign_in_again`), and a team the person is not in answers 404. None of these refusals stores a token (a Rust test).
 - [ ] AP-01.2 A token is `dbts_pat_` and 64 hexadecimal digits from 32 random bytes, so a secret scanner finds it with one pattern. Only the 201 of AP-01.1 ever holds it: the table has its SHA-256 hash and its last 4 characters, and no later answer, audit event, mail or log line at the `trace` level holds the token or its hash (a Rust test reads all of them).
-- [ ] AP-01.3 A Rust test sends every route of the table T1 to T4 without a token and gets 401 `unauthenticated`, and with an unknown, a malformed, an expired and a revoked token and gets 401 `invalid_token` with one body, byte for byte; each has the `WWW-Authenticate: Bearer` header, with `error="invalid_token"` only for the second code. A token in the address (`?access_token=`) counts as none. Nothing changes in the database. The routes come from the router's own table, so a route without a row fails the test.
+- [ ] AP-01.3 A Rust test sends every route of the table T1 to T6 without a token and gets 401 `unauthenticated`, and with an unknown, a malformed, an expired and a revoked token and gets 401 `invalid_token` with one body, byte for byte; each has the `WWW-Authenticate: Bearer` header, with `error="invalid_token"` only for the second code. A token in the address (`?access_token=`) counts as none. Nothing changes in the database. The routes come from the router's own table, so a route without a row fails the test.
 - [ ] AP-01.4 The same table with the wrong rights: a `read` token on a route that needs `read_write` answers 403 `insufficient_scope` and names the scope in `WWW-Authenticate`; a diagram on which the person's level is none, one in another place than the token's (Personal, another team, or one they are a guest on) and an unknown id answer 404 `not_found` with one body. A level that is lowered or raised counts from the next request on, and an instance admin's token opens nothing more (a Rust test).
 - [ ] AP-01.5 A token opens only `/v1`: every `/api/` route that needs a user answers 401 to it, those of AP-01.1 included, so a token cannot make another one. A session cookie opens nothing on `/v1`: with the cookie alone every route of AP-01.3 answers 401, and no answer of `/v1` sets or renews a cookie (a Rust test over both route tables).
 - [ ] AP-01.6 A token is deleted, and answers as an unknown one from the next request on, when its person is suspended (SV-10.3) or deleted, and, for a team's, when they leave the team or are removed, by the provider too (TM-10), or the team is deleted; unsuspending or joining again brings no token back. A token of an account that cannot sign in with a password (it has none, or TM-08.8 turned it off) answers 403 `sign_in_again` while that person's last sign-in is more than 30 days ago, and works again after one (a Rust test for each case, with a fake clock).
@@ -80,6 +83,19 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Later: choosing a folder for the new diagram (after 1.0.0, AP-06). Changing a diagram goes through proposals (AP-07), never through a save by a token.
 
+## AP-07 Propose a change
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decisions: [D29](../04-decisions.md#d29-the-rest-api), [D30](../04-decisions.md#d30-proposals). Rows T5 and T6. What a proposal is and does stands under PR-01 to PR-07 in [05-sharing-teams.md](05-sharing-teams.md#pr-01-sending-a-proposal).
+
+- [ ] AP-07.1 `POST /v1/diagrams/{diagram_id}/proposals` with `title`, `patch` and, if wanted, `message` answers 201 with AP-07.4's fields and a `Location` of `/v1/proposals/<id>`; the refusals are those of PR-01.2 to PR-01.4 and AP-10.5, and none stores anything (a Rust test).
+- [ ] AP-07.2 It needs a `read_write` token (else 403 `insufficient_scope`) and its person's level comment or higher: with view it answers 403 `forbidden`, with none, or for a diagram outside the token's place, 404 (a Rust test).
+- [ ] AP-07.3 `Idempotency-Key` works as in AP-06.6: the same request sent again gives the first proposal and makes no second one. A key used for a diagram and then for a proposal answers 422 `idempotency_key_reused`. Running the patch counts among the imports of AP-10.6 (a Rust test).
+- [ ] AP-07.4 `GET /v1/proposals/{proposal_id}` answers 200 with `id`, `diagram_id`, `title`, `message`, `state` (`open`, `applied`, `declined`, `expired`), `created_at`, `expires_at`, `closed_at`, `decline_reason`, `applied_revision`, `applied_version_id`, `counts` (added, changed, removed and layout, as sent) and `url`, the address of PR-02.3 made as AP-03.2 says; it holds no person's name (a Rust test compares the list of keys in every state).
+- [ ] AP-07.5 It needs the scope `read` and the level view; a proposal of a diagram the token cannot read, a deleted and an unknown one answer 404 with one body (a Rust test).
+- [ ] AP-07.6 An example in the tests reads `/schema`, writes a patch with the ids from it that adds a column to an existing table, renames another and adds a related table, sends it, and a signed-in person applies it: the next `/schema` has the three changes, and the renamed column kept its id.
+
+Later: a list of a diagram's proposals, and taking one back with a token (after 1.0.0, AP-07).
+
 ## AP-08 Types and the patch format
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T4. What a program needs to write input the server takes.
@@ -102,7 +118,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (The outside). No rate limit is on unless the admin sets one; the bounds that keep the server up always are.
 
-- [ ] AP-10.1 Every 200 of rows T2 and T4 has an `ETag`, and the same request with it in `If-None-Match` answers 304 without a body until the answer would differ: a save changes the tag of all three routes of a diagram, and a changed visibility or level that of AP-03. JSON and Markdown, the two levels and two versions of the server never share one (a Rust test).
+- [ ] AP-10.1 Every 200 of rows T2, T4 and T6 has an `ETag`, and the same request with it in `If-None-Match` answers 304 without a body until the answer would differ: a save changes the tag of all three routes of a diagram, a changed visibility or level that of AP-03, and a decision or the expiry that of a proposal. JSON and Markdown, the two levels and two versions of the server never share one (a Rust test).
 - [ ] AP-10.2 Rights come before the tag: with a tag that still fits, a revoked token gets 401 and a person whose level is none by now 404 (a Rust test).
 - [ ] AP-10.3 `api_requests_per_minute` on `/settings/instance` is empty on a new instance, and then no answer is 429 and none has an `X-RateLimit-` header (a test sends 1000 requests). It takes 1 to 100000, else 422 with the field error, by SV-05.2's rights.
 - [ ] AP-10.4 With it on, each token has its own count, and requests without a working token count for their client address (SV-04.12). Every counted answer, 304 included, has `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (Unix time in seconds); above the limit it is 429 `rate_limited` with `Retry-After`, does nothing, and the next one after that time is answered. A token at its limit slows no other one and not the app (a Rust test with a fake clock).
@@ -121,3 +137,13 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [ ] AP-11.4 From 1.0.0 on `/v1` breaks nothing: a CI check compares the document with that of the last stable release and fails when a path, method, answer field, error code or accepted value is gone, a type changed or a request needs something new; adding is allowed. A test runs it on one example of each. Before the first stable release it passes and says that there is nothing to compare with.
 
 Later: a `/v2`, and headers that announce the end of `/v1` (after 1.0.0, AP-11).
+
+## AL-03 The published patch format
+
+Phase 4, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#24-ai-link-generation), decision: [D30](../04-decisions.md#d30-proposals) (One patch format), operations: [09-core-interface.md](../09-core-interface.md#operations). One file says what a patch may hold, for links (PG-04.3), AP-06, proposals, MCP and the assistant.
+
+- [ ] AL-03.1 The repository's `packages/core-protocol/schema-patch-contract.json` is a valid JSON Schema (draft 2020-12), checked in CI without the network. The website serves it at `/schema-patch-contract.json` and a server at AP-08.3's route, both the same bytes as the file.
+- [ ] AL-03.2 It describes a patch for a new diagram and, as `$defs/proposal`, one for an existing diagram, which allows fewer operations: no `diagram.update`, `settings.update`, `dialect.change` or `records.*`. Neither allows `document.replace`, `objects.paste` or `changes.revert`. Each operation and field has a description, and the ids' rule is in it (PR-01.3).
+- [ ] AL-03.3 The file and the core cannot differ: a test walks the core's list of operations and fails for one that is neither described nor named as refused; the valid fixtures, at least one for each operation, pass both the schema and the core, and the invalid ones (an unknown operation, an unknown field, a wrong type, a refused operation) fail both.
+- [ ] AL-03.4 A patch may have `"version": 1` beside `ops`, and without it counts as 1. Another number opens nothing: a link says "This link was written for another version of the app.", and `/v1` answers 422 `invalid_fields` with `patch.version`. Links without a version open as before (Vitest and a Rust test).
+- [ ] AL-03.5 From 1.0.0 on a version-1 patch keeps working: a CI check runs the valid fixtures of the last stable release against the current file and core. Adding an operation or an optional field needs no new version. Before the first stable release the check passes and says that there is nothing to compare with.

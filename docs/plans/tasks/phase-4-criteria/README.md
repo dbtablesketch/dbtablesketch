@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 REST API
-- [ ] Part 2 Proposals
+- [x] Part 2 Proposals
 - [ ] Part 3 MCP, links and the site
 - [ ] Part 4 The assistant
 - [ ] Part 5 Stable release
@@ -89,16 +89,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-28, adviser): a change by an agent goes through the same operations, checks and rights as a person's, and nothing an outside text says is ever run or applied without a person. Reason: a schema's names and comments can hold instructions for a model.
 - D5 (2026-12-28, part 1): the REST API is D29 in `04-decisions.md`: a second door at `/v1`, tokens for one place each, no 202, `Idempotency-Key`, no rate limit until the admin sets one, no CORS, and an OpenAPI 3.1 file written by hand in place of `utoipa`. Reason: each is given there.
 - D6 (2026-12-28, part 1): the API says `dialect` with the document's values (`postgresql`, `sqlserver`), not the links' `driver` (`pgsql`, `sqlsrv`). Reason: one spelling within the API and its documents.
+- D7 (2026-12-28, part 2): proposals are D30 in `04-decisions.md`: one patch format by id, comment sends through a token and edit applies in a session, all or nothing on the diagram as it is now, refused when it is not what the person saw, a version always tagged first, no mail. Reason: each is given there.
 
 ## Handoff
 
-- Done: part 1. `acceptance/06-ai-api.md` is new with AP-01 to AP-06 and AP-08 to AP-11 (10 features, 49 criteria) and their rows in the status table (290 features, 1154 criteria). D29 and the rows T1 to T4, C3 and an addition to B5 in D24 (`04-decisions.md`); `api_tokens` and `api_idempotency_keys` (`06-data-model.md`); `/settings/tokens` (`11-ui-architecture.md`); the folders `api_tokens/` and `api/` (`10-architecture.md`); section 25 of the inventory rewritten.
-- Checked by the adviser on every criterion of the REST API, D29 and the rows T1 to T4 read, nothing to change
-- Left: parts 2 to 6.
-- For part 2: AP-07 goes into `06-ai-api.md` between AP-06 and AP-08, with a row in the status table and one for its routes in D24 (T5 on; the two routes are not in T1 to T4 yet). AP-01.3 and AP-01.4 name "T1 to T4" and grow with it, as does the file's introduction. A proposal finds its objects by the `id` that AP-04.1 gives beside each name; Markdown (EX-10) has no ids. AP-06.1 takes a `patch` as PG-04.3 defines it, and AP-08.3 answers AL-03's file. A `read_write` token may only create so far; which level a proposal needs is part 2's to say. `forbidden` (403) for a level that is too low is in D29 but has no route yet.
-- For part 3: MC-06 can share AP-10.3's setting and counts; MCP has no `Idempotency-Key`, so say what a `create_diagram` sent twice does. `driver` in the inventory's MCP section is `dialect` by D6. AP-11.1's file is the source of WS-08's reference page.
-- For part 6: to build, AP-01 comes first (its page needs the design preview), then AP-09 to AP-11 with AP-02 to AP-05, then AP-06, which adds the SQL parser to the server (image budget SV-02.9). AP-08.3 waits for AL-03.
-- Decisions: D1 to D6.
+- Done: parts 1 and 2. Part 2 wrote PR-01 to PR-07 (`acceptance/05-sharing-teams.md`), VH-07 (`acceptance/02-diagrams-and-storage.md`), AP-07 and AL-03 (`acceptance/06-ai-api.md`): 10 features, 51 criteria, with their rows in the status table (300 features, 1205 criteria). D30, rows T5 and T6 and additions to A1 to A3 in D24 (`04-decisions.md`); the table `proposals` (`06-data-model.md`); `patch.review`, `live.expect_own` and the socket's `proposal` message (`09-core-interface.md`); `?proposal=` and the folders `proposals/` (`10-architecture.md`, `11-ui-architecture.md`); section 22 of the inventory rewritten. In part 1's criteria AP-01.3 and AP-01.4 now cover T1 to T6, and AP-10.1 has T6.
+- Left: parts 3 to 6.
+- For part 3: MC-04's `propose_diagram_changes` takes `title`, `message` and a `patch` as AP-07.1, not a whole `schema` as the inventory says, needs what T5 needs, and stores `sent_through` `mcp`; `get_proposal_status` answers AP-07.4's fields, and no tool applies, declines, reopens or deletes (PR-07.2 reads `/mcp`'s table too). A patch needs ids, which AP-04.1's JSON has and the Markdown of EX-10 does not, so `get_schema` must give them. `get_driver_rules` and AL-01's prompts use AL-03's contract. MC-06 can share AP-10.3's setting and counts; MCP has no `Idempotency-Key`, so say what a `create_diagram` or a proposal sent twice does. `driver` in the inventory's MCP section is `dialect` by D6. AP-11.1's file is the source of WS-08's reference page. The website serves `/schema-patch-contract.json` (AL-03.1).
+- For part 4: `patch.review` works on the open document without a server, so the assistant's View changes and AI-10's pasted answer can use it and PR-03's drawing, in static mode too; it expects ids the document does not have yet, so who gives a patch its new ids there is part 4's to say. A proposal (server only) refuses `diagram.update`, `settings.update`, `dialect.change` and `records.*`; whether the assistant may use them is open.
+- For part 6: to build, AP-01 comes first (its page needs the design preview), then AP-09 to AP-11 with AP-02 to AP-05, then AP-06, which adds the SQL parser to the server (image budget SV-02.9). AL-03 comes before AP-08.3 and AP-07; the proposals need AP-01 and AP-04 and the preview's panel and review first; VH-07 is built with PR-04. RT-05.5 and RT-07.6 are the pattern for PR-04.4.
+- Decisions: D1 to D7.
 - Files: the ones under Done.
-- CI: when part 1 ended, the starting commit `66e02445` had 13 checks finished without a failure and the rest still queued, and this part's push replaces that run. So no commit of the branch has been seen green yet: part 2 reads the check runs of this part's commit first. No test was written or run.
+- CI: open. The run of part 1's commit `14a2db16` had 8 check runs just before part 2's push, none finished (the runners were busy) and so none failed, and this part's push replaces it. So no commit of the branch has been seen green yet: part 3 reads the check runs of this part's commit first. The local checks (acceptance, roadmap, em-dash, links) pass. No test was written or run.
+- Unverified: what the `digest` hash adds to `core.wasm` (D30), to be measured when PR-05 is built.
 - Open questions: none.

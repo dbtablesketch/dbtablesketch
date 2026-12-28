@@ -384,7 +384,8 @@ Stored next to the document, not inside it (server mode):
 - Discussions: threads anchored by object id (DS-01), so they survive
   renames, and show "Deleted table" while the id is not in the document
   (DS-05); their tables are below
-- Proposals: a schema patch plus the base version (PR-01)
+- Proposals: a patch with a title and a message, kept until a person applies
+  or declines it (PR-01, D30); their table is below
 
 Teams and access (Phase 3, D24 in `04-decisions.md`), as tables of the
 server's database; ids are UUIDv7:
@@ -461,13 +462,23 @@ The REST API (Phase 4, D29):
 | Table | Holds | Goes with |
 | --- | --- | --- |
 | `api_tokens` | `id`, `token_hash` (SHA-256, unique), `last_characters` (4, to tell tokens apart), `name`, `user_id`, `team_id` (null for Personal), `scope` (`read`, `read_write`), `created_at`, `expires_at`, `last_used_at` (written at most every 5 minutes, null for never) | the user, and for a team's the membership (`team_id` and `user_id` in `team_members`) |
-| `api_idempotency_keys` | `token_id` and `key` (unique together), `body_hash`, `diagram_id`, `created_at` (kept 24 hours) | the token, the diagram |
+| `api_idempotency_keys` | `token_id` and `key` (unique together), `body_hash`, either `diagram_id` or `proposal_id` (what the request made), `created_at` (kept 24 hours) | the token, the diagram, the proposal |
 
 - An expired token keeps its row for 30 days, so its page can say so
 - Suspending a person deletes their tokens in the same transaction as their
   sessions. A key's row is written in the transaction that stores its diagram
 - The instance settings gain `api_open` (on) and `api_requests_per_minute`
   (null: no limit)
+
+Proposals (Phase 4, D30):
+
+| Table | Holds | Goes with |
+| --- | --- | --- |
+| `proposals` | `id`, `diagram_id`, `title`, `message` (null for none), `patch` (the operations with the ids the server gave), `first_changes` (JSON: the listed changes with their old values when it was sent, for "Edited since"), `sent_by` (null when the account is deleted), `sent_through` (`api`, `mcp`), `created_at`, `expires_at`, `state` (`open`, `applied`, `declined`), `closed_at` and `closed_by` (null while open), `decline_reason`, `applied_revision`, `applied_version_id` (null when that version is deleted) | the diagram |
+
+- `expired` is not stored: it is an open proposal whose `expires_at` is past
+- Applying locks the diagram's row, then the proposal's, so two decisions at
+  the same moment come one after the other
 
 Static mode keeps versions in IndexedDB the same way, beside the diagram
 and without an author; a `.dbts.json` file never holds versions.

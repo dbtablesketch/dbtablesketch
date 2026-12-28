@@ -672,6 +672,7 @@ from the canvas, which only holds what is on screen
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
 | `patch.apply` | `{ ops, label, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing) |
+| `patch.review` | `{ ops, first_changes? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4; below) |
 
 `sql.format` (settled 2026-12-24, TL-01) changes white space and, where asked,
 the case of words, and nothing else:
@@ -727,6 +728,23 @@ storage and sends their bytes: the core knows no version ids.
   `font_size` in the schema section. Neither are the diagram's name, settings
   and `meta`. A named schema is no kind of its own: a table or enum put in
   another one has a changed `schema_id`, and renaming a schema is not listed
+
+`patch.review` (Phase 4, D30; a plan until it is built, as Live editing says)
+runs the operations on a copy of the open document, waiting batches included:
+- `bytes` is the document with them applied, for the canvas. `added`, `changed`
+  and `removed` are those of `diff` from the document to `bytes`, `schemas` the
+  same three lists for named schemas, and `layout_changes` lists what `diff`
+  leaves out: place, size, color, collapsed and locked state, line shapes
+- Tables without a position are placed as `patch.apply` does. Ids stay as they
+  are, since the server has given them; the operations a proposal may not hold
+  fail with `invalid_request` (AL-03.2)
+- An operation that cannot run fails the request with its code and
+  `details.op_index`, and `message` has names in the place of ids
+- `first_changes` are the listed changes when the proposal was sent;
+  `edited_since` names those whose `before` is another one now, with both values
+- `digest` is a hash of `added`, `changed` with its values, `removed` with the
+  whole objects, and `schemas`, never of the layout. The server makes the same
+  one with the same core and compares them (PR-05.4)
 
 Issue codes (settled 2026-11-30, `06-data-model.md`, Validation): errors
 `missing_reference`, `duplicate_table_name` (same schema, names compared
@@ -1091,6 +1109,7 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | --- | --- |
 | `live.start` | `{ revision, access }`: the open document is the server's at that revision (`access` is `view`, `comment`, `edit` or `admin`). From here `apply`, `undo`, `redo`, `import.apply` and code that reads without errors also make `live.send`. An editor that shows the code of a diagram with a text asks for it again (`dbml.get`) |
 | `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
+| `live.expect_own` | `{ batch_id, label }`: the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
 | `live.read_code_edits` | how the text in the editor differs from the server's, by which a place in one is found in the other (RT-02.4): `{ revision, text_revision, changes }`, the revision of the server's text, that of the editor's as in `dbml.get`, and what makes the second of the first: the waiting batches and the code that no batch has. `changes` is null while nobody can tell, since the diagram keeps no text behind a waiting batch |
@@ -1194,6 +1213,7 @@ connection with 1008.
 | `presence` | `people`, every other connection that came or changed, whole: `connection_id`, `user_id`, `name`, `access`, `is_guest` and the five fields of the editor's `presence`; `left`, the `connection_id` of each that is gone |
 | `discussion` | something in a discussion changed (below) |
 | `discussion_read` | `thread_id`, `last_read_number`: only to the same person's other tabs |
+| `proposal` | `proposal_id`, `change` (`sent`, `applied`, `declined`, `reopened`, `deleted`), `user_name`, `open_count` (Phase 4, PR-02.2). It is not kept: the editor reads the list again after `joined` |
 
 - **Undo** is a batch with one operation, `changes.revert { changes, mode }`.
   A change is `{ kind, id, field, before, after }`, an object that came or went

@@ -474,16 +474,20 @@ Decision: D27 in `04-decisions.md`.
 
 ## 22. Proposed changes (review flow)
 
+Changed 2026-12-28 to fit live editing (D30).
+
 - PR-01 Agents and scripts propose changes via API or MCP; diagram unchanged
   until an editor applies
-- PR-02 Proposals pane with badge; "Edited since" label
+- PR-02 Proposals panel with badge, tabs Open and Closed
 - PR-03 Canvas diff: added dashed green, changed amber, removed red,
   untouched faded; arrow keys step through; Hide unchanged; Show layout
   changes
 - PR-04 Apply (auto version first), Decline with reason (500 chars), Undo
   after apply, Reopen
-- PR-05 Stale check: apply refused if the diagram changed just before
-- PR-06 Proposals expire after 30 days; reopen adds 30 days
+- PR-05 Applied on the diagram as it is now, whole or not at all; "Edited
+  since" on what others changed meanwhile; refused when it is no longer what
+  the person saw
+- PR-06 Proposals expire after 30 days; reopen gives 30 days again
 - PR-07 Only editors apply or decline; agents cannot apply their own
 
 ## 23. AI assistant
@@ -517,7 +521,8 @@ Anthropic, local).
 - AL-01 AI prompt page: copyable prompts for any AI chat that return an
   `/app/#ddl=` or `#patch=` link opening the diagram
 - AL-02 Published `/llms.txt`, `/llms-full.txt`, `/agents.md`
-- AL-03 Published schema patch contract (`/schema-patch-contract.json`)
+- AL-03 Published schema patch contract (`/schema-patch-contract.json`), one
+  for links, API, MCP, proposals and the assistant (D30)
 
 ## 25. REST API
 
@@ -535,7 +540,8 @@ Changed 2026-12-28 to fit what was built since (D29).
   notes; re-importable)
 - AP-06 `POST /diagrams` (ddl, dbml, document or patch, name, dialect; 201
   once it is stored; safe to send again with an `Idempotency-Key`)
-- AP-07 `POST /diagrams/{id}/proposals`; `GET /proposals/{id}`
+- AP-07 `POST /diagrams/{id}/proposals` (title, message, patch);
+  `GET /proposals/{id}` (state, decline reason, review address)
 - AP-08 `GET /data-types?dialect=`, `GET /schema-patch-contract`
 - AP-09 Responses `data` / `error` with stable codes (unauthenticated,
   invalid_token, insufficient_scope, forbidden, not_found, invalid_schema,

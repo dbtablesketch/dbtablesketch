@@ -76,7 +76,7 @@ website's 404 page. So:
 | Route | Static mode | Server mode |
 | --- | --- | --- |
 | `/` | local diagram list (browser storage), New, Open file, drop a file (PG-08, PG-09); below the diagrams the sections Templates (TP-01) and Tools (IM-12.5), Phase 3 | dashboard: favorites, sort, diagram cards with thumbnails (DM-01, DM-10, DM-11; Phase 1b); the same sections Templates and Tools; in Phase 3 one place at a time, Personal, a team or Shared with me, with folders (`?team=`, `?folder=`, DM-02, DM-06) |
-| `/d/[id]` | editor | editor; `?discussion=<thread id>` opens that thread (DS-02.5, Phase 3) |
+| `/d/[id]` | editor | editor; `?discussion=<thread id>` opens that thread (DS-02.5, Phase 3), `?proposal=<proposal id>` a proposal's review (PR-02.3, Phase 4) |
 | `/d/[id]/docs`, `/d/[id]/docs/[table]`, `/d/[id]/docs/[schema]/[table]` | the read-only docs view (DC-01 to DC-07, Phase 2): from the editor in the same tab and core session, showing unsaved changes; opened on its own it reads the diagram in browser storage and takes no tab lock; a column link ends in `#column-<name>` (DC-04, CO-16) | the same; opened on its own it reads the saved document; answers as the editor does, public or private; a public diagram's docs are `/s/<share id>/docs` (DC-06, D21); the embed form is `/embed/<share id>/docs` (SH-03) |
 | `/d/[id]/versions/[versionId]` | a tagged version, read-only, in a new tab, with Restore and Compare with current; reads browser storage and takes no tab lock (VH-03, Phase 2) | the same, from the server (VH-03) |
 | `/s/[shareId]`, `/s/[shareId]/docs/...`, `/s/[shareId]/versions/[versionId]` | none | the shared view of a public diagram: read-only canvas and docs, signed out, checked for saves every 30 seconds (SH-01.5, SH-03.6, DC-06.1, Phase 2); its versions by name and date only (VH-06) |
@@ -873,6 +873,7 @@ lib/
 │   ├── code-mode/              CodeMirror editor (Phase 2)
 │   ├── live/                   the live connection and saving through it (server mode, Phase 3)
 │   ├── presence/               who else is here (server mode, Phase 3)
+│   ├── proposals/              Proposals panel and the review on compare mode (server mode, Phase 4)
 │   ├── command-palette/        (Phase 2)
 │   └── memory-panel/
 └── components/                 app-wide components on top of packages/ui
