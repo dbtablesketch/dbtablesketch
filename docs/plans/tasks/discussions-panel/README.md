@@ -145,6 +145,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `discussion-badges`.
 - To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion; the menu, the palette
   and the panel's button do it.
+- Checked by the adviser on writing, the levels, the change of account and the question before leaving read, nothing to change; its CI had only just begun
 - Left: parts 6 to 9.
 - Decisions: D1 to D16.
 - Files: those above, `tests/server/discussion-steps.ts` (discussions through the API, `confirmDeleting`).

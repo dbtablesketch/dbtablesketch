@@ -17,6 +17,10 @@ Any thread is found again: in a list of 500, on the canvas and by its address.
 - `auth/guards.rs` leads to `/login?next=` with the whole path and query, so the link works after signing in; test it.
 - A collapsed group hides its tables: see how the search (Ctrl/Cmd+F) shows a hit in one.
 - In the views Code and Docs there is no canvas: Show on canvas changes to the canvas first.
+- `server e2e` has never finished on this branch since part 3: each push cancelled it. So the browser tests of parts 3, 4 and 5 (`discussions-preview`, `discussions-opening`, `discussions-writing`, `discussions-levels`) have no result at all. Build this part and commit it, but hold the first push until `server e2e`, both `rust` jobs and `server tests (PostgreSQL 15)` have ended on `81bfbe42` (a background wait on the check runs, no polling by hand), and fix what they found in a commit of its own first. This goes before the README's rule not to wait.
+- `presence` (#1243) has its budget of all JavaScript at 1,040,000 too, with 1,035,250 used there: both branches together need about 1,036,000 to 1,041,000, which is settled at the merge. Keep this part's words and code out of the static build.
+- `openDiscussions` takes three arguments now; `?discussion=` can be read before the panel is loaded: keep the asked thread as `#askedAnchor` keeps the asked object.
+- Begin with the check runs of `81bfbe42`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
