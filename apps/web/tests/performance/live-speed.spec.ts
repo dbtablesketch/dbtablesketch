@@ -17,7 +17,6 @@ import { createTeam, joinTeam, signUpInPage } from "../server/team-steps";
 import {
   cellHeight,
   cellWidth,
-  describeFrameReport,
   describeLongFrameScripts,
   type FrameReport,
   gridColumns,
@@ -193,8 +192,9 @@ test(`RT-01.2 a table added, a column renamed and a table moved are on the other
 
   const middle = middleTable(budget.tableCount);
   const renamedTable = tables[middle]!;
-  const movedTable = tables[middle + 1]!;
-  const movedFrom = placeOf(middle + 1);
+  // To the left, since the panel on the right hides where the next one stands.
+  const movedTable = tables[middle - 1]!;
+  const movedFrom = placeOf(middle - 1);
   const attempts: Record<"added" | "renamed" | "moved", number[]>[] = [];
   let round = 0;
   for (let attempt = 0; attempt < budget.attempts; attempt++) {
@@ -254,7 +254,7 @@ function makeChanges(tables: GeneratedTable[], count: number, firstNumber: numbe
     const number = firstNumber + position;
     // Every other change is far from what the page shows.
     const tableNumber =
-      position % 2 === 0 ? middle + (position % 6) - 3 : (number * 37) % tables.length;
+      position % 2 === 0 ? middle - (position % 6) / 2 : (number * 37) % tables.length;
     const table = tables[tableNumber]!;
     const place = placeOf(tableNumber);
     switch (position % 5) {
@@ -373,7 +373,7 @@ async function recordWhile(page: Page, doSomething: () => Promise<void>): Promis
 }
 
 const describe = (name: string, report: FrameReport) =>
-  `${name}: longest task ${report.longestTaskMilliseconds.toFixed(0)} ms, ${describeFrameReport(report)}${describeLongFrameScripts(report)}`;
+  `${name}: longest task ${report.longestTaskMilliseconds.toFixed(0)} ms, longest frame ${report.longestFrameMilliseconds.toFixed(0)} ms, ${(report.droppedFrameShare * 100).toFixed(1)}% dropped, ${report.frameCount} frames${describeLongFrameScripts(report)}`;
 
 test(`RT-01.9 ${budget.changesPerSecond} changes a second from another person on ${budget.manyTablesCount} tables make no main-thread task over ${budget.longestTaskMilliseconds} ms`, async ({
   page,

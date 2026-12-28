@@ -142,21 +142,27 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 9. A server behind a proxy without WebSockets works as before, and one person sends the pictures.
-  - Server: `BatchRepository::delete_batches_over`, `MOST_BATCH_BYTES` (`repository.rs`), measured in `LiveDiagram::write_document`. No migration.
-  - Editor: `unavailable-notice.ts`, `picture-turn.ts`; `LiveSaving.hasPicturesToSend` and `finishPictures`; the event `picturesDue` beside `confirmed`, which does not send the pictures any more.
-  - The design preview has `?show=live-unavailable`, for the owner's look.
-- CI on `a0c131a4` (part 8), read to its end, Windows too: `server e2e` failed with three tests of `live-code.spec.ts`, twice each, and every other check passed. All three were faults of the app, mended in a commit of their own before this part's, and none of the tests was changed:
-  - RT-06.1, the place in the code moved by what came above it: the marks of the errors came in the same frame as the edit, and that second update made CodeMirror forget where it was. `applyCoreEdit` has it scroll at once now.
-  - RT-06.2, code typed after an error was already there did not reach the recovery draft, since nothing else about the diagram changed: the editor's effect follows `isAhead` too now. The static app had the same fault.
-  - RT-06.4, "Your code no longer fits: ..." without the name: the first refusal (`can_be_sent_again`) names who did what and is not told, and the second one names nobody. `LiveSession` keeps the first one's cause for the second.
-- Tests that have not run yet, all of this part: `live_log_size.rs`, `live_old_diagrams.rs` (both on both databases), `picture-turn.test.ts`, the new ones in `live-saving.svelte.test.ts`, `live-session.svelte.test.ts` and in the storage controller's, `live-unavailable.spec.ts` (through `proxy-without-sockets.ts`) and `live-pictures.spec.ts`. `bun run check`, `cargo clippy` and `cargo fmt` passed here. CI on this part's commit is open.
-- The proxy's test closes the notice and then has the diagram loaded and tried again, so a second notice fails it.
+- Done: part 10, the last one. Live editing has its budgets, and the pull request is ready for the adviser once CI says so (below).
+  - Browser: `apps/web/tests/performance/live-speed.spec.ts` with the budget `live`, in the performance job, which builds an optimized server first.
+  - Server: `tests/live_batch_speed.rs` (in place of the example), judged in the optimized step on both databases, and `live_document_memory.rs` in the core.
+  - The two Rust tests of tagging in `live_saving.rs` name RT-07.5 now.
+- CI on `6612a089` passed but for RT-01.2, whose test moved a table outside the view; CI on the commit after it is open.
+- What had failed on `5288872c`, mended in `8a311770`:
+  - RT-06.1 was a fault of the app. CodeMirror stops measuring, and forgets to scroll by what came above, when nothing in sight has another height and nobody asked for a measurement. The trace had the scroll place at 1818 before and after. `applyCoreEdit` asks for one now; `elementAtHeight(0)` stays, since it makes that happen before the marks of the errors come.
+  - RT-07.8, the diagram of the last release: the test was wrong. The file ends with a line break, which no answer has; opening changes nothing.
+  - RT-07.8, the private diagram: the test was wrong. The thumbnail's own 60 seconds since the last one (DM-01.6) come on top of the 10.
+  - SH-05.6: the window can be gone before the click has its answer; the test takes that.
+- Measured on CI:
+  - RT-01.2: not yet, the table that the test moved stood outside the view.
+  - RT-01.9, 2,000 tables, ten changes a second: no task over 50 ms, standing still or panning, and no frame dropped.
+  - RT-01.9 on the server, 2,000 tables (5.9 MB), the slowest of 100 beside storing it, SQLite and PostgreSQL: moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20. Storing one took 2.8 ms at most, so the 22 to 447 ms of `live-server` did not come again.
+  - Not judged: opening that diagram 151 and 190 ms, saving it whole 252 and 284 ms at most.
+  - Typing code while somebody else makes ten changes a second on 2,000 tables: no task over 50 ms (the question of part 8, for the log only).
+- JavaScript: 1,010,027 bytes on `5288872c`, 1,009,998 on `6612a089`, of 1,020,000 now (D46). `single-sign-on` (#1223) raises the same number: whoever merges second adds the two up.
+- For the author of `presence` (RT-02): `presence` messages are read by the server and told to nobody yet, and `people` in `joined` is empty. Whether others are there is known only from their changes (`PictureTurn`, D43), which `presence` can replace. `live-speed.spec.ts` has `sendChanges`, a second person without the app, to measure cursors with.
 - Not measured: the bytes of a real diagram of 2,000 tables in the database. `live_log_size.rs` saves a document of 3 MB 20 times beside somebody who is live and checks the sums in the rows: more than 60 MB before the bound, and between 24 MiB and 24 MiB with one document more after it. For 5.9 MB that comes to 118 MB and about 30 MB, by calculation.
 - A "saved view" is in no table of 0.1.0-beta.2, so `live_old_diagrams.rs` has a diagram with two versions and a share link only. The document is the library of that release, which is the same file as today's.
 - Known and left: the first change of somebody who has not met anybody else sends the pictures at once, and so does what still waited for the end of its 60 seconds when somebody else's first change comes. So there can be one more upload when a second person begins, and none after that.
-- Measured: the static build has 1,009,929 bytes of JavaScript of 1,010,000, so 71 are left (139 more than before: a sentence, the preview's notice, the editor's half of leaving, and the two mended faults of the code editor). The budget was not raised. Part 10 raises it once if it adds anything, and `single-sign-on` (#1223) raises the same number: whoever merges second adds the two up.
-- For part 10, from part 8: the time of a key press with incoming edits on the text of 2,000 tables is not measured. From reading, an incoming edit is moved over what was typed without going through the text; only a text that is read again whole (`takeText`) is compared from its start to its end. Measure it with RT-01.2 and RT-01.9.
 - "Every spec of Code mode passes on a live diagram" is checked by `tests/server/code-mode-whole.spec.ts` alone, on the server; `tests/e2e/code-mode-*` run on the static build.
 - Known and left, from part 8: code of an earlier page that was sent and refused on the next one is named in the notice with its text and does not go back into the editor. A dialog with code that has no place is the last place that has it once the draft is written again.
 - For the author of `single-sign-on` (#1223): wherever a session ends or a membership changes, call `access_changes.tell(...)` once after the transaction: `AccessChange::OfPerson(user_id)` for a membership and for all sessions of a person, `OfSession(token_hash)` for one session. A new `AuditKind` has to be sorted into `can_change_access` in `tests/live_access.rs`, which does not compile without it. A session that ends by time needs no call.
@@ -164,8 +170,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For the author of `discussions-panel` (B7), which starts after this task: `diagram-editor.svelte` has the banners above the canvas in this order: recovery offer, newer file, tab lock, access ended, signed out, updated. A new one goes behind them and is loaded as they are (`load-live-saving.ts`), since the static build has 210 bytes left. Live state is read from `liveSaving` and `controller.isLive`, never from the socket. The messages `discussion` and `discussion_read` arrive at `LiveSession.#receive` and are dropped there today, so they need a listener beside `onAccess`. Who may comment but not edit is live too, with a read-only editor. Reload in a question and coming back after a day open the document again, and the panel has to follow `session.openCount`.
 - Server specs without a live connection (`refuseLiveConnections`): `diagrams-saving`, `diagrams-save-status`, `diagrams-conflicts`, `diagrams-leaving`, `diagrams-size-bound`, `diagram-settings`, `access-lowered`, `version-page`, `version-restore`, `version-compare`, `version-compare-sides`, two tests of `version-tagging`, NV-08.3 of `diagrams-switching`, one of `docs-public`, two of `manage-access-people` and SH-02.4 of `sharing-manage-access`.
 - Tools for tests: `followLiveConnection` has `loseNetwork`, `comeOnline` and `changeNextJoin`; the `server` fixture has `kill` and `startAgain`; `keptChangeCount` and `keptCode` read the drafts; `live-code-steps.ts` opens the shop with its code for two people. `startProxyWithoutSockets` is a proxy that refuses WebSockets until `letSocketsThrough`.
-- Checked by the adviser on part 9 read (the bound of the change log, whose turn the pictures are, the notice, the three mended faults), nothing to change in the code read; its CI ended with failures that part 10 starts from
-- Left: part 10.
-- Decisions: D42 to D45.
-- Files: the ones above, `code-editor-extensions.ts`, `live-session.svelte.ts`, `live-saving.svelte.ts`, `live-saving-port.ts`, `diagram-storage-controller.svelte.ts`, `diagram-editor.svelte`, `preview-editor.svelte`, `live-messages.ts`, `live_diagram.rs`, `recent_batches.rs`, `batch_sql.rs`, both `batches.rs`, `server-tests-on-both-databases.ts`, `04-decisions.md`, `06-data-model.md`, `09-core-interface.md`, `CHANGELOG.md`.
+- Left: nothing of this plan.
+- Decisions: D46 to D48.
+- Files: the ones above, `code-editor-extensions.ts`, `live_old_diagrams.rs`, `live-pictures.spec.ts`, `private-embed.spec.ts`, `performance-budgets.json`, `ci.yml`, `changes.ts`, `server-tests-on-both-databases.ts`, `09-core-interface.md`, `CHANGELOG.md`.
 - Open questions: none for the owner.
