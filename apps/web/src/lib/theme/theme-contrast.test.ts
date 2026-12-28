@@ -11,6 +11,7 @@ import { describe, expect, test } from "vitest";
 import { tableColors } from "#lib/features/canvas/table-colors.ts";
 import { mixColors, parseColor } from "#lib/features/canvas-ui/image-export/image-colors.ts";
 import { noteColorNames } from "#lib/features/canvas-ui/note-styles.ts";
+import { personColorCount } from "#lib/features/presence/person-colors.ts";
 import { tableHeaderTintPercent } from "#lib/features/canvas-ui/table-card/table-card-model.ts";
 
 const textContrast = 4.5;
@@ -289,6 +290,28 @@ describe.each(themeNames)("theme contrast in the %s theme", (themeName) => {
           text: color,
           surface: token(surfaceToken),
           minimum: textContrast,
+        });
+      }
+    }
+    expect(failingPairs(pairs)).toEqual([]);
+  });
+
+  test("RT-02.9 a name passes 4.5:1 on its person's color, and the color 3:1 where outlines are", () => {
+    const pairs: ColorPair[] = [];
+    for (let colorNumber = 1; colorNumber <= personColorCount; colorNumber += 1) {
+      const color = token(`person-${colorNumber}`);
+      pairs.push({
+        name: `--person-${colorNumber}-text on --person-${colorNumber}`,
+        text: token(`person-${colorNumber}-text`),
+        surface: color,
+        minimum: textContrast,
+      });
+      for (const surface of ["card", "canvas", "row-alternate"]) {
+        pairs.push({
+          name: `--person-${colorNumber} on --${surface}`,
+          text: color,
+          surface: token(surface),
+          minimum: iconContrast,
         });
       }
     }

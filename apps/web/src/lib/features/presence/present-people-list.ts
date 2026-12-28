@@ -1,0 +1,95 @@
+// Who else has the diagram open, as the editor shows them, out of what the server tells of every
+// connection (RT-02.1 to RT-02.3). The order of joining gives each person a color, so `everybody`
+// has the person themselves too (D3 and D8 of the presence plan).
+import type { LiveAccess, LivePresentPerson } from "@dbtablesketch/core-protocol";
+
+import { initials } from "./initials.ts";
+import { personColorNumber } from "./person-colors.ts";
+import { presenceMessages } from "./presence-messages.ts";
+
+/** Somebody else, once however many tabs they have open. */
+export type PresentPerson = {
+  userId: string;
+  /** Never empty. */
+  name: string;
+  initials: string;
+  access: LiveAccess;
+  isGuest: boolean;
+  colorNumber: number;
+};
+
+/** The pointer of one tab, in diagram units. */
+export type OtherPointer = {
+  connectionId: string;
+  person: PresentPerson;
+  x: number;
+  y: number;
+};
+
+/** An object of the diagram and the others who have it selected. */
+export type OtherSelection = {
+  objectId: string;
+  people: PresentPerson[];
+};
+
+/** Everybody but the person themselves, in the order of joining. */
+export function listPresentPeople(
+  everybody: readonly LivePresentPerson[],
+  ownUserId: string,
+): PresentPerson[] {
+  const firstTabs = new Map<string, LivePresentPerson>();
+  for (const tab of everybody) {
+    if (!firstTabs.has(tab.user_id)) {
+      firstTabs.set(tab.user_id, tab);
+    }
+  }
+  return [...firstTabs.values()]
+    .map((tab, place) => ({
+      userId: tab.user_id,
+      name: tab.name.trim() === "" ? presenceMessages.somebody : tab.name,
+      initials: initials(tab.name),
+      access: tab.access,
+      isGuest: tab.is_guest,
+      colorNumber: personColorNumber(place),
+    }))
+    .filter((person) => person.userId !== ownUserId);
+}
+
+function peopleById(people: readonly PresentPerson[]): Map<string, PresentPerson> {
+  return new Map(people.map((person) => [person.userId, person]));
+}
+
+/** The pointers that are on the canvas, one for each tab of `people`. */
+export function listOtherPointers(
+  everybody: readonly LivePresentPerson[],
+  people: readonly PresentPerson[],
+): OtherPointer[] {
+  const listedPeople = peopleById(people);
+  return everybody.flatMap(({ connection_id: connectionId, user_id: userId, cursor }) => {
+    const person = listedPeople.get(userId);
+    return person === undefined || cursor === null ? [] : [{ connectionId, person, ...cursor }];
+  });
+}
+
+/** What `people` have selected; somebody who selected an object in two tabs is there once. */
+export function listOtherSelections(
+  everybody: readonly LivePresentPerson[],
+  people: readonly PresentPerson[],
+): OtherSelection[] {
+  const listedPeople = peopleById(people);
+  const selections = new Map<string, OtherSelection>();
+  for (const { user_id: userId, selection: selectedIds } of everybody) {
+    const person = listedPeople.get(userId);
+    if (person === undefined) {
+      continue;
+    }
+    for (const objectId of selectedIds) {
+      const selection = selections.get(objectId) ?? { objectId, people: [] };
+      if (!selection.people.includes(person)) {
+        selection.people.push(person);
+      }
+      selections.set(objectId, selection);
+    }
+  }
+  return [...selections.values()];
+}
