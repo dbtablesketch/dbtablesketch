@@ -71,8 +71,9 @@ use dbtablesketch_server::features::diagrams::repository::{
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
 use dbtablesketch_server::features::discussions::repository::{
-    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
-    PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread, ThreadFilter, ThreadStatus,
+    AnchorNumbers, DeletedMessage, DiscussionRepository, ListedThread, NewAnchor, NewMessage,
+    NewText, NewThread, PagePlace, Reader, ReadingPosition, StoredMessage, StoredThread,
+    StoredWrite, ThreadFilter, ThreadStatus,
 };
 use dbtablesketch_server::features::email::mail_queue::MailQueue;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
@@ -1164,7 +1165,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         &self,
         _level_check: LevelCheck<'_>,
         _new_thread: NewThread,
-    ) -> Result<StoredThread, AppError> {
+    ) -> Result<StoredWrite<StoredThread>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1174,7 +1175,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         _diagram_id: &str,
         _thread_id: &str,
         _new_message: NewMessage,
-    ) -> Result<StoredMessage, AppError> {
+    ) -> Result<StoredWrite<StoredMessage>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1185,7 +1186,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         _thread_id: &str,
         _status: ThreadStatus,
         _changed_at: OffsetDateTime,
-    ) -> Result<StoredThread, AppError> {
+    ) -> Result<StoredWrite<StoredThread>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1195,7 +1196,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         _diagram_id: &str,
         _thread_id: &str,
         _new_anchor: NewAnchor,
-    ) -> Result<StoredThread, AppError> {
+    ) -> Result<StoredWrite<StoredThread>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1206,7 +1207,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         _thread_id: &str,
         _message_id: &str,
         _new_text: NewText,
-    ) -> Result<StoredMessage, AppError> {
+    ) -> Result<StoredWrite<StoredMessage>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1216,7 +1217,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         _diagram_id: &str,
         _thread_id: &str,
         _message_id: &str,
-    ) -> Result<(), AppError> {
+    ) -> Result<StoredWrite<DeletedMessage>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1225,7 +1226,11 @@ impl DiscussionRepository for NoDiscussionRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _thread_id: &str,
-    ) -> Result<(), AppError> {
+    ) -> Result<StoredWrite<()>, AppError> {
+        Err(diagram_not_found())
+    }
+
+    async fn find_discussion_count(&self, _diagram_id: &str) -> Result<i64, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1270,7 +1275,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         _diagram_id: &str,
         _thread_id: &str,
         _message_id: &str,
-    ) -> Result<(), AppError> {
+    ) -> Result<Option<i64>, AppError> {
         Err(diagram_not_found())
     }
 
@@ -1279,7 +1284,7 @@ impl DiscussionRepository for NoDiscussionRepository {
         _level_check: LevelCheck<'_>,
         _diagram_id: &str,
         _seen_count: i64,
-    ) -> Result<(), AppError> {
+    ) -> Result<bool, AppError> {
         Err(diagram_not_found())
     }
 }

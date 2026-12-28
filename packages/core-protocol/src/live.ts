@@ -107,6 +107,8 @@ export type LiveJoinedMessage = {
   user_id: Id;
   /** Everybody who is here, in the order of joining, this connection last. */
   people: LivePresentPerson[];
+  /** How much has happened in the diagram's discussions. A `discussion` up to it is no news. */
+  discussion_count: number;
 };
 
 /** The diagram has to be loaded again before joining. */
@@ -185,13 +187,78 @@ export type LivePeopleMessage = {
   left: Id[];
 };
 
+/** Somebody in a discussion; null in their place when the account was deleted. */
+export type LiveDiscussionParticipant = { id: Id; name: string };
+
+/** A message of a discussion, as the REST answers have it. */
+export type LiveDiscussionMessageBody = {
+  id: Id;
+  number: number;
+  author: LiveDiscussionParticipant | null;
+  /** Null for a deleted first message. */
+  text: string | null;
+  created_at: string;
+  edited_at: string | null;
+};
+
+/** A discussion without its messages, as the REST answers have it. */
+export type LiveDiscussionThreadBody = {
+  id: Id;
+  anchor: { kind: "table" | "group" | "note"; id: Id } | { kind: "diagram" };
+  last_anchor_name: string | null;
+  status: "open" | "resolved";
+  started_by: LiveDiscussionParticipant | null;
+  started_at: string;
+  resolved_by: LiveDiscussionParticipant | null;
+  resolved_at: string | null;
+};
+
+/** What happened in a discussion (RT-03). */
+export type LiveDiscussionChange =
+  | {
+      kind: "thread_started";
+      thread: LiveDiscussionThreadBody & { messages: LiveDiscussionMessageBody[] };
+    }
+  /** An answer, which also opens a resolved discussion again. */
+  | { kind: "message_added"; message: LiveDiscussionMessageBody }
+  | { kind: "message_changed"; message: LiveDiscussionMessageBody }
+  /** `message` is the first one without its text, which stays while it has answers; else null. */
+  | { kind: "message_deleted"; message_id: Id; message: LiveDiscussionMessageBody | null }
+  | { kind: "status_changed"; thread: LiveDiscussionThreadBody }
+  | { kind: "anchor_changed"; thread: LiveDiscussionThreadBody }
+  /** By itself, or with its last message. */
+  | { kind: "thread_deleted" };
+
+/** One stored write in a discussion, told to everybody who has joined, its sender too. */
+export type LiveDiscussionMessage = {
+  type: "discussion";
+  /** When it is not the next one, something was missed: the discussions are read again. */
+  discussion_count: number;
+  thread_id: Id;
+  /** Who did it, and their name. */
+  user_id: Id;
+  user_name: string;
+} & LiveDiscussionChange;
+
+/** Something happened that only another server knows: the discussions are read again. */
+export type LiveDiscussionCountMessage = { type: "discussion_count"; discussion_count: number };
+
+/** What the person has read, in this tab or another one. Nobody else is told. */
+export type LiveDiscussionReadMessage =
+  | { type: "discussion_read"; thread_id: Id; last_read_number: number }
+  /** After Mark all as read: the numbers are read again. */
+  | { type: "discussion_read"; thread_id: null; last_read_number: null };
+
 export type LiveServerMessage =
   | LiveJoinedMessage
   | LiveReloadNeededMessage
   | LiveBatchMessage
   | LiveRefusedMessage
   | LiveAccessMessage
-  | LivePeopleMessage;
+  | LivePeopleMessage
+  | LiveDiscussionMessage
+  | LiveDiscussionCountMessage
+  | LiveDiscussionReadMessage;
 
 // Between the UI and the core.
 

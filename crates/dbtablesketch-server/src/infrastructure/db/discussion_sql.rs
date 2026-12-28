@@ -13,6 +13,9 @@ use crate::features::discussions::repository::{
 pub(super) const RAISE_COUNT: &str = "UPDATE diagrams SET discussion_count = discussion_count + 1 \
      WHERE id = $1 RETURNING discussion_count";
 
+/// The `discussion_count` of the diagram `$1`.
+pub(super) const SELECT_COUNT: &str = "SELECT discussion_count FROM diagrams WHERE id = $1";
+
 /// The [`KnownThreadRow`] of the thread `$1` of any diagram.
 pub(super) const SELECT_KNOWN_THREAD: &str =
     "SELECT diagram_id, started_by FROM discussion_threads WHERE id = $1";

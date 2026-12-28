@@ -3,7 +3,7 @@
 //! attaches them to something else, and a request sent again changes nothing. They change and delete
 //! what they wrote themselves, and whoever has edit deletes anybody's (DS-06).
 //! Whoever can open the diagram reads them (DS-02.6, DS-03.7) and has marks of their own for what they
-//! have read (DS-03.5, DS-03.6).
+//! have read (DS-03.5, DS-03.6). What is stored is told to everybody who has the diagram open (RT-03).
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -13,12 +13,14 @@ use dbtablesketch_core::file_format::read_document;
 use uuid::Uuid;
 
 use super::anchor::Anchor;
+use super::dto::{MessageBody, ThreadBody, ThreadStateBody};
 use super::message_text::text_field_error;
 use super::page::{ThreadListQuery, ThreadQuery, end_page};
 use super::repository::{
-    AnchorNumbers, DiscussionRepository, ListedThread, NewAnchor, NewMessage, NewText, NewThread,
-    Reader, StoredMessage, StoredThread, ThreadStatus,
+    AnchorNumbers, DeletedMessage, DiscussionRepository, ListedThread, NewAnchor, NewMessage,
+    NewText, NewThread, Reader, StoredMessage, StoredThread, ThreadStatus,
 };
+use super::told_event::{DiscussionChange, DiscussionNews, ToldDiscussionEvent, ToldReadMark};
 use crate::error::{AppError, FieldError};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
@@ -26,6 +28,7 @@ use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::service::diagram_not_found;
+use crate::features::live::service::LiveService;
 use crate::state::AppState;
 
 /// The message a missing thread answers with; a thread of another diagram answers the same.
@@ -96,7 +99,49 @@ pub struct DiscussionService {
     discussions: Arc<dyn DiscussionRepository>,
     diagrams: Arc<dyn DiagramRepository>,
     access: AccessService,
+    live: LiveService,
     clock: Arc<dyn Clock>,
+}
+
+/// Who writes, for as long as the write runs, which can be longer than the request.
+struct Writer {
+    user_id: String,
+    user_name: String,
+}
+
+impl Writer {
+    fn new(user: &User) -> Self {
+        Self {
+            user_id: user.id.clone(),
+            user_name: user.name.clone(),
+        }
+    }
+
+    /// The lowest level that may write in discussions, judged in the transaction of a write.
+    fn comment_check(&self) -> LevelCheck<'_> {
+        LevelCheck::new(&self.user_id, AccessLevel::Comment)
+    }
+
+    /// The level that one's own marks need, judged in the transaction of a mark.
+    fn view_check(&self) -> LevelCheck<'_> {
+        LevelCheck::new(&self.user_id, AccessLevel::View)
+    }
+
+    /// The news of what this person did in the thread, stored at this count.
+    fn news(
+        self,
+        discussion_count: i64,
+        thread_id: String,
+        change: DiscussionChange,
+    ) -> DiscussionNews {
+        DiscussionNews::Event(Box::new(ToldDiscussionEvent {
+            discussion_count,
+            thread_id,
+            user_id: self.user_id,
+            user_name: self.user_name,
+            change,
+        }))
+    }
 }
 
 impl FromRef<AppState> for DiscussionService {
@@ -105,6 +150,7 @@ impl FromRef<AppState> for DiscussionService {
             discussions: state.discussions.clone(),
             diagrams: state.diagrams.clone(),
             access: AccessService::from_ref(state),
+            live: LiveService::from_ref(state),
             clock: state.clock.clone(),
         }
     }
@@ -128,18 +174,29 @@ impl DiscussionService {
             text_field_error(&input.first_message.text),
         ])?;
         let is_anchor_in_diagram = self.has_object(diagram_id, &input.anchor).await?;
-        self.discussions
-            .start_thread(
-                LevelCheck::new(&user.id, AccessLevel::Comment),
-                NewThread {
-                    id: input.thread_id,
-                    diagram_id: diagram_id.to_owned(),
-                    anchor: input.anchor,
-                    is_anchor_in_diagram,
-                    first_message: self.new_message(input.first_message),
-                },
-            )
-            .await
+        let new_thread = NewThread {
+            id: input.thread_id,
+            diagram_id: diagram_id.to_owned(),
+            anchor: input.anchor,
+            is_anchor_in_diagram,
+            first_message: self.new_message(input.first_message),
+        };
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let write = async move {
+            let stored = discussions
+                .start_thread(writer.comment_check(), new_thread)
+                .await?;
+            let thread = stored.answer;
+            let Some(discussion_count) = stored.discussion_count else {
+                return Ok((thread, None));
+            };
+            let change = DiscussionChange::ThreadStarted {
+                thread: ThreadBody::from_stored(thread.clone())?,
+            };
+            let news = writer.news(discussion_count, thread.id.clone(), change);
+            Ok((thread, Some(news)))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Answers in a thread (DS-01.2), which needs comment.
@@ -161,14 +218,29 @@ impl DiscussionService {
             id_field_error("message_id", &input.message_id),
             text_field_error(&input.text),
         ])?;
-        self.discussions
-            .add_message(
-                LevelCheck::new(&user.id, AccessLevel::Comment),
-                diagram_id,
-                thread_id,
-                self.new_message(input),
-            )
-            .await
+        let new_message = self.new_message(input);
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
+        let write = async move {
+            let stored = discussions
+                .add_message(
+                    writer.comment_check(),
+                    &id_of_diagram,
+                    &thread_id,
+                    new_message,
+                )
+                .await?;
+            let message = stored.answer;
+            let Some(discussion_count) = stored.discussion_count else {
+                return Ok((message, None));
+            };
+            let change = DiscussionChange::MessageAdded {
+                message: MessageBody::from_stored(message.clone())?,
+            };
+            let news = writer.news(discussion_count, thread_id, change);
+            Ok((message, Some(news)))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Resolves a thread or opens it again (DS-04.1), which needs comment. A thread that has the status
@@ -186,15 +258,30 @@ impl DiscussionService {
         if !is_uuid_v7(thread_id) {
             return Err(thread_not_found());
         }
-        self.discussions
-            .set_thread_status(
-                LevelCheck::new(&user.id, AccessLevel::Comment),
-                diagram_id,
-                thread_id,
-                status,
-                self.clock.now(),
-            )
-            .await
+        let changed_at = self.clock.now();
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
+        let write = async move {
+            let stored = discussions
+                .set_thread_status(
+                    writer.comment_check(),
+                    &id_of_diagram,
+                    &thread_id,
+                    status,
+                    changed_at,
+                )
+                .await?;
+            let thread = stored.answer;
+            let Some(discussion_count) = stored.discussion_count else {
+                return Ok((thread, None));
+            };
+            let change = DiscussionChange::StatusChanged {
+                thread: ThreadStateBody::from_stored(thread.clone())?,
+            };
+            let news = writer.news(discussion_count, thread_id, change);
+            Ok((thread, Some(news)))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Attaches a thread to another object or to the whole diagram (DS-05.3), which needs comment. The
@@ -213,17 +300,32 @@ impl DiscussionService {
             return Err(thread_not_found());
         }
         let is_anchor_in_diagram = self.has_object(diagram_id, &anchor).await?;
-        self.discussions
-            .attach_thread(
-                LevelCheck::new(&user.id, AccessLevel::Comment),
-                diagram_id,
-                thread_id,
-                NewAnchor {
-                    anchor,
-                    is_in_diagram: is_anchor_in_diagram,
-                },
-            )
-            .await
+        let new_anchor = NewAnchor {
+            anchor,
+            is_in_diagram: is_anchor_in_diagram,
+        };
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
+        let write = async move {
+            let stored = discussions
+                .attach_thread(
+                    writer.comment_check(),
+                    &id_of_diagram,
+                    &thread_id,
+                    new_anchor,
+                )
+                .await?;
+            let thread = stored.answer;
+            let Some(discussion_count) = stored.discussion_count else {
+                return Ok((thread, None));
+            };
+            let change = DiscussionChange::AnchorChanged {
+                thread: ThreadStateBody::from_stored(thread.clone())?,
+            };
+            let news = writer.news(discussion_count, thread_id, change);
+            Ok((thread, Some(news)))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Changes the text of the person's own message (DS-01.6), which needs comment. Nobody changes what
@@ -239,18 +341,34 @@ impl DiscussionService {
         self.require_comment_on_message(user, diagram_id, thread_id, message_id)
             .await?;
         check_fields([text_field_error(&text)])?;
-        self.discussions
-            .change_message(
-                comment_check(user),
-                diagram_id,
-                thread_id,
-                message_id,
-                NewText {
-                    text,
-                    changed_at: self.clock.now(),
-                },
-            )
-            .await
+        let new_text = NewText {
+            text,
+            changed_at: self.clock.now(),
+        };
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
+        let message_id = message_id.to_owned();
+        let write = async move {
+            let stored = discussions
+                .change_message(
+                    writer.comment_check(),
+                    &id_of_diagram,
+                    &thread_id,
+                    &message_id,
+                    new_text,
+                )
+                .await?;
+            let message = stored.answer;
+            let Some(discussion_count) = stored.discussion_count else {
+                return Ok((message, None));
+            };
+            let change = DiscussionChange::MessageChanged {
+                message: MessageBody::from_stored(message.clone())?,
+            };
+            let news = writer.news(discussion_count, thread_id, change);
+            Ok((message, Some(news)))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Deletes a message (DS-06.3, DS-06.5): one's own with comment, anybody's with edit.
@@ -263,9 +381,36 @@ impl DiscussionService {
     ) -> Result<(), AppError> {
         self.require_comment_on_message(user, diagram_id, thread_id, message_id)
             .await?;
-        self.discussions
-            .delete_message(comment_check(user), diagram_id, thread_id, message_id)
-            .await
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
+        let message_id = message_id.to_owned();
+        let write = async move {
+            let stored = discussions
+                .delete_message(
+                    writer.comment_check(),
+                    &id_of_diagram,
+                    &thread_id,
+                    &message_id,
+                )
+                .await?;
+            let Some(discussion_count) = stored.discussion_count else {
+                return Ok(((), None));
+            };
+            let change = match stored.answer {
+                DeletedMessage::GoneWithThread => DiscussionChange::ThreadDeleted,
+                DeletedMessage::Gone => DiscussionChange::MessageDeleted {
+                    message_id,
+                    message: None,
+                },
+                DeletedMessage::Emptied(message) => DiscussionChange::MessageDeleted {
+                    message_id,
+                    message: Some(MessageBody::from_stored(message)?),
+                },
+            };
+            let news = writer.news(discussion_count, thread_id, change);
+            Ok(((), Some(news)))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Deletes a thread with its messages (DS-06.4): any with edit, and with comment one's own in which
@@ -282,9 +427,18 @@ impl DiscussionService {
         if !is_uuid_v7(thread_id) {
             return Err(thread_not_found());
         }
-        self.discussions
-            .delete_thread(comment_check(user), diagram_id, thread_id)
-            .await
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
+        let write = async move {
+            let stored = discussions
+                .delete_thread(writer.comment_check(), &id_of_diagram, &thread_id)
+                .await?;
+            let news = stored.discussion_count.map(|discussion_count| {
+                writer.news(discussion_count, thread_id, DiscussionChange::ThreadDeleted)
+            });
+            Ok(((), news))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// One page of the diagram's threads (DS-02.6), which needs view. The first look at them makes
@@ -374,7 +528,9 @@ impl DiscussionService {
         })
     }
 
-    /// Marks a thread as read up to the last message the person has seen (DS-03.5), which needs view.
+    /// Marks a thread as read up to the last message the person has seen (DS-03.5), which needs view. A
+    /// mark that moved is told to the person's own connections (RT-03.5), behind the messages it is
+    /// about.
     pub async fn mark_thread_read(
         &self,
         user: &User,
@@ -387,9 +543,22 @@ impl DiscussionService {
             return Err(thread_not_found());
         }
         check_fields([id_field_error("message_id", message_id)])?;
-        self.discussions
-            .mark_thread_read(view_check(user), diagram_id, thread_id, message_id)
-            .await
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let (id_of_diagram, thread_id) = (diagram_id.to_owned(), thread_id.to_owned());
+        let message_id = message_id.to_owned();
+        let write = async move {
+            let moved_to = discussions
+                .mark_thread_read(writer.view_check(), &id_of_diagram, &thread_id, &message_id)
+                .await?;
+            let news = moved_to.map(|number| {
+                DiscussionNews::Read(ToldReadMark {
+                    user_id: writer.user_id,
+                    thread_mark: Some((thread_id, number)),
+                })
+            });
+            Ok(((), news))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Marks everything in the diagram as read that the person has seen: what was stored up to the
@@ -406,9 +575,19 @@ impl DiscussionService {
             code: "count_invalid",
             message: "Give the count the list or the summary answered.",
         })])?;
-        self.discussions
-            .mark_all_read(view_check(user), diagram_id, seen_count)
-            .await
+        let (discussions, writer) = (self.discussions.clone(), Writer::new(user));
+        let id_of_diagram = diagram_id.to_owned();
+        let write = async move {
+            let has_moved = discussions
+                .mark_all_read(writer.view_check(), &id_of_diagram, seen_count)
+                .await?;
+            let news = has_moved.then_some(DiscussionNews::Read(ToldReadMark {
+                user_id: writer.user_id,
+                thread_mark: None,
+            }));
+            Ok(((), news))
+        };
+        self.live.write_discussion(diagram_id, write).await
     }
 
     /// Asks for comment, and answers a thread or a message whose id none can have as a missing one.
@@ -499,12 +678,7 @@ pub(crate) fn not_the_author() -> AppError {
     }
 }
 
-/// The lowest level that may write in discussions, judged in the transaction of a write.
-fn comment_check(user: &User) -> LevelCheck<'_> {
-    LevelCheck::new(&user.id, AccessLevel::Comment)
-}
-
-/// The level that reading and one's own marks need, judged in the transaction of a mark.
+/// The level that a first look needs, which stores a mark, judged in its transaction.
 fn view_check(user: &User) -> LevelCheck<'_> {
     LevelCheck::new(&user.id, AccessLevel::View)
 }

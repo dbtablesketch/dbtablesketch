@@ -2,6 +2,7 @@
 //! editing): JSON texts with a `type`.
 
 use std::borrow::Cow;
+use std::fmt;
 use std::sync::{Arc, OnceLock};
 
 use axum::extract::ws::Utf8Bytes;
@@ -17,6 +18,7 @@ use super::repository::StoredBatch;
 use super::sent_batch::{RefusedBatch, SentChange, SentCode};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
+use crate::features::discussions::told_event::ToldDiscussionEvent;
 
 /// A message from the editor.
 #[derive(Debug)]
@@ -292,6 +294,8 @@ pub enum ServerMessage<'message> {
         user_id: &'message str,
         /// Everybody who is here, in the order of joining, this connection last.
         people: Vec<&'message PresentPerson>,
+        /// The diagram's count of what happened in its discussions. Events up to it are no news.
+        discussion_count: i64,
     },
     /// The editor has to load the diagram again and then join.
     ReloadNeeded {
@@ -317,6 +321,21 @@ pub enum ServerMessage<'message> {
         /// The connections that are gone.
         left: &'message [String],
     },
+    /// Something happened in a discussion.
+    Discussion(&'message ToldDiscussionEvent),
+    /// Something happened in the discussions that this server does not know, since another one on the
+    /// same database stored it. The editor reads them again.
+    DiscussionCount {
+        /// The diagram's count now.
+        discussion_count: i64,
+    },
+    /// The person has read something, maybe in another tab. Nobody else is told.
+    DiscussionRead {
+        /// The thread; null after Mark all as read, after which the editor reads the numbers again.
+        thread_id: Option<&'message str>,
+        /// The number of the last message read in it; null exactly when `thread_id` is.
+        last_read_number: Option<i64>,
+    },
 }
 
 impl ServerMessage<'_> {
@@ -328,6 +347,27 @@ impl ServerMessage<'_> {
         serde_json::to_string(self)
             .map(Utf8Bytes::from)
             .map_err(AppError::internal)
+    }
+}
+
+/// A written message about a discussion, shared by all whom it is told to. Its `Debug` leaves the text
+/// out, which holds what somebody wrote.
+#[derive(Clone)]
+pub struct ToldText(Utf8Bytes);
+
+impl ToldText {
+    pub(super) fn new(text: Utf8Bytes) -> Self {
+        Self(text)
+    }
+
+    pub(super) fn into_text(self) -> Utf8Bytes {
+        self.0
+    }
+}
+
+impl fmt::Debug for ToldText {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("ToldText").finish_non_exhaustive()
     }
 }
 
@@ -405,9 +445,15 @@ mod tests {
     use dbtablesketch_core::live::WrittenFields;
     use dbtablesketch_core::protocol::ErrorCode;
     use serde_json::{Value, json};
+    use time::OffsetDateTime;
+    use time::format_description::well_known::Rfc3339;
 
     use super::super::sent_batch::RefusalCode;
     use super::*;
+    use crate::features::discussions::anchor::Anchor;
+    use crate::features::discussions::dto::{MessageBody, ThreadBody, ThreadStateBody};
+    use crate::features::discussions::repository::{Participant, StoredMessage, StoredThread};
+    use crate::features::discussions::told_event::DiscussionChange;
 
     const BATCH_ID: &str = "0193b8a0-0000-7000-8000-0000000000b1";
 
@@ -502,6 +548,7 @@ mod tests {
                 connection_id: "0193b8a0-0000-7000-8000-0000000000c1",
                 user_id: "0193b8a0-0000-7000-8000-0000000000d1",
                 people: vec![&ada],
+                discussion_count: 12,
             },
             ServerMessage::RELOAD_NEEDED,
             ServerMessage::ReloadNeeded {
@@ -519,8 +566,151 @@ mod tests {
                 left: &left,
             },
         ];
+        let discussion_events = discussion_events();
+        let from_discussions = discussion_events.iter().map(ServerMessage::Discussion);
+        let from_server = from_server
+            .into_iter()
+            .chain(from_discussions)
+            .chain([
+                ServerMessage::DiscussionCount {
+                    discussion_count: 24,
+                },
+                ServerMessage::DiscussionRead {
+                    thread_id: Some(THREAD_ID),
+                    last_read_number: Some(2),
+                },
+                ServerMessage::DiscussionRead {
+                    thread_id: None,
+                    last_read_number: None,
+                },
+            ])
+            .collect::<Vec<_>>();
         let written = serde_json::to_value(from_server).expect("the messages are written");
         assert_eq!(written, examples["from_server"]);
+    }
+
+    const THREAD_ID: &str = "0193b8a0-0000-7000-8000-0000000000e1";
+
+    fn time_of(text: &str) -> OffsetDateTime {
+        OffsetDateTime::parse(text, &Rfc3339).expect("a time")
+    }
+
+    fn ada_and_grace() -> [Participant; 2] {
+        [("d1", "Ada Lovelace"), ("d2", "Grace Hopper")].map(|(id_end, name)| Participant {
+            id: format!("0193b8a0-0000-7000-8000-0000000000{id_end}"),
+            name: name.to_owned(),
+        })
+    }
+
+    /// One event of each kind, two of a deleted message, as the examples have them.
+    fn discussion_events() -> Vec<ToldDiscussionEvent> {
+        let [ada, grace] = ada_and_grace();
+        let sent_at = time_of("2026-12-28T09:30:00Z");
+        let later = time_of("2026-12-28T09:31:00Z");
+        let message = |number: i64, author: &Participant, text: Option<&str>| StoredMessage {
+            id: format!("0193b8a0-0000-7000-8000-0000000000f{number}"),
+            number,
+            author: Some(author.clone()),
+            text: text.map(str::to_owned),
+            created_at: sent_at,
+            edited_at: None,
+        };
+        let written = |message| MessageBody::from_stored(message).expect("a message");
+        let open_thread = StoredThread {
+            id: THREAD_ID.to_owned(),
+            anchor: Anchor::Table {
+                id: "0193b8a0-0000-7000-8000-0000000000a1".to_owned(),
+            },
+            started_by: Some(ada.clone()),
+            started_at: sent_at,
+            resolved_at: None,
+            resolved_by: None,
+            last_anchor_name: None,
+            messages: vec![message(1, &ada, Some("Is this complete?"))],
+        };
+        let resolved_thread = StoredThread {
+            resolved_at: Some(later),
+            resolved_by: Some(grace.clone()),
+            ..open_thread.clone()
+        };
+        let attached_thread = StoredThread {
+            anchor: Anchor::Diagram,
+            ..resolved_thread.clone()
+        };
+        let emptied = message(1, &ada, None);
+        let changes = [
+            (
+                &ada,
+                DiscussionChange::ThreadStarted {
+                    thread: ThreadBody::from_stored(open_thread).expect("a thread"),
+                },
+            ),
+            (
+                &grace,
+                DiscussionChange::MessageAdded {
+                    message: written(message(2, &grace, Some("Not yet."))),
+                },
+            ),
+            (
+                &grace,
+                DiscussionChange::MessageChanged {
+                    message: written(StoredMessage {
+                        edited_at: Some(later),
+                        ..message(2, &grace, Some("Yes."))
+                    }),
+                },
+            ),
+            (
+                &ada,
+                DiscussionChange::MessageDeleted {
+                    message_id: emptied.id.clone(),
+                    message: Some(written(emptied)),
+                },
+            ),
+            (
+                &grace,
+                DiscussionChange::StatusChanged {
+                    thread: ThreadStateBody::from_stored(resolved_thread).expect("a thread"),
+                },
+            ),
+            (
+                &ada,
+                DiscussionChange::AnchorChanged {
+                    thread: ThreadStateBody::from_stored(attached_thread).expect("a thread"),
+                },
+            ),
+            (
+                &ada,
+                DiscussionChange::MessageDeleted {
+                    message_id: message(3, &ada, None).id,
+                    message: None,
+                },
+            ),
+            (&ada, DiscussionChange::ThreadDeleted),
+        ];
+        (13..)
+            .zip(changes)
+            .map(|(discussion_count, (person, change))| ToldDiscussionEvent {
+                discussion_count,
+                thread_id: THREAD_ID.to_owned(),
+                user_id: person.id.clone(),
+                user_name: person.name.clone(),
+                change,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn no_debug_text_of_an_event_holds_what_somebody_wrote() {
+        for event in discussion_events() {
+            let message = ServerMessage::Discussion(&event);
+            let told = ToldText::new(message.text().expect("a message"));
+            for debug_text in [format!("{message:?}"), format!("{told:?}")] {
+                for written in ["complete", "Not yet", "Yes."] {
+                    assert!(!debug_text.contains(written));
+                }
+            }
+        }
     }
 
     #[test]

@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 Told by the server
+- [x] Part 1 Told by the server (2026-12-29; its Rust tests have not run yet, CI on the commit is open)
 - [ ] Part 2 Live panel and badges
 - [ ] Part 3 Writing undisturbed
 - [ ] Part 4 Mentions on the server
@@ -93,12 +93,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D8 (2026-12-28, adviser): a mail that waits its two minutes has no place among the 1,000 of the mail queue; those that wait have a limit of 1,000 of their own, and beyond it a new one is dropped with a warning. Reason: a busy diagram must never push out the mail of a password reset.
 - D9 (2026-12-28, adviser): waiting mails are lost at a restart, as every mail is (D25). Reason: the message still shows as unread, and a stored queue would hold nothing else.
 - D10 (2026-12-28, adviser): a mention wins over an answer: whoever gets the one gets no other for that message, also when they turned mentions off. Reason: they chose not to hear of it.
+- D11 (2026-12-29, part 1): `discussion_read` goes to every connection of the person, the tab that sent the request too. Reason: a REST request does not name its connection, and the message only repeats what that tab knows.
+- D12 (2026-12-29, part 1): an event has `user_name` beside `user_id`. Reason: RT-03.4 says "Omar deleted this discussion.", and who deleted it need not be among the people who are here.
+- D13 (2026-12-29, part 1): `message_deleted` has `message_id` and `message`, the first message without its text when it stays, else null. Reason: the REST answer is an empty 204, so the event says what the thread has from then on.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 7.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D10.
-- Files: none yet.
+- Done: part 1. Each stored write goes through `LiveService::write_discussion` (`crates/dbtablesketch-server/src/features/live/service.rs`), which runs it to its end and tells everybody through `DiscussionListeners` (`features/live/discussion_listeners.rs`, a lock of its own, no batch waits for it). The repository's writes answer `StoredWrite { answer, discussion_count }`, with `None` when nothing changed. The events are in `features/discussions/told_event.rs`.
+- Checked on the laptop: `cargo clippy --all-targets`, `cargo fmt --check` and `bun run check` pass. Not run yet, CI on the part's commit is still open: `tests/live_discussions.rs` (9 tests), `tests/live_discussions_access.rs` (2 tests), the examples test and a `Debug` test in `features/live/messages.rs`, `packages/core-protocol/src/live.test.ts`, and every older server test on the changed repository.
+- The commit the part started from (`0758a508`) had no failed check, with some still running.
+- Left: parts 2 to 7.
+- For part 2, first: read the check runs of part 1's commit and fix what failed. Compare `live_batch_speed` (step "Batches and typed code on 2,000 tables" in the jobs rust (ubuntu-latest) and server tests (PostgreSQL 15)) with the earlier numbers below, and write both here: Done when of part 1 asks for it.
+  - Before (from `docs/plans/archive/live-editor/README.md`, the slowest of 100 beside storing it, SQLite and PostgreSQL): moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20; storing one 2.8 ms at most. The way of a batch has only one new check in it, whether a level changed meanwhile.
+- For part 2, the messages: the types are in `packages/core-protocol/src/live.ts` (`LiveDiscussionMessage`, `LiveDiscussionCountMessage`, `LiveDiscussionReadMessage`, and `discussion_count` on `joined`), with an example of each in `fixtures/live-messages.json`. An event with a count not above the known one is ignored; one that is not the next, and each `discussion_count`, means read again. `message_added` also opens a resolved thread again. `discussion_read` with nulls comes after Mark all as read: read the numbers again. The editor ignores all of them today (`#receive` in `live-session.svelte.ts` has no case for them).
+- Decisions: D1 to D13; D11 to D13 are new.
+- Files: `docs/plans/09-core-interface.md` (Discussions on the connection) has the protocol as built. No line in `CHANGELOG.md` yet: nobody sees anything new before part 2.
 - Open questions: none.

@@ -197,6 +197,7 @@ export function joinedAt(revision: number, access: LiveAccess = "edit"): LiveSer
     connection_id: "0193b8a0-0000-7000-8000-0000000000c1",
     user_id: "sara",
     people: [],
+    discussion_count: 0,
   };
 }
 

@@ -203,6 +203,13 @@ impl ConnectionPlace {
     }
 }
 
+impl ConnectionPlace {
+    /// Whether a change of access came that [`ConnectionPlace::next_notice`] has not answered yet.
+    pub(super) fn has_waiting_access_change(&self) -> bool {
+        self.access_news.has_changed().unwrap_or(false)
+    }
+}
+
 impl Drop for ConnectionPlace {
     fn drop(&mut self) {
         self.connections.people().remove(&self.number);

@@ -3,6 +3,7 @@
 
 mod code_readings;
 pub mod connection;
+mod discussion_listeners;
 pub mod handlers;
 pub mod live_diagram;
 pub mod messages;

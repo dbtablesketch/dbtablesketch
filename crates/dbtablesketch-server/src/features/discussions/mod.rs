@@ -10,3 +10,4 @@ pub mod page;
 pub mod repository;
 pub mod routes;
 pub mod service;
+pub mod told_event;
