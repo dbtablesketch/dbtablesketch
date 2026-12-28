@@ -921,3 +921,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   criteria ticked, 1087 / 1389; archived.
 - 2026-12-29: Merged the pictures of a large diagram (#1268, four parts): 4
   criteria ticked, 1091 / 1389; archived.
+- 2026-12-29: The fold's CI failed on DS-03.7: the badges' tests pressed Zoom
+  out while the zoom was still gliding and went past 50%. The helper now
+  waits for each step (`discussion-badge-steps.ts`, the same change as on
+  `feat/discussions-live-and-mails`), and goes to `develop` with this fold.
