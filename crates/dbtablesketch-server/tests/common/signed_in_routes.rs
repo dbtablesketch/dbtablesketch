@@ -2,7 +2,7 @@
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-pub const SIGNED_IN_API_ROUTES: [(&str, &str); 58] = [
+pub const SIGNED_IN_API_ROUTES: [(&str, &str); 70] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
     ("POST", "/api/account/email-confirmation"),
@@ -18,6 +18,39 @@ pub const SIGNED_IN_API_ROUTES: [(&str, &str); 58] = [
     ("PUT", "/api/diagrams/some-diagram/place"),
     ("GET", "/api/diagrams/some-diagram/live"),
     ("POST", "/api/diagrams/some-diagram/embed-tokens"),
+    ("GET", "/api/diagrams/some-diagram/discussions"),
+    ("GET", "/api/diagrams/some-diagram/discussions/summary"),
+    ("PUT", "/api/diagrams/some-diagram/discussions/read"),
+    ("GET", "/api/diagrams/some-diagram/discussions/some-thread"),
+    (
+        "PUT",
+        "/api/diagrams/some-diagram/discussions/some-thread/read",
+    ),
+    ("POST", "/api/diagrams/some-diagram/discussions"),
+    (
+        "POST",
+        "/api/diagrams/some-diagram/discussions/some-thread/messages",
+    ),
+    (
+        "PUT",
+        "/api/diagrams/some-diagram/discussions/some-thread/status",
+    ),
+    (
+        "PUT",
+        "/api/diagrams/some-diagram/discussions/some-thread/anchor",
+    ),
+    (
+        "PUT",
+        "/api/diagrams/some-diagram/discussions/some-thread/messages/some-message",
+    ),
+    (
+        "DELETE",
+        "/api/diagrams/some-diagram/discussions/some-thread/messages/some-message",
+    ),
+    (
+        "DELETE",
+        "/api/diagrams/some-diagram/discussions/some-thread",
+    ),
     ("POST", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions/some-version"),

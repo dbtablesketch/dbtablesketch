@@ -1,0 +1,325 @@
+//! The port the discussions are stored behind.
+
+use async_trait::async_trait;
+use serde::Serialize;
+use time::OffsetDateTime;
+
+use super::anchor::Anchor;
+use crate::error::AppError;
+use crate::features::access::level::LevelCheck;
+
+/// Somebody as an answer about a discussion names them: never an email, a level or a team.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Participant {
+    /// The account's id.
+    pub id: String,
+    /// The name the account has now.
+    pub name: String,
+}
+
+/// A message to store. Not `Debug`, so its text stays out of every log line.
+#[derive(Clone)]
+pub struct NewMessage {
+    /// The id its sender gave it, a UUID v7.
+    pub id: String,
+    /// The text as typed, already checked.
+    pub text: String,
+    /// When it was sent.
+    pub created_at: OffsetDateTime,
+}
+
+/// The text a message gets in place of its own. Not `Debug`, so it stays out of every log line.
+#[derive(Clone)]
+pub struct NewText {
+    /// The text as typed, already checked.
+    pub text: String,
+    /// When it was changed.
+    pub changed_at: OffsetDateTime,
+}
+
+/// A thread to store with its first message. Not `Debug`, as the message is not.
+#[derive(Clone)]
+pub struct NewThread {
+    /// The id its sender gave it, a UUID v7.
+    pub id: String,
+    /// The diagram it belongs to.
+    pub diagram_id: String,
+    /// What it is about.
+    pub anchor: Anchor,
+    /// Whether the diagram has the anchor's object. It is judged only after a thread sent again was
+    /// looked for, which answers also when the object is gone meanwhile.
+    pub is_anchor_in_diagram: bool,
+    /// Its first message.
+    pub first_message: NewMessage,
+}
+
+/// What to attach a thread to.
+#[derive(Clone, Debug)]
+pub struct NewAnchor {
+    /// What the thread is about from now on.
+    pub anchor: Anchor,
+    /// Whether the diagram has the anchor's object. It is judged only after the thread was looked for.
+    pub is_in_diagram: bool,
+}
+
+/// A stored message. Not `Debug`, so its text stays out of every log line.
+#[derive(Clone)]
+pub struct StoredMessage {
+    /// The message's id.
+    pub id: String,
+    /// Its place in the thread, never used again.
+    pub number: i64,
+    /// Who wrote it, `None` when the account is deleted.
+    pub author: Option<Participant>,
+    /// The text as typed, `None` for a deleted first message.
+    pub text: Option<String>,
+    /// When it was sent.
+    pub created_at: OffsetDateTime,
+    /// When its text was last changed, `None` for never.
+    pub edited_at: Option<OffsetDateTime>,
+}
+
+/// A stored thread with messages of it. Not `Debug`, as the messages are not.
+#[derive(Clone)]
+pub struct StoredThread {
+    /// The thread's id.
+    pub id: String,
+    /// What it is about.
+    pub anchor: Anchor,
+    /// Who started it, `None` when the account is deleted.
+    pub started_by: Option<Participant>,
+    /// When it was started.
+    pub started_at: OffsetDateTime,
+    /// When it was resolved, `None` while it is open.
+    pub resolved_at: Option<OffsetDateTime>,
+    /// Who resolved it, `None` while it is open and when the account is deleted.
+    pub resolved_by: Option<Participant>,
+    /// Messages of it in their order.
+    pub messages: Vec<StoredMessage>,
+}
+
+/// Whether a thread is open, as the API writes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThreadStatus {
+    /// Nobody has resolved it, or it was opened again.
+    Open,
+    /// Somebody resolved it.
+    Resolved,
+}
+
+impl ThreadStatus {
+    /// The status this text names, `None` for any other text.
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "open" => Some(Self::Open),
+            "resolved" => Some(Self::Resolved),
+            _ => None,
+        }
+    }
+}
+
+/// How far a person has read the discussions of a diagram.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadingPosition {
+    /// The diagram's `discussion_count`.
+    pub discussion_count: i64,
+    /// Every message stored at a count up to this one counts as read.
+    pub read_before: i64,
+}
+
+/// Whose marks decide what is unread.
+#[derive(Clone, Copy, Debug)]
+pub struct Reader<'a> {
+    /// The person.
+    pub user_id: &'a str,
+    /// Their [`ReadingPosition::read_before`] in the diagram.
+    pub read_before: i64,
+}
+
+/// Which entries of a list to read: the newest ones before a place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PagePlace {
+    /// Only entries whose place is below this one.
+    pub before: i64,
+    /// The most to read.
+    pub most: i64,
+}
+
+/// A thread as the list shows it. Not `Debug`, as it holds the beginning of a text.
+#[derive(Clone)]
+pub struct ListedThread {
+    /// The thread's id.
+    pub id: String,
+    /// What it is about.
+    pub anchor: Anchor,
+    /// The beginning of its first message, `None` when that one is deleted.
+    pub first_message_beginning: Option<String>,
+    /// How many messages came after the first.
+    pub answer_count: i64,
+    /// Who wrote its newest message, `None` when the account is deleted.
+    pub newest_author: Option<Participant>,
+    /// When its newest message was sent.
+    pub newest_created_at: OffsetDateTime,
+    /// Whether the reader has not seen a message of somebody else in it.
+    pub is_unread: bool,
+    /// The count its newest message was stored at, which is its place in the list.
+    pub newest_stored_at_count: i64,
+}
+
+/// How many threads one anchor has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnchorNumbers {
+    /// The anchor.
+    pub anchor: Anchor,
+    /// Its open threads.
+    pub open_count: i64,
+    /// Those of them the reader has not read to the end.
+    pub unread_open_count: i64,
+    /// Its unread threads, open or resolved.
+    pub unread_count: i64,
+}
+
+/// Where the discussions are stored. Each write judges the person's level in its own transaction,
+/// refused as [`LevelCheck::judge`] does, and has the diagram's row locked from there on, so two writes
+/// on one diagram come one after the other. A write that changes a thread or a message raises the
+/// diagram's `discussion_count` by one, and one that finds nothing to change does not; what a person has read is theirs alone and raises nothing. Neither
+/// changes anything else of the diagram. The reads judge no level: whoever calls them has asked.
+#[async_trait]
+pub trait DiscussionRepository: Send + Sync {
+    /// Stores the thread and its first message by the person of `level_check`, and answers it. When it
+    /// is that person's own, sent again with the same two ids, it answers the stored one with its
+    /// first message and stores nothing. `IdTaken` when anything else has one of the ids, then
+    /// `AnchorNotFound` when the diagram lacks the object.
+    async fn start_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        new_thread: NewThread,
+    ) -> Result<StoredThread, AppError>;
+
+    /// Stores a message by the person of `level_check` at the end of the thread and answers it; a
+    /// resolved thread is open again with it (DS-04.2). When it is that person's own of this thread,
+    /// sent again, it answers the stored one and stores nothing. `NotFound` when the diagram has no
+    /// such thread, `IdTaken` when another message has the id.
+    async fn add_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        new_message: NewMessage,
+    ) -> Result<StoredMessage, AppError>;
+
+    /// Resolves the thread for the person of `level_check` at this time, or opens it again, and answers
+    /// it without its messages. One that has the status already stays as it is, with the person and the
+    /// time that resolved it first (DS-04.3). Its place in the list and what anybody has read stay.
+    /// `NotFound` when the diagram has no such thread.
+    async fn set_thread_status(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        status: ThreadStatus,
+        changed_at: OffsetDateTime,
+    ) -> Result<StoredThread, AppError>;
+
+    /// Attaches the thread to the anchor and answers it without its messages. Its status, its place in
+    /// the list and what anybody has read stay (DS-05.4), and the last name of its old object goes.
+    /// `NotFound` when the diagram has no such thread, then `AnchorNotFound` when it lacks the object.
+    async fn attach_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        new_anchor: NewAnchor,
+    ) -> Result<StoredThread, AppError>;
+
+    /// Gives the message another text for the person of `level_check`, who has to be its author, and
+    /// answers it. The earlier text is kept nowhere, and the text it has already changes nothing.
+    /// `NotFound` when the diagram has no such thread or the thread no such message, or a deleted one,
+    /// then `Forbidden` when somebody else wrote it.
+    async fn change_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+        new_text: NewText,
+    ) -> Result<StoredMessage, AppError>;
+
+    /// Deletes the message for the person of `level_check`; somebody else's needs the level edit, which
+    /// is judged in the same transaction. A first message with answers stays without its text, and the
+    /// last message that has a text takes the thread along (DS-06.5). The thread's status stays.
+    /// `NotFound` as in [`DiscussionRepository::change_message`].
+    async fn delete_message(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError>;
+
+    /// Deletes the thread with its messages and everybody's marks for the person of `level_check`. It
+    /// needs the level edit unless they started it and every message in it is theirs, both judged in the
+    /// same transaction; a message of a deleted account is somebody else's (DS-06.4). `NotFound` when
+    /// the diagram has no such thread.
+    async fn delete_thread(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+    ) -> Result<(), AppError>;
+
+    /// How far the person of `level_check` has read in the diagram. The first time they ask, everything
+    /// there counts as read from then on, which is stored (DS-03.6).
+    async fn find_reading_position(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+    ) -> Result<ReadingPosition, AppError>;
+
+    /// The diagram's threads with this status by their newest message, the newest first. A thread's
+    /// place is its `newest_stored_at_count`.
+    async fn list_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+        status: ThreadStatus,
+        place: PagePlace,
+    ) -> Result<Vec<ListedThread>, AppError>;
+
+    /// The thread with the newest messages before the place, which is a message's number, the newest
+    /// first. `None` when the diagram has no such thread.
+    async fn find_thread(
+        &self,
+        diagram_id: &str,
+        thread_id: &str,
+        place: PagePlace,
+    ) -> Result<Option<StoredThread>, AppError>;
+
+    /// The numbers of every anchor of the diagram that has a thread.
+    async fn count_threads(
+        &self,
+        diagram_id: &str,
+        reader: Reader<'_>,
+    ) -> Result<Vec<AnchorNumbers>, AppError>;
+
+    /// Marks the thread as read up to this message for the person of `level_check`. A mark that is
+    /// further already stays. `NotFound` when the diagram has no such thread or the thread no such
+    /// message.
+    async fn mark_thread_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        thread_id: &str,
+        message_id: &str,
+    ) -> Result<(), AppError>;
+
+    /// Marks every message stored up to this count as read for the person of `level_check`, and none
+    /// after the diagram's own count. A mark that is further already stays.
+    async fn mark_all_read(
+        &self,
+        level_check: LevelCheck<'_>,
+        diagram_id: &str,
+        seen_count: i64,
+    ) -> Result<(), AppError>;
+}

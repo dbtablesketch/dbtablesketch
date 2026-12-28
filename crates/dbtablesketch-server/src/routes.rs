@@ -22,6 +22,7 @@ use crate::features::auth::guards::{
     SIGN_IN_PAGE_PATH, refuse_cross_origin_requests, require_setup, sign_in_page_location,
 };
 use crate::features::diagrams::routes::diagram_routes;
+use crate::features::discussions::routes::discussion_routes;
 use crate::features::email::routes::email_routes;
 use crate::features::email_confirmation::routes::email_confirmation_routes;
 use crate::features::email_confirmation::service::CONFIRMATION_PAGE_PATH;
@@ -147,6 +148,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(live_routes())
         .merge(version_routes())
         .merge(sharing_routes())
+        .merge(discussion_routes())
         .merge(embed_routes())
         .merge(grant_routes())
         .merge(team_routes())

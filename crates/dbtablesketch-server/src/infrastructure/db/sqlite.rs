@@ -4,6 +4,7 @@ mod account_deletion;
 mod audit_events;
 mod batches;
 mod diagram_moves;
+mod discussions;
 mod documents;
 mod email_confirmations;
 mod embed_tokens;
@@ -121,15 +122,26 @@ impl SqliteDatabase {
         diagram_id: &str,
     ) -> Result<Transaction<'static, Sqlite>, AppError> {
         let mut transaction = self.writer.begin().await.map_err(AppError::internal)?;
-        let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(""))
-            .bind(diagram_id)
-            .bind(level_check.user_id)
-            .fetch_all(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        level_check.judge(highest_level(levels)?)?;
+        check_level_for_write(&mut transaction, level_check, diagram_id).await?;
         Ok(transaction)
     }
+}
+
+/// Asks for a level on a diagram inside a write's transaction, refused as [`LevelCheck::judge`]
+/// does.
+async fn check_level_for_write(
+    transaction: &mut Transaction<'static, Sqlite>,
+    level_check: LevelCheck<'_>,
+    diagram_id: &str,
+) -> Result<(), AppError> {
+    let levels = sqlx::query_scalar::<_, String>(diagram_levels_sql!(""))
+        .bind(diagram_id)
+        .bind(level_check.user_id)
+        .fetch_all(&mut **transaction)
+        .await
+        .map_err(AppError::internal)?;
+    level_check.judge(highest_level(levels)?)?;
+    Ok(())
 }
 
 /// Creates the data folder when it is missing, opens (or creates) the app database, applies every

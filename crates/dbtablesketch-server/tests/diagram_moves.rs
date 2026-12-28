@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use common::audit_log::{clear_audit_events, event_by, hide_audit_events, stored_events};
 use common::diagram_requests::MISSING_DIAGRAM_ID;
+use common::discussion_steps::{discussions_path, insert_thread, numbered_id};
 use common::invitation_steps::{InvitedTo, assert_error, invitation_count, member_accepts};
 use common::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, MEMBER_EMAIL, diagram_path, fake_png,
@@ -31,13 +32,15 @@ const COLLEAGUE_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000003";
 const GUEST_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000004";
 
 /// The tables whose rows stay with a diagram that moves.
-const STAYING_TABLES: [&str; 6] = [
+const STAYING_TABLES: [&str; 8] = [
     "diagram_batches",
+    "diagram_discussion_reads",
     "diagram_documents",
     "diagram_favorites",
     "diagram_share_images",
     "diagram_thumbnails",
     "diagram_versions",
+    "discussion_threads",
 ];
 
 /// The tables whose rows a diagram loses when it moves.
@@ -362,9 +365,13 @@ async fn fill_library(team_server: &TeamServer) {
         "INSERT INTO folders (id, team_id, name) \
          SELECT 'drafts', team_id, 'Drafts' FROM diagrams",
         "UPDATE diagrams SET folder_id = 'drafts'",
+        "INSERT INTO diagram_discussion_reads (diagram_id, user_id, read_before) \
+         SELECT diagrams.id, users.id, 0 FROM diagrams CROSS JOIN users \
+         WHERE users.role = 'admin'",
     ] {
         database.execute(sql, &[]).await;
     }
+    insert_thread(database, &numbered_id(0xd0), LIBRARY_ID, MEMBER_USER_ID).await;
     InvitedTo::Diagram
         .owner_invites(team_server, "new@example.com", "view")
         .await;
@@ -380,7 +387,7 @@ async fn stored_library(team_server: &TeamServer) -> Vec<Vec<String>> {
         .database
         .text_rows(
             "SELECT id, CAST(revision AS TEXT), name, description, dialect, \
-             CAST(table_count AS TEXT), created_at, updated_at, visibility, share_id, \
+             CAST(table_count AS TEXT), CAST(discussion_count AS TEXT), created_at, updated_at, visibility, share_id, \
              COALESCE(creator_user_id, '') FROM diagrams WHERE id = ?",
             &[LIBRARY_ID],
         )
@@ -756,6 +763,49 @@ async fn assert_only_in_lab(team_server: &TeamServer, lab_id: &str, case: &str) 
         "{case}: the groups' grants"
     );
     assert_eq!(team_server.member_level().await, None, "{case}");
+}
+
+// AC: DS-06.7
+#[tokio::test]
+async fn ds_06_7_a_moved_diagram_takes_its_discussions_and_who_lost_it_finds_none() {
+    let (team_server, lab_id) = start_between_teams("move-discussions").await;
+    let thread_id = numbered_id(0xd0);
+    let database = &team_server.server.database;
+    insert_thread(database, &thread_id, LIBRARY_ID, MEMBER_USER_ID).await;
+    let list_path = discussions_path(LIBRARY_ID);
+    let thread_path = format!("{list_path}/{thread_id}");
+    // The thread's one message has its id.
+    let message_path = format!("{thread_path}/messages/{thread_id}");
+    let thread_before = team_server
+        .member_sends(Method::GET, &thread_path, None)
+        .await;
+    assert_eq!(thread_before.status, StatusCode::OK);
+
+    let moved = owner_moves(&team_server, Some(&lab_id)).await;
+    assert_eq!(moved.status, StatusCode::NO_CONTENT);
+
+    let contents_before = database.contents().await;
+    let new_text = json!({ "text": "Mine" }).to_string();
+    for (method, path, body) in [
+        (Method::GET, &list_path, None),
+        (Method::GET, &thread_path, None),
+        (Method::PUT, &message_path, Some(new_text.as_str())),
+        (Method::DELETE, &message_path, None),
+        (Method::DELETE, &thread_path, None),
+    ] {
+        let answer = team_server.member_sends(method.clone(), path, body).await;
+        let missing_path = path.replace(LIBRARY_ID, MISSING_DIAGRAM_ID);
+        let missing_answer = team_server
+            .member_sends(method.clone(), &missing_path, body)
+            .await;
+        assert_eq!(answer.status, StatusCode::NOT_FOUND, "{method}");
+        assert!(answer == missing_answer, "{method}: as an unknown diagram");
+    }
+    assert!(database.contents().await == contents_before);
+    let thread_after = team_server
+        .owner_sends(Method::GET, &thread_path, None)
+        .await;
+    assert!(thread_after == thread_before, "the thread is the same");
 }
 
 // AC: DM-06.6

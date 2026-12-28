@@ -38,9 +38,17 @@ const COUNT_TIES_TO_TEAMS: &str = "SELECT \
      JOIN diagrams ON diagrams.id = diagram_user_grants.diagram_id \
      WHERE diagram_user_grants.user_id = $1 AND diagrams.team_id IS NOT NULL)";
 
-/// Locks the diagrams of the person `$1` and those they made in teams.
+/// Locks the diagrams of the person `$1`, those they made in teams and those they discussed, whose
+/// threads and messages lose their name: a request that deletes a thread holds its diagram and then
+/// takes the same rows in another order.
 const LOCK_OWN_DIAGRAMS: &str = "SELECT id FROM diagrams \
-     WHERE owner_user_id = $1 OR creator_user_id = $1 ORDER BY id FOR UPDATE";
+     WHERE owner_user_id = $1 OR creator_user_id = $1 \
+     OR id IN (SELECT diagram_id FROM discussion_threads \
+     WHERE started_by = $1 OR resolved_by = $1) \
+     OR id IN (SELECT discussion_threads.diagram_id FROM discussion_messages \
+     JOIN discussion_threads ON discussion_threads.id = discussion_messages.thread_id \
+     WHERE discussion_messages.author_user_id = $1) \
+     ORDER BY id FOR UPDATE";
 
 /// Locks the diagrams of the team `$1`.
 const LOCK_TEAM_DIAGRAMS: &str =
