@@ -33,6 +33,9 @@ pub struct AccountFacts {
     pub has_password: bool,
     /// Whether the account is connected to the provider in use (TM-08.6).
     pub provider_connected: bool,
+    /// The names of the teams the person is in because of the provider, by name: disconnecting ends these
+    /// memberships.
+    pub teams_from_provider: Vec<String>,
 }
 
 impl AccountBody {

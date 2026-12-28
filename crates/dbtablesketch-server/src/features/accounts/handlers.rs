@@ -62,6 +62,7 @@ async fn account_body(
         email_confirmed: account_service.is_email_confirmed(&user).await?,
         has_password: account_service.has_password(&user).await?,
         provider_connected: connection_service.is_connected(&user.id).await?,
+        teams_from_provider: connection_service.list_team_names(&user.id).await?,
     };
     Ok(Json(AccountBody::new(user, facts)))
 }

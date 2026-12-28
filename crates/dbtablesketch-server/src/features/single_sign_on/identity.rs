@@ -25,6 +25,11 @@ impl ProviderClaims {
         Self(claims)
     }
 
+    /// The claim as the provider wrote it, `None` when the token does not have it.
+    pub fn value(&self, name: &str) -> Option<&Value> {
+        self.0.get(name)
+    }
+
     /// The claim when it is a text.
     pub fn text(&self, name: &str) -> Option<&str> {
         self.0.get(name)?.as_str()

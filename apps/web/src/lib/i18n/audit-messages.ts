@@ -62,6 +62,8 @@ export const auditMessages = {
     group_deleted: "Group deleted",
     group_member_added: "Added to a group",
     group_member_removed: "Removed from a group",
+    claim_value_added: "People from the provider taken in",
+    claim_value_removed: "People from the provider no longer taken in",
     invitation_created: "Invited to the team",
     invitation_revoked: "Team invitation revoked",
     diagram_access_given: "Diagram access given",
@@ -102,13 +104,23 @@ export const auditMessages = {
       `${actor} renamed the team from ${oldName} to ${newName}`,
     teamDeleted: (actor: string) => `${actor} deleted a team`,
     memberJoined: (person: string, role: string) => `${person} joined the team as ${role}`,
+    memberJoinedByProvider: (person: string, role: string) =>
+      `${person} joined the team as ${role} through the sign-in provider`,
     roleChanged: (actor: string, person: string, oldRole: string, newRole: string) =>
       `${actor} changed ${person}'s role from ${oldRole} to ${newRole}`,
     ownRoleChanged: (actor: string, oldRole: string, newRole: string) =>
       `${actor} changed their own role from ${oldRole} to ${newRole}`,
+    roleChangedByProvider: (person: string, oldRole: string, newRole: string) =>
+      `The sign-in provider changed ${person}'s role from ${oldRole} to ${newRole}`,
     memberRemoved: (actor: string, person: string, role: string) =>
       `${actor} removed ${person} (${role}) from the team`,
     memberLeft: (person: string, role: string) => `${person} (${role}) left the team`,
+    memberLeftByProvider: (person: string, role: string) =>
+      `${person} (${role}) is no longer in the team, which followed the sign-in provider`,
+    claimValueAdded: (actor: string, claimValue: string, role: string) =>
+      `${actor} let people with ${claimValue} at the sign-in provider join as ${role}`,
+    claimValueRemoved: (actor: string, claimValue: string) =>
+      `${actor} stopped letting people with ${claimValue} at the sign-in provider join`,
     groupCreated: (actor: string, group: string, level: string) =>
       `${actor} made the group ${group} (default level: ${level})`,
     groupRenamed: (actor: string, oldName: string, newName: string) =>
@@ -189,8 +201,12 @@ export const auditMessages = {
     signedInWithPassword: (person: string) => `${person} signed in with their password`,
     signInFailed: (person: string) =>
       `Somebody tried to sign in to the account of ${person} with a wrong password`,
-    suspendedSignInRefused: (person: string) =>
-      `Somebody tried to sign in to the suspended account of ${person} with the right password`,
+    signInRefusedFor: {
+      account_suspended: (person: string) =>
+        `Somebody tried to sign in to the suspended account of ${person} with the right password`,
+      password_sign_in_off: (person: string) =>
+        `Somebody tried to sign in to the account of ${person} with the right password, but only server admins can sign in with one`,
+    },
     signedOutEverywhere: (person: string) => `${person} signed out everywhere`,
     passwordChanged: (person: string) => `${person} changed their password`,
     passwordResetByMail: (person: string) =>

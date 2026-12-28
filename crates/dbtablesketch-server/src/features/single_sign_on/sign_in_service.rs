@@ -8,6 +8,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use time::Duration;
 
+use super::claims::TeamValues;
 use super::identity::ProviderIdentity;
 use super::joining::{
     InvitationToUse, JoinedMember, JoiningMember, has_required_claim, is_invited, new_member,
@@ -22,6 +23,7 @@ use super::sign_in_attempt::{
     ATTEMPT_LIFETIME, AttemptPurpose, AttemptSecrets, SignInAtProvider, page_after_sign_in,
     page_with_error,
 };
+use super::team_memberships::ProviderVisit;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
@@ -334,10 +336,24 @@ impl ProviderSignInService {
         let settings = &accepted.settings;
         let identity = self.vouched_identity(accepted).await?;
         let lifetime = Duration::hours(i64::from(settings.session_hours));
+        let team_values = TeamValues::of(settings, &identity.claims);
+        if matches!(team_values, TeamValues::Unreadable) {
+            tracing::warn!(
+                "the claim that names the teams of somebody who signed in could not be read, so no \
+                 membership of theirs changed"
+            );
+        }
+        let visit = ProviderVisit {
+            issuer: &identity.issuer,
+            subject: &identity.subject,
+            team_values: team_values.to_follow(),
+        };
         let mut connected_user = self.find_connected_user(&identity).await?;
         if connected_user.is_none() {
             if let Some(joined) = self.join(accepted, &identity, client_address).await? {
-                return self.start_first_session(accepted, joined, lifetime).await;
+                return self
+                    .start_first_session(accepted, joined, visit, lifetime)
+                    .await;
             }
             // Of two first sign-ins at once the other one may have made the account.
             connected_user = self.find_connected_user(&identity).await?;
@@ -345,8 +361,10 @@ impl ProviderSignInService {
         let user = connected_user.ok_or_else(|| no_account(settings))?;
         let started_session = self
             .sessions
-            .start_provider_session(user, client_address, lifetime)
-            .await?;
+            .start_provider_session(user, visit, client_address, lifetime)
+            .await?
+            // They disconnected since they were found.
+            .ok_or_else(|| no_account(settings))?;
         Ok(SignedInAtProvider {
             started_session,
             page: accepted.next().to_owned(),
@@ -414,6 +432,7 @@ impl ProviderSignInService {
         &self,
         accepted: &AcceptedAnswer,
         joined: JoinedMember,
+        visit: ProviderVisit<'_>,
         lifetime: Duration,
     ) -> Result<SignedInAtProvider, AppError> {
         let page = match &joined.used_invitation {
@@ -425,8 +444,9 @@ impl ProviderSignInService {
         };
         let started_session = self
             .sessions
-            .start_first_provider_session(joined.user, lifetime)
-            .await?;
+            .start_first_provider_session(joined.user, visit, lifetime)
+            .await?
+            .ok_or_else(|| no_account(&accepted.settings))?;
         Ok(SignedInAtProvider {
             started_session,
             page,

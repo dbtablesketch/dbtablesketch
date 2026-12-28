@@ -9,6 +9,7 @@ use super::service::{InstanceSettingsService, require_admin};
 use crate::error::AppError;
 use crate::features::auth::client_address::ClientAddress;
 use crate::features::auth::current_user::CurrentUser;
+use crate::features::auth::sign_up_service::SignUpService;
 use crate::features::email::service::EmailSettingsService;
 use crate::state::AppState;
 
@@ -44,13 +45,12 @@ pub async fn save_instance_settings(
 /// `GET /api/instance/public` (SV-05.7, SV-09.3): 200 with what the signed-out pages need
 /// (whether sign-up is open, whether email is on and the source link), with or without a session and before setup too.
 pub async fn read_public_instance(
-    State(instance_settings_service): State<InstanceSettingsService>,
+    State(sign_up_service): State<SignUpService>,
     State(email_settings_service): State<EmailSettingsService>,
     State(app_state): State<AppState>,
 ) -> Result<Json<PublicInstanceBody>, AppError> {
-    let settings = instance_settings_service.read().await?;
     Ok(Json(PublicInstanceBody {
-        sign_up_open: settings.sign_up_open,
+        sign_up_open: sign_up_service.is_sign_up_open().await?,
         email_on: email_settings_service.working_settings().await?.is_some(),
         source_url: app_state.source_link(),
     }))

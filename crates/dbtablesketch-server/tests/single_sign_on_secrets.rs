@@ -45,6 +45,9 @@ async fn sign_in_secrets(
     provider: &FakeOpenIdProvider,
 ) -> Vec<(&'static str, String)> {
     server.connect(&provider.issuer, MEMBER_USER_ID).await;
+    server
+        .save_accepted(json!({ "sso_groups_claim": "groups" }))
+        .await;
     let mut secrets = vec![
         ("the code", PROVIDER_CODE.to_owned()),
         ("the subject", CONNECTED_SUBJECT.to_owned()),
@@ -60,6 +63,8 @@ async fn sign_in_secrets(
         secrets.push(("the verifier", verifiers[0][0].clone()));
         let mut claims = server.good_claims(provider, &browser);
         claims["email"] = json!("claimed@example.com");
+        // Not a text or a list of texts, which is worth a warning (TM-10.5).
+        claims["groups"] = json!({ "group-of-the-person": true });
         if !is_good {
             claims["aud"] = json!("audience-of-another-client");
         }
@@ -108,12 +113,13 @@ async fn sign_in_secrets(
         ("another nonce", browser.nonce),
         ("another browser's token", browser.browser_token),
     ]);
+    secrets.push(("a group", "group-of-the-person".to_owned()));
     secrets.push(("a claimed email", "claimed@example.com".to_owned()));
     secrets.push(("a claim", "audience-of-another-client".to_owned()));
     secrets
 }
 
-// AC: TM-08.1, TM-08.3
+// AC: TM-08.1, TM-08.3, TM-10.5
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn tm_08_1_no_answer_log_line_or_table_holds_a_secret_of_single_sign_on() {
     let captured_logs = CapturedLogs::default();
@@ -186,6 +192,10 @@ async fn tm_08_1_no_answer_log_line_or_table_holds_a_secret_of_single_sign_on() 
     assert!(
         logs.contains("the sign-in provider names another issuer"),
         "the provider's problems are captured"
+    );
+    assert!(
+        logs.contains("the claim that names the teams of somebody who signed in could not be read"),
+        "the unclear claim is captured"
     );
     assert!(
         logs.contains("the ID token is for another client"),

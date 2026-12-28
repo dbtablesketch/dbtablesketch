@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::SecretSetting;
 use crate::error::FieldError;
+use crate::features::accounts::repository::ADMIN_ROLE;
 use crate::features::audit::event::AuditDetails;
 use crate::features::instance::repository::SettingChange;
 use crate::infrastructure::instance_key::{EncryptionError, InstanceKey};
@@ -285,7 +286,8 @@ pub struct SingleSignOnSettings {
     pub groups_claim: String,
     /// The hours a session from the provider lasts (TM-08.7).
     pub session_hours: u16,
-    /// Whether people can sign in with a password (TM-08.8).
+    /// Whether people can sign in with a password (TM-08.8). Without a provider they always can: nobody
+    /// but the instance admins could sign in otherwise.
     pub password_sign_in: bool,
 }
 
@@ -317,6 +319,7 @@ impl SingleSignOnSettings {
                     value.clone().unwrap_or_default(),
                 ),
             };
+        let has_provider = !client.issuer.is_empty();
         Self {
             client,
             client_secret,
@@ -328,13 +331,25 @@ impl SingleSignOnSettings {
             required_claim_value,
             groups_claim: text_in_use(&given.groups_claim, &stored.sso_groups_claim),
             session_hours: given.session_hours.unwrap_or(stored.sso_session_hours),
-            password_sign_in: given.password_sign_in.unwrap_or(stored.password_sign_in),
+            password_sign_in: given.password_sign_in.unwrap_or(stored.password_sign_in)
+                || !has_provider,
         }
     }
 
     /// Whether a provider is set. Signing in there works only without a [`Self::problems`] entry.
     pub fn has_provider(&self) -> bool {
         !self.client.issuer.is_empty()
+    }
+
+    /// Whether teams take members from the provider (TM-10), which then decides about those it made.
+    pub fn fills_teams(&self) -> bool {
+        self.has_provider() && !self.groups_claim.is_empty()
+    }
+
+    /// Whether somebody with this role on the instance can sign in with a password (TM-08.8). An instance
+    /// admin always can, also while the provider is down.
+    pub fn takes_password_of(&self, instance_role: &str) -> bool {
+        self.password_sign_in || instance_role == ADMIN_ROLE
     }
 
     /// The provider's name for people: "Continue with <name>".

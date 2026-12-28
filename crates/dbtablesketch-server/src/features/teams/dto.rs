@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::repository::{Team, TeamMember};
+use super::repository::{ClaimValue, Team, TeamMember};
 use super::role::TeamRole;
 
 /// The body of `POST /api/teams` and `PATCH /api/teams/{team_id}` (TM-01.1). A missing name counts
@@ -63,6 +63,9 @@ pub struct TeamMemberBody {
     pub email: String,
     /// The person's role in the team.
     pub role: TeamRole,
+    /// Whether they are in it because of the sign-in provider, which then decides about their role
+    /// (TM-10.4).
+    pub is_from_provider: bool,
 }
 
 impl From<TeamMember> for TeamMemberBody {
@@ -72,6 +75,45 @@ impl From<TeamMember> for TeamMemberBody {
             name: member.name,
             email: member.email,
             role: member.role,
+            is_from_provider: member.is_from_provider,
+        }
+    }
+}
+
+/// The body of `POST /api/teams/{team_id}/claim-values` (TM-10.1). A missing field counts as empty.
+#[derive(Debug, Deserialize)]
+pub struct AddClaimValueRequest {
+    /// The value as the provider writes it.
+    #[serde(default)]
+    pub value: String,
+    /// `member` or `admin`.
+    #[serde(default)]
+    pub role: String,
+}
+
+/// The body of `DELETE /api/teams/{team_id}/claim-values` (TM-10.6). A value can hold any character, a
+/// slash above all, so it is in no path.
+#[derive(Debug, Deserialize)]
+pub struct RemoveClaimValueRequest {
+    /// The value.
+    #[serde(default)]
+    pub value: String,
+}
+
+/// A value of the provider's claim whose people a team takes.
+#[derive(Debug, Serialize)]
+pub struct ClaimValueBody {
+    /// The value.
+    pub value: String,
+    /// The role they get, `member` or `admin`.
+    pub role: TeamRole,
+}
+
+impl From<ClaimValue> for ClaimValueBody {
+    fn from(claim_value: ClaimValue) -> Self {
+        Self {
+            value: claim_value.value,
+            role: claim_value.role,
         }
     }
 }

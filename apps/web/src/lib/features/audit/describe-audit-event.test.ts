@@ -63,6 +63,36 @@ test.each<[string, Partial<AuditEvent>, string]>([
     "Ben changed their own role from owner to admin",
   ],
   [
+    "member_joined",
+    { person: ben, details: { role: { old: null, new: "member" }, way: "provider" } },
+    "Ben joined the team as member through the sign-in provider",
+  ],
+  [
+    "member_role_changed",
+    { person: ben, details: { role: { old: "member", new: "admin" }, way: "provider" } },
+    "The sign-in provider changed Ben's role from member to admin",
+  ],
+  [
+    "member_left",
+    { person: ben, details: { role: { old: "admin", new: null }, way: "provider" } },
+    "Ben (admin) is no longer in the team, which followed the sign-in provider",
+  ],
+  [
+    "claim_value_added",
+    { details: { claim_value: "designers", role: { old: null, new: "member" } } },
+    "Mara let people with designers at the sign-in provider join as member",
+  ],
+  [
+    "claim_value_removed",
+    { details: { claim_value: "designers", role: { old: "member", new: null } } },
+    "Mara stopped letting people with designers at the sign-in provider join",
+  ],
+  [
+    "sign_in_failed",
+    { person: null, details: { way: "password", failure: "password_sign_in_off" } },
+    "Somebody tried to sign in to the account of Ben with the right password, but only server admins can sign in with one",
+  ],
+  [
     "member_removed",
     {
       subject: { type: "user", id: "gone", name: null, isDeleted: true },

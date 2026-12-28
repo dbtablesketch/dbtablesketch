@@ -13,6 +13,7 @@ use super::dto::{
     SingleSignOnSettingsBody, SingleSignOnSettingsChanges, SingleSignOnSettingsRequest,
 };
 use super::provider::{OpenIdProvider, ProviderProblem};
+use super::repository::SingleSignOnRepository;
 use super::settings::{
     GivenSingleSignOnSettings, SINGLE_SIGN_ON_SETTINGS_KEY, SingleSignOnProblem,
     SingleSignOnSettings, StoredSingleSignOnSettings,
@@ -31,6 +32,7 @@ use crate::state::AppState;
 pub struct SingleSignOnSettingsService {
     instance_settings: Arc<dyn InstanceSettingsRepository>,
     openid_provider: Arc<dyn OpenIdProvider>,
+    single_sign_on: Arc<dyn SingleSignOnRepository>,
     clock: Arc<dyn Clock>,
     instance_key: InstanceKey,
     given: Arc<GivenSingleSignOnSettings>,
@@ -42,6 +44,7 @@ impl FromRef<AppState> for SingleSignOnSettingsService {
         Self {
             instance_settings: state.instance_settings.clone(),
             openid_provider: state.openid_provider.clone(),
+            single_sign_on: state.single_sign_on.clone(),
             clock: state.clock.clone(),
             instance_key: state.instance_key.clone(),
             given: state.given_single_sign_on_settings.clone(),
@@ -60,22 +63,25 @@ impl SingleSignOnSettingsService {
         Ok(is_working.then_some(settings))
     }
 
-    /// The provider's name for people, also while signing in there does not work.
-    pub async fn provider_name(&self) -> Result<String, AppError> {
-        let settings = self.settings_in_use(&self.stored_settings().await?);
-        Ok(settings.provider_name().to_owned())
+    /// The settings in use, also while something keeps signing in at the provider from working.
+    pub async fn current_settings(&self) -> Result<SingleSignOnSettings, AppError> {
+        Ok(self.settings_in_use(&self.stored_settings().await?))
+    }
+
+    /// Whether teams take members from the provider now (TM-10).
+    pub async fn fills_teams(&self) -> Result<bool, AppError> {
+        Ok(self.current_settings().await?.fills_teams())
     }
 
     /// What keeps signing in at the provider from working although one is set.
     pub async fn problem(&self) -> Result<Option<SingleSignOnProblem>, AppError> {
-        let settings = self.settings_in_use(&self.stored_settings().await?);
-        Ok(self.problem_of(&settings))
+        Ok(self.problem_of(&self.current_settings().await?))
     }
 
     /// The settings, for the instance admin only.
     pub async fn read_for_admin(&self, user: &User) -> Result<SingleSignOnSettingsBody, AppError> {
         require_admin(user)?;
-        Ok(self.settings_body(&self.stored_settings().await?))
+        self.settings_body(&self.stored_settings().await?).await
     }
 
     /// Saves the changed fields for the instance admin and answers the settings after the save. A
@@ -98,7 +104,7 @@ impl SingleSignOnSettingsService {
             SingleSignOnSettingsChanges::from_request(&request).map_err(AppError::InvalidFields)?;
         let stored = self.stored_settings().await?;
         if request.is_empty() {
-            return Ok(self.settings_body(&stored));
+            return self.settings_body(&stored).await;
         }
         let changed = self.changed_settings(&stored, &changes)?;
         let settings_after = self.settings_in_use(&changed);
@@ -128,7 +134,7 @@ impl SingleSignOnSettingsService {
                 audit_source,
             )
             .await?;
-        Ok(self.settings_body(&changed))
+        self.settings_body(&changed).await
     }
 
     /// The stored settings with the changes, or why they are refused.
@@ -138,8 +144,13 @@ impl SingleSignOnSettingsService {
         changes: &SingleSignOnSettingsChanges,
     ) -> Result<StoredSingleSignOnSettings, AppError> {
         let mut changed = stored.clone();
-        changes.apply_without_client_secret(&mut changed);
         let before = self.settings_in_use(stored);
+        if !before.has_provider() {
+            // Turned off for a provider that the environment gave and does not any more: the next one
+            // must not turn passwords off without anybody asking for it.
+            changed.password_sign_in = true;
+        }
+        changes.apply_without_client_secret(&mut changed);
         let without_new_secret = self.settings_in_use(&changed);
         let client = &without_new_secret.client;
         match &changes.client_secret {
@@ -197,15 +208,29 @@ impl SingleSignOnSettingsService {
         settings.problems(self.has_public_url).into_iter().next()
     }
 
-    fn settings_body(&self, stored: &StoredSingleSignOnSettings) -> SingleSignOnSettingsBody {
+    async fn settings_body(
+        &self,
+        stored: &StoredSingleSignOnSettings,
+    ) -> Result<SingleSignOnSettingsBody, AppError> {
         let settings = self.settings_in_use(stored);
         let problem = self.problem_of(&settings);
-        SingleSignOnSettingsBody::new(
+        let people_not_connected = if settings.has_provider() {
+            let issuer = &settings.client.issuer;
+            Some(
+                self.single_sign_on
+                    .count_people_not_connected(issuer)
+                    .await?,
+            )
+        } else {
+            None
+        };
+        Ok(SingleSignOnSettingsBody::new(
             settings,
             problem,
+            people_not_connected,
             self.has_public_url,
             self.given.field_names(),
-        )
+        ))
     }
 }
 

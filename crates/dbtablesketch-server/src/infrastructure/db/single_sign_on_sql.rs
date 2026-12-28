@@ -101,3 +101,12 @@ pub(super) const RECORD_SIGN_IN_AGAIN: &str = "UPDATE sessions SET signed_in_aga
      WHERE token_hash = $2 AND user_id = $3 AND expires_at > $4 AND EXISTS (\
      SELECT 1 FROM external_identities WHERE external_identities.user_id = sessions.user_id \
      AND issuer = $5 AND subject = $6)";
+
+/// How many identities with the issuer `$2` and the subject `$3` the person `$1` has: one or none.
+pub(super) const COUNT_IDENTITY_OF_PERSON: &str = "SELECT COUNT(*) FROM external_identities \
+     WHERE user_id = $1 AND issuer = $2 AND subject = $3";
+
+/// How many people who are not suspended have no identity of the issuer `$1`.
+pub(super) const COUNT_PEOPLE_NOT_CONNECTED: &str = "SELECT COUNT(*) FROM users \
+     WHERE suspended_at IS NULL AND NOT EXISTS (SELECT 1 FROM external_identities \
+     WHERE external_identities.user_id = users.id AND external_identities.issuer = $1)";

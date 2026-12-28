@@ -115,6 +115,7 @@ use dbtablesketch_server::features::single_sign_on::repository::{
 };
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::features::single_sign_on::sign_in_attempt::SignInAtProvider;
+use dbtablesketch_server::features::single_sign_on::team_memberships::ProviderVisit;
 use dbtablesketch_server::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository,
 };
@@ -125,7 +126,7 @@ use dbtablesketch_server::features::teams::groups::repository::{
 };
 use dbtablesketch_server::features::teams::groups::user_group::{GroupChange, UserGroup};
 use dbtablesketch_server::features::teams::repository::{
-    NewTeam, Team, TeamMember, TeamRepository,
+    ClaimValue, NewTeam, Team, TeamMember, TeamRepository,
 };
 use dbtablesketch_server::features::teams::role::{RoleCheck, TeamRole, team_not_found};
 use dbtablesketch_server::features::update_check::build::{
@@ -1052,12 +1053,12 @@ impl PasswordResetRepository for NoPasswordResetRepository {
         Ok(())
     }
 
-    async fn is_reset_working(
+    async fn find_account_of_reset(
         &self,
         _token_hash: &str,
         _now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        Ok(false)
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        Ok(None)
     }
 
     async fn use_reset(
@@ -1333,6 +1334,7 @@ impl TeamRepository for NoTeamRepository {
         _team_id: &str,
         _member_user_id: &str,
         _new_role: TeamRole,
+        _is_provider_in_charge: bool,
         _audit_source: AuditSource<'_>,
     ) -> Result<TeamMember, AppError> {
         Err(team_not_found())
@@ -1343,6 +1345,7 @@ impl TeamRepository for NoTeamRepository {
         _user_id: &str,
         _team_id: &str,
         _member_user_id: &str,
+        _is_provider_in_charge: bool,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Err(team_not_found())
@@ -1354,6 +1357,30 @@ impl TeamRepository for NoTeamRepository {
         _team_id: &str,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn list_claim_values(&self, _team_id: &str) -> Result<Vec<ClaimValue>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn store_claim_value(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _claim_value: &ClaimValue,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Err(team_not_found())
+    }
+
+    async fn delete_claim_value(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _value: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<bool, AppError> {
         Err(team_not_found())
     }
 }
@@ -1517,6 +1544,15 @@ impl SessionRepository for SignedInSessionRepository {
         Ok(())
     }
 
+    async fn create_provider_session(
+        &self,
+        _new_session: NewSession,
+        _sign_in: Option<SignInAttempt<'_>>,
+        _visit: ProviderVisit<'_>,
+    ) -> Result<bool, AppError> {
+        Ok(true)
+    }
+
     async fn record_failed_sign_in(
         &self,
         _user_id: &str,
@@ -1611,6 +1647,14 @@ impl SingleSignOnRepository for NoSingleSignOnRepository {
         _audit_source: AuditSource<'_>,
     ) -> Result<DisconnectOutcome, AppError> {
         Ok(DisconnectOutcome::NotConnected)
+    }
+
+    async fn list_provider_team_names(&self, _user_id: &str) -> Result<Vec<String>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn count_people_not_connected(&self, _issuer: &str) -> Result<i64, AppError> {
+        Ok(0)
     }
 
     async fn record_sign_in_again(

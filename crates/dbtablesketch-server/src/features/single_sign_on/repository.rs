@@ -93,7 +93,8 @@ pub trait SingleSignOnRepository: Send + Sync {
         audit_source: AuditSource<'_>,
     ) -> Result<ConnectOutcome, AppError>;
 
-    /// Ends the person's connection to this issuer and every session of theirs that started at a
+    /// Ends the person's connection to this issuer, their memberships from the provider as a sign-in
+    /// without any value would (TM-10.3), and every session of theirs that started at a
     /// provider, but the one with the kept token hash, with the event, in one transaction. That is also
     /// where it is judged whether they have a password, so two requests at once cannot take the last way
     /// to sign in away (TM-08.6).
@@ -104,6 +105,13 @@ pub trait SingleSignOnRepository: Send + Sync {
         kept_session_token_hash: &str,
         audit_source: AuditSource<'_>,
     ) -> Result<DisconnectOutcome, AppError>;
+
+    /// The names of the teams the person is in because of the provider, which disconnecting ends, in no
+    /// order.
+    async fn list_provider_team_names(&self, user_id: &str) -> Result<Vec<String>, AppError>;
+
+    /// How many people who are not suspended have no identity of this issuer.
+    async fn count_people_not_connected(&self, issuer: &str) -> Result<i64, AppError>;
 
     /// Stores in the session that its person signed in at the provider again at `signed_in_at`
     /// (TM-08.9). `false`, and nothing stored, when the identity is not the one this person is connected

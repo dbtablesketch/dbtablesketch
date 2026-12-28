@@ -6,6 +6,7 @@ use time::OffsetDateTime;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::{AccountWay, AuditSource, SignInFailure};
+use crate::features::single_sign_on::team_memberships::ProviderVisit;
 
 /// Whether the instance has been set up: until the first user exists, page paths lead to
 /// `/setup` (SV-01.8, SV-03.1).
@@ -99,6 +100,16 @@ pub trait SessionRepository: Send + Sync {
         new_session: NewSession,
         sign_in: Option<SignInAttempt<'_>>,
     ) -> Result<(), AppError>;
+
+    /// The same for somebody the provider vouches for, whose memberships follow what it says in the same
+    /// transaction, with an event for each change (TM-10). `false`, and nothing stored, when the identity is
+    /// not this person's any more: they disconnected since it was looked up (TM-08.6).
+    async fn create_provider_session(
+        &self,
+        new_session: NewSession,
+        sign_in: Option<SignInAttempt<'_>>,
+        visit: ProviderVisit<'_>,
+    ) -> Result<bool, AppError>;
 
     /// Stores the event of a failed sign-in to this person's account (SV-12.2).
     async fn record_failed_sign_in(

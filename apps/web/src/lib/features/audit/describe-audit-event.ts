@@ -23,16 +23,34 @@ const ofInstance = (describe: AuditKindEntry["describe"]): AuditKindEntry => ({
 });
 
 const kinds: Record<AuditKind, AuditKindEntry> = {
-  member_joined: ofTeam((event) => sentences.memberJoined(subjectOf(event), newRoleOf(event))),
-  member_role_changed: ofTeam((event) =>
-    isAboutActor(event, event.subject.id)
-      ? sentences.ownRoleChanged(actorOf(event), oldRoleOf(event), newRoleOf(event))
-      : sentences.roleChanged(actorOf(event), subjectOf(event), oldRoleOf(event), newRoleOf(event)),
+  member_joined: ofTeam((event) =>
+    isByProvider(event)
+      ? sentences.memberJoinedByProvider(subjectOf(event), newRoleOf(event))
+      : sentences.memberJoined(subjectOf(event), newRoleOf(event)),
   ),
+  member_role_changed: ofTeam((event) => {
+    const roles = [oldRoleOf(event), newRoleOf(event)] as const;
+    if (isByProvider(event)) {
+      return sentences.roleChangedByProvider(subjectOf(event), ...roles);
+    }
+    return isAboutActor(event, event.subject.id)
+      ? sentences.ownRoleChanged(actorOf(event), ...roles)
+      : sentences.roleChanged(actorOf(event), subjectOf(event), ...roles);
+  }),
   member_removed: ofTeam((event) =>
     sentences.memberRemoved(actorOf(event), subjectOf(event), oldRoleOf(event)),
   ),
-  member_left: ofTeam((event) => sentences.memberLeft(subjectOf(event), oldRoleOf(event))),
+  member_left: ofTeam((event) =>
+    isByProvider(event)
+      ? sentences.memberLeftByProvider(subjectOf(event), oldRoleOf(event))
+      : sentences.memberLeft(subjectOf(event), oldRoleOf(event)),
+  ),
+  claim_value_added: ofTeam((event) =>
+    sentences.claimValueAdded(actorOf(event), textOf(event.details.claim_value), newRoleOf(event)),
+  ),
+  claim_value_removed: ofTeam((event) =>
+    sentences.claimValueRemoved(actorOf(event), textOf(event.details.claim_value)),
+  ),
   invitation_created: ofTeam((event) =>
     sentences.invited(
       actorOf(event),
@@ -127,11 +145,10 @@ const kinds: Record<AuditKind, AuditKindEntry> = {
       ? sentences.signedInWithPassword(subjectOf(event))
       : sentences.signedIn(subjectOf(event)),
   ),
-  sign_in_failed: ofInstance((event) =>
-    event.details.failure === "account_suspended"
-      ? sentences.suspendedSignInRefused(subjectOf(event))
-      : sentences.signInFailed(subjectOf(event)),
-  ),
+  sign_in_failed: ofInstance((event) => {
+    const describeFailure = entryOf(sentences.signInRefusedFor, event.details.failure);
+    return (describeFailure ?? sentences.signInFailed)(subjectOf(event));
+  }),
   signed_out_everywhere: ofInstance((event) => sentences.signedOutEverywhere(subjectOf(event))),
   password_changed: ofInstance((event) => sentences.passwordChanged(subjectOf(event))),
   password_reset: ofInstance((event) =>
@@ -218,6 +235,11 @@ export function personName({ name }: AuditPerson): string {
 
 function actorOf({ person }: Pick<AuditEvent, "person">): string {
   return person === null ? auditMessages.operator : personName(person);
+}
+
+/** Whether a membership follows the organization's sign-in provider, and nobody changed it by hand. */
+function isByProvider({ details }: AuditEvent): boolean {
+  return details.way === "provider";
 }
 
 function isAboutActor(event: AuditEvent, personId: string | undefined): boolean {

@@ -188,6 +188,9 @@ impl MailKind for PasswordResetMail {
 pub struct NoPasswordMail {
     /// The name the instance admin gave the sign-in provider.
     pub provider_name: String,
+    /// Whether a password would sign the person in. Otherwise the admin has turned that off (TM-08.8), and
+    /// the account can have one.
+    pub takes_password: bool,
 }
 
 impl MailKind for NoPasswordMail {
@@ -196,16 +199,25 @@ impl MailKind for NoPasswordMail {
     }
 
     fn subject(&self) -> String {
-        "Your DBTableSketch account has no password".to_owned()
+        if self.takes_password {
+            "Your DBTableSketch account has no password".to_owned()
+        } else {
+            "Sign in to DBTableSketch without a password".to_owned()
+        }
     }
 
     fn paragraphs(&self) -> Vec<Paragraph> {
+        let reason = if self.takes_password {
+            "Your account has no password."
+        } else {
+            "Nobody signs in to your account with a password at the moment."
+        };
         vec![
             Paragraph::Text(
                 "Somebody asked to reset the password of your DBTableSketch account.".to_owned(),
             ),
             Paragraph::Text(format!(
-                "Your account has no password. To sign in, choose \"Continue with {}\" on the \
+                "{reason} To sign in, choose \"Continue with {}\" on the \
                  sign-in page.",
                 self.provider_name
             )),
@@ -623,6 +635,7 @@ pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
         }),
         Box::new(NoPasswordMail {
             provider_name: chosen_text.to_owned(),
+            takes_password: true,
         }),
         Box::new(EmailConfirmationMail {
             confirmation_link: format!("https://diagrams.example.com/confirm-email#{chosen_text}"),

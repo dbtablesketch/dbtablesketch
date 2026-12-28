@@ -16,6 +16,7 @@ mod invitations;
 mod notifications;
 mod password_resets;
 mod place_locks;
+mod provider_memberships;
 mod single_sign_on;
 mod teams;
 mod users;
@@ -71,6 +72,7 @@ use crate::features::sharing::repository::{
     SharedVersionListEntry, SharingRepository, Visibility,
 };
 use crate::features::sharing::share_id::ShareId;
+use crate::features::single_sign_on::team_memberships::ProviderVisit;
 use crate::features::snapshots::repository::{
     NewSnapshot, OpenSnapshotOutcome, SnapshotRepository, StoredSnapshot,
 };
@@ -588,6 +590,49 @@ impl UserRepository for PostgresDatabase {
     }
 }
 
+/// Stores a session with the event of the sign-in that starts it, and locks its person until the
+/// transaction ends. A suspended account is refused (`account_suspended`).
+async fn insert_session(
+    connection: &mut PgConnection,
+    new_session: &NewSession,
+    sign_in: Option<SignInAttempt<'_>>,
+) -> Result<(), AppError> {
+    let created_at = stored_time(new_session.created_at)?;
+    let recorded = sqlx::query(user_list_sql::RECORD_SIGN_IN)
+        .bind(&created_at)
+        .bind(&new_session.user_id)
+        .execute(&mut *connection)
+        .await
+        .map_err(AppError::internal)?;
+    if recorded.rows_affected() == 0 {
+        let person_count = sqlx::query_scalar::<_, i64>(user_list_sql::COUNT_PERSON)
+            .bind(&new_session.user_id)
+            .fetch_one(connection)
+            .await
+            .map_err(AppError::internal)?;
+        return Err(user_list_sql::sign_in_refusal(person_count));
+    }
+    sqlx::query(
+        "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at, \
+         signed_in_with) VALUES ($1, $2, $3, $4, $5, $6)",
+    )
+    .bind(&new_session.token_hash)
+    .bind(&new_session.user_id)
+    .bind(&created_at)
+    .bind(&created_at)
+    .bind(stored_time(new_session.expires_at)?)
+    .bind(new_session.signed_in_with.as_str())
+    .execute(&mut *connection)
+    .await
+    .map_err(AppError::internal)?;
+    if let Some(sign_in) = sign_in {
+        let details = AuditDetails::way(sign_in.way);
+        let event = AuditEvent::of_instance(AuditKind::SignedIn, &new_session.user_id, details);
+        insert_audit_event(connection, sign_in.audit_source, event).await?;
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl SessionRepository for PostgresDatabase {
     async fn create_session(
@@ -595,42 +640,19 @@ impl SessionRepository for PostgresDatabase {
         new_session: NewSession,
         sign_in: Option<SignInAttempt<'_>>,
     ) -> Result<(), AppError> {
-        let created_at = stored_time(new_session.created_at)?;
-        let expires_at = stored_time(new_session.expires_at)?;
         let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        let recorded = sqlx::query(user_list_sql::RECORD_SIGN_IN)
-            .bind(&created_at)
-            .bind(&new_session.user_id)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        if recorded.rows_affected() == 0 {
-            let person_count = sqlx::query_scalar::<_, i64>(user_list_sql::COUNT_PERSON)
-                .bind(&new_session.user_id)
-                .fetch_one(&mut *transaction)
-                .await
-                .map_err(AppError::internal)?;
-            return Err(user_list_sql::sign_in_refusal(person_count));
-        }
-        sqlx::query(
-            "INSERT INTO sessions (token_hash, user_id, created_at, last_used_at, expires_at, \
-             signed_in_with) VALUES ($1, $2, $3, $4, $5, $6)",
-        )
-        .bind(&new_session.token_hash)
-        .bind(&new_session.user_id)
-        .bind(&created_at)
-        .bind(&created_at)
-        .bind(&expires_at)
-        .bind(new_session.signed_in_with.as_str())
-        .execute(&mut *transaction)
-        .await
-        .map_err(AppError::internal)?;
-        if let Some(sign_in) = sign_in {
-            let details = AuditDetails::way(sign_in.way);
-            let event = AuditEvent::of_instance(AuditKind::SignedIn, &new_session.user_id, details);
-            insert_audit_event(&mut transaction, sign_in.audit_source, event).await?;
-        }
+        insert_session(&mut transaction, &new_session, sign_in).await?;
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn create_provider_session(
+        &self,
+        new_session: NewSession,
+        sign_in: Option<SignInAttempt<'_>>,
+        visit: ProviderVisit<'_>,
+    ) -> Result<bool, AppError> {
+        self.store_provider_session(&new_session, sign_in, visit)
+            .await
     }
 
     async fn record_failed_sign_in(

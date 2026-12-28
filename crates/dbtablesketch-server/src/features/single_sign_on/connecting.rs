@@ -17,7 +17,7 @@ use super::sign_in_attempt::AttemptPurpose;
 use super::sign_in_service::{AcceptedAnswer, ProviderSignInService, StartedAttempt};
 use crate::error::AppError;
 use crate::features::accounts::person_check::{PersonCheckService, SIGNED_IN_AGAIN_FOR};
-use crate::features::accounts::repository::{ADMIN_ROLE, User};
+use crate::features::accounts::repository::User;
 use crate::features::accounts::security_notices::SecurityNoticeService;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
@@ -71,6 +71,16 @@ impl ProviderConnectionService {
             }
             None => Ok(false),
         }
+    }
+
+    /// The names of the teams the person is in because of the provider, which disconnecting ends.
+    pub async fn list_team_names(&self, user_id: &str) -> Result<Vec<String>, AppError> {
+        let mut team_names = self
+            .single_sign_on
+            .list_provider_team_names(user_id)
+            .await?;
+        team_names.sort_by_cached_key(|team_name| team_name.to_lowercase());
+        Ok(team_names)
     }
 
     /// Starts connecting the account, once the person is checked. 404 without a provider, 409
@@ -205,8 +215,8 @@ impl ProviderConnectionService {
         }
     }
 
-    /// Ends the connection to the provider in use, once the person is checked, and every other session
-    /// that started there. 409 `last_sign_in_method` for somebody who could not sign in without it: an
+    /// Ends the connection to the provider in use, once the person is checked, every other session that
+    /// started there and every membership that came from there. 409 `last_sign_in_method` for somebody who could not sign in without it: an
     /// account without a password, and one whose password the admin's setting takes at no sign-in
     /// (TM-08.8). 404 without a provider or a connection.
     pub async fn disconnect(
@@ -217,8 +227,9 @@ impl ProviderConnectionService {
     ) -> Result<(), AppError> {
         let settings = self.sign_ins.settings_in_use().await?;
         let user = &current_user.user;
-        let can_use_password = settings.password_sign_in || user.role == ADMIN_ROLE;
-        if !can_use_password || !self.person_check.has_password(&user.id).await? {
+        if !settings.takes_password_of(&user.role)
+            || !self.person_check.has_password(&user.id).await?
+        {
             return Err(AppError::LastSignInMethod);
         }
         self.person_check

@@ -17,6 +17,8 @@ use crate::error::{AppError, FieldError};
 use crate::features::accounts::repository::{User, UserRepository};
 use crate::features::after_answer::AfterAnswerTasks;
 use crate::features::audit::event::{AuditSource, SignInFailure};
+use crate::features::single_sign_on::settings_service::SingleSignOnSettingsService;
+use crate::features::single_sign_on::team_memberships::ProviderVisit;
 use crate::state::AppState;
 
 /// How long a session works after its last renewal (SV-04.8); also the cookie's `Max-Age`. One from
@@ -109,6 +111,7 @@ pub struct SessionService {
     clock: Arc<dyn Clock>,
     sign_in_limiter: Arc<SignInLimiter>,
     failed_sign_in_events: Arc<AfterAnswerTasks>,
+    single_sign_on_settings: SingleSignOnSettingsService,
 }
 
 impl FromRef<AppState> for SessionService {
@@ -120,6 +123,7 @@ impl FromRef<AppState> for SessionService {
             clock: state.clock.clone(),
             sign_in_limiter: state.sign_in_limiter.clone(),
             failed_sign_in_events: state.failed_sign_in_events.clone(),
+            single_sign_on_settings: SingleSignOnSettingsService::from_ref(state),
         }
     }
 }
@@ -132,7 +136,8 @@ impl SessionService {
     /// a right one; a wrong password counts as a failure, a right one clears that email's count
     /// (SV-04.11). Both write an event when the account exists (SV-12.2). The right password of a
     /// suspended account answers `account_suspended`, which only somebody who knows it learns, and
-    /// is a failed sign-in in the log (SV-10.3).
+    /// is a failed sign-in in the log (SV-10.3). While the admin lets nobody but instance admins sign in
+    /// with a password, a right one of anybody else is refused, counted and timed as a wrong one (TM-08.8).
     pub async fn sign_in(&self, input: SignInInput) -> Result<StartedSession, AppError> {
         let now = self.clock.now();
         if let Some(locked_until) =
@@ -160,6 +165,7 @@ impl SessionService {
             password,
             client_address,
         } = input;
+        let settings = self.single_sign_on_settings.current_settings().await?;
         let found_user = self.users.find_by_email(&email).await?;
         let password_hasher = self.password_hasher.clone();
         let (user, is_right_password) = tokio::task::spawn_blocking(move || {
@@ -181,15 +187,9 @@ impl SessionService {
         .map_err(AppError::internal)?;
 
         match user {
-            Some(user) if is_right_password => {
+            Some(user) if is_right_password && settings.takes_password_of(&user.role) => {
                 self.sign_in_limiter.record_success(client_address, &email);
-                self.start_signed_in_session(
-                    user,
-                    client_address,
-                    SignedInWith::Password,
-                    SESSION_LIFETIME,
-                )
-                .await
+                self.start_signed_in_session(user, client_address).await
             }
             other_user => {
                 let failed_at = self.clock.now();
@@ -201,7 +201,11 @@ impl SessionService {
                         failed_at,
                         client_address,
                         SignedInWith::Password,
-                        SignInFailure::WrongPassword,
+                        if is_right_password {
+                            SignInFailure::PasswordSignInOff
+                        } else {
+                            SignInFailure::WrongPassword
+                        },
                     );
                 }
                 Err(AppError::InvalidCredentials)
@@ -209,16 +213,22 @@ impl SessionService {
         }
     }
 
-    /// Starts the session of somebody the provider vouches for (TM-08.7). It ends `lifetime` from now,
-    /// however much it is used. A suspended account gets `account_suspended` and no session.
+    /// Starts the session of somebody the provider vouches for (TM-08.7), whose memberships follow what it
+    /// says (TM-10). It ends `lifetime` from now, however much it is used. A suspended account gets
+    /// `account_suspended` and no session. `None` when the identity is not theirs any more.
     pub async fn start_provider_session(
         &self,
         user: User,
+        visit: ProviderVisit<'_>,
         client_address: IpAddr,
         lifetime: Duration,
-    ) -> Result<StartedSession, AppError> {
-        self.start_signed_in_session(user, client_address, SignedInWith::Provider, lifetime)
-            .await
+    ) -> Result<Option<StartedSession>, AppError> {
+        let user_id = user.id.clone();
+        let started = self
+            .store_provider_session(user, visit, Some(client_address), lifetime)
+            .await;
+        self.record_suspended_sign_in(&started, user_id, client_address, SignedInWith::Provider);
+        started
     }
 
     /// The same for somebody whose account this sign-in has just made. As after sign-up, that is no
@@ -226,25 +236,50 @@ impl SessionService {
     pub async fn start_first_provider_session(
         &self,
         user: User,
+        visit: ProviderVisit<'_>,
         lifetime: Duration,
-    ) -> Result<StartedSession, AppError> {
-        self.store_session(user, None, SignedInWith::Provider, lifetime)
+    ) -> Result<Option<StartedSession>, AppError> {
+        self.store_provider_session(user, visit, None, lifetime)
             .await
     }
 
-    /// Starts the session of a sign-in, with its event. For a suspended account it writes the event of
-    /// a failed one instead (SV-10.3).
+    async fn store_provider_session(
+        &self,
+        user: User,
+        visit: ProviderVisit<'_>,
+        signed_in_from: Option<IpAddr>,
+        lifetime: Duration,
+    ) -> Result<Option<StartedSession>, AppError> {
+        let signed_in_with = SignedInWith::Provider;
+        let (new_session, started) = self.new_session(user, signed_in_with, lifetime)?;
+        let sign_in = sign_in_of(&started.user, &new_session, signed_in_from);
+        let is_stored = self
+            .sessions
+            .create_provider_session(new_session, sign_in, visit)
+            .await?;
+        Ok(is_stored.then_some(started))
+    }
+
+    /// Starts the session of a sign-in with a password, with its event.
     async fn start_signed_in_session(
         &self,
         user: User,
         client_address: IpAddr,
-        signed_in_with: SignedInWith,
-        lifetime: Duration,
     ) -> Result<StartedSession, AppError> {
         let user_id = user.id.clone();
-        let started = self
-            .store_session(user, Some(client_address), signed_in_with, lifetime)
-            .await;
+        let started = self.store_session(user, Some(client_address)).await;
+        self.record_suspended_sign_in(&started, user_id, client_address, SignedInWith::Password);
+        started
+    }
+
+    /// Writes the event of a failed sign-in when a suspended account was refused its session (SV-10.3).
+    fn record_suspended_sign_in<Started>(
+        &self,
+        started: &Result<Started, AppError>,
+        user_id: String,
+        client_address: IpAddr,
+        signed_in_with: SignedInWith,
+    ) {
         if matches!(started, Err(AppError::AccountSuspended)) {
             self.record_failed_sign_in(
                 user_id,
@@ -254,7 +289,6 @@ impl SessionService {
                 SignInFailure::AccountSuspended,
             );
         }
-        started
     }
 
     /// Writes the event of a failed sign-in in the background and returns at once: an answer that
@@ -288,19 +322,30 @@ impl SessionService {
     /// Starts the session of somebody who just made their account with a password, which is no sign-in of its own
     /// in the audit log.
     pub async fn start_session(&self, user: User) -> Result<StartedSession, AppError> {
-        self.store_session(user, None, SignedInWith::Password, SESSION_LIFETIME)
-            .await
+        self.store_session(user, None).await
     }
 
-    /// Starts a session for the user: a new random token, stored only as its hash, that works
-    /// for `lifetime` (SV-04.5). A sign-in gives the address it came from.
+    /// Starts a session for the user. A sign-in gives the address it came from.
     async fn store_session(
         &self,
         user: User,
         signed_in_from: Option<IpAddr>,
+    ) -> Result<StartedSession, AppError> {
+        let signed_in_with = SignedInWith::Password;
+        let (new_session, started) = self.new_session(user, signed_in_with, SESSION_LIFETIME)?;
+        let sign_in = sign_in_of(&started.user, &new_session, signed_in_from);
+        self.sessions.create_session(new_session, sign_in).await?;
+        Ok(started)
+    }
+
+    /// A session to store and what its cookie is made of: a new random token, stored only as its hash,
+    /// that works for `lifetime` (SV-04.5).
+    fn new_session(
+        &self,
+        user: User,
         signed_in_with: SignedInWith,
         lifetime: Duration,
-    ) -> Result<StartedSession, AppError> {
+    ) -> Result<(NewSession, StartedSession), AppError> {
         let token = SessionToken::generate()?;
         let now = self.clock.now();
         let new_session = NewSession {
@@ -310,16 +355,12 @@ impl SessionService {
             expires_at: now + lifetime,
             signed_in_with,
         };
-        let sign_in = signed_in_from.map(|client_address| SignInAttempt {
-            audit_source: AuditSource::by_user(&user.id, now).from_address(client_address),
-            way: signed_in_with.account_way(),
-        });
-        self.sessions.create_session(new_session, sign_in).await?;
-        Ok(StartedSession {
+        let started_session = StartedSession {
             user,
             token,
             lifetime,
-        })
+        };
+        Ok((new_session, started_session))
     }
 
     /// The session a cookie's token belongs to, `None` when there is none or it has expired. An
@@ -380,6 +421,19 @@ impl SessionService {
             .delete_user_sessions(user_id, audit_source)
             .await
     }
+}
+
+/// The sign-in that starts this session, for the audit log; `None` without an address it came from.
+fn sign_in_of<'a>(
+    user: &'a User,
+    new_session: &NewSession,
+    signed_in_from: Option<IpAddr>,
+) -> Option<SignInAttempt<'a>> {
+    signed_in_from.map(|client_address| SignInAttempt {
+        audit_source: AuditSource::by_user(&user.id, new_session.created_at)
+            .from_address(client_address),
+        way: new_session.signed_in_with.account_way(),
+    })
 }
 
 /// Whole seconds from `now` to `later`, rounded up and at least 1, for `Retry-After`.

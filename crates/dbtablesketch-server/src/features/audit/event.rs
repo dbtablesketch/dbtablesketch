@@ -136,6 +136,8 @@ pub enum SignInFailure {
     /// The password was right, or the provider vouched for them, and the account is suspended
     /// (SV-10.3, TM-08.7).
     AccountSuspended,
+    /// The password was right, and the admin lets only instance admins sign in with one (TM-08.8).
+    PasswordSignInOff,
 }
 
 /// Which way a diagram was moved, seen from the team whose log tells it.
@@ -195,7 +197,10 @@ pub struct AuditDetails {
     /// The value of a setting that may be shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     value: Option<Change<Value>>,
-    /// How an account was used, made or given a password.
+    /// The value of the provider's claim whose people a team takes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    claim_value: Option<String>,
+    /// How an account was used, made or given a password, or that a membership came from the provider.
     #[serde(skip_serializing_if = "Option::is_none")]
     way: Option<AccountWay>,
     /// Why a sign-in failed, when it was not for a wrong password.
@@ -232,6 +237,27 @@ impl AuditDetails {
                 new: new_role.map(TeamRole::as_str),
             }),
             ..Self::default()
+        }
+    }
+
+    /// The same for a membership that follows the sign-in provider (TM-10).
+    pub fn role_by_provider(old_role: Option<TeamRole>, new_role: Option<TeamRole>) -> Self {
+        Self {
+            way: Some(AccountWay::Provider),
+            ..Self::role(old_role, new_role)
+        }
+    }
+
+    /// The role that people with this value of the provider's claim get in a team, before and after. An
+    /// admin of the team entered the value: it is no claim of anybody.
+    pub fn role_of_claim_value(
+        claim_value: &str,
+        old_role: Option<TeamRole>,
+        new_role: Option<TeamRole>,
+    ) -> Self {
+        Self {
+            claim_value: Some(claim_value.to_owned()),
+            ..Self::role(old_role, new_role)
         }
     }
 

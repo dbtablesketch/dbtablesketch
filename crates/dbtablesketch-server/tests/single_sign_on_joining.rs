@@ -692,6 +692,14 @@ impl SingleSignOnRepository for EarlyLookup {
             .await
     }
 
+    async fn list_provider_team_names(&self, user_id: &str) -> Result<Vec<String>, AppError> {
+        self.repository.list_provider_team_names(user_id).await
+    }
+
+    async fn count_people_not_connected(&self, issuer: &str) -> Result<i64, AppError> {
+        self.repository.count_people_not_connected(issuer).await
+    }
+
     async fn record_sign_in_again(
         &self,
         signing_in: IdentityOfSession<'_>,

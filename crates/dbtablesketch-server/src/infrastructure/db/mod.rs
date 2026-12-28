@@ -89,6 +89,7 @@ mod invitation_sql;
 mod notification_sql;
 mod password_reset_sql;
 mod postgres;
+mod provider_membership_sql;
 mod single_sign_on_sql;
 mod sqlite;
 mod team_sql;

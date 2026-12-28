@@ -26,14 +26,17 @@ pub const FOLDER_ID: &str = "drafts";
 /// A pending invitation to the team, so a refused request to revoke it can be seen to do nothing.
 pub const INVITATION_ID: &str = "pending";
 
+/// A value of the provider's claim whose people the team takes as admins.
+pub const CLAIM_VALUE: &str = "/staff/leads";
+
 /// A valid body for a line of the table and what it answers whoever may send it. A new line needs
 /// one here.
 pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
     match (rule.method.as_str(), rule.path) {
         (
             "GET",
-            "" | "/members" | "/groups" | "/folders" | "/invitations" | "/audit" | "/audit/people"
-            | "/audit/export",
+            "" | "/members" | "/claim-values" | "/groups" | "/folders" | "/invitations" | "/audit"
+            | "/audit/people" | "/audit/export",
         ) => (None, StatusCode::OK),
         ("PATCH", "") => (
             Some(json!({ "name": "Renamed" }).to_string()),
@@ -45,6 +48,14 @@ pub fn example_request(rule: &TeamRouteRule) -> (Option<String>, StatusCode) {
         ),
         ("PATCH", "/members/{user_id}") => (Some(role_body("admin")), StatusCode::OK),
         ("DELETE", "/members/me" | "/members/{user_id}") => (None, StatusCode::NO_CONTENT),
+        ("POST", "/claim-values") => (
+            Some(json!({ "value": "designers", "role": "member" }).to_string()),
+            StatusCode::CREATED,
+        ),
+        ("DELETE", "/claim-values") => (
+            Some(json!({ "value": CLAIM_VALUE }).to_string()),
+            StatusCode::NO_CONTENT,
+        ),
         ("POST", "/groups") => (
             Some(json!({ "name": "Reviewers", "default_level": "comment" }).to_string()),
             StatusCode::CREATED,
@@ -114,6 +125,25 @@ pub async fn start_with_colleagues(test_name: &str) -> TeamServer {
                 &team_server.owner_user_id,
                 &team_server.team_id,
             ],
+        )
+        .await;
+    // Without a claim named by the instance admin its routes are missing.
+    let single_sign_on = json!({
+        "issuer": "https://id.example.com",
+        "client_id": "diagrams",
+        "sso_groups_claim": "groups",
+    });
+    team_server
+        .change(
+            "INSERT INTO instance_settings (key, value, updated_at) \
+             VALUES ('single_sign_on', ?, '2026-12-13T09:30:00Z')",
+            &[&single_sign_on.to_string()],
+        )
+        .await;
+    team_server
+        .change(
+            "INSERT INTO team_claim_values (team_id, value, role) VALUES (?, ?, 'admin')",
+            &[&team_server.team_id, CLAIM_VALUE],
         )
         .await;
     team_server

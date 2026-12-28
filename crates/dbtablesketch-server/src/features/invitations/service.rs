@@ -49,6 +49,8 @@ pub struct OpenedInvitation {
     pub invitation: Invitation,
     /// Whether an account can be made with it (TM-01.5).
     pub can_create_account: bool,
+    /// Whether that account can have a password (TM-08.8). Without one only the provider makes it.
+    pub takes_password: bool,
 }
 
 /// What the invited person enters to make an account. Not `Debug`, so neither the token nor the
@@ -429,6 +431,7 @@ impl InvitationService {
         Ok(Some(OpenedInvitation {
             can_create_account: invitation.target.is_instance()
                 || settings.is_invited_sign_up_open(),
+            takes_password: self.sign_up_service.takes_password_of_members().await?,
             invitation,
         }))
     }
@@ -436,12 +439,16 @@ impl InvitationService {
     /// Stores a new member with the invited email. An invitation to a team or a diagram stays, since
     /// accepting it is a step of its own (TM-01.5); one to the instance is used up by it, and works
     /// whatever the settings say about sign-up (SV-10.2). While they close it to everybody else, any
-    /// other request reads only that. `input` is the refusal of a body that cannot be read.
+    /// other request reads only that, and every one while nobody new can sign in with a password
+    /// (TM-08.8). `input` is the refusal of a body that cannot be read.
     pub async fn sign_up(
         &self,
         input: Result<InvitedSignUpInput, AppError>,
         client_address: IpAddr,
     ) -> Result<User, AppError> {
+        if !self.sign_up_service.takes_password_of_members().await? {
+            return Err(AppError::SignUpClosed);
+        }
         let settings = self.instance_settings_service.read().await?;
         let (input, invitation) = if settings.is_invited_sign_up_open() {
             self.sign_up_service.ensure_address_open(client_address)?;

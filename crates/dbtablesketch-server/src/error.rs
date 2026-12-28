@@ -67,6 +67,8 @@
 //!   neither (SH-02.4, SH-04.2).
 //! - `invalid_role` (422): a role in a team is none of `owner`, `admin` and `member` (TM-02.3), or an
 //!   invitation's or one on the instance is neither `admin` nor `member` (TM-01.2, SV-10.4).
+//! - `managed_by_provider` (409): the membership follows the sign-in provider, so nobody changes it by hand
+//!   (TM-10.4).
 //! - `last_owner` (409): the only owner of a team leaves it, is removed or gets a lower role
 //!   (TM-02.4), or an account is deleted that is the only owner of teams with other members; the answer
 //!   then adds `teams`, their names (TM-01.9, SV-10.5).
@@ -323,6 +325,10 @@ pub enum AppError {
         /// Which roles the endpoint takes.
         message: &'static str,
     },
+    /// Another role for a member from the provider, or removing one: 409, code `managed_by_provider`
+    /// (TM-10.4).
+    #[error("managed by the provider")]
+    ManagedByProvider,
     /// A change that would leave a team without an owner: 409, code `last_owner` (TM-02.4).
     #[error("last owner")]
     LastOwner,
@@ -551,6 +557,7 @@ impl AppError {
             Self::InvalidVisibility => "invalid_visibility",
             Self::DiagramPrivate => "diagram_private",
             Self::InvalidRole { .. } => "invalid_role",
+            Self::ManagedByProvider => "managed_by_provider",
             Self::LastOwner | Self::LastOwnerOfTeams { .. } => "last_owner",
             Self::InvalidLevel => "invalid_level",
             Self::NotInTeam => "not_in_team",
@@ -638,6 +645,7 @@ impl AppError {
             | Self::IdentityInUse
             | Self::AlreadyConnected
             | Self::LastSignInMethod
+            | Self::ManagedByProvider
             | Self::EmailTaken
             | Self::AlreadySetUp
             | Self::LastAdmin
@@ -764,6 +772,9 @@ impl AppError {
             Self::InvalidVisibility => "A diagram is either private or public.",
             Self::DiagramPrivate => "Make the diagram public to share it.",
             Self::InvalidRole { message } => message,
+            Self::ManagedByProvider => {
+                "This membership follows the sign-in provider, which decides about it at every sign-in."
+            }
             Self::LastOwner => "A team needs an owner. Make somebody else an owner first.",
             Self::LastOwnerOfTeams { .. } => {
                 "A team with other members would have no owner. Make somebody else an owner first."

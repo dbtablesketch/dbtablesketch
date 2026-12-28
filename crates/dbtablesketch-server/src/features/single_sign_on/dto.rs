@@ -44,6 +44,9 @@ pub struct SingleSignOnSettingsBody {
     pub sso_session_hours: u16,
     /// Whether people can sign in with a password.
     pub password_sign_in: bool,
+    /// How many people who are not suspended have not connected their account to the provider yet, for the
+    /// dialog that turns passwords off (TM-08.8); null without a provider.
+    pub people_not_connected: Option<i64>,
     /// Whether `DBTABLESKETCH_PUBLIC_URL` is set, without which no provider can be set.
     pub public_url_set: bool,
     /// The fields the environment sets, which `PUT` refuses.
@@ -55,6 +58,7 @@ impl SingleSignOnSettingsBody {
     pub fn new(
         settings: SingleSignOnSettings,
         problem: Option<SingleSignOnProblem>,
+        people_not_connected: Option<i64>,
         public_url_set: bool,
         set_by_environment: Vec<&'static str>,
     ) -> Self {
@@ -70,6 +74,7 @@ impl SingleSignOnSettingsBody {
             sso_groups_claim: settings.groups_claim,
             sso_session_hours: settings.session_hours,
             password_sign_in: settings.password_sign_in,
+            people_not_connected,
             public_url_set,
             set_by_environment,
         }

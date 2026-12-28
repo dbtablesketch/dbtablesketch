@@ -19,7 +19,9 @@ use crate::features::single_sign_on::repository::{
 use crate::features::single_sign_on::sign_in_attempt::{
     MAX_ATTEMPTS, MAX_ATTEMPTS_OF_ADDRESS, SignInAtProvider,
 };
-use crate::infrastructure::db::{invitation_sql, single_sign_on_sql, stored_time, user_list_sql};
+use crate::infrastructure::db::{
+    invitation_sql, provider_membership_sql, single_sign_on_sql, stored_time, user_list_sql,
+};
 
 #[async_trait]
 impl SingleSignOnRepository for PostgresDatabase {
@@ -233,31 +235,24 @@ impl SingleSignOnRepository for PostgresDatabase {
         kept_session_token_hash: &str,
         audit_source: AuditSource<'_>,
     ) -> Result<DisconnectOutcome, AppError> {
-        let mut transaction = self.pool.begin().await.map_err(AppError::internal)?;
-        let has_password = lock_person(&mut transaction, user_id).await?;
-        if !has_password {
-            return Ok(DisconnectOutcome::LastSignInMethod);
-        }
-        let disconnected = sqlx::query(single_sign_on_sql::DELETE_IDENTITY)
+        self.end_connection(user_id, issuer, kept_session_token_hash, audit_source)
+            .await
+    }
+
+    async fn list_provider_team_names(&self, user_id: &str) -> Result<Vec<String>, AppError> {
+        sqlx::query_scalar::<_, String>(provider_membership_sql::SELECT_NAMES_OF_PROVIDER_TEAMS)
             .bind(user_id)
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)
+    }
+
+    async fn count_people_not_connected(&self, issuer: &str) -> Result<i64, AppError> {
+        sqlx::query_scalar::<_, i64>(single_sign_on_sql::COUNT_PEOPLE_NOT_CONNECTED)
             .bind(issuer)
-            .execute(&mut *transaction)
+            .fetch_one(&self.pool)
             .await
-            .map_err(AppError::internal)?;
-        if disconnected.rows_affected() == 0 {
-            return Ok(DisconnectOutcome::NotConnected);
-        }
-        sqlx::query(single_sign_on_sql::END_PROVIDER_SESSIONS)
-            .bind(user_id)
-            .bind(kept_session_token_hash)
-            .execute(&mut *transaction)
-            .await
-            .map_err(AppError::internal)?;
-        let kind = AuditKind::ProviderDisconnected;
-        let event = AuditEvent::of_instance(kind, user_id, AuditDetails::none());
-        insert_audit_event(&mut transaction, audit_source, event).await?;
-        transaction.commit().await.map_err(AppError::internal)?;
-        Ok(DisconnectOutcome::Disconnected)
+            .map_err(AppError::internal)
     }
 
     async fn record_sign_in_again(
@@ -285,7 +280,10 @@ impl SingleSignOnRepository for PostgresDatabase {
 
 /// Locks the person until the transaction ends and answers whether they have a password;
 /// `account_suspended` for a suspended account, and `unauthenticated` for one that is gone.
-async fn lock_person(connection: &mut PgConnection, user_id: &str) -> Result<bool, AppError> {
+pub(super) async fn lock_person(
+    connection: &mut PgConnection,
+    user_id: &str,
+) -> Result<bool, AppError> {
     let has_password = sqlx::query_scalar::<_, bool>(single_sign_on_sql::LOCK_PERSON)
         .bind(user_id)
         .fetch_optional(&mut *connection)

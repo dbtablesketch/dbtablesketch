@@ -16,6 +16,8 @@ pub struct ResettableAccount {
     pub email: String,
     /// Whether it has a password. One without gets no link (AC-05.3).
     pub has_password: bool,
+    /// Its role on the instance, which decides whether a password signs it in (TM-08.8).
+    pub role: String,
 }
 
 /// A link to store. Only the token's hash, never the token (AC-05.4). Not `Debug`, so the hash stays
@@ -45,12 +47,12 @@ pub trait PasswordResetRepository: Send + Sync {
     /// Stores a link in place of the person's earlier one.
     async fn store_reset(&self, new_reset: NewPasswordReset) -> Result<(), AppError>;
 
-    /// Whether a link with this token hash works now.
-    async fn is_reset_working(
+    /// The account of the link with this token hash, `None` when it does not work now.
+    async fn find_account_of_reset(
         &self,
         token_hash: &str,
         now: OffsetDateTime,
-    ) -> Result<bool, AppError>;
+    ) -> Result<Option<ResettableAccount>, AppError>;
 
     /// Uses the link up, stores the new password's hash, marks the address as confirmed, deletes
     /// every session of the person and writes the event with the client's address, all in one

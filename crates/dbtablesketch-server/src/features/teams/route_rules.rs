@@ -20,8 +20,8 @@ pub enum TeamRightsRow {
     AddContent,
     /// B3: leave the team.
     Leave,
-    /// B5: rename the team, change or remove members who are no owners, run its user groups and
-    /// invitations, and read and export its audit log.
+    /// B5: rename the team, change or remove members who are no owners, run its user groups,
+    /// invitations and the values of the provider's claim (TM-10.1), and read and export its audit log.
     Manage,
     /// B6: make or unmake an owner, remove one, and delete the team.
     ManageOwners,
@@ -102,6 +102,24 @@ pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
         "/members/{user_id}",
         TeamRightsRow::ManageOwners,
         &[AuditKind::MemberRemoved],
+    ),
+    rule(
+        Method::GET,
+        "/claim-values",
+        TeamRightsRow::Manage,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::POST,
+        "/claim-values",
+        TeamRightsRow::Manage,
+        &[AuditKind::ClaimValueAdded],
+    ),
+    rule(
+        Method::DELETE,
+        "/claim-values",
+        TeamRightsRow::Manage,
+        &[AuditKind::ClaimValueRemoved],
     ),
     rule(Method::GET, "/groups", TeamRightsRow::See, WRITES_NO_EVENT),
     rule(

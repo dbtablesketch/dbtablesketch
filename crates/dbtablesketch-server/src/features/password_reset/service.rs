@@ -93,8 +93,9 @@ impl ResetByMailService {
     }
 
     /// Stores a new link and puts its mail into the queue, unless the address has no account that may
-    /// get one or got enough mails (AC-05.3, AC-05.6). An account without a password gets a mail that
-    /// names the provider instead, and no link.
+    /// get one or got enough mails (AC-05.3, AC-05.6). An account without a password, and one the
+    /// admin lets nobody sign in to with one (TM-08.8), gets a mail that names the provider instead, and
+    /// no link.
     async fn send_link(&self, email: &str) -> Result<(), AppError> {
         let Some(public_url) = &self.public_url else {
             return Ok(());
@@ -110,9 +111,12 @@ impl ResetByMailService {
         if counted.is_err() {
             return Ok(());
         }
-        if !account.has_password {
+        let settings = self.single_sign_on_settings.current_settings().await?;
+        let takes_password = settings.takes_password_of(&account.role);
+        if !account.has_password || !takes_password {
             let mail = NoPasswordMail {
-                provider_name: self.single_sign_on_settings.provider_name().await?,
+                provider_name: settings.provider_name().to_owned(),
+                takes_password,
             };
             self.mail_queue.enqueue(Mail::new(account.email, &mail));
             return Ok(());
@@ -138,7 +142,8 @@ impl ResetByMailService {
 
     /// Sets the password with a link's token and ends every session of the person (AC-05.4,
     /// AC-05.5). A password that breaks its rule leaves the link working. Every token that does not
-    /// work gets `reset_link_not_found`, before the slow hashing. The account gets a notice (AC-06.7).
+    /// work, and one of an account that no password signs in to (TM-08.8), gets `reset_link_not_found`,
+    /// before the slow hashing. The account gets a notice (AC-06.7).
     pub async fn set_new_password(
         &self,
         token: &str,
@@ -147,11 +152,13 @@ impl ResetByMailService {
     ) -> Result<(), AppError> {
         PasswordResetService::check_password(&new_password).map_err(app_error)?;
         let token_hash = session_token_hash(token);
-        let is_working = self
+        let account = self
             .password_resets
-            .is_reset_working(&token_hash, self.clock.now())
-            .await?;
-        if !is_working {
+            .find_account_of_reset(&token_hash, self.clock.now())
+            .await?
+            .ok_or(AppError::ResetLinkNotFound)?;
+        let settings = self.single_sign_on_settings.current_settings().await?;
+        if !settings.takes_password_of(&account.role) {
             return Err(AppError::ResetLinkNotFound);
         }
         let password_hash = self

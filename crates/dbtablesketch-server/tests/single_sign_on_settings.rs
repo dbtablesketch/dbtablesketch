@@ -35,6 +35,7 @@ fn new_instance_settings() -> Value {
         "sso_groups_claim": "",
         "sso_session_hours": 24,
         "password_sign_in": true,
+        "people_not_connected": null,
         "public_url_set": true,
         "set_by_environment": [],
     })
@@ -114,6 +115,7 @@ async fn tm_08_1_the_admin_sets_a_provider_and_takes_it_away_again() {
     expected["client_id"] = json!("diagrams");
     expected["client_secret_set"] = json!(true);
     expected["button_name"] = json!("Example");
+    expected["people_not_connected"] = json!(2);
     assert_eq!(saved, expected);
     assert_eq!(server.read().await, expected);
     assert!(server.signs_in_with_the_client_secret().await);

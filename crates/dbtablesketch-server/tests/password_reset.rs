@@ -281,12 +281,12 @@ impl PasswordResetRepository for GatedRepository {
         self.repository.store_reset(new_reset).await
     }
 
-    async fn is_reset_working(
+    async fn find_account_of_reset(
         &self,
         token_hash: &str,
         now: OffsetDateTime,
-    ) -> Result<bool, AppError> {
-        self.repository.is_reset_working(token_hash, now).await
+    ) -> Result<Option<ResettableAccount>, AppError> {
+        self.repository.find_account_of_reset(token_hash, now).await
     }
 
     async fn use_reset(

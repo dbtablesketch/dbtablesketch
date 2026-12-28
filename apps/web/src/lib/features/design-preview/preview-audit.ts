@@ -47,10 +47,20 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   member_joined: [
     { person: bea, subject: account(bea), details: { role: { old: null, new: "member" } } },
+    {
+      person: bea,
+      subject: account(bea),
+      details: { role: { old: null, new: "member" }, way: "provider" },
+    },
   ],
   member_role_changed: [
     { person: ada, subject: account(cleo), details: { role: { old: "member", new: "admin" } } },
     { person: ada, subject: account(ada), details: { role: { old: "admin", new: "owner" } } },
+    {
+      person: bea,
+      subject: account(bea),
+      details: { role: { old: "member", new: "admin" }, way: "provider" },
+    },
   ],
   member_removed: [
     {
@@ -61,6 +71,25 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   member_left: [
     { person: gustav, subject: account(gustav), details: { role: { old: "member", new: null } } },
+    {
+      person: bea,
+      subject: account(bea),
+      details: { role: { old: "admin", new: null }, way: "provider" },
+    },
+  ],
+  claim_value_added: [
+    {
+      person: cleo,
+      subject: team,
+      details: { claim_value: "designers", role: { old: null, new: "member" } },
+    },
+  ],
+  claim_value_removed: [
+    {
+      person: cleo,
+      subject: team,
+      details: { claim_value: "designers", role: { old: "member", new: null } },
+    },
   ],
   group_created: [
     {
@@ -171,7 +200,10 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   team_log_exported: [{ person: ada, subject: team, details: { format: "csv" } }],
 
   signed_in: [{ person: bea, subject: account(bea), details: { way: "password" } }],
-  sign_in_failed: [{ person: null, subject: account(ada) }],
+  sign_in_failed: [
+    { person: null, subject: account(ada) },
+    { person: null, subject: account(bea), details: { failure: "password_sign_in_off" } },
+  ],
   signed_out_everywhere: [{ person: cleo, subject: account(cleo) }],
   password_changed: [{ person: bea, subject: account(bea) }],
   password_reset: [

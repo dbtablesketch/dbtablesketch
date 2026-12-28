@@ -50,13 +50,13 @@ pub enum AuditKind {
     TeamRenamed,
     /// A team was deleted with everything in it.
     TeamDeleted,
-    /// Somebody came into the team by an invitation.
+    /// Somebody came into the team, by an invitation or because the provider says so.
     MemberJoined,
     /// A member got another role.
     MemberRoleChanged,
     /// A member was removed.
     MemberRemoved,
-    /// A member left, or deleted their account.
+    /// A member left, deleted their account, or is no member any more to the provider.
     MemberLeft,
     /// A user group was made.
     GroupCreated,
@@ -68,6 +68,10 @@ pub enum AuditKind {
     GroupMemberAdded,
     /// A member was taken out of a user group.
     GroupMemberRemoved,
+    /// People with a value of the provider's claim come into the team from now on, or with another role.
+    ClaimValueAdded,
+    /// They do not any more.
+    ClaimValueRemoved,
     /// Somebody was invited to the team.
     InvitationCreated,
     /// An invitation to the team was revoked.
@@ -161,7 +165,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 
 impl AuditKind {
     /// Every kind, for reading one by its name.
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 45] = [
         Self::TeamRenamed,
         Self::TeamDeleted,
         Self::MemberJoined,
@@ -173,6 +177,8 @@ impl AuditKind {
         Self::GroupDeleted,
         Self::GroupMemberAdded,
         Self::GroupMemberRemoved,
+        Self::ClaimValueAdded,
+        Self::ClaimValueRemoved,
         Self::InvitationCreated,
         Self::InvitationRevoked,
         Self::DiagramAccessGiven,
@@ -222,6 +228,8 @@ impl AuditKind {
             Self::GroupDeleted => of_team("group_deleted", Group),
             Self::GroupMemberAdded => of_team("group_member_added", User),
             Self::GroupMemberRemoved => of_team("group_member_removed", User),
+            Self::ClaimValueAdded => of_team("claim_value_added", Team),
+            Self::ClaimValueRemoved => of_team("claim_value_removed", Team),
             Self::InvitationCreated => of_team("invitation_created", Invitation),
             Self::InvitationRevoked => of_team("invitation_revoked", Invitation),
             Self::DiagramAccessGiven => of_team("diagram_access_given", Diagram),
