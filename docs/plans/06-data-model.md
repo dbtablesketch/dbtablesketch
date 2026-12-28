@@ -456,6 +456,19 @@ Discussions (Phase 3, D27):
 - `discussion_mentions` and `reply_mailed_at` come with the mentions and mails
 - Whether an object is deleted is not stored: it is read from the document
 
+The REST API (Phase 4, D29):
+
+| Table | Holds | Goes with |
+| --- | --- | --- |
+| `api_tokens` | `id`, `token_hash` (SHA-256, unique), `last_characters` (4, to tell tokens apart), `name`, `user_id`, `team_id` (null for Personal), `scope` (`read`, `read_write`), `created_at`, `expires_at`, `last_used_at` (written at most every 5 minutes, null for never) | the user, and for a team's the membership (`team_id` and `user_id` in `team_members`) |
+| `api_idempotency_keys` | `token_id` and `key` (unique together), `body_hash`, `diagram_id`, `created_at` (kept 24 hours) | the token, the diagram |
+
+- An expired token keeps its row for 30 days, so its page can say so
+- Suspending a person deletes their tokens in the same transaction as their
+  sessions. A key's row is written in the transaction that stores its diagram
+- The instance settings gain `api_open` (on) and `api_requests_per_minute`
+  (null: no limit)
+
 Static mode keeps versions in IndexedDB the same way, beside the diagram
 and without an author; a `.dbts.json` file never holds versions.
 

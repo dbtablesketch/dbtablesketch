@@ -233,12 +233,14 @@ src/
 │   ├── single_sign_on/     OpenID Connect: settings, sign-in, connected accounts, teams from a claim, Phase 3 (D25)
 │   ├── realtime/           WebSocket, one ordered document per open diagram, presence, Phase 3 (D26)
 │   ├── discussions/        threads, messages, read marks, Phase 3 (D27)
-│   └── api/                REST API and MCP, Phase 4
+│   ├── api_tokens/         making, checking and revoking tokens, Phase 4 (D29)
+│   └── api/                `/v1`: its routes, answers and entity tags over the services above; MCP, Phase 4
 └── infrastructure/         adapters that implement the ports
     ├── db/                 sqlx pool, migrations, SQLite and PostgreSQL repositories
     ├── mailer/             SMTP
     ├── openid_provider.rs  the organization's provider: discovery document, keys, tokens
     └── ai/                 OpenAI-compatible and Anthropic providers, Phase 4
+openapi/v1.json             the REST API's description, written by hand (AP-11, D29)
 migrations/
 ├── sqlite/
 └── postgres/

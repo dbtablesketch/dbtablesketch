@@ -98,9 +98,9 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 280 features, 1037 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 290 features, 1037 / 1154 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
-Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3; later phases get theirs before they start.
+Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, and the REST API of Phase 4; later phases get theirs before they start.
 
 | Feature | Name | Phase | Criteria | Status |
 | --- | --- | --- | --- | --- |
@@ -346,6 +346,16 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | Not started |
 | [DS-09](05-sharing-teams.md#ds-09-mentions-and-mails) | Mentions and mails | Phase 3 | 7 | Not started |
 | [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | Not started |
+| [AP-01](06-ai-api.md#ap-01-api-tokens) | API tokens | Phase 4 | 8 | Not started |
+| [AP-02](06-ai-api.md#ap-02-list-diagrams) | List diagrams | Phase 4 | 4 | Not started |
+| [AP-03](06-ai-api.md#ap-03-read-one-diagram) | Read one diagram | Phase 4 | 3 | Not started |
+| [AP-04](06-ai-api.md#ap-04-read-a-schema) | Read a schema | Phase 4 | 4 | Not started |
+| [AP-05](06-ai-api.md#ap-05-read-the-whole-document) | Read the whole document | Phase 4 | 3 | Not started |
+| [AP-06](06-ai-api.md#ap-06-create-a-diagram) | Create a diagram | Phase 4 | 7 | Not started |
+| [AP-08](06-ai-api.md#ap-08-types-and-the-patch-format) | Types and the patch format | Phase 4 | 3 | Not started |
+| [AP-09](06-ai-api.md#ap-09-answers-and-errors) | Answers and errors | Phase 4 | 5 | Not started |
+| [AP-10](06-ai-api.md#ap-10-entity-tags-and-limits) | Entity tags and limits | Phase 4 | 8 | Not started |
+| [AP-11](06-ai-api.md#ap-11-openapi-document-and-versions) | OpenAPI document and versions | Phase 4 | 4 | Not started |
 | [CR-01](07-platform.md#cr-01-core-protocol-package) | Core protocol package | Phase 0 | 2 | Accepted 2026-12-24 |
 | [CR-02](07-platform.md#cr-02-temporary-typescript-core) | Temporary TypeScript core | Phase 1 | 4 | Accepted 2026-12-24 |
 | [CR-03](07-platform.md#cr-03-rust-core-crate) | Rust core crate | Phase 1b | 13 | Accepted 2026-12-24 |

@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-28.
-- [ ] Part 1 REST API
+- [x] Part 1 REST API
 - [ ] Part 2 Proposals
 - [ ] Part 3 MCP, links and the site
 - [ ] Part 4 The assistant
@@ -87,12 +87,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D2 (2026-12-28, adviser): the REST API comes first, then proposals, then MCP, then the assistant. Reason: MCP and the assistant use the same reads and the same proposals, and `10-architecture.md` shares code only when two of them serve one use case.
 - D3 (2026-12-28, adviser): the inventory is a wish list of 2026-11: where it no longer fits what was built since (levels, places, live editing, invitations), the criteria follow what was built and the inventory is changed. Reason: D24 to D27 are newer.
 - D4 (2026-12-28, adviser): a change by an agent goes through the same operations, checks and rights as a person's, and nothing an outside text says is ever run or applied without a person. Reason: a schema's names and comments can hold instructions for a model.
+- D5 (2026-12-28, part 1): the REST API is D29 in `04-decisions.md`: a second door at `/v1`, tokens for one place each, no 202, `Idempotency-Key`, no rate limit until the admin sets one, no CORS, and an OpenAPI 3.1 file written by hand in place of `utoipa`. Reason: each is given there.
+- D6 (2026-12-28, part 1): the API says `dialect` with the document's values (`postgresql`, `sqlserver`), not the links' `driver` (`pgsql`, `sqlsrv`). Reason: one spelling within the API and its documents.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D4.
-- Files: none yet.
+- Done: part 1. `acceptance/06-ai-api.md` is new with AP-01 to AP-06 and AP-08 to AP-11 (10 features, 49 criteria) and their rows in the status table (290 features, 1154 criteria). D29 and the rows T1 to T4, C3 and an addition to B5 in D24 (`04-decisions.md`); `api_tokens` and `api_idempotency_keys` (`06-data-model.md`); `/settings/tokens` (`11-ui-architecture.md`); the folders `api_tokens/` and `api/` (`10-architecture.md`); section 25 of the inventory rewritten.
+- Left: parts 2 to 6.
+- For part 2: AP-07 goes into `06-ai-api.md` between AP-06 and AP-08, with a row in the status table and one for its routes in D24 (T5 on; the two routes are not in T1 to T4 yet). AP-01.3 and AP-01.4 name "T1 to T4" and grow with it, as does the file's introduction. A proposal finds its objects by the `id` that AP-04.1 gives beside each name; Markdown (EX-10) has no ids. AP-06.1 takes a `patch` as PG-04.3 defines it, and AP-08.3 answers AL-03's file. A `read_write` token may only create so far; which level a proposal needs is part 2's to say. `forbidden` (403) for a level that is too low is in D29 but has no route yet.
+- For part 3: MC-06 can share AP-10.3's setting and counts; MCP has no `Idempotency-Key`, so say what a `create_diagram` sent twice does. `driver` in the inventory's MCP section is `dialect` by D6. AP-11.1's file is the source of WS-08's reference page.
+- For part 6: to build, AP-01 comes first (its page needs the design preview), then AP-09 to AP-11 with AP-02 to AP-05, then AP-06, which adds the SQL parser to the server (image budget SV-02.9). AP-08.3 waits for AL-03.
+- Decisions: D1 to D6.
+- Files: the ones under Done.
+- CI: when part 1 ended, the starting commit `66e02445` had 13 checks finished without a failure and the rest still queued, and this part's push replaces that run. So no commit of the branch has been seen green yet: part 2 reads the check runs of this part's commit first. No test was written or run.
 - Open questions: none.

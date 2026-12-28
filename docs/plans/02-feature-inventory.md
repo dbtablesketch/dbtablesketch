@@ -521,26 +521,30 @@ Anthropic, local).
 
 ## 25. REST API
 
-- AP-01 Base `/v1`; personal access tokens (Account > API tokens), one team
-  per token, expiry 30d / 90d / 1y / 2y, revocable, shown once, scopes Read
-  or Read and write
+Changed 2026-12-28 to fit what was built since (D29).
+
+- AP-01 Base `/v1`; personal access tokens (Settings > API tokens), one place
+  per token (Personal or a team), expiry 30d / 90d / 1y / 2y, revocable, shown
+  once, scopes Read or Read and write
 - AP-02 `GET /diagrams` (cursor pagination, limit 1-100)
-- AP-03 `GET /diagrams/{uuid}` (status ready or failed, poll_after_seconds)
-- AP-04 `GET /diagrams/{uuid}/schema` (JSON, or Markdown with
-  `Accept: text/markdown` / `?format=ai`; `?level=simple`)
-- AP-05 `GET /diagrams/{uuid}/schema-full` (positions, colors, groups,
+- AP-03 `GET /diagrams/{id}` (name, dialect, revision, access, links; always
+  ready, so no status)
+- AP-04 `GET /diagrams/{id}/schema` (JSON, or Markdown with
+  `Accept: text/markdown` / `?format=markdown`; `?level=simple`)
+- AP-05 `GET /diagrams/{id}/schema-full` (positions, colors, groups,
   notes; re-importable)
-- AP-06 `POST /diagrams` (ddl or patch, name, driver; 201 or 202 while
-  importing; idempotent for 2 minutes)
-- AP-07 `POST /diagrams/{uuid}/proposals`; `GET /proposals/{uuid}`
-- AP-08 `GET /data-types?driver=`, `GET /schema-patch-contract`
+- AP-06 `POST /diagrams` (ddl, dbml, document or patch, name, dialect; 201
+  once it is stored; safe to send again with an `Idempotency-Key`)
+- AP-07 `POST /diagrams/{id}/proposals`; `GET /proposals/{id}`
+- AP-08 `GET /data-types?dialect=`, `GET /schema-patch-contract`
 - AP-09 Responses `data` / `error` with stable codes (unauthenticated,
-  invalid_token, not_found, diagram_not_ready,
-  insufficient_scope, editor_required, invalid_schema, rate_limited)
-- AP-10 ETags and 304s; rate limits with X-RateLimit headers and Retry-After;
-  size limits (DDL 200 KB, patch 500 KB)
-- AP-11 OpenAPI 3.1 spec published; versioning policy (no breaking change
-  within v1)
+  invalid_token, insufficient_scope, forbidden, not_found, invalid_schema,
+  rate_limited and more); no CORS
+- AP-10 ETags and 304s; optional rate limit (admin setting, off by default)
+  with X-RateLimit headers and Retry-After; size limits as the import's; the
+  admin can turn the API off
+- AP-11 OpenAPI 3.1 document published; versioning policy (no breaking change
+  within v1 from 1.0.0 on)
 
 ## 26. MCP server
 

@@ -58,10 +58,10 @@ Candidates confirmed row by row (Status below); versions are pinned exactly when
 | SQL formatting (TL-01) | Our own formatter in the core, over sqlparser's tokenizer (already a dependency, keeps comments as tokens), built into `import.wasm` beside the importers (`sql_format/`, built 2026-12-24; the importer's own scan finds statements and comments, sqlparser reads the code between them); decided 2026-12-19 (phase-2-criteria part 2) | sqlparser's `Display` drops comments and rewrites the text; the `sqlformat` crate (0.5.1, MIT or Apache-2.0, checked 2026-12-19) has indent, keyword case and widths, but not data type, function and identifier case, AND and OR placement or semicolon placement, which TL-01 lists. Its layout rules may be reused with its license notice |
 | Auth | argon2 password hashing, session cookies, openidconnect crate for SSO | Standard, no external service |
 | Sessions | Our own `sessions` table through SQLx: the cookie holds an opaque random token (32 bytes from the OS), the table only its SHA-256 hash, with the user, created, last used and expiry times | Works the same on SQLite and PostgreSQL behind one repository port, no session crate with its own schema; a leaked database holds no usable token; sign out everywhere is one delete by user |
-| Sign-in rate limit | In memory in the auth service, keyed by client address and by email with client address | Needs the email as a key, which a per-route limiter does not give; no crate until the REST API's limits (AP-10, MC-06, Phase 4) need one |
+| Sign-in rate limit | In memory in the auth service, keyed by client address and by email with client address | Needs the email as a key, which a per-route limiter does not give; the REST API counts with the same code (AP-10, D29), without a crate |
 | Command line, settings and logs | clap (with environment variables), a TOML settings file read with serde, tracing with tracing-subscriber (text or JSON) | Standard in the Axum ecosystem; one settings struct gives the flags, the variables and the documented defaults |
 | Serving frontend | Embed built assets in the binary (rust-embed or similar) | One binary, one Docker image |
-| API docs | utoipa (OpenAPI generation) | Covers AP-11 |
+| API docs | An OpenAPI 3.1 file written by hand and checked against the router and the real answers by tests; not `utoipa` | Covers AP-11; the reasons are in D29 |
 | Image and PDF export | Frontend (browser) for images and the docs PDF (`09-core-interface.md`, `render.get`) | Rendering in the browser keeps static mode complete; the server renders nothing |
 
 Status: decided 2026-12-12: HTTP framework (Axum on Tokio, as D17),
@@ -73,8 +73,8 @@ the OWASP minimum `m=19456, t=2, p=1`; session cookies), sessions, the
 sign-in rate limit, command line, settings and logs, serving the frontend
 (rust-embed) and image and PDF export (browser only). Decided by their
 phase: real-time sync in Phase 3 (RT-01, D26, in place of SPIKE-05), SSO with
-`openidconnect` and mail with `lettre` in Phase 3 (TM-08, SV-11, D25), API docs with utoipa in Phase 4
-(AP-11). Every crate here is MIT or Apache-2.0, compatible with
+`openidconnect` and mail with `lettre` in Phase 3 (TM-08, SV-11, D25), API docs in Phase 4
+(AP-11, D29, in place of utoipa). Every crate here is MIT or Apache-2.0, compatible with
 AGPL-3.0.
 
 Checked by spike #306 (2026-12-12, branch `spike/sqlparser-coverage`, never
@@ -945,7 +945,7 @@ guest is not in the team and counts as "not a member" in every row.
 | B2 | Create diagrams in the team; create, rename and delete folders | 404 | yes | yes | yes |
 | B3 | Leave the team | 404 | yes | yes | yes, except the last owner (409 `last_owner`) |
 | B4 | Have the level admin on every diagram of the team | no | no | yes | yes |
-| B5 | Rename the team; invite, and revoke invitations; remove members; change a role between member and admin; manage user groups; choose the provider's values that belong to the team (TM-10.1); read and export the team's audit log (SV-12.5) | 404 | 403 | yes | yes |
+| B5 | Rename the team; invite, and revoke invitations; remove members; change a role between member and admin; manage user groups; choose the provider's values that belong to the team (TM-10.1); read and export the team's audit log (SV-12.5); see and revoke the team's API tokens (AP-01.7, D29) | 404 | 403 | yes | yes |
 | B6 | Make or unmake an owner, remove an owner, delete the team | 404 | 403 | 403 | yes |
 
 **The rights matrix, instance.**
@@ -954,6 +954,18 @@ guest is not in the team and counts as "not a member" in every row.
 | --- | --- | --- | --- |
 | C1 | Create a team | yes | yes |
 | C2 | List, invite, suspend and delete accounts, give and take the admin role (SV-10), change instance settings (SV-05), email (SV-11) and the provider (TM-08) included, read and export the instance's audit log (SV-12.5) | 403 | yes |
+| C3 | Make, see and revoke one's own API tokens (AP-01, D29) | yes | yes |
+
+**The rights matrix, API** (Phase 4, D29): `/v1` with a token. A token has a
+scope and one place, and a request may do what both the token and its person
+may. The rows A to C are for sessions and answer 401 to a token.
+
+| Row | Route | Scope | The person's right |
+| --- | --- | --- | --- |
+| T1 | `GET /v1/diagrams` | read | lists the diagrams of the token's place with at least the level view |
+| T2 | `GET /v1/diagrams/{diagram_id}`, `.../schema`, `.../schema-full` | read | A1: view, else 404; also 404 for a diagram outside the token's place |
+| T3 | `POST /v1/diagrams` | read and write, else 403 `insufficient_scope` | Personal, or B2 in the token's team |
+| T4 | `GET /v1/data-types`, `GET /v1/schema-patch-contract` | read | none |
 
 - Every team starts with a user group **Everyone** that always holds all
   its members and gives edit on each new diagram. Reason: a new team can
@@ -1425,3 +1437,123 @@ storage. The details below are the adviser's (plan `start-page-templates`).
 - **The design preview's pages stay** at their addresses, since the parity
   tests compare the canvas with them (CV-19); only the links to them leave the
   start page, in every build
+
+## D29. The REST API
+
+Decided 2026-12-28 (phase-4-criteria part 1), server mode only. Criteria:
+AP-01 to AP-06 and AP-08 to AP-11 in `acceptance/06-ai-api.md`. The rights are
+the rows T1 to T4, C3 and B5 of D24, the tables are in `06-data-model.md`.
+Where the inventory of 2026-11 no longer fitted what was built, it was changed.
+
+**A second door, the same services.** `/v1` has its own routes and answers and
+calls the services `/api` calls. `/api` belongs to the app and may change with
+every release; `/v1` is a promise. A cookie opens only `/api` and a token only
+`/v1`. Reason: without a cookie `/v1` needs no origin check (SV-04.13), and a
+leaked token cannot change an account or make another token.
+
+**Tokens**
+- A token has a name, one place (Personal or one team), a scope and an expiry
+  of 30 days, 90 days, 1 year or 2 years; 90 days is chosen first and "never"
+  is not offered. One place each, so a leaked token for one team opens nothing
+  of another. Diagrams one is a guest on belong to no place of one's own, so no
+  token reaches them for now
+- It holds no rights of its own: each request reads the person's level now
+  (D24), so there is nothing to keep in step when a grant changes
+- `dbts_pat_` and 64 hexadecimal digits. A prefix of its own lets secret
+  scanners find a token in a repository, and the underscore lets a
+  double-click select all of it. No checksum: prefix, length and alphabet are
+  already a pattern that nothing else matches by chance
+- Only the SHA-256 is stored, as for sessions; 32 random bytes need no slow
+  hash
+- Making one asks for the password (or TM-08.9's sign-in) and sends a security
+  notice. Reason: a token outlives the session it was made in, so somebody at
+  an open browser must not get a key for two years
+- **Tokens end like the right they stand for.** Suspending deletes them, as it
+  ends sessions; leaving a team deletes that person's tokens for it, through
+  the membership's row, and joining again brings none back. A changed or reset
+  password keeps them, since they never came from it; the page shows them all
+- **People from a provider.** The server is not told when the provider takes a
+  person away (D25), and a token would outlive that by years. So a token of an
+  account that cannot sign in with a password rests while the last sign-in is
+  more than 30 days ago. 30 days is the longest a provider's session may last
+  there
+- A team's owners and admins see and revoke the tokens that open their team,
+  whoever made them, but never the secret part
+
+**Reading**
+- The list goes by when a diagram was made, not by its last change. Reason: a
+  cursor over the last change skips or repeats what is saved during the walk
+- No `status` and no `poll_after_seconds`: nothing is ever half ready (below)
+- `/schema` is made for programs and agents: names in place of ids, no layout,
+  no sample rows, which can be real data. The ids stand beside the names, since
+  a proposal (AP-07) has to say which table it means
+- Markdown is EX-10's, byte for byte, by `Accept` or `?format=markdown` (the
+  inventory's `format=ai` says less)
+- `dialect` with the document's own values, not the links' `driver` with
+  `pgsql` and `sqlsrv`. Reason: one word and one spelling within the API, the
+  same as in the document it answers
+- Names and comments in an answer are data somebody typed. What an agent does
+  with them is not the API's to decide, but nothing in them changes what the
+  API does
+
+**Creating**
+- **It answers when the diagram is there**, never 202. The core reads a 1 MiB
+  dump in 75 ms native (spike #306); jobs, a status to poll and their clean-up
+  would cost more than the wait
+- The server therefore gets the core's `import` and `file-exports` features.
+  The server-storage plan had left the SQL parser out of it as nothing used
+  it. What it adds to the image (budget: SV-02.9): (verify) when AP-06 is built
+- `ddl`, `dbml`, `document` or `patch`, the kinds the app opens from links and
+  files (D22), and no format of its own
+- The server always gives the new id. With the document's own, an answer could
+  tell that an id exists
+- **Sent twice**: an `Idempotency-Key` header, not a guess from two equal
+  bodies as in the inventory. Reason: a script may want two equal diagrams,
+  and only the client knows whether it is asking again. 422 for another body
+  and 409 while the first runs are the header's draft. Kept 24 hours
+- A token never saves over a diagram. Changes are proposals that a person
+  applies (PR-01)
+
+**The outside**
+- The envelope, the codes and the error type are `/api`'s. The inventory's
+  `diagram_not_ready` has no case, and `editor_required` is `forbidden`, the
+  word D24 has for it
+- Unknown, expired and revoked tokens get one answer, `invalid_token`; the page
+  tells the owner which it is
+- **Rate limits are off** until the admin sets `api_requests_per_minute`, since
+  limits are the admin's choice (D2a). Always on are the bounds that keep the
+  server up: sizes, how many imports run at once, and a parser that refuses
+  deep nesting. With the limit on, the headers are `X-RateLimit-*`, which
+  clients know; the standard's `RateLimit` fields are still a draft
+- The inventory's 200 KB for SQL and 500 KB for a patch are the import's 10 MB
+  instead. Reason: what the app imports, the API imports
+- **No CORS.** A token in the script of a web page can be read by everybody who
+  opens it. A server of one's own in between is the way for a web app
+- `api_open` lets the admin turn all of it off at once; it is on by default and
+  opens nothing by itself, as every request needs a token somebody made
+
+**OpenAPI**: the file `crates/dbtablesketch-server/openapi/v1.json`, written by
+hand, not made by `utoipa`.
+- `utoipa` 6 writes OpenAPI 3.2, while AP-11 promises 3.1, which more tools
+  read; it would add a derive to every answer and a crate to the binary
+- The website makes its reference page (WS-08) from the file, with Bun alone
+- What a generator would guarantee, tests do: the paths are compared with the
+  router's table and every answer of the API tests with its schema (by
+  `jsonschema`, only in the tests)
+- **Versions**: from 1.0.0 on nothing in `/v1` goes away or changes its
+  meaning, and a CI check compares the file with the last stable release's.
+  Adding a field, a code or a route is no break, and the document says so.
+  Before 1.0.0 a beta may still change it, with a line in the changelog
+
+Sources (read 2026-12-28)
+- RFC 6750: `invalid_token` with 401, `insufficient_scope` with 403 and the
+  scope, no error code when the request had no token at all
+- Token prefixes, the underscore and checksums:
+  github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/
+- `draft-ietf-httpapi-ratelimit-headers-12` (2026-11-20) and
+  `draft-ietf-httpapi-idempotency-key-header-09` (2026-11-21), both active
+  drafts and no RFC (datatracker.ietf.org). The second asks
+  for 422 with another body and 409 while the first request runs
+- OpenAPI versions, 3.2.1 and 3.1.2 the newest of each: spec.openapis.org/oas/
+- crates.io: `utoipa` 6.0.0 (MIT or Apache-2.0), `jsonschema` 0.68.0 (MIT);
+  docs.rs/utoipa: "Rust implementation of Openapi Spec V3.2"

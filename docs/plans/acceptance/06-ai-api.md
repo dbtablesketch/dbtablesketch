@@ -1,0 +1,123 @@
+# Acceptance: API, agents and AI (AP, MC, AL, AI)
+
+Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api),
+decision: [D29](../04-decisions.md#d29-the-rest-api), rights:
+[D24](../04-decisions.md#d24-teams-and-access), tables:
+[06-data-model.md](../06-data-model.md#meta-and-things-outside-the-document).
+Rules: [README.md](README.md).
+
+The REST API is in server mode only: static mode has no server to ask, shows
+nothing of it and does not mention it (AP-01.8). It is a second door at `/v1`
+to the services the app uses at `/api`, with a token in place of a cookie.
+Criteria name the rows of D24's rights matrices, T1 to T4 for the API. Rust
+tests run the real router with a test `AppState`, on SQLite and PostgreSQL
+where a criterion is about what is stored. AP-07 stands with the proposals.
+
+## AP-01 API tokens
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Tokens). A token acts for the person who made it, in one place, and never does more than that person may at that moment. The design preview gets the page first for the owner's look.
+
+- [ ] AP-01.1 `POST /api/account/tokens` with a session, a `name` (1 to 100 characters), a `team_id` (null for Personal), a `scope` (`read` or `read_write`), `expires_in_days` (30, 90, 365 or 730) and the `current_password` answers 201 with the token; any other value answers 422 `invalid_fields` with the field, a wrong password 422 `wrong_password` (counted as in AC-01.7), an account without a password needs TM-08.9's sign-in (403 `sign_in_again`), and a team the person is not in answers 404. None of these refusals stores a token (a Rust test).
+- [ ] AP-01.2 A token is `dbts_pat_` and 64 hexadecimal digits from 32 random bytes, so a secret scanner finds it with one pattern. Only the 201 of AP-01.1 ever holds it: the table has its SHA-256 hash and its last 4 characters, and no later answer, audit event, mail or log line at the `trace` level holds the token or its hash (a Rust test reads all of them).
+- [ ] AP-01.3 A Rust test sends every route of the table T1 to T4 without a token and gets 401 `unauthenticated`, and with an unknown, a malformed, an expired and a revoked token and gets 401 `invalid_token` with one body, byte for byte; each has the `WWW-Authenticate: Bearer` header, with `error="invalid_token"` only for the second code. A token in the address (`?access_token=`) counts as none. Nothing changes in the database. The routes come from the router's own table, so a route without a row fails the test.
+- [ ] AP-01.4 The same table with the wrong rights: a `read` token on a route that needs `read_write` answers 403 `insufficient_scope` and names the scope in `WWW-Authenticate`; a diagram on which the person's level is none, one in another place than the token's (Personal, another team, or one they are a guest on) and an unknown id answer 404 `not_found` with one body. A level that is lowered or raised counts from the next request on, and an instance admin's token opens nothing more (a Rust test).
+- [ ] AP-01.5 A token opens only `/v1`: every `/api/` route that needs a user answers 401 to it, those of AP-01.1 included, so a token cannot make another one. A session cookie opens nothing on `/v1`: with the cookie alone every route of AP-01.3 answers 401, and no answer of `/v1` sets or renews a cookie (a Rust test over both route tables).
+- [ ] AP-01.6 A token is deleted, and answers as an unknown one from the next request on, when its person is suspended (SV-10.3) or deleted, and, for a team's, when they leave the team or are removed, by the provider too (TM-10), or the team is deleted; unsuspending or joining again brings no token back. A token of an account that cannot sign in with a password (it has none, or TM-08.8 turned it off) answers 403 `sign_in_again` while that person's last sign-in is more than 30 days ago, and works again after one (a Rust test for each case, with a fake clock).
+- [ ] AP-01.7 `DELETE /api/account/tokens/{token_id}` revokes one's own token with 204 and answers 404 for another person's. `GET /api/teams/{team_id}/tokens` and `DELETE` on one of them show and revoke the tokens of a team for its owners and admins (row B5), 403 to a member and 404 to anyone outside. Making and revoking a team's token writes a team event, a Personal one's an instance event (SV-12.1), with the name, scope and expiry; making one sends AC-06.7's notice (a Rust test).
+- [ ] AP-01.8 `/settings/tokens` lists one's tokens with name, place, scope, last 4 characters, expiry and last use (exact to 5 minutes, "Never used" before), expired ones marked for 30 days and then gone; New token shows the token once with Copy, and after a reload it is nowhere on the page; Revoke asks first. A team's owners and admins have the list of AP-01.7 at `/settings/teams/<team id>/tokens`. Both work by keyboard and axe finds no violations (Playwright on the server build); the static build has no API tokens in its settings navigation.
+
+Later: a mail before a token expires (after 1.0.0, AP-01). Later: a token for the diagrams one is a guest on (after 1.0.0, AP-01). Later: signing in an app with OAuth in place of a token (Phase 5, AP-01).
+
+## AP-02 List diagrams
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T1.
+
+- [ ] AP-02.1 `GET /v1/diagrams` answers 200 with `data`, the diagrams of the token's place on which the person has at least the level view, each with the fields of AP-03.1, and `next_cursor`; a Rust test with three users and two teams finds no diagram of another place and none with the level none, also not by a count.
+- [ ] AP-02.2 `limit` is 1 to 100 and 50 without it; `next_cursor` goes into `?cursor=` for the next page and is null on the last one. A `limit` outside its range or a cursor the server did not make answers 422 `invalid_fields`.
+- [ ] AP-02.3 The order is the newest made first, then the id: a test that walks 250 diagrams in pages of 100, and saves, renames, makes and deletes others in between, gets every diagram that was there all the time exactly once.
+- [ ] AP-02.4 Each page is judged by the rights of its moment: a diagram whose access ended between two pages is not on the second (a Rust test).
+
+Later: finding diagrams by name or folder (after 1.0.0, AP-02).
+
+## AP-03 Read one diagram
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T2. A diagram is always ready, since creating one waits for the import (AP-06), so there is no status to ask for.
+
+- [ ] AP-03.1 `GET /v1/diagrams/{diagram_id}` answers 200 with `id`, `name`, `description`, `dialect`, `revision`, `table_count`, `created_at`, `updated_at`, `visibility`, `access` (the person's level, TM-03.3), `url`, `share_url` and `embed_url`, and with no person's name or email, folder or grant (a Rust test compares the list of keys).
+- [ ] AP-03.2 `url` is the editor's page `/d/<id>`; `share_url` and `embed_url` are SH-02.3's and SH-03.1's for a public diagram and null for a private one. They start with `DBTABLESKETCH_PUBLIC_URL`, never with the request's `Host`, and are paths when it is not set (a Rust test sends another `Host`).
+- [ ] AP-03.3 `revision` and `updated_at` are those of `GET /api/diagrams/{diagram_id}` at that moment, also while people edit live: a batch that was confirmed (RT-07.1) is in the next answer (a Rust test with a live connection).
+
+## AP-04 Read a schema
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T2. What a program or an agent needs to know of the database, without the drawing.
+
+- [ ] AP-04.1 `GET /v1/diagrams/{diagram_id}/schema` answers 200 with `revision`, `name`, `description`, `dialect`, `tables` (schema, name, comment, columns, indexes, checks), `relationships`, `enums`, `groups` and `notes`. Tables, columns and enums are named by name wherever something refers to them, and every object also has its `id` from the document, which a proposal needs; the online shop fixture gives its golden file in each dialect.
+- [ ] AP-04.2 No position, size, color or sample row is in it: moving tables, changing colors and adding rows to a table's records give the same `data` apart from `revision` (a Rust test).
+- [ ] AP-04.3 With `Accept: text/markdown` or `?format=markdown` the answer is `text/markdown` and equals the bytes of Markdown for AI (EX-10) for the whole diagram. `?format=` wins over `Accept`, `?format=json` is the default, `Vary: Accept` is on both, and an error stays JSON.
+- [ ] AP-04.4 `?level=simple` leaves out comments, defaults, indexes, checks, groups and notes, in JSON and in Markdown, and keeps tables, columns with type and key, relationships and enums; `detailed` is the default. The large fixture has its golden size, which is smaller. Another `level` or `format` answers 422 `invalid_fields`.
+
+Later: only some tables of a schema (after 1.0.0, AP-04).
+
+## AP-05 Read the whole document
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T2.
+
+- [ ] AP-05.1 `GET /v1/diagrams/{diagram_id}/schema-full` answers 200 with `revision`, `updated_at` and `document`, which holds the bytes that SV-06.2 answers: positions, colors, groups, notes and sample rows included (a Rust test compares them).
+- [ ] AP-05.2 That `document` sent to `POST /v1/diagrams` makes a diagram whose document is equal apart from the diagram's id and its times (a Rust test with the fixture that uses every field of the format).
+- [ ] AP-05.3 The answer has nothing that stands beside the document: no version, discussion, person, grant or share id (a Rust test compares the list of keys and looks for a thread's text).
+
+## AP-06 Create a diagram
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Creating). Row T3. The import is the app's own (IM-05, IM-09) and is finished when the answer comes.
+
+- [ ] AP-06.1 `POST /v1/diagrams` with exactly one of `ddl` (SQL), `dbml`, `document` (a D7 document) and `patch` (`{ "ops": [...] }` as in PG-04.3) answers 201 with AP-03.1's fields, `warnings` and `skipped`, and a `Location` of `/v1/diagrams/<id>`; the diagram is stored by then and opens in the editor. None or two of them answers 422 `invalid_fields` (a Rust test for each kind).
+- [ ] AP-06.2 The diagram goes to the token's place, belongs to that place as DM-06.3's does, with the groups' default grants and its maker's admin grant in a team (TM-05.4, TM-04), and is private. The server always gives it a new id, so a `document` with the id of an existing diagram makes a second one and tells nothing about the first (a Rust test).
+- [ ] AP-06.3 `name` (the editor's rule for names) wins over the name in the input; without either it is "Imported diagram". `dialect` is `mysql`, `mariadb`, `postgresql`, `sqlserver` or `sqlite` and comes back in the answer: without it `ddl` and `dbml` are detected as a link's are (PG-04.1), and a `patch`, which shows none, answers 422 `invalid_fields`; a `document` has its own, and sending `dialect` with one answers 422 `invalid_fields`.
+- [ ] AP-06.4 Tables without a position are laid out as the app's import does (CV-05.2): the SQL fixtures of CR-03.5 sent as `ddl` give the counts of tables, columns, relationships and indexes that the import gives, and no two tables overlap.
+- [ ] AP-06.5 What the import does not keep is in `warnings` and `skipped`, each entry with `line` (null when it has none) and `message`, the same as the import log (IM-04.1). Input that cannot be read, or that holds no table, answers 422 `invalid_schema` with `line` and `column` when they are known, or `op_index` for a `patch`; a wrong `document` answers SV-06.7's codes. Nothing is stored then (a Rust test).
+- [ ] AP-06.6 With an `Idempotency-Key` header (1 to 255 visible ASCII characters) the same request sent again by the same token within 24 hours answers 201 with the first diagram and makes no second one; with another body it answers 422 `idempotency_key_reused`, and while the first is still running 409 `still_creating` with `Retry-After`. Two at the same moment make one diagram. Another token's key is another key, and without the header each request makes a diagram (a Rust test with a fake clock).
+- [ ] AP-06.7 A client that hangs up during the import does not stop it: the diagram is made once, and the same key gives it afterwards (a Rust test that drops the connection).
+
+Later: choosing a folder for the new diagram (after 1.0.0, AP-06). Changing a diagram goes through proposals (AP-07), never through a save by a token.
+
+## AP-08 Types and the patch format
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T4. What a program needs to write input the server takes.
+
+- [ ] AP-08.1 `GET /v1/data-types?dialect=<dialect>` answers the core's type catalog of that dialect ([06-data-model.md](../06-data-model.md#type-catalog-built-into-the-core-not-in-the-document)): each type's name, aliases, family, params, supported settings and description. A Rust test finds each type the editor's type list has, for all five dialects.
+- [ ] AP-08.2 Without `dialect`, or with one that is not in AP-06.3's list, it answers 422 `invalid_fields` with the names it takes.
+- [ ] AP-08.3 `GET /v1/schema-patch-contract` answers the bytes of the published contract (AL-03) as `application/json`, so the contract a server gives is the one of its own version (a Rust test compares it with the file).
+
+## AP-09 Answers and errors
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (The outside). The codes are a closed list, as SV-01.11's.
+
+- [ ] AP-09.1 Every JSON answer of `/v1` has `data`, or `error` with `code` and `message` and, for `invalid_fields`, `fields` as SV-01.11 answers them; never both. Only a Markdown answer (AP-04.3) and the OpenAPI document (AP-11.1) have no envelope (a Rust test over every route and every refusal the other tests make).
+- [ ] AP-09.2 An unknown path at or below `/v1` answers 404 `not_found` and a known one with another method 405 `method_not_allowed` with `Allow`, both as JSON and never as the app's page; before setup every path answers 409 `setup_required` (a Rust test).
+- [ ] AP-09.3 A body that is not JSON answers 400 `invalid_json`, one with another content type 415 `unsupported_media_type`, an unknown field 422 `invalid_fields` with its name; no message quotes the body beyond a field's name or a line number, and none holds the token.
+- [ ] AP-09.4 An unexpected failure answers 500 `internal` with SV-01.11's message, its cause only in the log: a test with a failing database port finds no SQL, path or address in the body.
+- [ ] AP-09.5 `/v1` sends no `Access-Control-` header, also to an `OPTIONS` request with an `Origin`, so no page of another site can read an answer; a request with any `Origin` and a working token is answered, since the token and not the browser vouches for it (a Rust test).
+
+## AP-10 Entity tags and limits
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (The outside). No rate limit is on unless the admin sets one; the bounds that keep the server up always are.
+
+- [ ] AP-10.1 Every 200 of rows T2 and T4 has an `ETag`, and the same request with it in `If-None-Match` answers 304 without a body until the answer would differ: a save changes the tag of all three routes of a diagram, and a changed visibility or level that of AP-03. JSON and Markdown, the two levels and two versions of the server never share one (a Rust test).
+- [ ] AP-10.2 Rights come before the tag: with a tag that still fits, a revoked token gets 401 and a person whose level is none by now 404 (a Rust test).
+- [ ] AP-10.3 `api_requests_per_minute` on `/settings/instance` is empty on a new instance, and then no answer is 429 and none has an `X-RateLimit-` header (a test sends 1000 requests). It takes 1 to 100000, else 422 with the field error, by SV-05.2's rights.
+- [ ] AP-10.4 With it on, each token has its own count, and requests without a working token count for their client address (SV-04.12). Every counted answer, 304 included, has `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (Unix time in seconds); above the limit it is 429 `rate_limited` with `Retry-After`, does nothing, and the next one after that time is answered. A token at its limit slows no other one and not the app (a Rust test with a fake clock).
+- [ ] AP-10.5 `ddl` and `dbml` take up to the import's limit (10 MB, IM-06.2) and a `patch` as much, else 413 `schema_too_large` before anything is parsed; a body above `DBTABLESKETCH_MAX_DIAGRAM_BYTES` answers SV-05.8's 413 `diagram_too_large`.
+- [ ] AP-10.6 Imports run beside the requests, at most half as many at once as the machine has cores and at least one: while ten imports of the 1 MB fixture are waiting, `GET /api/health` answers within 1 second. One that has waited 30 seconds answers 503 `busy` with `Retry-After` and stores nothing (a Rust test).
+- [ ] AP-10.7 Input made to break the parser cannot stop the server: SQL, DBML, a `document` and a `patch` nested 100,000 levels deep each answer 4xx, and the next request is answered by the same process (a Rust test that runs the binary).
+- [ ] AP-10.8 The instance setting `api_open` is on by default; off, every `/v1` route but the OpenAPI document answers 403 `api_closed`, tokens stay stored and work again once it is on, and `/settings/tokens` says "The admin of this instance has turned the API off." (a Rust test and Playwright).
+
+## AP-11 OpenAPI document and versions
+
+Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (OpenAPI). The website's reference page (WS-08) is made from the same file.
+
+- [ ] AP-11.1 `GET /v1/openapi.json` needs no token and answers the repository's `crates/dbtablesketch-server/openapi/v1.json`, byte for byte; it is a valid OpenAPI 3.1 document by the published schema of that version, checked in CI without the network, and names no instance, person or real token.
+- [ ] AP-11.2 The paths and methods of the document are those of the router's table, both ways, so a route without its description fails a Rust test, and so does a description without its route; each names the scope it needs.
+- [ ] AP-11.3 Every answer the Rust tests of AP-01 to AP-10 get from `/v1` is checked against the document's schema for that route and status: an unknown field, a missing one, another type or a code that is not listed fails the test, and so does a listed error code that no test ever got.
+- [ ] AP-11.4 From 1.0.0 on `/v1` breaks nothing: a CI check compares the document with that of the last stable release and fails when a path, method, answer field, error code or accepted value is gone, a type changed or a request needs something new; adding is allowed. A test runs it on one example of each. Before the first stable release it passes and says that there is nothing to compare with.
+
+Later: a `/v2`, and headers that announce the end of `/v1` (after 1.0.0, AP-11).
