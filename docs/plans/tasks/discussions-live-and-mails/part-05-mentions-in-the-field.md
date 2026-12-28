@@ -16,6 +16,9 @@ Mentioning somebody takes one character and a name.
 - A name can hold any character, also `@`, `*` and `[`, and two people can have one name: what was chosen is known by its place, not by its text.
 - The menu at the cursor of a textarea needs a measured copy of the text, or stands at the field's edge: take the second when the first costs a dependency.
 - Ctrl/Cmd+Enter sends, Esc in the field has its meaning from `discussions-panel`: with the menu open, Enter, Tab, Esc and the arrows are the menu's.
+- For part 5, from the adviser: hold your first push until rust (ubuntu-latest), rust (windows-latest), server tests (PostgreSQL 15), server e2e and docker image have ended on `7012ec9c`; read each by its own line. No test of part 4 had run when it ended.
+- The cure of `zoomTo` (DS-03.7) goes to develop with the fold #1286 as the same file, so a later merge of develop finds nothing to settle there.
+- Begin with the check runs of `7012ec9c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

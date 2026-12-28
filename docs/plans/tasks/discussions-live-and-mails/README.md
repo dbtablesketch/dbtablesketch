@@ -130,6 +130,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - `telling-server-under-test.ts` sends `mentions: []`, and `fake-discussions.ts` knows no mentions. `CHANGELOG.md` has no line about mentions yet, since nobody can write one.
 - For part 6: whom a change newly mentions is `new_mentions` in `discussion_sql.rs`, inside the transaction; the service is not told yet.
 - How long an event takes until it shows is written nowhere: the tests of RT-03.1 and RT-03.5 passed with their limit of one second, and a passed test keeps no trace.
+- Checked by the adviser on Status, D23 to D26, Handoff, the numbers of live_batch_speed and most of the diff of the server. Its new tests had not run yet
 - Left: parts 5 to 7.
 - Decisions: D1 to D26; D23 to D26 are new.
 - Files: `crates/dbtablesketch-server/migrations/` (0022), `crates/dbtablesketch-server/src/features/discussions/`, `crates/dbtablesketch-server/src/infrastructure/db/`, `crates/dbtablesketch-server/tests/`, `packages/core-protocol/`, `docs/plans/06-data-model.md`, `docs/plans/09-core-interface.md`.
