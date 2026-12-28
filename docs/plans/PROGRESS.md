@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 280 features accepted, 1048 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 280 features accepted, 1074 / 1105 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -248,9 +248,17 @@ in [HISTORY.md](HISTORY.md).
   `own-undo`, `start-page-templates`, `canvas-pdf` and `email-sending` are
   merged, and `people-and-guests`, `audit-log`, `live-server`,
   `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code`,
-  `discussions-server`, `single-sign-on`, `live-editor` and `presence` too. Running:
-  `discussions-panel` (#1237 for #177); several may run
+  `discussions-server`, `single-sign-on`, `live-editor`, `presence` and `discussions-panel` too.
+  Running: `discussion-badges` (#1261 for #178) and the criteria of 0.5.0 and 1.0.0
+  (#1254 for #1247); then `quick-pictures` (#1245 with #1097); several may run
   at once (owner, 2026-12-27).
+- Discussions in the editor merged and folded (#1237 for #177, part issues
+  #1228 to #1236; plan in `archive/discussions-panel/`): a tab of the right
+  panel, on a server only. `discussionsInEditor` is the one way in from the
+  editor, and is undefined in the static build. DS-07.4 is ticked after
+  `discussion-badges`. For the owner: a look at
+  `/d/online-shop?show=discussions` (server build or dev server). On a French
+  keyboard no key starts a new discussion; the menus do.
 - Who else is in a diagram merged and folded (#1243 for #174 and #1056, part
   issues #1238 to #1242; plan in `archive/presence/`): avatars, pointers,
   outlines and code cursors, and Restore says who is editing. For the owner:
@@ -266,15 +274,11 @@ in [HISTORY.md](HISTORY.md).
   `tests/live_access.rs`. A new banner goes behind those above the canvas and
   is loaded as they are (`load-live-saving.ts`).
 - Single sign-on merged and folded (#1223 for #172 and #1052, part issues
-  #1215 to #1222; plan in `archive/single-sign-on/`). The server e2e job signs in at a real Keycloak in a container.
-  `ds_04_3_a_reply_and_a_resolve_at_once_leave_what_the_last_one_stored` can
-  fail on a slow PostgreSQL runner, since it gives a request 100 ms of head
-  start: to be mended in `discussions-panel`.
+  #1215 to #1222; plan in `archive/single-sign-on/`).
+  The server e2e job signs in at a real Keycloak in a container.
 - Discussions on the server merged and folded (#1202 for #176, part issues
-  #1197 to #1201; plan in `archive/discussions-server/`). No screen shows them
-  yet. DS-03.5 is ticked after `discussions-panel`, which marks a thread as
-  read when its newest message is in view, DS-03.6 and DS-07.1 after
-  `discussions-live-and-mails`. A route that shows a diagram without a session
+  #1197 to #1201; plan in `archive/discussions-server/`). DS-03.6 and
+  DS-07.1 are ticked after `discussions-live-and-mails`. A route that shows a diagram without a session
   needs a line in `PUBLIC_ROUTES` and a request in
   `tests/discussions_in_public.rs`.
 - Invitations and notices by email merged and folded (#1195 for #1060 and
@@ -296,8 +300,7 @@ in [HISTORY.md](HISTORY.md).
   990,000 bytes before its last part.
 - Folders and moving a diagram merged and folded (#1181 for #104 and #113,
   part issues #1177 to #1180; plan in `archive/places-and-folders/`).
-  DM-06.5 is ticked after `discussions-panel`, which has to show that a move
-  keeps the discussions; the rest of it is built and tested. A new table that
+  A new table that
   names a diagram has to say what a move does to it (`tests/diagram_moves.rs`
   lists them). All JavaScript may be 990,000 bytes now, 981,960 measured.
 - User management merged and folded (#1167 for #1061, part issues #1163 to
@@ -890,3 +893,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   criteria ticked, 1037 / 1105; archived.
 - 2026-12-28: Merged who else is in a diagram (#1243, five parts): 11
   criteria ticked, 1048 / 1105; archived.
+- 2026-12-28: Merged discussions in the editor (#1237, nine parts): 26
+  criteria ticked, 1074 / 1105; archived.
