@@ -16,6 +16,11 @@ A member and a guest can write, and each person is offered what their level allo
 - Deleting somebody else's message needs edit, changing it is nobody's right. The starter deletes a whole thread with comment only while every message in it is theirs; the server judges, and its 403 is shown.
 - The server answers 422 `anchor_not_found` for an object that is gone, or that is not confirmed yet: a table just drawn may still be on its way. Wait for the confirmation of one's own changes before the first message goes out.
 - `access-steps.ts` and `sharing-steps.ts` of the server tests have a guest, a member and their pages.
+- CI of `6f7c63bd` (part 3) ended with `performance`, `js` and every e2e shard passed; three jobs were cancelled by the push of part 4, `server e2e` among them, so `discussions-preview.spec.ts` has no result yet.
+- `presence` (#1243) raised the budget of all JavaScript to 1,040,000 for its own 5.3 KB, measured without this branch. When this part goes over 1,030,000, raise it here to 1,040,000 as well; whoever merges second adds the two measured growths up.
+- A sign-in as somebody else in the open editor (RT-04.4) keeps the first person's id in the panel: until this part ends, own messages must not be offered for changing to another account. Read the id from `liveSaving` where it is known, or open the panel's state anew when it changes.
+- Nobody has looked at the panel in a browser: look at `/d/online-shop?show=discussions` in the dev server once, in both themes and at the panel's smallest width, before writing on.
+- Begin with the check runs of `1be647b1`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

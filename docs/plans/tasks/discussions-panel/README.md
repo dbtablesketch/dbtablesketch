@@ -144,6 +144,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   stands in the place of Reopen while it is offered. The server cannot list one object's threads, so
   `listThreadsOf(anchor)` reads on until one comes. A 404 shows a thread as gone also when the person lost
   the diagram (part 5).
+- Checked by the adviser on the wiring in the editor and the loading read, nothing to change; its CI still ran
 - Left: parts 5 to 9.
 - Decisions: D1 to D12.
 - Files: those above, `canvas-ui/discuss-menu-item.ts`, `scripts/bundle-size.ts` (`--server`),
