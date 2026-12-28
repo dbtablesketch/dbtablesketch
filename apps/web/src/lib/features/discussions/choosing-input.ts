@@ -76,8 +76,12 @@ const isOnDiagram = (element: Element): boolean =>
 const pressEvents = ["pointerdown", "mousedown", "touchstart"] as const;
 const clickEvents = ["click", "dblclick", "contextmenu"] as const;
 
+/** Ends what is left of the last choice, which would take the clicks of a new one. */
+let stopLastChoice = () => {};
+
 /** Takes the input until it is stopped. */
 export function listenForChoice(ports: ChoosingPorts): () => void {
+  stopLastChoice();
   let isChosen = false;
 
   function handlePress(event: Event) {
@@ -175,6 +179,7 @@ export function listenForChoice(ports: ChoosingPorts): () => void {
 
   return () => {
     if (isChosen) {
+      stopLastChoice = removeListeners;
       setTimeout(removeListeners, doubleClickMilliseconds);
     } else {
       removeListeners();

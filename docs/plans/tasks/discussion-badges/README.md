@@ -103,7 +103,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Handoff
 
 - CI on part 4 (`fa66a788`): only `server e2e` failed, with `discussions-badges-many`: 500 tables open zoomed out with 115 of the 125 badges in view, so the test zooms in first and pans by a drag now (the wheel zooms). Flaky, passed on the retry: DS-02.6 (a task of 63 ms of 50, watch it) and TM-08.9 (contrast while a dialog fades in).
-- Part 5 is written, not finished: Attach to another object, Detach, their tests and the pictures. Its tests have not run yet. Left: its CI, the pictures looked at, the numbers of the size budgets, the description of the pull request and `gh pr ready`.
+- Part 5 is written, its first run in CI is mended, not finished: Attach to another object, Detach, their tests and the pictures. Its tests have not run yet. Left: its CI, the pictures looked at, the numbers of the size budgets, the description of the pull request and `gh pr ready`.
 - Done: part 4. "Deleted table users" in the list, the thread, the list of one object and the field for a new discussion; Show on canvas is disabled with its reason, which the keyboard reaches; answering and resolving go on. Undo, Redo, a restored version and a whole save bring name, badge and unread mark back without a reload. A first message whose object is gone keeps its text and offers the whole diagram, with who deleted it when that came in live. The preview has "Deleted table coupons" and the offer (delete a table there while a message about it is in the field).
 - Checked by the adviser on the commits, D14 to D16 and Handoff read, accepted; the adviser reads the diff while part 5 runs and sends what it finds
 - Left: part 5.

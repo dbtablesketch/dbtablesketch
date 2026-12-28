@@ -3,7 +3,7 @@
   It is on the page only meanwhile, and with it the cursor and the input of the mode.
 -->
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
@@ -22,7 +22,16 @@
     tableAtPoint?: ChoosingPorts["tableAtPoint"];
   };
 
-  let { attachMode, findObject, mayWrite, isOffline = false, tableAtPoint }: Props = $props();
+  let {
+    attachMode: givenAttachMode,
+    findObject,
+    mayWrite,
+    isOffline = false,
+    tableAtPoint,
+  }: Props = $props();
+
+  // Read once: with the end of the mode the one who gave it has none any more, before this goes away.
+  const attachMode = untrack(() => givenAttachMode);
 
   const lineId = $props.id();
   let cancelButton = $state<HTMLElement | null>(null);

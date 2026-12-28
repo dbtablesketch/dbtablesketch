@@ -40,6 +40,7 @@ import {
 import { followLiveConnection, refuseLiveConnections } from "./live-steps";
 import { selectTable } from "./presence-steps";
 import { expect, test } from "./server-fixture";
+import { setPageVisibility } from "./sharing-steps";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
@@ -156,9 +157,11 @@ test("DS-05.3 DS-03.1 the discussion of a deleted table is attached to a group b
   request,
 }) => {
   await shareShopWithMember(page, request, "edit");
-  await startDiscussionThroughApi(request, question, users);
+  // The first look, before anything is there: what comes later is unread.
   await openWholeShop(page);
   await openDiscussionsTab(page);
+  await startDiscussionThroughApi(request, question, users);
+  await setPageVisibility(page, "visible");
   await expect(discussionsTab(page)).toHaveAccessibleName(/1\s*unread$/);
   await selectTable(page, "users");
   await page.keyboard.press("Delete");
