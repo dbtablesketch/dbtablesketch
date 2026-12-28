@@ -5,7 +5,6 @@ import { noteName, type FindObjectName } from "#lib/features/discussions/discuss
 import type { DiscussionReader } from "#lib/features/discussions/discussion-rights.ts";
 import { DiscussionsState } from "#lib/features/discussions/discussions-state.svelte.ts";
 import { FakeDiscussions } from "#lib/features/discussions/fake-discussions.ts";
-import { copyText } from "#lib/features/sharing/copy-text.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 import type {
   DiscussionAnchor,
@@ -195,13 +194,6 @@ function slowed(requests: DiscussionRequests): DiscussionRequests {
       return requests.changeMessage(threadId, messageId, text);
     },
   };
-}
-
-/** Copies the address of a discussion, made from the diagram's. */
-export async function copyDiscussionLink(diagramAddress: URL, threadId: string): Promise<void> {
-  const address = new URL(diagramAddress);
-  address.searchParams.set("discussion", threadId);
-  await copyText(address.href, discussionMessages.linkCopy);
 }
 
 /** The name of one of the preview's objects, as it is at the moment. */

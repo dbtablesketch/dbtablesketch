@@ -526,6 +526,9 @@ jobs:
         working-directory: apps/web
         run: bun run build:server
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The Discussions panel against its budget (DS-10.6)
+        run: bun scripts/bundle-size.ts --server
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: The server binary (debug build)
         run: cargo build -p dbtablesketch-server --locked
         # The commit the app's build reads from git, so both link the same source (SV-09.2).

@@ -48,6 +48,8 @@ export class DiscussionsState {
   readProblem = $state.raw<DiscussionProblem | null>(null);
   moreProblem = $state.raw<DiscussionProblem | null>(null);
   isMarkingAllRead = $state(false);
+  /** Whether the field for a new thread waits for the focus; the panel gives it once it shows. */
+  isNewThreadFocusWanted = $state(false);
   markAllReadProblem = $state.raw<DiscussionProblem | null>(null);
 
   /** What was typed and not sent, here and in every thread. */
@@ -172,6 +174,12 @@ export class DiscussionsState {
       this.newThread.anchor = anchor;
     }
     this.#show({ kind: "new-thread" });
+  }
+
+  /** Opens the field for a new thread from outside of the panel, which may not be on the page yet. */
+  askForNewThread(anchor: DiscussionAnchor): void {
+    this.showNewThread(anchor);
+    this.isNewThreadFocusWanted = true;
   }
 
   /** Starts the thread, or tries again, and opens it; false when it was not stored. */

@@ -15,8 +15,14 @@
 // and the first two together. `live-core.wasm` is in the build for a server alone, so it is measured
 // where `bun run build:wasm` wrote it, and a static build with any trace of it fails.
 //
+// The build for a server has the Discussions panel (DS-10.6), which has a budget of its own: its
+// scripts with the Markdown parser and the requests, loaded when its tab is first shown. A static
+// build with any trace of it fails (DS-07.6).
+//
 //     (cd apps/web && bunx --bun vite build)
 //     bun scripts/bundle-size.ts   # measures apps/web/build, exits 1 over any budget
+//     (cd apps/web && bun run build:server)
+//     bun scripts/bundle-size.ts --server   # measures the Discussions panel
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -100,6 +106,21 @@ function withStaticImports(buildFolder: string, scripts: string[]): Set<string> 
   return loaded;
 }
 
+/** Every script of a build, relative to its folder. */
+function allScriptsOf(buildFolder: string): string[] {
+  return readdirSync(join(buildFolder, immutableFolder), { recursive: true })
+    .map((entry) => join(immutableFolder, String(entry)))
+    .filter((scriptPath) => scriptPath.endsWith(".js"));
+}
+
+/** What the pages load by themselves, before anything is opened in them. */
+function pageScriptsOf(buildFolder: string, allScripts: string[]): Set<string> {
+  return withStaticImports(
+    buildFolder,
+    allScripts.filter((scriptPath) => /_app\/immutable\/(entry|nodes)\//.test(scriptPath)),
+  );
+}
+
 /** A class name of CodeMirror's line numbers, which only its own code has. */
 const codeEditorMark = "cm-lineNumbers";
 
@@ -109,10 +130,7 @@ const codeEditorMark = "cm-lineNumbers";
  * loaded when it is first shown.
  */
 function codeEditorScripts(buildFolder: string, allScripts: string[]): string[] {
-  const pageScripts = withStaticImports(
-    buildFolder,
-    allScripts.filter((scriptPath) => /_app\/immutable\/(entry|nodes)\//.test(scriptPath)),
-  );
+  const pageScripts = pageScriptsOf(buildFolder, allScripts);
   const markedScripts = allScripts.filter((scriptPath) =>
     readFileSync(join(buildFolder, scriptPath), "utf8").includes(codeEditorMark),
   );
@@ -142,9 +160,7 @@ export function bundleSizes(buildFolder: string): BundleSizes {
     startPageNode(buildFolder, indexScripts),
   ]);
   const firstLoadFiles = [...firstLoad].sort();
-  const allScripts = readdirSync(join(buildFolder, immutableFolder), { recursive: true })
-    .map((entry) => join(immutableFolder, String(entry)))
-    .filter((scriptPath) => scriptPath.endsWith(".js"));
+  const allScripts = allScriptsOf(buildFolder);
   const sum = (scriptPaths: string[]) =>
     scriptPaths.reduce((bytes, scriptPath) => bytes + gzipBytes(buildFolder, scriptPath), 0);
   return {
@@ -153,6 +169,65 @@ export function bundleSizes(buildFolder: string): BundleSizes {
     totalGzipBytes: sum(allScripts),
     firstLoadFiles,
   };
+}
+
+/** What only the Discussions panel, its requests and its Markdown parser have in their scripts. */
+const discussionsPanelMarks = {
+  panel: "data-discussions-panel",
+  requests: "/discussions`",
+  parser: "thematicBreak",
+};
+
+function scriptsWith(buildFolder: string, allScripts: string[], mark: string): string[] {
+  return allScripts.filter((scriptPath) =>
+    readFileSync(join(buildFolder, scriptPath), "utf8").includes(mark),
+  );
+}
+
+/**
+ * The Discussions panel of a build for a server, gzip: its scripts and what they import, without what
+ * a page loads anyway. Fails for a build that has no panel or loads a part of it with a page.
+ */
+export function discussionsPanelGzipBytes(buildFolder: string): number {
+  const allScripts = allScriptsOf(buildFolder);
+  const pageScripts = pageScriptsOf(buildFolder, allScripts);
+  const panelScripts: string[] = [];
+  for (const [partName, mark] of Object.entries(discussionsPanelMarks)) {
+    const markedScripts = scriptsWith(buildFolder, allScripts, mark);
+    if (markedScripts.length === 0) {
+      throw new Error(`No script of the build has the Discussions panel's ${partName} (${mark})`);
+    }
+    const loadedByPage = markedScripts.find((scriptPath) => pageScripts.has(scriptPath));
+    if (loadedByPage !== undefined) {
+      throw new Error(
+        `${loadedByPage} has the Discussions panel's ${partName} and is loaded with a page (DS-10.6)`,
+      );
+    }
+    panelScripts.push(...markedScripts);
+  }
+  return [...withStaticImports(buildFolder, panelScripts)]
+    .filter((scriptPath) => !pageScripts.has(scriptPath))
+    .reduce((bytes, scriptPath) => bytes + gzipBytes(buildFolder, scriptPath), 0);
+}
+
+/** The Discussions panel over its budget as one line; empty within it. */
+export function discussionsPanelSizeProblems(
+  panelGzipBytes: number,
+  budgetBytes: number,
+): string[] {
+  return panelGzipBytes > budgetBytes
+    ? [`Discussions panel: ${panelGzipBytes} bytes gzip, over its budget of ${budgetBytes} bytes`]
+    : [];
+}
+
+/** One line per script of a static build that has a part of the panel; empty when none has (DS-07.6). */
+export function discussionsPanelTraces(buildFolder: string): string[] {
+  const allScripts = allScriptsOf(buildFolder);
+  return Object.entries(discussionsPanelMarks).flatMap(([partName, mark]) =>
+    scriptsWith(buildFolder, allScripts, mark).map(
+      (scriptPath) => `${scriptPath}: the static build has the Discussions panel's ${partName}`,
+    ),
+  );
 }
 
 export type WasmSizes = {
@@ -268,13 +343,27 @@ if (import.meta.main) {
   const repositoryFolder = join(import.meta.dir, "..");
   const budgets = JSON.parse(
     readFileSync(join(repositoryFolder, "performance-budgets.json"), "utf8"),
-  ) as { bundle: BundleBudget; wasm: WasmBudget & { liveCoreGzipBytes: number } };
+  ) as {
+    bundle: BundleBudget & { discussionsPanelGzipBytes: number };
+    wasm: WasmBudget & { liveCoreGzipBytes: number };
+  };
   const buildFolder = join(repositoryFolder, "apps", "web", "build");
   if (!existsSync(join(buildFolder, "index.html"))) {
     console.error(
       `No app build at ${buildFolder}: run (cd apps/web && bunx --bun vite build) first`,
     );
     process.exit(1);
+  }
+  if (process.argv.includes("--server")) {
+    const panelGzipBytes = discussionsPanelGzipBytes(buildFolder);
+    const budgetBytes = budgets.bundle.discussionsPanelGzipBytes;
+    console.log(`Discussions panel: ${panelGzipBytes} bytes gzip (budget ${budgetBytes})`);
+    const panelProblems = discussionsPanelSizeProblems(panelGzipBytes, budgetBytes);
+    if (panelProblems.length > 0) {
+      console.error(panelProblems.join("\n"));
+      process.exit(1);
+    }
+    process.exit(0);
   }
   const sizes = bundleSizes(buildFolder);
   console.log(
@@ -313,6 +402,7 @@ if (import.meta.main) {
     ...wasmProblems(modules, budgets.wasm),
     ...liveCoreSizeProblems(liveCoreGzipBytes, budgets.wasm.liveCoreGzipBytes),
     ...liveCoreProblems(buildFolder),
+    ...discussionsPanelTraces(buildFolder),
   ];
   if (problems.length > 0) {
     console.error(problems.join("\n"));

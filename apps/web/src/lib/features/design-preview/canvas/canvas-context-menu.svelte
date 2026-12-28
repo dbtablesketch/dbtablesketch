@@ -21,6 +21,7 @@
     type ContextMenuActions,
     type ContextMenuState,
   } from "#lib/features/canvas-ui/canvas-context-menu-view.svelte";
+  import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
   import { docsTableAddress } from "#lib/features/docs/docs-addresses.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
@@ -56,9 +57,10 @@
     onTidyLine: (relationshipId: string) => void;
     /** Goes to the table's block in the code (CM-07.1). */
     onShowInCode: (tableId: string) => void;
+    findDiscussMenuItem?: FindDiscussMenuItem;
   };
 
-  let { target, onClose, onTidyLine, onShowInCode }: Props = $props();
+  let { target, onClose, onTidyLine, onShowInCode, findDiscussMenuItem }: Props = $props();
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
   const place = useDiagramPlace();
@@ -259,7 +261,10 @@
   clientX={target?.clientX ?? 0}
   clientY={target?.clientY ?? 0}
   state={menuState}
-  actions={menuActions}
+  actions={{
+    ...menuActions,
+    discuss: target ? findDiscussMenuItem?.(target.kind, target.id) : undefined,
+  }}
   schemaPauseReason={diagram.schemaPauseReason}
   {onClose}
 />

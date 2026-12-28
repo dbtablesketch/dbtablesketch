@@ -137,7 +137,7 @@
   import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
 
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
-  import { discussionsTab } from "./load-preview-discussions.ts";
+  import { createPreviewDiscussionsAccess } from "./load-preview-discussions.ts";
   import { createPreviewAccess } from "./preview-access.ts";
   import { provideEditorPreviewState, snapStep } from "./editor-preview-state.svelte.ts";
   import ExportDialog from "#lib/features/canvas-ui/export-dialog/export-dialog.svelte";
@@ -329,6 +329,8 @@
   if (endedAccess === "gone" || endedAccess === "deleted") {
     access?.end();
   }
+  /** The Discussions tab and what opens it, in a build that has it. */
+  const discussions = createPreviewDiscussionsAccess?.(editor, diagram, shownLevel);
   // Without the tab, in the static build, the panel shows Issues.
   if (shownOnOpen === "discussions") {
     editor.showRightPanelTab("discussions");
@@ -946,6 +948,7 @@
       run: () => window.open(docsUrl, "_blank", "noopener"),
     },
     { id: "help.about", label: labels.about, run: () => (editor.isAboutDialogOpen = true) },
+    ...(discussions?.commands ?? []),
   ];
   /** The commands that change the diagram, or save it, where the level allows only looking (TM-03.4). */
   const changingCommandIds: ReadonlySet<CommandId> = new Set<CommandId>([
@@ -1049,7 +1052,11 @@
       focusNextRegion(event.shiftKey ? -1 : 1);
       return;
     }
-    if (matchesShortcut(event, formatCodeShortcut)) {
+    const ownShortcuts = [
+      formatCodeShortcut,
+      ...(discussions?.shortcutSection.shortcuts.map(([keys]) => keys) ?? []),
+    ];
+    if (ownShortcuts.some((keys) => matchesShortcut(event, keys))) {
       commands.runShortcut(event);
       return;
     }
@@ -1467,6 +1474,7 @@
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
+            findDiscussMenuItem={discussions?.findMenuItem}
           />
         {/snippet}
       </CodeSplit>
@@ -1490,7 +1498,7 @@
         {/await}
       {/snippet}
       {#snippet discussionsContent()}
-        {#await discussionsTab?.load() then PreviewDiscussionsTab}
+        {#await discussions?.loadTab() then PreviewDiscussionsTab}
           {#if PreviewDiscussionsTab}
             <PreviewDiscussionsTab.default {diagramId} level={shownLevel} {now} />
           {/if}
@@ -1506,11 +1514,11 @@
             isKeptWhileHidden: true,
           },
           { id: "history", label: messages.historyTab, content: historyTab },
-          ...(discussionsTab
+          ...(discussions
             ? [
                 {
                   id: "discussions" as const,
-                  label: discussionsTab.label,
+                  label: discussions.label,
                   content: discussionsContent,
                 },
               ]
@@ -1638,7 +1646,7 @@
       <ManageAccessDialog {access} />
     {/await}
   {/if}
-  <ShortcutsDialog />
+  <ShortcutsDialog addedSection={discussions?.shortcutSection} />
   <AboutDialog
     isOpen={editor.isAboutDialogOpen}
     onOpenChange={(isOpen) => (editor.isAboutDialogOpen = isOpen)}

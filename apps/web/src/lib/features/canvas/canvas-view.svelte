@@ -2860,7 +2860,13 @@
     clientX={contextMenu?.clientX ?? 0}
     clientY={contextMenu?.clientY ?? 0}
     state={contextMenuState}
-    actions={contextMenuActions}
+    actions={{
+      ...contextMenuActions,
+      discuss:
+        contextMenu === null
+          ? undefined
+          : canvas.callbacks.findDiscussMenuItem?.(contextMenu.kind, contextMenu.targetId),
+    }}
     schemaPauseReason={canvas.schemaPauseReason}
     onClose={() => (contextMenu = null)}
   />

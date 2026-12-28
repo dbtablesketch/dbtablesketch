@@ -73,6 +73,7 @@
   import DocsLinkButton from "#lib/features/canvas-ui/docs-link-button.svelte";
   import SaveToAccountButton from "#lib/features/canvas-ui/save-to-account-button.svelte";
   import ShortcutsSheet from "#lib/features/canvas-ui/shortcuts-sheet.svelte";
+  import { discussionsInEditor } from "#lib/features/discussions/load-discussions-panel.ts";
   import { loadOpenedLinkLog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import { createDiagramCommands } from "#lib/features/diagrams/create-diagram-commands.ts";
   import { otherDiagrams, type DiagramSwitch } from "#lib/features/diagrams/diagram-switch.ts";
@@ -199,6 +200,7 @@
   import type { ShareImageSender } from "#lib/features/sharing/share-image-sender.ts";
   import type { ThumbnailUploader } from "#lib/features/thumbnails/thumbnail-uploader.ts";
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
+  import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
   import type { AccountPlaceChoices } from "#lib/storage/account-place.ts";
   import { ServerStorage } from "#lib/storage/server-storage.ts";
   import { storageProblemOf, type DiagramSummary } from "#lib/storage/storage-adapter.ts";
@@ -512,8 +514,23 @@
       schemaPause,
     }),
   );
+  /** Discussions (DS-02), which only a server has. */
+  const discussions =
+    discussionsInEditor && serverStorage !== null
+      ? discussionsInEditor.create(
+          // svelte-ignore state_referenced_locally
+          { diagramId, diagramPath: place.diagramPath(diagramId) },
+          {
+            layout,
+            selection,
+            index,
+            level: () => (access?.isEnded ? "view" : (access?.level ?? null)),
+          },
+        )
+      : null;
   const canvas = provideCanvasState(
     new CanvasState({
+      findDiscussMenuItem: discussions?.findMenuItem,
       openIssues: () => layout.showRightPanelTab("issues"),
       // A note added here opens for writing, as in the design preview (SN-01).
       addNoteAt: (position) => void addNoteForWriting(position),
@@ -1140,7 +1157,8 @@
     isOnServer,
   });
   const codeCommands = createCodeCommands(codeActions);
-  commands.register(...editorCommandList, ...codeCommands, {
+  const discussionCommands = discussions?.commands ?? [];
+  commands.register(...editorCommandList, ...codeCommands, ...discussionCommands, {
     id: "view.docs",
     label: editorMessages.docs.open,
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
@@ -1221,6 +1239,7 @@
     ...commandAction("view.expandAllTables", messages.expandAllCanvasTables),
     ...commandActions(codeCommands),
     ...commandActions(editorCommandList, paletteLeadCommandIds),
+    ...commandActions(discussionCommands),
     ...commandAction("view.docs"),
   ]);
   const paletteTables = $derived<PaletteTable[]>(
@@ -2027,6 +2046,17 @@
     }
   }
 
+  /** Show on canvas in a discussion (DS-02.4). */
+  function showDiscussedObject(anchor: DiscussionAnchor) {
+    if (anchor.kind !== "diagram") {
+      const { id } = anchor;
+      void withCanvasShown(layout, () => {
+        selection.select(id);
+        commands.run("view.zoomToSelection");
+      });
+    }
+  }
+
   /** The view commands whose keys still work while presenting (CV-20.2). */
   const presentingCommandIds = ["view.zoomIn", "view.zoomOut", "view.fitToView"] as const;
 
@@ -2364,6 +2394,15 @@
             />
           {/await}
         {/snippet}
+        {#snippet discussionsTab()}
+          {#if discussionsInEditor && discussions}
+            <discussionsInEditor.DiscussionsTab
+              {discussions}
+              openCount={session.openCount}
+              onShowOnCanvas={showDiscussedObject}
+            />
+          {/if}
+        {/snippet}
         <RightPanel
           tabs={[
             {
@@ -2374,6 +2413,15 @@
               isKeptWhileHidden: true,
             },
             { id: "history", label: messages.historyTab, content: historyTab },
+            ...(discussionsInEditor && discussions?.isOffered
+              ? [
+                  {
+                    id: "discussions" as const,
+                    label: discussionsInEditor.label,
+                    content: discussionsTab,
+                  },
+                ]
+              : []),
           ]}
         />
       {/if}
@@ -2426,6 +2474,7 @@
       isOpen={isShortcutsSheetOpen}
       onOpenChange={(isOpen) => (isShortcutsSheetOpen = isOpen)}
       hasSaveAs={!isOnServer}
+      addedSection={discussions ? discussionsInEditor?.shortcutSection : undefined}
     />
     <AboutDialog
       isOpen={isAboutDialogOpen}

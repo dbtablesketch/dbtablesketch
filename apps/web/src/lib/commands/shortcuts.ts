@@ -16,6 +16,9 @@
 // - A match on the key wins over a match on the code across all commands (`shortcutMatch`), so
 //   German Ctrl+Shift+# (which types ') adds an index, and the left panel toggles there with
 //   Ctrl+Shift+< (the `IntlBackslash` key, which prints |)
+// - Where Shift is what types the punctuation, a shortcut with an explicit Shift counts as a match
+//   on the code, so the plain one wins: German Ctrl+Shift+, types ; and is Mod+; there, while
+//   Mod+Shift+; is Ctrl+Shift+Ö, the key at its US position
 
 /** The US positions of a punctuation key; `\` also sits left of Z on ISO keyboards. */
 const codesByKey: Record<string, string[]> = {
@@ -103,7 +106,8 @@ export function shortcutMatch(event: KeyboardEvent, shortcut: string): ShortcutM
     ? event.key.toLowerCase() === key.toLowerCase()
     : event.key === key;
   if (keyMatches && (!hasAlt || isLetter(key))) {
-    return "key";
+    const isTypedWithItsShift = hasShift && isCharacter && !isLetterOrDigit;
+    return isTypedWithItsShift ? "code" : "key";
   }
   if (!codesForKey(key).includes(event.code)) {
     return "none";

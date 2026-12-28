@@ -6,6 +6,9 @@ import { join } from "node:path";
 import {
   bundleProblems,
   bundleSizes,
+  discussionsPanelGzipBytes,
+  discussionsPanelSizeProblems,
+  discussionsPanelTraces,
   liveCoreProblems,
   liveCoreSizeProblems,
   wasmProblems,
@@ -172,6 +175,52 @@ test("PF-03.1 CM-01.4 performance-budgets.json has every bundle budget", () => {
   expect(budgets.bundle.firstLoadGzipBytes).toBeNumber();
   expect(budgets.bundle.codeEditorGzipBytes).toBeNumber();
   expect(budgets.bundle.totalGzipBytes).toBeNumber();
+  expect(budgets.bundle.discussionsPanelGzipBytes).toBeNumber();
+});
+
+describe("the Discussions panel", () => {
+  const panelChunk =
+    'import{a}from"./shared.js";import{r}from"./requests.js";export const panel="data-discussions-panel thematicBreak"+a+r;';
+  const requestsChunk = "export const r=(id)=>`/api/diagrams/${id}/discussions`;";
+  const serverBuild = {
+    ...fakeBuild,
+    "_app/immutable/chunks/editor.js": 'import("./panel.js");export const editor=1;',
+    "_app/immutable/chunks/panel.js": panelChunk,
+    "_app/immutable/chunks/requests.js": requestsChunk,
+  };
+
+  test("DS-10.6 its size is its scripts without what a page has loaded", () => {
+    expect(discussionsPanelGzipBytes(writeBuild("with-panel", serverBuild))).toBe(
+      gzipBytesOf(panelChunk) + gzipBytesOf(requestsChunk),
+    );
+  });
+
+  test("DS-10.6 a build that loads a part of it with a page, or has none, fails loudly", () => {
+    const loadedWithPage = writeBuild("panel-with-page", {
+      ...serverBuild,
+      "_app/immutable/chunks/shared.js": `${sharedChunk}export const parser="thematicBreak";`,
+    });
+    expect(() => discussionsPanelGzipBytes(loadedWithPage)).toThrow("is loaded with a page");
+    expect(() => discussionsPanelGzipBytes(writeBuild("no-panel", fakeBuild))).toThrow(
+      "No script of the build has the Discussions panel's panel",
+    );
+  });
+
+  test("DS-10.6 over its budget it is one problem", () => {
+    expect(discussionsPanelSizeProblems(500, 500)).toEqual([]);
+    expect(discussionsPanelSizeProblems(501, 500)).toEqual([
+      "Discussions panel: 501 bytes gzip, over its budget of 500 bytes",
+    ]);
+  });
+
+  test("DS-07.6 a static build with any part of it is a problem for each file", () => {
+    expect(discussionsPanelTraces(writeBuild("static-without-panel", fakeBuild))).toEqual([]);
+    expect(discussionsPanelTraces(writeBuild("static-with-panel", serverBuild))).toEqual([
+      "_app/immutable/chunks/panel.js: the static build has the Discussions panel's panel",
+      "_app/immutable/chunks/requests.js: the static build has the Discussions panel's requests",
+      "_app/immutable/chunks/panel.js: the static build has the Discussions panel's parser",
+    ]);
+  });
 });
 
 const coreModuleBytes = "core module " + "a".repeat(400);

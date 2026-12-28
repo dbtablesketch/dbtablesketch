@@ -1,0 +1,40 @@
+// What the Discussions tab of the editor needs, in one import: the panel with the Markdown parser,
+// its requests and its state, and who is signed in (DS-10.6).
+import { newObjectId } from "#lib/core";
+import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
+import { messages } from "#lib/i18n/en.ts";
+import { AuthClient } from "#lib/server-api/auth-client.ts";
+import { DiscussionsClient } from "#lib/server-api/discussions-client.ts";
+
+import { copyDiscussionLink } from "./discussion-address.ts";
+import DiscussionsPanel from "./discussions-panel.svelte";
+import { DiscussionsState } from "./discussions-state.svelte.ts";
+
+export type OpenedDiscussions = {
+  DiscussionsPanel: typeof DiscussionsPanel;
+  discussions: DiscussionsState;
+  /** Whose messages can be changed. */
+  userId: string;
+  copyLink: (threadId: string) => Promise<void>;
+};
+
+/** `diagramPath` is the path of the diagram's page. */
+export async function openDiscussions(
+  diagramId: string,
+  diagramPath: string,
+): Promise<OpenedDiscussions> {
+  const user = await new AuthClient(messages.accountPages).currentUser();
+  if (user === null) {
+    throw new Error("Nobody is signed in.");
+  }
+  return {
+    DiscussionsPanel,
+    discussions: new DiscussionsState({
+      requests: new DiscussionsClient(diagramId, discussionMessages.requests),
+      makeId: newObjectId,
+      unexpectedAnswer: discussionMessages.requests.unexpectedAnswer,
+    }),
+    userId: user.id,
+    copyLink: (threadId) => copyDiscussionLink(new URL(diagramPath, location.origin), threadId),
+  };
+}

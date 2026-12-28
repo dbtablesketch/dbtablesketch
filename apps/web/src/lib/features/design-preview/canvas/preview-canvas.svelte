@@ -40,6 +40,7 @@
   import CanvasMinimap from "#lib/features/canvas-ui/canvas-minimap.svelte";
   import CanvasTips from "#lib/features/canvas-ui/canvas-tips.svelte";
   import { groupColorChoices } from "#lib/features/canvas-ui/group-colors.ts";
+  import type { FindDiscussMenuItem } from "#lib/features/canvas-ui/discuss-menu-item.ts";
   import DotGrid from "#lib/features/canvas-ui/dot-grid.svelte";
   import { edgeScrollDirection, edgeScrollSpeed } from "#lib/features/canvas-ui/edge-scroll.ts";
   import GroupRegion from "#lib/features/canvas-ui/group-region.svelte";
@@ -184,9 +185,11 @@
     isOptimizedViewOn?: boolean;
     /** The table menu's Show in code (CM-07.1). */
     onShowInCode: (tableId: string) => void;
+    /** The menu's Discuss (DS-02.1), where the build has discussions. */
+    findDiscussMenuItem?: FindDiscussMenuItem;
   };
 
-  let { isOptimizedViewOn = false, onShowInCode }: Props = $props();
+  let { isOptimizedViewOn = false, onShowInCode, findDiscussMenuItem }: Props = $props();
 
   const editor = useEditorPreviewState();
   const diagram = usePreviewDiagram();
@@ -2370,6 +2373,7 @@
   <CanvasContextMenu
     target={contextMenuTarget}
     {onShowInCode}
+    {findDiscussMenuItem}
     onClose={() => (contextMenuTarget = null)}
     onTidyLine={(relationshipId) => {
       editor.select({ kind: "relationship", id: relationshipId });

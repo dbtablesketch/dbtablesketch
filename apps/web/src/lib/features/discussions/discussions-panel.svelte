@@ -6,10 +6,11 @@
 -->
 <script lang="ts">
   import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-  import { onMount, tick } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
+  import { discussionCommandMessages } from "#lib/i18n/discussion-command-messages.ts";
   import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
   import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
 
@@ -27,8 +28,10 @@
     reader: DiscussionReader;
     findObjectName: FindObjectName;
     now: Date;
-    /** What a new discussion is about: the one selected object, else the diagram. */
-    newThreadAnchor: () => DiscussionAnchor;
+    /** Another number reads everything again: the diagram was opened anew, as after a long absence. */
+    openCount?: number;
+    /** What a new discussion is about: the one selected object, else the diagram; null for several. */
+    newThreadAnchor: () => DiscussionAnchor | null;
     onShowOnCanvas: (anchor: DiscussionAnchor) => void;
     onCopyLink: (threadId: string) => void;
   };
@@ -38,6 +41,7 @@
     reader,
     findObjectName,
     now,
+    openCount = 0,
     newThreadAnchor,
     onShowOnCanvas,
     onCopyLink,
@@ -52,7 +56,18 @@
   /** The discussion that was opened last, whose row gets the focus back. */
   let lastOpenedId: string | null = null;
 
-  onMount(() => void discussions.load());
+  $effect(() => {
+    void openCount;
+    untrack(() => void discussions.load());
+  });
+
+  // Asked for by a shortcut or a menu (DS-02.1).
+  $effect(() => {
+    if (discussions.isNewThreadFocusWanted) {
+      discussions.isNewThreadFocusWanted = false;
+      void focusNewThreadField();
+    }
+  });
 
   function readWhenVisible() {
     if (document.visibilityState === "visible") {
@@ -77,10 +92,17 @@
     focusShown();
   }
 
-  async function openNewThread() {
-    discussions.showNewThread(newThreadAnchor());
+  async function focusNewThreadField() {
     await tick();
     document.getElementById(newThreadFieldId)?.focus();
+  }
+
+  function openNewThread() {
+    const anchor = newThreadAnchor();
+    if (anchor !== null) {
+      discussions.showNewThread(anchor);
+      void focusNewThreadField();
+    }
   }
 
   async function goBack() {
@@ -109,7 +131,8 @@
       {now}
       bind:scrollPlace={listScrollPlace}
       onOpenThread={(threadId) => void openThread(threadId)}
-      onNewThread={() => void openNewThread()}
+      newThreadProblem={newThreadAnchor() === null ? discussionCommandMessages.selectOne : null}
+      onNewThread={openNewThread}
     />
   {:else if discussions.shown.kind === "thread"}
     {@const { thread } = discussions.shown}

@@ -22,6 +22,11 @@ export const messageShown = (page: Page, text: string): Locator =>
 
 export const answerField = (page: Page): Locator =>
   discussionsPanel(page).getByRole("textbox", { name: "Reply" });
+export const newDiscussionField = (page: Page): Locator =>
+  discussionsPanel(page).getByRole("textbox", { name: "Message" });
+/** What the panel says a discussion is about. */
+export const discussedObject = (page: Page): Locator =>
+  discussionsPanel(page).locator("[data-discussed-object]");
 export const panelButton = (page: Page, name: string): Locator =>
   discussionsPanel(page).getByRole("button", { name, exact: true });
 

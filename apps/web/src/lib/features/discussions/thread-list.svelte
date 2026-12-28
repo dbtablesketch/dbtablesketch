@@ -25,6 +25,8 @@
     /** How far the list was scrolled, which outlives it (DS-02.3). */
     scrollPlace: number;
     onOpenThread: (threadId: string) => void;
+    /** Why no new discussion can be started now, null when one can. */
+    newThreadProblem: string | null;
     onNewThread: () => void;
   };
 
@@ -35,6 +37,7 @@
     now,
     scrollPlace = $bindable(),
     onOpenThread,
+    newThreadProblem,
     onNewThread,
   }: Props = $props();
 
@@ -130,7 +133,13 @@
     {/if}
     <div class="flex flex-wrap items-center justify-between gap-1">
       {#if canWrite}
-        <Button variant="outline" size="sm" onclick={onNewThread}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={newThreadProblem !== null}
+          aria-describedby={newThreadProblem === null ? undefined : "new-discussion-problem"}
+          onclick={onNewThread}
+        >
           <MessageSquarePlusIcon aria-hidden="true" />{discussionMessages.newDiscussion}
         </Button>
       {/if}
@@ -144,6 +153,9 @@
         <CheckCheckIcon aria-hidden="true" />{discussionMessages.markAllRead}
       </Button>
     </div>
+    {#if canWrite && newThreadProblem !== null}
+      <p id="new-discussion-problem" class="text-xs text-muted-foreground">{newThreadProblem}</p>
+    {/if}
     {#if discussions.markAllReadProblem !== null}
       <ProblemLine
         problem={discussions.markAllReadProblem}

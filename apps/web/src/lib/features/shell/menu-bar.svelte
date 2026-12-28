@@ -123,6 +123,7 @@
       "|",
       "view.leftPanel",
       "view.rightPanel",
+      "view.discussions",
     ],
     help: ["help.keyboardShortcuts", "help.docs", "help.about"],
   };
