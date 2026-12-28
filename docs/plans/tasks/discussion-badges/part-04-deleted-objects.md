@@ -16,6 +16,10 @@ Nothing written is lost because a table was.
 - While a version is restored or the diagram is loaded again the index is empty for a moment: that is no deleted object.
 - Who deleted an object is in the notice of `live-editor` (`apps/web/src/lib/features/live/removal-notice.ts`, `removed-objects.ts`); without a live connection nobody is named. `RemovedObjects` knows only what is selected, open or typed in the editor's own fields, not what a message is about: give it that object.
 - The server answers 422 `anchor_not_found`.
+- D13 stands: the speed of DS-03.7 is the `performance` job's. When its numbers come, write them into Handoff.
+- Nobody has looked at the badges on the real canvas in a browser. When CI has built the server binary for a green commit, take that artifact when there is one and look once, at 100%, 50% and 25%; do not build it on the laptop.
+- Begin with the check runs of `ac0514fc`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
+- `boxes` in `discussion-badges-on-canvas.svelte` depends on `canvasView.nodes`, and these change while the canvas is panned, each time tables come into view. Then every box, the grid and all badges are made anew for 2,000 tables, against what the comment of `placeBadges` says. Read the numbers of `discussion-badges-speed.spec.ts` first; when a pan is over its budget or near it, take only the boxes of nodes that differ from the light index (a drag, a resize) and keep the rest.
 
 ## Code
 
