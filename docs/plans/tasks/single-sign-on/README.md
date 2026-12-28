@@ -53,6 +53,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - A new screen or text goes into the design preview first, for the owner's look, and is built from the same components.
 - All JavaScript of the app has almost nothing left in its budget (`performance-budgets.json`): raise it once, by what the pages of this task need.
 - `live-editor` (#1213) runs beside this one: leave `features/live/`, `features/discussions/`, the storage controller, `diagram-editor.svelte` and the canvas alone. Its part 6 makes the ends of sessions and changes of access known to live connections at once, so a new way in which a session ends or a membership changes goes into Handoff for it. The task that merges second takes the next migration number. Before a `cargo` command look whether another one runs (`pgrep -x cargo`) and wait for it; stop no process that is not yours.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
