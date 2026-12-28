@@ -158,7 +158,6 @@ export default defineConfig({
     plugins: () => [glueTakesModuleFromPage()],
   },
   build: {
-    minify: process.env.PUBLIC_APP_MODE === "server" ? false : undefined,
     rolldownOptions: {
       output: {
         codeSplitting: {

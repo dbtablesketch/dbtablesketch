@@ -30,9 +30,9 @@ export async function storeOnlineShop(page: Page): Promise<void> {
 }
 
 /** Opens the stored online shop in the page's editor, saved. */
-export async function openOnlineShop(page: Page): Promise<void> {
+export async function openOnlineShop(page: Page, diagramName = "Online shop"): Promise<void> {
   await page.goto(`/d/${onlineShopId}`);
-  await expect(page.getByTestId("editor-title")).toHaveText("Online shop");
+  await expect(page.getByTestId("editor-title")).toHaveText(diagramName);
   await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);
 }
 

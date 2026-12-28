@@ -9,14 +9,9 @@ import {
   signedOutBanner,
   signedOutSentences,
 } from "../e2e/access-ended-pages";
-import {
-  accessDialog,
-  openManageAccess,
-  publicBadge,
-  shareButton,
-  toastText,
-} from "../e2e/manage-access-pages";
+import { accessDialog, openManageAccess, shareButton, toastText } from "../e2e/manage-access-pages";
 import { expectLevelBadge, levelBadge } from "../e2e/read-only-editor-pages";
+import { shareMessages } from "../../src/lib/i18n/share-messages";
 import { grantLevel, removeLevel, shareShopWithMember, type Level } from "./access-steps";
 import { admin, member } from "./account-steps";
 import { onlineShopId, openOnlineShop, renameDiagram, storedDiagram } from "./diagram-steps";
@@ -179,11 +174,13 @@ test("a diagram made public or private elsewhere shows it without a reload", asy
   request,
 }) => {
   await openLiveShop(page, request, "edit");
-  await expect(publicBadge(page)).toHaveCount(0);
+  // Only the word for somebody who may not manage access.
+  const badge = page.getByRole("banner").getByRole("img", { name: shareMessages.publicOnly });
+  await expect(badge).toHaveCount(0);
   await setVisibility(request, "public");
-  await expect(publicBadge(page)).toBeVisible();
+  await expect(badge).toBeVisible();
   await setVisibility(request, "private");
-  await expect(publicBadge(page)).toHaveCount(0);
+  await expect(badge).toHaveCount(0);
 });
 
 /** Signs the page's browser out in another tab, changes the name and opens Sign in. */

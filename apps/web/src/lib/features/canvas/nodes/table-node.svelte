@@ -151,7 +151,12 @@
   onColumnDoubleClick={(columnId) => {
     canvas.callbacks.editColumn(table.id, columnId);
   }}
-  onColumnClick={(columnId) => canvas.callbacks.selectColumn(table.id, columnId)}
+  onColumnClick={(columnId, event) => {
+    // With Shift the whole table joins the selection or leaves it, as anywhere else on the card.
+    if (!event.shiftKey) {
+      canvas.callbacks.selectColumn(table.id, columnId);
+    }
+  }}
   onResizeStart={startResize}
   onFitWidth={() => canvas.callbacks.fitTableWidth(table.id)}
   onToggleLocked={table.stub ? undefined : () => canvas.callbacks.toggleTableLocked(table.id)}

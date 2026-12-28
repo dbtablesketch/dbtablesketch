@@ -161,6 +161,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- Shift-click on a column's row on the canvas adds its table to the selection, or takes it out, as on the table's name. Before, it left nothing selected.
 - In code mode, a change on the canvas made while the code had an error, such as two tables of one name in two schemas that were called the same, no longer mixes up those tables with the next change.
 - The main button of a dialog, such as Next in File > Import, stays easy to read in light mode while the pointer rests on it: it no longer gets that much lighter.
 - On a small screen, choosing an option low in the export dialog no longer scrolls the dialog's title away and leaves an empty strip under its buttons.

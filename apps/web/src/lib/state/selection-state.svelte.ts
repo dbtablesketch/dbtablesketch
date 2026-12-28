@@ -23,7 +23,6 @@ export class SelectionState {
   }
 
   set selectedIds(ids: readonly Id[]) {
-    console.info(`DIAGNOSIS selected ${ids.join()} ${new Error("set").stack}`);
     this.#selectedIds = ids;
     this.#selectedFlags.replace(ids);
     this.#onlySelectedFlags.replace(ids.length === 1 ? ids : []);

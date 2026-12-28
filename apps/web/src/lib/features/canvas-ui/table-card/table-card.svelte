@@ -59,7 +59,7 @@
     connectionDot?: Snippet<[TableCardColumn, ResizeEdge]>;
     /** More content inside the card (line anchors). */
     children?: Snippet;
-    onColumnClick?: (columnId: string) => void;
+    onColumnClick?: (columnId: string, event: MouseEvent) => void;
     onColumnDoubleClick?: (columnId: string) => void;
     onResizeStart?: (event: PointerEvent, edge: ResizeEdge) => void;
     onFitWidth?: () => void;
@@ -386,7 +386,7 @@
         data-column-row={column.id}
         data-change={columnChanges?.get(column.id)}
         data-table-id={table.id}
-        onclick={onColumnClick ? () => onColumnClick(column.id) : undefined}
+        onclick={onColumnClick ? (event) => onColumnClick(column.id, event) : undefined}
         ondblclick={onColumnDoubleClick
           ? (event) => {
               event.stopPropagation();

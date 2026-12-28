@@ -240,7 +240,7 @@ test("PG-08.3 a tab closed without a network leaves its changes, which are offer
 
   const nextPage = await context.newPage();
   const nextConnection = await followLiveConnection(nextPage);
-  await openOnlineShop(nextPage);
+  await openOnlineShop(nextPage, "Corner shop");
   await expect(recoveryOffer(nextPage)).toBeVisible();
   expect(nextConnection.sentBatches).toEqual([]);
   await recoveryOffer(nextPage).getByRole("button", { name: "Restore changes" }).click();
@@ -269,7 +269,7 @@ test("PG-08.3 a tab closed after the server had everything offers nothing", asyn
   await page.close();
 
   const nextPage = await context.newPage();
-  await openOnlineShop(nextPage);
+  await openOnlineShop(nextPage, "Corner shop");
   await expect(title(nextPage)).toHaveText("Corner shop");
   await expect.poll(() => keptChangeCount(nextPage)).toBe(0);
   await expect(recoveryOffer(nextPage)).toHaveCount(0);
