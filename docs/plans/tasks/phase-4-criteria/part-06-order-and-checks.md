@@ -14,6 +14,12 @@ The criteria fit together, and the adviser can write one plan after the other fr
 ## Known facts
 
 - Phase 3 was built in tasks of 3 to 10 parts, two side by side, each on a branch of its own with files it does not share.
+- Merge develop in first (Handoff has the command). The fold of `discussions-panel` comes to develop today and changes the same table once more: look for it before the last push, so that the checks run once on a branch that merges.
+- The order for 0.5.0 and 1.0.0 as tasks of 3 to 10 parts in lanes, as Phase 3's; #1245 (drawing the pictures of a very large diagram in a worker) is a task before 1.0.0 without criteria yet: give it one where thumbnails are (DM-01) or say why not.
+- WS-04 has to be whole before 1.0.0 is promoted, and DR-08.1 grows with each beta: place them so that nothing waits at the end.
+- `scripts/roadmap/plan.ts` and `config.ts` have to know NV-12, DR-08 and WS-04's new milestone; the adviser runs the sync at the fold.
+- What the owner may want to change goes into one list in Handoff, in plain words, the most important first.
+- Begin with the check runs of `1ec1427b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
