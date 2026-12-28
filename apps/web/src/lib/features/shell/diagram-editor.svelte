@@ -2345,28 +2345,37 @@
       </main>
 
       {#if layout.isRightPanelOpen && !layout.isPresenting}
-        <RightPanel issueCount={issues.length}>
-          {#snippet issuesTab()}
-            <IssuesPanel {issues} onLocateTable={locateTable} />
-          {/snippet}
-          {#snippet historyTab()}
-            {#await loadHistoryPanel() then { default: HistoryPanel }}
-              <HistoryPanel
-                versions={versionHistory?.versions}
-                isLoading={versionHistory?.isLoading ?? true}
-                problem={versionHistory?.problem}
-                readOnlyReason={versionsReadOnlyReason()}
-                onTag={() => openVersionDialog({ kind: "tag" })}
-                onOpenPreview={(version) =>
-                  openVersionPage(place.versionPath(diagramId, version.id))}
-                newerVersionIds={versionHistory?.newerVersionIds}
-                onRestore={(version) => openVersionDialog({ kind: "restore", version })}
-                onCompare={(version) => void compareWithCurrent(version.id)}
-                onDelete={(version) => openVersionDialog({ kind: "delete", version })}
-              />
-            {/await}
-          {/snippet}
-        </RightPanel>
+        {#snippet issuesTab()}
+          <IssuesPanel {issues} onLocateTable={locateTable} />
+        {/snippet}
+        {#snippet historyTab()}
+          {#await loadHistoryPanel() then { default: HistoryPanel }}
+            <HistoryPanel
+              versions={versionHistory?.versions}
+              isLoading={versionHistory?.isLoading ?? true}
+              problem={versionHistory?.problem}
+              readOnlyReason={versionsReadOnlyReason()}
+              onTag={() => openVersionDialog({ kind: "tag" })}
+              onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
+              newerVersionIds={versionHistory?.newerVersionIds}
+              onRestore={(version) => openVersionDialog({ kind: "restore", version })}
+              onCompare={(version) => void compareWithCurrent(version.id)}
+              onDelete={(version) => openVersionDialog({ kind: "delete", version })}
+            />
+          {/await}
+        {/snippet}
+        <RightPanel
+          tabs={[
+            {
+              id: "issues",
+              label: messages.issues,
+              count: issues.length,
+              content: issuesTab,
+              isKeptWhileHidden: true,
+            },
+            { id: "history", label: messages.historyTab, content: historyTab },
+          ]}
+        />
       {/if}
     </div>
 

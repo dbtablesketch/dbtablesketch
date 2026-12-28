@@ -75,6 +75,18 @@ test("NV-04.1 the arrow keys, Home and End go through all three tabs of the righ
   await expect(tabOf("History")).toHaveAttribute("aria-selected", "true");
 });
 
+test("DS-02.5 Copy link in the preview copies the diagram's address with the discussion", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openPreview(page);
+  await openDiscussion(page, "The order total");
+  await panelButton(page, "Copy link").click();
+  await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
+  const copiedText = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copiedText).toMatch(/\/d\/online-shop\?discussion=[0-9a-f-]{36}$/);
+});
+
 test("DS-10.1 a message of the preview shows every format, inside the panel's width", async ({
   page,
 }) => {

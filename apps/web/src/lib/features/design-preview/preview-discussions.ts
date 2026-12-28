@@ -5,6 +5,7 @@ import { noteName, type FindObjectName } from "#lib/features/discussions/discuss
 import type { DiscussionReader } from "#lib/features/discussions/discussion-rights.ts";
 import { DiscussionsState } from "#lib/features/discussions/discussions-state.svelte.ts";
 import { FakeDiscussions } from "#lib/features/discussions/fake-discussions.ts";
+import { copyText } from "#lib/features/sharing/copy-text.ts";
 import { discussionMessages } from "#lib/i18n/discussion-messages.ts";
 import type {
   DiscussionAnchor,
@@ -54,8 +55,23 @@ export type PreviewDiscussions = {
   reader: DiscussionReader;
 };
 
+/** One for each open preview, so the panel is as it was left when its tab opens again. */
+const discussionsByDiagram = new WeakMap<PreviewDiagram, Promise<PreviewDiscussions>>();
+
+export function previewDiscussionsOf(
+  diagram: PreviewDiagram,
+  level: AccessLevel,
+): Promise<PreviewDiscussions> {
+  let discussions = discussionsByDiagram.get(diagram);
+  if (discussions === undefined) {
+    discussions = createPreviewDiscussions(level);
+    discussionsByDiagram.set(diagram, discussions);
+  }
+  return discussions;
+}
+
 /** The panel of somebody with this level: Ada's own diagram, or one that Bea was given access to. */
-export async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDiscussions> {
+async function createPreviewDiscussions(level: AccessLevel): Promise<PreviewDiscussions> {
   const viewer = level === "admin" ? ada : bea;
   // Set back while the samples are written, so each has a time of its own.
   let writtenBefore = 0;
@@ -181,18 +197,26 @@ function slowed(requests: DiscussionRequests): DiscussionRequests {
   };
 }
 
-/** The names of the preview's objects, as they are at the moment. */
-export const previewObjectNames =
-  (diagram: PreviewDiagram): FindObjectName =>
-  (kind, objectId) => {
-    switch (kind) {
-      case "table":
-        return diagram.table(objectId)?.name ?? null;
-      case "group":
-        return diagram.groups.find(({ id }) => id === objectId)?.name ?? null;
-      case "note": {
-        const note = diagram.notes.find(({ id }) => id === objectId);
-        return note === undefined ? null : noteName(note.text);
-      }
+/** Copies the address of a discussion, made from the diagram's. */
+export async function copyDiscussionLink(diagramAddress: URL, threadId: string): Promise<void> {
+  const address = new URL(diagramAddress);
+  address.searchParams.set("discussion", threadId);
+  await copyText(address.href, discussionMessages.linkCopy);
+}
+
+/** The name of one of the preview's objects, as it is at the moment. */
+export function nameInPreview(
+  diagram: PreviewDiagram,
+  ...[kind, objectId]: Parameters<FindObjectName>
+): string | null {
+  switch (kind) {
+    case "table":
+      return diagram.table(objectId)?.name ?? null;
+    case "group":
+      return diagram.groups.find(({ id }) => id === objectId)?.name ?? null;
+    case "note": {
+      const note = diagram.notes.find(({ id }) => id === objectId);
+      return note === undefined ? null : noteName(note.text);
     }
-  };
+  }
+}

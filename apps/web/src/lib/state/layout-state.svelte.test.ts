@@ -115,6 +115,8 @@ describe("layout state right panel", () => {
     expect(layout.rightPanelTab).toBe("issues");
     layout.setRightPanelTab("history");
     expect(new LayoutState().rightPanelTab).toBe("history");
+    layout.setRightPanelTab("discussions");
+    expect(new LayoutState().rightPanelTab).toBe("discussions");
   });
 
   test("NV-04.1 closing and opening the panel keeps its tab", () => {

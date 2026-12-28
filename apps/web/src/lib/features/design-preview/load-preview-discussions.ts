@@ -1,6 +1,6 @@
-// The design preview's sample discussions, only where the build has the panel (D2 of the
+// The design preview's Discussions tab, only where the build has the panel (D2 of the
 // discussions-panel plan). The build's constants are read here, as in load-discussions-panel.ts.
-export const loadPreviewDiscussions =
+export const discussionsTab =
   __APP_MODE__ === "server" || import.meta.env.DEV
-    ? () => import("./preview-discussions.ts")
+    ? { label: "Discussions", load: () => import("./preview-discussions-tab.svelte") }
     : undefined;

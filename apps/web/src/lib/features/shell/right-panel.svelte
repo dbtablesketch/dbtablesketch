@@ -1,34 +1,45 @@
+<script lang="ts" module>
+  import type { RightPanelTab } from "#lib/state/layout-state.svelte.ts";
+
+  export type RightPanelTabContent = {
+    id: RightPanelTab;
+    label: string;
+    /** A number beside the label. */
+    count?: number;
+    content: Snippet;
+    /** Whether the content stays on the page, hidden, while another tab is open. */
+    isKeptWhileHidden?: boolean;
+  };
+</script>
+
 <script lang="ts">
-  // The right panel (NV-04): Issues and History tabs, one shown at a time, opened and closed from
-  // the top bar. Its open state and tab are remembered by LayoutState. The editor passes what each
-  // tab shows; History's content is only on the page while its tab is open.
+  // The right panel (NV-04): Issues, History and, where the editor gives it, Discussions, one shown
+  // at a time, opened and closed from the top bar. Its open state and tab are remembered by
+  // LayoutState; a remembered tab that is not given here shows the first one.
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
 
+  import { tabIndexAfterKey } from "#lib/components/tab-keys.ts";
   import { messages } from "#lib/i18n/en.ts";
-  import { useLayoutState, type RightPanelTab } from "#lib/state/layout-state.svelte.ts";
+  import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
 
-  let {
-    issueCount,
-    issuesTab,
-    historyTab,
-  }: { issueCount: number; issuesTab: Snippet; historyTab: Snippet } = $props();
+  let { tabs }: { tabs: RightPanelTabContent[] } = $props();
 
   const editor = useLayoutState();
-  const tabs: RightPanelTab[] = ["issues", "history"];
-  const tabLabels: Record<RightPanelTab, string> = {
-    issues: messages.issues,
-    history: messages.historyTab,
-  };
+  const openTabId = $derived(
+    (tabs.find((tab) => tab.id === editor.rightPanelTab) ?? tabs[0])?.id ?? null,
+  );
+  /** Three tabs with their numbers have to fit in the panel's width. */
+  const isTight = $derived(tabs.length > 2);
 
-  function selectTabWithKeyboard(event: KeyboardEvent) {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+  function selectTabWithKeyboard(event: KeyboardEvent, index: number) {
+    const nextTab = tabs[tabIndexAfterKey(event.key, index, tabs.length) ?? -1];
+    if (nextTab === undefined) {
       return;
     }
     event.preventDefault();
-    const nextTab = editor.rightPanelTab === "issues" ? "history" : "issues";
-    editor.setRightPanelTab(nextTab);
-    document.getElementById(`right-panel-tab-${nextTab}`)?.focus();
+    editor.setRightPanelTab(nextTab.id);
+    document.getElementById(`right-panel-tab-${nextTab.id}`)?.focus();
   }
 </script>
 
@@ -37,28 +48,34 @@
   data-editor-region="right-panel"
   class="flex w-72 shrink-0 flex-col border-l bg-card focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:w-[min(85vw,300px)] max-lg:shadow-xl"
 >
-  <div class="flex h-10 shrink-0 items-end border-b pr-3 pl-2">
-    <div role="tablist" aria-label={messages.rightPanelTabs} class="flex items-end gap-1">
-      {#each tabs as tab (tab)}
-        {@const isActive = editor.rightPanelTab === tab}
+  <div class="flex h-10 shrink-0 items-end border-b {isTight ? 'pr-1.5 pl-1' : 'pr-3 pl-2'}">
+    <div
+      role="tablist"
+      aria-label={messages.rightPanelTabs}
+      class="flex min-w-0 items-end {isTight ? '' : 'gap-1'}"
+    >
+      {#each tabs as tab, index (tab.id)}
+        {@const isActive = openTabId === tab.id}
         <button
           type="button"
           role="tab"
-          id="right-panel-tab-{tab}"
+          id="right-panel-tab-{tab.id}"
           aria-selected={isActive}
-          aria-controls="right-panel-{tab}"
+          aria-controls="right-panel-{tab.id}"
           tabindex={isActive ? 0 : -1}
-          onclick={() => editor.setRightPanelTab(tab)}
-          onkeydown={selectTabWithKeyboard}
-          class="-mb-px flex items-center gap-1.5 border-b-2 border-transparent px-2.5 pb-2 text-sm text-muted-foreground hover:text-foreground aria-selected:border-blueprint aria-selected:font-medium aria-selected:text-foreground"
+          onclick={() => editor.setRightPanelTab(tab.id)}
+          onkeydown={(event) => selectTabWithKeyboard(event, index)}
+          class="-mb-px flex min-w-0 items-center border-b-2 border-transparent pb-2 text-muted-foreground hover:text-foreground aria-selected:border-blueprint aria-selected:font-medium aria-selected:text-foreground {isTight
+            ? 'gap-1 px-1.5 text-[13px]'
+            : 'gap-1.5 px-2.5 text-sm'}"
         >
-          {tabLabels[tab]}
-          {#if tab === "issues"}
+          <span class="truncate">{tab.label}</span>
+          {#if tab.count !== undefined}
             <span
-              class="rounded-full bg-muted px-1.5 font-mono text-[11px] font-normal text-muted-foreground"
-              data-testid="issues-tab-count"
+              class="shrink-0 rounded-full bg-muted px-1.5 font-mono text-[11px] font-normal text-muted-foreground"
+              data-testid="{tab.id}-tab-count"
             >
-              {issueCount}
+              {tab.count}
             </span>
           {/if}
         </button>
@@ -66,7 +83,7 @@
     </div>
     <button
       type="button"
-      class="ml-auto self-center rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+      class="ml-auto shrink-0 self-center rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
       aria-label={messages.closeRightPanel}
       onclick={() => editor.setRightPanelOpen(false)}
     >
@@ -74,18 +91,16 @@
     </button>
   </div>
 
-  {#each tabs as tab (tab)}
+  {#each tabs as tab (tab.id)}
     <div
       role="tabpanel"
-      id="right-panel-{tab}"
-      aria-labelledby="right-panel-tab-{tab}"
-      hidden={editor.rightPanelTab !== tab}
+      id="right-panel-{tab.id}"
+      aria-labelledby="right-panel-tab-{tab.id}"
+      hidden={openTabId !== tab.id}
       class="min-h-0 flex-1"
     >
-      {#if tab === "issues"}
-        {@render issuesTab()}
-      {:else if editor.rightPanelTab === "history"}
-        {@render historyTab()}
+      {#if tab.isKeptWhileHidden || openTabId === tab.id}
+        {@render tab.content()}
       {/if}
     </div>
   {/each}

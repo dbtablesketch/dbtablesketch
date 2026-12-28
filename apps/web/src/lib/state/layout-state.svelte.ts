@@ -13,10 +13,11 @@ import type { LineLabels } from "#lib/features/canvas-ui/line-label.ts";
 import { PresentationDrawing } from "#lib/features/canvas-ui/presentation/presentation-drawing.svelte.ts";
 
 export type LeftPanelTab = "tables" | "inspector";
-export type RightPanelTab = "issues" | "history";
+export type RightPanelTab = "issues" | "history" | "discussions";
 export type EditorView = "canvas" | "code" | "split";
 /** The canvas grid (CV-02.3): the design preview's blueprint lines, or dots. */
 export type GridStyle = "lines" | "dots";
+const rightPanelTabs: readonly RightPanelTab[] = ["issues", "history", "discussions"];
 /** Which columns the canvas draws (CV-22): every column, key columns only, or names only. */
 export type ColumnDisplay = "all" | "keys" | "names";
 
@@ -81,7 +82,10 @@ export class LayoutState {
   leftPanelWidth = $state(leftPanelDefaultWidth);
   isLeftPanelOpen = $state(true);
   isRightPanelOpen = $state(true);
-  /** The right panel's tab (NV-04.1): Issues, or History with the diagram's versions. */
+  /**
+   * The right panel's tab (NV-04.1): Issues, History with the diagram's versions, or Discussions. The
+   * panel shows Issues where the chosen one is not offered, as Discussions without a server.
+   */
   rightPanelTab = $state<RightPanelTab>("issues");
   isMinimapOpen = $state(true);
   isSnapToGridOn = $state(true);
@@ -168,7 +172,8 @@ export class LayoutState {
     this.leftPanelWidth = clampPanelWidth(rememberedLayout.leftPanelWidth ?? leftPanelDefaultWidth);
     this.isLeftPanelOpen = isScreenAtLeast(768) && (rememberedLayout.isLeftPanelOpen ?? true);
     this.isRightPanelOpen = isScreenAtLeast(1024) && (rememberedLayout.isRightPanelOpen ?? true);
-    this.rightPanelTab = rememberedLayout.rightPanelTab === "history" ? "history" : "issues";
+    this.rightPanelTab =
+      rightPanelTabs.find((tab) => tab === rememberedLayout.rightPanelTab) ?? "issues";
     this.isMinimapOpen = rememberedLayout.isMinimapOpen ?? isScreenAtLeast(768);
     this.isLinkDetailsShown = rememberedLayout.isLinkDetailsShown ?? false;
     this.#rememberedCommentsShown = rememberedLayout.areCommentsShown ?? false;

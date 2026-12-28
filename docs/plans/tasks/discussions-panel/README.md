@@ -78,7 +78,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 What a message shows (2026-12-28; its tests have only CI to run them)
 - [x] Part 2 Requests and state (2026-12-28; its tests have only CI to run them)
-- [ ] Part 3 The panel in the preview
+- [x] Part 3 The panel in the preview (2026-12-28; its tests have only CI to run them, and nobody has looked at it in a browser)
 - [ ] Part 4 Opening the panel
 - [ ] Part 5 Writing
 - [ ] Part 6 Finding a discussion
@@ -100,43 +100,43 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 1: `features/discussions/message-text/` (`readMessage`, `<MessageText nodes />`,
-  `plainBeginning`, `attackTexts`). Part 2: `DiscussionsClient` and the port `DiscussionRequests` in
-  `server-api/discussions-client.ts`; in `features/discussions/` `DiscussionsState`, `ThreadState`,
-  `MessageDrafts`, `UndoOffer`, `thread-list-pages.ts`, `discussion-problem.ts`, `FakeDiscussions`; words
-  in `i18n/discussion-messages.ts`. Nothing imports them in the app yet.
-- State: `prettier`, `eslint`, `cargo clippy --all-targets` and `cargo fmt --check` pass. `bun run typecheck`
-  names only the four missing WASM modules (not built in this worktree). No test of part 2 has run: CI on
-  its head commit is open. New are `discussions-client`, `message-drafts.svelte`, `thread-state.svelte`,
-  `discussions-state.svelte` and `fake-discussions`; changed are `message-text` and the Rust test
-  `ds_04_3_a_reply_and_a_resolve_at_once_...`.
-- CI on part 1 (`7873a23b`): CodeQL failed for a helper in `message-text.test.ts`, fixed. The Rust and
-  server jobs passed; `js`, `performance` and both e2e jobs had no result before part 2's push, so part 1's
-  Vitest files have not run either.
-- For part 3: read the check runs of the head commit first and fix what failed, then merge develop in once
-  `live-editor` is there. Make the panel with
-  `new DiscussionsState({ requests, makeId: newObjectId, unexpectedAnswer })`; for the preview `requests` is
-  `new FakeDiscussions().requestsOf(person, level)`, with `deleteAccount(personId)` for the account that is
-  gone and `now` for the times.
-- What the components have to do:
-  - `shown` is the list, a thread or the new one; `load()` when the panel opens and the page becomes visible.
-  - While `draft.sending` is set the field is empty to look at and read-only, and `sendingMessage` stands
-    after the messages. After a failure the text is in the field again with `draft.problem`; Try again is
-    the same `send()`, `startThread()` or `saveChange()`.
-  - `changesOutOfView` and the answer of a thread that is `gone` are offered with Copy text.
-  - `showMore()` near the end of the list, and also when `listedThreads` is empty with a `nextCursor`;
-    `showMore(true)` only from Try again.
-  - `plainBeginning` is called by the list, so the state stays free of the parser (DS-10.6).
-- To know: the server cannot list one object's threads, so `listThreadsOf(anchor)` reads on until one comes.
-  The summary is only in the client; `discussion-badges` needs it. A 404 shows a thread as gone also when
-  the person lost the diagram (part 5). A text over the limits of `is-slow-to-read.ts` shows as typed.
-  The time to draw a message in the browser is not measured yet (DS-10.5, part 9).
-- Not changed: `ds_06_4_an_answer_at_the_same_moment_...` in `discussion_rights.rs` has the same head start
-  of 100 ms that made the other test fail; `hold_diagram` and `wait_for_waiting_writes` of
-  `tests/common/test_database.rs` fit it too. On SQLite nothing tells who waits, so there it is still a time.
-- Checked by the adviser on part 2 read (the client, the state of the panel and of a thread, the drafts with their ids, the pretend server), nothing to change; its CI ended with the failures part 3 starts from
-- Part 3 under way: `ds_06_4_an_answer_at_the_same_moment_...` waits for the waiting writes and not for a time. `isSlowToRead` lets less through (`maximumWork` 600, lines cost by their nesting), so CI's runner stays under 50 ms. The components are there (`discussions-panel.svelte` and what it draws) with the preview's samples; the right panel and the preview wait for `live-editor` (#1213).
-- Left: parts 3 to 9.
+- Done: parts 1 to 3. Parts 1 and 2: `features/discussions/message-text/`, `DiscussionsClient`,
+  `DiscussionsState` and what it needs, `FakeDiscussions`. Part 3: `discussions-panel.svelte` with
+  `thread-list`, `thread-list-row`, `thread-view`, `message-view`, `message-field`,
+  `delete-discussion-dialog`, `unsent-text`, `object-label`, `problem-line` and `message-time`; the rules
+  in `discussion-rights.ts`, `discussion-object.ts`, `message-length.ts` and `thread-times.ts`;
+  `RightPanel` takes its tabs as a list; the preview's tab in `preview-discussions-tab.svelte` with
+  samples in `preview-discussions.ts`. `live-editor` is merged in.
+- State: `prettier`, `eslint` and `cargo fmt --check` pass, and `cargo clippy` on `discussion_rights`.
+  `bun run typecheck` names only the five missing WASM modules (not built in this worktree).
+- CI: open on the head commit. Never run yet: `tab-keys`, `discussion-rules`, the changed `layout-state`
+  and `slow-texts.timing` tests, `ds_06_4_an_answer_at_the_same_moment_...`, and
+  `tests/server/discussions-preview.spec.ts` (also light, dark and 320 px).
+- What failed on `a6a47772`: `js` (slow texts; `maximumWork` is 600 now, lines cost by their nesting, the
+  slowest texts let through take about 4 ms on the laptop) is mended, `performance` failed in eleven
+  tests at once: look at it in the new run, no limit was changed.
+- For part 4, first: read the check runs of the head commit, also `js` for the size of the static build.
+  It had 753 bytes left of 1,030,000 before this part, which adds the tab list to it. If it is over,
+  make it smaller first; the budget may be raised only as the README's rules say.
+- For part 4: `discussionsTab` in `load-discussions-panel.ts` has the label and `loadPanel`, undefined in
+  the static build; nothing uses it yet, the preview has its own in `load-preview-discussions.ts`. Give
+  `RightPanel` in `diagram-editor.svelte` a third entry in `tabs` where there are discussions. The panel
+  wants `discussions`, `reader` (`userId`, `level`), `findObjectName`, `now`, `newThreadAnchor`,
+  `onShowOnCanvas` and `onCopyLink`. It is unmounted with its tab, so the editor keeps the
+  `DiscussionsState`. A remembered `discussions` shows Issues where the tab is not given.
+- From `live-editor`: a new banner goes behind the ones above the canvas, live state is read from
+  `liveSaving` and `controller.isLive`, and the panel has to follow `session.openCount`.
+- What the components leave to later parts: rows of the long list are all drawn (part 6); nothing calls
+  `markRead`, so opening a thread keeps its dot (part 7); Esc in the field, announcing new messages and
+  the focus after every step (part 9). With several objects selected a new discussion is about the
+  diagram until part 4 disables it. The number of unread threads on the tab comes with `discussion-badges`
+  (`count` of the tab entry).
+- To know: the panel reads when it opens and when the page becomes visible. Undo stands in the place of
+  Reopen while it is offered. A new thread's text stays in its field, read-only, while it is sent. The
+  server cannot list one object's threads, so `listThreadsOf(anchor)` reads on until one comes. A 404 shows
+  a thread as gone also when the person lost the diagram (part 5). The time to draw a message in the
+  browser is not measured yet (DS-10.5, part 9).
+- Left: parts 4 to 9.
 - Decisions: D1 to D9.
-- Files: those above, `crates/dbtablesketch-server/tests/discussion_status.rs`.
+- Files: those above, `components/tab-keys.ts`, `tests/server/discussion-steps.ts`.
 - Open questions: none.

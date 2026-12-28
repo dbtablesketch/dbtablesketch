@@ -137,6 +137,7 @@
   import { ImportFlow } from "#lib/features/canvas-ui/import-dialog/import-flow.svelte.ts";
 
   import type { EndedAccess } from "#lib/features/diagrams/diagram-storage-controller.svelte.ts";
+  import { discussionsTab } from "./load-preview-discussions.ts";
   import { createPreviewAccess } from "./preview-access.ts";
   import { provideEditorPreviewState, snapStep } from "./editor-preview-state.svelte.ts";
   import ExportDialog from "#lib/features/canvas-ui/export-dialog/export-dialog.svelte";
@@ -288,8 +289,8 @@
    * an earlier page that has no place any more,
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
-   * `?show=live-unavailable` the one that there is no live editing (RT-07.7). Read once, when
-   * the preview opens.
+   * `?show=live-unavailable` the one that there is no live editing (RT-07.7). `?show=discussions`
+   * opens the Discussions tab (DS-02), in a build for a server. Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -327,6 +328,10 @@
       : null;
   if (endedAccess === "gone" || endedAccess === "deleted") {
     access?.end();
+  }
+  // Without the tab, in the static build, the panel shows Issues.
+  if (shownOnOpen === "discussions") {
+    editor.showRightPanelTab("discussions");
   }
   /** Why the diagram cannot be changed, in the app's words. */
   const readOnlyReason =
@@ -1468,24 +1473,50 @@
     </main>
 
     {#if editor.isRightPanelOpen && !editor.isPresenting}
-      <RightPanel issueCount={issues.length}>
-        {#snippet issuesTab()}
-          <IssuesPanel {issues} onLocateTable={(tableId) => editor.locateTable(tableId)} />
-        {/snippet}
-        {#snippet historyTab()}
-          {#await loadHistoryPanel() then { default: HistoryPanel }}
-            <HistoryPanel
-              versions={versions.versions}
-              readOnlyReason={diagram.isReadOnly ? readOnlyReason : null}
-              onTag={() => openVersionDialog({ kind: "tag" })}
-              onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
-              onRestore={(version) => openVersionDialog({ kind: "restore", version })}
-              onCompare={(version) => (comparedVersion = version)}
-              onDelete={(version) => openVersionDialog({ kind: "delete", version })}
-            />
-          {/await}
-        {/snippet}
-      </RightPanel>
+      {#snippet issuesTab()}
+        <IssuesPanel {issues} onLocateTable={(tableId) => editor.locateTable(tableId)} />
+      {/snippet}
+      {#snippet historyTab()}
+        {#await loadHistoryPanel() then { default: HistoryPanel }}
+          <HistoryPanel
+            versions={versions.versions}
+            readOnlyReason={diagram.isReadOnly ? readOnlyReason : null}
+            onTag={() => openVersionDialog({ kind: "tag" })}
+            onOpenPreview={(version) => openVersionPage(place.versionPath(diagramId, version.id))}
+            onRestore={(version) => openVersionDialog({ kind: "restore", version })}
+            onCompare={(version) => (comparedVersion = version)}
+            onDelete={(version) => openVersionDialog({ kind: "delete", version })}
+          />
+        {/await}
+      {/snippet}
+      {#snippet discussionsContent()}
+        {#await discussionsTab?.load() then PreviewDiscussionsTab}
+          {#if PreviewDiscussionsTab}
+            <PreviewDiscussionsTab.default {diagramId} level={shownLevel} {now} />
+          {/if}
+        {/await}
+      {/snippet}
+      <RightPanel
+        tabs={[
+          {
+            id: "issues",
+            label: messages.issues,
+            count: issues.length,
+            content: issuesTab,
+            isKeptWhileHidden: true,
+          },
+          { id: "history", label: messages.historyTab, content: historyTab },
+          ...(discussionsTab
+            ? [
+                {
+                  id: "discussions" as const,
+                  label: discussionsTab.label,
+                  content: discussionsContent,
+                },
+              ]
+            : []),
+        ]}
+      />
     {/if}
   </div>
 
