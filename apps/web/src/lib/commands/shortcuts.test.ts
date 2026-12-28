@@ -355,6 +355,11 @@ describe("matchesShortcut on keyboard layouts", () => {
       "none",
       "code",
     ]);
+    // The same press where Cmd keeps Shift from changing the character.
+    expect(matches({ key: ";", code: "Semicolon", ctrlKey: true, shiftKey: true })).toEqual([
+      "code",
+      "key",
+    ]);
     // German: Shift+, types ; and the US ; key is Ö.
     expect(matches({ key: ";", code: "Comma", ctrlKey: true, shiftKey: true })).toEqual([
       "key",

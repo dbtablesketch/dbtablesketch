@@ -107,6 +107,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D17 (2026-12-28, part 6): Show on canvas does what the design preview does: a table or a group comes to the middle at the zoom there is, and a note fills the view. Reason: CV-19; until now the editor zoomed to all three.
 - D18 (2026-12-28, part 6): "in a collapsed group" (DS-02.4) is a group that is closed in the Tables list, or that a file says is collapsed. Reason: the canvas draws no group collapsed (GR-03.2, GR-08 dropped), so nothing has to be opened there.
 - D19 (2026-12-28, part 6): `?discussion=` is taken off the address once it was read, as `?table=` is, so a reload opens the diagram alone. What is no UUID goes into no request and shows the sentence of a deleted one. Reason: the link says where to go once, and an address can hold anything.
+- D20 (2026-12-28, part 6): with Shift held, punctuation typed at its US position belongs to the shortcut that names Shift, elsewhere to the plain one. Reason: Playwright and macOS with Cmd say ; there, and a German Shift+, stays Mod+;.
 
 ## Handoff
 
@@ -128,6 +129,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - State: format, lint and type checks and both builds pass here. No Rust changed. Nobody has looked at the
   windowed list in a browser; its rows should look as before.
 - Sizes, built here: static total 1,030,065 of 1,040,000 (D13), the panel 37,883 of 40,000.
+- CI of `81bfbe42`, where this part began: only `server e2e` failed, 23 tests of parts 3 to 5; every other check
+  passed. Two causes, fixed in a commit of their own: the tests of the design preview and of the playground did
+  not set the fresh server up, so every page led to its setup; and Ctrl/Cmd+Shift+; ran Ctrl/Cmd+; where the
+  key press still says ; with Shift held, as macOS can report it with Cmd (`shortcuts.ts`). So the preview tests
+  (`discussions-preview`, the preview half of `discussions-opening`) have still never run past their first step:
+  expect more from them. The other tests of `discussions-writing` and all of `discussions-levels` passed.
 - CI: open on the head commit. Never run yet: `tests/server/discussions-finding.spec.ts`,
   `tests/server/discussions-many.spec.ts`, `discussion-address.test.ts`, `thread-list-window.test.ts`,
   `thread-list-place.svelte.test.ts` and the new cases in `editor-discussions.svelte.test.ts` and
@@ -145,6 +152,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion; the menu, the palette
   and the panel's button do it. `discussions-many` starts 500 discussions through the API, one after another.
 - Left: parts 7 to 9.
-- Decisions: D1 to D19.
+- Decisions: D1 to D20.
 - Files: those above, `tests/server/discussion-steps.ts` (discussions through the API).
 - Open questions: none.

@@ -15,6 +15,7 @@ import { playgroundDiagrams } from "../e2e/browser-diagrams";
 import { openBlogFromTheList, withoutFileSystemAccess } from "../e2e/diagram-files";
 import { pressOnLayout } from "../e2e/keyboard-layout-events";
 import { shareShopWithMember } from "./access-steps";
+import { setUpThroughApi } from "./account-steps";
 import { openOnlineShop, openOnlineShopFromServer } from "./diagram-steps";
 import {
   discussedObject,
@@ -36,6 +37,7 @@ const blogUsers = "01a2291d-7571-7137-9195-a41b879f8eca";
 
 async function openEditor(page: Page, side: Side): Promise<void> {
   if (side === "preview") {
+    await setUpThroughApi(page.request);
     await page.goto("/draw/d/online-shop");
     await expect(discussionsTab(page)).toBeVisible();
   } else {
@@ -289,7 +291,9 @@ test("DS-06.6 with view the panel opens, and nothing starts a discussion", async
 
 test("DS-02.1 a diagram of the playground has no discussions, and the keys do nothing", async ({
   page,
+  request,
 }) => {
+  await setUpThroughApi(request);
   const requests = recordDiscussionRequests(page);
   await withoutFileSystemAccess(page);
   await openBlogFromTheList(page, playgroundDiagrams);

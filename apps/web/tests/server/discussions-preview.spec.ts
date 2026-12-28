@@ -2,6 +2,7 @@
 // a pretend server in the page. The static build has none of it (DS-07.6).
 import type { Page } from "@playwright/test";
 
+import { setUpThroughApi } from "./account-steps";
 import {
   answerField,
   chooseInMessageMenu,
@@ -20,6 +21,9 @@ import {
 import { expect, test } from "./server-fixture";
 
 test.use({ viewport: { width: 1600, height: 1000 } });
+
+// Until the server is set up every page leads to its setup.
+test.beforeEach(({ request }) => setUpThroughApi(request));
 
 const viewOnlySentence = "You can read discussions here. Ask for comment access to write.";
 
