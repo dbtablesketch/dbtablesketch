@@ -11,15 +11,21 @@ use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
 use tokio_tungstenite::tungstenite::Message;
 
+use dbtablesketch_server::features::audit::event::AuditSource;
+
+use common::fixed_now;
 use common::live_client::{
     LiveServer, batch_id, batch_message, code_message, handshake_request, join_message,
     rename_diagram,
 };
-use common::sharing_server::{LIBRARY_ID, own_page_request};
+use common::sharing_server::{LIBRARY_ID, OWNER_NAME, own_page_request};
 use common::team_server::MEMBER_USER_ID;
 
 /// A diagram id nobody has.
 const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
+
+/// The name of the member, as the shared server adds them.
+const MEMBER_NAME: &str = "Grace Hopper";
 
 /// How many batches one person makes while another one joins.
 const BATCH_COUNT: i64 = 100;
@@ -110,7 +116,7 @@ async fn rt_04_1_from_view_on_the_connection_opens_and_tells_the_level() {
         assert_eq!(
             joined,
             json!({ "type": "joined", "revision": 1, "access": level,
-                "connection_id": connection_id, "people": [] })
+                "connection_id": connection_id, "user_id": MEMBER_USER_ID, "people": [] })
         );
         connection_ids.push(connection_id);
     }
@@ -133,7 +139,7 @@ async fn two_people_get_each_others_batches_and_their_own_as_the_confirmation() 
         first,
         json!({ "type": "batch", "revision": 2, "batch_id": batch_id(1),
             "connection_id": owner_joined["connection_id"], "user_id": live.owner_user_id,
-            "operations": by_the_owner, "created_ids": [], "updated_at": updated_at,
+            "user_name": OWNER_NAME, "operations": by_the_owner, "created_ids": [], "updated_at": updated_at,
             "code_changes": null, "is_code_written_again": false, "replaced": [] })
     );
 
@@ -146,6 +152,7 @@ async fn two_people_get_each_others_batches_and_their_own_as_the_confirmation() 
     assert_eq!(second["revision"], 3);
     assert_eq!(second["connection_id"], member_joined["connection_id"]);
     assert_eq!(second["user_id"], MEMBER_USER_ID);
+    assert_eq!(second["user_name"], MEMBER_NAME);
     assert_eq!(
         second["replaced"],
         json!([{ "user_id": live.owner_user_id, "id": LIBRARY_ID, "field": "name" }])
@@ -190,6 +197,39 @@ async fn who_joins_in_the_middle_of_100_batches_has_them_all_once() {
     member.assert_was_told_nothing(BATCH_COUNT + 1).await;
 }
 
+#[tokio::test]
+async fn who_joins_later_is_told_the_names_of_now_and_none_of_a_deleted_account() {
+    let live = LiveServer::start("names").await;
+    live.grant(Some("edit")).await;
+    let database = &live.server.database;
+    let mut member = live.member_joins(1).await;
+    member
+        .send(batch_message(1, 1, rename_diagram("By the member")))
+        .await;
+    assert_eq!(member.receive().await["user_name"], MEMBER_NAME);
+
+    database
+        .execute(
+            "UPDATE users SET name = 'Grace Murray' WHERE id = ?",
+            &[MEMBER_USER_ID],
+        )
+        .await;
+    let mut owner = live.owner_joins(1).await;
+    let renamed = owner.receive().await;
+    assert_eq!(renamed["user_id"], MEMBER_USER_ID);
+    assert_eq!(renamed["user_name"], "Grace Murray");
+
+    let source = AuditSource::by_user(MEMBER_USER_ID, fixed_now());
+    let users = &database.database.users;
+    let is_deleted = users.delete_account(MEMBER_USER_ID, source).await;
+    assert!(is_deleted.expect("the account is deleted"));
+    let mut owner = live.owner_joins(1).await;
+    let deleted = owner.receive().await;
+    assert_eq!(deleted["revision"], 2);
+    assert_eq!(deleted["user_id"], Value::Null);
+    assert_eq!(deleted["user_name"], Value::Null);
+}
+
 // AC: RT-04.2
 #[tokio::test]
 async fn rt_04_2_a_batch_from_view_or_comment_is_refused_and_reaches_nobody() {
@@ -209,6 +249,9 @@ async fn rt_04_2_a_batch_from_view_or_comment_is_refused_and_reaches_nobody() {
             assert_eq!(refused["type"], "refused", "{level}: {refused}");
             assert_eq!(refused["batch_id"], message["batch_id"], "{level}");
             assert_eq!(refused["code"], "forbidden", "{level}");
+            // The editor keeps the change, and is told what it may do.
+            let access = json!({ "type": "access", "access": level });
+            assert_eq!(member.receive().await, access, "{level}");
         }
         assert!(live.server.database.contents().await == contents, "{level}");
 
@@ -370,8 +413,9 @@ async fn a_batch_or_a_join_after_the_access_ended_closes_with_4404_at_once() {
     assert_eq!(live.stored().await.0, 1);
 }
 
+// AC: RT-04.4
 #[tokio::test]
-async fn who_is_signed_out_or_whose_session_ran_out_is_closed_with_4401() {
+async fn rt_04_4_who_is_signed_out_or_whose_session_ran_out_is_closed_with_4401() {
     let live = LiveServer::start("session-ended").await;
     live.grant(Some("view")).await;
     let mut owner = live.owner_joins(1).await;

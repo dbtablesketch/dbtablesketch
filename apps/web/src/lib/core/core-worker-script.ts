@@ -1,18 +1,18 @@
-// The workers' scripts (PG-10.2): the core worker's (wasm-core-worker.ts) and the import worker's
+// The workers' scripts (PG-10.2): the core worker's (built-core.ts) and the import worker's
 // (import-worker.ts), fetched once after start and kept as Blob URLs, so a core session started
 // after the network is gone still starts. Until then, and in development and tests (where a
 // worker is a module with imports a Blob URL cannot resolve), startCoreWorker starts each from its
 // built URL. Each built worker is one file with no imports of other chunks and no `.wasm` URL
 // (the page posts it both modules, core-module-loading.ts and import-module-loading.ts), so its
 // Blob URL runs on its own.
-import builtCoreWorkerUrl from "./wasm-core-worker.ts?worker&url";
+import { coreWorkerScriptUrl } from "./built-core";
 import builtImportWorkerUrl from "./import-worker.ts?worker&url";
 
 /** The worker scripts the page keeps. */
 export type WorkerScriptName = "core" | "import";
 
 const builtWorkerUrls: Record<WorkerScriptName, string> = {
-  core: builtCoreWorkerUrl,
+  core: coreWorkerScriptUrl,
   import: builtImportWorkerUrl,
 };
 

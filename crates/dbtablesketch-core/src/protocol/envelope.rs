@@ -11,7 +11,8 @@ pub const PROTOCOL_VERSION: u32 = 1;
 
 /// Every request name, in the order of `09-core-interface.md` (`requestTypes` in
 /// `requests.ts`). A name here that the core has no handler for is `unsupported`; any other name
-/// is `invalid_request`.
+/// is `invalid_request`. The requests of live editing are not here, since only a core with the feature
+/// `live` knows them (`live_requests.rs`).
 pub const REQUEST_TYPES: [&str; 35] = [
     "hello",
     "new",

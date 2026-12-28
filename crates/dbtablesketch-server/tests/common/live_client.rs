@@ -45,12 +45,21 @@ impl LiveServer {
         change_state: impl FnOnce(AppState) -> AppState,
     ) -> Self {
         let server = SharingServer::start(&format!("live-{test_name}")).await;
+        Self::over(server, change_state).await
+    }
+
+    /// The same over a server whose people have done something already.
+    pub async fn over(
+        server: SharingServer,
+        change_state: impl FnOnce(AppState) -> AppState,
+    ) -> Self {
         let owner_user_id = server
             .database
             .text("SELECT id FROM users WHERE email = ?", &[OWNER_EMAIL])
             .await;
         let state = change_state(AppState {
             clock: server.clock.clone(),
+            password_hasher: server.password_hasher.clone(),
             ..server.database.state()
         });
         let service = LiveService::from_ref(&state);
@@ -263,8 +272,13 @@ impl LiveClient {
 
     /// The code the server closes with, which is the next thing it says.
     pub async fn receive_close_code(&mut self) -> u16 {
+        self.receive_close().await.0
+    }
+
+    /// The code and the text the server closes with, which is the next thing it says.
+    pub async fn receive_close(&mut self) -> (u16, String) {
         match self.next_but_pings().await {
-            Some(Message::Close(Some(frame))) => frame.code.into(),
+            Some(Message::Close(Some(frame))) => (frame.code.into(), frame.reason.to_string()),
             frame => panic!("not closed but {frame:?}"),
         }
     }

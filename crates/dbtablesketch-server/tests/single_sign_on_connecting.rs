@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use axum::http::header::LOCATION;
 use axum::http::{Method, StatusCode};
+use dbtablesketch_server::features::access::access_changes::AccessChange;
 use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::audit::kind::AuditKind;
 use dbtablesketch_server::features::auth::session_service::session_token_hash;
@@ -454,7 +455,7 @@ async fn tm_08_6_a_refusal_leads_back_to_the_page_that_asked() {
     assert_eq!(page, Some("/settings/account?error=sign_in_failed"));
 }
 
-// AC: TM-08.6, SV-12.2
+// AC: TM-08.6, SV-12.2, RT-04.4
 #[tokio::test]
 async fn tm_08_6_disconnecting_ends_the_other_sessions_from_the_provider_only() {
     let (server, provider) = start("disconnect").await;
@@ -463,6 +464,7 @@ async fn tm_08_6_disconnecting_ends_the_other_sessions_from_the_provider_only() 
     let this_token = session_token(&server.sign_in_at_provider(&provider, "%2F").await);
     let other_token = session_token(&server.sign_in_at_provider(&provider, "%2F").await);
     common::audit_log::clear_audit_events(&server.people.database).await;
+    server.people.access_changes.take();
 
     let answer = send(
         &server,
@@ -473,6 +475,10 @@ async fn tm_08_6_disconnecting_ends_the_other_sessions_from_the_provider_only() 
     )
     .await;
     assert_eq!(answer.status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        server.people.access_changes.take(),
+        [AccessChange::OfPerson(MEMBER_USER_ID.to_owned())]
+    );
     assert!(identities(&server).await.is_empty());
     assert!(
         is_signed_in(&server, &this_token).await,

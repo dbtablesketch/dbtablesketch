@@ -25,6 +25,8 @@ import = ["import-parsers", "dbtablesketch-core/import"]
 dbml-import = ["import-parsers", "dbtablesketch-core/dbml-import"]
 # The exports but our own file and DBML (D11): `export.wasm` is built with it and exports only `WasmExportWriter`.
 export = ["outside-module", "dbtablesketch-core/file-exports"]
+# Live editing (D26): `live-core.wasm` is `core.wasm` with it, for the app of a server alone.
+live = ["dbtablesketch-core/live"]
 # `WasmImportParser` in place of `WasmCore`; the features of the two parsing modules turn it on.
 import-parsers = ["outside-module"]
 # A module beside `core.wasm`, so without `WasmCore`; the features of those modules turn it on.

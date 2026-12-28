@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 280 features, 993 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 280 features, 1012 / 1105 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3; later phases get theirs before they start.
 
@@ -326,9 +326,9 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [TM-05](05-sharing-teams.md#tm-05-user-groups) | User groups | Phase 3 | 6 | In progress |
 | [TM-06](05-sharing-teams.md#tm-06-guests) | Guests | Phase 3 | 6 | In progress |
 | [TM-07](05-sharing-teams.md#tm-07-who-manages-access) | Who manages access | Phase 3 | 4 | In progress |
-| [TM-08](05-sharing-teams.md#tm-08-single-sign-on) | Single sign-on | Phase 3 | 9 | Not started |
+| [TM-08](05-sharing-teams.md#tm-08-single-sign-on) | Single sign-on | Phase 3 | 9 | In progress |
 | [TM-09](05-sharing-teams.md#tm-09-invitations-by-email) | Invitations by email | Phase 3 | 5 | In progress |
-| [TM-10](05-sharing-teams.md#tm-10-teams-from-the-identity-provider) | Teams from the identity provider | Phase 3 | 6 | Not started |
+| [TM-10](05-sharing-teams.md#tm-10-teams-from-the-identity-provider) | Teams from the identity provider | Phase 3 | 6 | In progress |
 | [RT-01](05-sharing-teams.md#rt-01-editing-together) | Editing together | Phase 3 | 9 | In progress |
 | [RT-02](05-sharing-teams.md#rt-02-who-is-here-cursors-and-selections) | Who is here, cursors and selections | Phase 3 | 9 | Not started |
 | [RT-03](05-sharing-teams.md#rt-03-discussions-live) | Discussions live | Phase 3 | 8 | Not started |

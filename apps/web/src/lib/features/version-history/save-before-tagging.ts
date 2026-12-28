@@ -46,6 +46,15 @@ export async function saveBeforeTagging(options: SaveBeforeTaggingOptions): Prom
   if (result.reason === "read_only") {
     return messages.saving.readOnly;
   }
+  if (result.reason === "signed_out") {
+    return messages.saving.signedOut;
+  }
+  if (result.reason === "code_waits") {
+    return messages.saveStatus.codeWaits(result.hasErrors);
+  }
+  if (result.reason === "app_updated") {
+    return messages.saving.appUpdated;
+  }
   if (result.downloadedAs !== undefined) {
     reportSaveResult(result);
   }

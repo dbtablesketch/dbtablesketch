@@ -69,9 +69,15 @@ impl BatchRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
+        let user_name = sqlx::query_scalar::<_, String>(batch_sql::SELECT_SENDER_NAME)
+            .bind(level_check.user_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(AppendOutcome::Stored {
             access: diagram_access(&visibility, share_id)?,
+            user_name,
         })
     }
 
@@ -104,6 +110,20 @@ impl BatchRepository for PostgresDatabase {
         let deleted = sqlx::query(batch_sql::DELETE_SOME_OLD_BATCHES)
             .bind(old_batch_time(now)?)
             .bind(most)
+            .execute(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(deleted.rows_affected())
+    }
+
+    async fn delete_batches_over(
+        &self,
+        diagram_id: &str,
+        most_newer_bytes: i64,
+    ) -> Result<u64, AppError> {
+        let deleted = sqlx::query(batch_sql::DELETE_BATCHES_OVER)
+            .bind(diagram_id)
+            .bind(most_newer_bytes)
             .execute(&self.pool)
             .await
             .map_err(AppError::internal)?;

@@ -1,6 +1,7 @@
 // ServerVersions (VH-01.3, VH-02.2, VH-02.3, VH-03.3): server mode keeps tagged versions on the
 // server, through `/api/diagrams/{diagram_id}/versions`. The server copies its own stored document,
-// so tagging sends the revision this tab last loaded or saved, which ServerStorage remembers.
+// so tagging sends the revision this tab last loaded or saved, which ServerStorage remembers. A live
+// diagram is tagged as it is then, with what others changed meanwhile, so no revision is sent (RT-07.5).
 import { documentBytes } from "./diagram-document.ts";
 import { diagramPath, ServerRequests, type ServerRequestOptions } from "./server-request.ts";
 import type { ServerStorage } from "./server-storage.ts";
@@ -24,11 +25,11 @@ type VersionAnswer = {
 
 type ServerVersionsOptions = ServerRequestOptions & {
   /** The app's ServerStorage, which knows the revision of each diagram this tab holds. */
-  diagrams: Pick<ServerStorage, "revisionOf">;
+  diagrams: Pick<ServerStorage, "revisionOf" | "isLive">;
 };
 
 export class ServerVersions implements VersionStorage {
-  readonly #diagrams: Pick<ServerStorage, "revisionOf">;
+  readonly #diagrams: Pick<ServerStorage, "revisionOf" | "isLive">;
   readonly #requests: ServerRequests;
 
   constructor(options: ServerVersionsOptions) {
@@ -41,7 +42,11 @@ export class ServerVersions implements VersionStorage {
     if (revision === null) {
       throw new StorageError("not_found", `This tab has not saved the diagram ${diagramId}.`);
     }
-    const text = JSON.stringify({ name: version.name, note: version.note, revision });
+    const text = JSON.stringify({
+      name: version.name,
+      note: version.note,
+      ...(this.#diagrams.isLive(diagramId) ? {} : { revision }),
+    });
     const body = new TextEncoder().encode(text).buffer as ArrayBuffer;
     const answer = await this.#requests.send<unknown>("POST", versionsPath(diagramId), body);
     return this.#summaryOf(answer);

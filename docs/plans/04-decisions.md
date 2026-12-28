@@ -356,6 +356,11 @@ Approach (recommended, open)
   idle after `import.wasm`, so exports work offline; under Save-Data it is
   fetched when the export dialog opens. Its budget, `exportGzipBytes`, is its
   size on CI plus 5%
+- The build for a server has a fifth module, `live-core.wasm`, in place of
+  `core.wasm` (decided 2026-12-28, #173): the same core with live editing
+  (D26), 68 KB gzip more, which the static app would load and could never
+  run. No build has both. Its budget, `liveCoreGzipBytes`, is its size plus
+  about 10%
 - The full diagram model lives in WASM memory; the UI receives only what is
   on screen, so the model is not duplicated in JS
 - Viewport culling: only tables in view are rendered (CV-03)
@@ -378,7 +383,7 @@ Performance targets (confirmed by SPIKE-01 for the canvas, 2026-11-30)
 - 60 fps pan, zoom and drag at 500 tables; usable (30 fps or more) at 2,000
 - 1 MB SQL dump imports in under 1 second without blocking the UI
 - Auto layout of 200 tables in under 500 ms
-- WASM under 2 MB gzip for all four modules together; spike #307 estimated
+- WASM under 2 MB gzip for all four modules of the static app together; spike #307 estimated
   760 KB to 1.22 MB (38% to 61%) for `core.wasm` and `import.wasm`. CI budgets in a `wasm` block of
   `performance-budgets.json` (`coreGzipBytes`, `importGzipBytes` and
   `totalGzipBytes` for the two, set from the first real build plus about
@@ -1254,8 +1259,9 @@ the work when a second one comes:
 - The level is asked for each batch. Whoever only receives is told at once
   when a grant, a suspension or a session ends in this process, and every
   connection is checked again every 30 seconds for what happened elsewhere
-- **Batches are kept for 24 hours.** Whoever comes back within that time gets
-  what they missed and sends what they made. After it, the editor offers
+- **Batches are kept for 24 hours**, and at most about 24 MiB of them for a
+  diagram, which only whole documents saved without a connection reach. Whoever
+  comes back within that time gets what they missed and sends what they made. After it, the editor offers
   Reload or Save as a copy (SV-06.10) instead of putting day-old changes over
   newer ones
 - **An instance is one server process.** Two on one PostgreSQL database, as

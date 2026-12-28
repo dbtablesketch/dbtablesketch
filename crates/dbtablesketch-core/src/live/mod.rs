@@ -16,13 +16,14 @@ mod live_session;
 mod moved_code;
 mod own_code;
 mod same_moment;
+mod told_objects;
 mod typed_code;
 mod written_fields;
 
 pub use created_objects::name_created_objects;
 pub(crate) use live_code_session::take_reader_edits;
 pub use live_document::{BatchFailure, LiveBatch, LiveDocument, RunBatch};
-pub(crate) use live_requests::{RECEIVE_REQUEST, answer_live_request};
+pub(crate) use live_requests::{RECEIVE_REQUEST, answer_live_request, live_request_types};
 pub use live_session::LiveSession;
 pub(crate) use live_session::{apply_own_step, require_edit_access, tell_waiting, turn_own_step};
 #[cfg(feature = "dbml-import")]
@@ -46,12 +47,16 @@ mod live_code_tests;
 mod live_document_tests;
 #[cfg(test)]
 mod live_session_tests;
+#[cfg(all(test, feature = "dbml-import"))]
+mod live_undo_tests;
 #[cfg(test)]
 mod same_moment_tests;
 #[cfg(test)]
 mod simulated_network;
 #[cfg(all(test, feature = "dbml-import"))]
 mod simulation_tests;
+#[cfg(test)]
+mod told_objects_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod typed_code_tests;
 #[cfg(test)]

@@ -1,6 +1,7 @@
 // The TypeScript core and the Rust core from WebAssembly give equal results (CR-04.4): the same
 // requests to both, each in its own Web Worker as the app runs them, on the valid file format
-// fixtures. The TypeScript core is the reference (as in CR-03). The modules come from
+// fixtures. The TypeScript core is the reference (as in CR-03). The core of a server, which reads
+// numbers in another way for live editing (D26), gives the same results. The modules come from
 // `bun run build:wasm` (wasm-modules/, built once in CI by the wasm job).
 import { afterEach, describe, expect, test } from "vitest";
 
@@ -13,8 +14,8 @@ import laravelHardCasesFile from "../../../../../packages/core-protocol/fixtures
 import onlineShopFile from "../../../../../packages/core-protocol/fixtures/online-shop/mysql.dbts.json?raw";
 
 import { CoreClient, CoreRequestError } from "./core-client";
-import { startWasmCoreWorkers } from "./start-core-worker";
-import { workerTransport } from "./worker-transport";
+import { coresUnderTest } from "./cores-under-test";
+import { workerTransport, type WorkerTransport } from "./worker-transport";
 
 /** Both cores, each in its own worker. */
 type BothCores = { typescript: CoreClient; wasm: CoreClient };
@@ -27,7 +28,10 @@ function keepOpen(client: CoreClient): CoreClient {
 }
 
 /** Both cores with the same diagram open. */
-async function bothCoresWith(diagramFile: string): Promise<BothCores> {
+async function openInBothCores(
+  diagramFile: string,
+  startWasmCore: () => WorkerTransport,
+): Promise<BothCores> {
   const cores: BothCores = {
     typescript: keepOpen(
       new CoreClient(
@@ -37,7 +41,7 @@ async function bothCoresWith(diagramFile: string): Promise<BothCores> {
       ),
     ),
     // With its import worker, as the app starts it.
-    wasm: keepOpen(new CoreClient(startWasmCoreWorkers())),
+    wasm: keepOpen(new CoreClient(startWasmCore())),
   };
   for (const client of Object.values(cores)) {
     await client.request("open", {
@@ -89,7 +93,9 @@ function firstMigrationTime(zipBytes: ArrayBuffer): string | undefined {
   return /migrations\/(\d{4}_\d{2}_\d{2}_\d{6})_/.exec(decoder.decode(zipBytes))?.[1];
 }
 
-describe("the TypeScript core and the WebAssembly core", () => {
+describe.each(coresUnderTest)("the TypeScript core and $moduleName", ({ startWorkers }) => {
+  const bothCoresWith = (diagramFile: string) => openInBothCores(diagramFile, startWorkers);
+
   for (const { name, file, scope } of [
     { name: "the online shop", file: onlineShopFile, scope: "all" as const },
     { name: "two of its tables", file: onlineShopFile, scope: { ids: ["orders", "order_items"] } },

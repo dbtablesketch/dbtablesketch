@@ -11,6 +11,7 @@
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
 
   import { useIndexActions } from "#lib/commands/index-actions.svelte.ts";
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { useAnnouncer } from "#lib/state/announcer.svelte.ts";
 
@@ -162,7 +163,7 @@
   </div>
   <input
     class="{fieldClass} mt-1 ml-4 w-[calc(100%-1rem-2.25rem)] text-[11.5px] text-muted-foreground"
-    value={index.name ?? ""}
+    {@attach shownText(() => index.name ?? "")}
     placeholder={shownName}
     spellcheck="false"
     autocomplete="off"

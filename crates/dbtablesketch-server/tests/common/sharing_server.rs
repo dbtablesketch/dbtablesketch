@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::audit_log::clear_audit_events;
+use super::recorded_access_changes::RecordedAccessChanges;
 use super::{
     CountingPasswordHasher, FixedClock, TestDatabase, fixture_assets, test_database, valid_password,
 };
@@ -133,6 +134,8 @@ pub struct SharingServer {
     pub sign_in_limiter: Arc<SignInLimiter>,
     /// Shared by every request too, or an event would end with the request it comes from.
     pub failed_sign_in_events: Arc<AfterAnswerTasks>,
+    /// What the requests told the open connections, of which this server has none.
+    pub access_changes: Arc<RecordedAccessChanges>,
     pub owner_token: String,
     pub member_token: String,
 }
@@ -145,6 +148,7 @@ impl SharingServer {
             password_hasher: Arc::new(CountingPasswordHasher::default()),
             sign_in_limiter: Arc::new(SignInLimiter::default()),
             failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
+            access_changes: Arc::new(RecordedAccessChanges::default()),
             owner_token: String::new(),
             member_token: String::new(),
         };
@@ -172,6 +176,7 @@ impl SharingServer {
             password_hasher: self.password_hasher.clone(),
             sign_in_limiter: self.sign_in_limiter.clone(),
             failed_sign_in_events: self.failed_sign_in_events.clone(),
+            access_changes: self.access_changes.clone(),
             ..self.database.state()
         }
     }

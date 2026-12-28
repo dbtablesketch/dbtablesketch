@@ -3,12 +3,14 @@
 // and a line shows where it will land; the folders themselves do not move until the drop, which
 // saves one undo step. Escape or a cancelled pointer puts everything back. The folders' places
 // come from the list's row positions, not the page, since the list draws only the rows in view.
+import { placeAmongChanged } from "./row-reorder-drag.svelte.ts";
 
 /** A folder's place in the list when the drag started, from the list's top, in pixels. */
 export type FolderBounds = { top: number; bottom: number };
 
 type ActiveDrag = {
   groupId: string;
+  groupIdsAtStart: readonly string[];
   fromIndex: number;
   startY: number;
   folders: FolderBounds[];
@@ -57,9 +59,22 @@ export class GroupReorderDrag {
   #activeDrag: ActiveDrag | null = null;
   #stopListening: (() => void) | null = null;
   readonly #onDrop: (groupId: string, toIndex: number) => void;
+  readonly #readGroupIds: () => readonly string[];
 
-  constructor(onDrop: (groupId: string, toIndex: number) => void) {
+  /** `readGroupIds` gives every group in list order, which somebody else may change during a drag. */
+  constructor(
+    onDrop: (groupId: string, toIndex: number) => void,
+    readGroupIds: () => readonly string[],
+  ) {
     this.#onDrop = onDrop;
+    this.#readGroupIds = readGroupIds;
+  }
+
+  /** Ends the drag of a group that is not there any more. */
+  endWhenGone(): void {
+    if (this.#activeDrag && !this.#readGroupIds().includes(this.#activeDrag.groupId)) {
+      this.#finish(false);
+    }
   }
 
   /** Starts a drag from a folder's grip; `scroller` is the list's scrolling element. */
@@ -75,7 +90,9 @@ export class GroupReorderDrag {
     }
     event.preventDefault();
     event.stopPropagation();
-    this.#activeDrag = { groupId, fromIndex, startY: event.clientY, folders, scroller };
+    const groupIdsAtStart = [...this.#readGroupIds()];
+    const startY = event.clientY;
+    this.#activeDrag = { groupId, groupIdsAtStart, fromIndex, startY, folders, scroller };
     this.groupId = groupId;
     this.offsetY = 0;
     this.targetIndex = fromIndex;
@@ -128,7 +145,12 @@ export class GroupReorderDrag {
     this.groupId = null;
     this.offsetY = 0;
     if (shouldDrop && drag && this.targetIndex !== drag.fromIndex) {
-      this.#onDrop(drag.groupId, this.targetIndex);
+      const { groupId, groupIdsAtStart } = drag;
+      const groupIds = this.#readGroupIds();
+      this.#onDrop(
+        groupId,
+        placeAmongChanged(groupId, this.targetIndex, groupIdsAtStart, groupIds),
+      );
     }
   }
 }

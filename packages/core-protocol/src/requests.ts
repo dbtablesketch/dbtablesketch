@@ -72,6 +72,12 @@ import type { UndoResult } from "./generated/UndoResult";
 import type { ViewportSetPayload } from "./generated/ViewportSetPayload";
 import type { ViewportSetResult } from "./generated/ViewportSetResult";
 import type { ViewSetPayload } from "./generated/ViewSetPayload";
+import type {
+  LiveReceivePayload,
+  LiveReadWaitingResult,
+  LiveReceiveResult,
+  LiveStartPayload,
+} from "./live";
 
 export type {
   ColumnWithoutExactMatch,
@@ -142,6 +148,12 @@ export type RequestMap = {
   "dbml.close": { payload: Empty; result: Empty };
   "dbml.format": { payload: DbmlFormatPayload; result: DbmlFormatResult };
   "dbml.locate": { payload: DbmlLocatePayload; result: DbmlLocateResult };
+
+  // Live editing (Phase 3), only in a core that has it
+  "live.start": { payload: LiveStartPayload; result: Empty };
+  "live.receive": { payload: LiveReceivePayload; result: LiveReceiveResult };
+  "live.stop": { payload: Empty; result: Empty };
+  "live.read_waiting": { payload: Empty; result: LiveReadWaitingResult };
 };
 
 export type RequestType = keyof RequestMap;
@@ -185,6 +197,10 @@ export const requestTypes = [
   "dbml.close",
   "dbml.format",
   "dbml.locate",
+  "live.start",
+  "live.receive",
+  "live.stop",
+  "live.read_waiting",
 ] as const;
 
 export const requestListIsExact: Exact<(typeof requestTypes)[number], RequestType> = true;

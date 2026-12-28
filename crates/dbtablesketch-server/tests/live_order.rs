@@ -334,6 +334,16 @@ impl BatchRepository for ScriptedBatches {
         self.batches.delete_old_batches(now, most).await
     }
 
+    async fn delete_batches_over(
+        &self,
+        diagram_id: &str,
+        most_newer_bytes: i64,
+    ) -> Result<u64, AppError> {
+        self.batches
+            .delete_batches_over(diagram_id, most_newer_bytes)
+            .await
+    }
+
     async fn find_batch(
         &self,
         diagram_id: &str,

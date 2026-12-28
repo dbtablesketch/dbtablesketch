@@ -15,6 +15,7 @@ use super::sent_batch::SentBatch;
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::repository::AccessRepository;
+use crate::features::auth::current_user::CurrentUser;
 use crate::features::diagrams::service::SavedDiagram;
 use crate::state::AppState;
 
@@ -123,6 +124,11 @@ impl LiveService {
         }
     }
 
+    /// Whether the diagram is still there, for whoever had a level on it until now.
+    pub(super) async fn is_diagram_there(&self, diagram_id: &str) -> Result<bool, AppError> {
+        self.access.is_diagram_there(diagram_id).await
+    }
+
     /// Changes with each round of [`LiveService::tend_open_diagrams`], for the connections.
     pub(super) fn rounds(&self) -> watch::Receiver<()> {
         self.open_diagrams.rounds()
@@ -146,12 +152,13 @@ impl LiveService {
     /// A place for one more connection of the person to the diagram, or 429 `too_many_connections`.
     pub(super) fn take_connection_place(
         &self,
-        user_id: &str,
+        current_user: &CurrentUser,
         diagram_id: &str,
     ) -> Result<ConnectionPlace, AppError> {
+        let session_token_hash = &current_user.session_token_hash;
         self.open_diagrams
             .connections
-            .take_place(user_id, diagram_id)
+            .take_place(&current_user.user.id, diagram_id, session_token_hash)
             .ok_or(AppError::TooManyConnections)
     }
 

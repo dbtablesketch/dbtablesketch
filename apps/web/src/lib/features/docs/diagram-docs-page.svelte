@@ -19,6 +19,8 @@
     sampleDiagramName,
   } from "#lib/features/diagrams/sample-diagrams.ts";
   import { shortSessionStarter } from "#lib/features/diagrams/start-short-session.ts";
+  import { loadDocsLiveFollower } from "#lib/features/live/load-live-saving.ts";
+  import type { SharedDiagram } from "#lib/features/sharing/shared-diagram.svelte.ts";
   import { useEditorHost } from "#lib/features/shell/editor-host.svelte.ts";
   import EditorStatePage from "#lib/features/shell/editor-state-page.svelte";
   import { docsMessages } from "#lib/i18n/docs-messages.ts";
@@ -47,6 +49,25 @@
       sampleDiagramName(diagramId) === undefined,
   );
   const client = new SharingClient(messages.serverStorage);
+
+  /** The changes of everybody as they are made (RT-04.2), once what follows them is loaded. */
+  function followLive(followedId: string, diagram: SharedDiagram): () => void {
+    let stopFollowing: (() => void) | null = null;
+    let isLeft = false;
+    loadDocsLiveFollower?.().then(
+      ({ followDocsLive }) => {
+        if (!isLeft) {
+          stopFollowing = followDocsLive(followedId, diagram);
+        }
+      },
+      // Without it the page asks every 30 seconds.
+      () => undefined,
+    );
+    return () => {
+      isLeft = true;
+      stopFollowing?.();
+    };
+  }
 
   async function readDocument(diagramId: string): Promise<Diagram> {
     if (openDiagram !== null) {
@@ -95,6 +116,7 @@
       readDiagram={(entityTag) => client.readOwnDiagram(diagramId, entityTag)}
       docsAddress={place.docsPath(diagramId)}
       diagramAddress={place.diagramPath(diagramId)}
+      followLive={(diagram) => followLive(diagramId, diagram)}
     >
       {#snippet unopened(opened)}
         <EditorStatePage

@@ -10,6 +10,7 @@ use axum::extract::FromRef;
 use super::repository::{ClaimValue, NewTeam, Team, TeamMember, TeamRepository};
 use super::role::{RoleCheck, TeamRole, team_not_found};
 use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::name_field_error;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
@@ -23,6 +24,7 @@ use crate::state::AppState;
 #[derive(Clone)]
 pub struct TeamService {
     teams: Arc<dyn TeamRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     single_sign_on_settings: SingleSignOnSettingsService,
     clock: Arc<dyn Clock>,
 }
@@ -31,6 +33,7 @@ impl FromRef<AppState> for TeamService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             teams: state.teams.clone(),
+            access_changes: state.access_changes.clone(),
             single_sign_on_settings: SingleSignOnSettingsService::from_ref(state),
             clock: state.clock.clone(),
         }
@@ -109,7 +112,9 @@ impl TeamService {
                 confirmation,
                 self.audit_source(user).from_address(client_address),
             )
-            .await
+            .await?;
+        self.access_changes.tell(AccessChange::OfEverybody);
+        Ok(())
     }
 
     /// The team's members, by name.
@@ -136,7 +141,8 @@ impl TeamService {
         let new_role = TeamRole::parse(role_text).ok_or(AppError::InvalidRole {
             message: "A role in a team is owner, admin or member.",
         })?;
-        self.teams
+        let member = self
+            .teams
             .change_role(
                 &user.id,
                 team_id,
@@ -145,7 +151,9 @@ impl TeamService {
                 self.single_sign_on_settings.fills_teams().await?,
                 self.audit_source(user),
             )
-            .await
+            .await?;
+        self.tell_change(member_user_id);
+        Ok(member)
     }
 
     /// Removes a member and every right the membership gave (TM-01.7).
@@ -163,14 +171,23 @@ impl TeamService {
                 self.single_sign_on_settings.fills_teams().await?,
                 self.audit_source(user),
             )
-            .await
+            .await?;
+        self.tell_change(member_user_id);
+        Ok(())
     }
 
     /// Ends the user's own membership, as [`TeamService::remove_member`] does another's.
     pub async fn leave(&self, user: &User, team_id: &str) -> Result<(), AppError> {
         self.teams
             .leave(&user.id, team_id, self.audit_source(user))
-            .await
+            .await?;
+        self.tell_change(&user.id);
+        Ok(())
+    }
+
+    fn tell_change(&self, user_id: &str) {
+        self.access_changes
+            .tell(AccessChange::OfPerson(user_id.to_owned()));
     }
 
     /// The values of the provider's claim whose people the team takes, by value (TM-10.1), for its owners

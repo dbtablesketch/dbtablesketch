@@ -4,6 +4,7 @@
   // when that one is open too (or leaves the field), Escape puts the saved text back.
   import MessageSquareIcon from "@lucide/svelte/icons/message-square";
 
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   type Props = {
@@ -53,7 +54,7 @@
     bind:this={commentField}
     data-column-comment={columnId}
     class="h-7 min-w-0 flex-1 rounded-md border bg-background px-2 text-[12.5px] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
-    value={comment}
+    {@attach shownText(() => comment)}
     {placeholder}
     aria-label={messages.commentOf(columnName)}
     title={messages.commentHint}

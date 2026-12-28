@@ -17,13 +17,7 @@ import {
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { expectVersionCanBeLookedAt } from "../e2e/version-pages";
 import { shareShopWithMember } from "./access-steps";
-import {
-  isOnlineShopSave,
-  onlineShopId,
-  openOnlineShop,
-  renameDiagram,
-  storedDiagram,
-} from "./diagram-steps";
+import { onlineShopId, openOnlineShop, renameDiagram, storedDiagram } from "./diagram-steps";
 import { expect, test } from "./server-fixture";
 import { setPageVisibility, setVisibility } from "./sharing-steps";
 
@@ -158,10 +152,7 @@ test("TM-03.4 with edit the diagram is saved, and who can open it is not offered
   await expect(settingsDialog(page)).toHaveCount(0);
 
   await renameDiagram(page, "Corner shop");
-  const saving = page.waitForResponse(isOnlineShopSave);
-  await page.keyboard.press("ControlOrMeta+s");
-  expect((await saving).status()).toBe(200);
-  expect(await storedDiagram(page)).toEqual({ revision: 2, name: "Corner shop" });
+  await expect.poll(() => storedDiagram(page)).toEqual({ revision: 2, name: "Corner shop" });
 });
 
 test("TM-03.4 with admin Manage access and the visibility are offered", async ({

@@ -18,7 +18,10 @@ use super::live_code_session::{
 };
 use super::live_document::{changes_do_not_fit, run_batch};
 use super::own_code::{TypedCode, send_code_again, turn_own_code};
-use super::same_moment::{EarlierBatch, find_reason};
+use super::same_moment::{EarlierBatch, ReplacedValue, find_reason};
+use super::told_objects::{
+    DeletedObjects, NamedObject, ObjectNames, ReplacedChange, describe_replaced, written_text,
+};
 use super::typed_code::TypedChange;
 use super::written_fields::WrittenFields;
 use crate::code_mode::{
@@ -58,6 +61,8 @@ pub struct LiveSession {
     told: LiveWaiting,
     /// What others did since the first waiting batch was made, in the server's order.
     earlier: Vec<EarlierBatch>,
+    /// What those batches deleted, by the names it had.
+    deleted: Vec<DeletedObjects>,
 }
 
 impl LiveSession {
@@ -168,7 +173,7 @@ pub struct NotApplied {
     pub label: String,
     /// The core's error code, or one of the server's.
     pub code: Value,
-    /// One sentence for people.
+    /// One sentence for people, with names in the place of ids; that of `not_found` has the id.
     pub message: String,
     /// The details of the failure, with `user_id` when somebody else's change is the reason.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -176,6 +181,15 @@ pub struct NotApplied {
     /// Whether it was typed code, which stays in the text and is sent once more is typed.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub is_code_kept: bool,
+    /// `undo` or `redo` when it was one of the step with the label.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turned: Option<&'static str>,
+    /// What somebody else deleted that it needs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deleted: Option<NamedObject>,
+    /// The longest text that the person wrote in it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub written_text: Option<String>,
 }
 
 /// The server's `batch` message, without what only the editor's own code reads.
@@ -193,6 +207,8 @@ pub(super) struct ReceivedBatch {
     #[serde(default)]
     created_ids: Vec<Id>,
     updated_at: String,
+    #[serde(default)]
+    replaced: Vec<ReplacedValue>,
 }
 
 /// The server's `refused` message.
@@ -220,6 +236,39 @@ impl WaitingBatch {
         json!({ "message": message })
     }
 
+    /// The batch with what a notice about it says, so that it can be sent and told of without this
+    /// document.
+    fn kept(&self) -> Value {
+        let mut kept = self.message();
+        kept["label"] = json!(self.label);
+        if let Some(turned) = self.turned() {
+            kept["turned"] = json!(turned);
+        }
+        if let Some(written_text) = self.written_text() {
+            kept["written_text"] = json!(written_text);
+        }
+        kept
+    }
+
+    /// `undo` or `redo` when it is one of the step with the label.
+    fn turned(&self) -> Option<&'static str> {
+        match &self.step {
+            OwnStep::Turned(turn) => Some(match turn.direction {
+                StepDirection::Undo => "undo",
+                StepDirection::Redo => "redo",
+            }),
+            _ => None,
+        }
+    }
+
+    /// The longest text that the person wrote in it.
+    fn written_text(&self) -> Option<String> {
+        match &self.content {
+            BatchContent::Operations { operations, .. } => written_text(operations),
+            BatchContent::Code(_) => None,
+        }
+    }
+
     /// Whether a batch from the server did what this one did here, in the same document.
     fn is_confirmed_by(&self, received: &ReceivedBatch) -> bool {
         match &self.content {
@@ -237,6 +286,27 @@ impl WaitingBatch {
         self.text.edit_of_new_text.is_none()
             && matches!(&self.content, BatchContent::Operations { operations, .. }
                 if replaces_document(operations))
+    }
+
+    /// The batch as one that is not in the document, for this reason.
+    fn not_applied(
+        self,
+        code: Value,
+        message: String,
+        details: Option<Map<String, Value>>,
+    ) -> NotApplied {
+        let (turned, written_text) = (self.turned(), self.written_text());
+        NotApplied {
+            batch_id: self.batch_id,
+            label: self.label,
+            code,
+            message,
+            details,
+            is_code_kept: false,
+            turned,
+            deleted: None,
+            written_text,
+        }
     }
 
     /// Puts what the batch did when it ran again in the undo history.
@@ -374,6 +444,7 @@ pub(super) fn start(
         is_text_behind: false,
         told: LiveWaiting::default(),
         earlier: Vec::new(),
+        deleted: Vec::new(),
     });
     state.mark_saved();
     Ok(())
@@ -390,6 +461,25 @@ pub(super) fn stop(state: &mut CoreState) {
         state.code.compare_with_document();
     }
     note_who_follows(state);
+}
+
+/// Every own batch that the server has not confirmed, oldest first, as a recovery draft keeps it.
+pub(super) fn read_waiting(state: &CoreState) -> Vec<Value> {
+    let waiting = state.live.iter().flat_map(|live| &live.waiting);
+    waiting.map(WaitingBatch::kept).collect()
+}
+
+/// The typed code that no batch has yet, for the recovery draft: the text it was typed in and its
+/// changes of that text. None without any.
+pub(super) fn read_unsent_code(state: &CoreState) -> Option<Value> {
+    let unsent = state.code.unsent_code();
+    if state.live.is_none() || unsent.is_empty() {
+        return None;
+    }
+    let shown = state.open.as_ref()?.diagram.dbml_text.as_ref()?;
+    let text = unsent.taken_back().apply(shown);
+    let changes = unsent.to_changes(&text);
+    Some(json!({ "text": text, "changes": changes }))
 }
 
 /// Lets nothing be read while the server is to tell how the text follows a change.
@@ -729,6 +819,7 @@ fn announce(state: &mut CoreState, change: &ChangeTracker) {
             .first()
             .map_or(u64::MAX, |batch| batch.base_revision);
         live.earlier.retain(|batch| batch.revision > known_revision);
+        live.deleted.retain(|batch| batch.revision > known_revision);
         live.has_everything_sent(&state.code)
     };
     note_who_follows(state);
@@ -872,8 +963,7 @@ fn run_again(
                     batch.run.add_to(change);
                     batch.forget_step(state);
                     difference = difference_without(difference, &batch.text);
-                    let earlier = state.live.as_ref().map_or(&[][..], |live| &live.earlier);
-                    not_applied.push(explain(batch, failure, earlier));
+                    not_applied.push(explain(state, batch, failure));
                     continue;
                 }
             };
@@ -926,21 +1016,43 @@ fn take_in_run(batch: &mut WaitingBatch, mut run: LastRun, change: &mut ChangeTr
 
 /// Says why the batch is gone, and whose change was the reason. Another tab of the same person
 /// counts as somebody else, since the core does not know who works here.
-fn explain(batch: WaitingBatch, failure: CoreFailure, earlier: &[EarlierBatch]) -> NotApplied {
+fn explain(state: &CoreState, batch: WaitingBatch, failure: CoreFailure) -> NotApplied {
+    let live = state.live.as_ref();
+    let earlier = live.map_or(&[][..], |live| &live.earlier);
     let reason = find_reason(&failure, "", batch.base_revision, earlier);
+    let is_missing = failure.code == ErrorCode::NotFound;
+    let missing_id = failure
+        .details
+        .as_ref()
+        .and_then(|details| details.get("id"));
+    let missing_id = missing_id.and_then(Value::as_str).filter(|_| is_missing);
+    let deleted = reason.zip(missing_id).and_then(|(reason, id)| {
+        let mut deleted = live?.deleted.iter();
+        let deleted = deleted.find(|deleted| deleted.revision == reason.revision)?;
+        deleted.find(id).cloned()
+    });
     let user_id = reason.and_then(|reason| reason.user_id.clone());
     let mut details = failure.details;
     if let Some(user_id) = user_id {
         let details = details.get_or_insert_with(Map::new);
         details.insert("user_id".to_string(), json!(user_id));
     }
+    let message = if is_missing {
+        failure.message
+    } else {
+        with_names(state, failure.message)
+    };
     NotApplied {
-        batch_id: batch.batch_id,
-        label: batch.label,
-        code: json!(failure.code),
-        message: failure.message,
-        details,
-        is_code_kept: false,
+        deleted,
+        ..batch.not_applied(json!(failure.code), message, details)
+    }
+}
+
+/// The message with the names of the document's objects in the place of their ids.
+fn with_names(state: &CoreState, message: String) -> String {
+    match &state.open {
+        Some(open) => ObjectNames::of(&open.diagram).put_in(&message),
+        None => message,
     }
 }
 
@@ -951,13 +1063,19 @@ pub(super) struct Received {
     revision: u64,
     /// Own batches that are gone with this message.
     not_applied: Vec<NotApplied>,
+    /// Whether the batch is an own one, which is confirmed with it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    is_own: bool,
+    /// The values of `replaced` in the message, in words.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    replaced: Vec<ReplacedChange>,
 }
 
 impl Received {
     fn nothing(revision: u64) -> Self {
         Self {
             revision,
-            not_applied: Vec::new(),
+            ..Self::default()
         }
     }
 }
@@ -989,7 +1107,8 @@ pub(super) fn receive_batch(
     }
     state.require_editable_document("live.receive")?;
     let mut change = ChangeTracker::new();
-    let not_applied = run_received(state, environment, &received, &mut change)?;
+    let mut answer = run_received(state, environment, &received, &mut change)?;
+    answer.revision = received.revision;
     if has_text(state)
         && let Some(open) = &state.open
     {
@@ -1013,10 +1132,7 @@ pub(super) fn receive_batch(
     if received.is_code_written_again {
         tell_rewritten(state, REWRITTEN_MESSAGE);
     }
-    Ok(Received {
-        revision: received.revision,
-        not_applied,
-    })
+    Ok(answer)
 }
 
 /// Makes the server's edits in the document's text, or in the one an editor shows for it when typed code
@@ -1098,7 +1214,7 @@ fn run_received(
     environment: &mut dyn CoreEnvironment,
     received: &ReceivedBatch,
     change: &mut ChangeTracker,
-) -> Result<Vec<NotApplied>, CoreFailure> {
+) -> Result<Received, CoreFailure> {
     let live = state.live.as_ref().ok_or_else(no_live_document)?;
     let mut waiting = live.waiting.iter();
     let own_position = waiting.position(|batch| batch.batch_id == received.batch_id);
@@ -1108,7 +1224,17 @@ fn run_received(
     let before = take_text(state);
     if is_in_document {
         // It ran on this very document already, with these ids.
-        return take_in_confirmed(state, environment, received, before, change);
+        let live = state.live.as_ref().ok_or_else(no_live_document)?;
+        let changes = &live.waiting[0].run.changes;
+        let document = &state.require_document()?.diagram;
+        let replaced = describe_replaced(document, changes, &received.replaced);
+        let not_applied = take_in_confirmed(state, environment, received, before, change)?;
+        return Ok(Received {
+            not_applied,
+            is_own: true,
+            replaced,
+            ..Received::default()
+        });
     }
     let kept_text = before.levels[0].clone();
     let mut taken = take_back_from(state, 0);
@@ -1137,6 +1263,10 @@ fn run_received(
         live.keeps_text = has_text_in(&state.open);
     }
     run.add_to(change);
+    let document = &state.require_document()?.diagram;
+    let replaced = describe_replaced(document, &run.changes, &received.replaced);
+    let is_reason = own_position.is_none() && !taken.is_empty();
+    let deleted = is_reason.then(|| DeletedObjects::of(document, received.revision, &run.changes));
     let mut gone = None;
     if let Some(position) = own_position {
         let mut own = taken.remove(position);
@@ -1145,7 +1275,8 @@ fn run_received(
         own.record_again(state);
         gone = Some((position, own.text));
     } else {
-        if let (false, Some(live)) = (taken.is_empty(), &mut state.live) {
+        if let (Some(deleted), Some(live)) = (deleted, &mut state.live) {
+            live.deleted.push(deleted);
             live.earlier.push(EarlierBatch {
                 revision: received.revision,
                 user_id: received.user_id.clone(),
@@ -1162,7 +1293,12 @@ fn run_received(
     let levels = &before.levels;
     let ran = run_again(state, environment, taken, levels, difference, false, change);
     show_text(state, before, ran.difference, Unsent::Moves);
-    Ok(ran.not_applied)
+    Ok(Received {
+        not_applied: ran.not_applied,
+        is_own: own_position.is_some(),
+        replaced,
+        ..Received::default()
+    })
 }
 
 fn has_text_in(open: &Option<crate::session::OpenDocument>) -> bool {
@@ -1266,15 +1402,13 @@ pub(super) fn receive_refusal(
             details.insert("user_id".to_string(), json!(user_id));
         }
     }
+    let layer = std::mem::take(&mut batch.text);
+    let message = with_names(state, refused.message);
     let mut not_applied = vec![NotApplied {
-        batch_id: batch.batch_id,
-        label: batch.label,
-        code: refused.code,
-        message: refused.message,
-        details,
         is_code_kept,
+        ..batch.not_applied(refused.code, message, details)
     }];
-    let gone = std::iter::once(Taken::IsGone(batch.text));
+    let gone = std::iter::once(Taken::IsGone(layer));
     let taken = gone
         .chain(taken.into_iter().map(Box::new).map(Taken::Waits))
         .collect();
@@ -1309,5 +1443,6 @@ pub(super) fn receive_refusal(
     Ok(Received {
         revision,
         not_applied,
+        ..Received::default()
     })
 }

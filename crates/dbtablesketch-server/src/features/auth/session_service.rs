@@ -14,6 +14,7 @@ use super::password::PasswordHasher;
 use super::repository::{NewSession, SessionRepository, SignInAttempt, SignedInWith};
 use super::sign_in_limit::SignInLimiter;
 use crate::error::{AppError, FieldError};
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::repository::{User, UserRepository};
 use crate::features::after_answer::AfterAnswerTasks;
 use crate::features::audit::event::{AuditSource, SignInFailure};
@@ -106,6 +107,7 @@ pub struct AuthenticatedSession {
 #[derive(Clone)]
 pub struct SessionService {
     sessions: Arc<dyn SessionRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     users: Arc<dyn UserRepository>,
     password_hasher: Arc<dyn PasswordHasher>,
     clock: Arc<dyn Clock>,
@@ -118,6 +120,7 @@ impl FromRef<AppState> for SessionService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             sessions: state.sessions.clone(),
+            access_changes: state.access_changes.clone(),
             users: state.users.clone(),
             password_hasher: state.password_hasher.clone(),
             clock: state.clock.clone(),
@@ -257,6 +260,11 @@ impl SessionService {
             .sessions
             .create_provider_session(new_session, sign_in, visit)
             .await?;
+        if is_stored {
+            // Whether it changed a membership is not asked: one call too many costs nothing.
+            self.access_changes
+                .tell(AccessChange::OfPerson(started.user.id.clone()));
+        }
         Ok(is_stored.then_some(started))
     }
 
@@ -406,6 +414,8 @@ impl SessionService {
         let token_hash = session_token_hash(token);
         let session = self.sessions.find_session(&token_hash).await?;
         self.sessions.delete_session(&token_hash).await?;
+        self.access_changes
+            .tell(AccessChange::OfSession(token_hash));
         Ok(session.map(|session| session.signed_in_with))
     }
 
@@ -419,7 +429,10 @@ impl SessionService {
             AuditSource::by_user(user_id, self.clock.now()).from_address(client_address);
         self.sessions
             .delete_user_sessions(user_id, audit_source)
-            .await
+            .await?;
+        self.access_changes
+            .tell(AccessChange::OfPerson(user_id.to_owned()));
+        Ok(())
     }
 }
 

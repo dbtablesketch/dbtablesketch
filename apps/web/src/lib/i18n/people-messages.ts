@@ -8,11 +8,28 @@ export const peopleMessages = {
   },
   /** Why the editor is read-only below edit; also said after the badge. */
   cannotChange: "You can open this diagram, but not change it.",
+  /** The person's session ended while they had a diagram open (RT-04.4). */
+  sessionEnded: {
+    label: "Your session has ended",
+    signed_out: {
+      title: "You have been signed out.",
+      changes: "Your last changes are still here, and are saved once you sign in again.",
+    },
+    other_account: {
+      title: "You are signed in with another account now.",
+      changes:
+        "Your last changes were not saved. They are still here: save them as a copy to keep them.",
+    },
+    signIn: "Sign in",
+    reload: "Reload",
+    saveAsCopy: "Save as a copy",
+  },
   /** A save was refused because the person's level dropped, or they have none any more (TM-03.5). */
   accessEnded: {
     label: "Your access has changed",
     lowered: "You can no longer edit this diagram.",
     gone: "You no longer have access to this diagram.",
+    deleted: "This diagram was deleted.",
     keepChanges:
       "Your last changes were not saved. They are still here: save them as a copy of your own, or export them.",
     saveAsCopy: "Save as a copy",

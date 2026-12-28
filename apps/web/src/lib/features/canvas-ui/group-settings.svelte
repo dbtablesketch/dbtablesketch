@@ -9,6 +9,7 @@
 
   import { nameWithSchema } from "./name-with-schema.ts";
   import SchemaPrefixedName from "./schema-prefixed-name.svelte";
+  import { shownText } from "./shown-text.svelte.ts";
 
   import type { GroupColorChoice } from "./group-region.svelte";
 
@@ -52,19 +53,19 @@
 </script>
 
 <div class="flex h-full min-h-0 flex-col overflow-y-auto">
-  <section class="space-y-4 p-3" aria-label={messages.groupSettings}>
+  <section class="space-y-4 p-3" aria-label={messages.groupSettings} data-group-settings={id}>
     <div class="flex items-center gap-2">
       <span aria-hidden="true" class="size-3 shrink-0 rounded-[3px]" style="background: {color};"
       ></span>
       <h2 class="min-w-0 flex-1 truncate font-mono text-sm font-semibold">{name}</h2>
     </div>
 
-    {#key `${id}-${name}`}
+    {#key id}
       <label class="block space-y-1">
         <span class="text-xs font-medium text-muted-foreground">{messages.groupName}</span>
         <input
           class="{fieldClass} font-mono"
-          value={name}
+          {@attach shownText(() => name)}
           spellcheck="false"
           disabled={!isEditable}
           onchange={(event) => {

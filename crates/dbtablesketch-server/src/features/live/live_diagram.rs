@@ -19,7 +19,9 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use super::code_readings::CodeReadingPlaces;
 use super::messages::ToldBatch;
 use super::recent_batches::RecentBatches;
-use super::repository::{AppendOutcome, BatchRepository, BatchesAfter, NewBatch, StoredBatch};
+use super::repository::{
+    AppendOutcome, BatchRepository, BatchesAfter, MOST_BATCH_BYTES, NewBatch, StoredBatch,
+};
 use super::sent_batch::{RefusedBatch, SentBatch, run_sent_batch};
 use super::stored_document::{run_stored_batch, run_stored_batches};
 use crate::error::AppError;
@@ -37,6 +39,10 @@ pub const WRITE_DELAY: Duration = Duration::from_secs(10);
 
 /// How often an open diagram looks for changes that another server took.
 pub const LOOK_INTERVAL: Duration = Duration::from_secs(30);
+
+/// How many bytes of batches come in, about, until the stored ones are held to
+/// [`MOST_BATCH_BYTES`] again. So a diagram with usual changes is not measured each time it is written.
+const MEASURE_STEP: usize = 4 * 1024 * 1024;
 
 /// Where diagrams and their batches are stored, how large a diagram may be, and the time.
 #[derive(Clone)]
@@ -135,6 +141,8 @@ struct DiagramState {
     looked_at: Option<OffsetDateTime>,
     /// When writing the document failed last; `None` once it is written.
     write_failed_at: Option<OffsetDateTime>,
+    /// About how many bytes of batches came since the stored ones were measured.
+    unmeasured_bytes: usize,
 }
 
 impl DiagramState {
@@ -146,7 +154,7 @@ impl DiagramState {
     /// Tells the batch that comes right after the last one.
     fn tell_batch(&mut self, batch: &Arc<StoredBatch>) {
         self.told_revision = Some(batch.revision);
-        self.recent.add(batch.clone());
+        self.unmeasured_bytes += self.recent.add(batch.clone());
         self.tell(&LiveEvent::Batch(ToldBatch::new(batch.clone())));
     }
 
@@ -200,10 +208,16 @@ impl LiveDiagram {
         revision: i64,
     ) -> Result<JoinAnswer, AppError> {
         let mut state = self.state.lock().await;
-        let Some(missing_batches) = self.batches_after(&mut state, storage, revision).await? else {
+        let Some(told_revision) = self.told_after(&mut state, storage, revision).await? else {
             return Ok(JoinAnswer::ReloadNeeded);
         };
-        let told_revision = state.told_revision.ok_or_else(document_not_open)?;
+        // Not those in memory: since they were told somebody may have another name, or no account.
+        let missing_batches = self
+            .stored_batches_after(storage, revision, told_revision)
+            .await?;
+        let Some(missing_batches) = missing_batches else {
+            return Ok(JoinAnswer::ReloadNeeded);
+        };
         let (sender, events) = unbounded_channel();
         state.receivers.push(sender);
         Ok(JoinAnswer::Joined(LiveSeat {
@@ -337,11 +351,13 @@ impl LiveDiagram {
                 return Ok(StoreAnswer::Refused(refused));
             }
         };
-        let batch = Arc::new(as_stored(&new_batch, user_id));
+        let mut batch = as_stored(&new_batch, user_id);
         let level_check = LevelCheck::new(user_id, AccessLevel::Edit);
         let appended = storage.batches.append_batch(level_check, new_batch).await?;
         Ok(match appended {
-            AppendOutcome::Stored { access } => {
+            AppendOutcome::Stored { access, user_name } => {
+                batch.user_name = user_name;
+                let batch = Arc::new(batch);
                 open.unwritten_since.get_or_insert(now);
                 state.open = Some(open);
                 state.looked_at = Some(now);
@@ -467,6 +483,9 @@ impl LiveDiagram {
 
     /// Writes the document as it is now over the stored one, when that lacks a change. Batches go on
     /// while the database writes. After a failure it is due again in [`WRITE_DELAY`].
+    ///
+    /// Only batches in the stored document may go, so this is also when those over
+    /// [`MOST_BATCH_BYTES`] do.
     pub(super) async fn write_document(&self, storage: &LiveStorage) -> Result<(), AppError> {
         let now = storage.clock.now();
         let mut state = self.state.lock().await;
@@ -483,19 +502,35 @@ impl LiveDiagram {
         })
         .await?;
         state.open = Some(open);
+        let unmeasured_bytes = state.unmeasured_bytes;
+        // What was counted is forgotten with the diagram, once nobody receives.
+        let is_measure_due = unmeasured_bytes >= MEASURE_STEP || !state.has_receivers();
         drop(state);
         let written = storage
             .batches
             .write_document(&self.diagram_id, revision, &document, now)
             .await;
+        let measured = if written.is_ok() && is_measure_due {
+            storage
+                .batches
+                .delete_batches_over(&self.diagram_id, MOST_BATCH_BYTES)
+                .await
+                .map(|_| unmeasured_bytes)
+        } else {
+            Ok(0)
+        };
         let mut state = self.state.lock().await;
+        if let Ok(measured_bytes) = measured {
+            state.unmeasured_bytes = state.unmeasured_bytes.saturating_sub(measured_bytes);
+        }
         state.write_failed_at = written.is_err().then_some(now);
         if written.is_err()
             && let Some(open) = &mut state.open
         {
             open.unwritten_since.get_or_insert(now);
         }
-        written.map(|_| ())
+        written?;
+        measured.map(|_| ())
     }
 
     /// Every batch after `revision` up to the open document, which is opened when it is not; `None`
@@ -506,20 +541,47 @@ impl LiveDiagram {
         storage: &LiveStorage,
         revision: i64,
     ) -> Result<Option<Vec<Arc<StoredBatch>>>, AppError> {
+        let Some(told_revision) = self.told_after(state, storage, revision).await? else {
+            return Ok(None);
+        };
+        if revision < told_revision
+            && let Some(batches) = state.recent.after(revision)
+        {
+            return Ok(Some(batches));
+        }
+        self.stored_batches_after(storage, revision, told_revision)
+            .await
+    }
+
+    /// The revision up to which everybody was told, of the document, which is opened when it is not;
+    /// `None` when the diagram never had `revision`.
+    async fn told_after(
+        &self,
+        state: &mut DiagramState,
+        storage: &LiveStorage,
+        revision: i64,
+    ) -> Result<Option<i64>, AppError> {
         self.open(state, storage).await?;
         if state.told_revision.is_some_and(|told| told < revision) {
             // The editor may have loaded the diagram from another server.
             self.look_for_changes(state, storage).await?;
         }
         let told_revision = state.told_revision.ok_or_else(document_not_open)?;
-        if !(1..=told_revision).contains(&revision) {
-            return Ok(None);
-        }
+        Ok((1..=told_revision)
+            .contains(&revision)
+            .then_some(told_revision))
+    }
+
+    /// The batches after `revision` up to `told_revision` as the database has them, with the names of
+    /// now; `None` when they are gone.
+    async fn stored_batches_after(
+        &self,
+        storage: &LiveStorage,
+        revision: i64,
+        told_revision: i64,
+    ) -> Result<Option<Vec<Arc<StoredBatch>>>, AppError> {
         if revision == told_revision {
             return Ok(Some(Vec::new()));
-        }
-        if let Some(batches) = state.recent.after(revision) {
-            return Ok(Some(batches));
         }
         let after = storage
             .batches
@@ -641,12 +703,14 @@ impl LiveDiagram {
     }
 }
 
-/// The new batch as the database has it once it is stored.
+/// The new batch as the database has it once it is stored, but for the name of who made it, which
+/// storing it tells.
 fn as_stored(new_batch: &NewBatch, user_id: &str) -> StoredBatch {
     StoredBatch {
         revision: new_batch.revision,
         batch_id: new_batch.batch_id.clone(),
         user_id: Some(user_id.to_owned()),
+        user_name: None,
         content: new_batch.content.clone(),
         written: new_batch.written.clone(),
     }

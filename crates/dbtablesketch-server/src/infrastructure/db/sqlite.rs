@@ -760,6 +760,14 @@ impl AccessRepository for SqliteDatabase {
             .map_err(AppError::internal)?;
         highest_level(levels)
     }
+
+    async fn is_diagram_there(&self, diagram_id: &str) -> Result<bool, AppError> {
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM diagrams WHERE id = $1)")
+            .bind(diagram_id)
+            .fetch_one(&self.readers)
+            .await
+            .map_err(AppError::internal)
+    }
 }
 
 #[async_trait]

@@ -19,6 +19,7 @@ import { expectNotShared } from "../e2e/shared-view-pages";
 import { admin, openSignUpThroughApi, setUpThroughApi, signUpMemberInPage } from "./account-steps";
 import { onlineShopId, openOnlineShop, storeOnlineShop } from "./diagram-steps";
 import { frameNamed, startEmbeddingSite } from "./embedding-site";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 import {
   checkEveryMilliseconds,
@@ -84,6 +85,8 @@ test("DC-06.1 the shared docs show a save without a reload, and end with the sha
 test("DC-01.4 the owner's docs opened on their own show a save made elsewhere", async ({
   page,
 }) => {
+  // They ask every 30 seconds where there is no live connection; with one, live-docs.spec.ts.
+  await refuseLiveConnections(page);
   await storeOnlineShop(page);
   const docs = await page.context().newPage();
   await docs.clock.install();

@@ -3,6 +3,8 @@
 // version, so a crash or a closed tab never loses work. Saving or discarding removes the draft;
 // opening a diagram that still has one offers to restore it. Server mode keeps its drafts in
 // the browser too, so this is not part of the StorageAdapter port.
+import type { LiveUnsentCode, LiveWaitingChange } from "@dbtablesketch/core-protocol";
+
 import {
   requestResult,
   sharedDatabaseConnection,
@@ -12,12 +14,32 @@ import {
 import { DraftWorkerClient } from "./draft-worker-client.ts";
 import { toStorageError, type StorageError } from "./storage-adapter.ts";
 
+/** What the draft of a live diagram has that the server did not confirm (RT-04.5, RT-04.8). */
+export type KeptChanges = {
+  /** Whose changes they are; null when the editor had not heard it from the server yet. */
+  userId: string | null;
+  /** The last revision of the server's that the document has. */
+  revision: number;
+  /** Oldest first, each as it goes to the server, under the id it has. */
+  changes: LiveWaitingChange[];
+  /** Typed code that is in none of them (RT-06.2); null without any. */
+  unsentCode: LiveUnsentCode | null;
+  /** Whether the next page sends them without asking, since only the page had to be loaded again. */
+  isSentByItself: boolean;
+};
+
 export type RecoveryDraft = {
+  /** The diagram's id; for the changes of somebody signed in `keptDraftId` (kept-changes.ts). */
   diagramId: string;
   bytes: ArrayBuffer;
   /** When the draft was written, as an ISO 8601 date and time. */
   writtenAt: string;
+  /** Only for a live diagram. */
+  kept?: KeptChanges;
 };
+
+/** What a live diagram adds to its draft: under which id, and what the server did not confirm. */
+export type KeptInDraft = Required<Pick<RecoveryDraft, "diagramId" | "kept">>;
 
 /**
  * A draft of this many bytes is written by the draft worker: storing it here would hold the page up
@@ -102,6 +124,20 @@ export class RecoveryDrafts {
     }
   }
 
+  /** The ids of the drafts that begin with this. */
+  async idsBeginningWith(start: string): Promise<string[]> {
+    try {
+      await this.#workerWrite;
+      const database = await this.#database();
+      const transaction = database.transaction(storeNames.recoveryDrafts, "readonly");
+      const store = transaction.objectStore(storeNames.recoveryDrafts);
+      const draftIds = (await requestResult(store.getAllKeys())) as string[];
+      return draftIds.filter((draftId) => draftId.startsWith(start));
+    } catch (error) {
+      throw toStorageError(error, "The recovery drafts could not be read.");
+    }
+  }
+
   async remove(diagramId: string): Promise<void> {
     try {
       await this.#workerWrite;
@@ -122,6 +158,8 @@ type DraftWriterOptions = {
   drafts: Pick<RecoveryDrafts, "writeAndGiveAway">;
   /** The current document in bytes of its own, for example from the core's `serialize`. */
   readDocument: () => Promise<ArrayBuffer>;
+  /** What a live diagram adds; null when the server has everything, so that no draft is needed. */
+  readKept?: () => Promise<KeptInDraft | null | undefined>;
   /** How long after the last change the draft is written. */
   delayMilliseconds?: number;
   /** Told when a draft could not be written; the writer keeps trying after later changes. */
@@ -132,13 +170,17 @@ type DraftWriterOptions = {
 
 /** Writes a recovery draft a short time after the last of a burst of changes (debounced). */
 export class DraftWriter {
-  readonly #options: Required<Omit<DraftWriterOptions, "onProblem">> &
-    Pick<DraftWriterOptions, "onProblem">;
+  readonly #options: Required<Omit<DraftWriterOptions, "onProblem" | "readKept">> &
+    Pick<DraftWriterOptions, "onProblem" | "readKept">;
   #timer: ReturnType<typeof setTimeout> | null = null;
   /** The diagram the next draft is written for. */
   diagramId: string;
   /** When this writer last wrote a draft (ISO 8601), or null when it has not yet. */
   lastWrittenAt: string | null = null;
+  /** The id of that draft. */
+  lastWrittenId: string | null = null;
+  /** Why the last draft could not be written; null when it was. */
+  lastProblem: StorageError | null = null;
   #writing: Promise<void> = Promise.resolve();
 
   constructor(options: DraftWriterOptions) {
@@ -182,17 +224,24 @@ export class DraftWriter {
   }
 
   #write(): Promise<void> {
-    const { drafts, readDocument, now, onProblem } = this.#options;
+    const { drafts, readDocument, readKept, now, onProblem } = this.#options;
     const diagramId = this.diagramId;
     // One write at a time, in order, so an older draft never replaces a newer one.
     this.#writing = this.#writing.then(async () => {
       try {
-        const bytes = await readDocument();
-        const writtenAt = now();
-        await drafts.writeAndGiveAway({ diagramId, bytes, writtenAt });
-        this.lastWrittenAt = writtenAt;
+        const kept = await readKept?.();
+        if (kept !== null) {
+          const bytes = await readDocument();
+          const writtenAt = now();
+          const draft = { diagramId, bytes, writtenAt, ...kept };
+          await drafts.writeAndGiveAway(draft);
+          this.lastWrittenAt = writtenAt;
+          this.lastWrittenId = draft.diagramId;
+        }
+        this.lastProblem = null;
       } catch (error) {
-        onProblem?.(toStorageError(error, "The recovery draft could not be written."));
+        this.lastProblem = toStorageError(error, "The recovery draft could not be written.");
+        onProblem?.(this.lastProblem);
       }
     });
     return this.#writing;

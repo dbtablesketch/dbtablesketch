@@ -7,10 +7,12 @@
   // dialog of its own, which moves at once and changes nothing here.
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { isServerMode } from "#lib/app-info.ts";
   import type { DiagramSettingsValues } from "#lib/features/canvas-ui/diagram-settings.ts";
   import DiagramSettingsDialogView from "#lib/features/canvas-ui/diagram-settings-dialog-view.svelte";
   import type { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
+  import { liveMessages } from "#lib/i18n/live-messages.ts";
   import { useTypeCatalog } from "#lib/state/type-catalog.svelte.ts";
 
   import type { DiagramStorageController } from "./diagram-storage-controller.svelte.ts";
@@ -55,6 +57,10 @@
   /** Only a diagram the server holds, for whoever manages its access. */
   const isMovable = $derived(
     serverDiagramId !== null && access !== null && access.visibility !== null,
+  );
+  /** While the diagram is live, autosave has no effect (RT-07.2). */
+  const autosaveNotice = $derived(
+    isServerMode && controller.isLive ? liveMessages.autosaveWhileLive : null,
   );
   const columnTypes = $derived(settingsColumnTypesOf(typeCatalog?.catalog ?? null));
 
@@ -129,6 +135,7 @@
     {values}
     {columnTypes}
     {isOnServer}
+    {autosaveNotice}
     {codeRelationshipsProblem}
     onApply={apply}
     {isApplying}

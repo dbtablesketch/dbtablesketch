@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::repository::{ListedUserGroup, UserGroupRepository};
 use super::user_group::{GroupChange, UserGroup};
 use crate::error::AppError;
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::access::level::AccessLevel;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
@@ -22,6 +23,7 @@ use crate::state::AppState;
 pub struct UserGroupService {
     groups: Arc<dyn UserGroupRepository>,
     teams: TeamService,
+    access_changes: Arc<dyn AccessChanges>,
     clock: Arc<dyn Clock>,
 }
 
@@ -30,6 +32,7 @@ impl FromRef<AppState> for UserGroupService {
         Self {
             groups: state.user_groups.clone(),
             teams: TeamService::from_ref(state),
+            access_changes: state.access_changes.clone(),
             clock: state.clock.clone(),
         }
     }
@@ -107,7 +110,9 @@ impl UserGroupService {
     pub async fn delete(&self, user: &User, team_id: &str, group_id: &str) -> Result<(), AppError> {
         self.groups
             .delete_group(manager(user), team_id, group_id, self.audit_source(user))
-            .await
+            .await?;
+        self.access_changes.tell(AccessChange::OfEverybody);
+        Ok(())
     }
 
     /// Puts a member of the team into a group (TM-05.3).
@@ -126,7 +131,9 @@ impl UserGroupService {
                 member_user_id,
                 self.audit_source(user),
             )
-            .await
+            .await?;
+        self.tell_change(member_user_id);
+        Ok(())
     }
 
     /// Takes a person out of a group.
@@ -145,7 +152,14 @@ impl UserGroupService {
                 member_user_id,
                 self.audit_source(user),
             )
-            .await
+            .await?;
+        self.tell_change(member_user_id);
+        Ok(())
+    }
+
+    fn tell_change(&self, user_id: &str) {
+        self.access_changes
+            .tell(AccessChange::OfPerson(user_id.to_owned()));
     }
 
     /// Who the log says did it, and when.

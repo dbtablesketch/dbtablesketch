@@ -84,6 +84,8 @@ pub(super) struct Editor {
     pub(super) sent: VecDeque<String>,
     /// The events of the last request.
     pub(super) events: Vec<Value>,
+    /// What it was told of values that a batch took the place of.
+    pub(super) told: Vec<Value>,
     /// The code as the person has it on screen, once [`Editor::open_code`] asked for it.
     pub(super) code: Option<CodeOnScreen>,
     /// The worker that reads the code, beside the core.
@@ -133,6 +135,7 @@ impl Editor {
             revision: 0,
             sent: VecDeque::new(),
             events: Vec::new(),
+            told: Vec::new(),
             code: None,
             #[cfg(feature = "dbml-import")]
             reader: CodeReader::new(),
@@ -361,6 +364,8 @@ impl Editor {
             .send("live.receive", json!({ "message": message }))
             .unwrap_or_else(|failure| panic!("{failure}\n{message}"));
         self.revision = answer["revision"].as_u64().expect("a revision");
+        let replaced = answer["replaced"].as_array().into_iter().flatten();
+        self.told.extend(replaced.cloned());
         answer["not_applied"].as_array().expect("a list").clone()
     }
 

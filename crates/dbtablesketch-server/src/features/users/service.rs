@@ -12,6 +12,7 @@ use super::instance_role::InstanceRole;
 use super::repository::{DeletionByAdmin, DeletionOutlook, InstanceUserRepository};
 use super::user_page::{UserListQuery, UserPage};
 use crate::error::AppError;
+use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
@@ -22,6 +23,7 @@ use crate::state::AppState;
 #[derive(Clone)]
 pub struct InstanceUserService {
     instance_users: Arc<dyn InstanceUserRepository>,
+    access_changes: Arc<dyn AccessChanges>,
     clock: Arc<dyn Clock>,
 }
 
@@ -29,6 +31,7 @@ impl FromRef<AppState> for InstanceUserService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             instance_users: state.instance_users.clone(),
+            access_changes: state.access_changes.clone(),
             clock: state.clock.clone(),
         }
     }
@@ -58,7 +61,12 @@ impl InstanceUserService {
         let audit_source = self.audit_source(admin, client_address);
         self.instance_users
             .set_suspended(&admin.id, user_id, is_suspended, audit_source)
-            .await
+            .await?;
+        if is_suspended {
+            self.access_changes
+                .tell(AccessChange::OfPerson(user_id.to_owned()));
+        }
+        Ok(())
     }
 
     /// Makes somebody an instance admin or takes it back (SV-10.4).
@@ -113,7 +121,9 @@ impl InstanceUserService {
         let audit_source = self.audit_source(admin, client_address);
         self.instance_users
             .delete_user(user_id, deletion, audit_source)
-            .await
+            .await?;
+        self.access_changes.tell(AccessChange::OfEverybody);
+        Ok(())
     }
 
     fn audit_source<'a>(&self, admin: &'a User, client_address: IpAddr) -> AuditSource<'a> {

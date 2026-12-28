@@ -144,6 +144,7 @@ mod tests {
             revision: 2,
             batch_id: "batch".to_owned(),
             user_id: None,
+            user_name: None,
             content: BatchContent {
                 operations: Some(RawValue::from_string("[]".to_owned()).expect("JSON")),
                 schema_change: None,

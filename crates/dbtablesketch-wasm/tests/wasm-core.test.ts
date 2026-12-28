@@ -87,11 +87,11 @@ const modulesFolder = resolve(
 );
 
 /** Loads one built module synchronously from its file, as a worker would with its bytes. */
-async function loadModule(moduleName: "core"): Promise<CoreModuleGlue>;
+async function loadModule(moduleName: "core" | "live-core"): Promise<CoreModuleGlue>;
 async function loadModule(moduleName: "import" | "dbml"): Promise<ParserModuleGlue>;
 async function loadModule(moduleName: "export"): Promise<ExportModuleGlue>;
 async function loadModule(
-  moduleName: "core" | "import" | "dbml" | "export",
+  moduleName: "core" | "live-core" | "import" | "dbml" | "export",
 ): Promise<CoreModuleGlue | ParserModuleGlue | ExportModuleGlue> {
   const gluePath = join(modulesFolder, moduleName, `${moduleName}.js`);
   const modulePath = join(modulesFolder, moduleName, `${moduleName}_bg.wasm`);
@@ -211,6 +211,22 @@ test("core.wasm answers hello as the Rust core, with the import requests and for
   expect(glue.WasmCore.memoryBytes()).toBeGreaterThan(0);
   expect(glue.WasmCore.memoryBytes() % 65_536).toBe(0);
   core.free();
+});
+
+test("live-core.wasm names the requests of live editing in hello, and core.wasm does not", async () => {
+  const liveRequests = ["live.start", "live.receive", "live.stop", "live.read_waiting"];
+  for (const [moduleName, expected] of [
+    ["live-core", liveRequests],
+    ["core", []],
+  ] as const) {
+    const glue = await loadModule(moduleName);
+    const core = new glue.WasmCore("9.9.9");
+    const capabilities = call(core, 1, "hello", {}).result?.capabilities as string[];
+    expect(capabilities.filter((capability) => capability.startsWith("live."))).toEqual([
+      ...expected,
+    ]);
+    core.free();
+  }
 });
 
 test("EX-11.4 hello lists an exporter for every format of the export dialog the browser does not render", async () => {

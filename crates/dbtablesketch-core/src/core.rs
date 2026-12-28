@@ -76,7 +76,10 @@ fn request_handlers() -> impl Iterator<Item = (&'static str, RequestHandler)> {
 
 /// The names of the requests this core supports, in registry order.
 pub fn supported_request_types() -> impl Iterator<Item = &'static str> {
-    request_handlers().map(|(request_type, _)| request_type)
+    let requests = request_handlers().map(|(request_type, _)| request_type);
+    #[cfg(feature = "live")]
+    let requests = requests.chain(crate::live::live_request_types());
+    requests
 }
 
 fn hello(

@@ -391,6 +391,32 @@ describe("ServerStorage", () => {
     expect(storage.revisionOf(blogId)).toBe(2);
   });
 
+  test("RT-04.3 readLevel tells who can look at the diagram too, and setLevel only the level", async () => {
+    const answer = (sharing: object) =>
+      jsonResponse(200, {
+        revision: 2,
+        updated_at: "2026-12-16T10:00:00Z",
+        document: {},
+        access: "admin",
+        ...sharing,
+      });
+    const { storage } = fakeFetch([
+      answer({ visibility: "private" }),
+      answer({ visibility: "public", share_id: "AAAAAAAAAAAAAAAAAAAAAA" }),
+    ]);
+    await storage.load(blogId);
+    storage.setLevel(blogId, "view");
+    expect(storage.levelOf(blogId)).toBe("view");
+    expect(storage.accessOf(blogId)).toEqual({ visibility: "private", shareId: null });
+
+    await storage.readLevel(blogId);
+    expect(storage.levelOf(blogId)).toBe("admin");
+    expect(storage.accessOf(blogId)).toEqual({
+      visibility: "public",
+      shareId: "AAAAAAAAAAAAAAAAAAAAAA",
+    });
+  });
+
   test("listDashboard fails with the unexpected answer when the list is not an array", async () => {
     const { storage } = fakeFetch([jsonResponse(200, { diagrams: [] })]);
 

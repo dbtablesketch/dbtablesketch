@@ -1,7 +1,8 @@
-//! The DBTableSketch core as WebAssembly (CR-04, decisions D10 and D11). One crate, four
+//! The DBTableSketch core as WebAssembly (CR-04, decisions D10 and D11). One crate, five
 //! builds with `[profile.wasm-release]` and the `wasm-bindgen` CLI (`scripts/build-wasm.ts`):
 //!
 //! - `core.wasm` without features (the document and every request) exports `WasmCore`;
+//! - `live-core.wasm` with `live` (the same with live editing, for the app of a server) exports the same;
 //! - `import.wasm` with `import` (the import parsers and the SQL formatter) exports only
 //!   `WasmImportParser` (`import_parser.rs`) and `WasmSqlFormatter` (`sql_formatter.rs`);
 //! - `dbml.wasm` with `dbml-import` (the DBML parser) exports only `WasmImportParser` and

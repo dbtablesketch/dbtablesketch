@@ -15,8 +15,12 @@ import {
   renameDiagram,
   storedDiagram,
 } from "./diagram-steps";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
 import { setPageVisibility } from "./sharing-steps";
+
+// Saving whole diagrams, which is left where there is no live connection (RT-07.7).
+test.beforeEach(({ page }) => refuseLiveConnections(page));
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 

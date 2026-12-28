@@ -10,7 +10,11 @@ import {
   renameDiagram,
   storedDiagram,
 } from "./diagram-steps";
+import { refuseLiveConnections } from "./live-steps";
 import { expect, test } from "./server-fixture";
+
+// Saving whole diagrams, which is left where there is no live connection (RT-07.7).
+test.beforeEach(({ page }) => refuseLiveConnections(page));
 
 /** Longer than autosave's quiet wait (one second, PG-17.1), for a check that nothing was sent. */
 const longerThanAutosaveMilliseconds = 2500;

@@ -1,7 +1,8 @@
 <script lang="ts">
   // Manage access (SH-02.2 to SH-02.4): the people and groups with access (TM-04), Private or
   // Public, sent as soon as it is chosen, and the link of a public diagram with Copy and New link.
-  // It closes when the server says that the person may not manage access any more (TM-07.4).
+  // It closes when the server says that the person may not manage access any more (TM-07.4), in an
+  // answer or over the live connection (RT-04.3).
   import { untrack } from "svelte";
 
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
@@ -52,6 +53,12 @@
   $effect(() => {
     if (access.isDialogOpen) {
       untrack(() => void people?.load());
+    }
+  });
+
+  $effect(() => {
+    if (access.isDialogOpen && !access.allowed.manageAccess) {
+      untrack(endManaging);
     }
   });
 

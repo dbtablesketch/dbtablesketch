@@ -5,8 +5,10 @@
   // the drop is one `index.move`. Add index (Ctrl/Cmd+') opens a new row where two or more
   // columns, in order, and a type are picked before it is added (IX-02.1).
   import type { Id, Table } from "@dbtablesketch/core-protocol";
+  import { tick, untrack } from "svelte";
 
   import { useIndexActions } from "#lib/commands/index-actions.svelte.ts";
+  import { keepFocusInside } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   import IndexRow from "./index-row.svelte";
@@ -21,11 +23,23 @@
   const isDraftOpen = $derived(actions.draftTableId === table.id);
 
   let indexList = $state<HTMLUListElement | null>(null);
-  const indexDrag = new RowReorderDrag(":scope > [data-index-editor]", (indexId, toIndex) => {
-    const index = table.indexes.find((candidate) => candidate.id === indexId);
-    if (index) {
-      void actions.moveIndex(table, index, toIndex);
-    }
+  const indexDrag = new RowReorderDrag(
+    ":scope > [data-index-editor]",
+    (indexId, toIndex) => {
+      const index = table.indexes.find((candidate) => candidate.id === indexId);
+      if (index) {
+        void actions.moveIndex(table, index, toIndex);
+      }
+    },
+    () => indexes.map((index) => index.id),
+  );
+  // Somebody else may delete the dragged index, or move the one a person types in (RT-01.8).
+  $effect.pre(() => {
+    void indexes;
+    untrack(() => {
+      indexDrag.endWhenGone();
+      void keepFocusInside(indexList, tick);
+    });
   });
 
   // The new index row's choices, kept here until Add.

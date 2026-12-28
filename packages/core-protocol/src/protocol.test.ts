@@ -30,6 +30,7 @@ function firstCells(section: string): string[] {
 }
 
 const bySection = sections(doc);
+const liveSection = "Live editing (Phase 3)";
 const requestSections = [
   "Session requests",
   "History",
@@ -38,6 +39,7 @@ const requestSections = [
   "Export",
   "Tools",
   "Code mode (Phase 2)",
+  liveSection,
 ];
 
 describe("the package matches 09-core-interface.md", () => {
@@ -45,7 +47,10 @@ describe("the package matches 09-core-interface.md", () => {
     const fromDoc = requestSections.flatMap((name) => {
       const section = bySection.get(name);
       expect(section, `section ${name}`).toBeDefined();
-      return firstCells(section ?? "").filter((cell) => !cell.startsWith("event:"));
+      // The tables of the socket's messages in Live editing name no requests of the core.
+      return firstCells(section ?? "").filter(
+        (cell) => !cell.startsWith("event:") && (name !== liveSection || cell.startsWith("live.")),
+      );
     });
     fromDoc.push("apply");
     expect([...requestTypes].sort()).toEqual([...new Set(fromDoc)].sort());
@@ -64,10 +69,11 @@ describe("the package matches 09-core-interface.md", () => {
 
   test("CR-01.1 every event in the doc has a type, and no other event does", () => {
     const events = firstCells(bySection.get("Events (core to UI)") ?? "");
-    const codeMode = firstCells(bySection.get("Code mode (Phase 2)") ?? "")
+    const laterEvents = ["Code mode (Phase 2)", liveSection]
+      .flatMap((name) => firstCells(bySection.get(name) ?? ""))
       .filter((cell) => cell.startsWith("event:"))
       .map((cell) => cell.slice("event:".length));
-    expect([...eventTypes].sort()).toEqual([...events, ...codeMode].sort());
+    expect([...eventTypes].sort()).toEqual([...events, ...laterEvents].sort());
   });
 
   test("CR-01.1 the error codes match the doc", () => {

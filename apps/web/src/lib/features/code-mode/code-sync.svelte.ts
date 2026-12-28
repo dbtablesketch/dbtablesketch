@@ -217,6 +217,11 @@ export class CodeSync {
     this.#editor?.jumpTo(position, options);
   }
 
+  /** Makes changes in the editor as one undo step, as if they were typed. */
+  replace(changes: readonly TextChange[]): void {
+    this.#editor?.replace(changes);
+  }
+
   /** The types of the diagram's dialect, for autocomplete. */
   types(): Promise<readonly OfferedType[]> {
     return this.#source.types();

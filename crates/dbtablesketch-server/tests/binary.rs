@@ -636,7 +636,7 @@ async fn read_confirmed(client: &mut LiveClient) -> (Vec<Value>, Option<u16>) {
 #[cfg(unix)]
 const RUN_LENGTH: i64 = 300;
 
-// The server's half of RT-04.8.
+// AC: RT-04.8
 #[cfg(unix)]
 #[tokio::test]
 async fn a_server_killed_during_a_run_of_batches_has_every_confirmed_one_once() {
@@ -698,7 +698,7 @@ async fn a_server_killed_during_a_run_of_batches_has_every_confirmed_one_once() 
     assert_eq!(tables, tables_after(RUN_LENGTH));
 }
 
-// The server's half of RT-04.8.
+// AC: RT-04.8
 #[cfg(unix)]
 #[tokio::test]
 async fn on_sigterm_every_connection_closes_with_1001_and_the_binary_exits_in_time() {

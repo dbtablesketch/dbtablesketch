@@ -8,6 +8,7 @@
   import XIcon from "@lucide/svelte/icons/x";
   import type { Snippet } from "svelte";
 
+  import { shownText } from "#lib/features/canvas-ui/shown-text.svelte.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   import IdentityFields from "./identity-fields.svelte";
@@ -81,7 +82,7 @@
     <span class="text-muted-foreground">{labels.defaultValue}</span>
     <input
       class="h-6 min-w-0 flex-1 rounded border bg-background px-1.5 font-mono text-[12px] placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none"
-      value={defaultValue}
+      {@attach shownText(() => defaultValue)}
       placeholder={labels.noDefault}
       spellcheck="false"
       disabled={isDisabled}

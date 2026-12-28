@@ -102,11 +102,15 @@ export class TableActions {
   async renameTable(tableId: Id, tableName: string): Promise<boolean> {
     const { index } = this.#dependencies;
     const current = index.get(tableId);
+    if (!current) {
+      // Somebody else deleted it while its name was open (RT-01.8).
+      return false;
+    }
     let wanted = tableName.trim();
     if (wanted === "") {
       wanted = index.nextTableName();
     }
-    if (current?.name === wanted) {
+    if (current.name === wanted) {
       return false;
     }
     if (index.hasTableNamed(wanted, tableId)) {
@@ -114,7 +118,7 @@ export class TableActions {
       return false;
     }
     return this.#apply(
-      labels.rename(current?.name ?? "", wanted),
+      labels.rename(current.name, wanted),
       [{ op: "table.update", id: tableId, set: { name: wanted } }],
       tableId,
     );
