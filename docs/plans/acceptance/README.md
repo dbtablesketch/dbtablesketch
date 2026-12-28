@@ -98,7 +98,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 330 features, 1037 / 1385 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 330 features, 1048 / 1385 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages and the assistant of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
@@ -338,7 +338,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [TM-09](05-sharing-teams.md#tm-09-invitations-by-email) | Invitations by email | Phase 3 | 5 | In progress |
 | [TM-10](05-sharing-teams.md#tm-10-teams-from-the-identity-provider) | Teams from the identity provider | Phase 3 | 6 | In progress |
 | [RT-01](05-sharing-teams.md#rt-01-editing-together) | Editing together | Phase 3 | 9 | In progress |
-| [RT-02](05-sharing-teams.md#rt-02-who-is-here-cursors-and-selections) | Who is here, cursors and selections | Phase 3 | 9 | Not started |
+| [RT-02](05-sharing-teams.md#rt-02-who-is-here-cursors-and-selections) | Who is here, cursors and selections | Phase 3 | 9 | In progress |
 | [RT-03](05-sharing-teams.md#rt-03-discussions-live) | Discussions live | Phase 3 | 8 | Not started |
 | [RT-04](05-sharing-teams.md#rt-04-the-live-connection) | The live connection | Phase 3 | 10 | In progress |
 | [RT-05](05-sharing-teams.md#rt-05-undo-of-ones-own-steps) | Undo of one's own steps | Phase 3 | 7 | In progress |
