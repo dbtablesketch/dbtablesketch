@@ -167,6 +167,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `discussion-badges`.
 - To know: on a French keyboard Ctrl+; opens the panel, but no key gives New discussion; the menu, the palette
   and the panel's button do it. `discussions-many` starts 500 discussions through the API, one after another.
+- Checked by the adviser on the number of threads, the dialog and the preview read, nothing to change; 36 checks had passed and 7 still ran
 - Left: part 9.
 - Decisions: D1 to D22.
 - Files: those above, `tests/server/discussion-steps.ts` (discussions through the API, `storedStatus`, `listTab`,

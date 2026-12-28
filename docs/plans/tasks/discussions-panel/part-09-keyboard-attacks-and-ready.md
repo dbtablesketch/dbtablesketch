@@ -16,6 +16,12 @@ The panel works without a mouse, stands what people paste into it, and shows now
 - The attack texts of part 1 are one list; an author's name and a table's name can hold them too.
 - The shared view, its docs and versions, and both embeds are pages of their own (`features/sharing/`); the owner sees them signed in.
 - Escape in the editor clears the selection and closes menus: in the field it must do only what DS-02.7 says.
+- `presence` (#1243) is about to merge: its last checks run. Wait for its merge on `develop` before this part's last push, merge develop in (both sides stay in `diagram-editor.svelte`, `preview-editor.svelte`, `right-panel.svelte` and `performance-budgets.json`) and measure all JavaScript of the static build. When both need more than 1,040,000, the budget goes up once to what they need plus about 5 kB.
+- After that merge look once in the design preview that the avatars and the Discussions tab stand side by side at 1,024 pixels.
+- The first push of this part waits until `server e2e` and both `rust` jobs have ended on `21a29c28`, as before.
+- The pull request's description names what `discussion-badges` and `discussions-live-and-mails` still bring, and has no closing word for issue 177.
+- The adviser merges when every check on the head commit is green, so nothing is pushed after `gh pr ready`.
+- Begin with the check runs of `21a29c28`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
