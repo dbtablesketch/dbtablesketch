@@ -43,7 +43,7 @@ async fn start(test_name: &str) -> (SingleSignOnServer, FakeOpenIdProvider) {
 
 /// A server whose member is connected, has no password and signed in at the provider: with the token of
 /// that session.
-async fn start_without_password(
+async fn start_with_only_the_provider(
     test_name: &str,
 ) -> (SingleSignOnServer, FakeOpenIdProvider, String) {
     let (server, provider) = start(test_name).await;
@@ -521,7 +521,7 @@ async fn tm_08_6_of_two_disconnects_at_once_one_is_done() {
 // AC: TM-08.6
 #[tokio::test]
 async fn tm_08_6_the_last_way_to_sign_in_stays() {
-    let (server, provider, token) = start_without_password("last-way").await;
+    let (server, provider, token) = start_with_only_the_provider("last-way").await;
     for body in [json!({}), password_body()] {
         let refused = send(&server, Method::POST, DISCONNECT_PATH, body, &token).await;
         let conflict = StatusCode::CONFLICT;
@@ -658,7 +658,7 @@ async fn tm_08_9_an_account_without_a_password_signs_in_again_for_what_asks_for_
         ),
     ] {
         let case = format!("{method} {path}");
-        let (server, provider, token) = start_without_password("again").await;
+        let (server, provider, token) = start_with_only_the_provider("again").await;
         assert_eq!(account(&server, &token).await["has_password"], false);
         // More often than wrong passwords may be tried: there is nothing to guess.
         for _ in 0..=FAILED_SIGN_INS_PER_EMAIL {
@@ -688,7 +688,7 @@ async fn tm_08_9_an_account_without_a_password_signs_in_again_for_what_asks_for_
 // AC: TM-08.9
 #[tokio::test]
 async fn tm_08_9_signing_in_again_is_good_for_five_minutes_and_one_session() {
-    let (server, provider, token) = start_without_password("five-minutes").await;
+    let (server, provider, token) = start_with_only_the_provider("five-minutes").await;
     let other_token = session_token(&server.sign_in_at_provider(&provider, "%2F").await);
     let signed_in = sign_in_again(&server, &provider, &token).await;
     assert_eq!(signed_in.status, StatusCode::SEE_OTHER);
@@ -732,7 +732,7 @@ async fn tm_08_9_it_stands_for_no_password_the_account_has() {
 // AC: TM-08.9
 #[tokio::test]
 async fn tm_08_9_only_the_same_identity_counts() {
-    let (server, provider, token) = start_without_password("same-identity").await;
+    let (server, provider, token) = start_with_only_the_provider("same-identity").await;
     let browser = server
         .send_to_provider_from_session(SIGN_IN_AGAIN_PATH, json!({}), &token)
         .await;
@@ -747,7 +747,7 @@ async fn tm_08_9_only_the_same_identity_counts() {
 // AC: TM-08.9
 #[tokio::test]
 async fn tm_08_9_the_time_the_provider_names_has_to_be_from_the_last_five_minutes() {
-    let (server, provider, token) = start_without_password("auth-time").await;
+    let (server, provider, token) = start_with_only_the_provider("auth-time").await;
     let now = fixed_now().unix_timestamp();
     for (seconds_ago, is_taken) in [
         (0, true),
@@ -794,7 +794,7 @@ async fn tm_08_9_the_time_the_provider_names_has_to_be_from_the_last_five_minute
 // AC: TM-08.6, TM-08.9
 #[tokio::test]
 async fn tm_08_9_with_a_first_password_the_account_can_be_disconnected() {
-    let (server, provider, token) = start_without_password("first-password").await;
+    let (server, provider, token) = start_with_only_the_provider("first-password").await;
     sign_in_again(&server, &provider, &token).await;
     let password = test_password("copper kettle ", 2);
     let body = json!({ "new_password": password });

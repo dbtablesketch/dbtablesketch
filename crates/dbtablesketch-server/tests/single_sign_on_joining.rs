@@ -770,7 +770,7 @@ async fn tm_08_5_an_account_without_a_password_answers_as_a_wrong_one_does_until
             Some(&token),
         )
         .await;
-    assert_eq!(refused.error_code(), "wrong_password");
+    assert_eq!(refused.error_code(), "sign_in_again");
 
     // The operator's `reset-password` command gives it one.
     let operator_reset = PasswordResetService::from_ref(&server.state());
