@@ -17,6 +17,9 @@ Whoever writes never loses a letter to what others do.
 - Who deleted a thread is `user_id` of the event; the name is among the people of `presence` or in the thread, and may be unknown: then "This discussion was deleted."
 - The tests of RT-07.7, without a WebSocket, are in `apps/web/tests/server/live-unavailable.spec.ts`.
 - The summary is already read again when the page becomes visible: polling adds the timer, not a second reading.
+- Neither part 1 nor part 2 has a finished CI run: the push of part 2 cancelled that of part 1. Hold your first push until every job on the starting commit has ended, `server e2e`, both database jobs and `performance` too, and write the code of this part meanwhile. Mend what failed in a commit of its own.
+- Write down the numbers of `live_batch_speed` beside the earlier ones (RT-01.9), and the slowest time of an event until it shows (RT-03.1 allows 1 second). When a new test fails only by time, read where the time went before you change anything; the second is the criterion's and stays.
+- Begin with the check runs of `0ac27b61`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

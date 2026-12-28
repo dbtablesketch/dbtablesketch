@@ -114,6 +114,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - Before (from `docs/plans/archive/live-editor/README.md`, the slowest of 100 beside storing it, SQLite and PostgreSQL): moving a table 4.5 and 6.6 ms, renaming a column 0.4 and 0.7, adding a table 4.1 and 4.8, of 20; storing one 2.8 ms at most.
 - For part 3, first: read the check runs of part 2's commit and fix what failed. The tests of RT-03.1 and RT-03.5 allow one second for what shows (`atOnce`); when only that is short on a slow runner, look at the time of the request for the numbers first.
 - For part 3, what is there: a new message in the open thread moves nothing, so one below the view is not seen. A deleted thread becomes `gone` with the sentence of a link to none, and the unsent text is offered to be copied; `user_name` of the event is not kept yet. A read mark that comes in starts no other one. `isFollowing` is no rune: polling needs to hear when it changes.
+- Checked by the adviser on the commit, Status, D14 to D17 and Handoff; the diff is read while part 3 runs, and what is found goes into its tab
 - Left: parts 3 to 7.
 - Decisions: D1 to D17; D14 to D17 are new.
 - Files: `apps/web/src/lib/features/discussions/`, `apps/web/src/lib/features/live/live-session.svelte.ts`, `docs/plans/09-core-interface.md` (Discussions on the connection). `CHANGELOG.md` has a line now.
