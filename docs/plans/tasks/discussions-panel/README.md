@@ -121,7 +121,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   Do not import from `features/discussions/` in `diagram-editor.svelte` directly. The canvas menu gets its item
   through `canvas.callbacks.findDiscussMenuItem`. `DiscussionsState.askForNewThread(anchor)` opens the field from
   outside. The panel reads again when `openCount` changes.
-- State: format, lint and type checks pass here. No Rust changed.
+- State: format, lint and type checks pass here. No Rust changed. `develop` was merged in at `ed0d3640`
+  (plan documents and the comment in `performance-budgets.json`, no code).
 - Sizes, built here: static total 1,030,153 of 1,040,000 (D13), first load 176,900 of 190,000, the panel 36,531
   of 40,000.
 - CI: open on the head commit. Never run yet: `tests/server/discussions-writing.spec.ts`,
