@@ -171,6 +171,15 @@ export class LiveSaving implements LiveSavingPort {
     return this.#live !== null && this.#live.state !== "unavailable";
   }
 
+  /**
+   * The server's revision that the open document is, or null while it has changes that the server has
+   * not confirmed. Only for a diagram that is live (`isInUse`).
+   */
+  get documentRevision(): number | null {
+    const live = this.#live;
+    return live !== null && live.waitingCount === 0 ? live.revision : null;
+  }
+
   get isSending(): boolean {
     const live = this.#live;
     return live !== null && !live.isHeld && (live.state === "live" || live.state === "connecting");

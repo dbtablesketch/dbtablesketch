@@ -41,23 +41,7 @@ export class ServerRequests {
     body?: ArrayBuffer | Blob,
     options: { contentType?: string; harmlessErrorCode?: string } = {},
   ): Promise<Answer> {
-    let response: Response;
-    try {
-      response = await this.#fetchFunction(path, {
-        method,
-        credentials: "same-origin",
-        headers:
-          body === undefined
-            ? { Accept: "application/json" }
-            : {
-                Accept: "application/json",
-                "Content-Type": options.contentType ?? "application/json",
-              },
-        body,
-      });
-    } catch (error) {
-      throw new StorageError("offline", this.#messages.unreachable, { cause: error });
-    }
+    const response = await this.#ask(method, path, body, options.contentType);
     if (response.status === 204) {
       return undefined as Answer;
     }
@@ -75,6 +59,43 @@ export class ServerRequests {
       return undefined as Answer;
     }
     throw this.#errorOf(response, answerBody);
+  }
+
+  /** The body of an answer as it came, for a large one that the page need not read (PF-04.1). */
+  async readBytes(path: string): Promise<ArrayBuffer> {
+    const response = await this.#ask("GET", path);
+    if (!response.ok) {
+      throw this.#errorOf(response, await readJson(response));
+    }
+    try {
+      return await response.arrayBuffer();
+    } catch (error) {
+      throw new StorageError("offline", this.#messages.unreachable, { cause: error });
+    }
+  }
+
+  async #ask(
+    method: string,
+    path: string,
+    body?: ArrayBuffer | Blob,
+    contentType = "application/json",
+  ): Promise<Response> {
+    try {
+      return await this.#fetchFunction(path, {
+        method,
+        credentials: "same-origin",
+        headers:
+          body === undefined
+            ? { Accept: "application/json" }
+            : {
+                Accept: "application/json",
+                "Content-Type": contentType,
+              },
+        body,
+      });
+    } catch (error) {
+      throw new StorageError("offline", this.#messages.unreachable, { cause: error });
+    }
   }
 
   #errorOf(response: Response, answerBody: unknown): StorageError {

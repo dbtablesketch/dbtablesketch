@@ -736,16 +736,27 @@
   let thumbnailUploaderLoading: Promise<ThumbnailUploader> | null = null;
   let isEditorClosed = false;
 
+  /** The server's revision that the document in the core is; null while it has something else (PF-04.3). */
+  function savedRevision(): number | null {
+    if (liveSaving?.isInUse) {
+      return liveSaving.documentRevision;
+    }
+    return controller.isDocumentSaved ? (serverStorage?.revisionOf(diagramId) ?? null) : null;
+  }
+
   function loadThumbnailUploader(): Promise<ThumbnailUploader> {
     thumbnailUploaderLoading ??= Promise.all([
       import("#lib/features/thumbnails/thumbnail-uploader.ts"),
       import("#lib/features/thumbnails/diagram-thumbnail-image.ts"),
     ]).then(([{ ThumbnailUploader }, { renderDiagramThumbnail }]) => {
       const uploader = new ThumbnailUploader({
-        render: () =>
+        render: (steps) =>
           renderDiagramThumbnail({
             session,
             index,
+            steps,
+            whenSaved: () => controller.waitForSaves(),
+            savedRevision,
             canvasLook: () => ({ gridStyle: layout.gridStyle, lineLabels: layout.lineLabels }),
           }),
         upload: async (revision, image) => {

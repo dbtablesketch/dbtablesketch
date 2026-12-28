@@ -63,6 +63,10 @@ const emptyHistory: HistoryState = {
   undoLabel: null,
   redoLabel: null,
 };
+/** How many objects `renderInParts` asks for at once. */
+const renderPartSize = 250;
+/** How often it begins again after a change before it reads the diagram whole. */
+const renderPartAttempts = 3;
 const noCounts: ObjectCounts = { tables: 0, columns: 0, relationships: 0 };
 const noIssues: IssueList = { errors: [], warnings: [] };
 
@@ -633,6 +637,39 @@ export class CoreSession {
     await this.#whenCodeSent();
     const { render } = await this.#client.request("render.get", { scope, detail: "full" });
     return render;
+  }
+
+  /**
+   * `renderScope("all")` in answers of at most `partSize` objects, for a picture that is drawn while
+   * somebody goes on working: the page takes over 50 ms to unpack a large diagram's one answer
+   * (PF-04.1). All parts are of one revision; when changes keep coming, the diagram is read whole.
+   */
+  async renderInParts(partSize = renderPartSize): Promise<RenderData[]> {
+    await this.#whenCodeSent();
+    if (this.counts.tables > partSize) {
+      for (let attempt = 0; attempt < renderPartAttempts; attempt++) {
+        const { revision } = this;
+        const render = await this.#readRenderParts(partSize);
+        if (this.revision === revision) {
+          return render;
+        }
+      }
+    }
+    return this.renderScope("all");
+  }
+
+  async #readRenderParts(partSize: number): Promise<RenderData[]> {
+    // Every object in the order it is drawn in, and the relationships whole.
+    const outline = await this.#client.request("render.get", { scope: "all", detail: "compact" });
+    const relationships = outline.render.filter((data) => data.kind === "relationship");
+    const ids = outline.render.filter((data) => data.kind !== "relationship").map(({ id }) => id);
+    const objects: RenderData[] = [];
+    for (let start = 0; start < ids.length; start += partSize) {
+      const scope = { ids: ids.slice(start, start + partSize) };
+      const { render } = await this.#client.request("render.get", { scope, detail: "full" });
+      objects.push(...render.filter((data) => data.kind !== "relationship"));
+    }
+    return [...objects, ...relationships];
   }
 
   /**

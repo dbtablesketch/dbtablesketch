@@ -3,6 +3,7 @@
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
 import type { DiagramSvg } from "./diagram-svg.ts";
+import type { DrawingSteps } from "./drawing-limit.ts";
 
 export type RasterMediaType = "image/webp" | "image/png" | "image/jpeg";
 
@@ -33,20 +34,33 @@ export async function rasterizeSvg(
   return writeFile(canvas, mediaType, quality);
 }
 
+/** The file that layers are written as. */
+export type ImageFileSettings = {
+  mediaType: RasterMediaType;
+  /** Tried in turn until the file is small enough; undefined for a format without one. */
+  qualities: readonly (number | undefined)[];
+  maximumBytes: number;
+};
+
+/** What `image-writer-worker.ts` is sent. */
+export type ImageToWrite = ImageFileSettings & { picture: ImageBitmap };
+
 /**
  * How many rows of the page's color and grid are painted in one step. The grid's patterns cover every
  * pixel, which took about 280 ms in one go for an image of 2089 by 4096 pixels.
  */
-const pageBandHeight = 256;
+const pageBandHeight = 128;
 
 /**
- * SVGs of one size painted over each other (`diagramSvgLayers`), as a PNG. `pause` is waited for
- * before each one and the file is written in a worker, so the page stays quick while a large diagram
- * is drawn. Null for no layers.
+ * SVGs of one size painted over each other (`diagramSvgLayers`), as a file. `pause` is waited for
+ * before each step and the file is written in a worker, so the page stays quick while a large diagram
+ * is drawn. Null for no layers, and when no quality makes the file small enough. The worker ends when
+ * the picture is given up.
  */
 export async function rasterizeSvgLayers(
   layers: Iterable<DiagramSvg>,
-  pause: () => Promise<void>,
+  { pause, signal }: DrawingSteps,
+  settings: ImageFileSettings,
 ): Promise<Blob | null> {
   let painting: ReturnType<typeof createCanvas> | null = null;
   for (const layer of layers) {
@@ -64,7 +78,12 @@ export async function rasterizeSvgLayers(
       await pause();
     }
   }
-  return painting === null ? null : writePngInWorker(painting.canvas.transferToImageBitmap());
+  if (painting === null) {
+    return null;
+  }
+  const picture = painting.canvas.transferToImageBitmap();
+  const file = await writeInWorker({ ...settings, picture }, signal);
+  return file.size <= settings.maximumBytes ? file : null;
 }
 
 async function decodeSvg(drawn: DiagramSvg): Promise<HTMLImageElement> {
@@ -97,24 +116,32 @@ async function writeFile(
   quality: number | undefined,
 ): Promise<Blob> {
   const blob = await canvas.convertToBlob({ type: mediaType, quality });
-  if (blob.type !== mediaType) {
-    // Safari writes PNG when asked for WebP.
-    throw new Error(editorMessages.exportDialog.imageFormatNotSupported(formatLabels[mediaType]));
-  }
+  refuseOtherFormat(blob, mediaType);
   return blob;
 }
 
-async function writePngInWorker(picture: ImageBitmap): Promise<Blob> {
-  const worker = new Worker(new URL("./png-writer-worker.ts", import.meta.url), { type: "module" });
+/** Safari writes PNG when asked for WebP. */
+function refuseOtherFormat(file: Blob, mediaType: RasterMediaType): void {
+  if (file.type !== mediaType) {
+    throw new Error(editorMessages.exportDialog.imageFormatNotSupported(formatLabels[mediaType]));
+  }
+}
+
+async function writeInWorker(imageToWrite: ImageToWrite, signal: AbortSignal): Promise<Blob> {
+  const worker = new Worker(new URL("./image-writer-worker.ts", import.meta.url), {
+    type: "module",
+  });
   try {
-    const file = await new Promise<Blob | null>((resolve) => {
+    const file = await new Promise<Blob | null>((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
       worker.onmessage = ({ data }: MessageEvent<Blob | null>) => resolve(data);
       worker.onerror = () => resolve(null);
-      worker.postMessage(picture, [picture]);
+      worker.postMessage(imageToWrite, [imageToWrite.picture]);
     });
     if (file === null) {
       throw new Error(editorMessages.exportDialog.imageTooLargeToWrite);
     }
+    refuseOtherFormat(file, imageToWrite.mediaType);
     return file;
   } finally {
     worker.terminate();
