@@ -111,8 +111,10 @@
     listOtherPointers,
     listOtherSelections,
     listPresentPeople,
+    namesOfEditors,
     type PresentPerson,
   } from "#lib/features/presence/present-people-list.ts";
+  import { otherCursorsCommand } from "#lib/features/presence/other-cursors-command.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { saveToAccountMessages } from "#lib/i18n/save-to-account-messages.ts";
   import { documentBytes } from "#lib/storage/diagram-document.ts";
@@ -161,6 +163,7 @@
   import InspectorPanel from "./inspector/inspector-panel.svelte";
   import { providePreviewDiagram } from "./preview-diagram.svelte.ts";
   import { documentFromSample } from "./preview-document.ts";
+  import { PreviewCodeCursors } from "./preview-code-cursors.ts";
   import {
     previewEverybodyHere,
     previewOwnUserId,
@@ -302,7 +305,7 @@
    * `?show=deleted-by-others` has the notices about what somebody else deleted (RT-01.8), and
    * `?show=conflicts` those about changes made at the same moment (RT-01.4, RT-01.5), and
    * `?show=live-unavailable` the one that there is no live editing (RT-07.7), and `?show=people` has
-   * three others at work and `?show=many-people` eight, whose pointers `&still` stops (RT-02). Read once, when
+   * three others at work, also in the code, and `?show=many-people` eight, whose pointers `&still` stops (RT-02). Read once, when
    * the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
@@ -314,6 +317,9 @@
   const otherPeople = listPresentPeople(everybodyAtFirst, previewOwnUserId);
   const otherSelections = listOtherSelections(everybodyAtFirst, otherPeople);
   let otherPointers = $state.raw(listOtherPointers(everybodyAtFirst, otherPeople));
+  /** Their cursors in the code (RT-02.4). */
+  const codeCursors = arePeopleShown ? new PreviewCodeCursors(otherPeople) : null;
+  $effect(() => codeCursors?.setShown(editor.areOtherCursorsShown));
   onMount(() => {
     if (!arePeopleShown || page.url.searchParams.has("still")) {
       return;
@@ -1011,6 +1017,9 @@
       }
     }
   }
+  if (arePeopleShown) {
+    commands.register(otherCursorsCommand(editor));
+  }
   commands.register(...withSchemaPause(previewCommands, () => diagram.schemaPauseReason));
 
   /** A file dropped on the open editor goes to the import dialog, read at once (IM-01.2, D15). */
@@ -1509,6 +1518,7 @@
             code={codePaneState}
             jump={codeJump}
             actions={codeActions}
+            follower={codeCursors}
             documentVersion={1}
             isReadOnly={diagram.isReadOnly}
             isResting={host.isBehindDocs}
@@ -1519,7 +1529,7 @@
           <PreviewCanvas
             isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
             onShowInCode={(tableId) => codeJump.showInCode(tableId)}
-            {otherPointers}
+            otherPointers={editor.areOtherCursorsShown ? otherPointers : []}
             {otherSelections}
           />
         {/snippet}
@@ -1656,6 +1666,7 @@
         onTag={tagVersion}
         onRestore={restoreVersion}
         onDelete={deleteVersion}
+        otherEditors={namesOfEditors(otherPeople)}
       />
     {/await}
   {/if}

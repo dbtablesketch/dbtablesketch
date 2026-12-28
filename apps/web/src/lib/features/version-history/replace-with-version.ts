@@ -24,10 +24,12 @@ type ReplaceWithVersionOptions = {
 export async function replaceWithVersion(
   options: ReplaceWithVersionOptions,
   documentText: string,
+  versionName: string,
 ): Promise<void> {
   const { session, controller, onReplaced, reportSaveResult } = options;
   await session.apply(editorMessages.versionHistory.restoreStep, [
-    { op: "document.replace", json: documentText },
+    // Its name is for the others who have the diagram open (RT-07.6).
+    { op: "document.replace", json: documentText, restored_version: versionName },
   ]);
   onReplaced();
   let result: SaveResult;

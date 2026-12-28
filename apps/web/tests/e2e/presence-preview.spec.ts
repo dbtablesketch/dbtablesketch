@@ -4,6 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
+import { codeText, showView } from "./code-mode-pages";
 import { expectNoAxeViolationsInBothThemes } from "./shared-view-pages";
 
 const wide = { width: 1600, height: 1000 };
@@ -144,6 +145,30 @@ test.describe("on a wide screen", () => {
     await expect(orders.locator("[data-table-corner-mark]")).toHaveCount(4);
   });
 
+  test("RT-02.4 the others' cursors are in the code, and Show other cursors takes them away", async ({
+    page,
+  }) => {
+    await open(page, "people");
+    await showView(page, "Split");
+    const cursors = codeText(page).locator("[data-code-cursor]");
+    await expect(cursors).toHaveCount(2);
+    await expect(codeText(page).locator("[data-code-selection=sara]")).toHaveText("Table orders");
+    await expect(cursors.locator("[data-name='Omar Sample']")).toHaveCount(1);
+    await expectNoAxeViolationsInBothThemes(page, "the code with other cursors");
+
+    await page
+      .getByRole("navigation", { name: "Menu" })
+      .getByRole("button", { name: "View" })
+      .click();
+    const item = page.getByRole("menuitemcheckbox", { name: "Show other cursors" });
+    await expect(item).toBeChecked();
+    await item.click();
+    await expect(cursors).toHaveCount(0);
+    await expect(page.locator("[data-other-pointer]")).toHaveCount(0);
+    await expect(outlinesOf(page, "supply")).toHaveCount(1);
+    await expect(initialsShown(page)).toHaveCount(3);
+  });
+
   test("RT-02.9 a pointer glides, and jumps with reduced motion", async ({ page }) => {
     await open(page, "people", false);
     const placeOf = () =>
@@ -166,6 +191,14 @@ test.describe("on a wide screen", () => {
     await expect(page.locator('[data-table-node="users"]').first()).toBeVisible();
     await expect(peopleGroup(page)).toHaveCount(0);
     await expect(page.locator("[data-other-pointer], [data-other-selection]")).toHaveCount(0);
+    await page
+      .getByRole("navigation", { name: "Menu" })
+      .getByRole("button", { name: "View" })
+      .click();
+    await expect(
+      page.getByRole("menuitemcheckbox", { name: /Minimap|Memory/ }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Show other cursors" })).toHaveCount(0);
   });
 });
 

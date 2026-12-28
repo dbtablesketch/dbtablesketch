@@ -3,10 +3,12 @@ import { describe, expect, test } from "vitest";
 import { initials, noNameSign } from "./initials.ts";
 import { personColorNumber } from "./person-colors.ts";
 import { tabOf } from "./person-tab-steps.ts";
+import { presenceMessages } from "./presence-messages.ts";
 import {
   listOtherPointers,
   listOtherSelections,
   listPresentPeople,
+  namesOfEditors,
 } from "./present-people-list.ts";
 import { placeSelections } from "./selected-place.ts";
 
@@ -80,4 +82,23 @@ describe("the initials of a name", () => {
   ])("RT-02.1 of %j are %j", (name, expected) => {
     expect(initials(name)).toBe(expected);
   });
+});
+
+test("RT-07.6 only those who may change the diagram are said to edit it", () => {
+  const tabs = [
+    tabOf("sara-1", "sara", { name: "Sara", access: "view" }),
+    tabOf("omar-1", "omar", { name: "Omar" }),
+    tabOf("bea-1", "bea", { name: "Bea", access: "comment" }),
+    tabOf("ada-1", "ada", { name: "Ada", access: "admin" }),
+  ];
+  expect(namesOfEditors(listPresentPeople(tabs, "own"))).toEqual(["Omar", "Ada"]);
+});
+
+test("RT-07.6 the sentence names one, two, or one and how many others", () => {
+  const { areEditing } = presenceMessages;
+  expect(areEditing(["Omar"])).toBe("Omar is editing this diagram.");
+  expect(areEditing(["Omar", "Sara"])).toBe("Omar and Sara are editing this diagram.");
+  expect(areEditing(["Omar", "Sara", "Bea", "Ada"])).toBe(
+    "Omar and 3 others are editing this diagram.",
+  );
 });

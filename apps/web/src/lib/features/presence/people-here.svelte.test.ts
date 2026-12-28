@@ -118,3 +118,18 @@ test("RT-02.5 what somebody sees is that of the tab heard of last that has a can
   expect(here.viewOf("sara")).toBeNull();
   expect(here.peopleAtCanvas).toEqual([]);
 });
+
+test("RT-02.4 where the others are in the code, and whether somebody came", () => {
+  const code = { code_selection: { from: 3, to: 9 }, code_revision: 4 };
+  const { here } = peopleWith(tabOf("sara-1", "sara", code), tabOf("omar-1", "omar"));
+  expect(here.codeSelections).toMatchObject([
+    { connectionId: "sara-1", from: 3, to: 9, revision: 4 },
+  ]);
+  const before = here.codeSelections;
+  expect(here.take(newsOf(tabOf("omar-1", "omar", { cursor: { x: 1, y: 2 } })))).toBe(false);
+  // A pointer that moves wakes nobody who follows the code.
+  expect(here.codeSelections).toBe(before);
+  expect(here.take(newsOf(tabOf("bea-1", "bea")))).toBe(true);
+  here.clear();
+  expect(here.codeSelections).toEqual([]);
+});

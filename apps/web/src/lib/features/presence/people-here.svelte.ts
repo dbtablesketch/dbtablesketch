@@ -12,9 +12,11 @@ import type {
 import { isSame } from "#lib/state/is-same.ts";
 
 import {
+  listOtherCodeSelections,
   listOtherPointers,
   listOtherSelections,
   listPresentPeople,
+  type OtherCodeSelection,
   type OtherPointer,
   type OtherSelection,
   type PresentPerson,
@@ -38,6 +40,7 @@ export class PeopleHere {
   people = $state.raw<readonly PresentPerson[]>([]);
   selections = $state.raw<readonly OtherSelection[]>([]);
   pointers = $state.raw<readonly OtherPointer[]>([]);
+  codeSelections = $state.raw<readonly OtherCodeSelection[]>([]);
   /** The ids of those who have a canvas in front of them. */
   peopleAtCanvas = $state.raw<readonly Id[]>([]);
 
@@ -52,18 +55,23 @@ export class PeopleHere {
     this.#timers = timers;
   }
 
-  /** The server said who is here (`joined`), or what is new of them (`presence`). */
-  take(message: LiveJoinedMessage | LivePeopleMessage): void {
+  /**
+   * The server said who is here (`joined`), or what is new of them (`presence`). Tells whether
+   * somebody came, who knows only what is said from now on.
+   */
+  take(message: LiveJoinedMessage | LivePeopleMessage): boolean {
     if (message.type === "joined") {
       this.#forgetTabs([...this.#tabs.keys()]);
       this.#ownUserId = message.user_id;
     } else {
       this.#forgetTabs(message.left);
     }
+    const hasNewcomer = message.people.some((tab) => !this.#tabs.has(tab.connection_id));
     for (const person of message.people) {
       this.#note(person);
     }
     this.#show();
+    return hasNewcomer;
   }
 
   /** There is no connection any more, so nobody knows who is here. */
@@ -137,6 +145,10 @@ export class PeopleHere {
     );
     if (!isSame(pointers, this.pointers)) {
       this.pointers = pointers;
+    }
+    const codeSelections = listOtherCodeSelections(everybody, this.people);
+    if (!isSame(codeSelections, this.codeSelections)) {
+      this.codeSelections = codeSelections;
     }
     const peopleAtCanvas = this.people
       .map(({ userId }) => userId)

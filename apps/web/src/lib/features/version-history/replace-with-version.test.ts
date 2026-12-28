@@ -25,7 +25,7 @@ function setUp() {
   const onReplaced = vi.fn();
   const reportSaveResult = vi.fn();
   const replace = () =>
-    replaceWithVersion({ session, controller, onReplaced, reportSaveResult }, "{}");
+    replaceWithVersion({ session, controller, onReplaced, reportSaveResult }, "{}", "First draft");
   return { steps, session, controller, onReplaced, reportSaveResult, replace };
 }
 
@@ -33,7 +33,7 @@ test("VH-04.3 replaces the document as one step, then saves once a running save 
   const { steps, session, onReplaced, reportSaveResult, replace } = setUp();
   await replace();
   expect(session.apply).toHaveBeenCalledExactlyOnceWith("Restore version", [
-    { op: "document.replace", json: "{}" },
+    { op: "document.replace", json: "{}", restored_version: "First draft" },
   ]);
   expect(steps).toEqual(["replace", "wait", "save"]);
   expect(onReplaced).toHaveBeenCalledOnce();

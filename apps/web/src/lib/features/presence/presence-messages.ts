@@ -15,6 +15,17 @@ export const presenceMessages = {
   /** An avatar's name for a screen reader (RT-02.9). */
   isEditing: (name: string) => `${name}, editing`,
   isViewing: (name: string) => `${name}, viewing`,
+  /** In the View menu. */
+  showOtherCursors: "Show other cursors",
+  /** In Restore's question (RT-07.6). */
+  areEditing: (names: readonly string[]) => {
+    const [first = "", second = ""] = names;
+    if (names.length < 2) {
+      return `${first} is editing this diagram.`;
+    }
+    const others = names.length === 2 ? second : `${names.length - 1} others`;
+    return `${first} and ${others} are editing this diagram.`;
+  },
   /** The people without an avatar of their own; the button shows the start of it. */
   more: (count: number) => `+${count}`,
   moreLabel: (count: number) => `+${count} more people here`,

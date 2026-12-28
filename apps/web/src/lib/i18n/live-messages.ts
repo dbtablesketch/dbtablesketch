@@ -56,6 +56,9 @@ export const liveMessages = {
   },
   /** Two people changed something at the same moment (RT-01.4 to RT-01.6, RT-05.5). */
   conflicts: {
+    /** In place of everything else about that change (RT-07.6). */
+    restored: (person: string, versionName: string) =>
+      `${person} restored the version ${versionName}.`,
     yoursReplaced: (person: string, field: string, theirs: string, yours: string) =>
       `${person} set ${field} to ${theirs} at the same moment. Yours was ${yours}.`,
     theirsReplaced: (person: string, field: string, theirs: string, yours: string) =>

@@ -5,6 +5,12 @@ export const loadPresenceViews =
     ? () => import("./presence-views.ts")
     : undefined;
 
+/** The others' cursors in the code, which need CodeMirror, so they are loaded with an editor. */
+export const loadCodeCursors =
+  __APP_MODE__ === "server" || __HAS_DESIGN_PREVIEW__
+    ? () => import("./code-cursors.ts")
+    : undefined;
+
 /** What follows the connection, which only a server has. */
 export const loadDiagramPresence =
   __APP_MODE__ === "server" ? () => import("./diagram-presence.svelte.ts") : undefined;

@@ -289,6 +289,16 @@ export type LiveReadWaitingResult = {
   unsent_code?: LiveUnsentCode;
 };
 
+/** `live.read_code_edits`: how the text in the editor differs from the server's. */
+export type LiveCodeEdits = {
+  /** The revision of the server's text. */
+  revision: number;
+  /** The revision of the editor's text, as in `dbml.get`. */
+  text_revision: number;
+  /** What makes the editor's text of the server's; null while nobody can tell. */
+  changes: TextChange[] | null;
+};
+
 /** `details.object` of a `code_conflict`: what somebody else did to an object the code needs. */
 export type LiveConflictObject = {
   id: Id;

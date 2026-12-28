@@ -331,7 +331,8 @@ Operation rules (settled 2026-11-30, while building the TypeScript core):
   read-only fails with `unsupported` ("This version was tagged by a newer app."). It is one undo
   step. Every id of the old and of the new document is touched, so `changed` lists what went in
   `removed` and every table, group and note there is now in `index`, and the schema counts as
-  changed
+  changed. An optional `restored_version` has the name of the version it is, as long as such a name may
+  be; running it ignores that, and the others read it in a notice (RT-07.6, added 2026-12-28)
 
 Canvas drags are local to Svelte Flow while dragging; one `layout.move` is
 sent when the drag ends, so a drag is one undo step and costs one message.
@@ -1092,6 +1093,7 @@ The core has no socket. `LiveConnection` (main thread, an adapter beside
 | `live.receive` | `{ message }`: a `batch` or `refused` from the server. Takes the waiting batches back, runs it, runs them again, and sends one `changed` for all of it. Answers `{ revision, not_applied, is_own, replaced }`, below |
 | `live.stop` | keeps the document and the waiting batches, for Save as a copy and for coming back |
 | `live.read_waiting` | the waiting batches for the recovery draft, oldest first: `{ changes }`, each `{ message, label, turned, written_text }` with the `message` as `live.send` has it and the rest as in `not_applied`. Typed code that no batch has is beside them as `unsent_code`: `{ text, changes }`, the text it was typed in and its changes of that text; left out without any |
+| `live.read_code_edits` | how the text in the editor differs from the server's, by which a place in one is found in the other (RT-02.4): `{ revision, text_revision, changes }`, the revision of the server's text, that of the editor's as in `dbml.get`, and what makes the second of the first: the waiting batches and the code that no batch has. `changes` is null while nobody can tell, since the diagram keeps no text behind a waiting batch |
 | event `live.send` | `{ message }`: a batch for the server |
 | event `live.waiting` | `{ count, has_unsent_code }`, when it changed: `count` batches the server has not confirmed; `has_unsent_code` when typed code stays here, since it has errors or the server refused it. The save status shows both |
 
@@ -1391,7 +1393,8 @@ connection with 1008.
 - The TypeScript core answers `unsupported`, `core.wasm` knows no such request,
   and the static build has neither the adapter nor the requests in its first load.
   The build for a server runs `live-core.wasm` in place of `core.wasm` (D11), whose
-  `hello` lists `live.start`, `live.receive`, `live.stop` and `live.read_waiting`
+  `hello` lists `live.start`, `live.receive`, `live.stop`, `live.read_waiting` and
+  `live.read_code_edits`
 - The types are in `packages/core-protocol/src/live.ts`, with an example of each
   message in `packages/core-protocol/fixtures/live-messages.json` that a test there
   and one of the server hold to

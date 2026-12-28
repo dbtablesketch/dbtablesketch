@@ -115,6 +115,7 @@
       "view.snapToGrid",
       "view.gridStyle",
       "view.comments",
+      "view.otherCursors",
       "view.collapseAllTables",
       "view.expandAllTables",
       "view.minimap",

@@ -26,6 +26,15 @@ export type OtherPointer = {
   y: number;
 };
 
+/** The cursor or the selection of one tab in the code, in the server's text of `revision`. */
+export type OtherCodeSelection = {
+  connectionId: string;
+  person: PresentPerson;
+  from: number;
+  to: number;
+  revision: number;
+};
+
 /** An object of the diagram and the others who have it selected. */
 export type OtherSelection = {
   objectId: string;
@@ -55,6 +64,13 @@ export function listPresentPeople(
     .filter((person) => person.userId !== ownUserId);
 }
 
+/** Who may change the diagram now, by name (RT-07.6). */
+export function namesOfEditors(people: readonly PresentPerson[]): string[] {
+  return people
+    .filter(({ access }) => access === "edit" || access === "admin")
+    .map(({ name }) => name);
+}
+
 function peopleById(people: readonly PresentPerson[]): Map<string, PresentPerson> {
   return new Map(people.map((person) => [person.userId, person]));
 }
@@ -68,6 +84,21 @@ export function listOtherPointers(
   return everybody.flatMap(({ connection_id: connectionId, user_id: userId, cursor }) => {
     const person = listedPeople.get(userId);
     return person === undefined || cursor === null ? [] : [{ connectionId, person, ...cursor }];
+  });
+}
+
+/** Where `people` are in the code, for each tab that has it open. */
+export function listOtherCodeSelections(
+  everybody: readonly LivePresentPerson[],
+  people: readonly PresentPerson[],
+): OtherCodeSelection[] {
+  const listedPeople = peopleById(people);
+  return everybody.flatMap((tab) => {
+    const { connection_id: connectionId, code_selection: range, code_revision: revision } = tab;
+    const person = listedPeople.get(tab.user_id);
+    return person === undefined || range === null || revision === null
+      ? []
+      : [{ connectionId, person, ...range, revision }];
   });
 }
 

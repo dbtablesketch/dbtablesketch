@@ -3,6 +3,7 @@
 import type { APIRequestContext, Browser, Page } from "@playwright/test";
 
 import { boxOf, card } from "../e2e/canvas-behavior-pages";
+import { codeText } from "../e2e/code-mode-pages";
 import { shareShopWithMember, type Level } from "./access-steps";
 import { onlineShopId, openOnlineShop } from "./diagram-steps";
 import { makeGuest } from "./guest-steps";
@@ -49,6 +50,15 @@ export const outlineOf = (page: Page, objectId: string) =>
   page.locator(`[data-other-selection="${objectId}"]`);
 export const namesAt = (page: Page, objectId: string) =>
   page.locator(`[data-other-selection-names="${objectId}"]`);
+
+/** The lines of the others' cursors in the code editor, as far as it has drawn the text. */
+export const codeCursors = (page: Page) => codeText(page).locator("[data-code-cursor]");
+export const codeSelections = (page: Page) => codeText(page).locator("[data-code-selection]");
+/** The line of the code with somebody's cursor in it. */
+export const lineWithCursor = (page: Page) =>
+  codeText(page)
+    .locator(".cm-line")
+    .filter({ has: page.locator("[data-code-cursor]") });
 
 /** The corner of `users` in the shop, and its width, in diagram units. */
 const usersTable = { x: 40, y: 70, width: 240 };

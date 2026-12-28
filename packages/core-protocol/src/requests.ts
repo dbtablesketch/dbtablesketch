@@ -73,6 +73,7 @@ import type { ViewportSetPayload } from "./generated/ViewportSetPayload";
 import type { ViewportSetResult } from "./generated/ViewportSetResult";
 import type { ViewSetPayload } from "./generated/ViewSetPayload";
 import type {
+  LiveCodeEdits,
   LiveReceivePayload,
   LiveReadWaitingResult,
   LiveReceiveResult,
@@ -154,6 +155,7 @@ export type RequestMap = {
   "live.receive": { payload: LiveReceivePayload; result: LiveReceiveResult };
   "live.stop": { payload: Empty; result: Empty };
   "live.read_waiting": { payload: Empty; result: LiveReadWaitingResult };
+  "live.read_code_edits": { payload: Empty; result: LiveCodeEdits };
 };
 
 export type RequestType = keyof RequestMap;
@@ -201,6 +203,7 @@ export const requestTypes = [
   "live.receive",
   "live.stop",
   "live.read_waiting",
+  "live.read_code_edits",
 ] as const;
 
 export const requestListIsExact: Exact<(typeof requestTypes)[number], RequestType> = true;

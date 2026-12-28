@@ -11,6 +11,8 @@
   import OtherSelections from "#lib/features/presence/other-selections.svelte";
   import type { ScreenPoint } from "#lib/features/presence/presence-sender.ts";
 
+  import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
+
   import { useCanvasState } from "./canvas-state.svelte.ts";
   import type { CanvasNode, PlainLine, RelationshipEdge } from "./flow-elements.ts";
   import { placeOtherSelections } from "./other-selection-places.ts";
@@ -40,6 +42,9 @@
   }: Props = $props();
 
   const canvas = useCanvasState();
+  const layout = useLayoutState();
+  /** View > Show other cursors leaves the outlines there. */
+  const shownPointers = $derived(layout.areOtherCursorsShown ? presence.others.pointers : []);
 
   const placedSelections = $derived(
     presence.others.selections.length === 0
@@ -93,7 +98,7 @@
     <OtherSelections selections={placedSelections} layer="back" zoom={view.zoom} />
   </ViewportPortal>
 {/if}
-{#if placedSelections.length > 0 || presence.others.pointers.length > 0}
+{#if placedSelections.length > 0 || shownPointers.length > 0}
   <!-- Above every table, also the selected ones that Svelte Flow lifts to z-index 1000. -->
   <ViewportPortal
     target="front"
@@ -101,6 +106,6 @@
     class="pointer-events-none absolute top-0 left-0 z-2000"
   >
     <OtherSelections selections={placedSelections} layer="front" zoom={view.zoom} />
-    <OtherPointers pointers={presence.others.pointers} zoom={view.zoom} />
+    <OtherPointers pointers={shownPointers} zoom={view.zoom} />
   </ViewportPortal>
 {/if}

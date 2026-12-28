@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The server tells who is here (2026-12-28; its tests have only run in CI, see Handoff)
 - [x] Part 2 People in the preview (2026-12-28; its tests have only run in CI, see Handoff)
 - [x] Part 3 On the canvas (2026-12-28; its tests have only run in CI, see Handoff)
-- [ ] Part 4 In the code, and Restore
+- [x] Part 4 In the code, and Restore (2026-12-28; its tests have only run in CI, see Handoff)
 - [ ] Part 5 Twenty people, and ready
 
 ## Decisions
@@ -95,19 +95,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D15 (2026-12-28, part 3): a column is told together with its table, and whoever draws the row leaves out that person's outline of the table. Reason: a table that shows names alone, or lies in the light index only, does not say which columns it has, and this way its outline needs no search.
 - D16 (2026-12-28, part 3): the places come from what the canvas draws (Svelte Flow's nodes and the lines), in one pass when they or the selections change, and from the light index only while tables are rectangles. Reason: the nodes are already only those near the view, and they follow a drag.
 - D17 (2026-12-28, part 3): an avatar whose person has no canvas in front of them (Code, the docs, a version compared) stays reachable by Tab, is `aria-disabled` and says "Not at the canvas now"; the preview shows it on Finn and Cleo of `?show=many-people`.
+- D18 (2026-12-28, part 4): the core has a request `live.read_code_edits`: how the text in the editor differs from the server's, with the revisions of both. A place goes from one text to the other by it, and from one revision to the next by the `code_changes` of the batches, in the browser. Reason: only the core knows what waits, and a place told in an older or a newer text is right too.
+- D19 (2026-12-28, part 4): somebody's place in the code is told once they were in the editor, also after the focus left it, and until the code is closed. Of a selection only the start and the end are told, so its line is at the end. Reason: a cursor at the start of a text that nobody clicked says nothing, and the message has no direction.
+- D20 (2026-12-28, part 4): the design preview has the code cursors and Show other cursors with `?show=people`, so the static build has their chunk (4,173 bytes for the whole part), though the part's facts wanted none there. Reason: the rule that the preview shows each new look first. The code editor's own chunk does not have them.
+- D21 (2026-12-28, part 4): a selection of somebody else has a tint of 8% and a line under it in their color. Reason: measured, a stronger tint takes a comment in the dark theme below 4.5 to 1.
+- D22 (2026-12-28, part 4): `restored_version` goes along with every restore, also in static mode, where nobody reads it. Reason: one way for both.
 
 ## Handoff
 
-- Done: part 3. The real editor sends the pointer, the selection and the view, and shows the others: avatars, pointers, outlines, and a click on an avatar goes to what that person sees. `bun run check` parts (format, lint, types), clippy and both builds pass here; nothing was looked at in a browser, since no server ran on this Mac.
-- Not run yet: the tests of this part: `people-here.svelte.test.ts`, `presence-sender.test.ts`, `other-selection-places.test.ts`, RT-02 in `live-session.svelte.test.ts`, RT-02.5 in `viewport-state.svelte.test.ts` and `presence-preview.spec.ts`, and `tests/server/presence-people.spec.ts` and `presence-canvas.spec.ts` (10 tests, on CI's `server e2e`).
-- CI: on part 2's commit `aaad9ef5` three things had failed when this was pushed, all fixed in one commit of their own: CodeQL (a loop variable named `secret` in a message of `live_presence.rs`), axe in `presence-preview.spec.ts` (visible initials that were not in the `aria-label`; avatars and menu items are now named by their content) and the shutdown test in `binary.rs` (it took a `presence` for a batch). There `live_presence.rs` passed whole on PostgreSQL, and so did every other e2e shard; `server e2e` and `rust` (Linux, Windows) had no result, and this push cancels them. CI on part 3's commit is open: part 4 reads it there first.
-- Checked by the adviser on the sender, the people here, the layer, the places and the wiring read; two points for part 4 in its facts; its CI had only just begun
-- Left: parts 4 and 5.
-- For part 4: `DiagramPresence` (`presence/diagram-presence.svelte.ts`) is the one object the editor has, `presence` in `diagram-editor.svelte`. `#readPosition` sends `code_selection` and `code_revision` as null: fill them there, and call `noteChange` of the sender when the cursor in the text moves (the effect in the constructor does it for the rest). `PeopleHere` (`others`) needs a list of the text cursors beside `pointers`, kept apart in the same way, so a pointer wakes no editor. Restore's names are `others.people`.
-- For part 4: Show other cursors has to hide `OtherPointers` in `canvas/other-people-layer.svelte`, which only a server has.
+- Done: part 4. The others' cursors and selections are in the code, View > Show other cursors turns these and the pointers off, Restore says who is editing and always tags first then, the others read "Ada restored the version ...", and a restore that cannot be undone names the version tagged before it. An editor whose presence chunk does not load is live all the same.
+- Not run yet: `bun run check`, clippy and both builds pass here, no test ran, and nobody looked at it in a browser. New tests: `moved-code-place.test.ts`, `other-code-places.test.ts`, `code-presence.test.ts`, `restore-steps.test.ts`, cases in `people-here`, `present-people-list`, `typed-changes`, `conflict-sentences` and `version-history-state`, `a_place_in_the_code_is_found_in_the_servers_text` in `live_code_session_tests.rs`, a case in `presence-preview.spec.ts`, and `tests/server/presence-code.spec.ts` and `presence-restore.spec.ts` (7 tests, on CI's `server e2e`).
+- Changed test: `restore` in `live-undo.spec.ts` leaves the box alone when somebody else is here, since it cannot be turned off then. The tests of VH-04.1 in the browser are as they were.
+- CI: on part 3's commit `bd73982e` nothing had failed when this was pushed, the end-to-end shards that were done and the server tests on PostgreSQL included. `server e2e` was still queued, and `rust` on Linux and Windows still running, so they have no result there and this push cancels them: part 5 reads all three on part 4's commit first, for the server tests of parts 3 and 4 together.
+- Left: part 5.
+- For part 5: `CodePresence` (`presence/code-presence.ts`) asks the core once for each pair of text revisions, never for a pointer. Its cost while many people type in a large text is not measured.
+- For part 5: only 577 bytes are left of the 1,040,000 of all JavaScript (1,039,423 measured here), and a server-only chunk does not count.
 - For part 5: with all of a large diagram selected every table near the view gets an outline and a name; at a low zoom these are up to about 380 names of one size. Measure that too. Nothing outlines a line while the tables are rectangles (below 15% with 500 in view), since there are no lines with a route then.
-- Size: 1,035,250 bytes of JavaScript of 1,040,000 (690 more than before), so about 4,700 are left for parts 4 and 5. The live half is in the server's build alone.
+- Size: `core.wasm` 470,705 of 472,000 bytes, `live-core.wasm` 551,121 of 600,000.
 - Colors follow the order of joining (D3), so when somebody who came earlier leaves, the later ones change color.
-- Decisions: D1 to D17.
-- Files: `apps/web/src/lib/features/presence/`, `canvas/other-people-layer.svelte`, `canvas/other-selection-places.ts`, `canvas/load-other-people-layer.ts`, `canvas/canvas-view.svelte`, `live/live-session.svelte.ts`, `live/live-saving.svelte.ts`, `shell/diagram-editor.svelte`, `state/viewport-state.svelte.ts`, `tests/server/presence-steps.ts` and `guest-steps.ts`.
+- Decisions: D1 to D22.
+- Files: `apps/web/src/lib/features/presence/` (`code-cursors.ts`, `code-presence.ts`, `other-code-places.ts`, `moved-code-place.ts`, `other-cursors-command.ts`), `code-mode/code-editor-follower.ts`, `diagrams/restore-steps.ts`, `version-history/restore-version-dialog.svelte`, `live/conflict-sentences.ts`, `live/live-saving.svelte.ts`, `shell/diagram-editor.svelte`, `crates/dbtablesketch-core/src/live/live_code_session.rs`, `docs/plans/09-core-interface.md`.
 - Open questions: none.

@@ -32,6 +32,7 @@ type RememberedLayout = {
   isLinkDetailsShown: boolean;
   areCommentsShown: boolean;
   areCommentFieldsShown: boolean;
+  areOtherCursorsShown: boolean;
   isRelationshipPopupExpanded: boolean;
   isNoteToolbarShown: boolean;
   isSnapToGridOn: boolean;
@@ -100,6 +101,8 @@ export class LayoutState {
   #rememberedCommentsShown = false;
   /** Whether every column in the Tables list shows its comment field (CO-12). */
   areCommentFieldsShown = $state(false);
+  /** Whether the pointers and the cursors of the others who are here show (RT-02.9), on a server. */
+  areOtherCursorsShown = $state(true);
   /** Whether the relationship popup shows every option or only the kind (RL-03). */
   isRelationshipPopupExpanded = $state(false);
   /**
@@ -174,6 +177,7 @@ export class LayoutState {
     this.#rememberedCommentsShown = rememberedLayout.areCommentsShown ?? false;
     this.areCommentsShown = this.#rememberedCommentsShown;
     this.areCommentFieldsShown = rememberedLayout.areCommentFieldsShown ?? false;
+    this.areOtherCursorsShown = rememberedLayout.areOtherCursorsShown ?? true;
     this.isRelationshipPopupExpanded = rememberedLayout.isRelationshipPopupExpanded ?? false;
     this.isNoteToolbarShown = rememberedLayout.isNoteToolbarShown ?? false;
     this.isSnapToGridOn = rememberedLayout.isSnapToGridOn ?? true;
@@ -258,6 +262,11 @@ export class LayoutState {
 
   toggleRelationshipPopupExpanded() {
     this.isRelationshipPopupExpanded = !this.isRelationshipPopupExpanded;
+    this.rememberLayout();
+  }
+
+  toggleOtherCursors() {
+    this.areOtherCursorsShown = !this.areOtherCursorsShown;
     this.rememberLayout();
   }
 
@@ -405,6 +414,7 @@ export class LayoutState {
       isLinkDetailsShown: this.isLinkDetailsShown,
       areCommentsShown: this.#rememberedCommentsShown,
       areCommentFieldsShown: this.areCommentFieldsShown,
+      areOtherCursorsShown: this.areOtherCursorsShown,
       isRelationshipPopupExpanded: this.isRelationshipPopupExpanded,
       isNoteToolbarShown: this.isNoteToolbarShown,
       isSnapToGridOn: this.isSnapToGridOn,

@@ -1,15 +1,21 @@
 // Who is here in the open diagram, for the editor (RT-02): what the live connection says of the others
 // goes to PeopleHere, and where this person is goes to the connection. The editor makes one with its
-// live connection; the canvas tells it of the pointer.
+// live connection; the canvas tells it of the pointer, and the code editor of its cursor.
 import type {
+  LiveBatchMessage,
+  LiveCodeEdits,
   LiveJoinedMessage,
   LivePeopleMessage,
   LivePosition,
 } from "@dbtablesketch/core-protocol";
 
+import { untrack } from "svelte";
+
+import type { CodeSync } from "#lib/features/code-mode/code-sync.svelte.ts";
 import type { SelectionState } from "#lib/state/selection-state.svelte.ts";
 import type { ViewportState } from "#lib/state/viewport-state.svelte.ts";
 
+import { CodePresence } from "./code-presence.ts";
 import { PeopleHere } from "./people-here.svelte.ts";
 import { presenceMessages } from "./presence-messages.ts";
 import { PresenceSender, type ScreenPoint } from "./presence-sender.ts";
@@ -27,12 +33,20 @@ export type DiagramPresenceOptions = {
   isCanvasUncovered: () => boolean;
   /** Runs `show` with a canvas on the page. */
   withCanvas: (show: () => void) => Promise<void>;
+  /** The text in the code editor. */
+  codeSync: CodeSync;
+  /** Asks the core how that text differs from the server's. */
+  readCodeEdits: () => Promise<LiveCodeEdits>;
+  /** View > Show other cursors. */
+  areOtherCursorsShown: () => boolean;
 };
 
 const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 
 export class DiagramPresence {
   readonly others = new PeopleHere();
+  /** The cursors in the code. */
+  readonly code: CodePresence;
   readonly #options: DiagramPresenceOptions;
   readonly #sender: PresenceSender;
   /** Set while a canvas is on the page. */
@@ -45,7 +59,18 @@ export class DiagramPresence {
       readPosition: (pointer) => this.#readPosition(pointer),
       send: options.send,
     });
+    this.code = new CodePresence({
+      sync: options.codeSync,
+      readCodeEdits: options.readCodeEdits,
+      areOtherCursorsShown: options.areOtherCursorsShown,
+      noteChange: () => this.#sender.noteChange(),
+      loadCursors: () => import("./code-cursors.ts"),
+    });
     this.#stopFollowing = $effect.root(() => {
+      $effect(() => {
+        void options.areOtherCursorsShown();
+        untrack(() => this.code.showOthersAnew());
+      });
       $effect(() => {
         const { selection, viewport } = options;
         void [selection.selectedIds, selection.selectedColumnId, selection.selectedRelationshipId];
@@ -62,12 +87,22 @@ export class DiagramPresence {
     if (message === null) {
       this.others.clear();
     } else {
-      this.others.take(message);
+      const hasNewcomer = this.others.take(message);
       if (message.type === "joined") {
         this.#sender.startAnew();
+      } else if (hasNewcomer) {
+        // They do not know how the code changed since the place in it was told.
+        this.#sender.noteChange();
       }
     }
-    this.#sender.setSomebodyHere(this.others.people.length > 0);
+    const isSomebodyHere = this.others.people.length > 0;
+    this.#sender.setSomebodyHere(isSomebodyHere);
+    this.code.takeOthers(this.others.codeSelections, isSomebodyHere);
+  }
+
+  /** The document has this batch now. */
+  takeBatch(message: LiveBatchMessage, isOwn: boolean): void {
+    this.code.takeBatch(message, isOwn);
   }
 
   /** The canvas is on the page, until the returned function is called. */
@@ -100,6 +135,7 @@ export class DiagramPresence {
 
   close(): void {
     this.#stopFollowing();
+    this.code.close();
     document.removeEventListener("visibilitychange", this.#leaveWhenHidden);
     this.#sender.stop();
     this.others.clear();
@@ -117,8 +153,7 @@ export class DiagramPresence {
     return {
       cursor: point && { x: roundTo(point.x, 0.5), y: roundTo(point.y, 0.5) },
       selection: selectionToSend(selection),
-      code_selection: null,
-      code_revision: null,
+      ...this.code.ownPosition,
       view: isCanvasSeen
         ? {
             x: Math.round(view.x),
