@@ -17,6 +17,11 @@ Whoever follows the contract is never refused by the core, and the other way rou
 - `readLinkChanges` in `apps/web/src/lib/features/diagram-links/link-changes.ts` reads a link's patch; its sentences are in `apps/web/src/lib/i18n/diagram-link-messages.ts`.
 - The website is a static export; `website/app/llms.txt/route.ts` shows how a file of its own is written at build time. `scripts/build-pages-site.ts` joins website and app.
 - There is no stable release yet. `scripts/ci/` has checks that read releases (`grep -rn releases scripts/ci`); a check that needs the network must not fail a pull request when GitHub does not answer.
+- D6 holds for `patch.apply` alone. The types it reads (position, move, bend, route, a record's cell) are also those of files, of `apply`, of undo and of live batches: those go on ignoring what they ignore today, or a newer file and an editor of another version would be refused. Show it with a test: a file and a live batch with such a field are read as before.
+- A `schema.add` and an `enum.add` with fields left out are taken by the core today, and links with them may exist: let the contract allow leaving them out, and keep the core as it is. When the types for that change the generated protocol types, look that nothing else has to change.
+- A proposal's `table.add` with `records` stays open for `proposals-server`: do not decide it here.
+- 1,079 characters are left of the 48,000: write the new length into Handoff.
+- Begin with the check runs of `572ab93b`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

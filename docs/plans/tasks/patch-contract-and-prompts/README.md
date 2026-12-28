@@ -90,6 +90,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Length: 46,921 characters of the 48,000. The bare schema was 73,455 with line breaks and 44,890 without; now each definition has a line of its own, and `op` and `kind` have descriptions too. 1,079 are left, so a longer description needs a shorter one elsewhere (D3).
 - Names for part 2: the refused operations are `$defs/RefusedOperation` (3) and `$defs/RefusedInProposal` (5 more) as an `enum`, from `REFUSED_OPERATIONS` (`editing/link_patch.rs`, which `patch.apply` uses) and `REFUSED_IN_PROPOSALS` (`patch_contract.rs`). Each operation is a definition under its own name, `$defs/table.add`. The package exports the file as `@dbtablesketch/core-protocol/schema-patch-contract.json`. `ajv` compiles it with `strict: true, allowUnionTypes: true`.
 - Size: `core.wasm` before `wasm-bindgen` has 1,714,901 bytes before and after this part, and `schemars` is in neither the server's nor the WebAssembly modules' dependencies.
+- Checked by the adviser on Status, D6, Handoff and the list of changed files; the diff is read while part 2 runs, and what is found goes into its tab. Its tests had not run yet
 - Left: parts 2 to 5.
 - For part 2, where the core and the contract still differ:
   - The core takes unknown fields in the places D6 names; the contract does not.
