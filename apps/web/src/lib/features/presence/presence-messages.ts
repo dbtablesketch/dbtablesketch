@@ -10,6 +10,8 @@ export const presenceMessages = {
     view: "Can view",
     comment: "Can comment",
   },
+  /** Why a click on an avatar goes nowhere: they read the code or the docs, or left the tab at it. */
+  notAtCanvas: "Not at the canvas now",
   /** An avatar's name for a screen reader (RT-02.9). */
   isEditing: (name: string) => `${name}, editing`,
   isViewing: (name: string) => `${name}, viewing`,

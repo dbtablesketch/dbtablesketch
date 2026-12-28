@@ -1,6 +1,6 @@
 // Saving a diagram of a server as it is changed (RT-07.1): one LiveSession for the diagram that is
 // open, the revision it leaves for whoever saves or tags it, and what waits for its confirmations.
-import type { EventPayload, LiveUnsentCode } from "@dbtablesketch/core-protocol";
+import type { EventPayload, LivePosition, LiveUnsentCode } from "@dbtablesketch/core-protocol";
 
 import { liveMessages } from "#lib/i18n/live-messages.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
@@ -52,6 +52,8 @@ export type LiveSavingOptions = {
   editor?: EditorStates;
   /** What the editor does when the person's level changes or their session ends (RT-04.3, RT-04.4). */
   access?: LiveAccessPorts;
+  /** Hears who else is here (RT-02). */
+  onPeople?: LiveSessionOptions["onPeople"];
   /** Replaced in tests. */
   showConflicts?: (conflicts: readonly Conflict[]) => void;
   showUnavailable?: () => void;
@@ -149,6 +151,11 @@ export class LiveSaving implements LiveSavingPort {
   /** The name of somebody whose change came in; null when nobody knows it. */
   nameOf(userId: string): string | null {
     return this.#live?.nameOf(userId) ?? null;
+  }
+
+  /** Tells the others where the person is (RT-02). */
+  sendPosition(position: LivePosition): void {
+    this.#live?.sendPosition(position);
   }
 
   get isInUse(): boolean {
@@ -390,6 +397,8 @@ export class LiveSaving implements LiveSavingPort {
           this.#access?.levelTold(access);
         }
       },
+      // Also when this one was left: that nobody is here any more is said then.
+      onPeople: this.#options.onPeople,
       onKept: (outcome) => {
         if (this.#live === live) {
           this.#keptTold(outcome);

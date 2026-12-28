@@ -4,3 +4,7 @@ export const loadPresenceViews =
   __APP_MODE__ === "server" || __HAS_DESIGN_PREVIEW__
     ? () => import("./presence-views.ts")
     : undefined;
+
+/** What follows the connection, which only a server has. */
+export const loadDiagramPresence =
+  __APP_MODE__ === "server" ? () => import("./diagram-presence.svelte.ts") : undefined;

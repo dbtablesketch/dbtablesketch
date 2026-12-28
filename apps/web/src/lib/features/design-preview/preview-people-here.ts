@@ -5,6 +5,9 @@ import type { LivePresentPerson } from "@dbtablesketch/core-protocol";
 
 export const previewOwnUserId = "ada";
 
+/** Those who have the code or the docs in front of them, so there is no canvas of theirs to go to. */
+export const previewPeopleElsewhere: readonly string[] = ["finn", "cleo"];
+
 type PreviewPerson = Pick<LivePresentPerson, "user_id" | "name" | "access"> &
   Partial<Pick<LivePresentPerson, "is_guest" | "cursor" | "selection">>;
 

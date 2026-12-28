@@ -83,6 +83,7 @@
   import { shownNameOf } from "#lib/features/canvas-ui/name-with-schema.ts";
   import { lineHoverText } from "#lib/features/canvas-ui/line-hover.ts";
   import { groupColorChoices } from "#lib/features/canvas-ui/group-colors.ts";
+  import type { DiagramPresence } from "#lib/features/presence/diagram-presence.svelte.ts";
   import {
     noteColorNames,
     resizedNoteBounds,
@@ -122,6 +123,7 @@
     buildFlowElements,
     drawnBoxOf,
     groupRegionFor,
+    rectanglesMeet,
     updateSelection,
     type BuildContext,
     type BuiltElements,
@@ -136,6 +138,7 @@
   import TableCollapsedNode from "./nodes/table-collapsed-node.svelte";
   import TableCompactNode from "./nodes/table-compact-node.svelte";
   import TableNodeView from "./nodes/table-node.svelte";
+  import { loadOtherPeopleLayer } from "./load-other-people-layer.ts";
   import PlainLinesLayer from "./plain-lines-layer.svelte";
   import { areLinked, type LinkEnd } from "./relationship-kinds.ts";
   import RelationshipPopup from "./relationship-popup.svelte";
@@ -160,9 +163,18 @@
     documentVersion: number;
     /** Levels of detail and rectangles when zoomed out, from Preferences (CV-25). */
     isOptimizedViewOn: boolean;
+    /** Who else is here (RT-02); null without a live connection. */
+    presence?: DiagramPresence | null;
   };
 
-  let { session, index, renderCache, documentVersion, isOptimizedViewOn }: Props = $props();
+  let {
+    session,
+    index,
+    renderCache,
+    documentVersion,
+    isOptimizedViewOn,
+    presence = null,
+  }: Props = $props();
 
   const nodeTypes = {
     table: TableNodeView,
@@ -267,6 +279,15 @@
       flowViewport.zoom < rectanglesDrawingBelowZoom &&
       isRectanglesDrawing(flowViewport.zoom, tablesInViewCount, isOptimizedViewOn),
   );
+  /** The tables that are rectangles near the view, for what others have selected (RT-02.3). */
+  function readRectangleTables() {
+    // The rectangle of the last answer, which comes with its objects.
+    void renderCache.objects;
+    const area = renderCache.rect;
+    return isDrawingRectangles && area !== null
+      ? index.tables.filter((table) => rectanglesMeet(table, area))
+      : [];
+  }
   /** The lines in the core's last answer, drawn as hairlines between table centres (D3). */
   const rectangleLines = $derived.by(() => {
     const lines: RectangleLine[] = [];
@@ -2766,6 +2787,20 @@
          highlighted, one path each in Svelte Flow's back layer under the edges and tables. -->
     {#if plainLines.length > 0}
       <PlainLinesLayer {plainLines} view={screenView} />
+    {/if}
+    {#if presence && container && loadOtherPeopleLayer}
+      {#await loadOtherPeopleLayer() then OtherPeopleLayer}
+        <OtherPeopleLayer
+          {presence}
+          {container}
+          view={flowViewport}
+          {nodes}
+          {edges}
+          {plainLines}
+          areCommentsShown={layout.areCommentsShown}
+          {readRectangleTables}
+        />
+      {/await}
     {/if}
     <!-- Snap guides and the lasso in the view's own zoomed layer, as the design preview draws
          them in its scaled one, above every table (also the selected ones Svelte Flow lifts to

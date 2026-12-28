@@ -106,6 +106,7 @@
   } from "#lib/features/live/load-live-saving.ts";
   import { showRemovalNotice } from "#lib/features/live/removal-notice.ts";
   import { loadPresenceViews } from "#lib/features/presence/load-presence.ts";
+  import { presenceMessages } from "#lib/features/presence/presence-messages.ts";
   import {
     listOtherPointers,
     listOtherSelections,
@@ -160,7 +161,11 @@
   import InspectorPanel from "./inspector/inspector-panel.svelte";
   import { providePreviewDiagram } from "./preview-diagram.svelte.ts";
   import { documentFromSample } from "./preview-document.ts";
-  import { previewEverybodyHere, previewOwnUserId } from "./preview-people-here.ts";
+  import {
+    previewEverybodyHere,
+    previewOwnUserId,
+    previewPeopleElsewhere,
+  } from "./preview-people-here.ts";
   import { choosePreviewFolder } from "./preview-folder.ts";
   import { PreviewSaving } from "./preview-saving.svelte.ts";
   import { previewPlaygroundLinkMaker } from "./preview-snapshots.ts";
@@ -1389,7 +1394,12 @@
       {#snippet peopleHere()}
         {#if arePeopleShown && loadPresenceViews}
           {#await loadPresenceViews() then { PeopleAvatars }}
-            <PeopleAvatars people={otherPeople} onShowPerson={showPerson} />
+            <PeopleAvatars
+              people={otherPeople}
+              onShowPerson={showPerson}
+              whyNotShown={({ userId }) =>
+                previewPeopleElsewhere.includes(userId) ? presenceMessages.notAtCanvas : null}
+            />
           {/await}
         {/if}
       {/snippet}

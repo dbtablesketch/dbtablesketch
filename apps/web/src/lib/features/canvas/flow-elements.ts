@@ -796,7 +796,7 @@ export function groupRegionFor(
   };
 }
 
-function rectanglesMeet(first: Rect, second: Rect): boolean {
+export function rectanglesMeet(first: Rect, second: Rect): boolean {
   return (
     first.x <= second.x + second.w &&
     first.x + first.w >= second.x &&

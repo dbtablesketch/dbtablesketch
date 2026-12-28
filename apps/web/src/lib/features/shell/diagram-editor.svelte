@@ -148,6 +148,8 @@
     loadRefusedChangesDialog,
     loadSignedOutBanner,
   } from "#lib/features/live/load-live-saving.ts";
+  import type { DiagramPresence } from "#lib/features/presence/diagram-presence.svelte.ts";
+  import { loadDiagramPresence, loadPresenceViews } from "#lib/features/presence/load-presence.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
@@ -245,6 +247,7 @@
     isServerMode && storage.diagrams instanceof ServerStorage ? storage.diagrams : null;
   /** Live editing (RT-07.1); a constant here for the same reason as the next one. */
   const loadLive = loadLiveSaving;
+  const loadPresence = loadDiagramPresence;
   /** Manage access's people and groups (TM-04); a constant here, so its check holds in a function. */
   const loadPeopleRequests = loadServerPeopleAccess;
   /**
@@ -338,6 +341,8 @@
   }
   /** Live editing of the open diagram, for what the port of the controller does not have. */
   let liveSaving = $state.raw<LiveSaving | null>(null);
+  /** Who else is here (RT-02), beside it. */
+  let presence = $state.raw<DiagramPresence | null>(null);
   const controller = provideDiagramStorageController(
     new DiagramStorageController({
       session,
@@ -354,9 +359,21 @@
       afterServerSave: (savedDiagramId) => noteServerSave(savedDiagramId),
       onFileChanged: (notice) => diagramCommands.tellFileChanged(notice),
       loadLive:
-        serverStorage && loadLive
+        serverStorage && loadLive && loadPresence
           ? async (events) => {
-              const { LiveSaving } = await loadLive();
+              const [{ LiveSaving }, { DiagramPresence }] = await Promise.all([
+                loadLive(),
+                loadPresence(),
+              ]);
+              if (!isEditorClosed) {
+                presence = new DiagramPresence({
+                  send: (position) => liveSaving?.sendPosition(position),
+                  selection,
+                  viewport,
+                  isCanvasUncovered: () => comparedVersion === null && !host.isBehindDocs,
+                  withCanvas: (show) => withCanvasShown(layout, show),
+                });
+              }
               const editor = { session, index, selection, expandedTables };
               liveSaving = new LiveSaving(
                 {
@@ -365,6 +382,7 @@
                   drafts: storage.recoveryDrafts,
                   appVersion,
                   onAdopted: readCodeAgain,
+                  onPeople: (message) => presence?.take(message),
                   editor,
                   access: {
                     mayChange: isChangeAllowed,
@@ -1616,6 +1634,7 @@
     tabLock.close();
     controller.stopAutosave();
     controller.closeLive();
+    presence?.close();
     dismissFileChangedNotice();
     session.close();
   });
@@ -2196,6 +2215,14 @@
               /><LevelBadge {access} />{/await}
           {/if}
         {/snippet}
+        {#snippet peopleHere()}
+          {#if presence && presence.others.people.length > 0 && loadPresenceViews}
+            {@const { others, showPerson, whyNotShown } = presence}
+            {#await loadPresenceViews() then { PeopleAvatars }}
+              <PeopleAvatars people={others.people} onShowPerson={showPerson} {whyNotShown} />
+            {/await}
+          {/if}
+        {/snippet}
         {#snippet afterViewSwitch()}
           <DocsLinkButton {docsAddress} />
           {#if canSaveToAccount}
@@ -2339,6 +2366,7 @@
               {renderCache}
               {documentVersion}
               isOptimizedViewOn={viewPreferences.isOptimizedViewOn}
+              {presence}
             />
           {/snippet}
         </CodeSplit>

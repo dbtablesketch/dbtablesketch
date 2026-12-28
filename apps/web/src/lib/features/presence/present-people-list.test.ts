@@ -1,35 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import type { LivePresentPerson } from "@dbtablesketch/core-protocol";
-
 import { initials, noNameSign } from "./initials.ts";
 import { personColorNumber } from "./person-colors.ts";
+import { tabOf } from "./person-tab-steps.ts";
 import {
   listOtherPointers,
   listOtherSelections,
   listPresentPeople,
 } from "./present-people-list.ts";
 import { placeSelections } from "./selected-place.ts";
-
-function tabOf(
-  connectionId: string,
-  userId: string,
-  details: Partial<LivePresentPerson> = {},
-): LivePresentPerson {
-  return {
-    connection_id: connectionId,
-    user_id: userId,
-    name: `${userId} Example`,
-    access: "edit",
-    is_guest: false,
-    cursor: null,
-    selection: [],
-    code_selection: null,
-    code_revision: null,
-    view: null,
-    ...details,
-  };
-}
 
 const everybody = [
   tabOf("sara-1", "sara", { cursor: { x: 10, y: 20 }, selection: ["orders"] }),

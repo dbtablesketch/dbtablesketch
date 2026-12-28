@@ -50,6 +50,22 @@ test.describe("on a wide screen", () => {
     await expectNoAxeViolationsInBothThemes(page, "the menu of more people", true);
   });
 
+  test("RT-02.5 an avatar and a menu item say when their person is not at the canvas", async ({
+    page,
+  }) => {
+    await open(page, "many-people");
+    await expect(avatars(page).first()).toHaveAttribute("aria-disabled", "false");
+    const finn = page.getByRole("button", { name: "Finn, editing" });
+    await expect(finn).toHaveAttribute("aria-disabled", "true");
+    await finn.hover();
+    await expect(page.getByText("Not at the canvas now", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "+3 more people here" }).click();
+    const cleo = page.getByRole("menuitem", {
+      name: "Cleo Example, editing, Not at the canvas now",
+    });
+    await expect(cleo).toHaveAttribute("aria-disabled", "true");
+  });
+
   test("RT-02.9 the avatars and the menu are reached and used by keyboard", async ({ page }) => {
     await open(page, "many-people");
     await avatars(page).first().focus();

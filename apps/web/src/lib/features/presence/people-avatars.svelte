@@ -1,7 +1,8 @@
 <script lang="ts">
   // The avatars of who else has the diagram open, in the top bar (RT-02.1): up to 5, then "+n" with
   // the rest in a menu, and on a narrow screen one button with everybody in its menu. A click or
-  // Enter shows what that person looks at (RT-02.5).
+  // Enter shows what that person looks at (RT-02.5); who has no canvas in front of them has the
+  // reason in the tooltip and the menu instead.
   import UsersIcon from "@lucide/svelte/icons/users";
 
   import * as DropdownMenu from "@dbtablesketch/ui/components/ui/dropdown-menu/index.js";
@@ -14,9 +15,11 @@
   type Props = {
     people: readonly PresentPerson[];
     onShowPerson: (person: PresentPerson) => void;
+    /** Why there is nothing to show of the person; null when there is. */
+    whyNotShown?: (person: PresentPerson) => string | null;
   };
 
-  let { people, onShowPerson }: Props = $props();
+  let { people, onShowPerson, whyNotShown = () => null }: Props = $props();
 
   const avatarCount = 5;
   const peopleWithAvatar = $derived(people.slice(0, avatarCount));
@@ -48,16 +51,22 @@
 {#snippet peopleMenu(listedPeople: readonly PresentPerson[])}
   <DropdownMenu.Content align="end" class="w-60" aria-label={presenceMessages.peopleHere}>
     {#each listedPeople as person (person.userId)}
+      {@const reason = whyNotShown(person)}
       <!-- Named by its content, not a label, which would have to hold the initials it shows. The name
            comes first, for typing its first letters. -->
-      <DropdownMenu.Item onSelect={() => onShowPerson(person)}>
+      <DropdownMenu.Item disabled={reason !== null} onSelect={() => onShowPerson(person)}>
         <span class="sr-only"
-          >{[accessibleName(person), detailsOf(person)].filter(Boolean).join(", ")}</span
+          >{[accessibleName(person), detailsOf(person), reason].filter(Boolean).join(", ")}</span
         >
         <span aria-hidden="true" class={avatarShape} style={personSurfaceStyle(person.colorNumber)}
           >{person.initials}</span
         >
-        <span aria-hidden="true" class="min-w-0 flex-1 truncate">{person.name}</span>
+        <span aria-hidden="true" class="flex min-w-0 flex-1 flex-col">
+          <span class="truncate">{person.name}</span>
+          {#if reason !== null}
+            <span class="text-xs">{reason}</span>
+          {/if}
+        </span>
         <span aria-hidden="true" class="shrink-0 text-xs text-muted-foreground"
           >{detailsOf(person)}</span
         >
@@ -74,12 +83,19 @@
     >
       <Tooltip.Provider>
         {#each peopleWithAvatar as person (person.userId)}
+          {@const reason = whyNotShown(person)}
           <Tooltip.Root>
+            <!-- Not `disabled`: it is still reached by Tab and says who it is and why. -->
             <Tooltip.Trigger
-              class="relative {avatarShape} {focusOutline}"
+              class="relative {avatarShape} {focusOutline} aria-disabled:cursor-default"
               style={personSurfaceStyle(person.colorNumber)}
+              aria-disabled={reason !== null}
               data-person-avatar={person.userId}
-              onclick={() => onShowPerson(person)}
+              onclick={() => {
+                if (reason === null) {
+                  onShowPerson(person);
+                }
+              }}
             >
               <span aria-hidden="true" data-person-initials>{person.initials}</span>
               <span class="sr-only">{accessibleName(person)}</span>
@@ -90,6 +106,9 @@
                 <span class="font-medium break-words">{person.name}</span>
                 {#if detailsOf(person) !== ""}
                   <span>{detailsOf(person)}</span>
+                {/if}
+                {#if reason !== null}
+                  <span>{reason}</span>
                 {/if}
               </span>
             </Tooltip.Content>
