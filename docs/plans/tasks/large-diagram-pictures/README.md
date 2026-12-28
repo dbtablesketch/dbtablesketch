@@ -67,7 +67,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 What stops the page
-- [ ] Part 2 Drawn in steps
+- [x] Part 2 Drawn in steps
 - [ ] Part 3 The same picture, of the right revision
 - [ ] Part 4 Controls the keyboard reaches, and ready
 
@@ -87,24 +87,22 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Under way: part 2. On `d978740c` the private diagram has no task over 50 ms at all; the public one had some in unpacking the core's answer (87 ms), now read in parts, and in painting (52 ms), now in smaller layers. Waits for the `performance` job.
-- Done: part 1. `apps/web/tests/performance/pictures-speed.spec.ts` types alone in the 2,000-table text on the server build until the thumbnail is sent, and in a public diagram until the share image is sent too. It prints the long tasks, their causes and their scripts, and fails on no number. With `budget.longestTaskMilliseconds` (50) it would fail today: the longest task was **2,563 ms** (private) and **2,612 ms** (public).
-- The numbers are from the `performance` job of `b915f7ae` (run 52308140748), one run each. The temporary worker probe of that commit is removed again; it made the `js` job fail there.
-- Causes of the thumbnail, the largest first (private / public). They come in two tasks: the first (694 / 651 ms) is the answer, the planning and the writing, the second (2,563 / 2,612 ms) the rest.
-  1. Decoding the SVG: about 1,410 / 1,430 ms of the second task, with no script of ours in it.
-  2. Painting it on 265 by 398 pixels: 910 / 936 ms.
-  3. Writing the SVG: 334 + 264 / 282 + 275 ms. One of the two is only for the size.
-  4. The file (`convertToBlob`): 242 / 245 ms at its start on the page, 268 ms in all.
-  5. Unpacking the answer of `render.get`: 25 / 22 ms. Under 50 ms, so it need not be asked for in parts.
-  6. Planning: 2 to 4 ms each time, so the size can be asked for from the plan alone.
-  7. Reading the pixels: the thumbnail does not do it today.
-- Causes of the share image: its layers made no task over 50 ms (decoding is waited for in 608 small ones; painting at most 19 ms, reading a pixel at most 36 ms, writing at most 50 ms each). What did, twice, was **about 133 ms** right after the stored diagram came in: a script after `Response.json` that is most probably `documentBytes` (`diagram-document.ts`, called by `readPublicDocument`), which writes the whole document as JSON again. That was read from the code, not from a source map; since then the recorder names it as "writing JSON", so the next log settles it.
-- Also seen: the share image is drawn whole at 2,732 by 4,096, found to be over 5 MiB, and drawn whole again at 1,932 by 2,896. No long task, but twice the work.
-- A worker (step 5 of the Code section), measured in Chromium only, since CI installs no other browser: `createImageBitmap` of an SVG fails with `InvalidStateError`, there is no `Image`, texts have the widths of the page in both font stacks (difference 0), and 2,000 simple cards take 96 ms. Against the SVG 0 pixels differ at scale 1 and 0.5, and 50 of 676 at 0.1 (by up to 40 of 255). The card had no shadow, icon or cut text. Firefox and WebKit are not measured (verify before anyone builds on it). See D6.
-- Differences from the Code section: the diagram has `budget.manyTablesCount` (2,000) tables, since `budget.tableCount` is 500. It is the text of `generateLargeDbml`, which the typing steps know. Typing goes on until the thumbnail is sent and then stops, because a share image that is no longer the newest is not sent. `openLargeText` moved from `presence-speed.spec.ts` to `live-speed-pages.ts`, and `code-typing-pages.ts` exports its recorder.
-- For part 2: make this test strict and keep `picture-recorder.ts` for its causes. "Planning" and "writing" are told apart by the text measurer's canvas of 1 by 1 pixel and the first measured text, so keep those or change the recorder with them. `canvasPatterns` in `scripts/ci/changes.ts` has neither `features/thumbnails/` nor `features/sharing/`: without them a later pull request that changes only the pictures does not run this test.
-- Checked by the adviser on both commits, the numbers and the causes read, nothing to change; the performance job of its head commit had not run yet
-- Left: parts 2 to 4. CI on the head commit is still open but for the `performance` job. `bun run check` on the laptop stops at the WebAssembly modules, which are not built in this worktree; nothing else is wrong there.
-- Decisions: D6.
-- Files: `apps/web/tests/performance/` (`pictures-speed.spec.ts`, `picture-recorder.ts`, `code-typing-pages.ts`, `live-speed-pages.ts`, `presence-speed.spec.ts`).
+- Done: parts 1 and 2. Part 2's numbers are from the `performance` job of `f3fd1582`, for a minute of typing and moving a table in the 2,000-table diagram, until the pictures were sent.
+  - Private: no task over 50 ms. Public: one of 51 ms in the first round (writing one layer took 50 ms, a single time), none in the second. In the re-run the same: one of 53 ms (no script and none of our timings in it, probably the browser clearing up; it was not traced), then none. So the margin is thin, and the public test needed its second attempt both times. The same work with the pictures switched off: none. Before: 2,563 and 2,612 ms.
+  - `pictures-speed.spec.ts` is strict now, with the live budget's two attempts (`budget.attempts`, as its neighbors). It counts for the pictures all of a long task that no script of the editor's own explains (D11), and logs every other one too.
+- How the pictures are drawn now:
+  - Both read the diagram with `CoreSession.renderInParts` (D8), take their size from `diagramImageSize`, paint `diagramSvgLayers` with a pause before each step and write the file in `image-writer-worker.ts` (WebP at 0.82, then 0.6 from the same pixels; PNG).
+  - The pauses are in `canvas-ui/image-export/drawing-pace.ts`. `ThumbnailUploader.flush` hurries the picture on its way (D4) and waits until it is drawn (D7).
+  - A share image that a newer save overtook stops at its next step; the next begins after 2 seconds without a change (D10). One over 5 MiB makes the next begin at the size that fitted (D9); a fresh page still draws the first one twice.
+  - `readPublicDocument` hands on the bytes that the server answered. The log of `6cb722a8` named "writing JSON" for the 133 ms.
+- What is left behind: every decoded SVG layer is a whole document, and the browser clears them up in steps that were 45 to 73 ms while share images were drawn for nothing. More drawing brings that back, so draw nothing that is not sent.
+- For part 3:
+  - `renderInParts` compares `session.revision`, which is the core's own count and not the server's revision: PF-04.3 still needs the two read together.
+  - Give the 60 seconds of PF-04.4 with care: 152 layers of a thumbnail took about 8 seconds of idle moments on CI's runner, and a first share image over 5 MiB has about 600 layers.
+  - An overtaken share image ends by an error thrown from `pause`, which the sender drops like any failure.
+- Sizes: all JavaScript 1,041,778 bytes gzip (1,040,561 before; budget 1,046,000), the first load 177,553 (176,916 before; budget 190,000). No budget was raised. The static build gets the new lines of the image export, the session and the thumbnail's own chunk, which it never loads, and nothing of the share image.
+- Checks: on `f3fd1582` RT-01.2 (`live-speed.spec.ts`) failed with single stalls of 215 to 348 ms among times of about 48 ms; it draws no picture. In the job's one re-run it passed (68 ms at most), and with it all 62 checks of that commit. `dashboard-thumbnails.spec.ts`, `live-pictures.spec.ts` and `sharing-image.spec.ts` pass unchanged. CI on the commit of this handover is still open.
+- Left: parts 3 and 4.
+- Decisions: D7 to D11.
+- Files: `apps/web/src/lib/features/canvas-ui/image-export/`, `features/thumbnails/`, `features/sharing/share-image*.ts`, `lib/state/core-session.svelte.ts`, `lib/storage/server-request.ts` and `server-storage.ts`, `lib/server-api/document-in-answer.ts`, `apps/web/tests/performance/` (`pictures-speed.spec.ts`, `pictures-speed-pages.ts`, `picture-recorder.ts`), `scripts/ci/changes.ts`. In `diagram-editor.svelte` only `pause` is handed on.
 - Open questions: none.
