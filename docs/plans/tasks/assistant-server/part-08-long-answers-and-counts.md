@@ -16,6 +16,12 @@ A schema of 200 tables arrives whole, and an admin knows what it cost.
 - A message that failed before any text does not count, so it is counted when the first text or part is there, once.
 - Rows older than 30 days go with the daily clean-up (`crates/dbtablesketch-server/src/features/audit/daily_clean_up.rs`, `api_tokens/daily_clean_up.rs` are the pattern).
 - Two answers of one person cannot run at once, so the count needs no lock of its own on one server; two servers on one PostgreSQL do.
+- Push nothing until the jobs `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit named below have ended. GitHub's queue is long today, so write the whole part first and look at the jobs then.
+- #1385 changes the names of the CI jobs (part 7's facts); when it has merged, bring `develop` in before your push. The license becomes Apache-2.0 (D38 in `docs/plans/04-decisions.md`, #1389): no code from a GPL or AGPL project, and no such dependency.
+- Seen in the review of part 7: when the browser goes away during `AnsweringService::prepare`, the `AnswerPlace` is dropped while the blocking thread still reads the diagram, so somebody who asks and hangs up again and again runs many of them at once. Move the place into the blocking work and give it back with its result, as D37 does for the import place, with a test.
+- The daily limit is judged before the place is taken and counted once, with the first thing shown. Two servers on one PostgreSQL must not both take the last message: count and judge in one statement or transaction.
+- Parts that come back with Continue count for the 500 tables and the 10 MB again, and are bounded before they are run.
+- Begin with the check runs of `b6abc220`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
