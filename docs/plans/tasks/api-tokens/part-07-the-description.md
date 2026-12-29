@@ -17,6 +17,8 @@ The document says exactly what the router does.
 - The published schema of OpenAPI 3.1 is a JSON Schema of draft 2020-12 with `$dynamicRef`: a copy goes into the tests with its license notice, since CI has no network there.
 - AP-11.3 (every answer against its schema) is `api-reading`'s, but a helper that checks one answer costs little here and finds mistakes in this document.
 - The file goes into the binary with `include_str!` and counts for the Docker image's budget.
+- Hold your first push until the jobs on the commit you start from have ended: the tests of parts 5 and 6 have no result yet, since each push cancelled the run before. Mend what they found in a commit of its own.
+- Begin with the check runs of `6729ef26`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
