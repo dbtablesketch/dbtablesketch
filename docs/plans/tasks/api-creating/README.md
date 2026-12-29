@@ -126,9 +126,10 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For a new route with a body: its example goes into `example_body` in `tests/common/v1_requests.rs`, a new field of `AppState` into `tests/common/mod.rs`, and a new table that names a diagram into `tests/diagram_moves.rs`.
 - For the adviser: `assistant-server` has a migration 0025 of its own and moves up, since this task merges first. The app's `#dbml=` link ignores `database_type` (D6), a small fix of its own.
 - Known limits: a key that cannot be freed because the database fails at that moment answers `still_creating` until the next start or for 24 hours. Ten bodies of 64 MiB, the default limit, are 640 MiB as they come in (D18); the admin's `DBTABLESKETCH_MAX_DIAGRAM_BYTES` bounds it.
-- Sizes: the image is 24,397,156 bytes (gzip) on `7834533f`, budget 26,740,000 (D15). The binary alone is not measured: no job on a pull request writes its size, and the image is little more than the binary.
+- Sizes: the image is 24,397,156 bytes (gzip) on `7834533f`, budget 26,740,000 (D15). The binary alone is not measured: no job on a pull request writes its size.
 - Ran: `cargo fmt --check` and `bun run check` (only the five known errors about WASM modules that are not built here). No clippy on the laptop, since this part changed no Rust but test files.
 - CI: open on this part's commit; the new tests (`ap_06_1_each_example_of_the_description_makes_its_diagram`, `api-creating-whole.spec.ts`) run there for the first time.
+- Files: `openapi/v1.json`, `tests/openapi_document.rs`, `tests/v1_creating.rs`, `tests/v1_creating_documents.rs`, `api-creating-whole.spec.ts`, `api-token-steps.ts`, `api-token-messages.ts`, `CHANGELOG.md`, `09-core-interface.md`, `10-architecture.md`.
 - Decisions: D1 to D25, none new.
 - Left: the merge and the fold, by the adviser.
 - Open questions: none.
