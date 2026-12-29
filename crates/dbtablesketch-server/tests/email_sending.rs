@@ -4,7 +4,7 @@
 
 mod common;
 
-use std::net::{Ipv4Addr, TcpListener};
+use std::net::Ipv4Addr;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -17,6 +17,7 @@ use dbtablesketch_server::features::email::settings::{
 };
 use dbtablesketch_server::infrastructure::smtp_sender::{SEND_TIME_LIMIT, SmtpSender};
 use serde_json::{Value, json};
+use tokio::net::TcpSocket;
 
 use common::email_server::{EmailServer, TEST_MAIL_PATH, mail_password};
 use common::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan, MAIL_USERNAME, SmtpMoment};
@@ -175,11 +176,12 @@ async fn sv_11_4_a_failure_without_a_reply_names_its_step() {
     assert_eq!(failed_reply(&answer, "tls", case), Value::Null);
     assert!(mail_server.received().sign_ins.is_empty(), "{case}");
 
-    // A port nothing listens on: the listener is gone at the end of the line.
-    let closed_port = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .and_then(|listener| listener.local_addr())
-        .expect("a free port")
-        .port();
+    // A port nothing listens on. The socket keeps it, or another test could get it and answer.
+    let silent_socket = TcpSocket::new_v4().expect("a socket");
+    silent_socket
+        .bind((Ipv4Addr::LOCALHOST, 0).into())
+        .expect("a free port");
+    let closed_port = silent_socket.local_addr().expect("its address").port();
     server
         .save_accepted(json!({ "port": closed_port, "password": mail_password() }))
         .await;

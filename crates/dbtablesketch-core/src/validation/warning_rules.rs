@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::column_type_text::column_type_text;
+use crate::column_type_text::{array_suffix, column_type_text};
 use crate::model::{
     Column, ColumnType, Diagram, Dialect, IndexKind, IndexPart, Relationship, RelationshipEnd,
     RelationshipKind, Table,
@@ -127,7 +127,7 @@ fn canonical_type_name(dialect: Dialect, column: &Column) -> String {
             name, array_dims, ..
         } => (compared_type_name(dialect, name), *array_dims),
     };
-    format!("{name}{}", "[]".repeat(array_dimensions as usize))
+    format!("{name}{}", array_suffix(array_dimensions))
 }
 
 fn compared_type_name(dialect: Dialect, type_name: &str) -> String {

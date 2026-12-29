@@ -1,0 +1,1224 @@
+{
+  "data": {
+    "revision": 1,
+    "name": "Online shop",
+    "dialect": "sqlite",
+    "tables": [
+      {
+        "id": "users",
+        "schema": null,
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": "varchar(255)",
+            "enum": null,
+            "primary_key": false,
+            "unique": true
+          },
+          {
+            "id": "users.name",
+            "name": "name",
+            "type": "varchar(120)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "users.phone",
+            "name": "phone",
+            "type": "varchar(32)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "users.created_at",
+            "name": "created_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "orders",
+        "schema": null,
+        "name": "orders",
+        "columns": [
+          {
+            "id": "orders.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "orders.user_id",
+            "name": "user_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "orders.status",
+            "name": "status",
+            "type": "varchar(32)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "orders.total_cents",
+            "name": "total_cents",
+            "type": "integer",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "orders.note",
+            "name": "note",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "orders.placed_at",
+            "name": "placed_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "order_items",
+        "schema": null,
+        "name": "order_items",
+        "columns": [
+          {
+            "id": "order_items.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "order_items.order_id",
+            "name": "order_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "order_items.product_id",
+            "name": "product_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "order_items.quantity",
+            "name": "quantity",
+            "type": "integer",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "order_items.price_cents",
+            "name": "price_cents",
+            "type": "integer",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "products",
+        "schema": null,
+        "name": "products",
+        "columns": [
+          {
+            "id": "products.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "products.category_id",
+            "name": "category_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "products.name",
+            "name": "name",
+            "type": "varchar(200)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "products.price_cents",
+            "name": "price_cents",
+            "type": "integer",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "products.stock",
+            "name": "stock",
+            "type": "integer",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "categories",
+        "schema": null,
+        "name": "categories",
+        "columns": [
+          {
+            "id": "categories.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "categories.name",
+            "name": "name",
+            "type": "varchar(120)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "categories.slug",
+            "name": "slug",
+            "type": "varchar(120)",
+            "enum": null,
+            "primary_key": false,
+            "unique": true
+          }
+        ]
+      },
+      {
+        "id": "reviews",
+        "schema": null,
+        "name": "reviews",
+        "columns": [
+          {
+            "id": "reviews.product_id",
+            "name": "product_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "reviews.user_id",
+            "name": "user_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "reviews.rating",
+            "name": "rating",
+            "type": "smallint",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "reviews.body",
+            "name": "body",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "user_profiles",
+        "schema": null,
+        "name": "user_profiles",
+        "columns": [
+          {
+            "id": "user_profiles.user_id",
+            "name": "user_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "user_profiles.display_name",
+            "name": "display_name",
+            "type": "varchar(80)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "user_profiles.avatar_url",
+            "name": "avatar_url",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "user_profiles.birthday",
+            "name": "birthday",
+            "type": "date",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "payments",
+        "schema": null,
+        "name": "payments",
+        "columns": [
+          {
+            "id": "payments.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "payments.order_id",
+            "name": "order_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "payments.coupon_id",
+            "name": "coupon_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "payments.method",
+            "name": "method",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "payments.amount_cents",
+            "name": "amount_cents",
+            "type": "integer",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "payments.paid_at",
+            "name": "paid_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "coupons",
+        "schema": null,
+        "name": "coupons",
+        "columns": [
+          {
+            "id": "coupons.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "coupons.code",
+            "name": "code",
+            "type": "varchar(32)",
+            "enum": null,
+            "primary_key": false,
+            "unique": true
+          },
+          {
+            "id": "coupons.kind",
+            "name": "kind",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "coupons.percent_off",
+            "name": "percent_off",
+            "type": "smallint",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "coupons.expires_at",
+            "name": "expires_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "shipment_events",
+        "schema": null,
+        "name": "shipment_events",
+        "columns": [
+          {
+            "id": "shipment_events.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "shipment_events.shipment_id",
+            "name": "shipment_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "shipment_events.status",
+            "name": "status",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "shipment_events.happened_at",
+            "name": "happened_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "shipments",
+        "schema": null,
+        "name": "shipments",
+        "columns": [
+          {
+            "id": "shipments.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "shipments.order_id",
+            "name": "order_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "shipments.from_warehouse_id",
+            "name": "from_warehouse_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "shipments.to_warehouse_id",
+            "name": "to_warehouse_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "shipments.status",
+            "name": "status",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "shipments.shipped_at",
+            "name": "shipped_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "warehouses",
+        "schema": null,
+        "name": "warehouses",
+        "columns": [
+          {
+            "id": "warehouses.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "warehouses.code",
+            "name": "code",
+            "type": "varchar(16)",
+            "enum": null,
+            "primary_key": false,
+            "unique": true
+          },
+          {
+            "id": "warehouses.city",
+            "name": "city",
+            "type": "varchar(120)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "supplier_warehouses",
+        "schema": null,
+        "name": "supplier_warehouses",
+        "columns": [
+          {
+            "id": "supplier_warehouses.warehouse_id",
+            "name": "warehouse_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "supplier_warehouses.supplier_id",
+            "name": "supplier_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "supplier_warehouses.lead_time_days",
+            "name": "lead_time_days",
+            "type": "smallint",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "suppliers",
+        "schema": null,
+        "name": "suppliers",
+        "columns": [
+          {
+            "id": "suppliers.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "suppliers.name",
+            "name": "name",
+            "type": "varchar(120)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "suppliers.country",
+            "name": "country",
+            "type": "char(2)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "audit_events",
+        "schema": null,
+        "name": "audit_events",
+        "columns": [
+          {
+            "id": "audit_events.id",
+            "name": "id",
+            "type": "integer",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "audit_events.occurred_at",
+            "name": "occurred_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.actor_id",
+            "name": "actor_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.actor_kind",
+            "name": "actor_kind",
+            "type": "varchar(16)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.entity_table",
+            "name": "entity_table",
+            "type": "varchar(64)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.entity_id",
+            "name": "entity_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.action",
+            "name": "action",
+            "type": "varchar(16)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.before_values",
+            "name": "before_values",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.after_values",
+            "name": "after_values",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.ip_address",
+            "name": "ip_address",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.user_agent",
+            "name": "user_agent",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "audit_events.request_id",
+            "name": "request_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": true
+          },
+          {
+            "id": "audit_events.note",
+            "name": "note",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "customer_loyalty_program_memberships",
+        "schema": null,
+        "name": "customer_loyalty_program_memberships",
+        "columns": [
+          {
+            "id": "customer_loyalty_program_memberships.id",
+            "name": "id",
+            "type": "text",
+            "enum": null,
+            "primary_key": true,
+            "unique": false
+          },
+          {
+            "id": "customer_loyalty_program_memberships.user_id",
+            "name": "user_id",
+            "type": "text",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "customer_loyalty_program_memberships.tier",
+            "name": "tier",
+            "type": "varchar(16)",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          },
+          {
+            "id": "customer_loyalty_program_memberships.last_tier_change_notification_sent_at",
+            "name": "last_tier_change_notification_sent_at",
+            "type": "datetime",
+            "enum": null,
+            "primary_key": false,
+            "unique": false
+          }
+        ]
+      },
+      {
+        "id": "archived_orders",
+        "schema": null,
+        "name": "archived_orders",
+        "columns": []
+      }
+    ],
+    "relationships": [
+      {
+        "id": "orders.user_id->users.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "orders",
+            "schema": null,
+            "name": "orders"
+          },
+          "columns": [
+            {
+              "id": "orders.user_id",
+              "name": "user_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "users",
+            "schema": null,
+            "name": "users"
+          },
+          "columns": [
+            {
+              "id": "users.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "restrict",
+        "on_update": null
+      },
+      {
+        "id": "order_items.order_id->orders.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "order_items",
+            "schema": null,
+            "name": "order_items"
+          },
+          "columns": [
+            {
+              "id": "order_items.order_id",
+              "name": "order_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "orders",
+            "schema": null,
+            "name": "orders"
+          },
+          "columns": [
+            {
+              "id": "orders.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "cascade",
+        "on_update": null
+      },
+      {
+        "id": "order_items.product_id->products.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "order_items",
+            "schema": null,
+            "name": "order_items"
+          },
+          "columns": [
+            {
+              "id": "order_items.product_id",
+              "name": "product_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "products",
+            "schema": null,
+            "name": "products"
+          },
+          "columns": [
+            {
+              "id": "products.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "restrict",
+        "on_update": null
+      },
+      {
+        "id": "products.category_id->categories.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "products",
+            "schema": null,
+            "name": "products"
+          },
+          "columns": [
+            {
+              "id": "products.category_id",
+              "name": "category_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "categories",
+            "schema": null,
+            "name": "categories"
+          },
+          "columns": [
+            {
+              "id": "categories.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "set_null",
+        "on_update": null
+      },
+      {
+        "id": "reviews.product_id->products.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "reviews",
+            "schema": null,
+            "name": "reviews"
+          },
+          "columns": [
+            {
+              "id": "reviews.product_id",
+              "name": "product_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "products",
+            "schema": null,
+            "name": "products"
+          },
+          "columns": [
+            {
+              "id": "products.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": null,
+        "on_update": null
+      },
+      {
+        "id": "user_profiles.user_id->users.id",
+        "name": null,
+        "kind": "one_to_one",
+        "from": {
+          "table": {
+            "id": "user_profiles",
+            "schema": null,
+            "name": "user_profiles"
+          },
+          "columns": [
+            {
+              "id": "user_profiles.user_id",
+              "name": "user_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "users",
+            "schema": null,
+            "name": "users"
+          },
+          "columns": [
+            {
+              "id": "users.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "cascade",
+        "on_update": null
+      },
+      {
+        "id": "payments.order_id->orders.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "payments",
+            "schema": null,
+            "name": "payments"
+          },
+          "columns": [
+            {
+              "id": "payments.order_id",
+              "name": "order_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "orders",
+            "schema": null,
+            "name": "orders"
+          },
+          "columns": [
+            {
+              "id": "orders.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "restrict",
+        "on_update": null
+      },
+      {
+        "id": "payments.coupon_id->coupons.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "payments",
+            "schema": null,
+            "name": "payments"
+          },
+          "columns": [
+            {
+              "id": "payments.coupon_id",
+              "name": "coupon_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "coupons",
+            "schema": null,
+            "name": "coupons"
+          },
+          "columns": [
+            {
+              "id": "coupons.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "set_null",
+        "on_update": null
+      },
+      {
+        "id": "shipments.order_id->orders.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "shipments",
+            "schema": null,
+            "name": "shipments"
+          },
+          "columns": [
+            {
+              "id": "shipments.order_id",
+              "name": "order_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "orders",
+            "schema": null,
+            "name": "orders"
+          },
+          "columns": [
+            {
+              "id": "orders.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "cascade",
+        "on_update": "cascade"
+      },
+      {
+        "id": "shipments.from_warehouse_id->warehouses.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "shipments",
+            "schema": null,
+            "name": "shipments"
+          },
+          "columns": [
+            {
+              "id": "shipments.from_warehouse_id",
+              "name": "from_warehouse_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "warehouses",
+            "schema": null,
+            "name": "warehouses"
+          },
+          "columns": [
+            {
+              "id": "warehouses.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "restrict",
+        "on_update": null
+      },
+      {
+        "id": "shipments.to_warehouse_id->warehouses.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "shipments",
+            "schema": null,
+            "name": "shipments"
+          },
+          "columns": [
+            {
+              "id": "shipments.to_warehouse_id",
+              "name": "to_warehouse_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "warehouses",
+            "schema": null,
+            "name": "warehouses"
+          },
+          "columns": [
+            {
+              "id": "warehouses.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "set_null",
+        "on_update": null
+      },
+      {
+        "id": "shipment_events.shipment_id->shipments.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "shipment_events",
+            "schema": null,
+            "name": "shipment_events"
+          },
+          "columns": [
+            {
+              "id": "shipment_events.shipment_id",
+              "name": "shipment_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "shipments",
+            "schema": null,
+            "name": "shipments"
+          },
+          "columns": [
+            {
+              "id": "shipments.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "cascade",
+        "on_update": null
+      },
+      {
+        "id": "supplier_warehouses.warehouse_id->warehouses.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "supplier_warehouses",
+            "schema": null,
+            "name": "supplier_warehouses"
+          },
+          "columns": [
+            {
+              "id": "supplier_warehouses.warehouse_id",
+              "name": "warehouse_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "warehouses",
+            "schema": null,
+            "name": "warehouses"
+          },
+          "columns": [
+            {
+              "id": "warehouses.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "cascade",
+        "on_update": null
+      },
+      {
+        "id": "supplier_warehouses.supplier_id->suppliers.id",
+        "name": null,
+        "kind": "many_to_one",
+        "from": {
+          "table": {
+            "id": "supplier_warehouses",
+            "schema": null,
+            "name": "supplier_warehouses"
+          },
+          "columns": [
+            {
+              "id": "supplier_warehouses.supplier_id",
+              "name": "supplier_id"
+            }
+          ]
+        },
+        "to": {
+          "table": {
+            "id": "suppliers",
+            "schema": null,
+            "name": "suppliers"
+          },
+          "columns": [
+            {
+              "id": "suppliers.id",
+              "name": "id"
+            }
+          ]
+        },
+        "on_delete": "cascade",
+        "on_update": null
+      }
+    ],
+    "enums": []
+  }
+}

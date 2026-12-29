@@ -37,6 +37,11 @@ and the answer, with its bytes as UTF-8 text. The files are written with
 | `sqlserver-hard-cases` | SQL of a SQL Server diagram with every kind of object, with every option on, with the default options and without comments |
 | `sql-import/*` | SQL of each SQL import fixture's diagram in its own dialect (MySQL, MariaDB, PostgreSQL, SQLite or SQL Server), with the default options and with every option on (no transaction for MySQL and MariaDB) |
 
+`simple/<case>.md` is Markdown for AI of the case's whole diagram with the
+option `level: "simple"` (AP-04.4), which only the Rust core knows:
+`crates/dbtablesketch-core/tests/markdown_levels.rs` compares it byte for
+byte.
+
 The requests live in `exportRequestsByCase` and `exportCases` in the TypeScript test (the
 `sql-import/` requests in the same test's loop over the SQL fixtures). To add
 an entry or rewrite the files after a deliberate change to the TypeScript

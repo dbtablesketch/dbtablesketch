@@ -5,13 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { contractFile } from "./schema-patch-contract";
-import {
-  latestStableTag,
-  patchesRefusedBy,
-  readStablePatches,
-  tagNamesIn,
-  validPatchFolder,
-} from "./stable-patch-fixtures";
+import { patchesRefusedBy, readStablePatches, validPatchFolder } from "./stable-patch-fixtures";
+import { latestStableTag, tagNamesIn } from "./stable-release";
 
 const repositoryRoot = join(import.meta.dir, "..", "..");
 const scratchFolder = mkdtempSync(join(tmpdir(), "stable-patch-fixtures-"));

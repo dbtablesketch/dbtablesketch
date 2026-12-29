@@ -9,7 +9,8 @@
 //! - `invalid_fields` (422): some fields break their rules; the answer adds `fields`, one entry
 //!   per failing field with its own code (`name_required`, `name_too_long`, `email_invalid`,
 //!   `email_required`, `password_length`, `password_required`, `unknown_setting`,
-//!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, an API token's
+//!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`,
+//!   `api_requests_per_minute_invalid`, an API token's
 //!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
 //!   (AP-09.3), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
@@ -36,6 +37,8 @@
 //!   revoked, the same answer for all (AP-01.3).
 //! - `insufficient_scope` (403): the API token may not do this, whatever its person may; the
 //!   `WWW-Authenticate` header names the scope it needs (AP-01.4).
+//! - `rate_limited` (429): more requests to `/v1` within a minute than the instance admin allows; the
+//!   answer has `Retry-After` in seconds and the `X-RateLimit-` headers (AP-10.4).
 //! - `api_closed` (403): a request to a route of `/v1` while the instance admin has the API turned
 //!   off, whatever its token (AP-10.8).
 //! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
@@ -149,6 +152,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
 
+use crate::features::api::request_limit::RequestCount;
 use crate::features::api_tokens::api_token::ApiTokenScope;
 
 /// The message an unexpected failure answers with; its cause goes to the log only.
@@ -264,6 +268,15 @@ pub enum AppError {
     /// (AP-10.8).
     #[error("API closed")]
     ApiClosed,
+    /// More requests to `/v1` than the admin's limit allows: 429, code `rate_limited`, with
+    /// `Retry-After` and where the count stands (AP-10.4).
+    #[error("rate limited")]
+    RateLimited {
+        /// The count that is at its limit.
+        count: RequestCount,
+        /// Whole seconds until it begins anew, at least 1.
+        retry_after_seconds: u64,
+    },
     /// A path of `/v1` with a method it does not take: 405, code `method_not_allowed` (AP-09.2). The
     /// router adds `Allow`.
     #[error("method not allowed")]
@@ -582,6 +595,7 @@ impl AppError {
             Self::InvalidApiToken => "invalid_token",
             Self::InsufficientScope { .. } => "insufficient_scope",
             Self::ApiClosed => "api_closed",
+            Self::RateLimited { .. } => "rate_limited",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
@@ -726,6 +740,7 @@ impl AppError {
             Self::UpgradeRequired => StatusCode::UPGRADE_REQUIRED,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::TooManyConnections
+            | Self::RateLimited { .. }
             | Self::TooManySignIns { .. }
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. }
@@ -828,6 +843,7 @@ impl AppError {
             }
             Self::InsufficientScope { .. } => "The scope of this API token does not allow this.",
             Self::ApiClosed => "The admin of this instance has turned the API off.",
+            Self::RateLimited { .. } => "Too many requests in this minute. Try again later.",
             Self::MethodNotAllowed => "This address does not take this method.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",
@@ -964,7 +980,14 @@ impl IntoResponse for AppError {
             headers.insert(CONNECTION, HeaderValue::from_static("upgrade"));
             headers.insert(UPGRADE, HeaderValue::from_static("websocket"));
         }
-        if let Self::TooManySignIns {
+        if let Self::RateLimited { count, .. } = &self {
+            count.add_headers(response.headers_mut());
+        }
+        if let Self::RateLimited {
+            retry_after_seconds,
+            ..
+        }
+        | Self::TooManySignIns {
             retry_after_seconds,
         }
         | Self::TooManySnapshots {

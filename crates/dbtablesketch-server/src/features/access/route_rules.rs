@@ -373,14 +373,17 @@ mod tests {
     fn tm_03_1_no_other_file_writes_a_route_below_a_diagram() {
         // In two pieces, so this line is not one of those it looks for.
         let route_text = ["\"/diagrams", "/{"].concat();
+        let features = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src")
+            .join("features");
+        let mut files = source_files_with(&route_text);
+        files.sort_unstable();
+        // `/v1` has a table of its own, `V1_ROUTE_RULES`, whose router refuses a route without a line
+        // too.
         assert_eq!(
-            source_files_with(&route_text),
-            [Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("src")
-                .join("features")
-                .join("access")
-                .join("route_rules.rs")],
-            "routes below a diagram are added with DiagramRouter"
+            files,
+            ["access", "api"].map(|feature| features.join(feature).join("route_rules.rs")),
+            "routes below a diagram are added with DiagramRouter or V1Router"
         );
     }
 }

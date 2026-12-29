@@ -105,8 +105,9 @@ async fn ap_09_2_unknown_paths_and_methods_answer_as_json() {
 // AC: AP-09.2
 #[tokio::test]
 async fn ap_09_2_before_setup_every_path_waits_for_it() {
-    let known_path = v1_library_path();
-    for path in UNKNOWN_PATHS.into_iter().chain([known_path.as_str()]) {
+    let known_paths: Vec<String> = V1_ROUTE_RULES.iter().map(example_path).collect();
+    let known_paths = known_paths.iter().map(String::as_str);
+    for path in UNKNOWN_PATHS.into_iter().chain(known_paths) {
         for method in [Method::GET, Method::POST, Method::OPTIONS] {
             let case = format!("{method} {path}");
             let state = fixture_state_with(true, FakeSetupState::WithoutUser);
@@ -211,10 +212,12 @@ fn assert_failure_without_cause(answer: &Answer, case: &str) {
 // AC: AP-09.4
 #[tokio::test]
 async fn ap_09_4_a_failing_database_is_told_without_its_cause() {
-    let failing_state = fixture_state_with(true, FakeSetupState::Failing);
-    let request = v1_request(Method::GET, &v1_library_path(), None);
-    let answer = answer_of(failing_state, request).await;
-    assert_failure_without_cause(&answer, "the setup check");
+    for rule in V1_ROUTE_RULES {
+        let failing_state = fixture_state_with(true, FakeSetupState::Failing);
+        let request = v1_request(rule.method.clone(), &example_path(rule), None);
+        let answer = answer_of(failing_state, request).await;
+        assert_failure_without_cause(&answer, &format!("the setup check of {}", rule.path));
+    }
 
     // First the query of the diagram fails, then the one of the token before it.
     let server = SharingServer::start("v1-failing").await;

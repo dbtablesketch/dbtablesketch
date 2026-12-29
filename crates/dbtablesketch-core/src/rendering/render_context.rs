@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::column_type_text::type_parameter_text;
+use crate::column_type_text::{array_suffix, type_parameter_text};
 use crate::geometry::{IndexEntries, ViewOptions};
 use crate::model::{ColumnType, Diagram, Dialect, IndexKind, IndexPart};
 
@@ -175,11 +175,6 @@ pub fn format_column_type(column_type: &ColumnType, enum_names: &HashMap<&str, &
             format!("{name}{parts_text}{}", array_suffix(*array_dims))
         }
     }
-}
-
-/// `[]` once per array dimension.
-fn array_suffix(array_dims: u32) -> String {
-    "[]".repeat(array_dims as usize)
 }
 
 /// An enum value in single quotes, with its own quotes doubled.

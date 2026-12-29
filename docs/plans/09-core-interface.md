@@ -669,6 +669,13 @@ Export details (settled 2026-11-30, while building the TypeScript core):
   (`<diagram>.dbml`, `text/plain`, CM-10.1), brought up to date first as for
   `serialize`; a diagram without a code of its own, and a part of one, gets the
   clipboard's DBML
+- `markdown_ai` with `level` (added 2026-12-29, AP-04.4): `detailed`, the
+  default, is the text of the next point; `simple` keeps the name, the
+  dialect, tables with their columns (name, type and key), relationships and
+  enums. It leaves out the description, comments, defaults, whether a column
+  is nullable, indexes, checks, groups and notes, and a line that would only
+  say that something is missing. A column of a primary index keeps its `PK`.
+  Another value fails with `invalid_request`. Only the Rust core knows it
 - `markdown_ai` writes the schema for an AI assistant
   (`<diagram>-for-ai.md`, `text/markdown`, EX-10): the diagram's name,
   dialect and description, then the sections Tables, Relationships, Enums,
@@ -689,7 +696,8 @@ Export details (settled 2026-11-30, while building the TypeScript core):
   note its number, a note in a group the group's name, and a group with
   members outside the scope says how many. `revision`, a whole number, puts
   `Revision: <n>` above the lines; without one (a diagram in a file) the line
-  is left out. Another type of either fails with `invalid_request`. The
+  is left out. With `level` `simple` only what that text shows has a line.
+  Another type of either fails with `invalid_request`. The
   TypeScript core does not know them and writes the first part alone
 - Both cores write `sql`, `json`, `dbml`, `markdown_ai` and `laravel`; the
   other framework formats are Phase 2 (`03-feature-scope.md`) and fail with `unsupported`
@@ -1174,12 +1182,30 @@ tests compare it with the router's table and with the answers:
 | `GET /v1/openapi.json` | anybody, no token, also while the API is closed | 200 the file, without an envelope |
 | `GET /v1/diagrams` with `limit` and `cursor` | a token with `read` | 200 `{ data, next_cursor }`; 422 `invalid_fields` |
 | `GET /v1/diagrams/{diagram_id}` | a token with `read` | 200 `{ data }`; 404 `not_found` |
+| `GET /v1/diagrams/{diagram_id}/schema` with `level`, and `format` or `Accept` | a token with `read` | 200 `{ data }`, the schema by names, or `text/markdown`, Markdown for AI without an envelope; 404 `not_found`; 422 `invalid_fields` |
+| `GET /v1/diagrams/{diagram_id}/schema-full` | a token with `read` | 200 `{ data }` with `revision`, `updated_at` and `document`, the bytes `GET /api/diagrams/{diagram_id}` has; 404 `not_found` |
+| `GET /v1/data-types` with `dialect` | a token with `read` | 200 `{ data }` with `dialect` and `types`, the catalog's column types; 422 `invalid_fields` |
+| `GET /v1/schema-patch-contract` | a token with `read` | 200 the bytes of `schema-patch-contract.json`, without an envelope |
 
 - With a token also 401 `unauthenticated` or `invalid_token`, and 403
   `api_closed` or `sign_in_again`; every path answers 409 `setup_required`
   before setup
+- The answers for one diagram, the types and the patch format have an `ETag` and
+  `Cache-Control: private, no-cache`; a matching `If-None-Match` gets 304, after
+  the same checks as a 200. The tag is a hash of the server's version, the route,
+  its form and level, and what the answer is made from (AP-10.1)
+- With `api_requests_per_minute` set, every answer of a route with a token has
+  `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and above
+  it the answer is 429 `rate_limited` with `Retry-After` (AP-10.4). The file, an
+  unknown path, another method and a closed API are not counted
 - A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
-  a new answer field or code fails the tests until the file has it
+  a new answer field or code fails the tests until the file has it. Every answer a
+  Rust test gets from `/v1` is compared with the file, in the tests' `answer_of`
+- CI also fails when no test ever got a listed error code of a request
+  (`scripts/ci/openapi-codes-met.ts`, AP-11.3), and from 1.0.0 on when the file
+  breaks what the last stable release promised: something gone, a changed type or
+  default, a narrower limit, or a request that needs more
+  (`scripts/ci/openapi-breaks.ts`, AP-11.4). Adding passes
 
 Snapshot links on a server (PG-05, PG-07, D22) have these requests, neither with
 a session:
