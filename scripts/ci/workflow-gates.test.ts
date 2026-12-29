@@ -14,7 +14,7 @@ const ciWorkflow = workflows.find(([file]) => file === "ci.yml")?.[1] as Workflo
       name?: string;
       "runs-on"?: string;
       strategy?: { matrix?: { os?: string[] } };
-      steps?: { if?: string; run?: string; uses?: string }[];
+      steps?: { if?: string; run?: string; uses?: string; env?: Record<string, string> }[];
     }
   >;
 };
@@ -290,6 +290,7 @@ describe("ci.yml", () => {
   test("DR-08.1 the PostgreSQL job upgrades every published release with the server it built", () => {
     for (const scriptName of [
       "release-upgrades",
+      "upgrade-databases",
       "published-releases",
       "missing-fields",
       "release-files",
@@ -307,6 +308,9 @@ describe("ci.yml", () => {
     );
     expect(buildPosition).toBeGreaterThanOrEqual(0);
     expect(upgradePosition).toBeGreaterThan(buildPosition);
+    // Without the address of the job's PostgreSQL the script ends with its usage.
+    const upgradeStep = ciWorkflow.jobs["server-postgres"]?.steps?.[upgradePosition];
+    expect(upgradeStep?.env?.DBTABLESKETCH_UPGRADE_DATABASE_URL).toContain("@localhost:5432/");
   });
 
   test("CR-03.11 the file format's schema and fixtures run Rust and JavaScript checks", () => {

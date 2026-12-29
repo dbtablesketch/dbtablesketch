@@ -1,16 +1,22 @@
 // Upgrades a server of every published release (DR-08.1; docs/plans/08-releases.md, Before
 // 1.0.0):
 //
-//     bun scripts/release/release-upgrades.ts --new-binary target/debug/dbtablesketch
+//     DBTABLESKETCH_UPGRADE_DATABASE_URL=postgres://... \
+//       bun scripts/release/release-upgrades.ts --new-binary target/debug/dbtablesketch
 //
-// For each release GitHub lists it starts that release's Linux binary on an empty data folder,
+// The variable names a PostgreSQL server on which databases may be made; each upgrade gets an empty
+// one, dropped afterwards. Each release GitHub lists is upgraded on SQLite and on PostgreSQL.
+//
+// For each it starts the release's Linux binary on an empty data folder and database,
 // makes accounts, settings, diagrams, versions, a share link and a snapshot over the release's own
 // API and reads them all. Then it stops the server, starts the new binary on the same folder and
-// reads them again with the same session cookies: every value has to be there still. At last it
-// saves a diagram and signs in, so that writing works too. Any problem exits 1.
+// reads them again with the same session cookies: every value has to be there still. It saves a
+// diagram and signs in, so that writing works too. At last the old binary is started once more, by
+// mistake: it has to refuse the upgraded database and leave it as it is, which the new server then
+// shows. Any problem exits 1.
 //
-// Passwords are made at run time. Neither they nor a session cookie are printed, and a difference
-// is named by its path, never by its value.
+// Passwords are made at run time. Neither they, a session cookie nor the database's address are
+// printed, and a difference is named by its path, never by its value.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -31,12 +37,19 @@ import {
   releaseFilesFolder,
   releasesWithoutFile,
 } from "./release-files";
+import {
+  createPostgresDatabase,
+  secretsOfAddress,
+  sqliteDatabase,
+  type UpgradeDatabase,
+} from "./upgrade-databases";
 
 const repositoryRoot = join(import.meta.dir, "..", "..");
 const healthyWithinMilliseconds = 30_000;
 const stoppedWithinMilliseconds = 30_000;
 const requestTimeoutMilliseconds = 30_000;
 const shownLogLines = 40;
+const databaseAddressVariable = "DBTABLESKETCH_UPGRADE_DATABASE_URL";
 
 type JsonObject = Record<string, unknown>;
 
@@ -121,7 +134,42 @@ export function withoutSecrets(text: string, secrets: readonly string[]): string
     .reduce((cleaned, secret) => cleaned.replaceAll(secret, "[secret]"), text);
 }
 
+/** What a server says that finds a database of a newer one (SV-07.3). */
+const refusalMessage = "was migrated by a newer version";
+
+/** Why an old server's end on an upgraded database is not the refusal it should be, or null. */
+export function refusalProblem(exitCode: number, logText: string): string | null {
+  if (exitCode !== 1) {
+    return `it ended with code ${exitCode}, not 1`;
+  }
+  return logText.includes(refusalMessage)
+    ? null
+    : `it did not say that the database ${refusalMessage}`;
+}
+
+/**
+ * Why the published releases cannot all be upgraded for want of a diagram file (DR-08.3), or null.
+ * A file without a release is no problem: the release pull request adds it before there is one.
+ */
+export function missingFileProblem(releaseNames: string[], fileNames: string[]): string | null {
+  const namesWithoutFile = releasesWithoutFile(releaseNames, fileNames);
+  return namesWithoutFile.length === 0
+    ? null
+    : `No diagram file in ${releaseFilesFolder} for: ${namesWithoutFile.join(", ")} (packages/file-format/fixtures/README.md says how to add it).`;
+}
+
 // The servers
+
+/** A server that ended by itself before it was healthy. */
+class ServerEndedError extends Error {
+  constructor(
+    label: string,
+    readonly exitCode: number,
+    readonly logText: string,
+  ) {
+    super(`${label} exited with code ${exitCode} before it was healthy.\n${logText}`);
+  }
+}
 
 function freePort(): Promise<number> {
   return new Promise((resolvePort, rejectPort) => {
@@ -143,16 +191,18 @@ class RunningServer {
     private readonly logPaths: string[],
   ) {}
 
-  /** Starts a binary on a data folder and a free port, and waits until it is healthy. */
+  /** Starts a binary on a data folder, a database and a free port, and waits until it is healthy. */
   static async start({
     label,
     binaryPath,
     dataFolder,
+    database,
     logFolder,
   }: {
     label: string;
     binaryPath: string;
     dataFolder: string;
+    database: UpgradeDatabase;
     logFolder: string;
   }): Promise<RunningServer> {
     mkdirSync(logFolder);
@@ -167,6 +217,7 @@ class RunningServer {
         DBTABLESKETCH_DATA_DIR: dataFolder,
         DBTABLESKETCH_HOST: "127.0.0.1",
         DBTABLESKETCH_PORT: String(port),
+        ...database.environment,
       },
       stdout: Bun.file(outputPath),
       stderr: Bun.file(errorsPath),
@@ -176,6 +227,9 @@ class RunningServer {
       await server.waitUntilHealthy();
     } catch (error) {
       await server.kill();
+      if (error instanceof ServerEndedError) {
+        throw error;
+      }
       throw new Error(`${(error as Error).message}\n${server.lastLogLines()}`, { cause: error });
     }
     return server;
@@ -185,9 +239,7 @@ class RunningServer {
     const startedAt = Date.now();
     while (Date.now() - startedAt < healthyWithinMilliseconds) {
       if (this.serverProcess.exitCode !== null) {
-        throw new Error(
-          `${this.label} exited with code ${this.serverProcess.exitCode} before it was healthy.`,
-        );
+        throw new ServerEndedError(this.label, this.serverProcess.exitCode, this.lastLogLines());
       }
       const response = await fetch(`${this.baseUrl}/api/health`, {
         signal: AbortSignal.timeout(2_000),
@@ -205,10 +257,11 @@ class RunningServer {
   /** Stops the server as an administrator does, with SIGTERM, and waits for its end. */
   async stop(): Promise<void> {
     this.serverProcess.kill("SIGTERM");
-    const exitCode = await Promise.race([
-      this.serverProcess.exited,
-      Bun.sleep(stoppedWithinMilliseconds).then(() => null),
-    ]);
+    const patience = Promise.withResolvers<null>();
+    const patienceTimer = setTimeout(() => patience.resolve(null), stoppedWithinMilliseconds);
+    const exitCode = await Promise.race([this.serverProcess.exited, patience.promise]);
+    // Otherwise the script would go on until the timer ends, long after the last upgrade.
+    clearTimeout(patienceTimer);
     if (exitCode === null) {
       throw new Error(
         `${this.label} did not stop within ${stoppedWithinMilliseconds / 1000} seconds of SIGTERM.`,
@@ -470,36 +523,76 @@ async function checkWriting(baseUrl: string, content: MadeContent): Promise<void
   });
 }
 
-/** Upgrades one release on SQLite; gives its summary line, and throws on the first problem. */
-export async function upgradeRelease(
-  release: PublishedRelease,
-  newBinaryPath: string,
-): Promise<string> {
+/** Starts the old server on the upgraded database, as by mistake; it has to refuse it. */
+async function checkRefusal(startOldServer: () => Promise<RunningServer>): Promise<void> {
+  let server: RunningServer;
+  try {
+    server = await startOldServer();
+  } catch (error) {
+    if (!(error instanceof ServerEndedError)) {
+      throw error;
+    }
+    const problem = refusalProblem(error.exitCode, error.logText);
+    if (problem !== null) {
+      throw new Error(
+        `The old server does not refuse the new database: ${problem}.\n${error.logText}`,
+        {
+          cause: error,
+        },
+      );
+    }
+    return;
+  }
+  await server.kill();
+  throw new Error("The old server started on the database the new one has upgraded.");
+}
+
+/** Upgrades one release on one database; gives its summary line, throws on the first problem. */
+export async function upgradeRelease({
+  release,
+  oldBinaryPath,
+  newBinaryPath,
+  makeDatabase,
+  databaseLabel,
+}: {
+  release: PublishedRelease;
+  oldBinaryPath: string;
+  newBinaryPath: string;
+  makeDatabase: (dataFolder: string) => Promise<UpgradeDatabase>;
+  databaseLabel: UpgradeDatabase["label"];
+}): Promise<string> {
   const startedAt = Date.now();
   const folder = mkdtempSync(join(tmpdir(), "dbtablesketch-upgrade-"));
+  const dataFolder = join(folder, "data");
+  mkdirSync(dataFolder);
   const secrets: string[] = [];
+  let database: UpgradeDatabase | null = null;
   let server: RunningServer | null = null;
   try {
-    const oldBinaryPath = await downloadReleaseBinary(release, join(folder, "release"));
-    const dataFolder = join(folder, "data");
-    mkdirSync(dataFolder);
-    server = await RunningServer.start({
-      label: `the server ${release.name}`,
-      binaryPath: oldBinaryPath,
-      dataFolder,
-      logFolder: join(folder, "old-server"),
-    });
+    const upgradeDatabase = await makeDatabase(dataFolder);
+    database = upgradeDatabase;
+    secrets.push(...upgradeDatabase.secrets);
+    const startServer = (label: string, binaryPath: string, logFolderName: string) =>
+      RunningServer.start({
+        label,
+        binaryPath,
+        dataFolder,
+        database: upgradeDatabase,
+        logFolder: join(folder, logFolderName),
+      });
+
+    server = await startServer(`the server ${release.name}`, oldBinaryPath, "old-server");
     const content = await makeContent(server.baseUrl, release, secrets);
     const answersBefore = await readAnswers(server.baseUrl, content);
     await server.stop();
     server = null;
+    const oldMigration = await upgradeDatabase.readNewestMigration();
 
-    server = await RunningServer.start({
-      label: `the new server on the data of ${release.name}`,
-      binaryPath: newBinaryPath,
-      dataFolder,
-      logFolder: join(folder, "new-server"),
-    });
+    server = await startServer(
+      `the new server on the data of ${release.name}`,
+      newBinaryPath,
+      "new-server",
+    );
     const differences = answerDifferences(
       answersBefore,
       await readAnswers(server.baseUrl, content),
@@ -508,7 +601,33 @@ export async function upgradeRelease(
       throw new Error(`The upgrade lost or changed: ${differences.join("; ")}.`);
     }
     await checkWriting(server.baseUrl, content);
+    const answersAfterWriting = await readAnswers(server.baseUrl, content);
     await server.stop();
+    server = null;
+    const newMigration = await upgradeDatabase.readNewestMigration();
+
+    // Right after a release the new server may have no migration the release lacks: then the
+    // database is the release's own still, and there is nothing to refuse.
+    const isDatabaseNewer = newMigration > oldMigration;
+    if (isDatabaseNewer) {
+      await checkRefusal(() =>
+        startServer(`the server ${release.name}, by mistake`, oldBinaryPath, "old-server-again"),
+      );
+      server = await startServer(
+        `the new server after the server ${release.name} was started by mistake`,
+        newBinaryPath,
+        "new-server-again",
+      );
+      const changesByMistake = answerDifferences(
+        answersAfterWriting,
+        await readAnswers(server.baseUrl, content),
+      );
+      if (changesByMistake.length > 0) {
+        throw new Error(`The refused start lost or changed: ${changesByMistake.join("; ")}.`);
+      }
+      await server.stop();
+      server = null;
+    }
 
     const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
     const unknownSettings =
@@ -516,22 +635,58 @@ export async function upgradeRelease(
         ? ""
         : ` (left at the default, since this script has no other value: ${content.unknownSettingKeys.join(", ")})`;
     return [
-      `ok   ${release.name} upgraded on SQLite in ${seconds} s: 2 sessions, 3 diagrams`,
+      `ok   ${release.name} upgraded on ${databaseLabel} in ${seconds} s: 2 sessions, 3 diagrams`,
       `${content.versions.length} version`,
       `${content.changedSettingCount} changed settings${unknownSettings}`,
       content.shareId === null ? "no share links yet" : "a share link and a snapshot",
       `${Object.keys(answersBefore).length} answers as before, saving and signing in work`,
+      isDatabaseNewer
+        ? `the old server refuses the new database (migration ${oldMigration} to ${newMigration}) and leaves it as it was`
+        : `no new migration after ${oldMigration}, so nothing for the old server to refuse`,
     ].join(", ");
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const logLines = server === null ? "" : `\n${server.lastLogLines()}`;
     // eslint-disable-next-line preserve-caught-error -- the cause would still hold the secrets
     throw new Error(
-      withoutSecrets(`FAIL ${release.name} on SQLite: ${message}${logLines}`, secrets),
+      withoutSecrets(`FAIL ${release.name} on ${databaseLabel}: ${message}${logLines}`, secrets),
     );
   } finally {
     await server?.kill();
+    // Not thrown, since it would hide the problem the upgrade had.
+    await database?.remove().catch((error: Error) => {
+      console.error(withoutSecrets(`A database was not removed: ${error.message}`, secrets));
+    });
     rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+/** Upgrades one release on both databases, one after the other, and prints a line for each. */
+async function upgradeReleaseOnBoth(
+  release: PublishedRelease,
+  newBinaryPath: string,
+  postgresAddress: string,
+): Promise<void> {
+  const downloadFolder = mkdtempSync(join(tmpdir(), "dbtablesketch-release-"));
+  try {
+    const oldBinaryPath = await downloadReleaseBinary(release, join(downloadFolder, "release"));
+    const binaries = { release, oldBinaryPath, newBinaryPath };
+    console.log(
+      await upgradeRelease({
+        ...binaries,
+        databaseLabel: "SQLite",
+        makeDatabase: async (dataFolder) => sqliteDatabase(dataFolder),
+      }),
+    );
+    console.log(
+      await upgradeRelease({
+        ...binaries,
+        databaseLabel: "PostgreSQL",
+        makeDatabase: () => createPostgresDatabase(postgresAddress),
+      }),
+    );
+  } finally {
+    rmSync(downloadFolder, { recursive: true, force: true });
   }
 }
 
@@ -541,25 +696,27 @@ if (import.meta.main) {
     options: { "new-binary": { type: "string" } },
   });
   const newBinaryPath = values["new-binary"];
-  if (!newBinaryPath) {
-    console.error("Usage: bun scripts/release/release-upgrades.ts --new-binary <path>");
+  const postgresAddress = process.env[databaseAddressVariable];
+  if (!newBinaryPath || !postgresAddress || !URL.canParse(postgresAddress)) {
+    console.error(
+      `Usage: ${databaseAddressVariable}=postgres://... bun scripts/release/release-upgrades.ts --new-binary <path>`,
+    );
     process.exit(2);
   }
   try {
     const releases = await fetchPublishedReleases();
     const releaseNames = releases.map((release) => release.name);
     console.log(`Published releases: ${releaseNames.join(", ")}`);
-    const namesWithoutFile = releasesWithoutFile(releaseNames, readReleaseFileNames());
-    if (namesWithoutFile.length > 0) {
-      throw new Error(
-        `No diagram file in ${releaseFilesFolder} for: ${namesWithoutFile.join(", ")} (packages/file-format/fixtures/README.md says how to add it).`,
-      );
+    const fileProblem = missingFileProblem(releaseNames, readReleaseFileNames());
+    if (fileProblem !== null) {
+      throw new Error(fileProblem);
     }
     for (const release of releases) {
-      console.log(await upgradeRelease(release, resolve(newBinaryPath)));
+      await upgradeReleaseOnBoth(release, resolve(newBinaryPath), postgresAddress);
     }
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(withoutSecrets(message, secretsOfAddress(postgresAddress)));
     process.exit(1);
   }
 }

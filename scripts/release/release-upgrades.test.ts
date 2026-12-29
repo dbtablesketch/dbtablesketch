@@ -4,6 +4,8 @@ import { parseVersion, type Version } from "../version";
 import {
   answerDifferences,
   hasSharing,
+  missingFileProblem,
+  refusalProblem,
   type ServerAnswers,
   settingsToChange,
   withoutSecrets,
@@ -116,5 +118,37 @@ describe("DR-08.1 what is made in the old server", () => {
     expect(withoutSecrets("cookie=abc and password abc or def", ["abc", "", "def"])).toBe(
       "cookie=[secret] and password [secret] or [secret]",
     );
+  });
+});
+
+describe("DR-08.1 an old server on the new database", () => {
+  const refusal =
+    "dbtablesketch: the app database postgres://postgres:***@localhost:5432/shop was migrated by a newer version of DBTableSketch (migration 23); this build knows migrations up to 11 (snapshots)";
+
+  test("DR-08.1 an end with code 1 that says why is a refusal", () => {
+    expect(refusalProblem(1, `Last log lines of the server:\n${refusal}`)).toBeNull();
+  });
+
+  test("DR-08.1 another code or another reason is none", () => {
+    expect(refusalProblem(101, refusal)).toBe("it ended with code 101, not 1");
+    expect(refusalProblem(1, "dbtablesketch: could not reach the PostgreSQL database")).toBe(
+      "it did not say that the database was migrated by a newer version",
+    );
+  });
+});
+
+describe("DR-08.3 the releases GitHub lists and their files", () => {
+  test("DR-08.3 a published release without a file is a problem that names it", () => {
+    const problem = missingFileProblem(
+      ["0.1.0-beta.1", "0.1.0-beta.2"],
+      ["0.1.0-beta.1.dbts.json"],
+    );
+    expect(problem).toContain("for: 0.1.0-beta.2 (");
+  });
+
+  test("DR-08.3 a release in the making has its file before GitHub lists it", () => {
+    expect(
+      missingFileProblem(["0.1.0-beta.1"], ["0.1.0-beta.1.dbts.json", "0.1.0-beta.2.dbts.json"]),
+    ).toBeNull();
   });
 });

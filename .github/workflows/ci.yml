@@ -638,13 +638,14 @@ jobs:
         env:
           DBTABLESKETCH_TEST_DATABASE_URL: postgres://postgres:server-tests-${{ github.run_id }}@localhost:5432/postgres
           DBTABLESKETCH_TEST_DATABASE_RECORD: ${{ runner.temp }}/test-databases.txt
-      # The server the tests above have built opens the data of every release GitHub lists. The token
-      # only reads that list.
+      # The server the tests above have built opens the data of every release GitHub lists, on SQLite
+      # and in databases of their own on this job's PostgreSQL. The token only reads that list.
       - if: needs.changes.outputs.rust == 'true'
-        name: A server of every published release is upgraded, on SQLite (DR-08.1)
+        name: A server of every published release is upgraded, on SQLite and PostgreSQL (DR-08.1, DR-08.3)
         run: bun scripts/release/release-upgrades.ts --new-binary target/debug/dbtablesketch
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          DBTABLESKETCH_UPGRADE_DATABASE_URL: postgres://postgres:server-tests-${{ github.run_id }}@localhost:5432/postgres
       # The same as in the Linux rust job: the tests fail over their limits. Only an optimized build says
       # something of the time; without link-time optimization it is built in a few minutes.
       - if: needs.changes.outputs.rust == 'true'

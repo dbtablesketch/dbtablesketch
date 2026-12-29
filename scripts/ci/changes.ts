@@ -46,7 +46,7 @@ const rustInputPatterns = [
   /^scripts\/ci\/(generated-protocol-types|schema-patch-contract|stable-patch-fixtures)\.ts$/,
   /^scripts\/build-wasm\.ts$/,
   /^scripts\/ci\/(install-wasm-bindgen|wasm-bindgen-version)\.ts$/,
-  /^scripts\/release\/(release-upgrades|published-releases|missing-fields|release-files|github-api)\.ts$/,
+  /^scripts\/release\/(release-upgrades|upgrade-databases|published-releases|missing-fields|release-files|github-api)\.ts$/,
 ];
 
 // What the app's WebAssembly modules are built from (`bun run build:wasm`, CR-04.2): the crates
