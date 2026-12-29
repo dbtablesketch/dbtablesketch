@@ -15,6 +15,12 @@ An agent that finds the site knows how to hand somebody a diagram.
 
 - `website/lib/llms/` writes `/llms.txt`; every link in it is checked.
 - AL-02.3's link from `/llms.txt` to `/agents.md` is ticked later, since it also names the reference pages; put the link in now when WS-05.1's test allows it.
+- For part 5, first of all: develop conflicts with this branch, so CI starts no run (three checks only). Merge it (`git merge origin/develop -m "chore:[#204] merge develop into feat/patch-contract-and-prompts"`). The one conflict is the long comment of `performance-budgets.json`: develop changed a folder's name in it (`tasks/` to `archive/` of `discussion-badges`), this branch added its sentence about 1,160,000; keep both. Push that at once, so the tests of part 4 run while you work, and hold the next push until they have ended.
+- From reading part 4: between Review and Import somebody else can add the first object to an empty shared diagram. `patch.apply` then refuses with "patch.apply needs a diagram without objects", which nobody understands. Look again in `apply` of `editor-import-source.ts`: with objects there by then, take the reading that is kept (`applyImport`) as for a diagram that had some. With a unit test.
+- On a server, one test with two browsers: a patch imported into an open, shared, empty diagram arrives at the other one with its tables, note and group, and one undo takes it back at both. `patch.apply` was only used on drafts before.
+- `CV-25.4` and `CM-03.6` miss by a hair on slow runners: run `performance` again (`gh run rerun <run> --failed`), once the other jobs of that run have ended. Never widen them.
+- `discussions-live-and-mails` (#1278) or this branch merges first, whichever is green first.
+- Begin with the check runs of `94795f8e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
