@@ -110,6 +110,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not run yet, CI runs them for the first time: `proposal_store.rs`, `proposal_digest.rs`, the two changed tests of `migrations.rs`, `diagram_moves.rs`, `v1_idempotency.rs` over the changed key, `every_build_of_the_core_makes_the_digest_of_the_shared_patch`, and the conformance check PR-03.5 with the shared file.
 - CI: open on this part's commit. On `d1ebd89e`, which the part began with, `rust (ubuntu-latest)`, `server tests (PostgreSQL 15)`, server e2e and CodeQL passed and nothing had failed; its e2e shards were still queued when this part pushed.
 - For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
+- Checked by the adviser on the commit, the table, the port, its adapter and the handoff were read; nothing to fix
 - Left: parts 2 to 8.
 - Decisions: D1 to D11, D8 to D11 new.
 - Files: `migrations/*/0026_proposals.sql`, `features/proposals/`, `proposal_sql.rs`, both `proposals.rs`, `idempotency.rs`, `idempotency_key_sql.rs`, both `idempotency_keys.rs`, `packages/core-protocol/fixtures/patch-digest/`, `06-data-model.md`.

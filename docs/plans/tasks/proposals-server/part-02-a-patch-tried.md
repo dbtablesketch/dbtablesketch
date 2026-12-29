@@ -19,6 +19,8 @@ What is stored has run once on the diagram as it is, with ids that stay.
 - A patch that changes only the layout is no empty one: `no_changes` is for one with no listed change and no layout change.
 - The core's messages name the document's objects. The sender may read the diagram, so that is allowed; what a message quotes of the input is cut as in `api-creating`.
 - RT-01.6's refusals are the core's own `apply` checks: the tests are for a second primary key, an enum in use and a relationship to a missing column.
+- `cargo clippy` without `--all-targets`, once near the end, never beside another check; no test runs on the laptop.
+- Begin with the check runs of `7169fa8d`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
