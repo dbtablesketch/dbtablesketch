@@ -150,9 +150,15 @@ test("TM-08.8 with passwords off a member stays connected, and an admin can disc
 /** A button that was off while the server answered fades back in, with too little contrast until then. */
 async function waitUntilFadedIn(button: Locator): Promise<void> {
   await expect(button).toBeEnabled();
-  await button.evaluate((element) =>
-    Promise.all(element.getAnimations().map((animation) => animation.finished)),
-  );
+  // A fade may be called off and begin anew, so what counts is that none runs and nothing is left of it.
+  await expect
+    .poll(() =>
+      button.evaluate(
+        (element) =>
+          element.getAnimations().length === 0 && getComputedStyle(element).opacity === "1",
+      ),
+    )
+    .toBe(true);
 }
 
 test("TM-08.9 an account without a password changes its email after signing in again, with nothing typed lost", async ({
