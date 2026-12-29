@@ -18,6 +18,8 @@ A person sees at a glance what a patch would do.
 - Words for changes: `apps/web/src/lib/features/version-history/compare/change-words.ts`. Named schemas and layout changes have none yet.
 - The preview has no core of its own: its pair for compare mode is made in `apps/web/src/lib/features/design-preview/preview-comparison.ts` from the sample, since fixture files would add their size to the app.
 - The first load has 178,355 of 190,000 bytes: the review is loaded when it is first opened, as `load-compare-mode.ts` does it, with the idle prefetch.
+- Hold your first push until the jobs on the commit you start from have ended: the tests of parts 3 and 4 have no whole result yet. Mend what they found in a commit of its own.
+- Begin with the check runs of `ff098cbf`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
