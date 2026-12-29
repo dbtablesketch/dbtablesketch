@@ -53,6 +53,7 @@ describe("the instance settings client", () => {
       isPlaygroundOpen: false,
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
+      isApiOpen: true,
       updateCheck: "off",
       auditDays: 365,
     });
@@ -71,6 +72,7 @@ describe("the instance settings client", () => {
       isPlaygroundOpen: true,
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
+      isApiOpen: true,
       updateCheck: "off",
       auditDays: 365,
     });
@@ -89,6 +91,7 @@ describe("the instance settings client", () => {
       isPlaygroundOpen: true,
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
+      isApiOpen: true,
       updateCheck: "daily",
       auditDays: 365,
     });
@@ -133,6 +136,13 @@ describe("the instance settings client", () => {
 
     expect((await client.saveSettings({ isSnapshotExpiryOn: true })).isSnapshotExpiryOn).toBe(true);
     expect(JSON.parse(String(requests[0]?.init.body))).toEqual({ snapshot_expiry: true });
+  });
+
+  test("AP-10.8 whether the API is open is read and saved under its API key", async () => {
+    const { client, requests } = fakeFetch([jsonResponse(200, { api_open: false })]);
+
+    expect((await client.saveSettings({ isApiOpen: false })).isApiOpen).toBe(false);
+    expect(JSON.parse(String(requests[0]?.init.body))).toEqual({ api_open: false });
   });
 
   test("TM-01.5 accounts by invitation are read and saved under their API key", async () => {

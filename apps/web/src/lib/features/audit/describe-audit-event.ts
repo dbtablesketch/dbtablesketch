@@ -334,6 +334,7 @@ const settingNames: Record<string, string> = {
   playground_open: settingLabels.playgroundOpenLabel,
   playground_table_cap: settingLabels.playgroundTableCapLabel,
   snapshot_expiry: settingLabels.snapshotExpiryLabel,
+  api_open: settingLabels.apiOpenLabel,
   update_check: settingLabels.updateCheckModeLabel,
   audit_days: settingLabels.auditDaysLabel,
   "email.enabled": emailMessages.enabledLabel,

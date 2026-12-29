@@ -29,6 +29,9 @@ const HIGHEST_PLAYGROUND_TABLE_CAP: u32 = 10_000;
 /// Whether snapshots past their date expire (PG-05.1).
 pub const SNAPSHOT_EXPIRY_KEY: &str = "snapshot_expiry";
 
+/// Whether `/v1` answers programs with an API token (AP-10.8).
+pub const API_OPEN_KEY: &str = "api_open";
+
 /// How the server checks for a newer release (SV-08.1): `off`, `manual` or `daily`.
 pub const UPDATE_CHECK_KEY: &str = "update_check";
 
@@ -88,6 +91,12 @@ pub const INSTANCE_SETTINGS: &[SettingDefinition] = &[
         key: SNAPSHOT_EXPIRY_KEY,
         default_value: snapshot_expiry_default,
         check: check_snapshot_expiry,
+        shows_value_in_log: true,
+    },
+    SettingDefinition {
+        key: API_OPEN_KEY,
+        default_value: api_open_default,
+        check: check_api_open,
         shows_value_in_log: true,
     },
     SettingDefinition {
@@ -163,6 +172,8 @@ pub struct InstanceSettings {
     pub playground_table_cap: Option<u32>,
     /// Whether snapshots past their date expire (PG-05).
     pub snapshot_expiry: bool,
+    /// Whether `/v1` answers programs with an API token (AP-10.8).
+    pub api_open: bool,
     /// How the server checks for a newer release (SV-08).
     pub update_check: UpdateCheckMode,
     /// How many days the audit log keeps an event (SV-12.6).
@@ -195,6 +206,10 @@ impl InstanceSettings {
                 .get(SNAPSHOT_EXPIRY_KEY)
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
+            api_open: values
+                .get(API_OPEN_KEY)
+                .and_then(Value::as_bool)
+                .unwrap_or(true),
             update_check: values
                 .get(UPDATE_CHECK_KEY)
                 .and_then(Value::as_str)
@@ -309,6 +324,14 @@ fn check_snapshot_expiry(value: &Value) -> Result<(), FieldError> {
     check_boolean(SNAPSHOT_EXPIRY_KEY, value)
 }
 
+fn api_open_default() -> Value {
+    Value::Bool(true)
+}
+
+fn check_api_open(value: &Value) -> Result<(), FieldError> {
+    check_boolean(API_OPEN_KEY, value)
+}
+
 fn check_boolean(key: &'static str, value: &Value) -> Result<(), FieldError> {
     if value.is_boolean() {
         return Ok(());
@@ -379,6 +402,7 @@ mod tests {
                 "playground_open": true,
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
+                "api_open": true,
                 "update_check": "off",
                 "audit_days": 365,
             })
@@ -391,6 +415,7 @@ mod tests {
                 playground_open: true,
                 playground_table_cap: None,
                 snapshot_expiry: false,
+                api_open: true,
                 update_check: UpdateCheckMode::Off,
                 audit_days: 365,
             }
@@ -415,6 +440,7 @@ mod tests {
                 "playground_open": true,
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
+                "api_open": true,
                 "update_check": "off",
                 "audit_days": 365,
             })

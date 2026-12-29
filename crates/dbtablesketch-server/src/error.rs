@@ -36,6 +36,8 @@
 //!   revoked, the same answer for all (AP-01.3).
 //! - `insufficient_scope` (403): the API token may not do this, whatever its person may; the
 //!   `WWW-Authenticate` header names the scope it needs (AP-01.4).
+//! - `api_closed` (403): a request to a route of `/v1` while the instance admin has the API turned
+//!   off, whatever its token (AP-10.8).
 //! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
 //!   deleted (SV-10.4, AC-02.5).
 //! - `own_account` (409): an instance admin deletes their own account among those of the others, or asks
@@ -258,6 +260,10 @@ pub enum AppError {
         /// The scope the route needs.
         needed_scope: ApiTokenScope,
     },
+    /// A route of `/v1` while the instance admin has the API turned off: 403, code `api_closed`
+    /// (AP-10.8).
+    #[error("API closed")]
+    ApiClosed,
     /// A path of `/v1` with a method it does not take: 405, code `method_not_allowed` (AP-09.2). The
     /// router adds `Allow`.
     #[error("method not allowed")]
@@ -575,6 +581,7 @@ impl AppError {
             Self::Unauthenticated | Self::MissingApiToken => "unauthenticated",
             Self::InvalidApiToken => "invalid_token",
             Self::InsufficientScope { .. } => "insufficient_scope",
+            Self::ApiClosed => "api_closed",
             Self::MethodNotAllowed => "method_not_allowed",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
@@ -681,6 +688,7 @@ impl AppError {
             Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::Forbidden { .. }
             | Self::InsufficientScope { .. }
+            | Self::ApiClosed
             | Self::AccountSuspended
             | Self::NoAccount { .. }
             | Self::SignInAgain
@@ -819,6 +827,7 @@ impl AppError {
                 "Sign in to this server in a browser, then this API token works again."
             }
             Self::InsufficientScope { .. } => "The scope of this API token does not allow this.",
+            Self::ApiClosed => "The admin of this instance has turned the API off.",
             Self::MethodNotAllowed => "This address does not take this method.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",

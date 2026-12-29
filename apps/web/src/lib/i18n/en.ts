@@ -1329,6 +1329,9 @@ export const messages = {
     snapshotExpiryLabel: "Snapshot links expire",
     snapshotExpiryHint:
       "A link expires 30 days after it was made when nobody opens it, and a year after it was last opened. Its copy of the diagram is then deleted when the next link is made. Links made before you turn this on count too. While it is off, this server keeps every copy for good.",
+    apiOpenLabel: "API for programs",
+    apiOpenHint:
+      "Programs can list diagrams and read what one of them is, at /v1 with an API token. While it is off, every request there is refused. The tokens are kept and work again once it is on.",
     auditDaysLabel: "Keep log for days",
     auditDaysHint:
       "How long the audit log of this server and those of its teams keep an event, from 30 to 3650 days. Older events are deleted once a day.",

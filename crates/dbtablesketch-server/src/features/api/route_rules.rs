@@ -3,16 +3,19 @@
 //! one without a line stops the server and every test before the first request. `tests/v1_door.rs`
 //! sends each line's request.
 
+use axum::extract::FromRef;
 use axum::handler::Handler;
 use axum::http::Method;
 use axum::middleware::from_fn_with_state;
 
+use super::closed_api::refuse_while_closed;
 use super::token_bearer::{TokenCheck, require_token};
 use crate::features::access::route_rules::DIAGRAM_PATH;
 use crate::features::access::ruled_router::{RuledRoute, RuledRouter};
 use crate::features::api_tokens::api_token::ApiTokenScope;
 use crate::features::api_tokens::service::ApiTokenService;
 use crate::features::audit::kind::WRITES_NO_EVENT;
+use crate::features::instance::service::InstanceSettingsService;
 use crate::state::AppState;
 
 /// The path of the diagrams of the token's place, under `/v1`.
@@ -65,11 +68,11 @@ impl V1Router {
         Self::below("", "V1_ROUTE_RULES (features/api/route_rules.rs)", rules)
     }
 
-    /// Adds a route that answers only a working token with the scope its row needs. Another method on
-    /// its path is refused before a token is asked for.
+    /// Adds a route that answers only while the API is open (AP-10.8), and only a working token with the
+    /// scope its row needs. Another method on its path is refused before either is looked at.
     pub fn route_with_token<HandlerArguments, RouteHandler>(
         self,
-        api_tokens: &ApiTokenService,
+        state: &AppState,
         method: Method,
         path: &str,
         handler: RouteHandler,
@@ -78,7 +81,8 @@ impl V1Router {
         RouteHandler: Handler<HandlerArguments, AppState>,
         HandlerArguments: 'static,
     {
-        let api_tokens = api_tokens.clone();
+        let api_tokens = ApiTokenService::from_ref(state);
+        let instance_settings = InstanceSettingsService::from_ref(state);
         self.route_behind(
             method,
             path,
@@ -87,7 +91,10 @@ impl V1Router {
                     api_tokens,
                     needed_scope: row.needed_scope(),
                 };
-                method_router.route_layer(from_fn_with_state(token_check, require_token))
+                // The last layer is the first to see a request, so a closed API reads no token.
+                method_router
+                    .route_layer(from_fn_with_state(token_check, require_token))
+                    .route_layer(from_fn_with_state(instance_settings, refuse_while_closed))
             },
             handler,
         )
