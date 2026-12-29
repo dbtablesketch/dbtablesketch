@@ -113,5 +113,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Seen, for the adviser: the app's own TypeScript still writes `[]` without a bound (`column-types.ts` of the tables panel, `change-words.ts` of the version history, the TypeScript core): a small task of its own.
 - The changelog already had what can be read, in which forms, how to ask for changes only and the admin's limit (parts 2 to 5), so part 6 adds no line.
 - Decisions: D1 to D16.
-- Files of part 6: `request_limit.rs`, `token_bearer.rs`, `openapi/v1.json`, `tests/common/openapi_answers.rs`, `tests/common/sharing_server.rs`, `tests/common/v1_requests.rs`, `tests/openapi_document.rs`, `tests/api_tokens_ending.rs`, `tests/v1_*.rs`, `scripts/ci/openapi-breaks.ts`, `openapi-codes-met.ts`, `openapi-description.ts`, `stable-release.ts`, `stable-patch-fixtures.ts` and their tests, `changes.ts`, `workflow-gates.test.ts`, `ci.yml`, `09-core-interface.md`, `10-architecture.md`.
-- Left: nothing in this task. Open questions: none.
+- Files: `request_limit.rs`, `token_bearer.rs`, `openapi/v1.json`, `tests/common/openapi_answers.rs`, `tests/common/sharing_server.rs`, `tests/common/v1_requests.rs`, `tests/openapi_document.rs`, `tests/api_tokens_ending.rs`, `tests/v1_*.rs`, `scripts/ci/openapi-breaks.ts`, `openapi-codes-met.ts`, `openapi-description.ts`, `stable-release.ts`, `stable-patch-fixtures.ts` and their tests, `changes.ts`, `workflow-gates.test.ts`, `ci.yml`, `09-core-interface.md`, `10-architecture.md`.
+- Left: nothing in this task.
+- Open questions: none.
