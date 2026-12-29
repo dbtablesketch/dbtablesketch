@@ -60,5 +60,5 @@ connection. If the tab does close, your work is still in the browser, and is
 there when you open the app online again.
 
 On a self-hosted server, you can keep editing when the server cannot be
-reached, but [nothing is saved to it](./saving.md#the-server-did-not-save)
-until the connection is back. Keep the tab open until then.
+reached. [Your changes wait](./saving.md#the-server-did-not-save) and are sent
+once the connection is back. Keep the tab open until then.

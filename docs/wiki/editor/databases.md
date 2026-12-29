@@ -67,4 +67,5 @@ saved with the diagram and is the same for everyone who opens it:
 - **Relationships in code**: whether [code mode](./code-mode.md#where-relationships-are-written)
   writes a relationship on a line of its own or in its column
 
-On your own server, **Autosave** is here too.
+On your own server, **Autosave** is here too. It counts only
+[without a live connection](./saving.md#without-a-live-connection).

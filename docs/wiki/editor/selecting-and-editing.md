@@ -50,6 +50,9 @@ it. A message says what changed, and the **Edit** menu names what comes
 next. Dragging several tables, an import and Reset all positions are one
 step each.
 
+On a server, when [others edit the diagram too](../working-together/live-editing.md#undo),
+Undo takes back only your own steps.
+
 The steps are kept while the diagram is open. To return to an earlier state
 later, [tag a version](./versions.md) with **File > Tag a version**.
 

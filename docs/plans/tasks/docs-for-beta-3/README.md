@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 Teams, access and folders
-- [ ] Part 2 Live editing and discussions
+- [x] Part 2 Live editing and discussions
 - [ ] Part 3 Accounts, users and email
 - [ ] Part 4 Single sign-on, the audit log and the proxy
 - [ ] Part 5 What is new in the editor, and the whole
@@ -85,49 +85,53 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 1. `working-together/teams.md` and `access.md` are new, in the
-  sidebar between Sharing and Self-hosting. `sharing/embeds.md` has private
-  diagrams, `sharing/public-link.md` says who can make a diagram public and
-  what a private one means now. `index.md` has a row Work with others and links
-  to both pages. The first paragraph of `self-hosting/accounts-and-settings.md`
-  no longer says that each person sees only their own diagrams.
-- What shows it, for the pages' actions (`crates/dbtablesketch-server/`):
-  - Roles table: `src/features/teams/route_rules.rs`, `tests/team_roles.rs`,
-    `tests/team_route_roles.rs`; making diagrams `tests/team_diagrams.rs`.
-  - Levels table: `src/features/access/route_rules.rs`,
-    `tests/diagram_route_levels.rs`, `tests/diagram_levels.rs`.
-  - Groups and default levels: `tests/user_groups.rs`. Manage access:
-    `tests/diagram_grants.rs`, `tests/diagram_access_list.rs`.
-  - Invitations and guests: `tests/invitations.rs`,
-    `tests/diagram_invitations.rs`, `tests/guests.rs`.
-  - Folders: `tests/folders.rs`. Move to: `src/features/diagrams/place.rs`,
-    `tests/diagram_moves.rs`.
-  - Leaving and deleting: `tests/team_roles.rs`, `tests/team_diagrams.rs`,
-    `tests/account_deletion_teams.rs`.
-  - Access that changes: `tests/live_access.rs`,
-    `apps/web/tests/server/access-lowered.spec.ts`. Private embeds:
-    `tests/embed_tokens.rs`, `apps/web/tests/server/private-embed.spec.ts`.
-- CI: the checks of the commit this part started from (`d01e76fb`) were still
-  running, none had failed. CI on this part's commit is open too: part 2 reads
-  both first. No test ran on the laptop. `bun run check` passes format and lint;
-  its type check stops at five `./wasm-modules/...` imports of `apps/web`,
-  since the WASM is not built in this worktree. The site's own type check
-  passes, and so do `links.ts` and `no-em-dash.ts` in `scripts/ci/`.
-- Checked by the adviser on every changed page, Status and Handoff; two claims of the table of levels against the route rules
-- Left: parts 2 to 5.
-- For part 2: add `live-editing` and `discussions` to
-  `working-together/meta.json`. The table of levels on `access.md` has the rows
-  about discussions, so link `access.md#what-each-level-allows` (D4).
-  `access.md#when-access-changes` says what somebody sees who loses access.
-- For part 3: `teams.md` names **Accounts by invitation** and **Send
-  invitation** without a link, since their pages are not written.
-  `accounts-and-settings.md` still says that there is no page for the accounts
-  of others and that the server sends no emails.
-- For part 4: `teams.md` has the team's audit log in its roles table without a
-  link, and says nothing about members from the sign-in provider.
+- Done: parts 1 and 2. Part 2 wrote `working-together/live-editing.md` (titled
+  Editing together) and `discussions.md`, both in the sidebar and linked from
+  `index.md`. `editor/saving.md` has a new Saving on a server: changes are saved
+  as they are made, and autosave and Saved somewhere else are only there without
+  a live connection. Up to date with it: `versions.md`, `code-mode.md`,
+  `selecting-and-editing.md`, `databases.md`, `large-diagrams.md`.
+- `editor/keyboard-shortcuts.md` has the table Discussions.
+  `keyboard-shortcuts-page.test.ts` did not compare it, since the app adds that
+  section only on a server, so the test now reads it from
+  `discussion-commands.ts` too.
+- What shows it (`apps/web/tests/server/` unless named):
+  - Who is here, pointers, outlines, the switch: `presence-people`,
+    `presence-canvas`, `presence-code`, `presence-lost-network`.
+  - Changes that meet, deleted objects, undo: `live-conflicts`,
+    `live-nobody-disturbed`, `live-undo`. Code: `live-code`.
+  - Offline, a day away, an update: `live-offline`, `live-restart`. Saving and
+    the settings: `live-saving`. No live connection: `live-unavailable`.
+  - Restore: `presence-restore`.
+  - Discussions: the `discussions-*` specs; who may do what in
+    `discussion-rights.ts`; who is offered and mailed in
+    `crates/dbtablesketch-server/tests/discussion_mentions.rs` and
+    `src/features/discussions/hearers.rs`.
+- CI: `b2f04924` had no failure when this part pushed, with many checks still
+  queued; the push cancels that run. The two failures on `d01e76fb` are the
+  jobs `passed` and `release passed`, in a run with 14 cancelled checks; their
+  logs were not read. CI on this part's commit is open: part 3 reads it first.
+  Not run yet: `keyboard-shortcuts-page.test.ts` as changed. Passed here:
+  format, lint, the site's type check, `links.ts`, `no-em-dash.ts`. The type
+  check of `apps/web` was not run (no WASM in this worktree).
+- Left: parts 3 to 5.
+- For part 3: `discussions.md`, Emails, says when a mail comes and names
+  **Settings > Notifications**, without a link: add one to `email.md`, which also
+  has to say that the email address must be confirmed. `teams.md` names
+  **Accounts by invitation** and **Send invitation** without a link.
+  `accounts-and-settings.md` still says that there is no page for the accounts of
+  others and that the server sends no emails.
+- For part 4: `live-editing.md#live-editing-is-not-available` says that a proxy
+  often does not let the live connection through, without a link: add one to what
+  a proxy has to pass (WebSocket on `/api/diagrams/<id>/live`). `teams.md` has the
+  team's audit log in its roles table without a link, and says nothing about
+  members from the sign-in provider.
+- For the adviser, a wording in the app: the notice "Others see your changes
+  after a reload." (`live-messages.ts`, `unavailable`) is not what happens when
+  only this person has no live connection. `live-unavailable.spec.ts` shows that
+  others who are live see the save at once, and that it is this person who sees
+  the others' changes only after a reload. The page says it that way.
 - Decisions: D1 to D4, none new.
-- Files: `docs/wiki/working-together/`, `docs/wiki/meta.json`,
-  `docs/wiki/index.md`, `docs/wiki/sharing/embeds.md`,
-  `docs/wiki/sharing/public-link.md`,
-  `docs/wiki/self-hosting/accounts-and-settings.md`.
-- Open questions: none. No fault found in the app.
+- Files: `docs/wiki/working-together/`, `docs/wiki/editor/`,
+  `docs/wiki/index.md`, `website/lib/docs/keyboard-shortcuts-page.test.ts`.
+- Open questions: none.

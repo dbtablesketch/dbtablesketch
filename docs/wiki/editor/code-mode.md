@@ -92,7 +92,7 @@ a new one.
 
 **Undo**: in the code editor, Ctrl+Z (Cmd+Z) takes back what you typed.
 Outside it, it takes back the last change of the diagram, whichever side it
-came from.
+came from. When others edit the diagram too, both take back only what you did.
 
 The code is [saved](./saving.md) with the diagram, as you wrote it.
 
@@ -132,13 +132,22 @@ While there are errors:
   the last error is gone.
 - On the canvas you can move, resize and select, but not change the schema.
 - **Format code** and **Copy DBML link** wait too.
-- Your text is not lost: it is saved with its errors.
+- Your text is not lost: it is saved with its errors. On a server, it stays in
+  your browser until the errors are gone, and is offered to you again if you
+  close the tab.
 
 A **notice** is not an error. It names something that DBML allows but the
 diagram does not show. The rest works as usual.
 
 Whether the schema makes sense for the database, such as a table without a
 primary key, is told in the [Issues tab](./issues.md) and not here.
+
+## With several people
+
+On a server, several people can write the code at once, and each sees where the
+others are in the text. Code with errors stays with whoever typed it.
+[Write code together](../working-together/live-editing.md#write-code-together)
+says what happens when two changes meet.
 
 ## Format, download and share
 
