@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/release-upgrades` | 2026-12-29 |
 | Branch | `feat/release-upgrades` from `origin/develop` at `8dd62d14`; each part pulls it first | 2026-12-29 |
 | Commits | `<type>:[#1270] summary` | 2026-12-29 |
-| Pull request | PULL_REQUEST (draft; part 4 marks it ready) | 2026-12-29 |
+| Pull request | #1300 (draft; part 4 marks it ready) | 2026-12-29 |
 | CI | every part | 2026-12-29 |
 | Issues | #1270 (DR-08); part sub-issues #1296 to #1299 (label `part`) | 2026-12-29 |
 | Criteria | DR-08.1 to DR-08.3; DR-08.4 to DR-08.6 are other tasks of milestone 1.0.0 (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
