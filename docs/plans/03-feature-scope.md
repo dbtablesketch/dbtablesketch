@@ -219,6 +219,7 @@ task, and ticked once the task named here has added the rest:
 - REST API: AP-01 to AP-11 (OpenAPI spec)
 - Website: WS-08 REST API and MCP reference pages
 - MCP server: MC-01 to MC-07
+- Tools for an agent in the browser (WebMCP): MC-08 (owner, 2026-12-29)
 - Proposals: PR-01 to PR-07, VH-07
 - AI assistant with the admin's own provider: AI-01 to AI-11
 - AI links: AL-01 to AL-03
@@ -274,6 +275,7 @@ Milestone 0.5.0:
 | B5 | `assistant-panel` | AI-01.4 to AI-01.8, AI-03.1, AI-03.4, AI-06.6, AI-07, AI-09.1, AI-09.3 to AI-09.5 | A2, B4 | 10 |
 | B6 | `proposals-panel` | PR-02, PR-03.1 to PR-03.4, PR-03.6, PR-03.7, PR-04.3, PR-04.4, PR-04.8, PR-05.2, PR-07.3, PR-07.4, VH-07.3 | A5, B1, B3 | 8 |
 | B7 | `assistant-findings`: quick actions, cards, badges, what gets lost | AI-02, AI-04, AI-05.2, AI-05.3, AI-06.7 | B5 | 6 |
+| B11 | `webmcp`: the open page's own tools for an agent in the browser, in static mode too | MC-08 | A2, B3 | 5 |
 
 Milestone 1.0.0:
 
@@ -303,6 +305,10 @@ Milestone 1.0.0:
   and `patch.review` are made once, in `change-review`; the marks around a
   diagram's texts and the 48,000 characters (MC-07.5, MC-07.6) once, in
   `assistant-server` or `mcp-server`, whichever comes first
+- `webmcp` is built right after `change-review`, whose review it opens, and
+  before `assistant-server`: any agent should be able to make a diagram (owner,
+  2026-12-29); its
+  number is the order it was planned in (D35)
 - `release-upgrades` is early because its job reads the list of releases: each
   beta after it is checked with no further work, and nothing is left for the end
 - The lanes still share the server's `routes.rs`, `state.rs`, the instance
@@ -319,6 +325,7 @@ built on it:
 | `large-diagram-pictures` | whether a worker can draw what the image export draws, fonts included, in each browser |
 | `patch-contract-and-prompts` | whether the contract fits into 48,000 characters (MC-07.6) |
 | `change-review` | what the `digest` adds to `core.wasm` (CR-04.10) |
+| `webmcp` | the API as the newest Chrome has it, and whether Playwright's Chromium can turn it on |
 | `api-creating`, `mcp-server` | what the SQL parser and `rmcp` add to the image (SV-02.9) |
 | `docs-in-the-palette` | the size of the docs file |
 | `files-with-the-diagram` | how WebKit treats a `file://` page that goes to the app |

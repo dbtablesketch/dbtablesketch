@@ -102,7 +102,7 @@ bun scripts/version.ts notes 0.4.0
 | Workflow | Trigger | Does |
 | --- | --- | --- |
 | `ci.yml` | push to `develop` / `main`, pull requests | Rust (fmt, clippy, tests on Linux and Windows, and on macOS on `main` only), WASM build and size budget, app and website (lint, typecheck, unit, Playwright, build), version check, docs check, acceptance check |
-| `release-prepare.yml` (Prepare release) | manual on `develop`: `bump`, `dry_run` (default `true`, prints the version and notes only) | Refuses while CI on `develop` is not green, a code scanning alert is open or a release is in progress; works out the version, writes it everywhere, dates the changelog for a stable; opens `chore:[REL-N] release X.Y.Z[-beta.N]` from `release/vX.Y.Z[-beta.N]` with the notes as description, or, when they are longer than the 65,536 characters a description may have, with a line that says where they are (2026-12-26); it refuses notes past the 125,000 characters of a release. An optional `RELEASE_TOKEN` secret lets CI start on that pull request; without it the workflow asks to close and reopen it once |
+| `release-prepare.yml` (Prepare release) | manual on `develop`: `bump`, `dry_run` (default `true`, prints the version and notes only) | Refuses while CI on `develop` is not green, a code scanning alert is open or a release is in progress; works out the version, writes it everywhere, dates the changelog for a stable, adds the diagram file of the release (`packages/file-format/fixtures/releases/`, DR-08.3); opens `chore:[REL-N] release X.Y.Z[-beta.N]` from `release/vX.Y.Z[-beta.N]` with the notes as description, or, when they are longer than the 65,536 characters a description may have, with a line that says where they are (2026-12-26); it refuses notes past the 125,000 characters of a release. An optional `RELEASE_TOKEN` secret lets CI start on that pull request; without it the workflow asks to close and reopen it once |
 | `beta-publish.yml` (Publish beta) | CI finished on `develop`; by hand is a dry run | Unpublished beta version on `develop`, CI passed on a push, no open code scanning alert: GitHub pre-release with `[Unreleased]` as body, checked word for word; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
 | `stable-promote.yml` (Promote stable) | CI finished on `develop`; by hand is a dry run | Untagged stable version on `develop`: opens the `develop` to `main` pull request (merge commit, never squash) |
 | `stable-publish.yml` (Publish stable) | CI finished on `main`; by hand is a dry run | Untagged stable on `main`, CI passed on a push, no open code scanning alert: GitHub release marked latest with its dated changelog section; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
@@ -164,7 +164,9 @@ Checked in CI
 - A server of every published release upgrades with all its data, on SQLite and
   PostgreSQL (DR-08.1), and files saved by each one open (DR-08.3); Prepare
   release writes the file of the version it makes
-- A backup is made and restored with the commands of the docs (DR-08.2)
+- A backup is made and restored with the commands of the docs, and the way back
+  to the release before is followed, with the published image and the one built
+  (DR-08.2, `scripts/ci/backup-page.ts` in the job `docker image`)
 - The user docs cover every feature (WS-03.4)
 - The site has the stable release at `/` and the beta at `/next/` (WS-04)
 - The design preview is in no build but `bun run dev` (DR-08.6)

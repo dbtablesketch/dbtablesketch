@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 331 features, 1119 / 1389 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 332 features, 1122 / 1397 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
@@ -234,11 +234,11 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [NV-11](01-canvas-editor.md#nv-11-keyboard-shortcuts-sheet) | Keyboard shortcuts sheet | Phase 1 | 1 | Accepted 2026-12-24 |
 | [NV-12](01-canvas-editor.md#nv-12-docs-in-the-command-palette) | Docs in the command palette | Phase 4b | 5 | Not started |
 | [DM-01](02-diagrams-and-storage.md#dm-01-dashboard-listing-diagrams) | Dashboard listing diagrams | Phase 1b | 8 | Accepted 2026-12-24 |
-| [DM-02](02-diagrams-and-storage.md#dm-02-folders) | Folders | Phase 3 | 6 | In progress |
+| [DM-02](02-diagrams-and-storage.md#dm-02-folders) | Folders | Phase 3 | 6 | Accepted 2026-12-29 |
 | [DM-03](02-diagrams-and-storage.md#dm-03-save-button-and-autosave) | Save button and autosave | Phase 1b | 7 | Accepted 2026-12-24 |
 | [DM-04](02-diagrams-and-storage.md#dm-04-make-a-copy) | Make a copy | Phase 1 | 2 | Accepted 2026-12-24 |
 | [DM-05](02-diagrams-and-storage.md#dm-05-diagram-settings-dialog) | Diagram settings dialog | Phase 1b | 7 | Accepted 2026-12-24 |
-| [DM-06](02-diagrams-and-storage.md#dm-06-several-teams) | Several teams | Phase 3 | 7 | In progress |
+| [DM-06](02-diagrams-and-storage.md#dm-06-several-teams) | Several teams | Phase 3 | 7 | Accepted 2026-12-29 |
 | [DM-07](02-diagrams-and-storage.md#dm-07-launchpad) | Launchpad | Phase 1b | 6 | Accepted 2026-12-24 |
 | [DM-08](02-diagrams-and-storage.md#dm-08-diagram-name-and-description) | Diagram name and description | Phase 1b | 5 | Accepted 2026-12-24 |
 | [DM-09](02-diagrams-and-storage.md#dm-09-visibility-badge) | Visibility badge | Phase 2 | 4 | Accepted 2026-12-26 |
@@ -269,8 +269,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [VH-08](02-diagrams-and-storage.md#vh-08-compare-two-versions-side-by-side) | Compare two versions side by side | Phase 2 | 3 | Accepted 2026-12-26 |
 | [AC-01](02-diagrams-and-storage.md#ac-01-sign-up-log-in-profile-manage-account) | Sign up, log in, profile, manage account | Phase 1b | 8 | Accepted 2026-12-24 |
 | [AC-02](02-diagrams-and-storage.md#ac-02-delete-account) | Delete account | Phase 1b | 5 | Accepted 2026-12-24 |
-| [AC-05](02-diagrams-and-storage.md#ac-05-password-reset-by-email) | Password reset by email | Phase 3 | 6 | In progress |
-| [AC-06](02-diagrams-and-storage.md#ac-06-email-notifications) | Email notifications | Phase 3 | 7 | In progress |
+| [AC-05](02-diagrams-and-storage.md#ac-05-password-reset-by-email) | Password reset by email | Phase 3 | 6 | Accepted 2026-12-29 |
+| [AC-06](02-diagrams-and-storage.md#ac-06-email-notifications) | Email notifications | Phase 3 | 7 | Accepted 2026-12-29 |
 | [IM-01](03-import-export.md#im-01-import-entry-and-sources) | Import entry and sources | Phase 1 | 2 | Accepted 2026-12-24 |
 | [IM-02](03-import-export.md#im-02-format-detection) | Format detection | Phase 1 | 1 | Accepted 2026-12-24 |
 | [IM-03](03-import-export.md#im-03-name-clashes-and-undo) | Name clashes and undo | Phase 1 | 3 | Accepted 2026-12-24 |
@@ -295,7 +295,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [EX-04](03-import-export.md#ex-04-laravel-blueprint) | Laravel Blueprint | Phase 2 | 6 | Accepted 2026-12-26 |
 | [EX-05](03-import-export.md#ex-05-adonisjs-migrations) | AdonisJS migrations | Phase 2 | 6 | Accepted 2026-12-26 |
 | [EX-09](03-import-export.md#ex-09-data-dictionary-pdf) | Data dictionary PDF | Phase 2 | 3 | Accepted 2026-12-26 |
-| [EX-15](03-import-export.md#ex-15-diagram-pdf) | Diagram PDF | Phase 3 | 5 | In progress |
+| [EX-15](03-import-export.md#ex-15-diagram-pdf) | Diagram PDF | Phase 3 | 5 | Accepted 2026-12-29 |
 | [EX-10](03-import-export.md#ex-10-markdown-for-ai) | Markdown for AI | Phase 2 | 5 | Accepted 2026-12-24 |
 | [EX-11](03-import-export.md#ex-11-export-dialog-formats) | Export dialog formats | Phase 2 | 4 | Accepted 2026-12-26 |
 | [EX-12](03-import-export.md#ex-12-schema-issue-detection) | Schema issue detection | Phase 1 | 5 | Accepted 2026-12-24 |
@@ -311,7 +311,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [TL-01](03-import-export.md#tl-01-sql-formatter) | SQL formatter | Phase 2 | 6 | Accepted 2026-12-26 |
 | [CM-01](04-code-mode.md#cm-01-split-view) | Split view | Phase 2 | 6 | Accepted 2026-12-26 |
 | [CM-02](04-code-mode.md#cm-02-view-switch) | View switch | Phase 2 | 4 | Accepted 2026-12-26 |
-| [CM-03](04-code-mode.md#cm-03-live-sync-from-code) | Live sync from code | Phase 2 | 8 | In progress |
+| [CM-03](04-code-mode.md#cm-03-live-sync-from-code) | Live sync from code | Phase 2 | 8 | Accepted 2026-12-29 |
 | [CM-04](04-code-mode.md#cm-04-live-sync-from-canvas) | Live sync from canvas | Phase 2 | 7 | Accepted 2026-12-26 |
 | [CM-05](04-code-mode.md#cm-05-errors) | Errors | Phase 2 | 6 | Accepted 2026-12-26 |
 | [CM-06](04-code-mode.md#cm-06-code-editor-features) | Code editor features | Phase 2 | 4 | Accepted 2026-12-26 |
@@ -327,34 +327,34 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [SH-02](05-sharing-teams.md#sh-02-manage-access-dialog) | Manage access dialog | Phase 2 | 6 | Accepted 2026-12-26 |
 | [SH-03](05-sharing-teams.md#sh-03-embeds) | Embeds | Phase 2 | 7 | Accepted 2026-12-26 |
 | [SH-04](05-sharing-teams.md#sh-04-links-for-pull-requests-and-readmes) | Links for pull requests and READMEs | Phase 2 | 5 | Accepted 2026-12-26 |
-| [SH-05](05-sharing-teams.md#sh-05-embeds-of-private-diagrams-for-signed-in-viewers) | Embeds of private diagrams for signed-in viewers | Phase 3 | 6 | In progress |
-| [TM-01](05-sharing-teams.md#tm-01-teams-members-and-invitations) | Teams, members and invitations | Phase 3 | 9 | In progress |
-| [TM-02](05-sharing-teams.md#tm-02-team-roles) | Team roles | Phase 3 | 6 | In progress |
-| [TM-03](05-sharing-teams.md#tm-03-access-levels-on-a-diagram) | Access levels on a diagram | Phase 3 | 8 | In progress |
-| [TM-04](05-sharing-teams.md#tm-04-grants-to-members-and-user-groups) | Grants to members and user groups | Phase 3 | 7 | In progress |
-| [TM-05](05-sharing-teams.md#tm-05-user-groups) | User groups | Phase 3 | 6 | In progress |
-| [TM-06](05-sharing-teams.md#tm-06-guests) | Guests | Phase 3 | 6 | In progress |
-| [TM-07](05-sharing-teams.md#tm-07-who-manages-access) | Who manages access | Phase 3 | 4 | In progress |
-| [TM-08](05-sharing-teams.md#tm-08-single-sign-on) | Single sign-on | Phase 3 | 9 | In progress |
-| [TM-09](05-sharing-teams.md#tm-09-invitations-by-email) | Invitations by email | Phase 3 | 5 | In progress |
-| [TM-10](05-sharing-teams.md#tm-10-teams-from-the-identity-provider) | Teams from the identity provider | Phase 3 | 6 | In progress |
-| [RT-01](05-sharing-teams.md#rt-01-editing-together) | Editing together | Phase 3 | 9 | In progress |
-| [RT-02](05-sharing-teams.md#rt-02-who-is-here-cursors-and-selections) | Who is here, cursors and selections | Phase 3 | 9 | In progress |
-| [RT-03](05-sharing-teams.md#rt-03-discussions-live) | Discussions live | Phase 3 | 8 | In progress |
-| [RT-04](05-sharing-teams.md#rt-04-the-live-connection) | The live connection | Phase 3 | 10 | In progress |
-| [RT-05](05-sharing-teams.md#rt-05-undo-of-ones-own-steps) | Undo of one's own steps | Phase 3 | 7 | In progress |
-| [RT-06](05-sharing-teams.md#rt-06-code-mode-with-several-people) | Code mode with several people | Phase 3 | 8 | In progress |
-| [RT-07](05-sharing-teams.md#rt-07-saving-and-versions-while-live) | Saving and versions while live | Phase 3 | 8 | In progress |
-| [DS-01](05-sharing-teams.md#ds-01-threads) | Threads | Phase 3 | 7 | In progress |
-| [DS-02](05-sharing-teams.md#ds-02-starting-and-finding-a-thread) | Starting and finding a thread | Phase 3 | 7 | In progress |
-| [DS-03](05-sharing-teams.md#ds-03-badges-and-unread) | Badges and unread | Phase 3 | 7 | In progress |
-| [DS-04](05-sharing-teams.md#ds-04-resolving) | Resolving | Phase 3 | 4 | In progress |
-| [DS-05](05-sharing-teams.md#ds-05-deleted-objects-and-attaching-elsewhere) | Deleted objects and attaching elsewhere | Phase 3 | 5 | In progress |
-| [DS-06](05-sharing-teams.md#ds-06-who-may-write-resolve-and-delete) | Who may write, resolve and delete | Phase 3 | 7 | In progress |
-| [DS-07](05-sharing-teams.md#ds-07-nothing-about-discussions-in-public) | Nothing about discussions in public | Phase 3 | 6 | In progress |
-| [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | In progress |
-| [DS-09](05-sharing-teams.md#ds-09-mentions-and-mails) | Mentions and mails | Phase 3 | 7 | In progress |
-| [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | In progress |
+| [SH-05](05-sharing-teams.md#sh-05-embeds-of-private-diagrams-for-signed-in-viewers) | Embeds of private diagrams for signed-in viewers | Phase 3 | 6 | Accepted 2026-12-29 |
+| [TM-01](05-sharing-teams.md#tm-01-teams-members-and-invitations) | Teams, members and invitations | Phase 3 | 9 | Accepted 2026-12-29 |
+| [TM-02](05-sharing-teams.md#tm-02-team-roles) | Team roles | Phase 3 | 6 | Accepted 2026-12-29 |
+| [TM-03](05-sharing-teams.md#tm-03-access-levels-on-a-diagram) | Access levels on a diagram | Phase 3 | 8 | Accepted 2026-12-29 |
+| [TM-04](05-sharing-teams.md#tm-04-grants-to-members-and-user-groups) | Grants to members and user groups | Phase 3 | 7 | Accepted 2026-12-29 |
+| [TM-05](05-sharing-teams.md#tm-05-user-groups) | User groups | Phase 3 | 6 | Accepted 2026-12-29 |
+| [TM-06](05-sharing-teams.md#tm-06-guests) | Guests | Phase 3 | 6 | Accepted 2026-12-29 |
+| [TM-07](05-sharing-teams.md#tm-07-who-manages-access) | Who manages access | Phase 3 | 4 | Accepted 2026-12-29 |
+| [TM-08](05-sharing-teams.md#tm-08-single-sign-on) | Single sign-on | Phase 3 | 9 | Accepted 2026-12-29 |
+| [TM-09](05-sharing-teams.md#tm-09-invitations-by-email) | Invitations by email | Phase 3 | 5 | Accepted 2026-12-29 |
+| [TM-10](05-sharing-teams.md#tm-10-teams-from-the-identity-provider) | Teams from the identity provider | Phase 3 | 6 | Accepted 2026-12-29 |
+| [RT-01](05-sharing-teams.md#rt-01-editing-together) | Editing together | Phase 3 | 9 | Accepted 2026-12-29 |
+| [RT-02](05-sharing-teams.md#rt-02-who-is-here-cursors-and-selections) | Who is here, cursors and selections | Phase 3 | 9 | Accepted 2026-12-29 |
+| [RT-03](05-sharing-teams.md#rt-03-discussions-live) | Discussions live | Phase 3 | 8 | Accepted 2026-12-29 |
+| [RT-04](05-sharing-teams.md#rt-04-the-live-connection) | The live connection | Phase 3 | 10 | Accepted 2026-12-29 |
+| [RT-05](05-sharing-teams.md#rt-05-undo-of-ones-own-steps) | Undo of one's own steps | Phase 3 | 7 | Accepted 2026-12-29 |
+| [RT-06](05-sharing-teams.md#rt-06-code-mode-with-several-people) | Code mode with several people | Phase 3 | 8 | Accepted 2026-12-29 |
+| [RT-07](05-sharing-teams.md#rt-07-saving-and-versions-while-live) | Saving and versions while live | Phase 3 | 8 | Accepted 2026-12-29 |
+| [DS-01](05-sharing-teams.md#ds-01-threads) | Threads | Phase 3 | 7 | Accepted 2026-12-29 |
+| [DS-02](05-sharing-teams.md#ds-02-starting-and-finding-a-thread) | Starting and finding a thread | Phase 3 | 7 | Accepted 2026-12-29 |
+| [DS-03](05-sharing-teams.md#ds-03-badges-and-unread) | Badges and unread | Phase 3 | 7 | Accepted 2026-12-29 |
+| [DS-04](05-sharing-teams.md#ds-04-resolving) | Resolving | Phase 3 | 4 | Accepted 2026-12-29 |
+| [DS-05](05-sharing-teams.md#ds-05-deleted-objects-and-attaching-elsewhere) | Deleted objects and attaching elsewhere | Phase 3 | 5 | Accepted 2026-12-29 |
+| [DS-06](05-sharing-teams.md#ds-06-who-may-write-resolve-and-delete) | Who may write, resolve and delete | Phase 3 | 7 | Accepted 2026-12-29 |
+| [DS-07](05-sharing-teams.md#ds-07-nothing-about-discussions-in-public) | Nothing about discussions in public | Phase 3 | 6 | Accepted 2026-12-29 |
+| [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | Accepted 2026-12-29 |
+| [DS-09](05-sharing-teams.md#ds-09-mentions-and-mails) | Mentions and mails | Phase 3 | 7 | Accepted 2026-12-29 |
+| [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | Accepted 2026-12-29 |
 | [PR-01](05-sharing-teams.md#pr-01-sending-a-proposal) | Sending a proposal | Phase 4 | 5 | Not started |
 | [PR-02](05-sharing-teams.md#pr-02-the-proposals-panel) | The Proposals panel | Phase 4 | 5 | Not started |
 | [PR-03](05-sharing-teams.md#pr-03-a-proposal-on-the-canvas) | A proposal on the canvas | Phase 4 | 7 | Not started |
@@ -380,7 +380,8 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [MC-05](06-ai-api.md#mc-05-connecting-an-agent) | Connecting an agent | Phase 4 | 5 | Not started |
 | [MC-06](06-ai-api.md#mc-06-limits) | Limits | Phase 4 | 3 | Not started |
 | [MC-07](06-ai-api.md#mc-07-the-tool-list-and-its-answers) | The tool list and its answers | Phase 4 | 6 | Not started |
-| [AL-01](06-ai-api.md#al-01-prompts-for-any-ai-chat) | Prompts for any AI chat | Phase 4 | 6 | In progress |
+| [MC-08](06-ai-api.md#mc-08-tools-for-an-agent-in-the-browser) | Tools for an agent in the browser | Phase 4 | 8 | Not started |
+| [AL-01](06-ai-api.md#al-01-prompts-for-any-ai-chat) | Prompts for any AI chat | Phase 4 | 6 | Accepted 2026-12-29 |
 | [AL-02](06-ai-api.md#al-02-files-for-agents) | Files for agents | Phase 4 | 4 | In progress |
 | [AL-03](06-ai-api.md#al-03-the-published-patch-format) | The published patch format | Phase 4 | 5 | In progress |
 | [AI-01](06-ai-api.md#ai-01-the-assistants-panel) | The assistant's panel | Phase 4 | 8 | Not started |
@@ -403,7 +404,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [PF-01](07-platform.md#pf-01-large-diagram-rendering) | Large diagram rendering | Phase 1 | 6 | Accepted 2026-12-24 |
 | [PF-02](07-platform.md#pf-02-memory-and-performance-panel) | Memory and performance panel | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PF-03](07-platform.md#pf-03-performance-budgets-in-ci) | Performance budgets in CI | Phase 1 | 2 | Accepted 2026-12-24 |
-| [PF-04](07-platform.md#pf-04-pictures-of-a-large-diagram) | Pictures of a large diagram | Phase 4 | 4 | In progress |
+| [PF-04](07-platform.md#pf-04-pictures-of-a-large-diagram) | Pictures of a large diagram | Phase 4 | 4 | Accepted 2026-12-29 |
 | [TH-01](07-platform.md#th-01-light-and-dark-theme) | Light and dark theme | Phase 1 | 3 | Accepted 2026-12-24 |
 | [TH-04](07-platform.md#th-04-keyboard-and-screen-reader-support) | Keyboard and screen reader support | Phase 1 | 5 | Accepted 2026-12-24 |
 | [SV-01](07-platform.md#sv-01-rust-server) | Rust server | Phase 1b | 12 | Accepted 2026-12-24 |
@@ -415,10 +416,10 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [SV-07](07-platform.md#sv-07-sqlite-by-default-postgresql-optional) | SQLite by default, PostgreSQL optional | Phase 1b | 8 | Accepted 2026-12-24 |
 | [SV-08](07-platform.md#sv-08-update-check) | Update check | Phase 1b | 8 | Accepted 2026-12-24 |
 | [SV-09](07-platform.md#sv-09-source-code-link) | Source code link | Phase 1b | 3 | Accepted 2026-12-24 |
-| [SV-10](07-platform.md#sv-10-user-management) | User management | Phase 3 | 6 | In progress |
-| [SV-11](07-platform.md#sv-11-email-over-smtp) | Email over SMTP | Phase 3 | 8 | In progress |
-| [SV-12](07-platform.md#sv-12-audit-log) | Audit log | Phase 3 | 8 | In progress |
-| [TP-01](07-platform.md#tp-01-templates-on-the-start-page) | Templates on the start page | Phase 3 | 7 | In progress |
+| [SV-10](07-platform.md#sv-10-user-management) | User management | Phase 3 | 6 | Accepted 2026-12-29 |
+| [SV-11](07-platform.md#sv-11-email-over-smtp) | Email over SMTP | Phase 3 | 8 | Accepted 2026-12-29 |
+| [SV-12](07-platform.md#sv-12-audit-log) | Audit log | Phase 3 | 8 | Accepted 2026-12-29 |
+| [TP-01](07-platform.md#tp-01-templates-on-the-start-page) | Templates on the start page | Phase 3 | 7 | Accepted 2026-12-29 |
 | [DR-01](08-distribution-website.md#dr-01-repository-setup) | Repository setup | Phase 0 | 4 | Accepted 2026-12-24 |
 | [DR-02](08-distribution-website.md#dr-02-ci-with-gate-jobs) | CI with gate jobs | Phase 0 | 6 | Accepted 2026-12-24 |
 | [DR-03](08-distribution-website.md#dr-03-version-script-and-changelog) | Version script and changelog | Phase 0 | 4 | Accepted 2026-12-24 |
@@ -426,7 +427,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DR-05](08-distribution-website.md#dr-05-release-build) | Release build | Phase 1b | 9 | Accepted 2026-12-24 |
 | [DR-06](08-distribution-website.md#dr-06-acceptance-check) | Acceptance check | Phase 0 | 2 | Accepted 2026-12-24 |
 | [DR-07](08-distribution-website.md#dr-07-roadmap-sync) | Roadmap sync | Phase 0 | 4 | Accepted 2026-12-24 |
-| [DR-08](08-distribution-website.md#dr-08-first-stable-release) | First stable release | Phase 4b | 6 | Not started |
+| [DR-08](08-distribution-website.md#dr-08-first-stable-release) | First stable release | Phase 4b | 6 | In progress |
 | [WS-01](08-distribution-website.md#ws-01-website-skeleton-and-pages-deploy) | Website skeleton and Pages deploy | Phase 0 | 3 | Accepted 2026-12-24 |
 | [WS-02](08-distribution-website.md#ws-02-landing-page) | Landing page | Phase 1 | 3 | Accepted 2026-12-24 |
 | [WS-03](08-distribution-website.md#ws-03-docs-pages-with-search) | Docs pages with search | Phase 1 | 4 | In progress |

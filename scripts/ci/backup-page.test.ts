@@ -1,0 +1,136 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import {
+  findBlock,
+  readCodeBlocks,
+  readPageCommands,
+  restoreDifferences,
+  splitAfterPull,
+  withImageVersion,
+} from "./backup-page";
+
+const pagesFolder = join(import.meta.dir, "..", "..", "docs", "wiki", "self-hosting");
+
+function readPage(pageName: string): string {
+  return readFileSync(join(pagesFolder, pageName), "utf8");
+}
+
+const page = [
+  "## Backup",
+  "",
+  "```sh",
+  "docker stop server",
+  "```",
+  "",
+  "### Restore it",
+  "",
+  "1. With Compose:",
+  "",
+  "   ```sh",
+  "   docker compose pull",
+  "   docker compose up -d",
+  "   ```",
+  "",
+  "## Settings",
+  "",
+  "```yaml",
+  "services:",
+  "  server:",
+  "```",
+].join("\n");
+
+describe("DR-08.2 reading the backup page", () => {
+  test("DR-08.2 blocks come with the headings above them and without a list's indent", () => {
+    expect(readCodeBlocks(page)).toEqual([
+      { headings: ["Backup"], language: "sh", code: "docker stop server" },
+      {
+        headings: ["Backup", "Restore it"],
+        language: "sh",
+        code: "docker compose pull\ndocker compose up -d",
+      },
+      { headings: ["Settings"], language: "yaml", code: "services:\n  server:" },
+    ]);
+  });
+
+  test("DR-08.2 a heading or a block that is gone fails and names it", () => {
+    expect(() => findBlock("page.md", page, { headings: ["Upgrade"] })).toThrow(
+      'page.md has 0 `sh` blocks under "Upgrade", not 1.',
+    );
+    expect(() => findBlock("page.md", page, { headings: ["Settings"] })).toThrow(
+      'page.md has 0 `sh` blocks under "Settings", not 1.',
+    );
+    expect(() =>
+      findBlock("page.md", `${page}\n\`\`\`yaml\nmore:\n\`\`\``, {
+        headings: ["Settings"],
+        language: "yaml",
+      }),
+    ).toThrow('page.md has 2 `yaml` blocks under "Settings", not 1.');
+  });
+
+  test("DR-08.2 the pages of the docs have every command", () => {
+    const { sqlite, postgresql, composeFile } = readPageCommands(readPage);
+    expect(sqlite.start).toStartWith("docker run -d --name dbtablesketch ");
+    expect(sqlite.backUp).toContain("tar -czf");
+    expect(sqlite.restore).toContain("tar -xzf");
+    expect(postgresql.start).toBe("docker compose up -d");
+    expect(postgresql.backUp).toContain("pg_dump");
+    expect(postgresql.restore).toContain("pg_restore");
+    expect(composeFile).toContain("image: postgres:");
+    for (const { upgrade } of [sqlite, postgresql]) {
+      expect(() => splitAfterPull(upgrade)).not.toThrow();
+    }
+    expect(() => withImageVersion(sqlite.goBack, "0.1.0-beta.1")).not.toThrow();
+    expect(() => withImageVersion(composeFile, "0.1.0-beta.1")).not.toThrow();
+  });
+
+  test("DR-08.2 the backup page without any one of its blocks fails", () => {
+    const backupPage = readPage("backup-and-upgrade.md");
+    const blocks = backupPage.match(/^ *```sh\n[\s\S]*?^ *```$/gm) ?? [];
+    expect(blocks).toHaveLength(8);
+    for (const block of blocks) {
+      const pageWithout = backupPage.replace(block, () => "");
+      expect(
+        () =>
+          readPageCommands((pageName) =>
+            pageName === "backup-and-upgrade.md" ? pageWithout : readPage(pageName),
+          ),
+        block,
+      ).toThrow("backup-and-upgrade.md has 0 `sh` blocks");
+    }
+  });
+});
+
+describe("DR-08.2 following the backup page", () => {
+  test("DR-08.2 the upgrade is split after its pull", () => {
+    expect(splitAfterPull("docker compose pull\ndocker compose up -d")).toEqual({
+      pull: "docker compose pull",
+      replace: "docker compose up -d",
+    });
+    expect(() => splitAfterPull("docker compose up -d")).toThrow("do not pull the image");
+    expect(() => splitAfterPull("docker pull image")).toThrow("do not pull the image");
+  });
+
+  test("DR-08.2 only the server's image gets the version", () => {
+    expect(
+      withImageVersion(
+        "image: ghcr.io/shibbirweb/dbtablesketch:beta\nimage: postgres:18",
+        "0.1.0-beta.1",
+      ),
+    ).toBe("image: ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.1\nimage: postgres:18");
+    expect(() => withImageVersion("image: postgres:18", "0.1.0-beta.1")).toThrow("No image");
+  });
+
+  test("DR-08.2 a restored server may lack nothing and have nothing more", () => {
+    const before = { list: [{ id: "shop", name: "Shop" }] };
+    expect(restoreDifferences(before, structuredClone(before))).toEqual([]);
+    expect(restoreDifferences(before, { list: [] })).toEqual(["list /shop: gone"]);
+    expect(restoreDifferences(before, { list: [{ id: "shop", name: "Changed" }] })).toEqual([
+      "list /shop/name: different",
+    ]);
+    expect(
+      restoreDifferences(before, { list: [...before.list, { id: "blog", name: "Blog" }] }),
+    ).toEqual(["list /blog: was not there"]);
+  });
+});

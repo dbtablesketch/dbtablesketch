@@ -12,6 +12,7 @@ output, so reading it and writing it again must give the same bytes.
 | --- | --- |
 | `valid/` | Follow `../schema/dbtablesketch.schema.json` (format version 8), read without warnings and write back byte for byte |
 | `upgrade/` | Upgrade to the matching `valid/` file (see below) |
+| `releases/` | Open with every value it has (DR-08.3); one file for each published release, never changed (see below) |
 | `newer/` | Come from a newer format version: `blog-version-9` opens read-only with a warning; `tables-as-map-version-9` changed a known part's shape and cannot be opened |
 | `invalid/` | Be refused; the tests list the problem code expected for each file |
 
@@ -57,6 +58,22 @@ output, so reading it and writing it again must give the same bytes.
   version 7 saved it; the shipped step to version 8
   (`settings.code_relationships`, `separate` in every older file, CM-13)
   must give `valid/blog.dbts.json` byte for byte
+
+## A file of each release
+
+`releases/<version>.dbts.json` is `valid/every-field.dbts.json` as it stood at
+the release's tag, so it is what that release's writer gives, with every field
+the format had. Both readers open each one and find every value at its place;
+fields the format has got since may be there too. Prepare release adds the
+file of the version it makes
+(`bun scripts/release/release-files.ts add <version>`), and a test fails when
+the workspace's version has none. A release that has no file gets it from its
+tag:
+
+```
+git show v<version>:packages/file-format/fixtures/valid/every-field.dbts.json \
+  > packages/file-format/fixtures/releases/<version>.dbts.json
+```
 
 ## The synthetic version 0
 
