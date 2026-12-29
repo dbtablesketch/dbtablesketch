@@ -17,6 +17,11 @@ A person who reads the docs from the first page to the last meets nothing wrong.
 - `editor/links-and-tools.md` has the tools pages; `/tools/ai-prompts` and Import of a patch came with #1285, if that is merged by now: look.
 - `editor/export.md` lists the formats; PDF is under Image.
 - The first page and `getting-started.md` say what the app is, for the site and for a server.
+- Mend the two wordings of the app that Handoff names, in a commit of their own (`fix:[#281] ...`, with a line in `CHANGELOG.md`): `adminCannotDeleteAccount` in `en.ts` says that the last admin cannot delete their account and that somebody else has to be made an admin first, as the menu under Users does; `unavailable` in `live-messages.ts` says what happens when only this person has no live connection. Search the tests (`apps/web/tests/`, unit tests too), RT-07.7 and the pages of `docs/wiki/` for the old words, and change them with it.
+- `getting-started.md` names the self-hosting pages a new server needs next (email, users); it does not have to list every page.
+- `patch-contract-and-prompts` (#1285) is pushed and waits for its checks. When it is in `develop` by the time you write "New in the editor", merge develop and describe it as what works; when not, leave it out and say so in Handoff.
+- Hold `gh pr ready` until every check on the head commit has passed.
+- Begin with the check runs of `84761ea0`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

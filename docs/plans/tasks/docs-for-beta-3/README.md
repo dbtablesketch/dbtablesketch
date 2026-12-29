@@ -114,6 +114,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `configuration-page.test.ts` and `docs-page-order.test.ts` with the changed
   pages. Passed here: format, lint, the site's type check, `links.ts` and
   `no-em-dash.ts`. The type check of `apps/web` was not run (no WASM here).
+- Checked by the adviser on the tick, the push and the files of `3ac40137`; the adviser reads its pages while part 5 runs and sends what is found into the tab.
 - Left: part 5.
 - For part 5:
   - Two wordings of the app to mend. `adminCannotDeleteAccount` in `en.ts` says
