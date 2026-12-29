@@ -17,6 +17,9 @@ A walk through 250 diagrams meets each once, and never one that is not the perso
 - A diagram one is a guest on is in no place of one's own, so no token reaches it, also not by its id.
 - Cursors: `features/audit/cursor.rs` has one, with its refusal.
 - AP-01.4 needs a `read_write` route, and there is none before `api-creating`: test the scope with a route that only the test's router has, or in a unit test of the extractor.
+- `DS-02.1` (`discussions-writing.spec.ts:171`) failed in `server e2e` of `0847c17e` on both tries. Look whether it fails on the starting commit too: when it does, it is no flake, and Handoff says so with the error; this task does not mend it unless its own change caused it.
+- `0.1.0-beta.3` is about to be merged into develop (#1313, only version numbers). Merge develop in once `release-upgrades` (#1300) is there too, not before.
+- Begin with the check runs of `1590ab1f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
