@@ -2,9 +2,10 @@
 //! answer there has in common.
 
 use axum::body::Body;
-use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, SET_COOKIE};
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, IF_NONE_MATCH, SET_COOKIE};
 use axum::http::{Method, Request, StatusCode};
-use dbtablesketch_server::features::api::route_rules::{V1_ROUTE_RULES, V1Route};
+use dbtablesketch_server::features::api::reference::SCHEMA_PATCH_CONTRACT;
+use dbtablesketch_server::features::api::route_rules::{DATA_TYPES_PATH, V1_ROUTE_RULES, V1Route};
 use dbtablesketch_server::features::api::routes::V1_PATH;
 use serde_json::json;
 
@@ -81,6 +82,22 @@ pub async fn v1_get(server: &SharingServer, path: &str, token: Option<&str>) -> 
     answer
 }
 
+/// Reads this path as a program that has an answer with this entity tag, and checks what [`v1_get`] does.
+pub async fn v1_get_holding(
+    server: &SharingServer,
+    path: &str,
+    token: Option<&str>,
+    entity_tag: &str,
+) -> Answer {
+    let mut request = v1_request(Method::GET, path, token);
+    let entity_tag = entity_tag.parse().expect("the tag is a header");
+    request.headers_mut().insert(IF_NONE_MATCH, entity_tag);
+    let answer = server.send_request(request).await;
+    assert_v1_answer(&answer, path);
+    assert_described(&Method::GET, path, &answer);
+    answer
+}
+
 /// Stores a diagram without tables, of the team or without one of the person.
 pub async fn add_diagram(
     server: &SharingServer,
@@ -105,27 +122,41 @@ pub async fn add_diagram(
     server.database.execute(sql, &values).await;
 }
 
-/// The path of a line of the table for the library. A new parameter needs its value here.
+/// The path of a line of the table for the library, with the query it cannot go without. A new parameter
+/// needs its value here.
 pub fn example_path(rule: &V1Route) -> String {
     let path = rule.path.replace("{diagram_id}", LIBRARY_ID);
     assert!(!path.contains('{'), "{path} lacks an example");
-    format!("{V1_PATH}{path}")
+    let query = if rule.path == DATA_TYPES_PATH {
+        "?dialect=postgresql"
+    } else {
+        ""
+    };
+    format!("{V1_PATH}{path}{query}")
 }
 
-/// Every answer is JSON with `data` or `error` and never both, a list also has `next_cursor`, an error has only its own keys, and no
-/// answer sets a cookie or lets another site read it.
+/// Every answer is JSON with `data` or `error` and never both, a list also has `next_cursor`, an error has
+/// only its own keys, and no answer sets a cookie or lets another site read it. Without an envelope are
+/// the published format of a patch, whole, and a 304, which is empty.
 pub fn assert_v1_answer(answer: &Answer, case: &str) {
-    assert_eq!(
-        answer.header(CONTENT_TYPE),
-        Some("application/json"),
-        "{case}"
-    );
     assert_eq!(answer.header(SET_COOKIE), None, "{case}");
     for name in answer.headers.keys() {
         assert!(
             !name.as_str().starts_with("access-control-"),
             "{case}: {name}"
         );
+    }
+    if answer.status == StatusCode::NOT_MODIFIED {
+        assert!(answer.body.is_empty(), "{case}");
+        return;
+    }
+    assert_eq!(
+        answer.header(CONTENT_TYPE),
+        Some("application/json"),
+        "{case}"
+    );
+    if answer.status == StatusCode::OK && answer.body == SCHEMA_PATCH_CONTRACT.as_bytes() {
+        return;
     }
     let body = answer.json();
     let mut keys: Vec<&String> = body.as_object().expect("an object").keys().collect();

@@ -60,11 +60,12 @@ async fn ap_01_3_every_route_refuses_a_request_without_a_working_token() {
         let path = example_path(rule);
         let request = |path: &str| Request::builder().method(rule.method.clone()).uri(path);
         let session_cookie = format!("dbtablesketch_session={owner_token}");
+        let separator = if path.contains('?') { '&' } else { '?' };
         let without_token = [
             ("nothing", request(&path)),
             (
                 "a token in the address",
-                request(&format!("{path}?access_token={}", working.token)),
+                request(&format!("{path}{separator}access_token={}", working.token)),
             ),
             ("a session", request(&path).header(COOKIE, session_cookie)),
             (

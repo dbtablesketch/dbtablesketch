@@ -27,6 +27,12 @@ pub const DIAGRAM_SCHEMA_PATH: &str = "/diagrams/{diagram_id}/schema";
 /// The path of one diagram's whole document, under `/v1`.
 pub const DIAGRAM_DOCUMENT_PATH: &str = "/diagrams/{diagram_id}/schema-full";
 
+/// The path of a dialect's column types, under `/v1`.
+pub const DATA_TYPES_PATH: &str = "/data-types";
+
+/// The path of the format of a patch, under `/v1`.
+pub const SCHEMA_PATCH_CONTRACT_PATH: &str = "/schema-patch-contract";
+
 /// The path of the API's description, under `/v1`.
 pub const OPENAPI_DOCUMENT_PATH: &str = "/openapi.json";
 
@@ -40,6 +46,8 @@ pub enum TokenRightsRow {
     ListDiagrams,
     /// T2: read one diagram of the token's place, its schema and its whole document.
     ReadDiagram,
+    /// T4: read what a program needs to write input, the column types and the format of a patch.
+    ReadReference,
 }
 
 impl TokenRightsRow {
@@ -47,7 +55,9 @@ impl TokenRightsRow {
     pub fn needed_scope(self) -> Option<ApiTokenScope> {
         match self {
             Self::Everybody => None,
-            Self::ListDiagrams | Self::ReadDiagram => Some(ApiTokenScope::Read),
+            Self::ListDiagrams | Self::ReadDiagram | Self::ReadReference => {
+                Some(ApiTokenScope::Read)
+            }
         }
     }
 }
@@ -85,6 +95,18 @@ pub const V1_ROUTE_RULES: &[V1Route] = &[
         method: Method::GET,
         path: DIAGRAM_DOCUMENT_PATH,
         row: TokenRightsRow::ReadDiagram,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: DATA_TYPES_PATH,
+        row: TokenRightsRow::ReadReference,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: SCHEMA_PATCH_CONTRACT_PATH,
+        row: TokenRightsRow::ReadReference,
         audit_kinds: WRITES_NO_EVENT,
     },
 ];

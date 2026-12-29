@@ -79,8 +79,8 @@ fn described_operation(method: &Method, path: &str) -> Option<&'static Value> {
     path_item.get(method.as_str().to_ascii_lowercase())
 }
 
-/// Checks that the document has this answer to this request: its status, every field and its code. A
-/// request it does not have is answered as one that `/v1` does not take.
+/// Checks that the document has this answer to this request: its status, the headers it always has, every
+/// field and its code, or no body where the document has none. A request it does not have is answered as one that `/v1` does not take.
 pub fn assert_described(method: &Method, path_and_query: &str, answer: &Answer) {
     let path = path_and_query.split('?').next().unwrap_or_default();
     let status = answer.status;
@@ -94,7 +94,17 @@ pub fn assert_described(method: &Method, path_and_query: &str, answer: &Answer) 
     };
     let response = &operation["responses"][status.as_str()];
     assert!(response.is_object(), "{case} is not described");
-    let content = &resolved(&STRICT_DOCUMENT, response)["content"]["application/json"];
+    let response = resolved(&STRICT_DOCUMENT, response);
+    for (name, header) in response["headers"].as_object().into_iter().flatten() {
+        let is_required = resolved(&STRICT_DOCUMENT, header)["required"] == true;
+        let is_there = answer.headers.contains_key(name);
+        assert!(is_there || !is_required, "{case} has no {name}");
+    }
+    if response["content"].is_null() {
+        assert!(answer.body.is_empty(), "{case} has a body");
+        return;
+    }
+    let content = &response["content"]["application/json"];
     let body = answer.json();
     let problems: Vec<String> = content_validator(content)
         .iter_errors(&body)

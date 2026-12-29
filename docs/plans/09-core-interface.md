@@ -1100,10 +1100,16 @@ tests compare it with the router's table and with the answers:
 | `GET /v1/diagrams/{diagram_id}` | a token with `read` | 200 `{ data }`; 404 `not_found` |
 | `GET /v1/diagrams/{diagram_id}/schema` with `level`, and `format` or `Accept` | a token with `read` | 200 `{ data }`, the schema by names, or `text/markdown`, Markdown for AI without an envelope; 404 `not_found`; 422 `invalid_fields` |
 | `GET /v1/diagrams/{diagram_id}/schema-full` | a token with `read` | 200 `{ data }` with `revision`, `updated_at` and `document`, the bytes `GET /api/diagrams/{diagram_id}` has; 404 `not_found` |
+| `GET /v1/data-types` with `dialect` | a token with `read` | 200 `{ data }` with `dialect` and `types`, the catalog's column types; 422 `invalid_fields` |
+| `GET /v1/schema-patch-contract` | a token with `read` | 200 the bytes of `schema-patch-contract.json`, without an envelope |
 
 - With a token also 401 `unauthenticated` or `invalid_token`, and 403
   `api_closed` or `sign_in_again`; every path answers 409 `setup_required`
   before setup
+- The answers for one diagram, the types and the patch format have an `ETag` and
+  `Cache-Control: private, no-cache`; a matching `If-None-Match` gets 304, after
+  the same checks as a 200. The tag is a hash of the server's version, the route,
+  its form and level, and what the answer is made from (AP-10.1)
 - A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
   a new answer field or code fails the tests until the file has it
 

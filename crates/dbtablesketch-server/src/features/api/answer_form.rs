@@ -57,6 +57,14 @@ impl SchemaFormat {
         }
     }
 
+    /// The name `?format=` has for it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Json => "json",
+            Self::Markdown => "markdown",
+        }
+    }
+
     /// Markdown when the `Accept` headers want it more than JSON. A type that is named counts for more
     /// than one under a `*` of the same weight, and JSON is the answer when neither is wanted more, or
     /// at all.
@@ -67,6 +75,14 @@ impl SchemaFormat {
         } else {
             Self::Json
         }
+    }
+}
+
+/// The name `?level=` and the export's option have for a level.
+pub fn level_name(level: SchemaLevel) -> &'static str {
+    match level {
+        SchemaLevel::Simple => "simple",
+        SchemaLevel::Detailed => "detailed",
     }
 }
 

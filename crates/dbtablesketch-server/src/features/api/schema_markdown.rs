@@ -7,6 +7,7 @@ use dbtablesketch_core::export::{
 use dbtablesketch_core::model::Diagram;
 use serde_json::{Map, json};
 
+use super::answer_form::level_name;
 use crate::error::AppError;
 
 /// The media type of the text. Its characters are named, since the names in it can have any.
@@ -14,15 +15,11 @@ pub const MARKDOWN_CONTENT_TYPE: &str = "text/markdown; charset=utf-8";
 
 /// The text for a diagram. Takes many milliseconds on a large one.
 pub fn schema_markdown(diagram: &Diagram, level: SchemaLevel) -> Result<String, AppError> {
-    let level_name = match level {
-        SchemaLevel::Simple => "simple",
-        SchemaLevel::Detailed => "detailed",
-    };
     let output = MarkdownAiExporter
         .write(&ExportInput {
             document: diagram,
             whole_document: diagram,
-            options: &Map::from_iter([("level".to_owned(), json!(level_name))]),
+            options: &Map::from_iter([("level".to_owned(), json!(level_name(level)))]),
             // The text does not say when it was written.
             exported_at: 0,
         })

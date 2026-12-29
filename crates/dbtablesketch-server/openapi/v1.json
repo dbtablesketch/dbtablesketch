@@ -4,7 +4,7 @@
     "title": "DBTableSketch API",
     "version": "1",
     "summary": "Read the diagrams of a DBTableSketch server from a program.",
-    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
+    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
     "license": { "name": "GNU Affero General Public License v3.0", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/", "description": "The server this description comes from." }],
@@ -116,11 +116,13 @@
             "description": "The `id` of the diagram.",
             "schema": { "type": "string" },
             "example": "0193c5d2-7a40-7000-8000-00000000a002"
-          }
+          },
+          { "$ref": "#/components/parameters/IfNoneMatch" }
         ],
         "responses": {
           "200": {
             "description": "The diagram.",
+            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/DiagramAnswer" },
@@ -144,6 +146,7 @@
               }
             }
           },
+          "304": { "$ref": "#/components/responses/NotModified" },
           "401": { "$ref": "#/components/responses/Unauthenticated" },
           "403": { "$ref": "#/components/responses/Refused" },
           "404": {
@@ -191,12 +194,16 @@
             "in": "query",
             "description": "The form of the answer, whatever the header `Accept` says. Without it the answer is Markdown when `Accept` wants `text/markdown` more than `application/json`, and JSON otherwise. An error is always JSON.",
             "schema": { "type": "string", "enum": ["json", "markdown"] }
-          }
+          },
+          { "$ref": "#/components/parameters/IfNoneMatch" }
         ],
         "responses": {
           "200": {
             "description": "The schema.",
-            "headers": { "Vary": { "$ref": "#/components/headers/VaryAccept" } },
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/EntityTag" },
+              "Vary": { "$ref": "#/components/headers/VaryAccept" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/SchemaAnswer" },
@@ -332,6 +339,13 @@
               }
             }
           },
+          "304": {
+            "description": "The answer with the `ETag` of `If-None-Match` is still the one. It has no body.",
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/EntityTag" },
+              "Vary": { "$ref": "#/components/headers/VaryAccept" }
+            }
+          },
           "401": { "$ref": "#/components/responses/Unauthenticated" },
           "403": { "$ref": "#/components/responses/Refused" },
           "404": {
@@ -387,11 +401,13 @@
               "type": "string"
             },
             "example": "0193c5d2-7a40-7000-8000-00000000a002"
-          }
+          },
+          { "$ref": "#/components/parameters/IfNoneMatch" }
         ],
         "responses": {
           "200": {
             "description": "The document.",
+            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
             "content": {
               "application/json": {
                 "schema": {
@@ -446,6 +462,7 @@
               }
             }
           },
+          "304": { "$ref": "#/components/responses/NotModified" },
           "401": {
             "$ref": "#/components/responses/Unauthenticated"
           },
@@ -476,6 +493,101 @@
           }
         }
       }
+    },
+    "/v1/data-types": {
+      "get": {
+        "operationId": "readDataTypes",
+        "summary": "Read the column types of a database",
+        "description": "Answers the types the editor offers for a column in this database, in its order, with what each of them takes. A diagram can have other types too, which are kept as somebody wrote them. Needs the scope `read`.",
+        "security": [{ "apiToken": ["read"] }],
+        "parameters": [
+          {
+            "name": "dialect",
+            "in": "query",
+            "required": true,
+            "description": "The database whose types to answer.",
+            "schema": {
+              "type": "string",
+              "enum": ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite"]
+            }
+          },
+          { "$ref": "#/components/parameters/IfNoneMatch" }
+        ],
+        "responses": {
+          "200": {
+            "description": "The types.",
+            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DataTypesAnswer" },
+                "example": {
+                  "data": {
+                    "dialect": "postgresql",
+                    "types": [
+                      {
+                        "name": "varchar",
+                        "aliases": ["character varying"],
+                        "family": "string",
+                        "params": [
+                          { "name": "length", "required": false, "default": 255, "words": [] }
+                        ],
+                        "supports": ["array"],
+                        "description": "variable length, with a limit"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "304": { "$ref": "#/components/responses/NotModified" },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Refused" },
+          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "422": {
+            "description": "`dialect` is missing or names no database the app has.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidDialectError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_fields",
+                    "message": "Some fields need changes.",
+                    "fields": {
+                      "dialect": {
+                        "code": "dialect_invalid",
+                        "message": "Give mysql, mariadb, postgresql, sqlserver or sqlite."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/v1/schema-patch-contract": {
+      "get": {
+        "operationId": "readSchemaPatchContract",
+        "summary": "Read the format of a patch",
+        "description": "Answers the JSON Schema of a patch, the operations that make or change a schema, for this version of the server. A `#patch=` link and File > Import in the editor take a patch. The answer is the schema itself, without `data`. Needs the scope `read`.",
+        "security": [{ "apiToken": ["read"] }],
+        "responses": {
+          "200": {
+            "description": "A JSON Schema document (draft 2020-12).",
+            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "304": { "$ref": "#/components/responses/NotModified" },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Refused" },
+          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        },
+        "parameters": [{ "$ref": "#/components/parameters/IfNoneMatch" }]
+      }
     }
   },
   "components": {
@@ -486,9 +598,22 @@
         "description": "An API token that a person made on this server, for their own diagrams or for one team. Its scope is `read` or `read_write`, which includes `read`. Each request names the scope it needs."
       }
     },
+    "parameters": {
+      "IfNoneMatch": {
+        "name": "If-None-Match",
+        "in": "header",
+        "description": "The `ETag` of the answer the program has. When the answer would still be the same, it is 304 without a body.",
+        "schema": { "type": "string" }
+      }
+    },
     "headers": {
       "VaryAccept": {
         "description": "Names `Accept`, since the form of the answer can depend on it.",
+        "required": true,
+        "schema": { "type": "string" }
+      },
+      "EntityTag": {
+        "description": "What this answer was made from, as a short text. Send it back in `If-None-Match` to ask whether the answer is still the same.",
         "required": true,
         "schema": { "type": "string" }
       }
@@ -553,6 +678,10 @@
             }
           }
         }
+      },
+      "NotModified": {
+        "description": "The answer with the `ETag` of `If-None-Match` is still the one. It has no body.",
+        "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } }
       }
     },
     "schemas": {
@@ -1015,6 +1144,92 @@
         "required": ["id", "name"],
         "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
       },
+      "DataTypes": {
+        "type": "object",
+        "description": "The column types of one database.",
+        "required": ["dialect", "types"],
+        "properties": {
+          "dialect": {
+            "type": "string",
+            "enum": ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite"]
+          },
+          "types": { "type": "array", "items": { "$ref": "#/components/schemas/DataType" } }
+        }
+      },
+      "DataTypesAnswer": {
+        "type": "object",
+        "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/DataTypes" } }
+      },
+      "DataType": {
+        "type": "object",
+        "description": "A column type.",
+        "required": ["name", "aliases", "family", "params", "supports", "description"],
+        "properties": {
+          "name": { "type": "string", "description": "The name the app writes." },
+          "aliases": {
+            "type": "array",
+            "description": "Other names the database has for it.",
+            "items": { "type": "string" }
+          },
+          "family": {
+            "type": "string",
+            "description": "What kind of value it holds.",
+            "enum": [
+              "integer",
+              "decimal",
+              "float",
+              "string",
+              "text",
+              "binary",
+              "boolean",
+              "date_time",
+              "json",
+              "uuid",
+              "enum",
+              "set",
+              "spatial",
+              "network",
+              "other"
+            ]
+          },
+          "params": {
+            "type": "array",
+            "description": "What it takes in parentheses, in this order.",
+            "items": { "$ref": "#/components/schemas/DataTypeParameter" }
+          },
+          "supports": {
+            "type": "array",
+            "description": "The settings a column of this type can have. `values` is a list of values in the type itself.",
+            "items": {
+              "type": "string",
+              "enum": ["unsigned", "auto_increment", "identity", "array", "values"]
+            }
+          },
+          "description": { "type": "string", "description": "What it is, in a few words." }
+        }
+      },
+      "DataTypeParameter": {
+        "type": "object",
+        "description": "A parameter of a type, the length of `varchar(255)` for example.",
+        "required": ["name", "required", "default", "words"],
+        "properties": {
+          "name": { "type": "string" },
+          "required": {
+            "type": "boolean",
+            "description": "Whether the type cannot be written without it."
+          },
+          "default": {
+            "type": ["number", "null"],
+            "description": "What the editor fills in when somebody picks the type, null for nothing."
+          },
+          "words": {
+            "type": "array",
+            "description": "The words it takes in place of a number, `max` for example.",
+            "items": { "type": "string" }
+          }
+        }
+      },
       "InvalidSchemaQueryError": {
         "type": "object",
         "required": ["error"],
@@ -1054,6 +1269,44 @@
                       "code": { "type": "string", "enum": ["query_invalid"] },
                       "message": { "type": "string" }
                     }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InvalidDialectError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "fields"],
+            "properties": {
+              "code": { "type": "string", "enum": ["invalid_fields"] },
+              "message": { "type": "string" },
+              "fields": {
+                "type": "object",
+                "description": "What is wrong, by the name of the parameter.",
+                "minProperties": 1,
+                "properties": {
+                  "dialect": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["dialect_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "query": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["query_invalid"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The parameters as a whole: one was given twice."
                   }
                 }
               }

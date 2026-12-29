@@ -34,7 +34,7 @@ pub(crate) fn answer_unless_held<Body: IntoResponse>(
 
 /// Whether `If-None-Match` names this entity tag, or any with `*`. Compared weakly (RFC 9110,
 /// section 13.1.2): `"7"` and `W/"7"` are the same.
-fn holds_entity_tag(headers: &HeaderMap, entity_tag: &str) -> bool {
+pub(crate) fn holds_entity_tag(headers: &HeaderMap, entity_tag: &str) -> bool {
     let without_weak_mark = |tag: &str| tag.trim().trim_start_matches("W/").to_owned();
     let entity_tag = without_weak_mark(entity_tag);
     headers

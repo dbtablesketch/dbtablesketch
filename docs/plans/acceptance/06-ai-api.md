@@ -113,7 +113,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (The outside). The codes are a closed list, as SV-01.11's.
 
-- [ ] AP-09.1 Every JSON answer of `/v1` has `data`, or `error` with `code` and `message` and, for `invalid_fields`, `fields` as SV-01.11 answers them; never both. Only a Markdown answer (AP-04.3) and the OpenAPI document (AP-11.1) have no envelope (a Rust test over every route and every refusal the other tests make).
+- [ ] AP-09.1 Every JSON answer of `/v1` has `data`, or `error` with `code` and `message` and, for `invalid_fields`, `fields` as SV-01.11 answers them; never both. Only a Markdown answer (AP-04.3), the patch format (AP-08.3) and the OpenAPI document (AP-11.1) have no envelope (a Rust test over every route and every refusal the other tests make).
 - [ ] AP-09.2 An unknown path at or below `/v1` answers 404 `not_found` and a known one with another method 405 `method_not_allowed` with `Allow`, both as JSON and never as the app's page; before setup every path answers 409 `setup_required` (a Rust test).
 - [ ] AP-09.3 A body that is not JSON answers 400 `invalid_json`, one with another content type 415 `unsupported_media_type`, an unknown field 422 `invalid_fields` with its name; no message quotes the body beyond a field's name or a line number, and none holds the token.
 - [ ] AP-09.4 An unexpected failure answers 500 `internal` with SV-01.11's message, its cause only in the log: a test with a failing database port finds no SQL, path or address in the body.
