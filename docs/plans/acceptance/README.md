@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 331 features, 1074 / 1389 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 331 features, 1091 / 1389 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
@@ -352,7 +352,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DS-05](05-sharing-teams.md#ds-05-deleted-objects-and-attaching-elsewhere) | Deleted objects and attaching elsewhere | Phase 3 | 5 | In progress |
 | [DS-06](05-sharing-teams.md#ds-06-who-may-write-resolve-and-delete) | Who may write, resolve and delete | Phase 3 | 7 | In progress |
 | [DS-07](05-sharing-teams.md#ds-07-nothing-about-discussions-in-public) | Nothing about discussions in public | Phase 3 | 6 | In progress |
-| [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | Not started |
+| [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | In progress |
 | [DS-09](05-sharing-teams.md#ds-09-mentions-and-mails) | Mentions and mails | Phase 3 | 7 | Not started |
 | [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | In progress |
 | [PR-01](05-sharing-teams.md#pr-01-sending-a-proposal) | Sending a proposal | Phase 4 | 5 | Not started |
@@ -403,7 +403,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [PF-01](07-platform.md#pf-01-large-diagram-rendering) | Large diagram rendering | Phase 1 | 6 | Accepted 2026-12-24 |
 | [PF-02](07-platform.md#pf-02-memory-and-performance-panel) | Memory and performance panel | Phase 1 | 3 | Accepted 2026-12-24 |
 | [PF-03](07-platform.md#pf-03-performance-budgets-in-ci) | Performance budgets in CI | Phase 1 | 2 | Accepted 2026-12-24 |
-| [PF-04](07-platform.md#pf-04-pictures-of-a-large-diagram) | Pictures of a large diagram | Phase 4 | 4 | Not started |
+| [PF-04](07-platform.md#pf-04-pictures-of-a-large-diagram) | Pictures of a large diagram | Phase 4 | 4 | In progress |
 | [TH-01](07-platform.md#th-01-light-and-dark-theme) | Light and dark theme | Phase 1 | 3 | Accepted 2026-12-24 |
 | [TH-04](07-platform.md#th-04-keyboard-and-screen-reader-support) | Keyboard and screen reader support | Phase 1 | 5 | Accepted 2026-12-24 |
 | [SV-01](07-platform.md#sv-01-rust-server) | Rust server | Phase 1b | 12 | Accepted 2026-12-24 |

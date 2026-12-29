@@ -108,5 +108,5 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Decisions: D1 to D16.
 - Files: those above, `app-prefetch.ts`, `tool-pages.ts`, `tool-card-messages.ts`, `diagram-link-messages.ts`, `performance-budgets.json`, `CHANGELOG.md`, `docs/plans/09-core-interface.md`.
 - Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.
-- Checked by the adviser on the diff of the app, Status, D12 to D16, Handoff and CI on part 3's commit, where everything but the known CV-25.4 passed. Its own new tests have not run: develop conflicts
+- Checked by the adviser on the diff of the app, Status, D12 to D16, Handoff and CI on part 3's commit, where everything but the known CV-25.4 passed. Its own new tests have not run: develop conflicts (merged in by part 5 on 2026-12-29, so they run now).
 - Left: part 5.
