@@ -29,12 +29,21 @@ import { type TableColor, TintedGrid, TintedIcon, tintStyle } from "./table-tint
 /** Every line of the finished code, so the panel keeps its height while lines come and go. */
 const finishedLineCount = usersCodeLines.length + finishedDemoFrame.codeLines.length;
 
+/** Fades what a deletion takes away, before the next frame is without it. */
+const leavingClassName = "opacity-0 motion-safe:transition-opacity motion-safe:duration-300";
+
 function CodePanel({ frame }: { frame: DemoFrame }) {
   const lines = [
-    ...usersCodeLines.map((text) => ({ text, isChanged: false, hasCaret: false })),
+    ...usersCodeLines.map((text) => ({
+      text,
+      isChanged: false,
+      isLeaving: false,
+      hasCaret: false,
+    })),
     ...frame.codeLines.map((text, index) => ({
       text,
       isChanged: frame.changedLines.includes(index),
+      isLeaving: frame.isCodeLeaving,
       hasCaret: frame.caretLine === index,
     })),
   ];
@@ -50,6 +59,7 @@ function CodePanel({ frame }: { frame: DemoFrame }) {
             className={cn(
               "block border-l-2 border-transparent pr-5 pl-[18px]",
               line.isChanged && "border-blueprint bg-row-alternate",
+              line.isLeaving && leavingClassName,
             )}
           >
             <DbmlLine text={line.text} />
@@ -104,7 +114,11 @@ function CanvasPanel({ frame }: { frame: DemoFrame }) {
           className="relative origin-top-left scale-[0.65] max-[319px]:scale-[0.55] min-[400px]:scale-[0.85] sm:scale-100"
           style={{ width: demoBoard.width, height: demoBoard.height }}
         >
-          {frame.hasCanvasRelationship && <RelationshipLine />}
+          {frame.hasCanvasRelationship && (
+            <div className={cn("demo-appear", frame.isCanvasLeaving && leavingClassName)}>
+              <RelationshipLine />
+            </div>
+          )}
           <SchemaTableCard
             tableName={usersTable.name}
             className="absolute"
@@ -112,25 +126,38 @@ function CanvasPanel({ frame }: { frame: DemoFrame }) {
             columns={[...usersTable.columns]}
           />
           {frame.canvasTable !== null && (
-            <SchemaTableCard
-              tableName={frame.canvasTable.name}
-              color="teal"
-              isSelected
-              className="absolute"
-              style={demoBoard.secondTable}
-              columns={frame.canvasTable.columns.map((column) => ({
-                ...column,
-                isChanged: changedColumns.has(column.name),
-              }))}
-            />
+            <div className={cn("demo-appear", frame.isCanvasLeaving && leavingClassName)}>
+              <SchemaTableCard
+                tableName={frame.canvasTable.name}
+                color="teal"
+                isSelected
+                className="absolute"
+                style={demoBoard.secondTable}
+                columns={frame.canvasTable.columns.map((column) => ({
+                  ...column,
+                  isChanged: changedColumns.has(column.name),
+                }))}
+              />
+            </div>
           )}
-          {frame.pointer !== null && (
-            <MousePointer2Icon
-              aria-hidden="true"
-              className="absolute top-0 left-0 size-5 fill-fd-foreground text-fd-background motion-safe:transition-transform motion-safe:duration-500"
-              style={{ transform: `translate(${frame.pointer.left}px, ${frame.pointer.top}px)` }}
-            />
-          )}
+          <div
+            aria-hidden="true"
+            className={cn(
+              "absolute top-0 left-0 motion-safe:transition-[transform,opacity] motion-safe:duration-500",
+              !frame.isPointerVisible && "opacity-0",
+            )}
+            style={{ transform: `translate(${frame.pointer.left}px, ${frame.pointer.top}px)` }}
+          >
+            <MousePointer2Icon className="size-5 fill-fd-foreground text-fd-background" />
+            <kbd
+              className={cn(
+                "absolute top-5 left-4 rounded-md border bg-fd-popover px-1.5 py-0.5 font-mono text-[11px] leading-4 text-fd-foreground shadow-md motion-safe:transition-opacity motion-safe:duration-200",
+                !frame.isDeletePressed && "opacity-0",
+              )}
+            >
+              Delete
+            </kbd>
+          </div>
         </div>
       </div>
     </div>
@@ -160,6 +187,9 @@ function DirectionArrow({ direction }: { direction: DemoDirection }) {
   return <Icon aria-hidden="true" className="size-5 rotate-90 text-blueprint lg:rotate-0" />;
 }
 
+/** How long the finished diagram stands before the demo first moves on. */
+const firstPictureMs = 2000;
+
 const directionLabels = {
   "canvas-to-code": "drawing",
   "code-to-canvas": "typing",
@@ -167,12 +197,15 @@ const directionLabels = {
 
 /**
  * The canvas and the code of one diagram, following each other in a loop: a table drawn on the
- * left is written on the right, then columns typed on the right appear on the left. It plays only
+ * left is written on the right, then columns typed on the right appear on the left. Deleting the
+ * table leads back to where the drawing starts, so the loop has no visible end. It plays only
  * while it is in view, can be paused, and with reduced motion on it shows the finished diagram
  * until the visitor presses Play.
  */
 export function DesignDemo() {
-  const { container, frame, isPlaying, togglePlaying } = useDemoPlayback(demoFrames);
+  const { container, frame, isPlaying, togglePlaying } = useDemoPlayback(demoFrames, {
+    firstWaitMs: firstPictureMs,
+  });
   return (
     <div
       ref={container}

@@ -235,6 +235,19 @@
   }
 }
 
+/* What is drawn on the design demo's canvas fades in. */
+@keyframes demo-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo-appear {
+    animation: demo-appear 0.25s ease-out;
+  }
+}
+
 /* The showcase (components/landing/feature-showcase.tsx): the line over the shown slide's tab fills
    until the next one. With reduced motion on, it does not move. */
 @keyframes showcase-progress {

@@ -433,8 +433,8 @@ test.describe("Landing page", () => {
     await demo.scrollIntoViewIfNeeded();
     await demo.evaluate((element) => element.scrollIntoView({ block: "center" }));
 
-    // It starts over without the second table, which is drawn first and then written.
-    await expect(code).not.toContainText("orders");
+    // The second table is deleted, its code goes with it, and it is drawn and written again.
+    await expect(code).not.toContainText("orders", { timeout: 15_000 });
     await expect(canvas.getByText("orders", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(code).toContainText("Ref: orders.user_id > users.id", { timeout: 15_000 });
 

@@ -1,6 +1,7 @@
 // The frames of the landing page's design demo ("Draw it or write it"): a table drawn on the
-// canvas turns up in the code, then columns typed in the code turn up on the canvas. Plain data,
-// so the component only shows a frame and waits for its time.
+// canvas turns up in the code, then columns typed in the code turn up on the canvas. The table is
+// then deleted on the canvas, which leaves the board as it was before the drawing, so the loop goes
+// on without a jump. Plain data, so the component only shows a frame and waits for its time.
 
 export type DemoColumn = { name: string; type: string; key?: "primary" | "foreign" };
 
@@ -15,14 +16,21 @@ export type DemoFrame = {
   /** The second table as the canvas has it, or null before it is drawn. */
   canvasTable: DemoTable | null;
   hasCanvasRelationship: boolean;
-  /** The pointer on the board, or null while the code is being typed. */
-  pointer: { left: number; top: number } | null;
+  /** Whether the second table and its relationship fade out, just before they are gone. */
+  isCanvasLeaving: boolean;
+  pointer: { left: number; top: number };
+  /** False while the code is being typed; the pointer keeps its place and fades. */
+  isPointerVisible: boolean;
+  /** Whether the Delete key shows at the pointer. */
+  isDeletePressed: boolean;
   /** The columns the canvas marks as just changed. */
   changedColumns: readonly string[];
   /** The code after the users table, line by line. */
   codeLines: readonly string[];
   /** The lines of `codeLines` marked as just changed, by index. */
   changedLines: readonly number[];
+  /** Whether `codeLines` fade out, just before they are gone. */
+  isCodeLeaving: boolean;
   /** The line of `codeLines` the caret is at the end of, or null when nobody types. */
   caretLine: number | null;
 };
@@ -65,24 +73,61 @@ const relationshipLines = ["", "Ref: orders.user_id > users.id"];
 
 const typingMs = 55;
 
-const emptyFrame: DemoFrame = {
-  durationMs: 700,
+/** The code after the users table, with the given lines after the first two columns. */
+const ordersCode = (newLines: readonly string[]) => [
+  "",
+  "Table orders {",
+  idLine,
+  userIdLine,
+  ...newLines,
+  "}",
+  ...relationshipLines,
+];
+
+/**
+ * The finished diagram: what the page shows before the demo plays, and without JavaScript. The
+ * loop starts from it and ends with it.
+ */
+export const finishedDemoFrame: DemoFrame = {
+  durationMs: 3000,
   direction: null,
-  canvasTable: null,
-  hasCanvasRelationship: false,
-  pointer: { left: 330, top: 240 },
+  canvasTable: {
+    name: "orders",
+    columns: [idColumn, userIdForeignKey, totalColumn, statusColumn],
+  },
+  hasCanvasRelationship: true,
+  isCanvasLeaving: false,
+  pointer: { left: 236, top: 140 },
+  isPointerVisible: false,
+  isDeletePressed: false,
   changedColumns: [],
-  codeLines: [],
+  codeLines: ordersCode(typedLines),
   changedLines: [],
+  isCodeLeaving: false,
   caretLine: null,
 };
 
-/** Builds the frames in order, each one from the frame before it. */
+/** Builds the frames in order, each one from the frame before it, the first from the finished one. */
 function buildDemoFrames(): DemoFrame[] {
-  const frames: DemoFrame[] = [emptyFrame];
+  const frames: DemoFrame[] = [];
   const addFrame = (durationMs: number, changes: Partial<DemoFrame>) => {
-    frames.push({ ...frames.at(-1)!, durationMs, ...changes });
+    frames.push({ ...(frames.at(-1) ?? finishedDemoFrame), durationMs, ...changes });
   };
+
+  // On the canvas: the table is deleted, and its relationship and its code go with it.
+  addFrame(450, { isPointerVisible: true });
+  addFrame(800, { pointer: { left: 318, top: 78 } });
+  addFrame(450, { isDeletePressed: true });
+  addFrame(400, { direction: "canvas-to-code", isCanvasLeaving: true });
+  addFrame(500, {
+    canvasTable: null,
+    hasCanvasRelationship: false,
+    isCanvasLeaving: false,
+    isDeletePressed: false,
+    changedLines: finishedDemoFrame.codeLines.map((_, index) => index).slice(1),
+  });
+  addFrame(400, { isCodeLeaving: true });
+  addFrame(500, { direction: null, codeLines: [], changedLines: [], isCodeLeaving: false });
 
   // On the canvas: a new table, its name, a column and a relationship. The code follows each.
   addFrame(700, { pointer: { left: 262, top: 76 } });
@@ -119,20 +164,11 @@ function buildDemoFrames(): DemoFrame[] {
   });
 
   // In the code: two more columns, typed. The canvas follows once the typing stops.
-  const codeWhileTyping = (newLines: readonly string[]) => [
-    "",
-    "Table orders {",
-    idLine,
-    userIdLine,
-    ...newLines,
-    "}",
-    ...relationshipLines,
-  ];
   addFrame(600, {
     direction: "code-to-canvas",
-    pointer: null,
+    isPointerVisible: false,
     changedColumns: [],
-    codeLines: codeWhileTyping(["  "]),
+    codeLines: ordersCode(["  "]),
     changedLines: [4],
     caretLine: 4,
   });
@@ -141,7 +177,7 @@ function buildDemoFrames(): DemoFrame[] {
     const changedLines = [...finishedLines, typedLine].map((_, index) => 4 + index);
     for (let length = 3; length <= typedLine.length; length += 1) {
       addFrame(typingMs, {
-        codeLines: codeWhileTyping([...finishedLines, typedLine.slice(0, length)]),
+        codeLines: ordersCode([...finishedLines, typedLine.slice(0, length)]),
         changedLines,
         caretLine: 4 + lineIndex,
       });
@@ -155,11 +191,13 @@ function buildDemoFrames(): DemoFrame[] {
     },
     changedColumns: ["total", "status"],
   });
-  addFrame(3500, { direction: null, changedColumns: [], changedLines: [], caretLine: null });
+  addFrame(finishedDemoFrame.durationMs, {
+    direction: null,
+    changedColumns: [],
+    changedLines: [],
+    caretLine: null,
+  });
   return frames;
 }
 
 export const demoFrames: readonly DemoFrame[] = buildDemoFrames();
-
-/** The finished diagram: what the page shows before the demo plays, and without JavaScript. */
-export const finishedDemoFrame: DemoFrame = demoFrames.at(-1)!;
