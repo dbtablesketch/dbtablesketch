@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 332 features accepted, 1119 / 1397 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 332 features accepted, 1122 / 1397 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -244,10 +244,13 @@ in [HISTORY.md](HISTORY.md).
 - Milestone 0.4.0 is out as `0.1.0-beta.3`, and the user docs describe all of it
   (#1293 for #281). Now milestone 0.5.0, in the order of `03-feature-scope.md`,
   Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
-  two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`.
-  Running: `release-upgrades` (#1300 for #1270, ready, with beta 3's file),
-  `api-tokens` (#1310 for #205, nine parts) and `change-review` (#1323 for #200,
+  two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`
+  and `release-upgrades`. Running: `api-tokens` (#1310 for #205, nine parts) and `change-review` (#1323 for #200,
   #198 and #186, nine parts); then `webmcp`.
+- Upgrades of every published release merged and folded (#1300 for #1270, part
+  issues #1296 to #1299; plan in `archive/release-upgrades/`). A release needs no
+  work for it: Prepare release adds its diagram file, and the list comes from
+  GitHub. DR-08.4 to DR-08.6 are `stable-release`'s.
 - The third beta, `0.1.0-beta.3`, is published (#1313, 2026-12-29): notes, files,
   checksums, attestations, the image and the live app checked. The 40 features it
   completes are Accepted, CM-03 too: 45 `performance` runs on `develop` passed
@@ -624,3 +627,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-29: Published the third beta, `0.1.0-beta.3` (#1313): 40 features
   Accepted, 278 / 332. #1079 closed: no `performance` run on `develop` failed
   since the second beta. This file is short again.
+- 2026-12-29: Merged the upgrades of every published release (#1300, four parts): 3
+  criteria ticked, 1122 / 1397; archived.
