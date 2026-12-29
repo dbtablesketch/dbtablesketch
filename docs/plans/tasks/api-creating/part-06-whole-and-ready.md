@@ -16,6 +16,10 @@ Somebody with a token and `curl` can do it from the description alone.
 - `scopeHints` in `apps/web/src/lib/i18n/api-token-messages.ts` says that Read and write does the same as Read for now: it makes diagrams now, and still changes none.
 - `apps/web/tests/server/api-tokens-whole.spec.ts` is the pattern of a whole way with a token.
 - Every listed error code has to be met by a test (AP-11.3), `insufficient_scope` among them now.
+- Parts 3 to 5 have tests that never ran to their end in CI: this part reads all of their jobs before `gh pr ready`, on Linux, Windows and both databases.
+- Pull requests #1354, #1356, #1367 and #1370 merge soon and add lines at the end of `docs/plans/PROGRESS.md` and to `CHANGELOG.md`: bring develop in once, right before the push you mean to be the last, and keep both sides.
+- `cargo clippy` without `--all-targets`, once near the end, never beside another check; no test runs on the laptop.
+- Begin with the check runs of `7834533f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

@@ -123,5 +123,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI: on `866d736c`, where this part began, nothing had failed when this part was pushed, so nothing was fixed first: `docker image`, the release builds for Linux and Windows, `website` and CodeQL passed; `rust` on Linux and Windows and `server tests (PostgreSQL 15)` still ran, and the rest waited for a runner. This push cancels them, so the tests of parts 3 and 4 run first on this part's commit, where CI is open. develop had nothing new.
 - Decisions: D1 to D25.
 - Files: `idempotency.rs`, `json_body.rs`, `creating.rs`, `token_bearer.rs`, `diagram_making/service.rs`, `diagrams/service.rs` and `repository.rs`, `idempotency_key_sql.rs` with an adapter for each database, `daily_clean_up.rs`, `main.rs`, `state.rs`, `error.rs`, `openapi/v1.json`, `06-data-model.md`, `CHANGELOG.md`, `server-tests-on-both-databases.ts`.
+- Checked by the adviser on the commit, the port, the states of a key, what frees it and the migration were read; nothing to fix
 - Left: part 6.
 - Open questions: none.
