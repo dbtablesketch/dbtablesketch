@@ -291,6 +291,7 @@ describe("ci.yml", () => {
     for (const file of [
       "packages/file-format/schema/dbtablesketch.schema.json",
       "packages/file-format/fixtures/valid/blog.dbts.json",
+      "packages/file-format/fixtures/releases/0.1.0-beta.1.dbts.json",
     ]) {
       expect(areasFor([file]).rust, file).toBe(true);
       expect(areasFor([file]).js, file).toBe(true);

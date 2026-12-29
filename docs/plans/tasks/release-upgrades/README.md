@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 A file of each release
+- [x] Part 1 A file of each release (2026-12-29; CI on its commit still open)
 - [ ] Part 2 The upgrade on SQLite
 - [ ] Part 3 The upgrade on PostgreSQL
 - [ ] Part 4 The backup page's commands, and ready
@@ -82,12 +82,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-29, adviser): the file of a release is `packages/file-format/fixtures/valid/every-field.dbts.json` as it stood at the release's tag. Reason: that release's own CI proved it to be its writer's exact output, and it has every field the format had.
 - D4 (2026-12-29, adviser): "reads as before" means that every value the old side had is in the new one at its place, compared by id; fields the format has got since may be there too, and what an upgrade step changes on purpose is a short list with its reason. Reason: an equal text would forbid every new field, and a look at a few names would miss a loss.
 - D5 (2026-12-29, adviser): betas have no section of their own in `CHANGELOG.md`, so the list of releases comes from GitHub; a test without the network looks only for the file of the workspace's version. Reason: the release pull request raises that version, so a forgotten file fails there already.
+- D6 (2026-12-29, part 1): `missingFields` is in `scripts/release/`, and it also reports list entries with ids that changed their order. Entries that are new are not reported, and a problem gives a path, never a value. Reason: parts 2 to 4 run from `scripts/`, the order of tables and columns is part of what a person saved, and settings may hold secrets.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 4.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1. `fixtures/releases/` has the files of 0.1.0-beta.1 (format version 6) and 0.1.0-beta.2 (8), equal to the ones at the tags (`cmp`). Tests in both languages name DR-08.3 and read every file there. Prepare release copies the file (`release-files.ts add`), stages it, so the dry run lists it, and commits it.
+- Checked here: format, lint, `cargo fmt --check` and `clippy` on the new Rust test pass; the type check passes but for `apps/web`, where this worktree has no built WebAssembly modules (`src/lib/core/wasm-modules/`, made by `bun run build:wasm`). CI builds them.
+- Not run yet: every new test, since CI runs them: `missing-fields.test.ts`, `release-files.test.ts` (in `scripts/release/` and in `packages/file-format/src/`), `file_format_releases.rs`, and the new cases in `release-workflows.test.ts` and `workflow-gates.test.ts`. CI on part 1's commit was not waited for, and CI on the commit before it (`af6c1a6c`, only docs) was still running with nothing failed.
+- Left: parts 2 to 4.
+- For part 2: first read the check runs of the head commit and fix what failed. `missingFields(before, after, changesOnPurpose)` and `diagramChangesOnPurpose(formatVersion)` are in `scripts/release/missing-fields.ts`; the paths in the second are those of one diagram document, so compare each document by itself. A change to `scripts/release/` does not run the Rust and server jobs: add the scripts used there to `scripts/ci/changes.ts` with their test.
+- For part 3: `bun scripts/release/release-files.ts missing <versions or tags>` ends with 1 and names the releases without a file.
+- 0.1.0-beta.3 was not published on 2026-12-29 while part 1 ran. When it is, and Prepare release has not added its file, take it from its tag (`fixtures/README.md`, A file of each release).
+- Decisions: D1 to D6.
+- Files: `packages/file-format/fixtures/releases/`, `packages/file-format/src/release-files.test.ts`, `crates/dbtablesketch-core/tests/file_format_releases.rs`, `scripts/release/missing-fields.ts`, `scripts/release/release-files.ts`, `.github/workflows/release-prepare.yml`.
 - Open questions: none.
