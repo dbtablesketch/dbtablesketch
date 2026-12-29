@@ -17,6 +17,13 @@ An agent that wrote a schema puts it on the screen, and nothing that was there i
 - An empty diagram is filled by the import into the open diagram (IM-13) for SQL and DBML and by `session.applyPatch` for changes; each is one undo step already. Whether it is empty is asked again right before: with live editing somebody else may have added a table meanwhile.
 - `hasContent` is false for a text without a table: nothing is opened then.
 - The import's reading has warnings and skipped statements with their lines: the answer names the first 20 and how many more there are, as MC-04.1 does.
+- Small, first: `void import("./agent-tools-state.svelte.ts").then(...)` in `load-agent-tools.ts` has no `catch`, so a page whose network is gone gets an unhandled rejection. Swallow it as the other loaders for things nobody asked for do; MC-08.6 wants no error.
+- `change-review` is merged and its plan is in `archive/` soon: develop needs no merge here, since this branch starts from it.
+- `open_schema` on the design preview's tools pages: no. A preview page opens nothing, so it gets no tool; the frame takes that from whoever renders it.
+- In the editor `open_schema` is offered only while the diagram is empty and the person may edit it, so `AgentPage`'s part for a diagram needs both; `suggest_changes` (part 3) needs the second.
+- The dialect of an open, empty diagram: `dialect` that differs from it converts nothing, since there is nothing. Take what the import into an open diagram does today, and say in the answer which dialect the diagram has.
+- Texts of the four tools follow Chrome's advice in `~/prefetch/dbtablesketch/webmcp/doc-best-practices.md`: what it does and when to call it, short, no list of fields that the schema has already.
+- Begin with the check runs of `1baf51f5`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

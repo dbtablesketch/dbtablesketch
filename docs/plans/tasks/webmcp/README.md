@@ -100,6 +100,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - `tools-page-frame.svelte` is also used by the design preview's tools pages, which therefore offer the tools as well; part 2 decides whether `open_schema` belongs there.
 - Files: the ones above, and in `apps/web/tests/e2e/` `agent-tools-pages.ts` (steps: list, call and keep a tool, find the tools' code in the scripts), `agent-tools.spec.ts` (without the API) and `agent-tools-in-browser.spec.ts` (with it).
 - Check runs of `1673c0fc` when this part ended: 56 passed, 4 still queued, none failed.
+- Checked by the adviser on the commit 1baf51f5 and its files; one small thing is asked of part 2; its CI was still open.
 - Left: parts 2 to 5.
 - Decisions: D1 to D5.
 - Open questions: none.
