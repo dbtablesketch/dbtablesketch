@@ -17,6 +17,12 @@ An admin can keep one program from taking the server for itself.
 - `refuse_while_closed` and `require_token` are layers on each route with a token (`crates/dbtablesketch-server/src/features/api/route_rules.rs`); the last layer is the first to see a request. The limit needs the token's id when the token works, and the client address (`crates/dbtablesketch-server/src/features/auth/client_address.rs`) when it does not.
 - An answer is 304, 401, 403, 404, 422 or 429 as well: the headers stand on every counted one. `/v1/openapi.json` needs no token; whether it counts, decide and write it down.
 - The counts are in memory and are forgotten with a restart; the setting may change while a window runs.
+- The server tests of parts 3 and 4 were never seen passing: hold this part's first push until `rust` (ubuntu), `server tests (PostgreSQL 15)`, `server e2e` and `docker image` on the starting commit have ended, and mend what failed there in a commit of its own.
+- Decided (the adviser): `/v1/openapi.json` is not counted and carries no `X-RateLimit-` header, since it needs no token and answers while the API is closed too. A request refused by `api_closed` is not counted either: nothing was done for it. A refused token (401) counts for its client address before the token is looked up, so that guessing tokens is slowed too.
+- The count for a working token is by the token's id, so making a second token gives a second count (AP-10.4 says "each token has its own count").
+- The memory of the counts is bounded: windows that ended are dropped at the latest when a new minute begins, not at every request.
+- The text of the setting says what it is for, and that empty means no limit.
+- Begin with the check runs of `455a4db9`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
