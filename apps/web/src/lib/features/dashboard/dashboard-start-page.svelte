@@ -16,15 +16,10 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
-  import { listPlaceOfDiagram } from "#lib/features/diagrams/account-places.ts";
   import {
     createServerDiagram,
     createServerDiagramFromFile,
   } from "#lib/features/diagrams/create-new-diagram.ts";
-  import {
-    lastDiagramId,
-    noteUnchangedTemplateDiagram,
-  } from "#lib/features/diagrams/last-diagram.ts";
   import LaunchpadDialog, {
     type DiagramStart,
     type LaunchpadChoice,
@@ -33,10 +28,10 @@
   import { useOpenedFileHandOff } from "#lib/features/diagrams/opened-files.ts";
   import { usePendingImportHandOff } from "#lib/features/diagrams/pending-imports.ts";
   import { currentTimeIso } from "#lib/features/diagrams/saved-time.ts";
-  import { SavingPreferences } from "#lib/features/diagrams/saving-preferences.svelte.ts";
   import { followStartPageArrival } from "#lib/features/diagrams/start-page-arrival.svelte.ts";
   import StartPageFrame from "#lib/features/diagrams/start-page-frame.svelte";
   import { startShortSession } from "#lib/features/diagrams/start-short-session.ts";
+  import { noteUnchangedTemplateDiagram } from "#lib/features/diagrams/unchanged-templates.ts";
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import NewTeamDialog from "#lib/features/teams/new-team-dialog.svelte";
   import { TeamListState } from "#lib/features/teams/team-list-state.svelte.ts";
@@ -99,7 +94,6 @@
   );
   // svelte-ignore state_referenced_locally
   const dashboard = provideDashboardState(serverStorage, undefined, folders);
-  const savingPreferences = new SavingPreferences();
 
   let isNewDiagramOpen = $state(false);
   /** The launchpad's start and file when a file was dropped on the page (DM-07.5). */
@@ -128,8 +122,6 @@
   });
   let isNewTeamOpen = $state(false);
 
-  /** Whether the app was entered at an address that names a place, which then stays (DM-06.1). */
-  let isPlaceEntered = false;
   /** Counts the places opened, so only the newest one goes into the address. */
   let openedPlaceCount = 0;
   onDestroy(() => (openedPlaceCount += 1));
@@ -143,9 +135,6 @@
     const address = currentAddress();
     dashboard.chooseView(viewFromUrl(address), folderOfAddress(address));
     const namedPlace = placeOfAddress(address);
-    if (type === "enter") {
-      isPlaceEntered = namedPlace !== null;
-    }
     // An address in the history without a place was Personal's: the place opened gets into it.
     void openPlace(
       namedPlace ?? (type === "popstate" ? personalPlace : rememberedPlace()),
@@ -241,19 +230,6 @@
     pendingImports,
     openNewDiagramDialog: openLaunchpad,
     startDiagram: startDiagramFromDriverLink,
-    isReopenLastDiagramOn: () => savingPreferences.isReopenLastDiagramOn && !isPlaceEntered,
-    // The dashboard's one request (DM-01.1).
-    listedDiagramIds: async () => {
-      await dashboard.loadOnce();
-      const listedIds = dashboard.diagrams.map((diagram) => diagram.id);
-      const lastId = lastDiagramId(place);
-      if (lastId === null || listedIds.includes(lastId)) {
-        return listedIds;
-      }
-      // The diagram open last can be in another place than the one shown.
-      const otherDiagrams = await listPlaceOfDiagram(serverStorage, lastId).catch(() => []);
-      return [...listedIds, ...otherDiagrams.map((diagram) => diagram.id)];
-    },
   });
 
   /**

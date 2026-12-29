@@ -49,8 +49,7 @@ async function expectAboutLink(page: Page, sourceUrl: string): Promise<void> {
 }
 
 /**
- * Opens the dashboard, signed in, and checks its header's and footer's source links. Tests open it
- * before any diagram, since entering the dashboard reopens the diagram opened last (PG-08.9).
+ * Opens the dashboard, signed in, and checks its header's and footer's source links.
  */
 async function expectDashboardLinks(page: Page, sourceUrl: string): Promise<void> {
   await page.goto("/");

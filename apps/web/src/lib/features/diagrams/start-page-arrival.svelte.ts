@@ -1,7 +1,7 @@
 // What a start page (the browser's list or the server's dashboard) does with the address it is
 // opened with: a link that holds a schema opens as a new diagram (PG-04), a driver link starts one
-// (DB-05.1), `?new` opens the New diagram dialog (NV-05.1), and entering the app reopens the
-// diagram open last (PG-08.9).
+// (DB-05.1), `?new` opens the New diagram dialog (NV-05.1). Without one
+// of these the page stays, and no diagram opens by itself (PG-08.10).
 import { onDestroy } from "svelte";
 
 import type { Dialect } from "@dbtablesketch/core-protocol";
@@ -16,7 +16,6 @@ import { messages } from "#lib/i18n/en.ts";
 import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
 
 import { dialectOfDriverLink, driverSearchParameter, type DriverLink } from "./driver-link.ts";
-import { diagramToReopen } from "./last-diagram.ts";
 import { asksForNewDiagram, newDiagramSearchParameter } from "./new-diagram-link.ts";
 import type { OpenedFileHandOff } from "./opened-files.ts";
 import type { PendingImportHandOff } from "./pending-imports.ts";
@@ -30,9 +29,6 @@ export type StartPageArrivalOptions = {
   openNewDiagramDialog: () => void;
   /** Creates a driver link's diagram with the default name and opens it in place of this page. */
   startDiagram: (dialect: Dialect) => Promise<void>;
-  isReopenLastDiagramOn: () => boolean;
-  /** The ids of the diagrams on the list, read when they are not yet. */
-  listedDiagramIds: () => Promise<string[]>;
 };
 
 export type StartPageArrival = {
@@ -52,29 +48,22 @@ export function followStartPageArrival(options: StartPageArrivalOptions): StartP
   let linkOpening: AbortController | null = null;
   onDestroy(() => linkOpening?.abort());
 
-  afterNavigate(({ type }) => {
+  afterNavigate(() => {
     // PG-04: a link that holds a schema wins over everything else, also when signing in led here.
     if (openLinkInHash()) {
       return;
     }
-    // DB-05.1: a driver link starts a new diagram and wins over reopening the last one, also when a
-    // page of the app has it, as the prompts for a chat do (AL-01.4).
+    // DB-05.1: a driver link starts a new diagram, also when a page of the app has it, as the prompts for a chat do (AL-01.4).
     const driverLink = dialectOfDriverLink(page.url);
     if (driverLink) {
       startFromDriverLink(driverLink);
       return;
     }
     // NV-05.1: File > New reaches the list by client navigation with `?new`; an address typed
-    // with it enters the app the same way. Either opens the New diagram dialog, not the last one.
+    // with it enters the app the same way. Either opens the New diagram dialog.
     if (asksForNewDiagram(page.url)) {
       takeOffAddress(newDiagramSearchParameter);
       options.openNewDiagramDialog();
-      return;
-    }
-    // PG-08.9: only entering the app reopens the diagram open last; the logo and File > Close
-    // reach the list by client navigation, which is never "enter".
-    if (type === "enter" && options.isReopenLastDiagramOn()) {
-      void reopenLastDiagram();
     }
   });
 
@@ -146,14 +135,6 @@ export function followStartPageArrival(options: StartPageArrivalOptions): StartP
       toast.info(messages.driverLink.unknownDriver(driverLink.driver));
     }
     void options.startDiagram(driverLink.dialect);
-  }
-
-  async function reopenLastDiagram(): Promise<void> {
-    const diagramId = diagramToReopen(await options.listedDiagramIds(), place);
-    if (diagramId) {
-      // eslint-disable-next-line svelte/no-navigation-without-resolve -- the place's address, resolved
-      await goto(place.diagramPath(diagramId), { replaceState: true });
-    }
   }
 
   return {

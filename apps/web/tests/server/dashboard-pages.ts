@@ -179,7 +179,7 @@ export async function expectCardNames(page: Page, diagramNames: string[]): Promi
   });
 }
 
-/** Back to the dashboard the way a user goes, through the top bar logo (PG-08.9). */
+/** Back to the dashboard the way a user goes, through the top bar logo (PG-08.7). */
 export async function goBackThroughTheLogo(page: Page): Promise<void> {
   await page.getByRole("link", { name: "Back to your diagrams" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Your diagrams" })).toBeVisible();

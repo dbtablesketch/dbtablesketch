@@ -94,11 +94,6 @@
     transferSearchParameter,
   } from "#lib/features/diagrams/file-transfer.ts";
   import FirstVisitDialog from "#lib/features/diagrams/first-visit-dialog.svelte";
-  import {
-    isUnchangedTemplateDiagram,
-    rememberChangedDiagram,
-    rememberOpenedDiagram,
-  } from "#lib/features/diagrams/last-diagram.ts";
   import { loadAccountPlaces } from "#lib/features/diagrams/load-account-places.ts";
   import { loadSaveToAccount } from "#lib/features/diagrams/load-save-to-account.ts";
   import { newDiagramAddress } from "#lib/features/diagrams/new-diagram-link.ts";
@@ -157,6 +152,10 @@
   import { loadDiagramPresence, loadPresenceViews } from "#lib/features/presence/load-presence.ts";
   import type { PanelIssue } from "#lib/features/issues/panel-issue.ts";
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
+  import {
+    forgetUnchangedTemplateDiagram,
+    isUnchangedTemplateDiagram,
+  } from "#lib/features/diagrams/unchanged-templates.ts";
   import { DiagramAccess } from "#lib/features/sharing/diagram-access.svelte.ts";
   import {
     loadManageAccessDialog,
@@ -1744,7 +1743,6 @@
       .then(async (openedLink) => {
         const requested = takeRequestedVersionIds();
         if (controller.status === "ready") {
-          rememberOpenedDiagram(diagramId, place);
           // The tab lock and a requested restore read the level right away.
           takeAccess();
           await startTabLock();
@@ -1812,7 +1810,7 @@
       void session.revision;
       void session.codeWriter?.isAhead;
       controller.noteChange();
-      rememberChangedDiagram(diagramId, place);
+      forgetUnchangedTemplateDiagram(diagramId, place);
     }
   });
 

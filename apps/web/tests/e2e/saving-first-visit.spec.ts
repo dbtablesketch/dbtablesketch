@@ -63,7 +63,6 @@ test.describe("first visit on the diagram list", () => {
       newDiagramPlace: "browser",
       isFirstVisitQuestionOn: true,
       isAutosaveOn: true,
-      isReopenLastDiagramOn: true,
       lastSavePlace: null,
     });
 
@@ -153,7 +152,6 @@ test.describe("first visit on the diagram list", () => {
       newDiagramPlace: null,
       isFirstVisitQuestionOn: false,
       isAutosaveOn: true,
-      isReopenLastDiagramOn: true,
       lastSavePlace: null,
     });
 

@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 
 ## Current position
 
@@ -656,3 +656,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   11 criteria ticked, 1150 / 1397; archived.
 - 2026-12-29: Merged reading a schema through `/v1` (#1332, six parts):
   14 criteria ticked, 1164 / 1397; archived.
+- 2026-12-30: The app opens at its start page and no longer at the diagram that was
+  open last, as the owner asked (#1355): PG-08.9 dropped, PG-08.10 in its place.
