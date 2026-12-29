@@ -101,7 +101,7 @@ discussions, account) is not rendered in static mode.
 
 ```
 +--------------------------------------------------------------------------------+
-| [logo] File Edit View Help | Diagram name   saved 2m ago | [Canvas|Code|Split] [Share] [avatar] |  top bar
+| [logo] File Edit View Help | Diagram name   saved 2m ago | [Canvas|Code|Split] [AI] [Share] [avatar] |  top bar
 +-----------+------------------------------------------------------+-------------+
 | Tables    |  [+Table T] [+Note N] [+Group] [Select|Pan]           | Issues (3)  |
 | Inspector |                                                      | History     |
@@ -119,7 +119,8 @@ discussions, account) is not rendered in static mode.
 - Top bar: the logo and File > Close go back to the diagram list, asking
   first when there are unsaved changes (PG-08.7); menu bar (NV-05), diagram
   name (click to rename), save state
-  (`dirty` event), view switch Canvas / Code / Split (Phase 2), Docs (the
+  (`dirty` event), view switch Canvas / Code / Split (Phase 2), AI (a menu of
+  everything the app has for AI, AI-10.8), Docs (the
   docs view, DC-07, Phase 2), Share and account (server mode); a public
   diagram shows a Public badge beside its name (DM-09, Phase 2), and Share
   opens Manage access, Copy link, Copy as Markdown and Embed (SH-02). In

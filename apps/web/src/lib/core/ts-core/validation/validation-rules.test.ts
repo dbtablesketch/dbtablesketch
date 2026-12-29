@@ -603,6 +603,20 @@ describe("optional_mismatch", () => {
   });
 });
 
+describe("a relationship without a name", () => {
+  test("EX-12.1 messages call it by its tables and show no id", async () => {
+    const diagram = blogIn();
+    diagram.schema.relationships.find(({ id }) => id === "r-user-posts")!.name = null;
+    const core = await openedCore(diagram);
+    const found = await issuesAfterChange(core, "optional_mismatch", [
+      { op: "column.update", id: "c-posts-user", set: { nullable: false } },
+    ]);
+    expect(found.map(({ message }) => message)).toEqual([
+      "The relationship from posts to users is optional, but its foreign key in posts is not nullable",
+    ]);
+  });
+});
+
 describe("index_name_too_long", () => {
   test("EX-12.1 index_name_too_long is reported with the table and the index and cleared by a shorter name", async () => {
     const core = await openedCore(blogIn());

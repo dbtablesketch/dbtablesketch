@@ -16,7 +16,7 @@ use crate::type_catalog::{
 
 use super::{
     Issue, Severity, SuggestedLink, ValidationRule, check_label, check_object_ids, checks_of,
-    name_key,
+    name_key, relationship_label,
 };
 
 /// The longest identifier each dialect accepts; SQLite has no limit.
@@ -27,11 +27,6 @@ fn identifier_limit(dialect: Dialect) -> Option<usize> {
         Dialect::Sqlserver => Some(128),
         Dialect::Sqlite => None,
     }
-}
-
-/// The name a relationship has in messages: its name, or its id when it has none.
-fn relationship_label(relationship: &Relationship) -> &str {
-    relationship.name.as_deref().unwrap_or(&relationship.id)
 }
 
 /// One end of a relationship with its table and columns found.
@@ -227,19 +222,30 @@ impl ValidationRule for RelationshipTargetNotUnique {
                 resolved.relationship.kind != RelationshipKind::ManyToMany
                     && !is_unique_key(resolved.to.table, &resolved.to.columns)
             })
-            .map(|ResolvedRelationship { relationship, to, .. }| {
-                let mut object_ids = vec![relationship.id.clone(), to.table.id.clone()];
-                object_ids.extend(to.columns.iter().map(|column| column.id.clone()));
-                Issue::new(
-                    self.code(),
-                    format!(
-                        "Relationship {} points to columns of {} that are not a primary key or unique",
-                        relationship_label(relationship),
-                        shown_table_name(document, to.table)
-                    ),
-                    object_ids,
-                )
-            })
+            .map(
+                |ResolvedRelationship {
+                     relationship,
+                     from,
+                     to,
+                 }| {
+                    let mut object_ids = vec![relationship.id.clone(), to.table.id.clone()];
+                    object_ids.extend(to.columns.iter().map(|column| column.id.clone()));
+                    Issue::new(
+                        self.code(),
+                        format!(
+                            "{} points to columns of {} that are not a primary key or unique",
+                            relationship_label(
+                                document,
+                                relationship,
+                                Some(from.table),
+                                Some(to.table)
+                            ),
+                            shown_table_name(document, to.table)
+                        ),
+                        object_ids,
+                    )
+                },
+            )
             .collect()
     }
 }
@@ -259,31 +265,42 @@ impl ValidationRule for OptionalMismatch {
     fn check(&self, document: &Diagram) -> Vec<Issue> {
         resolve_ends(document)
             .into_iter()
-            .filter_map(|ResolvedRelationship { relationship, from, .. }| {
-                let is_nullable = from.columns.iter().any(|column| column.nullable);
-                if relationship.kind == RelationshipKind::ManyToMany
-                    || is_nullable == relationship.from_optional
-                {
-                    return None;
-                }
-                let label = relationship_label(relationship);
-                let message = if relationship.from_optional {
-                    format!(
-                        "Relationship {label} is optional, but its foreign key in {} is not nullable",
-                        shown_table_name(document, from.table)
-                    )
-                } else {
-                    format!(
-                        "Relationship {label} is required, but its foreign key in {} is nullable",
-                        shown_table_name(document, from.table)
-                    )
-                };
-                // No table yet: the online shop's products would get a badge the design preview
-                // does not draw, which changes its selected header (CV-19.4).
-                let mut object_ids = vec![relationship.id.clone()];
-                object_ids.extend(from.columns.iter().map(|column| column.id.clone()));
-                Some(Issue::new(self.code(), message, object_ids))
-            })
+            .filter_map(
+                |ResolvedRelationship {
+                     relationship,
+                     from,
+                     to,
+                 }| {
+                    let is_nullable = from.columns.iter().any(|column| column.nullable);
+                    if relationship.kind == RelationshipKind::ManyToMany
+                        || is_nullable == relationship.from_optional
+                    {
+                        return None;
+                    }
+                    let label = relationship_label(
+                        document,
+                        relationship,
+                        Some(from.table),
+                        Some(to.table),
+                    );
+                    let message = if relationship.from_optional {
+                        format!(
+                            "{label} is optional, but its foreign key in {} is not nullable",
+                            shown_table_name(document, from.table)
+                        )
+                    } else {
+                        format!(
+                            "{label} is required, but its foreign key in {} is nullable",
+                            shown_table_name(document, from.table)
+                        )
+                    };
+                    // No table yet: the online shop's products would get a badge the design preview
+                    // does not draw, which changes its selected header (CV-19.4).
+                    let mut object_ids = vec![relationship.id.clone()];
+                    object_ids.extend(from.columns.iter().map(|column| column.id.clone()));
+                    Some(Issue::new(self.code(), message, object_ids))
+                },
+            )
             .collect()
     }
 }

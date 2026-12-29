@@ -8,6 +8,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Added
 
+- The editor's top bar has a button AI, with everything the app has for AI in one menu: Take to your AI, which copies the diagram with your question for any AI chat, and AI prompts, which let a chat design a new diagram.
 - An AI agent in your browser can put a schema it wrote on the screen, in browsers that let a page offer tools (WebMCP). It opens as a new diagram from Your diagrams and the Tools pages, or fills the diagram that is open while that is empty, as one step that one undo takes back. A new diagram is saved only when you save it, and what could not be kept is told to the agent and to you.
 - An AI agent in your browser can suggest changes to the diagram you have open. You see what would be added, changed and removed, and nothing changes until you click Apply; one undo takes all of it back. Only somebody who may edit the diagram gets suggestions, and one that is waiting for you is never replaced by another.
 - An AI agent in your browser can read the diagram you have open, with the changes you have not saved yet: all of it or some tables, short or in full, and what it may write for your database. What people typed into the diagram is marked for the agent as data and no instructions, and reading sends nothing anywhere by itself.
@@ -149,6 +150,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 ### Changed
 
 - Until 1.0.0 the server comes with Docker alone. New betas have no single files for Linux, macOS and Windows to download; those of the betas before stay on their release pages, and the files come back with 1.0.0.
+- Opening the app shows your diagrams, not the diagram you had open last. A link to a diagram still opens it, and on a server the same holds for the dashboard.
 - The link to DBTableSketch's repository says Star on GitHub in place of Source code, on the start page, on a server's sign-in and setup pages and in Help > About. It still opens the source of the exact version you are running. On a server with `DBTABLESKETCH_SOURCE_URL` set it says Source code, since it leads to that copy's own source.
 - Redo of a large change, such as deleting every table of a diagram with thousands, is much faster.
 - Add an id primary key in the Issues panel adds an `int unsigned` that counts up in MySQL and MariaDB diagrams, not a `uuid`, a type MySQL does not have.
@@ -187,6 +189,9 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- The Issues panel, and the warnings of a review, call a relationship without a name by its two tables. Before, they showed its internal id.
+- In the docs view, the PK, UK and FK marks of a column no longer break in the middle of the word.
+- On a server, the links in mails about a diagram, and the page after an accepted invitation with single sign-on, lead to the diagram also when its id has characters such as `/` or `?`.
 - The docs say in which order to go back to an older version of a server: first the old version, then the backup. Before, following the page's commands started the new version on the restored backup, which updated it again, and the old version then refused it.
 - On a server, the account page says to the last admin why they cannot delete their account: somebody else has to be made an admin first. Before, it said that no admin can.
 - On a server, the notice that live editing is not available says that you see the changes of others after a reload. Before, it said that others see yours only then, which is not so when their own connection is live.

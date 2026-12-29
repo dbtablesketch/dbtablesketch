@@ -2,7 +2,7 @@
   // The editor's top bar (11-ui-architecture.md, Editor layout): the logo, which goes back to the
   // diagram list with a tooltip saying so (PG-08.7), the menu bar, the diagram name and its save
   // state (a button that saves where the page gives `onSaveStatusClick`, PG-11.3), the linked file
-  // between them where the page gives `linkedFile` (PG-09.8), the Canvas / Code / Split switch,
+  // between them where the page gives `linkedFile` (PG-09.8), the Canvas / Code / Split switch, AI,
   // panel toggles and the theme toggle.
   import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
   import PanelRightIcon from "@lucide/svelte/icons/panel-right";
@@ -21,6 +21,7 @@
   import { useLayoutState } from "#lib/state/layout-state.svelte.ts";
   import { useDiagramPlace } from "#lib/storage/storage-context.ts";
 
+  import AiMenu from "./ai-menu.svelte";
   import MenuBar from "./menu-bar.svelte";
   import ViewSwitch from "./view-switch.svelte";
 
@@ -144,6 +145,7 @@
   <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
     {@render peopleHere?.()}
     <ViewSwitch layout={editor} />
+    <AiMenu />
     {@render afterViewSwitch?.()}
     <button
       type="button"

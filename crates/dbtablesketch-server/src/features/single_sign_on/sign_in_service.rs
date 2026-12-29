@@ -518,7 +518,7 @@ fn client_at_provider<'a>(
 fn page_of(accepted: &AcceptedInvitation) -> String {
     match accepted {
         AcceptedInvitation::Team(team) => format!("/?team={}", team.id),
-        AcceptedInvitation::Diagram(diagram) => format!("/d/{}", diagram.id),
+        AcceptedInvitation::Diagram(diagram) => format!("/d/{}", percent_encoded(&diagram.id)),
     }
 }
 
@@ -530,5 +530,28 @@ fn no_account(settings: &SingleSignOnSettings) -> AppError {
              connect {} in your account settings.",
             settings.provider_name()
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::access::level::AccessLevel;
+    use crate::features::invitations::repository::AcceptedDiagram;
+
+    // AC: TM-08.4
+    #[test]
+    fn tm_08_4_the_id_of_an_accepted_diagram_stays_one_part_of_the_address() {
+        for (id, page) in [
+            ("some-id", "/d/some-id"),
+            ("a/b?c#d e", "/d/a%2Fb%3Fc%23d%20e"),
+        ] {
+            let accepted = AcceptedInvitation::Diagram(AcceptedDiagram {
+                id: id.to_owned(),
+                name: "Library".to_owned(),
+                level: AccessLevel::View,
+            });
+            assert_eq!(page_of(&accepted), page);
+        }
     }
 }

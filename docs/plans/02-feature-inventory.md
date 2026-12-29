@@ -261,6 +261,7 @@ Default keyboard shortcuts.
 | Discussions panel | Ctrl/Cmd+; |
 | New discussion on selection | Ctrl/Cmd+Shift+; |
 | Hide or show discussion badges | Ctrl/Cmd+Alt/Option+; |
+| Thread tool (DS-11, planned) | C |
 | Take to your AI | Alt/Option+K |
 | Step through proposal changes | Left / Right arrows |
 | Search in Docs (on the docs site) | Ctrl/Cmd+K |
@@ -473,6 +474,14 @@ Decision: D27 in `04-decisions.md`.
 - DS-08 Hide or show discussion badges (Ctrl/Cmd+Alt/Option+;)
 - DS-09 Mentions, and mails for a mention and an answer
 - DS-10 Message text: a small part of Markdown, and nothing in it runs
+- DS-11 Threads pinned on the canvas (owner 2026-12-29): a Thread tool puts
+  a pin at a spot and starts a discussion there
+- DS-12 A canvas thread in a bubble: read and answered beside its pin, and
+  listed in a Threads tab of the right panel
+- DS-13 Where pins are, and when they show: a pin stays on its spot, or is
+  connected to a table or a group and moves with it; a button in the canvas's
+  tools shows or hides them, and they are gathered when they would cover each
+  other
 
 ## 22. Proposed changes (review flow)
 
@@ -519,9 +528,12 @@ AI-10.
   for review before applying
 - AI-11 Optional limit of messages per user and day (admin setting, off by
   default); a test request; clear error when the AI provider fails
+- AI-13 A key of one's own (owner 2026-12-30): each person can use the
+  assistant with their own paid key, kept encrypted on the server and used only
+  for them; the admin's provider stays the shared default
 
 Self-host note: the admin brings the endpoint and key (OpenAI compatible,
-Anthropic, local). Static mode has AI-10 and the prompts of AL-01, no key in
+Anthropic, local), and a person may bring a key of their own (AI-13, D37). Static mode has AI-10 and the prompts of AL-01, no key in
 the browser (D32).
 
 ## 24. AI link generation

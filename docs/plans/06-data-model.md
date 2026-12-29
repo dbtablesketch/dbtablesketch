@@ -478,6 +478,12 @@ Discussions (Phase 3, D27):
   and of a note the first line with text, at most 80 characters ("Empty note"
   without any). It stays when the object comes back and is not read then, goes
   when the thread is attached elsewhere, and raises no `discussion_count`
+- Planned (D36, DS-11): `discussion_threads` gains `pin_x` and `pin_y`, both
+  null for a discussion without a pin. They count from the top left corner of
+  the table or group it is connected to, and from the canvas's zero for a free
+  one, whose thread is about the whole diagram. `last_spot_x` and `last_spot_y`
+  are where a connected pin was on the canvas when its object was last deleted,
+  written in the transaction that writes `last_anchor_name`
 
 The REST API (Phase 4, D29):
 
@@ -511,7 +517,9 @@ The assistant (Phase 4, D32):
 
 | Table | Holds | Goes with |
 | --- | --- | --- |
-| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code` | nothing |
+| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code`; planned (D37): `own_keys_allowed` | nothing |
+| `assistant_addresses` | planned (D37): `id`, `name`, `kind`, `address`; what a person may choose beside the two public providers | nothing |
+| `assistant_own_keys` | planned (D37): `user_id` (unique), `provider` (one of the two public ones) or `address_id`, `model`, `encrypted_key`, `is_used`, `last_failure_at`, `last_failure_code` | the user |
 | `assistant_usage` | `user_id` and `day` (UTC, unique together), `messages`, `input_tokens`, `output_tokens` (as the provider tells them); rows are kept 30 days | the user |
 
 - No table holds a message, an answer or a suggestion: a chat is in the

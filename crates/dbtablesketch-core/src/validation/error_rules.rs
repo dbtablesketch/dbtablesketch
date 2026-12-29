@@ -9,7 +9,10 @@ use crate::model::{ColumnType, Diagram, Id, IndexKind, IndexPart, RelationshipKi
 use crate::schema_names::{has_schemas, schema_keys_by_id, shown_table_name};
 
 use super::cascade_tree::{CascadeConflict, CascadeTree, refuses_cascade_paths};
-use super::{Issue, Severity, ValidationRule, check_label, check_object_ids, checks_of, name_key};
+use super::{
+    Issue, Severity, ValidationRule, check_label, check_object_ids, checks_of, name_key,
+    relationship_label,
+};
 
 /// Groups items by a key, keeping the order in which each key first appears (a JavaScript `Map`).
 fn group_in_first_seen_order<'item, Item>(
@@ -358,12 +361,13 @@ impl ValidationRule for RelationshipColumnCount {
     }
 
     fn check(&self, document: &Diagram) -> Vec<Issue> {
-        let table_ids: HashSet<&str> = document
-            .schema
-            .tables
-            .iter()
-            .map(|table| table.id.as_str())
-            .collect();
+        let find_table = |table_id: &Id| {
+            document
+                .schema
+                .tables
+                .iter()
+                .find(|table| table.id == *table_id)
+        };
         document
             .schema
             .relationships
@@ -372,15 +376,15 @@ impl ValidationRule for RelationshipColumnCount {
                 relationship.from.column_ids.len() != relationship.to.column_ids.len()
             })
             .map(|relationship| {
+                let from_table = find_table(&relationship.from.table_id);
+                let to_table = find_table(&relationship.to.table_id);
                 let mut object_ids = vec![relationship.id.clone()];
-                if table_ids.contains(relationship.from.table_id.as_str()) {
-                    object_ids.push(relationship.from.table_id.clone());
-                }
+                object_ids.extend(from_table.map(|table| table.id.clone()));
                 Issue::new(
                     self.code(),
                     format!(
-                        "Relationship {} links {} columns to {}",
-                        relationship.name.as_deref().unwrap_or(&relationship.id),
+                        "{} links {} columns to {}",
+                        relationship_label(document, relationship, from_table, to_table),
                         relationship.from.column_ids.len(),
                         relationship.to.column_ids.len()
                     ),

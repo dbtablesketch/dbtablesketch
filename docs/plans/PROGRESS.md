@@ -5,7 +5,7 @@ Where DBTableSketch stands, what is done and what is left. The plan is in
 [03-feature-scope.md](03-feature-scope.md); this file only tracks status.
 Format copied from our SendMock project.
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 
 ## Current position
 
@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 332 features accepted, 1164 / 1397 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 336 features accepted, 1173 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -245,9 +245,9 @@ in [HISTORY.md](HISTORY.md).
   (#1293 for #281). Now milestone 0.5.0, in the order of `03-feature-scope.md`,
   Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
   two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`,
-  `release-upgrades`, `api-tokens`, `change-review` and `api-reading`. Running:
-  `webmcp` (#1339 for #1311, five parts) and `api-creating` (#1347 for #210,
-  six parts).
+  `release-upgrades`, `api-tokens`, `change-review`, `api-reading` and
+  `webmcp`. Running: `api-creating` (#1347 for #210, six parts) and
+  `assistant-server` (for #191, nine parts).
 - Reading a schema through `/v1` merged and folded (#1332 for #208, part issues
   #1326 to #1331; plan in `archive/api-reading/`): the schema as JSON or
   Markdown at two levels, the whole document, the types, the patch format,
@@ -296,13 +296,27 @@ in [HISTORY.md](HISTORY.md).
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
   only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
   of `proposals-server` and `proposals-panel`.
-- WebMCP is planned (owner, 2026-12-29: any agent should be able
-  to make a diagram with the app; D35 lists the way in for each kind):
-  MC-08 with 8 criteria and D35, task `webmcp` in 0.5.0 right after
-  `change-review`. The open page offers an agent in the browser four tools, in
-  static mode too; what changes a diagram is shown for review, and a person
-  applies it. Chrome has it as a trial only: for the website the owner registers
-  `https://shibbir.me` for it (D35, The trial), and nothing waits for that.
+- A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
+  AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
+  `assistant-findings`, not started.
+- Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
+  discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
+  criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
+  stored as a discussion with a pin, free on the canvas or connected to a table
+  or a group, and has a tab of its own. The owner wants it
+  before 1.0.0: it is B12, the first task of lane B in that milestone, after
+  `proposals-panel` and `assistant-findings`.
+- Tools for an agent in the browser (WebMCP) merged and folded (#1339 for #1311,
+  part issues #1334 to #1338; plan in `archive/webmcp/`): the open page lets an
+  agent open a schema, read the diagram and suggest changes that a person
+  applies; a switch in Preferences and the admin's `api_open` turn it off. **For
+  the owner**, nothing waits for it: register `https://shibbir.me` for WebMCP at
+  Chrome's origin trials and put the token into the repository variable
+  `ORIGIN_TRIAL_TOKEN`; until then the tools need WebMCP turned on in
+  `chrome://flags`. **To do before 2027-02-02**: Chrome 162 ships
+  `window.toolManager` in another shape, and `browser-tools.ts` has to know it.
+  Not looked at: a dialog that is open while an agent suggests changes.
+  `export.wasm` has about 1,600 bytes left of its budget.
 - The patch format and the prompts merged and folded (#1285 for #204, #202 and
   #203, part issues #1280 to #1284; plan in
   `archive/patch-contract-and-prompts/`): Tools > AI prompts, `/agents.md`, and
@@ -658,3 +672,16 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   until 1.0.0 the server comes with Docker alone.
 - 2026-12-29: Merged reading a schema through `/v1` (#1332, six parts):
   14 criteria ticked, 1164 / 1397; archived.
+- 2026-12-29: Planned threads pinned on the canvas (DS-11 to DS-13, D36), as the
+  owner asked: 17 criteria, 1164 / 1414.
+- 2026-12-30: Merged the tools for an agent in the browser (#1339, five parts):
+  8 criteria ticked, 1172 / 1414; archived.
+- 2026-12-30: The top bar gets a button AI, as the owner asked, since nobody finds AI in
+  the Edit menu: AI-10.8, one criterion more. The assistant's panel becomes the first
+  item of its menu (AI-01.7).
+- 2026-12-30: Planned a person's own AI key (AI-13, D37), as the owner asked: 8
+  criteria, 1173 / 1423.
+- 2026-12-30: The app opens at its start page and no longer at the diagram that was
+  open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
+- 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
+  its tables, key marks in the docs view do not break, ids in links are encoded.
