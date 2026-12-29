@@ -18,6 +18,10 @@ Nothing a model writes reaches a person before the core has run it.
 - The review and the places run on a thread with a stack of a fixed size, as imports do (`features/diagram_making/`).
 - Arguments of a call can be broken JSON, a text in place of an object, or deep: each is an answer to the model, never a failure of the request.
 - All parts together are one suggestion: the operations in order, which the browser reviews with `patch.review` and applies with the `digest`.
+- Push nothing until the jobs `rust (ubuntu-latest)`, `server tests (PostgreSQL 15)`, `js` and `server e2e` on the commit named below have ended: the tests of `tests/assistant_requests.rs` and all tests on SQLite of parts 1 to 5 run there for the first time. Fix what failed first, and push once with everything. This goes before the rule not to wait.
+- `proposals-server` (#1381) runs beside this part and has not merged: its `tried_patch.rs` is not on this branch. Copy nothing from its branch; write what this part needs small, so that the task that merges second can bring the two together. It changes `error.rs`, `features/api/creating.rs` and `features/diagram_making/import_thread.rs` now: change these three only where it cannot be helped.
+- Names in an answer to the model (a reason, a table that does not exist) were typed by people or written by the model: those of the diagram stand between marks, as `names_between_marks` does it.
+- Begin with the check runs of `7541c963`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
