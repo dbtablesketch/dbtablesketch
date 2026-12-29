@@ -680,6 +680,17 @@ Export details (settled 2026-11-30, while building the TypeScript core):
   foreign key to a table outside the scope keeps its target with "(not in
   this export)", and a group is listed when it holds a table of the scope,
   chosen itself or not (added 2026-12-23)
+- `markdown_ai` options (added 2026-12-29, AI-10.2, MC-03.3): `with_ids`
+  (default false) adds a second part, `## Ids`, behind the same bytes: one
+  line for each object of the scope with its kind, its name and its id, such
+  as `` - column orders.user_id: `<id>` ``. The kinds are `schema`, `table`,
+  `column`, `index`, `check`, `relationship`, `enum`, `group` and `note`, the
+  order that of the first part. A check without a name has its expression, a
+  note its number, a note in a group the group's name, and a group with
+  members outside the scope says how many. `revision`, a whole number, puts
+  `Revision: <n>` above the lines; without one (a diagram in a file) the line
+  is left out. Another type of either fails with `invalid_request`. The
+  TypeScript core does not know them and writes the first part alone
 - Both cores write `sql`, `json`, `dbml`, `markdown_ai` and `laravel`; the
   other framework formats are Phase 2 (`03-feature-scope.md`) and fail with `unsupported`
   until then. Images (PNG, JPG, WebP, SVG) and the docs PDF are rendered by
