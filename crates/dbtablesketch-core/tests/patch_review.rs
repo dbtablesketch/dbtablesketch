@@ -236,10 +236,12 @@ fn assert_well_placed(before: &[Drawn], after: &[Drawn]) {
             );
         }
         for other in &new_objects[position + 1..] {
-            let is_its_group =
-                other.kind == "group" && new_object.group_id == Some(other.id.clone());
+            // A group is drawn around its tables, whichever of the two comes first.
+            let is_in = |member: &Drawn, group: &Drawn| {
+                group.kind == "group" && member.group_id.as_ref() == Some(&group.id)
+            };
             assert!(
-                is_its_group || !new_object.overlaps(other),
+                is_in(new_object, other) || is_in(other, new_object) || !new_object.overlaps(other),
                 "{new_object:?} is on {other:?}"
             );
         }
