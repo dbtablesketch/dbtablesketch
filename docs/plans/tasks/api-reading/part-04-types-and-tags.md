@@ -18,6 +18,11 @@ A program learns what it may write, and asks again without loading again.
 - `crates/dbtablesketch-server/src/features/entity_tag.rs` answers 304 for `/api` with a tag made from a revision alone; its comparison of `If-None-Match` is what `/v1` needs as well.
 - The answer of one diagram shows its visibility, level, name and addresses, which change without a save. `DBTABLESKETCH_PUBLIC_URL` changes with a restart only, but an answer held from before has the old one.
 - The two routes of T4 need a token (row T4) and no diagram.
+- Decided for step 2 (the adviser): the contract is answered as its bytes, `application/json`, without an envelope, and so is what AP-09.1 calls the exceptions: add "the patch format (AP-08.3)" to that criterion's sentence in the same commit, and to the description's words on the envelope.
+- The tag is weak, as `/api`'s are (`revision_entity_tag`), since the bytes also depend on compression, and it is made before the document is read: a program that asks every minute costs one small query. The list (T1) has no tag, AP-10.1 names T2, T4 and T6 only.
+- `Cache-Control` of an answer behind a token is `private, no-cache`: look at what `/api` sends, and take the stricter one.
+- If #1323 is merged when this part starts, merge develop in first (Handoff says how to solve the conflict in `markdown_ai_exporter.rs`), add the test about ids at the short level, and say so in Handoff; if not, part 5 does it.
+- Begin with the check runs of `594e14d7`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
