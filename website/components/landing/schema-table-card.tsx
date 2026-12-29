@@ -21,6 +21,8 @@ type SchemaTableCardProps = {
   color?: TableColor;
   /** Drawn as the table being edited: a blue outline with resize handles. */
   isSelected?: boolean;
+  /** The color of the types, muted without one. */
+  typeClassName?: string;
   className?: string;
   /** Where the card sits on a diagram board. */
   style?: CSSProperties;
@@ -36,6 +38,7 @@ export function SchemaTableCard({
   columns,
   color = "blue",
   isSelected = false,
+  typeClassName = "text-fd-muted-foreground",
   className,
   style,
 }: SchemaTableCardProps) {
@@ -77,7 +80,7 @@ export function SchemaTableCard({
               )}
             </span>
             <span className="text-fd-foreground">{column.name}</span>
-            <span className="ml-auto text-fd-muted-foreground">{column.type}</span>
+            <span className={cn("ml-auto", typeClassName)}>{column.type}</span>
           </li>
         ))}
       </ul>

@@ -1,13 +1,14 @@
-import { DatabaseIcon } from "lucide-react";
-
+import { chipClassName } from "@/components/control-styles";
+import { dialectExamples } from "@/lib/landing/dialect-examples";
 import { hostedDatabases, supportedDatabases } from "@/lib/landing/product-facts";
 
+import { DialectSwitch } from "./dialect-switch";
 import { SectionHeading } from "./section-heading";
-import { TintedGrid, tintStyle } from "./table-tint";
 
 /**
- * The databases the editor works with today, as text with no logos (07-site.md, Works with).
- * Static, so each name is read once and a test can count them (WS-02.3).
+ * The databases the editor works with today, as text with no logos (07-site.md, Works with): one
+ * table that changes with the database a visitor picks, in the app's own SQL, and the hosted
+ * databases whose dumps it reads. A test counts the names (WS-02.3).
  */
 export function WorksWithSection() {
   return (
@@ -20,45 +21,22 @@ export function WorksWithSection() {
         headingId="works-with-heading"
         query="SELECT name FROM databases;"
         title="Works with your database"
-        description="Draw for these databases, import their dumps and export their SQL."
+        description="Import a dump, draw, and export the SQL. Switch the database, and the types and the SQL follow: one diagram, five dialects."
       />
-      <div className="rise-into-view mt-8 overflow-hidden rounded-2xl border bg-fd-card shadow-lg sm:mt-10">
-        <ul
-          data-database-list
-          aria-label="Databases"
-          className="grid grid-cols-2 gap-px bg-fd-border sm:grid-cols-5"
-        >
-          {supportedDatabases.map((database) => (
-            <li
-              key={database.id}
-              data-database={database.id}
-              className="relative flex items-center gap-3 bg-fd-card p-4 max-sm:last:col-span-2 sm:flex-col sm:gap-4 sm:py-8"
-              style={tintStyle("blue")}
-            >
-              <TintedGrid gridClassName="[mask-image:linear-gradient(black,transparent_55%)] max-sm:hidden" />
-              <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--tint)/10 text-(--tint) sm:size-16 sm:rounded-2xl">
-                <DatabaseIcon aria-hidden="true" className="size-5 sm:size-8" />
-              </span>
-              <span className="relative font-semibold sm:text-lg">{database.name}</span>
-            </li>
-          ))}
-        </ul>
+      <DialectSwitch databases={supportedDatabases} examples={dialectExamples}>
         <div className="flex flex-col gap-3 border-t p-4 sm:p-5 lg:flex-row lg:items-center lg:gap-5">
           <p id="works-with-hosted-databases" className="text-sm text-fd-muted-foreground">
-            Schema dumps from hosted databases too
+            Hosted? Schema dumps from these import too
           </p>
           <ul aria-labelledby="works-with-hosted-databases" className="flex flex-wrap gap-2">
             {hostedDatabases.map((hostedDatabase) => (
-              <li
-                key={hostedDatabase}
-                className="rounded-full border bg-fd-background px-3 py-1.5 text-xs font-medium"
-              >
+              <li key={hostedDatabase} className={chipClassName}>
                 {hostedDatabase}
               </li>
             ))}
           </ul>
         </div>
-      </div>
+      </DialectSwitch>
     </section>
   );
 }

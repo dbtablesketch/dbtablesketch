@@ -458,9 +458,30 @@ test.describe("Landing page", () => {
       await expect(databaseItems.nth(index)).toHaveText(database.name);
     }
 
-    // Text badges only: no logos, and every icon is decorative.
+    // Text only: no logos.
     await expect(worksWith.locator("img")).toHaveCount(0);
-    await expect(worksWith.locator('svg:not([aria-hidden="true"])')).toHaveCount(0);
+    await expect(worksWith.locator("[data-database-list] svg")).toHaveCount(0);
+  });
+
+  test("WS-02.1 picking a database changes the types on the canvas and the SQL beside it", async ({
+    page,
+  }) => {
+    await page.goto(`${basePath}/`);
+    const worksWith = page.locator("section#works-with");
+    const canvas = worksWith.locator("figure").first();
+    await expect(worksWith.locator("[data-dialect-sql]:visible")).toHaveCount(1);
+    await expect(canvas).toContainText("char(36)");
+
+    await worksWith.getByRole("button", { name: "SQL Server" }).click();
+    await expect(worksWith.getByRole("button", { name: "SQL Server" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(canvas).toContainText("uniqueidentifier");
+    await expect(canvas).not.toContainText("char(36)");
+    await expect(worksWith.locator("[data-dialect-sql]:visible")).toContainText(
+      "[public_id] uniqueidentifier NOT NULL UNIQUE",
+    );
   });
 
   test("WS-02.1 the features section shows six cards of working features", async ({ page }) => {
