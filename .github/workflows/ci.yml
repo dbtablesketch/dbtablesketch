@@ -53,6 +53,10 @@ jobs:
         os: [ubuntu-latest]
     # Without Rust changes the job still reports, as a no-op on Ubuntu.
     runs-on: ${{ needs.changes.outputs.rust == 'true' && matrix.os || 'ubuntu-latest' }}
+    env:
+      # Each server test file is a program with the whole server in it. With full debug information they
+      # filled the runner's disk; a panic and a backtrace need no more than the lines.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - if: needs.changes.outputs.rust != 'true'
         run: echo "No Rust changes, nothing to check."

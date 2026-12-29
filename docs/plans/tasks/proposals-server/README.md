@@ -112,8 +112,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For parts 3 to 8: `proposals` is in `STAYING_TABLES` of `tests/diagram_moves.rs`. `proposal_store` is in `scripts/ci/server-tests-on-both-databases.ts` as a test with a database; `proposal_digest` and `proposal_patches` are there as tests without one.
 - The migration is 0026 in both folders. `assistant-server` (#1366) has one too: whichever merges second moves its number up, and with it `LAST_MIGRATION_BEFORE_PROPOSALS` in `tests/migrations.rs`.
 - Ran: `cargo check` (the server and `proposal_patches`), `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here.
-- Not run yet, CI runs them for the first time: `tests/proposal_patches.rs` and the three unit tests in `tried_patch.rs`.
-- CI: open on this part's commits.
+- Not run yet, CI runs them for the first time: `tests/proposal_patches.rs` and the three unit tests in `tried_patch.rs`; and what part 1 named, on SQLite.
+- CI: open on this part's commits. On `7169fa8d`, which the part began with, `server tests (PostgreSQL 15)` passed and `rust (ubuntu-latest)` failed without a failed test: the runner had no space left while it built the test programs. That job builds with line tables alone now (`CARGO_PROFILE_DEV_DEBUG` in `ci.yml`), so part 1's tests on SQLite have yet to run to their end. Not measured how much room that gives; if it happens again, the PostgreSQL job may need the same. `server e2e` had not ended when this part pushed.
 - For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
 - Left: parts 3 to 8.
 - Decisions: D1 to D12, D12 new.
