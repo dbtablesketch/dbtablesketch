@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-28.
 - [x] Part 1 The contract (2026-12-29)
 - [x] Part 2 One truth, one version (2026-12-29)
-- [ ] Part 3 The prompts
+- [x] Part 3 The prompts (2026-12-29)
 - [ ] Part 4 The page
 - [ ] Part 5 The file for agents, and ready
 
@@ -86,23 +86,25 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2026-12-29, part 2): `patch.apply` holds the fields beside `op` and in the five inner objects in a list of its own (`editing/patch_fields.rs`), which a test compares with the contract. Reason: the types themselves are also those of files and live batches, which go on passing over unknown fields, and reading each operation into its type would add their readers to `core.wasm`.
 - D8 (2026-12-29, part 2): the app checks a link's `version`; the core gets only `ops`. Any `version` but the number 1 is another version, a text or `null` too. Reason: D5, and a link's text never reaches the core. `/v1` checks its own (`api-creating`).
 - D9 (2026-12-29, part 2): the check for AL-03.5 warns and passes when GitHub does not give the tag, and fails when a stable tag has no patches. Reason: a moved folder would otherwise turn it off unnoticed.
+- D10 (2026-12-29, part 3): a chat's link keeps only letters, digits, the hyphen and the period, so also `_ * ~ ! ' ( )` are encoded, which `encodeURIComponent` keeps. Reason: Markdown cuts or changes a link with them, and a rule without exceptions is the shortest to follow.
+- D11 (2026-12-29, part 3): the patch prompt says a column with a few values in the dialect's way: `enum.add` on PostgreSQL alone, an `enum` type with values on MySQL and MariaDB, a text with a check on SQLite and SQL Server. Reason: only PostgreSQL has named enums.
 
 ## Handoff
 
-- Done: parts 1 and 2. The contract and the core are held to each other by `packages/core-protocol/fixtures/schema-patch/`: 54 valid patches (one named after each of the 47 operations, and `.only-required` ones) and 17 invalid ones, each wrong in its last operation alone.
-  - Rust, `tests/schema_patch_fixtures.rs`: `patch.apply` takes the valid ones and refuses the invalid ones at the right `op_index`. It also puts an unknown field into every object of each valid patch, and swaps or removes every value: what the operations' types refuse, the core has to refuse.
-  - Vitest, `schema-patch-contract.test.ts`: the same files and the same unknown fields against the contract, and the walk over `operationTypes`.
-  - `patch.apply` refuses unknown fields everywhere (D6, D7) with "layout.move: speed is not a field that can be set". Tests show that `apply`, a live batch and a newer file still pass over them.
-- `schema.add` and `enum.add` may leave out all but `id` and `name` in the contract, as the core always took them: new types `NewSchema` and `NewEnum`. `ids` of `objects.delete` and `objects.recolor` need at least one entry, as in the core.
-- Version (AL-03.4): `readLinkChanges` refuses another version before it reads anything else of the link. Links without one, or with 1, open.
-- Website: `/schema-patch-contract.json` is `website/app/schema-patch-contract.json/route.ts`, which answers the file's bytes. Part 5 can make `/agents.md` the same way.
-- AL-03.5: `scripts/ci/stable-patch-fixtures.ts`, a step of the Rust job on Ubuntu. It ran here against GitHub: "There is no stable release yet, so there is nothing to compare with."
-- Length: 47,015 characters of the 48,000, so 985 are left.
-- Checked by the adviser on Status, D7 to D9, Handoff and the list of changed files; the diff is read while part 3 runs, and what is found goes into its tab. Its tests had not run yet
-- Left: parts 3 to 5.
-- For part 3: the valid patches are examples that both the core and the contract take, `table.add.json` and `relationship.add.json` with every field. What a schema cannot say and a prompt may have to: ids have to exist, `horizontal_ys` is one shorter than `vertical_xs`, a table has no `height`, a row has one value for each column, and `objects.recolor` takes a hex color or a note color by the kind of object.
-- Decisions: D1 to D9.
-- Files: `crates/dbtablesketch-core/src/editing/patch_fields.rs`, `link_patch.rs`, `operations/operation_types.rs`, `model/diagram.rs`; the tests and the fixtures above; `link-changes.ts`, `diagram-link-messages.ts`; `website/lib/schema-patch/`, `website/tests/e2e/schema-patch-contract.spec.ts`; `ci.yml`, `changes.ts`, `workflow-gates.test.ts`; `docs/plans/09-core-interface.md`, `CHANGELOG.md`.
-- Written by hand, since `ts-rs` writes them only in a `cargo test` run: `generated/NewSchema.ts`, `NewEnum.ts`, `SchemaAddOperation.ts` and `EnumAddOperation.ts`. The CI step "Protocol types match their Rust source" compares them.
-- CI on part 1's commit (`572ab93b`) had no failure when part 2 pushed, but was not finished: `wasm`, `pr`, `version` and the macOS Rust job had passed, the Ubuntu and Windows Rust jobs and `website build` were running, and `js`, `docs` and e2e were queued. This push cancels the rest. CI on part 2's commit is still open. Not run yet, none of them ever: every test of parts 1 and 2 not named as passed there, among them `schema_patch_fixtures.rs`, `patch_fields.rs`, `link_patch_tests.rs`, `live_session_tests.rs`, `schema-patch-contract.test.ts` (three places), `link-changes.test.ts`, `stable-patch-fixtures.test.ts` and the website's two. The size of `core.wasm` with the new list was not measured here; the size checks in CI say. Part 3 reads those check runs first.
+- Done: parts 1 to 3. Part 3 is `packages/core-protocol/src/link-prompts/`, without imports from the app or the website:
+  - `link-rules.ts`: `encodeLinkText`, `linkStart`, `writeLink`, `newDiagramAddress`, `plainCharacters` (the characters that stay, in words and as a pattern), `driverOfDialect`, `dialectNames`, `longestChatLinkLength` (8,000), `longestLinkLength` (64,000).
+  - `examples.ts`: `exampleText(kind, dialect)` and `examplePatch(dialect)`: customers and orders in SQL, and as a patch with a note and a group.
+  - `prompt-texts.ts`: `writePrompt(kind, dialect, appAddress)`, `kind` being `ddl` or `patch`; and the explained operations and column fields as data, which tests hold to the contract.
+- Two entries of the package: `@dbtablesketch/core-protocol/link-prompts` has everything, `/link-rules` the rules alone. The app's `driver-link.ts` and `longest-link.ts` take their values from `/link-rules`, so there is one source (AL-02.4). The editor must import only `/link-rules`.
+- For part 4: `appAddress` is the app's own, ending in `/` (`https://.../app/`); a search or hash in it is dropped. The prompt ends with "WHAT I NEED" and an empty line, where the person writes. For a long answer it says: open `<app address>?driver=...`, "then choose Import and paste it there", with the SQL or the JSON in a code block. **Import does not read a patch yet** (nothing in `import-dialog/` knows one), so part 4 has to add that, or the patch prompt promises what does not work. The page is the only place that may import `/link-prompts`.
+- For part 5: the website does not depend on `@dbtablesketch/core-protocol` yet; add it as `workspace:*` and run `bun install`.
+- Length: the patch prompt is about 8,300 characters, the SQL prompt 2,600. The patch example's link has about 2,000 to 2,200 characters for two small tables, so in 8,000 fit about eight; the rest is what the code block is for.
+- Not in the changelog yet: nobody sees a prompt before part 4's page.
+- Not run yet: this part's tests, `link-rules.test.ts`, `examples.test.ts`, `prompt-texts.test.ts` (in `packages/core-protocol/src/link-prompts/`) and `prompt-links.test.ts` (in the app). `open-diagram-link.test.ts` takes `withNumberedIds` from the new `numbered-ids.ts`.
+- CI on part 2's commit (`90a920a1`) ran to its end: every check passed, with all tests of parts 1 and 2, but `server e2e` (and `passed`, which follows it). There DS-03.7 in `discussions-badges-many.spec.ts` failed twice: the helper `zoomTo` pressed Zoom out before the step before it had ended. TM-08.6 in `single-sign-on-account.spec.ts` was flaky and passed on its second try.
+- Sizes there, gzip: `core.wasm` 471,852 bytes of 472,000, so **148 are left**, and the next change to the core needs a smaller core or a higher budget; `live-core.wasm` 552,287 of 600,000; first load 177,528 of 190,000; all JavaScript 1,043,397 of 1,046,000, so **2,603 are left**, while the prompts alone are 4,131 minified: part 4 has to raise the total's budget (`performance-budgets.json`), with its numbers here. Part 3 changed no Rust.
+- CI on part 3's commit is still open; part 4 reads it first.
+- Decisions: D1 to D11.
+- Files: `packages/core-protocol/src/link-prompts/`, `packages/core-protocol/package.json`; `apps/web/src/lib/features/diagram-links/` (`longest-link.ts`, `numbered-ids.ts`, `prompt-links.test.ts`, `open-diagram-link.test.ts`), `apps/web/src/lib/features/diagrams/driver-link.ts`.
 - Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.
+- Left: parts 4 and 5.

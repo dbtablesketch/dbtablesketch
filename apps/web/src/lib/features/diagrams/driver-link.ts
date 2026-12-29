@@ -1,25 +1,15 @@
 import type { Dialect } from "@dbtablesketch/core-protocol";
+// The names a link has are in the rules the prompts for a chat read too (AL-02.4).
+import { driverOfDialect, driverSearchParameter } from "@dbtablesketch/core-protocol/link-rules";
 
-/** The address parameter of a driver link: `/app/?driver=pgsql` (DB-05.1). */
-export const driverSearchParameter = "driver";
+export { driverOfDialect, driverSearchParameter };
 
 /** `?driver=` values (DB-05.1, DB-02.2, DB-10.1, DB-15.1, plan D5); matched without case. */
 const dialectsByDriver: Record<string, Dialect> = {
-  pgsql: "postgresql",
+  ...Object.fromEntries(
+    Object.entries(driverOfDialect).map(([dialect, driver]) => [driver, dialect as Dialect]),
+  ),
   postgresql: "postgresql",
-  mysql: "mysql",
-  mariadb: "mariadb",
-  sqlite: "sqlite",
-  sqlsrv: "sqlserver",
-};
-
-/** The `?driver=` value a link the app makes has for each dialect (CM-11.1). */
-export const driverOfDialect: Record<Dialect, string> = {
-  postgresql: "pgsql",
-  mysql: "mysql",
-  mariadb: "mariadb",
-  sqlite: "sqlite",
-  sqlserver: "sqlsrv",
 };
 
 export type DriverLink = {

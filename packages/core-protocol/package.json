@@ -7,6 +7,8 @@
   "description": "Messages between the DBTableSketch UI and its core, and the conformance suite every core must pass",
   "exports": {
     ".": "./src/index.ts",
+    "./link-prompts": "./src/link-prompts/index.ts",
+    "./link-rules": "./src/link-prompts/link-rules.ts",
     "./conformance": "./conformance/index.ts",
     "./schema-patch-contract.json": "./schema-patch-contract.json"
   },

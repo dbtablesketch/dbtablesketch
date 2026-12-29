@@ -10,6 +10,7 @@ import type { FetchFunction } from "#lib/features/import-export/github-schema-fi
 import { CoreSession } from "#lib/state/core-session.svelte.ts";
 import { TableCap } from "#lib/state/table-cap.ts";
 
+import { withNumberedIds } from "./numbered-ids.ts";
 import { openDiagramLink, type OpenedDiagramLink } from "./open-diagram-link.ts";
 import { snapshotLinkOf } from "./snapshot-link.ts";
 
@@ -90,29 +91,6 @@ async function problemOf(addressEnd: string, githubFiles: Record<string, string>
 }
 
 const patchHash = (changes: unknown) => `#patch=${encodeURIComponent(JSON.stringify(changes))}`;
-
-/** The diagram's schema and layout with its ids numbered in the order the schema holds them. */
-function withNumberedIds({ schema, layout }: Diagram): unknown {
-  const numbers = new Map<string, string>();
-  const collectIds = (value: unknown) => {
-    if (typeof value !== "object" || value === null) {
-      return;
-    }
-    if ("id" in value && typeof value.id === "string") {
-      numbers.set(value.id, `id-${numbers.size + 1}`);
-    }
-    // The native core's test reads each object's fields by name, in the alphabet's order.
-    for (const key of Object.keys(value).sort(Array.isArray(value) ? () => 0 : undefined)) {
-      collectIds((value as Record<string, unknown>)[key]);
-    }
-  };
-  [schema.tables, schema.relationships, schema.groups, schema.notes].forEach(collectIds);
-  const text = [...numbers].reduce(
-    (replaced, [id, number]) => replaced.replaceAll(`"${id}"`, `"${number}"`),
-    JSON.stringify({ schema, layout }),
-  );
-  return JSON.parse(text);
-}
 
 const tableNames = (diagram: Diagram) => diagram.schema.tables.map((table) => table.name).sort();
 
