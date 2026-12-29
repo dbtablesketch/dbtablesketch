@@ -17,6 +17,12 @@ What a person asked is on no disk of the server, and a person can try a real pro
 - `crates/dbtablesketch-server/tests/common/captured_logs.rs` reads the log at `trace`; `tests/audit_secrets.rs` and `tests/api_token_secrets.rs` read every table.
 - The proposal in AI-06.2's data needs `proposals-server`: when it has merged, put one in, else leave a line in Handoff.
 - The script runs with Bun, is never run by CI and takes the key from the environment.
+- Do this first, before the rule below: #1385 has merged, so merge develop (`git merge origin/develop -m "chore:[#191] merge develop into feat/assistant-server"`) and push at once, with the handover commit. The run on the commit named below is an old set of jobs on a disk that can fill, and nothing of parts 7 and 8 was compiled yet: the new run has to say what fails there while you write this part. From then on hold your next push until `rust tests (SQLite)`, `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on that merge have ended.
+- The jobs now: `rust tests (SQLite)` has the Rust tests, `rust (ubuntu-latest)` the lints, `server e2e build` and `server e2e (1/5)` to `(5/5)` the Playwright tests against the server.
+- `proposals-server` has four parts left, so this task probably merges first and keeps migration 0026. AI-06.2's proposal then waits: name it in Handoff. The bound on `table.duplicate` comes with `proposals-server` too; until then nobody can reach the assistant in a release, since its section is in no build for users.
+- `NOTICE` and the Apache License 2.0 come with #1389. The script that tries a real provider names no license.
+- As the last part you wait for every check on your head commit, then `gh pr ready`. The adviser merges.
+- Begin with the check runs of `b0d23bbd`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
