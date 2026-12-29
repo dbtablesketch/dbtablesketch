@@ -19,6 +19,9 @@ A program with a token reads what one diagram is, and every refusal is one it ca
 - `AppError` (`crates/dbtablesketch-server/src/error.rs`) has the envelope and most codes; missing are `invalid_token`, `insufficient_scope`, `method_not_allowed` and the header that goes with the first two. Whether axum's own 405, 400 and 415 come as JSON: look at how `/api` does it.
 - `share_url` and `embed_url` are made in `features/sharing/`; `DBTABLESKETCH_PUBLIC_URL` is in the state. The level is AccessService's, the revision of a live diagram the one `GET /api/diagrams/{diagram_id}` answers.
 - The rows T2's schema and T3 to T6 are other tasks: their lines come with their routes.
+- WebMCP is planned beside `/v1` and MCP (MC-08, D35, #1311): it works in the open page with the person's session and never comes through this door. Nothing here changes for it.
+- Hold your first push until the jobs on the starting commit have ended: they are the first run of part 2's tests on both databases. GitHub's runners are busy today, so that may take an hour.
+- Begin with the check runs of `0847c17e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
