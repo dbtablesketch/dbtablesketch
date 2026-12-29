@@ -122,8 +122,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The migration is 0026 in both folders. `assistant-server` (#1366) has one too: whichever merges second moves its number up, and with it `LAST_MIGRATION_BEFORE_PROPOSALS` in `tests/migrations.rs`.
 - Ran: `cargo check` (the server and six test files), `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here.
 - Not run yet, CI runs them for the first time: `tests/proposals_api.rs`, `tests/proposal_rights.rs`, the new unit tests in `proposal_texts.rs` and `dto.rs`, and every test over the table of routes with the new lines (`diagram_route_levels.rs`, `discussion_rights.rs`, `discussions_in_public.rs`, `guests.rs`, `guards.rs`, the audit tests).
-- CI: open on this part's commit. On `4d137acd`, which the part began with, the server tests were still queued when this was written, so what part 3 left there is not known yet.
-- For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
+- CI: open on this part's commits. On `4d137acd`, which the part began with, `rust (ubuntu-latest)` failed with 2,404 of 2,405 tests passed: `ap_07_1_a_patch_that_does_not_fit_or_changes_nothing_is_refused` in `tests/v1_proposals.rs` read a column `document` of `diagrams`, which is in `diagram_documents`. This part fixed the test in a commit of its own. `server tests (PostgreSQL 15)` and `server e2e` still ran there when this part pushed, on the adviser's word, so nobody has seen what PostgreSQL says about part 3's tests: read it on this part's commit.
+- #1385 is merged in: the Rust tests on SQLite run in `rust tests (SQLite)`, and `server e2e` is `server e2e build` with five shards.
+- For every part: push nothing until `rust tests (SQLite)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
 - Left: parts 5 to 8.
 - Decisions: D1 to D17, D16 and D17 new.
 - Files: `features/proposals/service.rs`, `handlers.rs`, `routes.rs`, `dto.rs`, `proposal_texts.rs`, `tried_patch.rs`, `features/api/proposals.rs`, `patch_field.rs`, `idempotency.rs`, `openapi/v1.json`, the core's `editing/link_patch.rs`.

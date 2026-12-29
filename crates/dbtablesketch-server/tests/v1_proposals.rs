@@ -313,14 +313,19 @@ async fn ap_07_1_a_patch_that_does_not_fit_or_changes_nothing_is_refused() {
     assert_refused(&server, &same, status, "no_changes", 0).await;
 
     // The diagram was saved by a later version of the app.
-    server
-        .database
+    let database = &server.database;
+    let stored = database
+        .text("SELECT document FROM diagram_documents", &[])
+        .await;
+    let mut document: Value = serde_json::from_str(&stored).expect("the document is JSON");
+    document["format_version"] = json!(999);
+    let changed = database
         .execute(
-            "UPDATE diagrams SET document = REPLACE(document, '\"format_version\": 8', \
-             '\"format_version\": 999')",
-            &[],
+            "UPDATE diagram_documents SET document = ?",
+            &[&document.to_string()],
         )
         .await;
+    assert_eq!(changed, 1);
     let newer = send_proposal(&server, &token, &proposal_body()).await;
     assert_refused(&server, &newer, status, "format_too_new", 0).await;
 }
