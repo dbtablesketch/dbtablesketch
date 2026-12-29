@@ -4,6 +4,7 @@ import { DbTableSketchLogo } from "@/components/dbtablesketch-logo";
 import { GithubStarBadge } from "@/components/github-star-badge";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { basePath } from "@/lib/base-path";
+import { starCountText } from "@/lib/community/star-count-text";
 import { repositoryUrl } from "@/lib/community-links";
 
 export { basePath };
@@ -16,9 +17,11 @@ export const downloadPageUrl = `${basePath}/download/`;
 
 /**
  * Navigation shared by the landing page and the docs, as in SendMock. Every item is a link item,
- * so Fumadocs renders it inside a list item.
+ * so Fumadocs renders it inside a list item. The layouts pass the stars the build read
+ * (`loadStarCount`), since this module is also part of what the browser loads.
  */
-export function baseOptions(): BaseLayoutProps {
+export function baseOptions(starCount: number | null): BaseLayoutProps {
+  const countText = starCountText(starCount);
   return {
     // Our own light and dark buttons (components/theme-switch.tsx) instead of Fumadocs' switch.
     slots: { themeSwitch: ThemeSwitch },
@@ -37,10 +40,10 @@ export function baseOptions(): BaseLayoutProps {
       { text: "Open the app", url: appUrl, external: true },
       {
         type: "icon",
-        // The label matches the visible text (WCAG 2.5.3, label in name).
-        label: "GitHub",
+        // The label starts with the visible text (WCAG 2.5.3, label in name).
+        label: countText === null ? "GitHub" : `GitHub ${countText} stars`,
         text: "GitHub",
-        icon: <GithubStarBadge />,
+        icon: <GithubStarBadge countText={countText} />,
         url: repositoryUrl,
         external: true,
       },

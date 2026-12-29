@@ -75,6 +75,28 @@ test.describe("Landing page self-hosting", () => {
   );
 
   test(
+    "WS-02.1 the header shows the GitHub stars when there is more than one",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      // The fixture build has 1234 stars (scripts/build-fixture-sites.ts).
+      await page.goto(`${basePath}/`);
+      const header = page.locator("header");
+      await expect(header.getByRole("link", { name: "GitHub 1.2k stars" }).first()).toBeVisible();
+    },
+  );
+
+  test(
+    "WS-02.1 the header shows no number for a single GitHub star",
+    { tag: "@without-release" },
+    async ({ page }) => {
+      await page.goto(`${basePath}/`);
+      const header = page.locator("header");
+      await expect(header.getByRole("link", { name: "GitHub", exact: true }).first()).toBeVisible();
+      await expect(page.locator("[data-star-count]")).toHaveCount(0);
+    },
+  );
+
+  test(
     "WS-07.9 with a release the showcase switches to the server, which has the app's slides and more",
     { tag: "@with-release" },
     async ({ page }) => {
