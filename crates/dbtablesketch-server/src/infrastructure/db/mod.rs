@@ -94,6 +94,7 @@ macro_rules! people_with_level_sql {
 }
 
 mod account_deletion_sql;
+mod api_token_sql;
 mod audit_sql;
 mod batch_sql;
 mod diagram_list_sql;
@@ -135,6 +136,7 @@ use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
+use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
@@ -206,6 +208,8 @@ pub struct AppDatabase {
     pub discussions: Arc<dyn DiscussionRepository>,
     /// Where the tokens of private embeds are stored.
     pub embed_tokens: Arc<dyn EmbedTokenRepository>,
+    /// Where API tokens are stored.
+    pub api_tokens: Arc<dyn ApiTokenRepository>,
     /// Where the playground's snapshots are stored.
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored.
@@ -257,6 +261,7 @@ impl From<SqliteDatabase> for AppDatabase {
             sharing: ports.clone(),
             discussions: ports.clone(),
             embed_tokens: ports.clone(),
+            api_tokens: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             audit: ports,
@@ -290,6 +295,7 @@ impl From<PostgresDatabase> for AppDatabase {
             sharing: ports.clone(),
             discussions: ports.clone(),
             embed_tokens: ports.clone(),
+            api_tokens: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             audit: ports,

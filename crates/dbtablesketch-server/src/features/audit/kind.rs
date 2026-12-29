@@ -22,6 +22,8 @@ pub enum AuditSubject {
     Invitation,
     /// A diagram.
     Diagram,
+    /// An API token, by its id, which is no secret.
+    ApiToken,
     /// A setting of the instance, by its key.
     Setting,
     /// The instance itself.
@@ -37,6 +39,7 @@ impl AuditSubject {
             Self::Group => "group",
             Self::Invitation => "invitation",
             Self::Diagram => "diagram",
+            Self::ApiToken => "api_token",
             Self::Setting => "setting",
             Self::Instance => "instance",
         }
@@ -76,6 +79,10 @@ pub enum AuditKind {
     InvitationCreated,
     /// An invitation to the team was revoked.
     InvitationRevoked,
+    /// A member made an API token that opens the team (AP-01.7).
+    ApiTokenCreated,
+    /// Such a token was revoked, by its person or by an owner or admin of the team.
+    ApiTokenRevoked,
     /// A person or a group got a level on a diagram.
     DiagramAccessGiven,
     /// A person's or a group's level on a diagram changed.
@@ -116,6 +123,10 @@ pub enum AuditKind {
     AccountInvitationCreated,
     /// The instance admin revoked such an invitation.
     AccountInvitationRevoked,
+    /// Somebody made an API token for their own diagrams (AP-01.7).
+    AccountApiTokenCreated,
+    /// Somebody revoked such a token.
+    AccountApiTokenRevoked,
     /// Somebody signed in.
     SignedIn,
     /// Somebody tried to sign in to an account and gave a wrong password, or the right one of a
@@ -165,7 +176,7 @@ const fn of_instance(name: &'static str, subject: AuditSubject) -> AuditKindEntr
 
 impl AuditKind {
     /// Every kind, for reading one by its name.
-    pub const ALL: [Self; 45] = [
+    pub const ALL: [Self; 49] = [
         Self::TeamRenamed,
         Self::TeamDeleted,
         Self::MemberJoined,
@@ -181,6 +192,8 @@ impl AuditKind {
         Self::ClaimValueRemoved,
         Self::InvitationCreated,
         Self::InvitationRevoked,
+        Self::ApiTokenCreated,
+        Self::ApiTokenRevoked,
         Self::DiagramAccessGiven,
         Self::DiagramAccessChanged,
         Self::DiagramAccessRemoved,
@@ -201,6 +214,8 @@ impl AuditKind {
         Self::AccountRoleChanged,
         Self::AccountInvitationCreated,
         Self::AccountInvitationRevoked,
+        Self::AccountApiTokenCreated,
+        Self::AccountApiTokenRevoked,
         Self::SignedIn,
         Self::SignInFailed,
         Self::SignedOutEverywhere,
@@ -215,7 +230,7 @@ impl AuditKind {
 
     /// The one table of the kinds. A name is stored, so it never changes.
     const fn entry(self) -> AuditKindEntry {
-        use AuditSubject::{Diagram, Group, Instance, Invitation, Setting, Team, User};
+        use AuditSubject::{ApiToken, Diagram, Group, Instance, Invitation, Setting, Team, User};
         match self {
             Self::TeamRenamed => of_team("team_renamed", Team),
             Self::TeamDeleted => of_instance("team_deleted", Team),
@@ -232,6 +247,8 @@ impl AuditKind {
             Self::ClaimValueRemoved => of_team("claim_value_removed", Team),
             Self::InvitationCreated => of_team("invitation_created", Invitation),
             Self::InvitationRevoked => of_team("invitation_revoked", Invitation),
+            Self::ApiTokenCreated => of_team("api_token_created", ApiToken),
+            Self::ApiTokenRevoked => of_team("api_token_revoked", ApiToken),
             Self::DiagramAccessGiven => of_team("diagram_access_given", Diagram),
             Self::DiagramAccessChanged => of_team("diagram_access_changed", Diagram),
             Self::DiagramAccessRemoved => of_team("diagram_access_removed", Diagram),
@@ -252,6 +269,8 @@ impl AuditKind {
             Self::AccountRoleChanged => of_instance("account_role_changed", User),
             Self::AccountInvitationCreated => of_instance("account_invitation_created", Invitation),
             Self::AccountInvitationRevoked => of_instance("account_invitation_revoked", Invitation),
+            Self::AccountApiTokenCreated => of_instance("account_api_token_created", ApiToken),
+            Self::AccountApiTokenRevoked => of_instance("account_api_token_revoked", ApiToken),
             Self::SignedIn => of_instance("signed_in", User),
             Self::SignInFailed => of_instance("sign_in_failed", User),
             Self::SignedOutEverywhere => of_instance("signed_out_everywhere", User),

@@ -32,11 +32,14 @@
     groupsHref: string;
     /** The team's audit log (SV-12.7), which its owners and admins read. */
     auditHref: string;
+    /** The API tokens that open the team (AP-01.8), which its owners and admins see. */
+    tokensHref: string;
     /** Members from the provider (TM-10.1), shown to whoever runs the team. */
     providerMembers: Snippet;
   };
 
-  let { teamState, teamListHref, groupsHref, auditHref, providerMembers }: Props = $props();
+  let { teamState, teamListHref, groupsHref, auditHref, tokensHref, providerMembers }: Props =
+    $props();
 
   const labels = messages.teamSettings;
   const view = $derived(teamState.view);
@@ -318,6 +321,16 @@
         <p class="mt-1 text-sm text-muted-foreground">{peopleMessages.teamAudit.linkText}</p>
         <div class="mt-4">
           <Button variant="outline" href={auditHref}>{peopleMessages.teamAudit.link}</Button>
+        </div>
+      </section>
+
+      <section class={sectionClass} aria-labelledby="team-tokens-heading">
+        <h2 id="team-tokens-heading" class="text-lg font-semibold tracking-tight">
+          {peopleMessages.teamTokens.heading}
+        </h2>
+        <p class="mt-1 text-sm text-muted-foreground">{peopleMessages.teamTokens.linkText}</p>
+        <div class="mt-4">
+          <Button variant="outline" href={tokensHref}>{peopleMessages.teamTokens.link}</Button>
         </div>
       </section>
     {/if}

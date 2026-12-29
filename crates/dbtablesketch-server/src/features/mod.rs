@@ -3,8 +3,11 @@
 pub mod access;
 pub mod accounts;
 pub mod after_answer;
+pub mod api;
+pub mod api_tokens;
 pub mod audit;
 pub mod auth;
+pub(crate) mod bearer;
 pub mod diagrams;
 pub mod discussions;
 pub mod email;

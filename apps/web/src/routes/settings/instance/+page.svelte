@@ -1,7 +1,7 @@
 <script lang="ts">
   // The instance section (/settings/instance, SV-05.1): the admin's settings for everyone on this
   // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
-  // expiry of its snapshot links (PG-05.1), the update check mode (SV-08.1) and the days the audit
+  // expiry of its snapshot links (PG-05.1), the API for programs (AP-10.8), the update check mode (SV-08.1) and the days the audit
   // log keeps (SV-12.6), then Email
   // (SV-11, email-section.svelte), Single sign-on (TM-08, single-sign-on-section.svelte) and the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
@@ -83,6 +83,7 @@
   /** The table cap as it is typed; empty is no cap. */
   let tableCapText = $state("");
   let isSnapshotExpiryOn = $state(false);
+  let isApiOpen = $state(true);
   let updateCheck = $state<UpdateCheckMode>("off");
   /** The days as they are typed. */
   let auditDaysText = $state("");
@@ -129,6 +130,9 @@
     if (isSnapshotExpiryOn !== savedSettings.isSnapshotExpiryOn) {
       changedSettings.isSnapshotExpiryOn = isSnapshotExpiryOn;
     }
+    if (isApiOpen !== savedSettings.isApiOpen) {
+      changedSettings.isApiOpen = isApiOpen;
+    }
     if (updateCheck !== savedSettings.updateCheck) {
       changedSettings.updateCheck = updateCheck;
     }
@@ -172,6 +176,7 @@
     isPlaygroundOpen = settings.isPlaygroundOpen;
     tableCapText = settings.playgroundTableCap?.toString() ?? "";
     isSnapshotExpiryOn = settings.isSnapshotExpiryOn;
+    isApiOpen = settings.isApiOpen;
     updateCheck = settings.updateCheck;
     auditDaysText = settings.auditDays.toString();
   }
@@ -347,6 +352,16 @@
             hint={labels.snapshotExpiryHint}
             error={fieldErrors[instanceSettingWireKeys.isSnapshotExpiryOn]?.message}
             bind:isOn={isSnapshotExpiryOn}
+            onChange={changed}
+            isDisabled={isSaving}
+          />
+          <SettingSwitch
+            id="api-open"
+            settingKey={instanceSettingWireKeys.isApiOpen}
+            label={labels.apiOpenLabel}
+            hint={labels.apiOpenHint}
+            error={fieldErrors[instanceSettingWireKeys.isApiOpen]?.message}
+            bind:isOn={isApiOpen}
             onChange={changed}
             isDisabled={isSaving}
           />

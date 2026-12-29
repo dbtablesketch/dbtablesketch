@@ -271,6 +271,8 @@ pub enum AccountChange {
     ProviderConnected,
     /// That connection was ended.
     ProviderDisconnected,
+    /// An API token was made that acts for the account (AP-01.7).
+    ApiTokenCreated,
 }
 
 /// The notice of such a change. It holds no token, and does not name the new address: whoever reads
@@ -298,6 +300,9 @@ impl MailKind for SecurityNoticeMail {
             AccountChange::ProviderDisconnected => {
                 "Your DBTableSketch account was disconnected from the sign-in provider"
             }
+            AccountChange::ApiTokenCreated => {
+                "An API token was made for your DBTableSketch account"
+            }
         }
         .to_owned()
     }
@@ -322,6 +327,10 @@ impl MailKind for SecurityNoticeMail {
             AccountChange::ProviderDisconnected => {
                 "Your DBTableSketch account was disconnected from the sign-in provider of this \
                  server. Nobody can sign in to the account there any more."
+            }
+            AccountChange::ApiTokenCreated => {
+                "An API token was made for your DBTableSketch account. A program that has the token \
+                 uses this server in your name, until the token expires or is revoked."
             }
         };
         vec![

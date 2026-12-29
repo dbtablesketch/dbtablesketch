@@ -9,6 +9,7 @@ use time::OffsetDateTime;
 use super::export::ExportFormat;
 use super::kind::{AuditKind, AuditScope, AuditSubject};
 use crate::features::access::level::AccessLevel;
+use crate::features::api_tokens::api_token::ApiTokenScope;
 use crate::features::sharing::repository::Visibility;
 use crate::features::teams::groups::user_group::UserGroup;
 use crate::features::teams::role::TeamRole;
@@ -98,7 +99,8 @@ impl<'a> AuditEvent<'a> {
     }
 
     /// The person it is about beside whoever caused it, `None` when it is about nobody: the subject,
-    /// whose level on a diagram changed, or who tagged the version that was deleted.
+    /// whose level on a diagram changed, who tagged the version that was deleted, or for whom an API
+    /// token acts.
     pub fn concerned_user_id(&self) -> Option<&str> {
         if self.kind.subject() == AuditSubject::User {
             return Some(self.subject_id);
@@ -165,6 +167,15 @@ struct NamedGroup {
     name: String,
 }
 
+/// What an API token was called and could do. Never the token, its hash or its last characters.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+struct NamedApiToken {
+    name: String,
+    scope: &'static str,
+    /// RFC 3339 text.
+    expires_at: String,
+}
+
 /// What an event tells beside its ids, stored as JSON. The fields are private and each constructor
 /// takes only what may be stored, so a person's name or email, a token or anything from inside a
 /// diagram has no way in (SV-12.3).
@@ -180,7 +191,10 @@ pub struct AuditDetails {
     level: Option<Change<AccessLevel>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     group: Option<NamedGroup>,
-    /// The person whose level on a diagram changed, or who tagged a version.
+    /// The API token that was made or revoked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    api_token: Option<NamedApiToken>,
+    /// The person whose level on a diagram changed, who tagged a version or for whom an API token acts.
     #[serde(skip_serializing_if = "Option::is_none")]
     user_id: Option<String>,
     /// The invitation to a diagram.
@@ -382,6 +396,19 @@ impl AuditDetails {
         }
     }
 
+    /// An API token and the person it acts for, with the expiry as RFC 3339 text.
+    pub fn api_token(user_id: &str, name: &str, scope: ApiTokenScope, expires_at: String) -> Self {
+        Self {
+            user_id: Some(user_id.to_owned()),
+            api_token: Some(NamedApiToken {
+                name: name.to_owned(),
+                scope: scope.as_str(),
+                expires_at,
+            }),
+            ..Self::default()
+        }
+    }
+
     /// The value of a setting. Only for one whose definition says that the log may show it; any
     /// other has [`AuditDetails::none`], which says only that it changed.
     pub fn setting_value(old_value: Value, new_value: Value) -> Self {
@@ -537,6 +564,22 @@ mod tests {
             (
                 AuditDetails::version("first", None),
                 json!({ "version_id": "first" }),
+            ),
+            (
+                AuditDetails::api_token(
+                    "mary",
+                    "Schema script",
+                    ApiTokenScope::ReadWrite,
+                    "2027-03-13T09:30:00Z".to_owned(),
+                ),
+                json!({
+                    "user_id": "mary",
+                    "api_token": {
+                        "name": "Schema script",
+                        "scope": "read_write",
+                        "expires_at": "2027-03-13T09:30:00Z",
+                    },
+                }),
             ),
             (
                 AuditDetails::setting_value(json!(null), json!(20)),

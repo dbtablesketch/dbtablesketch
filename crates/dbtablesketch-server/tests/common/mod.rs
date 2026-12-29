@@ -21,6 +21,7 @@ pub mod keeping_sender;
 pub mod live_client;
 pub mod mailing_server;
 pub mod notification_steps;
+pub mod openapi_answers;
 pub mod provider_sign_in;
 pub mod recorded_access_changes;
 mod running_server;
@@ -31,6 +32,7 @@ pub mod team_requests;
 pub mod team_server;
 mod test_database;
 pub mod user_requests;
+pub mod v1_requests;
 
 #[allow(unused_imports)]
 pub use running_server::*;
@@ -54,6 +56,11 @@ use dbtablesketch_server::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::api_tokens::repository::{
+    ApiTokenRepository, FoundApiToken, NewApiToken, StoredApiToken, TeamApiToken,
+    api_token_not_found,
+};
+use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 use dbtablesketch_server::features::audit::export::ExportFormat;
 use dbtablesketch_server::features::audit::filter::AuditFilter;
@@ -68,8 +75,8 @@ use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::features::diagrams::place::{MoveCheck, MoveOutlook};
 use dbtablesketch_server::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
-    SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramPosition,
+    DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
@@ -1358,6 +1365,73 @@ impl EmbedTokenRepository for NoEmbedTokenRepository {
     }
 }
 
+/// A store of API tokens that keeps nothing, for the router tests over fakes: every token is unknown.
+pub struct NoApiTokenRepository;
+
+#[async_trait]
+impl ApiTokenRepository for NoApiTokenRepository {
+    async fn store_api_token(
+        &self,
+        new_token: NewApiToken,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<StoredApiToken, AppError> {
+        Ok(new_token.into_stored())
+    }
+
+    async fn find_api_token(&self, _token_hash: &str) -> Result<Option<FoundApiToken>, AppError> {
+        Ok(None)
+    }
+
+    async fn list_api_tokens_of_person(
+        &self,
+        _user_id: &str,
+    ) -> Result<Vec<StoredApiToken>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn list_api_tokens_of_team(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+    ) -> Result<Vec<TeamApiToken>, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn revoke_own_api_token(
+        &self,
+        _user_id: &str,
+        _token_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<StoredApiToken, AppError> {
+        Err(api_token_not_found())
+    }
+
+    async fn revoke_api_token_of_team(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _token_id: &str,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<StoredApiToken, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn note_api_token_use(
+        &self,
+        _token_id: &str,
+        _used_at: OffsetDateTime,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn delete_api_tokens_expired_by(
+        &self,
+        _expired_by: OffsetDateTime,
+    ) -> Result<u64, AppError> {
+        Ok(0)
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -1515,6 +1589,25 @@ impl DiagramRepository for NoDiagramRepository {
         _place: DiagramPlace<'_>,
     ) -> Result<Vec<DiagramListEntry>, AppError> {
         Ok(Vec::new())
+    }
+
+    async fn list_page(
+        &self,
+        _user_id: &str,
+        _team_id: Option<&str>,
+        _after: Option<&DiagramPosition>,
+        _most: i64,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn find_in_place(
+        &self,
+        _user_id: &str,
+        _team_id: Option<&str>,
+        _diagram_id: &str,
+    ) -> Result<Option<DiagramListEntry>, AppError> {
+        Ok(None)
     }
 
     async fn set_favorite(
@@ -1806,6 +1899,8 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         sharing: Arc::new(NoSharingRepository),
         discussions: Arc::new(NoDiscussionRepository),
         embed_tokens: Arc::new(NoEmbedTokenRepository),
+        api_tokens: Arc::new(NoApiTokenRepository),
+        api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
         audit: Arc::new(NoAuditRepository),

@@ -1,11 +1,14 @@
 //! The statement of the diagram list and its rows, the same on both databases.
 
-use super::{diagram_access, read_time};
+use super::{diagram_access, read_time, stored_time};
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
-use crate::features::diagrams::repository::{DiagramListEntry, DiagramListFields, DiagramPlace};
+use crate::features::diagrams::repository::{
+    DiagramListEntry, DiagramListFields, DiagramPlace, DiagramPosition,
+};
 
-/// The list of the person `$1` in one place, as [`DiagramListRow`]s. `$place` picks the diagrams.
+/// The list of the person `$1` in one place, or one diagram of it, as [`DiagramListRow`]s. `$place`
+/// picks the diagrams.
 /// A diagram without a level joins nothing, so no list can hold one (DM-06.2).
 macro_rules! diagram_list_sql {
     ($place:literal) => {
@@ -36,6 +39,89 @@ const LIST_SHARED: &str = diagram_list_sql!(
      AND NOT EXISTS (SELECT 1 FROM team_members \
      WHERE team_members.team_id = diagrams.team_id AND team_members.user_id = $1)"
 );
+
+const ONE_PERSONAL: &str = diagram_list_sql!(
+    "diagrams.id = $2 AND levels.diagram_id = $2 AND diagrams.owner_user_id = $1"
+);
+
+const ONE_OF_TEAM: &str =
+    diagram_list_sql!("diagrams.id = $2 AND levels.diagram_id = $2 AND diagrams.team_id = $3");
+
+/// The statement for the diagram `$2` when it is in the team whose id it takes as `$3`, or without a
+/// team among the person's own. A diagram of another place, one without a level and one that does not
+/// exist all have no row.
+pub(super) fn one_in_place_statement(team_id: Option<&str>) -> &'static str {
+    match team_id {
+        Some(_) => ONE_OF_TEAM,
+        None => ONE_PERSONAL,
+    }
+}
+
+/// One page of a place, the newest made first and of two made at the same time the higher id: at most
+/// `$4` diagrams that come after the time `$2` and the id `$3`, which [`page_start`] makes. The times
+/// are compared without their `Z`, since only then `10:00:00`, `10:00:00.5` and `10:00:00.51` are in
+/// the order of time as text. `$collation` makes the database compare byte by byte.
+macro_rules! diagram_page_sql {
+    ($place:literal, $collation:literal) => {
+        concat!(
+            diagram_list_sql!($place),
+            " AND (rtrim(diagrams.created_at, 'Z')",
+            $collation,
+            ", diagrams.id",
+            $collation,
+            ") < ($2, $3) ORDER BY rtrim(diagrams.created_at, 'Z')",
+            $collation,
+            " DESC, diagrams.id",
+            $collation,
+            " DESC LIMIT $4"
+        )
+    };
+}
+
+/// The statements of one database that read a page.
+pub(super) struct PageStatements {
+    personal: &'static str,
+    of_team: &'static str,
+}
+
+impl PageStatements {
+    /// The statement for the team whose id it takes as `$5`, or without a team for the person's own
+    /// diagrams.
+    pub(super) fn of_place(&self, team_id: Option<&str>) -> &'static str {
+        match team_id {
+            Some(_) => self.of_team,
+            None => self.personal,
+        }
+    }
+}
+
+/// SQLite compares text byte by byte unless told otherwise.
+pub(super) const SQLITE_PAGE: PageStatements = PageStatements {
+    personal: diagram_page_sql!("diagrams.owner_user_id = $1", ""),
+    of_team: diagram_page_sql!("diagrams.team_id = $5", ""),
+};
+
+/// PostgreSQL compares by the language of the database unless told otherwise.
+pub(super) const POSTGRES_PAGE: PageStatements = PageStatements {
+    personal: diagram_page_sql!("diagrams.owner_user_id = $1", " COLLATE \"C\""),
+    of_team: diagram_page_sql!("diagrams.team_id = $5", " COLLATE \"C\""),
+};
+
+/// Later than the time of any diagram.
+const AFTER_EVERY_TIME: &str = "9999-12-31T23:59:60";
+
+/// The time and the id a page comes after, as [`diagram_page_sql`] compares them; without a position
+/// the page is the first one.
+pub(super) fn page_start(after: Option<&DiagramPosition>) -> Result<(String, &str), AppError> {
+    let Some(position) = after else {
+        return Ok((AFTER_EVERY_TIME.to_owned(), ""));
+    };
+    let created_at = stored_time(position.created_at)?;
+    Ok((
+        created_at.trim_end_matches('Z').to_owned(),
+        position.id.as_str(),
+    ))
+}
 
 /// The statement for this place and the team's id it takes as `$2`, if it takes one.
 pub(super) fn list_statement(place: DiagramPlace<'_>) -> (&'static str, Option<&str>) {
@@ -86,7 +172,8 @@ pub(super) fn diagram_list_entries(
     Ok(entries)
 }
 
-fn diagram_list_entry(
+/// The entry of one row of the list.
+pub(super) fn diagram_list_entry(
     (
         id,
         revision,
@@ -150,17 +237,17 @@ mod tests {
             .run(&mut connection)
             .await
             .expect("the migrations run");
-        for place in [
+        let lists = [
             DiagramPlace::Personal,
             DiagramPlace::Team("team"),
             DiagramPlace::Shared,
-        ] {
-            let (statement, team_id) = list_statement(place);
+        ]
+        .map(|place| list_statement(place).0);
+        let pages = [None, Some("team")].map(|team_id| SQLITE_PAGE.of_place(team_id));
+        for statement in lists.into_iter().chain(pages) {
+            // A value that is not bound is NULL, which changes no plan.
             let plan_statement = format!("EXPLAIN QUERY PLAN {statement}");
-            let mut query = sqlx::query(sqlx::AssertSqlSafe(plan_statement)).bind("person");
-            if let Some(team_id) = team_id {
-                query = query.bind(team_id);
-            }
+            let query = sqlx::query(sqlx::AssertSqlSafe(plan_statement)).bind("person");
             let steps: Vec<String> = query
                 .fetch_all(&mut connection)
                 .await
@@ -172,7 +259,7 @@ mod tests {
                 steps
                     .iter()
                     .any(|step| step.starts_with("SEARCH diagrams USING")),
-                "{place:?}: {steps:?}"
+                "{statement}: {steps:?}"
             );
             for table_name in ["diagrams", "diagram_user_grants", "diagram_group_grants"] {
                 let full_scan = format!("SCAN {table_name}");
@@ -180,7 +267,7 @@ mod tests {
                     !steps.iter().any(
                         |step| *step == full_scan || step.starts_with(&format!("{full_scan} "))
                     ),
-                    "{place:?} reads all of {table_name}: {steps:?}"
+                    "{statement} reads all of {table_name}: {steps:?}"
                 );
             }
         }

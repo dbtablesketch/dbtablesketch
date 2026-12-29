@@ -29,6 +29,7 @@ fn new_instance_settings() -> Value {
         "playground_open": true,
         "playground_table_cap": null,
         "snapshot_expiry": false,
+        "api_open": true,
         "update_check": "off",
         "audit_days": 365,
     })
@@ -309,6 +310,12 @@ async fn sv_05_3_an_unknown_key_or_a_bad_value_answers_422_and_saves_nothing() {
             "a text snapshot_expiry",
         ),
         (
+            json!({ "api_open": "off" }),
+            "api_open",
+            "setting_boolean_required",
+            "a text api_open",
+        ),
+        (
             json!({ "update_check": "hourly" }),
             "update_check",
             "update_check_invalid",
@@ -408,6 +415,7 @@ async fn sv_05_4_a_saved_setting_survives_a_restart() {
         "playground_open": true,
         "playground_table_cap": null,
         "snapshot_expiry": false,
+        "api_open": true,
         "update_check": "daily",
         "audit_days": 365,
     });
@@ -435,6 +443,7 @@ async fn sv_05_5_sign_up_is_off_on_a_new_instance_and_the_admin_turns_it_on() {
         "playground_open": true,
         "playground_table_cap": null,
         "snapshot_expiry": false,
+        "api_open": true,
         "update_check": "off",
         "audit_days": 365,
     });

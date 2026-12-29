@@ -10,6 +10,8 @@ import { auditKindsOf, deletedIdOf, describeAuditEvent } from "./describe-audit-
 
 const mara = { id: "mara", name: "Mara" };
 const ben = { id: "ben", name: "Ben" };
+const apiToken = { type: "api_token", id: "script", name: null, isDeleted: false };
+const scriptToken = { name: "Schema script", scope: "read", expires_at: "2027-03-13T09:30:00Z" };
 const orders = { type: "diagram", id: "orders", name: "Orders", isDeleted: false };
 
 function eventOf(kind: string, event: Partial<AuditEvent> = {}): AuditEvent {
@@ -189,6 +191,35 @@ test.each<[string, Partial<AuditEvent>, string]>([
     "sign_in_failed",
     { person: null, details: { way: "password", failure: "account_suspended" } },
     "Somebody tried to sign in to the suspended account of Ben with the right password",
+  ],
+  [
+    "api_token_created",
+    { subject: apiToken, concernedPerson: mara, details: { api_token: scriptToken } },
+    "Mara made the API token Schema script for the team: read only",
+  ],
+  [
+    "api_token_revoked",
+    { subject: apiToken, concernedPerson: ben, details: { api_token: scriptToken } },
+    "Mara revoked the API token Schema script of Ben for the team",
+  ],
+  [
+    "api_token_revoked",
+    { subject: apiToken, concernedPerson: mara, details: { api_token: scriptToken } },
+    "Mara revoked their own API token Schema script for the team",
+  ],
+  [
+    "account_api_token_created",
+    {
+      subject: apiToken,
+      concernedPerson: mara,
+      details: { api_token: { ...scriptToken, scope: "read_write" } },
+    },
+    "Mara made the API token Schema script for their own diagrams: read and write",
+  ],
+  [
+    "account_api_token_revoked",
+    { subject: apiToken, concernedPerson: mara, details: { api_token: scriptToken } },
+    "Mara revoked the API token Schema script for their own diagrams",
   ],
   ["account_suspended", {}, "Mara suspended the account of Ben"],
   ["account_unsuspended", {}, "Mara ended the suspension of the account of Ben"],

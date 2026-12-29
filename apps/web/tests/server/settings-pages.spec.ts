@@ -74,6 +74,7 @@ test("SV-05.1 the admin sees Instance, saves public sign-up and sees it after a 
     playground_open: true,
     playground_table_cap: null,
     snapshot_expiry: false,
+    api_open: true,
     update_check: "off",
     audit_days: 365,
   });

@@ -73,6 +73,9 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
 uuid = { version = "=1.29.3", default-features = false, features = ["std", "v7"] }
 
 [dev-dependencies]
+# Checks the description of `/v1` and the answers with JSON Schema (AP-11.1), without the features that
+# would let it fetch a schema: CI's tests have no network for one.
+jsonschema = { version = "=0.68.0", default-features = false }
 # The fake mail server of the email tests makes a certificate for each run.
 rcgen = { version = "=0.14.12", default-features = false, features = ["ring"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }

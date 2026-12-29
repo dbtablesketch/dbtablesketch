@@ -17,7 +17,7 @@ use common::invitation_steps::{ACCEPT_PATH, InvitedTo};
 use common::sharing_server::{Answer, MEMBER_EMAIL};
 use common::team_requests::{
     CLAIM_VALUE, COLLEAGUE_USER_ID, EDITORS_GROUP_ID, EMPTY_GROUP_ID, INVITATION_ID,
-    SECOND_OWNER_USER_ID, example_request, member_sends, start_with_colleagues,
+    SECOND_OWNER_USER_ID, TOKEN_ID, example_request, member_sends, start_with_colleagues,
 };
 use common::team_server::{MEMBER_USER_ID, TEAM_NAME, TeamServer};
 use common::valid_password;
@@ -108,6 +108,17 @@ fn expected_change(rule: &TeamRouteRule, team_id: &str, answer: &Answer) -> (Str
         ("DELETE", "/invitations/{invitation_id}") => (
             INVITATION_ID.to_owned(),
             json!({ "role": { "old": "member", "new": null } }),
+        ),
+        ("DELETE", "/tokens/{token_id}") => (
+            TOKEN_ID.to_owned(),
+            json!({
+                "user_id": COLLEAGUE_USER_ID,
+                "api_token": {
+                    "name": "Schema script",
+                    "scope": "read",
+                    "expires_at": "2027-03-13T09:30:00Z",
+                },
+            }),
         ),
         ("GET", "/audit/export") => (team_id.to_owned(), json!({ "format": "csv" })),
         _ => panic!("say what {} writes to the audit log", case_name(rule)),

@@ -744,6 +744,7 @@ async fn the_pages_of_a_mails_links_open_signed_out_and_signed_in() {
             "/settings/notifications",
             "/login?next=%2Fsettings%2Fnotifications",
         ),
+        ("/settings/tokens", "/login?next=%2Fsettings%2Ftokens"),
     ] {
         let response = server.send("GET", path, None, &[]).await;
         assert_eq!(location(&response), expected_location, "{path}");

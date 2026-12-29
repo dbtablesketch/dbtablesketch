@@ -30,6 +30,8 @@ export type AuditDetails = {
   way?: string;
   /** The value at the sign-in provider whose people a team takes. */
   claim_value?: string;
+  /** The API token that was made or revoked. The person it acts for is the event's `concernedPerson`. */
+  api_token?: { name: string; scope: string; expires_at: string };
   /** Why a sign-in failed, when it was not for a wrong password. */
   failure?: string;
   format?: string;
@@ -44,7 +46,7 @@ export type AuditEvent = {
   /** Who did it; null for the operator of the server and for whoever failed to sign in. */
   person: AuditPerson | null;
   subject: {
-    /** `team`, `user`, `group`, `invitation`, `diagram`, `setting` or `instance`. */
+    /** `team`, `user`, `group`, `invitation`, `diagram`, `api_token`, `setting` or `instance`. */
     type: string;
     /** Its id, or a setting's key. */
     id: string;

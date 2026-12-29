@@ -1139,8 +1139,9 @@ a new instance, and a server with neither works as before.
 
 **The audit log**
 - Records who did what for the rows A4, A5, B5, B6 and C2 of D24, and for
-  accounts (sign-in, password, email, identities). It never records what is
-  in a diagram
+  accounts (sign-in, password, email, identities, API tokens for Personal; a
+  token for a team is in the team's log). It never records what is in a
+  diagram
 - Two readers: the instance admin reads the instance's events, a team's
   owners and admins read the team's. The instance admin sees no team's
   events, as they would name its diagrams and people. Changes to a personal

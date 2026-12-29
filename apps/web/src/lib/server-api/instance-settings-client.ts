@@ -1,7 +1,7 @@
 // The admin's instance settings (SV-05.1 to SV-05.5) for the server build's /settings/instance:
 // `GET` and `PUT /api/instance/settings`. The wire keys are the server's (`sign_up_open`,
 // `invitations_create_accounts`, `playground_open`, `playground_table_cap`, `snapshot_expiry`,
-// `update_check`, `audit_days`; decision D2 of the instance-settings-and-accounts plan); the page works with the names below. A member gets 403
+// `api_open`, `update_check`, `audit_days`; decision D2 of the instance-settings-and-accounts plan); the page works with the names below. A member gets 403
 // `forbidden` and a refused value 422 `invalid_fields` with the error under the setting's wire key
 // (decision D6), both as `AuthRequestError`.
 import { ServerApiRequester, type AuthClientMessages } from "#lib/server-api/server-api-request.ts";
@@ -23,6 +23,8 @@ export type InstanceSettings = {
   playgroundTableCap: number | null;
   /** Whether snapshot links expire (PG-05.1); off on a new instance. */
   isSnapshotExpiryOn: boolean;
+  /** Whether `/v1` answers programs with an API token (AP-10.8); on on a new instance. */
+  isApiOpen: boolean;
   updateCheck: UpdateCheckMode;
   /** How many days the audit logs keep an event (SV-12.6); 365 on a new instance. */
   auditDays: number;
@@ -35,6 +37,7 @@ export const instanceSettingWireKeys = {
   isPlaygroundOpen: "playground_open",
   playgroundTableCap: "playground_table_cap",
   isSnapshotExpiryOn: "snapshot_expiry",
+  isApiOpen: "api_open",
   updateCheck: "update_check",
   auditDays: "audit_days",
 } as const satisfies Record<keyof InstanceSettings, string>;
@@ -89,6 +92,7 @@ function instanceSettingsOf(answer: Record<string, unknown>): InstanceSettings {
     isPlaygroundOpen: answer[instanceSettingWireKeys.isPlaygroundOpen] !== false,
     playgroundTableCap: typeof playgroundTableCap === "number" ? playgroundTableCap : null,
     isSnapshotExpiryOn: answer[instanceSettingWireKeys.isSnapshotExpiryOn] === true,
+    isApiOpen: answer[instanceSettingWireKeys.isApiOpen] !== false,
     updateCheck: updateCheckModes.find((mode) => mode === updateCheck) ?? "off",
     auditDays: typeof auditDays === "number" ? auditDays : 365,
   };

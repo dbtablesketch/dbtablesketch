@@ -21,6 +21,7 @@ use dbtablesketch_server::config::{
     load_startup,
 };
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
+use dbtablesketch_server::features::api_tokens::daily_clean_up::start_daily_token_clean_ups;
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
@@ -52,8 +53,9 @@ const NO_SETUP_TOKEN_WARNING: &str =
 /// 10 seconds, of which the requests in flight take up to 8). What is not written is no loss.
 const DOCUMENT_WRITE_PERIOD: Duration = Duration::from_secs(1);
 
-/// How long a stopping server waits for the events of failed sign-ins that are not stored yet.
-const FAILED_SIGN_IN_EVENTS_PATIENCE: Duration = Duration::from_secs(1);
+/// How long a stopping server waits for what is stored behind an answer and is not yet: the events of
+/// failed sign-ins and the last uses of API tokens.
+const AFTER_ANSWER_PATIENCE: Duration = Duration::from_secs(1);
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -186,8 +188,10 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     let live_upkeep = start_live_upkeep(&state);
     let live_service = LiveService::from_ref(&state);
     let daily_clean_ups = start_daily_clean_ups(&state);
+    let daily_token_clean_ups = start_daily_token_clean_ups(&state);
     let password_reset_requests = Arc::clone(&state.password_reset_requests);
     let failed_sign_in_events = Arc::clone(&state.failed_sign_in_events);
+    let api_token_uses = Arc::clone(&state.api_token_uses);
     let mail_queue = Arc::clone(&state.mail_queue);
     let stopping_service = live_service.clone();
     let shutdown = async move {
@@ -205,9 +209,10 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         serving,
         live_service.connections_ended(SHUTDOWN_GRACE_PERIOD)
     );
-    // Both daily tasks stop with the server, before the database closes (SV-01.9, SV-08.4).
+    // The daily tasks stop with the server, before the database closes (SV-01.9, SV-08.4).
     daily_checks.abort();
     daily_clean_ups.abort();
+    daily_token_clean_ups.abort();
     // Before the mail queue, which they put mails into, and before the database closes.
     password_reset_requests.stop().await;
     // Mails wait only in memory, so those left are lost: nothing waits for a mail server here.
@@ -216,11 +221,12 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         tracing::warn!(lost_mail_count, "stopped with mails that were not sent");
     }
     live_upkeep.abort();
-    // Beside each other, or a stop could take longer than SV-01.9 allows. An event is one short write,
-    // so those left are stored rather than lost.
-    let (written, ()) = tokio::join!(
+    // Beside each other, or a stop could take longer than SV-01.9 allows. An event and a last use are
+    // one short write each, so those left are stored rather than lost.
+    let (written, (), ()) = tokio::join!(
         tokio::time::timeout(DOCUMENT_WRITE_PERIOD, live_service.write_documents()),
-        failed_sign_in_events.stop(FAILED_SIGN_IN_EVENTS_PATIENCE)
+        failed_sign_in_events.stop(AFTER_ANSWER_PATIENCE),
+        api_token_uses.stop(AFTER_ANSWER_PATIENCE)
     );
     if written.is_err() {
         tracing::warn!("stopped before every open diagram was written, which loses no change");

@@ -51,7 +51,8 @@ pub(super) const UPDATE_ROLE: &str = "UPDATE team_members SET role = $1, is_from
 /// What ends with the membership of the person `$2` in the team `$1` (TM-01.7), the unused
 /// invitations to the team and its diagrams for their own email too, so a link they kept is no way
 /// back in. No foreign key ties
-/// these to `team_members`. The order is the one in which a write on a diagram locks the rows that
+/// these to `team_members`, as one does the person's API tokens for the team, which go with the row.
+/// The order is the one in which a write on a diagram locks the rows that
 /// give a level, so neither waits for the other in a circle.
 pub(super) const END_MEMBERSHIP: [&str; 5] = [
     "DELETE FROM diagram_user_grants WHERE user_id = $2 \

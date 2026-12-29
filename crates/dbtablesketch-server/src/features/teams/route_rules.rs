@@ -21,7 +21,8 @@ pub enum TeamRightsRow {
     /// B3: leave the team.
     Leave,
     /// B5: rename the team, change or remove members who are no owners, run its user groups,
-    /// invitations and the values of the provider's claim (TM-10.1), and read and export its audit log.
+    /// invitations and the values of the provider's claim (TM-10.1), see and revoke the API tokens that
+    /// open it (AP-01.7), and read and export its audit log.
     Manage,
     /// B6: make or unmake an owner, remove one, and delete the team.
     ManageOwners,
@@ -194,6 +195,18 @@ pub const TEAM_ROUTE_RULES: &[TeamRouteRule] = &[
         "/invitations/{invitation_id}",
         TeamRightsRow::Manage,
         &[AuditKind::InvitationRevoked],
+    ),
+    rule(
+        Method::GET,
+        "/tokens",
+        TeamRightsRow::Manage,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::DELETE,
+        "/tokens/{token_id}",
+        TeamRightsRow::Manage,
+        &[AuditKind::ApiTokenRevoked],
     ),
     rule(
         Method::GET,

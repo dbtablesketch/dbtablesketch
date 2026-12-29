@@ -10,6 +10,9 @@ use crate::features::auth::dto::UserResponse;
 pub struct AccountBody {
     /// The user.
     pub user: AccountResponse,
+    /// Whether this server's API for programs is on (AP-10.8), so people learn why their tokens do not
+    /// work. Only admins read the other instance settings.
+    pub api_open: bool,
 }
 
 /// The signed-in user's own account.
@@ -40,8 +43,9 @@ pub struct AccountFacts {
 
 impl AccountBody {
     /// The answer for this user.
-    pub fn new(user: User, facts: AccountFacts) -> Self {
+    pub fn new(user: User, facts: AccountFacts, api_open: bool) -> Self {
         Self {
+            api_open,
             user: AccountResponse {
                 user: user.into(),
                 facts,
