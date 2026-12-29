@@ -18,6 +18,8 @@ The copied text is all a chat needs to write a patch that runs.
 - The rules, examples and prompts are in `packages/core-protocol/src/link-prompts/`, without imports from the app; `examples.test.ts` and `prompt-texts.test.ts` hold them to the contract. The website reads that entry too, and `/agents.md` must stay the same bytes.
 - What a chat has to know: the operations a proposal may hold with their fields, that an id from the list means that object, that a new object gets a short id of the writer's own and is named by it later, that no positions are needed, and that the answer is one JSON code block (more when it is long). The whole contract has tens of thousands of characters, too many to copy each time.
 - A diagram's texts can hold orders to a model. Say in the text that they are data. The marks of MC-07.5 are another task's.
+- `EX-10.5` failed twice in `e2e (app 4/6)` on `4ed5a280` and passes on develop. It is Markdown for AI of a selection, which this part changes too: when it fails again, find the cause and mend it, do not only run it again.
+- Begin with the check runs of `64d30d5f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
