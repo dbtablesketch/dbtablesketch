@@ -16,6 +16,9 @@ An admin finds out before anybody else whether this provider will do.
 - Send a test mail is the pattern on both sides (`crates/dbtablesketch-server/src/features/email/test_mail.rs`, `apps/web/src/lib/features/settings/email-section.svelte`, `email-settings-state.svelte.ts`).
 - A real request's size: the instructions, the contract and a schema at its bound. The word stands at the very beginning, so a server that drops the start has lost it.
 - The design preview has pages of its own (`features/design-preview/`), in no build for users; `PUBLIC_DESIGN_PREVIEW` decides.
+- The tests of parts 1 to 3 have never run to their end, since each push cancelled the run before. So this part pushes nothing until the jobs `rust (ubuntu-latest)`, `server tests (PostgreSQL 15)`, `docker image` and `server e2e` on the commit named below have ended: build and commit meanwhile, look now and then, fix what failed first, and push once with everything. If they have not ended when the part is finished, wait for them; this goes before the rule not to wait.
+- Later a person sends a test request with a key of their own (AI-13.8): the six steps take the `AskedProvider` as a value.
+- Begin with the check runs of `d448de8e`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
