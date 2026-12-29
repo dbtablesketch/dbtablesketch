@@ -18,6 +18,8 @@ Whatever a chat wrote around it, the changes are found, or the person learns why
 - Several blocks are one suggestion in their order, so an id made in the first is known in the third. A block with another `version` than 1 is refused as D8 has it.
 - Nested 100,000 levels deep: count the depth before `JSON.parse` and before the core, whose reader stops at 128.
 - Offering SQL or DBML to Import: the dialog opens with the text already in it, if it can take one; look at how a dropped file reaches it.
+- Hold your first push until the jobs on the commit you start from have ended: the browser, pixel and live tests of parts 6 and 7 have no result yet. Mend what they found in a commit of its own.
+- Begin with the check runs of `8d3150f7`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
