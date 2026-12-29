@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 Documents and patches make one too (2026-12-30; its tests have not run yet, CI on its commit is open)
 - [x] Part 4 Bounds that keep the server up (2026-12-30; its tests have not run yet, CI on its commit is open)
 - [x] Part 5 Asked twice, made once (2026-12-30; its tests have not run yet, CI on its commit is open)
-- [ ] Part 6 The whole way, and ready
+- [x] Part 6 The whole way, and ready (2026-12-30; #1347 is marked ready once every check on its commit has passed)
 
 ## Decisions
 
@@ -107,22 +107,28 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 5. `features/api/idempotency.rs` has the header (`GivenIdempotencyKey`), the port `IdempotencyKeyRepository` and `IdempotencyService`; the table is migration 0025 in both databases. `DiagramMakingService::make_and_store` takes an optional `KeyedRequest`; `DiagramRepository::create_for_key` gives the key its diagram in the transaction that stores it. `HashedJsonBody` hashes the body's bytes as they come in.
-- What frees a key: a refusal, a failure or a panic of its request, 24 hours, its diagram or its token deleted, and the start of the server for one left running (`main.rs`). The daily clean-up of the tokens deletes the old rows.
-- Known limit: when the database fails at the moment a key is to be freed, that is logged and the key answers `still_creating` until the next start or for 24 hours.
-- For part 6: read the check runs of this part's commit first. Not run yet, since no test runs on the laptop: `tests/v1_idempotency.rs` (AP-06.6, AP-06.7), the unit test in `idempotency.rs`, and the changed `v1_bodies.rs` (each body now comes with a key), `diagram_moves.rs` and `api_tokens_ending.rs`; also those of part 4 (`v1_creating_bounds.rs`, `v1_deep_bodies.rs`, `import_places.rs`, `import_thread.rs`) and part 3, unless a line below says that they passed.
-- For part 6: look at develop again before the migration's number is final. `assistant-server` has a 0025 of its own and moves up, since this task merges first.
-- For `proposals-server`: add `proposal_id` to the table and to the statements that tell a running key by `diagram_id IS NULL` (`idempotency_key_sql.rs`). A key used for a diagram and then for a proposal must answer `idempotency_key_reused` (AP-07.3), and the body's hash alone does not say for which route it was.
-- For MCP: a key the server makes itself goes into `KeyedRequest` directly; only the header's reader checks the characters.
-- For the adviser: the app's `#dbml=` link ignores `database_type` (D6), a small fix of its own.
-- From part 4, for `proposals-server` and MCP: take the place from the same `import_places` (AP-07.3, MC-06.3) and keep it in a spawned task until the work is over; `make_diagram` itself takes none. `read_patch` in `features/diagram_making/patch_input.rs` checks a patch as the app does for a link.
-- From part 4, memory: ten bodies of 64 MiB, the default limit, are 640 MiB as they come in, and waiting imports keep theirs for up to 30 seconds. No place is taken before the body (D18); the admin's `DBTABLESKETCH_MAX_DIAGRAM_BYTES` bounds it.
-- For a new route with a body: its example goes into `example_body` in `tests/common/v1_requests.rs`. A new field of `AppState` goes into `tests/common/mod.rs` too, and a new table that names a diagram into `tests/diagram_moves.rs`.
-- Sizes: the image's budget is 26,740,000 bytes (D15); this part's size is not measured yet.
-- Ran: clippy over the server crate (once with the test files, before the rule above came), `cargo fmt`, `bun run check`'s three steps (only the five known errors about WASM modules that are not built here), `cargo clean`.
-- CI: on `866d736c`, where this part began, nothing had failed when this part was pushed, so nothing was fixed first: `docker image`, the release builds for Linux and Windows, `website` and CodeQL passed; `rust` on Linux and Windows and `server tests (PostgreSQL 15)` still ran, and the rest waited for a runner. This push cancels them, so the tests of parts 3 and 4 run first on this part's commit, where CI is open. develop had nothing new.
-- Decisions: D1 to D25.
-- Files: `idempotency.rs`, `json_body.rs`, `creating.rs`, `token_bearer.rs`, `diagram_making/service.rs`, `diagrams/service.rs` and `repository.rs`, `idempotency_key_sql.rs` with an adapter for each database, `daily_clean_up.rs`, `main.rs`, `state.rs`, `error.rs`, `openapi/v1.json`, `06-data-model.md`, `CHANGELOG.md`, `server-tests-on-both-databases.ts`.
-- Checked by the adviser on the commit, the port, the states of a key, what frees it and the migration were read; nothing to fix
-- Left: part 6.
+- Done: part 6, and with it the task. `openapi/v1.json` has an example of each input, `tests/v1_creating.rs` sends each as it stands, and the answer's example is what the server gives for the SQL one. `apps/web/tests/server/api-creating-whole.spec.ts` goes the whole way: a token from the page, the description's own SQL sent, the diagram in the editor with its tables beside each other, the same key again, and one card on the dashboard. The tokens page says what Read and write does now, and the changelog has a line of its own for making a diagram.
+- Fixed from the run on `7834533f`, the first that ran the tests of parts 3 to 5 to their end: one test expected the format's version 0 to make a diagram. That version was never released and only stands in for one in the upgrade tests, so `/v1` rightly answers `invalid_document`; the test says so now. Everything else passed there: 2,347 of 2,348 tests on Linux, 1,326 of 1,327 on PostgreSQL 15, server e2e, every e2e shard, performance, CodeQL and the release builds.
+- Not run on Windows: `v1_deep_bodies.rs` and the test files after it, since `cargo test` stops at the first file that fails. Since #1349 only `main` tests Windows, so AP-10.7 with the binary runs there for the first time at the stable release; `deep_inputs.rs` (the core's half) comes before and passed.
+- Criteria, with the tests that name them:
+  - AP-06.1: `v1_creating.rs`, `v1_creating_documents.rs`, `v1_creating_patches.rs`, `api-creating-whole.spec.ts`
+  - AP-06.2: `v1_creating.rs`, `v1_creating_documents.rs`
+  - AP-06.3, AP-06.5: the three `v1_creating` files of AP-06.1
+  - AP-06.4: `diagram_making.rs` (the counts of the SQL fixtures, no overlap), `v1_creating_patches.rs`, `api-creating-whole.spec.ts`
+  - AP-06.6: `v1_idempotency.rs`, `idempotency.rs`, `api-creating-whole.spec.ts`
+  - AP-06.7: `v1_creating_bounds.rs`, `v1_idempotency.rs`
+  - AP-10.5: `v1_creating_bounds.rs`; AP-10.6: the same and `import_places.rs`; AP-10.7: `v1_deep_bodies.rs`, `deep_inputs.rs`, `import_thread.rs`, `statement_depth.rs`
+  - AP-05.2: `v1_creating_documents.rs`; AP-09.3: `v1_bodies.rs`, `v1_errors.rs`; AL-03.4: `v1_creating_patches.rs`, `patch_input.rs`, `link-changes.test.ts`
+- Waits for `proposals-server`: AP-01.4 (`insufficient_scope` is met on a real route now, the rows of proposals are missing), and AP-01.3, AP-01.5, AP-09.1, AP-10.1 and AP-11.3 as before.
+- For `proposals-server` and `mcp-server`, a patch: `read_patch` in `features/diagram_making/patch_input.rs` checks version, size, shape and depth as the app does for a link, and knows nothing of `/v1`. The message of a refusal is the core's and can quote the input, so answer in words of your own (`making_error` in `creating.rs`).
+- The places: take one from the shared `import_places` of `AppState` (AP-07.3, MC-06.3) in a spawned task, and keep it there until the work is over and stored; `make_diagram` itself takes none.
+- The keys: pass a `KeyedRequest` to `make_and_store`; a key the server makes itself goes in directly, only the header's reader checks the characters. For proposals add `proposal_id` to the table and to the statements that tell a running key by `diagram_id IS NULL` (`idempotency_key_sql.rs`). A key used for a diagram and then for a proposal must answer `idempotency_key_reused` (AP-07.3), and the body's hash alone does not say for which route it was.
+- For a new route with a body: its example goes into `example_body` in `tests/common/v1_requests.rs`, a new field of `AppState` into `tests/common/mod.rs`, and a new table that names a diagram into `tests/diagram_moves.rs`.
+- For the adviser: `assistant-server` has a migration 0025 of its own and moves up, since this task merges first. The app's `#dbml=` link ignores `database_type` (D6), a small fix of its own.
+- Known limits: a key that cannot be freed because the database fails at that moment answers `still_creating` until the next start or for 24 hours. Ten bodies of 64 MiB, the default limit, are 640 MiB as they come in (D18); the admin's `DBTABLESKETCH_MAX_DIAGRAM_BYTES` bounds it.
+- Sizes: the image is 24,397,156 bytes (gzip) on `7834533f`, budget 26,740,000 (D15). The binary alone is not measured: no job on a pull request writes its size, and the image is little more than the binary.
+- Ran: `cargo fmt --check` and `bun run check` (only the five known errors about WASM modules that are not built here). No clippy on the laptop, since this part changed no Rust but test files.
+- CI: open on this part's commit; the new tests (`ap_06_1_each_example_of_the_description_makes_its_diagram`, `api-creating-whole.spec.ts`) run there for the first time.
+- Decisions: D1 to D25, none new.
+- Left: the merge and the fold, by the adviser.
 - Open questions: none.
