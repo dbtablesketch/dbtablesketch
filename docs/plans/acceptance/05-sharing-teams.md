@@ -424,7 +424,7 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 ## DS-11 Threads pinned on the canvas
 
-Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-threads-pinned-on-the-canvas). A canvas thread is a discussion (DS-01) with a place, beside the discussions there are. The design preview gets the tool, a pin and the bubble first for the owner's look.
+Phase 4b, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-threads-pinned-on-the-canvas). A canvas thread is a discussion (DS-01) with a place, beside the discussions there are. The design preview gets the tool, a pin and the bubble first for the owner's look.
 
 - [ ] DS-11.1 Thread in the canvas's toolbar, C and the command palette choose the Thread tool, with a cursor of its own; a click on the canvas then puts a pin there with an empty message field beside it, and Send stores the discussion and goes back to the Select tool. Esc or a click elsewhere with an empty field takes the pin away, and nothing is stored before Send; typed text is kept and asked about as in the panel (Playwright).
 - [ ] DS-11.2 A pin put on a table or a group is connected to it and its discussion is about that object, a table before the group around it; one on the empty canvas or on a note is free, and its discussion is about the whole diagram. The field names which. While the tool is chosen nothing is selected, moved or edited, a drag pans, and no undo step is made (Playwright for each kind).
@@ -434,7 +434,7 @@ Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 ## DS-12 A canvas thread in a bubble
 
-Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-threads-pinned-on-the-canvas) (The bubble).
+Phase 4b, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-threads-pinned-on-the-canvas) (The bubble).
 
 - [ ] DS-12.1 A pin shows the initials and color of the person who started it (RT-02), a dot when it is unread, and its accessible name says who, about what, the number of answers and whether it is unread. A click or Enter opens the thread in a bubble beside it, and the right panel stays open or closed as it was (Playwright).
 - [ ] DS-12.2 The bubble has the messages, the field with mentions, Resolve, Copy link and the menu of a message, by the rights of DS-06, and what is done there shows in the Threads tab at once and the other way round. A message holds what DS-10 lets it, with DS-10.2's attack texts in the bubble too (Playwright).
@@ -445,7 +445,7 @@ Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 ## DS-13 Where pins are, and when they show
 
-Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-threads-pinned-on-the-canvas) (Free or connected, Seeing pins).
+Phase 4b, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-threads-pinned-on-the-canvas) (Free or connected, Seeing pins).
 
 - [ ] DS-13.1 A connected pin keeps its place on its table or group when that is moved, by hand, by auto layout, with its group or by somebody else, and shows at the nearest edge while the object is smaller than that place; a free pin stays on its spot through all of it (Playwright).
 - [ ] DS-13.2 When the table or group of a connected pin is deleted, by whomever and in whichever way, the pin stays on its spot for everybody, with every message, and can be opened, answered, moved and connected as a free one; the bubble says "Deleted table users" (DS-05.1). Each way of DS-05.2 that brings the object back connects the pin again at its place, unless it was moved or connected meanwhile (a Rust test for both kinds, and Playwright).

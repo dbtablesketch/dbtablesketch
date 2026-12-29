@@ -2128,9 +2128,10 @@ Decided 2026-12-29. The owner's:
 - They have a tab of their own in the right panel, beside Discussions
 - The pin of a resolved canvas thread stays on the canvas, faded
 - One click in the canvas's tools shows or hides the pins
+- The names: the tool **Thread**, the tab **Threads**, the button **Show threads**
+- It is built before 1.0.0
 
-The rest is the adviser's, the names among it: **Thread** for the tool,
-**Threads** for the tab and **Show threads** for the button. What a discussion
+The rest is the adviser's. What a discussion
 is made of is a thread too (D27), in the code and the API, so docs and code say
 **canvas thread** for one with a pin; people only ever read Discussion and
 Thread. Criteria: DS-11 to DS-13 in
@@ -2197,6 +2198,5 @@ narrow for it the thread opens in the Threads tab.
 **No undo step.** Placing, moving and deleting a pin is no change of the
 diagram, like everything of a discussion.
 
-For the owner's look at the preview, nothing waits: the milestone; the names;
-whether resolved pins can be hidden alone; whether a pin can be
+For the owner's look at the preview, nothing waits: whether resolved pins can be hidden alone; whether a pin can be
 connected to a sticky note too.

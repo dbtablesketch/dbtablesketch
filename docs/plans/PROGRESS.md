@@ -295,8 +295,9 @@ in [HISTORY.md](HISTORY.md).
   discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
   criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
   stored as a discussion with a pin, free on the canvas or connected to a table
-  or a group, and has a tab of its own. It stands in Phase 5 until the owner
-  says in which milestone they want it; it waits for no other task.
+  or a group, and has a tab of its own. The owner wants it
+  before 1.0.0: it is B12, the first task of lane B in that milestone, after
+  `proposals-panel` and `assistant-findings`.
 - WebMCP is planned (owner, 2026-12-29: any agent should be able
   to make a diagram with the app; D35 lists the way in for each kind):
   MC-08 with 8 criteria and D35, task `webmcp` in 0.5.0 right after
