@@ -18,6 +18,8 @@ Two keys and a sentence, and the clipboard has what a chat needs.
 - The scope is the selection's tables, groups and notes, as the export dialog has it (`apps/web/src/lib/features/canvas-ui/export-dialog/`).
 - `export.wasm` is fetched at idle: opened before that, the dialog waits for it with a word about it. Copying needs the click: Safari refuses a clipboard write after a long wait unless the promise is handed to `ClipboardItem`.
 - The preview has no core: it needs a text of its own that is made from the sample, or a fixed one.
+- Beta 3 and `release-upgrades` are in develop now. Merge develop only on a conflict; part 9 does it at the end.
+- Begin with the check runs of `e4f66b33`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
