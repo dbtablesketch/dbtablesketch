@@ -23,8 +23,8 @@ pub trait RequestFields: DeserializeOwned {
 }
 
 /// The JSON object a request to `/v1` sends. Another content type answers 415
-/// `unsupported_media_type`, a body over the route's limit 413 `body_too_large`, one that is no JSON
-/// object 400 `invalid_json`, and fields that `Fields` does not have 422 `invalid_fields`.
+/// `unsupported_media_type`, a body over the route's limit 413 `diagram_too_large` (AP-10.5), one
+/// that is no JSON object 400 `invalid_json`, and fields that `Fields` does not have 422 `invalid_fields`.
 #[derive(Debug)]
 pub struct JsonBody<Fields>(pub Fields);
 
@@ -62,7 +62,9 @@ fn json_rejection_error(rejection: JsonRejection) -> AppError {
         JsonRejection::MissingJsonContentType(_) => AppError::UnsupportedMediaType {
             message: "Send the body as application/json.",
         },
-        rejection if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => AppError::BodyTooLarge,
+        rejection if rejection.status() == StatusCode::PAYLOAD_TOO_LARGE => {
+            AppError::DiagramTooLarge
+        }
         _ => AppError::InvalidJson,
     }
 }

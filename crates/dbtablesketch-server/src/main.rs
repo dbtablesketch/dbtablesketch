@@ -24,6 +24,7 @@ use dbtablesketch_server::features::accounts::reset_password::PasswordResetServi
 use dbtablesketch_server::features::api_tokens::daily_clean_up::start_daily_token_clean_ups;
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
+use dbtablesketch_server::features::diagram_making::without_quoted_inputs;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::invitations::service::InvitationService;
 use dbtablesketch_server::features::live::service::LiveService;
@@ -101,6 +102,7 @@ async fn main() -> ExitCode {
         eprintln!("dbtablesketch: the logs cannot be set up: {error}");
         return ExitCode::FAILURE;
     }
+    std::panic::set_hook(without_quoted_inputs(std::panic::take_hook()));
     let outcome = match &startup.command {
         ServerCommand::Serve => run(&settings, &environment).await,
         ServerCommand::ResetPassword(arguments) => reset_password(&settings, arguments).await,

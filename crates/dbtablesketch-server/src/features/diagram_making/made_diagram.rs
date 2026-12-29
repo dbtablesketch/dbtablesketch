@@ -7,7 +7,7 @@ use std::sync::Arc;
 use dbtablesketch_core::dbml;
 use dbtablesketch_core::file_format::{FileProblemCode, read_document, write_document};
 use dbtablesketch_core::import::sql::detect_sql_dialect;
-use dbtablesketch_core::import::{ImportWarning, SkippedStatement};
+use dbtablesketch_core::import::{ImportWarning, LARGEST_IMPORT_BYTES, SkippedStatement};
 use dbtablesketch_core::model::{Diagram, Dialect};
 use dbtablesketch_core::protocol::{Bytes, CoreFailure, ErrorCode, PROTOCOL_VERSION};
 use dbtablesketch_core::{Core, CoreEnvironment};
@@ -41,6 +41,22 @@ pub enum DiagramInput {
     Document(Value),
     /// The operations of a patch (PG-04.3), which [`read_patch`](super::patch_input::read_patch) gives.
     Patch(Vec<Value>),
+}
+
+impl DiagramInput {
+    /// Refuses a text over the import limit (IM-06.2) without reading any of it. A patch was looked at
+    /// when it was read, and a document has the limit of a diagram.
+    pub(super) fn check_size(&self) -> Result<(), MakingError> {
+        match self {
+            Self::Sql(text) | Self::Dbml(text) if text.len() > LARGEST_IMPORT_BYTES => {
+                Err(refused(
+                    RefusalReason::TooLarge,
+                    "The text is larger than an import takes",
+                ))
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 /// How much the diagram has.
@@ -156,6 +172,7 @@ pub async fn make_diagram(
     dialect: Option<Dialect>,
     clock: Arc<dyn Clock>,
 ) -> Result<MadeDiagram, MakingError> {
+    input.check_size()?;
     run_on_import_thread(move || make_document(&input, name.as_deref(), dialect, clock)).await?
 }
 

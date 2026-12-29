@@ -255,7 +255,8 @@ struct CreatedDiagramBody {
 /// `POST /v1/diagrams` (AP-06.1): 201 with the stored diagram and its address in `Location`; 422
 /// `invalid_fields` for a body without exactly one input, 422 `invalid_schema` for an input that makes no
 /// diagram, SV-06.7's codes for a wrong document, 413 `schema_too_large` for an input over the import's
-/// limit. A refusal stores nothing.
+/// limit and `diagram_too_large` for a body or a diagram over the server's, 503 `busy` when too many
+/// imports run. A refusal stores nothing.
 pub async fn create_diagram(
     State(diagram_making): State<DiagramMakingService>,
     State(public_addresses): State<PublicAddresses>,

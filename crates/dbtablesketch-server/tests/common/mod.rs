@@ -76,6 +76,7 @@ use dbtablesketch_server::features::auth::repository::{
 };
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
+use dbtablesketch_server::features::diagram_making::import_places::ImportPlaces;
 use dbtablesketch_server::features::diagrams::place::{MoveCheck, MoveOutlook};
 use dbtablesketch_server::features::diagrams::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramPosition,
@@ -1905,6 +1906,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         api_tokens: Arc::new(NoApiTokenRepository),
         api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
         api_request_limiter: Arc::new(RequestLimiter::default()),
+        import_places: Arc::new(ImportPlaces::default()),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
         audit: Arc::new(NoAuditRepository),

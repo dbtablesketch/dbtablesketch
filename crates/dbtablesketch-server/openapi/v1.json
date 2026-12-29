@@ -213,7 +213,7 @@
           },
           "409": { "$ref": "#/components/responses/SetupRequired" },
           "413": {
-            "description": "`schema_too_large`: `ddl`, `dbml` or `patch` is larger than an import takes, which is 10 MB. `body_too_large`: the whole body is larger than the admin of the server allows for a diagram.",
+            "description": "`schema_too_large`: `ddl`, `dbml` or `patch` is larger than an import takes, which is 10 MB. `diagram_too_large`: the whole body, or the diagram made from it, is larger than the admin of the server allows for a diagram.",
             "headers": {
               "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
               "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
@@ -272,7 +272,31 @@
             }
           },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
-          "500": { "$ref": "#/components/responses/InternalError" }
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": {
+            "description": "So many imports run on the server that this one waited 30 seconds and found no place. Nothing was stored.",
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds it makes sense to send the request again.",
+                "required": true,
+                "schema": { "type": "integer", "minimum": 1 }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusyError" },
+                "example": {
+                  "error": {
+                    "code": "busy",
+                    "message": "Too many imports are running. Try again later."
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1830,7 +1854,21 @@
             "type": "object",
             "required": ["code", "message"],
             "properties": {
-              "code": { "type": "string", "enum": ["body_too_large", "schema_too_large"] },
+              "code": { "type": "string", "enum": ["diagram_too_large", "schema_too_large"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "BusyError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["busy"] },
               "message": { "type": "string" }
             }
           }

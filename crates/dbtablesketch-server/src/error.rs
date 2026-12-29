@@ -74,6 +74,8 @@
 //! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table; the
 //!   answer adds `line` and `column` when they are known, or `op_index` for a patch (AP-06.5).
 //! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
+//! - `busy` (503): so many imports run that this one found no place in time; the answer has
+//!   `Retry-After` in seconds (AP-10.6).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -108,8 +110,8 @@
 //!   replaced or revoked, has expired, lost its maker's right to invite or never was (TM-01.6).
 //! - `invitation_email_mismatch` (403): the signed-in user's email is not the invited one (TM-01.4).
 //! - `body_too_large` (413): the body is larger than the endpoint takes.
-//! - `diagram_too_large` (413): a diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`
-//!   (SV-05.8).
+//! - `diagram_too_large` (413): a diagram document, or a body sent to `/v1`, larger than
+//!   `DBTABLESKETCH_MAX_DIAGRAM_BYTES` (SV-05.8, AP-10.5).
 //! - `upgrade_required` (426): a live connection asked for by a request that is no WebSocket
 //!   handshake (RT-04.1).
 //! - `too_many_connections` (429): one more live connection of somebody who has as many as one may
@@ -372,6 +374,12 @@ pub enum AppError {
     /// SQL, DBML or a patch sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
     #[error("schema too large")]
     SchemaTooLarge,
+    /// No place for an import got free in time: 503, code `busy` (AP-10.6).
+    #[error("imports busy")]
+    ImportsBusy {
+        /// How long until it makes sense to ask again.
+        retry_after_seconds: u64,
+    },
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
     /// field (VH-01.3).
     #[error("invalid version")]
@@ -455,8 +463,8 @@ pub enum AppError {
     /// The body is larger than the endpoint takes: 413, code `body_too_large`.
     #[error("body too large")]
     BodyTooLarge,
-    /// A diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`: 413, code
-    /// `diagram_too_large` (SV-05.8).
+    /// A diagram document, or a body sent to `/v1`, larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`: 413,
+    /// code `diagram_too_large` (SV-05.8, AP-10.5).
     #[error("diagram too large")]
     DiagramTooLarge,
     /// A live connection asked for by a request that is no WebSocket handshake: 426, code
@@ -637,6 +645,7 @@ impl AppError {
             Self::FormatTooNew => "format_too_new",
             Self::InvalidSchema { .. } => "invalid_schema",
             Self::SchemaTooLarge => "schema_too_large",
+            Self::ImportsBusy { .. } => "busy",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
             Self::MentionNotAllowed => "mention_not_allowed",
@@ -772,6 +781,7 @@ impl AppError {
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. }
             | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::ImportsBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::SnapshotExpired => StatusCode::GONE,
             Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -894,6 +904,7 @@ impl AppError {
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
             Self::InvalidSchema { message, .. } => message,
             Self::SchemaTooLarge => "This input is larger than an import takes.",
+            Self::ImportsBusy { .. } => "Too many imports are running. Try again later.",
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",
             Self::MentionNotAllowed => "Somebody in this message cannot be mentioned here.",
@@ -1033,6 +1044,9 @@ impl IntoResponse for AppError {
         if let Self::RateLimited {
             retry_after_seconds,
             ..
+        }
+        | Self::ImportsBusy {
+            retry_after_seconds,
         }
         | Self::TooManySignIns {
             retry_after_seconds,

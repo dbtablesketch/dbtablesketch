@@ -124,7 +124,7 @@ async fn ap_09_3_no_answer_and_no_log_line_quotes_a_body_that_is_refused() {
     let answer = answer_of(small_state, request).await;
     assert_v1_answer(&answer, "a body over the limit");
     assert_eq!(answer.status, StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!(answer.error_code(), "body_too_large");
+    assert_eq!(answer.error_code(), "diagram_too_large");
     assert!(!String::from_utf8_lossy(&answer.body).contains(SENT_WORD));
 
     // Without any body there is no type either.
