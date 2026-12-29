@@ -10,9 +10,14 @@
   import { diagramLinkMessages } from "#lib/i18n/diagram-link-messages.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
-  type Props = { reading: ImportReading | null; onClose: () => void };
+  type Props = {
+    reading: ImportReading | null;
+    /** Says where the diagram came from when it was no link. */
+    title?: string;
+    onClose: () => void;
+  };
 
-  let { reading, onClose }: Props = $props();
+  let { reading, title = diagramLinkMessages.logTitle, onClose }: Props = $props();
 
   function changeOpen(wantsOpen: boolean) {
     if (!wantsOpen) {
@@ -27,7 +32,7 @@
     data-opened-link-log
   >
     <Dialog.Header>
-      <Dialog.Title class="pr-6">{diagramLinkMessages.logTitle}</Dialog.Title>
+      <Dialog.Title class="pr-6">{title}</Dialog.Title>
       <Dialog.Description class="text-sm text-muted-foreground">
         {diagramLinkMessages.logDescription}
       </Dialog.Description>

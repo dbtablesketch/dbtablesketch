@@ -106,6 +106,9 @@ jobs:
         run: bun run test:e2e
         env:
           PUBLIC_APP_CHANNEL: ${{ needs.changes.outputs.is_deploy == 'true' && 'beta' || 'dev' }}
+          # The token of Chrome's origin trial for the tools of an agent (decision D35), which the
+          # owner registers for the website's address. Without the variable the page has none.
+          PUBLIC_ORIGIN_TRIAL_TOKEN: ${{ needs.changes.outputs.is_deploy == 'true' && vars.ORIGIN_TRIAL_TOKEN || '' }}
           # The build reads the shown release from the Releases API (WS-07.1).
           GITHUB_TOKEN: ${{ github.token }}
       # D4 of the acceptance-test-results plan: the website's own e2e results, checked here since

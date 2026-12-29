@@ -43,9 +43,12 @@ export async function checkOpenedFile(file: OpenedFile): Promise<FileCheck> {
  * A diagram file for the editor to open. `openedLink` is set when it was made from a link that
  * holds a schema (PG-04), or on a server from a tools page's text (IM-12.3): the diagram is a draft
  * that only Save stores (PG-04.4). Its reading is null when there is nothing to report: the person
- * still has to pick a file, or has seen the log on the tools page.
+ * still has to pick a file, or has seen the log on the tools page. `logTitle` is the title of the
+ * reading's log when no link brought it.
  */
-export type LinkedDiagramFile = OpenedFile & { openedLink?: { reading: ImportReading | null } };
+export type LinkedDiagramFile = OpenedFile & {
+  openedLink?: { reading: ImportReading | null; logTitle?: string };
+};
 
 /** Files waiting for the editor page that opens them, by diagram id. */
 export class OpenedFileHandOff {

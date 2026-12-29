@@ -282,7 +282,7 @@ async fn sv_05_7_the_public_answer_needs_no_session_and_holds_only_what_signed_o
     let source_url = server.state().running_build.source_code_link();
     assert_eq!(
         server.public_answer(None).await,
-        json!({ "sign_up_open": false, "email_on": false, "source_url": source_url }),
+        json!({ "sign_up_open": false, "email_on": false, "api_open": true, "source_url": source_url }),
         "before setup"
     );
 
@@ -290,21 +290,41 @@ async fn sv_05_7_the_public_answer_needs_no_session_and_holds_only_what_signed_o
     server.admin_token = server.set_up_admin().await;
     assert_eq!(
         server.public_answer(None).await,
-        json!({ "sign_up_open": false, "email_on": false, "source_url": source_url }),
+        json!({ "sign_up_open": false, "email_on": false, "api_open": true, "source_url": source_url }),
         "a new instance"
     );
 
     server.set_sign_up_open(true).await;
     assert_eq!(
         server.public_answer(None).await,
-        json!({ "sign_up_open": true, "email_on": false, "source_url": source_url }),
+        json!({ "sign_up_open": true, "email_on": false, "api_open": true, "source_url": source_url }),
         "signed out, sign-up open"
     );
     assert_eq!(
         server.public_answer(Some(&server.admin_token)).await,
-        json!({ "sign_up_open": true, "email_on": false, "source_url": source_url }),
+        json!({ "sign_up_open": true, "email_on": false, "api_open": true, "source_url": source_url }),
         "signed in, the same answer"
     );
+}
+
+// AC: MC-08.7, SV-05.7
+#[tokio::test]
+async fn mc_08_7_the_public_answer_says_without_a_session_that_the_admin_closed_the_api() {
+    let mut server = TestServer::before_setup("public-api-closed").await;
+    server.admin_token = server.set_up_admin().await;
+    for is_open in [false, true] {
+        let body = json!({ "api_open": is_open }).to_string();
+        let saved = server
+            .send(
+                Method::PUT,
+                "/api/instance/settings",
+                Some(body.into_bytes()),
+                Some(&server.admin_token),
+            )
+            .await;
+        assert_eq!(saved.status(), StatusCode::OK);
+        assert_eq!(server.public_answer(None).await["api_open"], is_open);
+    }
 }
 
 // AC: AC-01.2

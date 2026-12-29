@@ -290,6 +290,7 @@ describe("the auth client", () => {
       isEmailOn: false,
       providerName: null,
       isPasswordSignInOn: true,
+      isApiOpen: false,
       sourceUrl: "https://git.example.com/fork",
     });
     expect((await client.publicInstance()).sourceUrl).toBe("http://git.example.com/fork");
@@ -308,6 +309,7 @@ describe("the auth client", () => {
         isEmailOn: false,
         providerName: null,
         isPasswordSignInOn: true,
+        isApiOpen: false,
         sourceUrl: null,
       });
     }
@@ -344,6 +346,17 @@ describe("the auth client", () => {
     expect((await client.publicInstance()).isPasswordSignInOn).toBe(false);
     expect((await client.publicInstance()).isPasswordSignInOn).toBe(true);
     expect((await client.publicInstance()).isPasswordSignInOn).toBe(true);
+  });
+
+  test("MC-08.7 the API counts as open only when the public instance says so", async () => {
+    const { client } = fakeFetch([
+      jsonResponse(200, { api_open: true }),
+      jsonResponse(200, { api_open: false }),
+      jsonResponse(200, {}),
+    ]);
+    expect((await client.publicInstance()).isApiOpen).toBe(true);
+    expect((await client.publicInstance()).isApiOpen).toBe(false);
+    expect((await client.publicInstance()).isApiOpen).toBe(false);
   });
 
   test("Retry-After reads whole seconds only", () => {

@@ -33,6 +33,7 @@
     isEmailOn: false,
     providerName: null,
     isPasswordSignInOn: true,
+    isApiOpen: false,
     sourceUrl: null,
   };
 

@@ -15,6 +15,7 @@
 
   import { appChannel, appVersion, isServerMode, sourceCodeUrl } from "#lib/app-info.ts";
   import AppLogo from "#lib/components/app-logo.svelte";
+  import { offerAgentTools } from "#lib/features/agent-tools/load-agent-tools.ts";
   import { loadLinkProblemDialog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import SourceCodeFooter from "#lib/features/source-code/source-code-footer.svelte";
   import { sourceLink } from "#lib/features/source-code/source-link.svelte.ts";
@@ -24,9 +25,10 @@
   import { toolPageNames } from "#lib/features/tools/tool-pages.ts";
   import { messages } from "#lib/i18n/en.ts";
   import type { OpenedFile } from "#lib/storage/file-storage.ts";
-  import { useAppStorage } from "#lib/storage/storage-context.ts";
+  import { useAppStorage, useDiagramPlace } from "#lib/storage/storage-context.ts";
 
   import FileDropTarget from "./file-drop-target.svelte";
+  import { useOpenedFileHandOff } from "./opened-files.ts";
   import type { StartPageArrival } from "./start-page-arrival.svelte.ts";
 
   type Props = {
@@ -63,6 +65,8 @@
   }: Props = $props();
 
   const storage = useAppStorage();
+  offerAgentTools({ name: "start", place: useDiagramPlace(), handOff: useOpenedFileHandOff() });
+
   /** The dialog is loaded with the first problem, and then stays on the page. */
   let isLinkProblemDialogNeeded = $state(false);
   $effect(() => {
