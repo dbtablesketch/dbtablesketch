@@ -1,6 +1,3 @@
-<!-- Only the maintainers open pull requests here: one from anybody else is closed without a review.
-Please open an issue: https://github.com/shibbirweb/dbtablesketch/issues/new/choose -->
-
 ## Summary
 
 What this changes and why, in a few sentences.

@@ -12,17 +12,12 @@ Thanks for helping. DBTableSketch gets better by what people report and ask for,
 
 Everybody who takes part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
-## We do not accept pull requests
-
-All changes to the code come from the maintainers. A pull request from anybody else is closed without a review, so please do not spend your time on one.
-
-If you know how to fix something, say so in the issue: where the mistake is and what would be right helps a lot. Please describe it in words rather than sending a patch.
-
 ## A good report
 
 - **What you did, what you expected and what happened.** The smallest schema that shows it helps most.
 - **Where:** the app on the website or your own server, the version from **Help > About**, and your browser.
 - **For a feature:** what you want to get done, not only how it should look.
+- **If you know the cause,** say where the mistake is and what would be right.
 - **One thing in each issue.** Look first whether somebody has reported it, and add to that one.
 - **No secrets:** no passwords, tokens, connection strings or real customer data.
 

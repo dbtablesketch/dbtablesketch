@@ -94,7 +94,7 @@ You help most by telling us what is wrong and what is missing:
 - **A security problem:** report it privately, as the [security policy](.github/SECURITY.md) says.
 - **A question or an idea:** start a [discussion](https://github.com/shibbirweb/dbtablesketch/discussions).
 
-We do not accept pull requests. The [contributing guide](.github/CONTRIBUTING.md) says what a good report has, and how to build the project yourself.
+The [contributing guide](.github/CONTRIBUTING.md) says what a good report has, and how to build the project yourself.
 
 DBTableSketch is built with Rust, which also runs in the browser as WebAssembly, and with Svelte. The website uses Next.js, and Bun runs all scripts.
 

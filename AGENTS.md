@@ -105,9 +105,9 @@ Source: `https://github.com/shibbirweb/sendmock/blob/develop/AGENTS.md` and
 `docs/plans/acceptance/README.md`.
 
 Branches and releases
-- No pull requests from outside (owner, 2026-12-30): people report bugs, ask for
-  features and report security problems; changes to the code come from the maintainers. No
-  README, doc, page or label invites pull requests.
+- The README, docs, pages and labels ask people for bug reports, feature
+  requests, questions and security reports, and say nothing about pull requests
+  from outside (owner, 2026-12-30).
 - Pull requests go into `develop` (beta line). `main` only takes merges from
   `develop` when a stable release is promoted.
 - Start every change on a new branch from the latest `develop` (`feat/*`,
