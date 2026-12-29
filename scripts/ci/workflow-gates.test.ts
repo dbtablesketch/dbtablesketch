@@ -287,6 +287,28 @@ describe("ci.yml", () => {
     expect(runs).toContain("bun scripts/ci/stable-patch-fixtures.ts");
   });
 
+  test("DR-08.1 the PostgreSQL job upgrades every published release with the server it built", () => {
+    for (const scriptName of [
+      "release-upgrades",
+      "published-releases",
+      "missing-fields",
+      "release-files",
+      "github-api",
+    ]) {
+      const file = `scripts/release/${scriptName}.ts`;
+      expect(areasFor([file]).rust, file).toBe(true);
+      expect(areasFor([file]).js, file).toBe(true);
+    }
+    expect(areasFor(["scripts/release/release-upgrades.test.ts"]).rust).toBe(false);
+    const runs = (ciWorkflow.jobs["server-postgres"]?.steps ?? []).map((step) => step.run ?? "");
+    const buildPosition = runs.findIndex((run) => run.startsWith("cargo nextest run"));
+    const upgradePosition = runs.indexOf(
+      "bun scripts/release/release-upgrades.ts --new-binary target/debug/dbtablesketch",
+    );
+    expect(buildPosition).toBeGreaterThanOrEqual(0);
+    expect(upgradePosition).toBeGreaterThan(buildPosition);
+  });
+
   test("CR-03.11 the file format's schema and fixtures run Rust and JavaScript checks", () => {
     for (const file of [
       "packages/file-format/schema/dbtablesketch.schema.json",

@@ -71,7 +71,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 A file of each release (2026-12-29; CI on its commit still open)
-- [ ] Part 2 The upgrade on SQLite
+- [x] Part 2 The upgrade on SQLite (2026-12-29; CI on its commit still open)
 - [ ] Part 3 The upgrade on PostgreSQL
 - [ ] Part 4 The backup page's commands, and ready
 
@@ -83,17 +83,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-29, adviser): "reads as before" means that every value the old side had is in the new one at its place, compared by id; fields the format has got since may be there too, and what an upgrade step changes on purpose is a short list with its reason. Reason: an equal text would forbid every new field, and a look at a few names would miss a loss.
 - D5 (2026-12-29, adviser): betas have no section of their own in `CHANGELOG.md`, so the list of releases comes from GitHub; a test without the network looks only for the file of the workspace's version. Reason: the release pull request raises that version, so a forgotten file fails there already.
 - D6 (2026-12-29, part 1): `missingFields` is in `scripts/release/`, and it also reports list entries with ids that changed their order. Entries that are new are not reported, and a problem gives a path, never a value. Reason: parts 2 to 4 run from `scripts/`, the order of tables and columns is part of what a person saved, and settings may hold secrets.
+- D7 (2026-12-29, part 2): the scripts of the upgrade import no package, so not `release-assets.ts` (it needs `ajv`): the job installs none. A unit test compares the archive's name with the one `release-assets.ts` gives. Reason: no slower job.
+- D8 (2026-12-29, part 2): which instance settings are changed follows from the ones the old server lists, not from its version; a setting without another value in `changedSettings` stays at its default, is still compared, and is named in the summary line. Reason: a release with a new setting then needs no line here to pass.
 
 ## Handoff
 
-- Done: part 1. `fixtures/releases/` has the files of 0.1.0-beta.1 (format version 6) and 0.1.0-beta.2 (8), equal to the ones at the tags (`cmp`). Tests in both languages name DR-08.3 and read every file there. Prepare release copies the file (`release-files.ts add`), stages it, so the dry run lists it, and commits it.
-- Checked here: format, lint, `cargo fmt --check` and `clippy` on the new Rust test pass; the type check passes but for `apps/web`, where this worktree has no built WebAssembly modules (`src/lib/core/wasm-modules/`, made by `bun run build:wasm`). CI builds them.
-- Not run yet: every new test, since CI runs them: `missing-fields.test.ts`, `release-files.test.ts` (in `scripts/release/` and in `packages/file-format/src/`), `file_format_releases.rs`, and the new cases in `release-workflows.test.ts` and `workflow-gates.test.ts`. CI on part 1's commit was not waited for, and CI on the commit before it (`af6c1a6c`, only docs) was still running with nothing failed.
-- Checked by the adviser on the commit `95a7262f`: both files are equal to the ones at the tags, both readers are tested, and Prepare release copies, stages and shows the new file.
-- Left: parts 2 to 4.
-- For part 2: first read the check runs of the head commit and fix what failed. `missingFields(before, after, changesOnPurpose)` and `diagramChangesOnPurpose(formatVersion)` are in `scripts/release/missing-fields.ts`; the paths in the second are those of one diagram document, so compare each document by itself. A change to `scripts/release/` does not run the Rust and server jobs: add the scripts used there to `scripts/ci/changes.ts` with their test.
-- For part 3: `bun scripts/release/release-files.ts missing <versions or tags>` ends with 1 and names the releases without a file.
-- 0.1.0-beta.3 was not published on 2026-12-29 while part 1 ran. When it is, and Prepare release has not added its file, take it from its tag (`fixtures/README.md`, A file of each release).
-- Decisions: D1 to D6.
-- Files: `packages/file-format/fixtures/releases/`, `packages/file-format/src/release-files.test.ts`, `crates/dbtablesketch-core/tests/file_format_releases.rs`, `scripts/release/missing-fields.ts`, `scripts/release/release-files.ts`, `.github/workflows/release-prepare.yml`.
+- Done: part 2. `published-releases.ts` lists every published release from GitHub (all pages, oldest first) and downloads one only with the right checksum. `release-upgrades.ts` fills each release's server over its own API (admin, member, settings, three diagrams, a favorite, a version, and from 0.1.0-beta.2 on a share link and a snapshot), stops it with SIGTERM, starts the new binary on the same folder, asks everything again with the same cookies and compares, then saves a diagram and signs in with the old password. The job `server tests (PostgreSQL 15)` runs it right after its tests.
+- Checked here: format, lint and the type check of `scripts/`, and the list read from GitHub (0.1.0-beta.1 and 0.1.0-beta.2, each with its archive and `SHA256SUMS`). No Rust changed.
+- Not run yet: the upgrade itself (Linux binaries, so only CI can), `published-releases.test.ts`, `release-upgrades.test.ts` and the new case in `workflow-gates.test.ts`. CI on part 2's commit was not waited for.
+- Every check on part 1's commit `95a7262f` has passed, the first run of its tests too; nothing there needed a fix.
+- Left: parts 3 and 4.
+- For part 3: first read the check runs of the head commit. In the log of `server tests (PostgreSQL 15)`, the step "A server of every published release is upgraded, on SQLite (DR-08.1)" has to show an `ok` line for each release; that is what part 2's Done when still waits for. The job took 20 min 19 s on `develop` before this step (2026-12-29); write the time after it here.
+- For part 3: `upgradeRelease` makes the data folder, and `RunningServer.start` gives the server only `PATH` and its own settings: add the database's address there, and to `secrets`, since the logs are printed on a failure. `RunningServer.start` throws with the last log lines when a server ends before it is healthy, which is what an old binary on a new database does.
+- For parts 3 and 4: `smoke-test-binary.ts` has a free port and a health check like the ones here, but they are not exported, and a change to that file builds all release binaries on every push.
+- A release without its diagram file stops the script before the first upgrade, with its name (DR-08.3). 0.1.0-beta.3 was not published yet on 2026-12-29: when it is, take its file from its tag (`fixtures/README.md`, A file of each release).
+- Decisions: D1 to D8.
+- Files: `scripts/release/published-releases.ts`, `scripts/release/release-upgrades.ts` and their tests, `scripts/ci/changes.ts`, `scripts/ci/workflow-gates.test.ts`, `.github/workflows/ci.yml`; from part 1 `scripts/release/missing-fields.ts`, `scripts/release/release-files.ts`, `packages/file-format/fixtures/releases/`.
 - Open questions: none.
