@@ -22,6 +22,9 @@ declare global {
 
 export const testToolName = "say_hello";
 
+/** The tools every open diagram offers, also one that nobody may change. */
+export const readingToolNames = ["get_dialect_rules", "get_schema"];
+
 /** Gives every page the tests' own tool (agent-tools-hook.ts), beside those of the app. */
 export async function giveTestTool(page: Page): Promise<void> {
   await page.addInitScript((name) => {
@@ -50,10 +53,11 @@ export const stopGivingTestTool = (page: Page) =>
 
 export const hasBrowserTools = (page: Page) => page.evaluate(() => "modelContext" in document);
 
+/** The names of the page's tools, sorted. */
 export const listedToolNames = (page: Page) =>
   page.evaluate(async () => {
     const { modelContext } = document as unknown as { modelContext: ModelContext };
-    return (await modelContext.getTools()).map((tool) => tool.name);
+    return (await modelContext.getTools()).map((tool) => tool.name).sort();
   });
 
 /** Waits until the page offers a tool, since tools are loaded after the page. */
@@ -75,6 +79,13 @@ export const callTool = (page: Page, name: string, input: object) =>
     },
     { name, input },
   );
+
+/** What people typed, from an answer that has it between two marks (MC-07.5). */
+export function textBetweenMarks(answer: string | null): string {
+  const found = /^<<<data (\w+)>>>\n([\s\S]*)\n<<<end of data \1>>>$/m.exec(answer ?? "");
+  expect(found, answer ?? "no answer").not.toBeNull();
+  return `${found?.[2]}\n`;
+}
 
 /** Remembers a tool as an agent that listed the tools before would. */
 export const keepTool = (page: Page, name: string) =>

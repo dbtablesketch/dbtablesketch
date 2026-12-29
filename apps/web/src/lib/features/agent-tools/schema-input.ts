@@ -56,7 +56,8 @@ export function schemaTextOf(kind: SchemaKind, value: unknown): string {
   return text;
 }
 
-function dialectOf(value: unknown): Dialect | null {
+/** The database a field names, null without one; throws an AgentToolError for another value. */
+export function dialectOf(value: unknown): Dialect | null {
   if (value === null) {
     return null;
   }

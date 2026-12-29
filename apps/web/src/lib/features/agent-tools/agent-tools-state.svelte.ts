@@ -5,6 +5,8 @@ import type { AgentPage, AgentTool } from "./agent-tool.ts";
 import { extraAgentTools } from "./agent-tools-hook.ts";
 import { offerTool } from "./browser-tools.ts";
 import { fillEmptyDiagram } from "./fill-empty-diagram.ts";
+import { getDialectRulesTool } from "./get-dialect-rules.ts";
+import { getSchemaTool } from "./get-schema.ts";
 import { openSchemaTool, type SchemaOpener } from "./open-schema.ts";
 import { suggestChangesTool } from "./suggest-changes.ts";
 
@@ -51,6 +53,11 @@ export function openAgentTools(page: AgentPage): () => void {
   // Made once for each opening: a tool reads what it needs when it is called.
   const extraTools: AgentTool[] = extraAgentTools?.() ?? [];
   const openSchema = openSchemaTool(schemaOpenerOf(page));
+  // Reading fits every diagram on the screen, also one that nobody may change here.
+  const readingTools =
+    page.name === "diagram"
+      ? [getSchemaTool(page.reader), getDialectRulesTool(page.reader, page.dialect)]
+      : [];
   const suggestChanges = page.name === "diagram" ? suggestChangesTool(page.changeReview) : null;
   const stopFollowing = $effect.root(() => {
     $effect(() => {
@@ -58,7 +65,7 @@ export function openAgentTools(page: AgentPage): () => void {
         toolSet.offer([]);
         return;
       }
-      const tools = [...extraTools];
+      const tools = [...extraTools, ...readingTools];
       if (page.name !== "diagram" || page.isFillable()) {
         tools.push(openSchema);
       }

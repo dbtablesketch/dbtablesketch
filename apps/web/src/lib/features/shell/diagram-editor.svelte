@@ -1219,6 +1219,7 @@
       comparedVersion === null &&
       !layout.isPresenting,
     dialect: () => controller.dialect as Dialect,
+    reader: session,
     importSource,
     changeReview,
     reportReading: reportLinkReading,

@@ -43,6 +43,7 @@ async function openEditor(dialect: Dialect = "postgresql") {
       close: () => undefined,
     },
     dialect: () => dialect,
+    reader: session,
     importSource: createEditorImportSource({
       session,
       layout: { gridStep: 12 },

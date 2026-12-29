@@ -8,6 +8,7 @@ import type { OpenedFileHandOff } from "#lib/features/diagrams/opened-files.ts";
 import type { EditorImportSource } from "#lib/features/import-export/editor-import-source.ts";
 import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
 
+import type { DiagramReader } from "./read-for-agent.ts";
 import type { ReviewForAgent } from "./suggest-changes.ts";
 
 export type AgentTool = {
@@ -58,6 +59,8 @@ export type PageWithDiagram = {
   /** Whether the person may change the diagram now and has it before them, not a version of it. */
   isChangeable: () => boolean;
   dialect: () => Dialect;
+  /** Writes the open diagram with its unsaved changes for an agent. */
+  reader: DiagramReader;
   /** File > Import's reading and applying, in the editor's own core session. */
   importSource: EditorImportSource;
   /** Where changes are seen before the person applies them (AI-08). */

@@ -13,6 +13,7 @@ import {
   expectTool,
   giveTestTool,
   listedToolNames,
+  readingToolNames,
   testToolName,
 } from "./agent-tools-pages";
 import { readSavedDocumentText } from "./browser-storage";
@@ -130,15 +131,14 @@ test("MC-08.3 the person applies the changes, saves nothing by it, and one undo 
   await expect(page.getByText("Undone: Apply changes from an agent").first()).toBeAttached();
 });
 
-test("MC-08.3 the app offers these four tools at most", async ({ page }) => {
+test("MC-08.3 an empty diagram offers these four tools, and no others exist", async ({ page }) => {
   await page.goto(`${basePath}/`);
   await expectTool(page, "open_schema");
   expect(await listedToolNames(page)).toEqual(["open_schema"]);
   await createEmptyDiagram(page, { listAddress: `${basePath}/`, diagramName: "Shop" });
   await expectTool(page, toolName);
   await expectTool(page, "open_schema");
-  const offeredNames = await listedToolNames(page);
-  expect(offeredNames.filter((name) => !toolNames.includes(name))).toEqual([]);
+  expect(await listedToolNames(page)).toEqual(toolNames);
 });
 
 test("MC-08.4 a patch that does not run names the operation and the reason, and shows nothing", async ({
@@ -223,7 +223,7 @@ test("MC-08.4 it goes to the tab that edits the diagram", async ({ page, context
   await secondTab.goto(`${basePath}/d/${blogId}`);
   await expect(secondTab.getByTestId("read-only-banner")).toBeVisible();
   await expectTool(secondTab, testToolName);
-  expect(await listedToolNames(secondTab)).toEqual([testToolName]);
+  expect(await listedToolNames(secondTab)).toEqual([...readingToolNames, testToolName]);
 
   await secondTab.getByRole("button", { name: "Edit here" }).click();
   await expectTool(secondTab, toolName);
@@ -252,5 +252,5 @@ test("MC-08.4 a file from a newer version is read-only and does not offer it", a
     page.getByRole("complementary", { name: "File from a newer version" }),
   ).toContainText("read-only");
   await expectTool(page, testToolName);
-  expect(await listedToolNames(page)).toEqual([testToolName]);
+  expect(await listedToolNames(page)).toEqual([...readingToolNames, testToolName]);
 });
