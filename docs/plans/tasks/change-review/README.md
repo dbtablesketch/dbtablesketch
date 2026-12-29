@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 A patch on a copy (2026-12-29)
-- [ ] Part 2 Nothing unseen
+- [x] Part 2 Nothing unseen (2026-12-29)
 - [ ] Part 3 Apply what was seen
 - [ ] Part 4 The schema with ids, and how to answer
 - [ ] Part 5 The review, in the design preview
@@ -94,18 +94,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D7 (2026-12-29, adviser): a review that is open follows the diagram: after a change it is made anew at most once a second, and Apply waits for the newest. When what is listed has changed, PR-03.6's kind of notice says so. Reason: AI-07.3 wants the new review in place of an error.
 - D8 (2026-12-29, part 1): in a review every group counts as the canvas draws it (GR-01), and a copy of a table without a position is placed as a new table is. For a link both stay as they were: only empty groups are in the way, and a copy goes 40 beside its source. Reason: AI-08.1 wants nothing new on what is there, and `patch.apply` for links answers as before.
 - D9 (2026-12-29, part 1): `coreGzipBytes` goes from 472,000 to 478,000. `core.wasm` is 476,027 bytes with `patch.review` (470,710 before). Reason: the feature needs it (owner, 2026-12-24); parts 2 and 3 measure again.
+- D10 (2026-12-29, part 2): `sha2` stays (D3): the digest and the lists of named schemas add 5,015 bytes gzip to `live-core.wasm`. `coreGzipBytes` goes from 478,000 to 488,000: `core.wasm` is 485,579 bytes with all of part 2 (476,027 before). Reason: the feature needs it (owner, 2026-12-24); part 3 measures again.
+- D11 (2026-12-29, part 2): the digest takes added objects whole too, not only what the list names of them. Reason: the list has only a new column's name, and another type under the same name has to be another digest.
+- D12 (2026-12-29, part 2): the order of groups and of a table's indexes counts as a layout change (`order`). Reason: `diff` does not list it (VH-05.1), so `group.move` and `index.move` were seen nowhere.
 
 ## Handoff
 
-- Done: part 1. `patch.review { ops, gives_ids?, snap_step? }` answers `{ bytes, added, changed, removed, ops }` from a copy of the open document (`crates/dbtablesketch-core/src/editing/patch_review.rs`). `LinkIds::for_document` holds the document's ids as their own and keeps or replaces what is made; `try_operations` and `require_patch_operations` (`link_patch.rs`) are shared with `patch.apply`; `move_unplaced` takes `GroupsInTheWay`; `document_differences` (`tools/document_diff.rs`) compares two documents in memory. `REFUSED_IN_PROPOSALS` moved from `patch_contract.rs` to `patch_review.rs`, and a test compares it with the contract.
-- Sizes, gzip, measured here: `core.wasm` 476,027 (was 470,710), `live-core.wasm` 555,939 of 600,000.
-- Not run yet, since no test runs on the laptop: every new test, namely `crates/dbtablesketch-core/tests/patch_review.rs`, the `patch.review` lines in `tests/request_payloads.rs`, and the conformance check "AI-08.1 patch.review tries a patch on a copy ..." on the native core and `core.wasm`. The two generated types (`PatchReviewPayload.ts`, `PatchReviewResult.ts`) are written by hand in the generator's form; CI's CR-03.13 step compares them. Checked here: `cargo clippy` (default, `typescript`, `patch-contract` and no features, and the `live` WebAssembly crate), `cargo fmt --check`, formatting, lint and the type check of all but the app's five modules, which are not built in this worktree.
-- CI on the part's commit is still open: part 2 reads its check runs first. On the commit part 1 started from (`3776e7b9`) nothing had failed when last read.
-- Checked by the adviser on the commit c31f4939, its files, 24 tests and the raised budget; its CI was still open.
-- Left: parts 2 to 9.
-- For part 2: the answer is built at the end of `patch_review_request`. Values in `added`, `changed` and `removed` come from `serde_json::to_value`, so a whole number there is `40.0` in Rust where a file read again has `40`: the digest needs one form for numbers (`write_compact_json` writes them as JavaScript does). The rows of `patch.review` in `09-core-interface.md` are in Tools (what is there) and Planned requests (what is not).
-- A link's notes without tables are now stacked on the grid when it gives a `snap_step`, as `09-core-interface.md` says; before, the second one was off it.
-- Known limit: a new table in a group goes 80 beside its members, and the group's region then grows over that space. A thing that stands in the space, not in the group, can end up inside the region; an import into a group does the same.
-- Decisions: D1 to D9.
-- Files: those above, `packages/core-protocol/conformance/checks/patch-checks.ts`, `packages/core-protocol/src/requests.ts`, `performance-budgets.json`, `docs/plans/09-core-interface.md`.
+- Done: part 2. `patch.review` also answers `schemas`, `layout_changes`, `edited_since` (from the new `first_changes`), `digest`, `new_issues` and `solved_issues`; `docs/plans/09-core-interface.md`, Tools, has the shape of each. Code in `crates/dbtablesketch-core/src/editing/`: `review_digest.rs` (`objects_by_id`, `review_digest`), `layout_changes.rs`, `review_comparisons.rs` (`issues_only_in`, `edited_since`), put together at the end of `patch_review_request`. `schema_differences` (`tools/document_diff.rs`) now takes the lists to compare. Named schemas have the kind `schema` and types of their own (`NamedSchemaChanges`): `DiffObjectKind` stays as it was, since the version comparison has a word and a mark for each of its kinds.
+- Sizes, gzip, measured here: `core.wasm` 485,579 (was 476,027; 488,000 allowed), `live-core.wasm` 565,005 of 600,000.
+- Checked on the `core.wasm` built here, by a script outside the repository: the digest in the conformance check equals one worked out from the documented text without the core, each allowed operation of the valid patches is listed somewhere, and most of what the new Rust tests expect. On 2,000 tables of 10 columns a review of 200 renames took 310 ms and one that deletes all of them 1.5 s, in the worker.
+- Not run yet, since no test runs on the laptop: `tests/patch_review_lists.rs`, `tests/patch_review_digest.rs`, the new lines of `tests/request_payloads.rs`, and the conformance check "PR-03.5 patch.review lists named schemas ...". The generated types (`NamedSchema*`, `ListedChanges`, `LayoutChange`, `LayoutChangeKind`, `EditedField`, `EditedObject`, `EditedObjectKind`, `PatchReviewPayload`, `PatchReviewResult`) are written by a script in the generator's form; CI's CR-03.13 step compares them.
+- CI on part 1's commit `c31f4939`: nothing had failed when this part was pushed, 41 checks had passed and 15 were open; the push cancels those. CI on this part's commit is still open: part 3 reads its check runs first.
+- The shared patch `index.move.json` moved the only index of its table, which changes nothing; it has a second index now.
+- Left: parts 3 to 9.
+- For part 3: Apply needs the digest of the operations on the document as it is, so the end of `patch_review_request` (from `schema_of` to `review_digest`) is what to share, without `layout_changes` and the issues. Run it on operations that have their ids already (`gives_ids: false`): with new ids the digest is another one each time.
+- Known limits: `edited_since` names only fields of changed objects. What somebody changed in an object the patch removes is not named, but the digest is another one. Two columns added to a table in another order give the same digest, as the lists do not say where a new column stands. A new table in a group goes 80 beside its members, and the group's region then grows over that space (part 1).
+- Decisions: D1 to D12.
+- Files: those above, `crates/dbtablesketch-core/src/protocol/request_types.rs`, `packages/core-protocol/conformance/checks/patch-checks.ts`, `performance-budgets.json`, `docs/plans/09-core-interface.md`, `docs/plans/04-decisions.md` (D30).
 - Open questions: none.

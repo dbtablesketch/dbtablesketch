@@ -68,6 +68,8 @@ rowan = "=0.17.0"
 schemars = { version = "=1.2.3", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The digest of what a review lists (`patch.review`): the version the server has too.
+sha2 = { version = "=0.11.3", default-features = false }
 # Pinned exactly (D3, CR-03.12): an upgrade can change what a dump reads as, so it is a
 # deliberate change checked by `scripts/ci/exact-crate-pins.ts` and the fixture counts.
 sqlparser = { version = "=0.64.0", default-features = false, features = ["std"], optional = true }

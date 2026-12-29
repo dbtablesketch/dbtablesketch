@@ -1,23 +1,28 @@
 //! `patch.review` (`09-core-interface.md`, Tools; D30, One patch format): what a patch would do to the
 //! open diagram, which stays as it is. The operations run on a copy; the answer has the copy as a
-//! file, what differs, and the operations that give the same diagram when they run again.
+//! file, everything that differs with a digest of it, and the operations that give the same diagram
+//! when they run again.
 
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
 use super::apply::run_operations;
+use super::layout_changes::layout_changes;
 use super::link_ids::LinkIds;
 use super::link_layout::{GroupsInTheWay, move_unplaced};
 use super::link_patch::{
     REFUSED_OPERATIONS, note_positions, require_patch_operations, try_operations,
 };
+use super::review_comparisons::{edited_since, issues_only_in};
+use super::review_digest::{objects_by_id, review_digest};
 use crate::core::CoreEnvironment;
 use crate::file_format::write_document;
 use crate::model::{Diagram, Id};
 use crate::protocol::{Bytes, CoreFailure, ErrorCode};
 use crate::session::CoreState;
-use crate::tools::{document_differences, require_snap_step};
+use crate::tools::{NAMED_SCHEMA_LISTS, OBJECT_LISTS, require_snap_step, schema_differences};
+use crate::validation::validate_document;
 
 const REQUEST: &str = "patch.review";
 
@@ -47,6 +52,13 @@ pub(crate) fn patch_review_request(
             ));
         }
     };
+    let first_changes = payload.get("first_changes").unwrap_or(&Value::Null);
+    if !(first_changes.is_null() || first_changes.is_object()) {
+        return Err(CoreFailure::new(
+            ErrorCode::InvalidRequest,
+            "first_changes must have the lists of a review",
+        ));
+    }
     let snap_step = require_snap_step(payload)?;
     let refused_operations = [&REFUSED_OPERATIONS[..], &REFUSED_IN_PROPOSALS].concat();
     let mut operations = require_patch_operations(payload, REQUEST, &refused_operations)?;
@@ -80,7 +92,18 @@ pub(crate) fn patch_review_request(
         operations.push(placing);
     }
 
-    let mut answer = document_differences(document, &trial);
+    let schema_of = |diagram: &Diagram| serde_json::to_value(&diagram.schema).unwrap_or_default();
+    let (before, after) = (schema_of(document), schema_of(&trial));
+    let mut answer = schema_differences(&before, &after, OBJECT_LISTS);
+    answer["schemas"] = schema_differences(&before, &after, NAMED_SCHEMA_LISTS);
+    let (objects_before, objects_after) = (objects_by_id(&before), objects_by_id(&after));
+    answer["digest"] = review_digest(&answer, &objects_before, &objects_after).into();
+    answer["layout_changes"] = layout_changes(document, &trial);
+    answer["edited_since"] = edited_since(first_changes, &objects_before);
+    let issues_before = &state.issues;
+    let issues_after = validate_document(&trial);
+    answer["new_issues"] = json!(issues_only_in(&issues_after, issues_before));
+    answer["solved_issues"] = json!(issues_only_in(issues_before, &issues_after));
     answer["bytes"] = Bytes(write_document(&trial).into_bytes()).into_json();
     answer["ops"] = Value::Array(operations);
     Ok(answer)

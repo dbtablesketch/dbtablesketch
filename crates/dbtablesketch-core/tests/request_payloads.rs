@@ -389,8 +389,29 @@ fn every_request_payload_and_answer_reads_as_its_type() {
             "snap_step": 12,
         }),
     );
+    let index = session.call("index.get", json!({}));
+    let table_id = index["entries"][0]["id"].clone();
     let new_table = json!({ "op": "table.add", "table": { "id": "posts", "name": "posts" } });
-    session.call("patch.review", json!({ "ops": [new_table] }));
+    let first = session.call("patch.review", json!({ "ops": [new_table] }));
+    // Everything a review can list, with the lists of an earlier one.
+    let first_changes = json!({
+        "added": first["added"],
+        "changed": [{ "kind": "table", "id": table_id, "name": "users",
+            "changes": [{ "field": "name", "before": "people", "after": "accounts" }] }],
+        "removed": first["removed"],
+        "schemas": first["schemas"],
+    });
+    let changing = json!([
+        { "op": "schema.add", "schema": { "id": "sales", "name": "sales" } },
+        { "op": "table.update", "id": table_id, "set": { "name": "accounts", "color": "#22c55e" } },
+    ]);
+    let everything = session.call(
+        "patch.review",
+        json!({ "ops": changing, "first_changes": first_changes }),
+    );
+    for name in ["changed", "layout_changes", "edited_since"] {
+        assert_ne!(everything[name], json!([]), "{name} has an example");
+    }
     session.call(
         "patch.review",
         json!({ "ops": [new_table], "gives_ids": true, "snap_step": null }),

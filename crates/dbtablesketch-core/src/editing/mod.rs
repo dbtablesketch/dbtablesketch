@@ -10,6 +10,7 @@ mod changes;
 #[cfg(feature = "live")]
 mod growth;
 mod history;
+mod layout_changes;
 mod link_ids;
 mod link_layout;
 mod link_patch;
@@ -19,6 +20,8 @@ mod patch_fields;
 mod patch_review;
 mod revert;
 mod revert_fit;
+mod review_comparisons;
+mod review_digest;
 
 #[cfg(feature = "live")]
 pub(crate) use apply::{AfterOperation, pass_over, require_operations, run_live_operations};

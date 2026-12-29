@@ -18,7 +18,10 @@ pub use auto_layout::{ObjectPosition, auto_layout_operations, tidy_positions};
 use catalog_get::catalog_get_request;
 use clipboard_copy::clipboard_copy_request;
 use document_diff::diff_request;
-pub(crate) use document_diff::document_differences;
+pub(crate) use document_diff::{
+    LAYOUT_FIELDS, NAMED_SCHEMA_LISTS, OBJECT_LISTS, ObjectLists, id_of, json_object, objects_of,
+    schema_differences,
+};
 use layout_auto::layout_auto_request;
 pub(crate) use layout_auto::require_snap_step;
 
