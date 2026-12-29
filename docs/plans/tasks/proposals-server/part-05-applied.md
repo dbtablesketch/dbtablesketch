@@ -21,6 +21,11 @@ What a person saw is applied whole, once, and the way back is there.
 - Undone with Ctrl+Z, reopened and applied again gives a second version; the undo is an ordinary batch.
 - A diagram with DBML text: running the batch changes the text as well, and `code_reading` says how much is read. The review's document has no text, so PR-04.2 compares without it.
 - Somebody who loses edit between the review and the write gets 403, from the transaction.
+- Part 4's tests have only been type-checked, and `cargo clippy` ran before the merge of develop and the fix of the test: a failure of either on `a84d524f` is this part's first commit.
+- Nobody has seen part 3's and part 4's tests on PostgreSQL yet: read `server tests (PostgreSQL 15)` as well as `rust tests (SQLite)`, each by its own line, before the first push.
+- `ProposalService::decline` and `reopen` read the clock once and judge, write and answer with that moment. An apply does the same: one `now` for the state it judges, the closing it writes and the answer.
+- `decline` runs in the request today, so a browser that hangs up can stop it before the write, which is harmless, since the write is one transaction. An apply is told to others after the write, so it has to run to its end in a task of its own, as `send` does.
+- Begin with the check runs of `a84d524f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
