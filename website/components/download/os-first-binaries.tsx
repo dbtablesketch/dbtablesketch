@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import type { OsGroup } from "@/lib/download/download-commands";
-import { orderForVisitor, visitorOs } from "@/lib/download/visitor-os";
+import type { ArchiveOs, OsGroup } from "@/lib/download/download-commands";
+import { orderForVisitor, type VisitorArchitecture, visitorOs } from "@/lib/download/visitor-os";
 
 import { BinaryArchive } from "./binary-archive";
 
@@ -12,6 +12,9 @@ type UserAgentData = {
   platform?: string;
   getHighEntropyValues?: (hints: string[]) => Promise<{ architecture?: string }>;
 };
+
+/** What the page knows about the visitor's computer once it runs. */
+type Visitor = { os: ArchiveOs | null; architecture: VisitorArchitecture };
 
 /** `x86` or `arm` where the browser tells, else null. */
 async function readArchitecture(userAgentData: UserAgentData | undefined): Promise<string | null> {
@@ -29,8 +32,10 @@ async function readArchitecture(userAgentData: UserAgentData | undefined): Promi
  * `data-ordered-for` says the reordering ran and for which OS (`unknown` when none).
  */
 export function OsFirstBinaries({ groups }: { groups: OsGroup[] }) {
-  const [orderedGroups, setOrderedGroups] = useState(groups);
-  const [orderedFor, setOrderedFor] = useState<string | undefined>(undefined);
+  const [visitor, setVisitor] = useState<Visitor | null>(null);
+  const orderedGroups =
+    visitor === null ? groups : orderForVisitor(groups, visitor.os, visitor.architecture);
+  const orderedFor = visitor === null ? undefined : (visitor.os ?? "unknown");
 
   useEffect(() => {
     let isCurrent = true;
@@ -42,13 +47,12 @@ export function OsFirstBinaries({ groups }: { groups: OsGroup[] }) {
       if (!isCurrent) {
         return;
       }
-      setOrderedGroups(orderForVisitor(groups, os, architecture));
-      setOrderedFor(os ?? "unknown");
+      setVisitor({ os, architecture });
     })();
     return () => {
       isCurrent = false;
     };
-  }, [groups]);
+  }, []);
 
   return (
     <div

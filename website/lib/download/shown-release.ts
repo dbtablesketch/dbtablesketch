@@ -51,6 +51,8 @@ export type ShownRelease = {
   /** In the manifest's order. */
   archives: ShownArchive[];
   sha256SumsUrl: string;
+  /** While a stable release is shown, the newest beta after it, when there is one. */
+  newerBeta?: ShownRelease;
 };
 
 /** The release's version from its tag (`v0.1.0-beta.1`), or null when the tag is not a release tag. */
@@ -75,22 +77,46 @@ function newestRelease(
   return sorted[0]?.release ?? null;
 }
 
-/**
- * WS-07.2: the newest stable release with a manifest, else the newest pre-release with one;
- * drafts never, and releases whose tag is not a release version never.
- */
-export function pickShownRelease(releases: GitHubRelease[]): GitHubRelease | null {
-  const candidates = releases.flatMap((release) => {
+/** The releases the site may show: published, with a release version and a manifest. */
+function releaseCandidates(
+  releases: GitHubRelease[],
+): { release: GitHubRelease; version: Version }[] {
+  return releases.flatMap((release) => {
     const version = releaseVersionOf(release);
     if (release.draft || version === null || !hasManifest(release)) {
       return [];
     }
     return [{ release, version }];
   });
+}
+
+/**
+ * WS-07.2: the newest stable release with a manifest, else the newest pre-release with one;
+ * drafts never, and releases whose tag is not a release version never.
+ */
+export function pickShownRelease(releases: GitHubRelease[]): GitHubRelease | null {
+  const candidates = releaseCandidates(releases);
   const stableReleases = candidates.filter(
     (candidate) => !candidate.release.prerelease && candidate.version.beta === null,
   );
   return newestRelease(stableReleases) ?? newestRelease(candidates);
+}
+
+/** The newest beta after the shown stable release; null for a shown beta or without a newer one. */
+export function pickNewerBeta(
+  releases: GitHubRelease[],
+  shownRelease: GitHubRelease,
+): GitHubRelease | null {
+  const shownVersion = releaseVersionOf(shownRelease);
+  if (shownVersion === null || shownVersion.beta !== null) {
+    return null;
+  }
+  return newestRelease(
+    releaseCandidates(releases).filter(
+      (candidate) =>
+        candidate.version.beta !== null && compareVersions(candidate.version, shownVersion) > 0,
+    ),
+  );
 }
 
 /** The hash in an asset's `sha256:<hex>` digest, or null when GitHub gave none. */

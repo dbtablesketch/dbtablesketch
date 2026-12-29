@@ -100,7 +100,7 @@ export function StartServerBox({
                 </code>
               </pre>
               <div className="absolute top-3 right-3">
-                <CopyCommandButton text={composeFile} label="Copy compose.yaml" />
+                <CopyCommandButton key={composeFile} text={composeFile} label="Copy compose.yaml" />
               </div>
             </div>
           </div>
@@ -113,7 +113,7 @@ export function StartServerBox({
             <code data-self-host-command>{command}</code>
           </p>
           <CopyCommandButton
-            key={chosenMethod}
+            key={command}
             text={command}
             label={isCompose ? "Copy the Compose command" : "Copy the Docker command"}
           />

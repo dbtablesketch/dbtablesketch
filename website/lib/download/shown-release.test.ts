@@ -6,6 +6,7 @@ import type { ReleasesFixture } from "../../scripts/fetch-shown-release";
 import {
   type GitHubRelease,
   type GitHubReleaseAsset,
+  pickNewerBeta,
   pickShownRelease,
   shownReleaseFrom,
 } from "./shown-release";
@@ -108,6 +109,29 @@ describe("pickShownRelease", () => {
   test("WS-07.2 no releases, or none with a release tag, show nothing", () => {
     expect(pickShownRelease([])).toBeNull();
     expect(pickShownRelease([releaseTagged("nightly"), releaseTagged("v1.0")])).toBeNull();
+  });
+});
+
+describe("pickNewerBeta", () => {
+  test("WS-07.3 only a beta after the shown stable is offered beside it, the newest one", () => {
+    const stable = releaseTagged("v0.2.0");
+    const olderBeta = releaseTagged("v0.2.0-beta.4");
+
+    expect(
+      pickNewerBeta(
+        [releaseTagged("v0.3.0-beta.1"), releaseTagged("v0.3.0-beta.2"), stable, olderBeta],
+        stable,
+      )?.tag_name,
+    ).toBe("v0.3.0-beta.2");
+    expect(pickNewerBeta([stable, olderBeta], stable)).toBeNull();
+    expect(
+      pickNewerBeta([releaseTagged("v0.3.0-beta.1", { hasManifest: false }), stable], stable),
+    ).toBeNull();
+  });
+
+  test("WS-07.3 a shown beta has no other beta beside it", () => {
+    const beta = releaseTagged("v0.1.0-beta.2");
+    expect(pickNewerBeta([beta, releaseTagged("v0.1.0-beta.1")], beta)).toBeNull();
   });
 });
 

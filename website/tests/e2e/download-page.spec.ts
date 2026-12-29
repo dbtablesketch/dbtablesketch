@@ -140,6 +140,29 @@ test.describe("Download page", () => {
   );
 
   test(
+    "WS-07.3 Docker offers stable and beta, and says so while there is no stable release",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.goto(`${basePath}/download/`);
+      const dockerBlock = page.getByTestId("docker-command");
+      const stable = dockerBlock.getByRole("button", { name: /^Stable/ });
+      const beta = dockerBlock.getByRole("button", { name: /^Beta/ });
+      await expect(beta).toHaveAttribute("aria-pressed", "true");
+      await expect(beta).toContainText("0.1.0-beta.1");
+
+      await stable.click();
+      await expect(stable).toHaveAttribute("aria-pressed", "true");
+      await expect(dockerBlock.getByTestId("missing-release")).toContainText(
+        "There is no stable release yet",
+      );
+      await expect(dockerBlock.locator("[data-self-host-command]")).toHaveCount(0);
+
+      await dockerBlock.getByRole("button", { name: "Show the beta" }).click();
+      await expect(dockerBlock.locator("[data-self-host-command]")).toHaveText(dockerCommand);
+    },
+  );
+
+  test(
     "WS-07.4 one entry per archive grouped by OS with size, link and SHA-256, then SHA256SUMS with each OS's check command",
     { tag: "@with-release" },
     async ({ page }) => {
@@ -183,6 +206,29 @@ test.describe("Download page", () => {
       await expect(binaries).toContainText("Get-FileHash");
       await expect(binaries).toContainText("./dbtablesketch");
       await expect(binaries).toContainText(".\\dbtablesketch.exe");
+    },
+  );
+
+  test(
+    "WS-07.4 the files offer stable and beta, and say so while there is no stable release",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.goto(`${basePath}/download/`);
+      const binaries = page.getByTestId("binaries");
+      const stable = binaries.getByRole("button", { name: /^Stable/ });
+      await expect(binaries.getByRole("button", { name: /^Beta/ })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      await stable.click();
+      await expect(binaries.getByTestId("missing-release")).toContainText(
+        "There is no stable release yet",
+      );
+      await expect(binaries.getByTestId("binary-archive")).toHaveCount(0);
+
+      await binaries.getByRole("button", { name: "Show the beta" }).click();
+      await expect(binaries.getByTestId("binary-archive")).toHaveCount(archiveAssets.length);
     },
   );
 

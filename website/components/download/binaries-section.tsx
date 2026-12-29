@@ -1,16 +1,16 @@
-import { osGroups } from "@/lib/download/download-commands";
+import { hasServerFiles, releaseChannelsOf } from "@/lib/download/release-channels";
 import type { ShownRelease } from "@/lib/download/shown-release";
 
+import { BinariesSetup } from "./binaries-setup";
 import { DownloadSection } from "./download-section";
-import { OsFirstBinaries } from "./os-first-binaries";
 
 /**
- * WS-07.4: one entry per archive grouped by OS, the visitor's OS first (WS-07.5), each with its
- * download link, size, SHA-256 and commands, and one link to SHA256SUMS. Nothing for a release
- * that has Docker alone.
+ * WS-07.4: the files of the stable or the beta release, for a server without Docker. Nothing while
+ * every release the page offers has Docker alone.
  */
 export function BinariesSection({ release }: { release: ShownRelease }) {
-  if (release.archives.length === 0) {
+  const channels = releaseChannelsOf(release);
+  if (!hasServerFiles(channels)) {
     return null;
   }
   return (
@@ -25,19 +25,7 @@ export function BinariesSection({ release }: { release: ShownRelease }) {
       }
       testId="binaries"
     >
-      <div className="grid gap-3">
-        <OsFirstBinaries groups={osGroups(release.archives)} />
-        <p className="text-sm text-fd-muted-foreground">
-          To check a file, download{" "}
-          <a
-            className="font-mono text-blueprint underline underline-offset-4"
-            href={release.sha256SumsUrl}
-          >
-            SHA256SUMS
-          </a>{" "}
-          into the same folder and run the check command listed with the file.
-        </p>
-      </div>
+      <BinariesSetup channels={channels} shownChannel={release.channel} />
     </DownloadSection>
   );
 }
