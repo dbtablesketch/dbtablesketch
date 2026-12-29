@@ -8,6 +8,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Added
 
+- The editor's top bar has a button AI, with everything the app has for AI in one menu: Take to your AI, which copies the diagram with your question for any AI chat, and AI prompts, which let a chat design a new diagram.
 - An AI agent in your browser can put a schema it wrote on the screen, in browsers that let a page offer tools (WebMCP). It opens as a new diagram from Your diagrams and the Tools pages, or fills the diagram that is open while that is empty, as one step that one undo takes back. A new diagram is saved only when you save it, and what could not be kept is told to the agent and to you.
 - An AI agent in your browser can suggest changes to the diagram you have open. You see what would be added, changed and removed, and nothing changes until you click Apply; one undo takes all of it back. Only somebody who may edit the diagram gets suggestions, and one that is waiting for you is never replaced by another.
 - An AI agent in your browser can read the diagram you have open, with the changes you have not saved yet: all of it or some tables, short or in full, and what it may write for your database. What people typed into the diagram is marked for the agent as data and no instructions, and reading sends nothing anywhere by itself.

@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 335 features, 1172 / 1414 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 335 features, 1172 / 1415 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas (Phase 4b); later phases get theirs before they start.
 
@@ -396,7 +396,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AI-07](06-ai-api.md#ai-07-seeing-applying-and-undoing-changes) | Seeing, applying and undoing changes | Phase 4 | 6 | Not started |
 | [AI-08](06-ai-api.md#ai-08-where-new-tables-go) | Where new tables go | Phase 4 | 3 | In progress |
 | [AI-09](06-ai-api.md#ai-09-the-chats-history) | The chat's history | Phase 4 | 5 | Not started |
-| [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 7 | In progress |
+| [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 8 | In progress |
 | [AI-11](06-ai-api.md#ai-11-limits-and-failures) | Limits and failures | Phase 4 | 9 | Not started |
 | [CR-01](07-platform.md#cr-01-core-protocol-package) | Core protocol package | Phase 0 | 2 | Accepted 2026-12-24 |
 | [CR-02](07-platform.md#cr-02-temporary-typescript-core) | Temporary TypeScript core | Phase 1 | 4 | Accepted 2026-12-24 |
