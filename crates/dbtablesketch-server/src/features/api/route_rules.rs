@@ -21,6 +21,9 @@ use crate::state::AppState;
 /// The path of the diagrams of the token's place, under `/v1`.
 pub const DIAGRAMS_PATH: &str = "/diagrams";
 
+/// The path of what one diagram's database looks like, under `/v1`.
+pub const DIAGRAM_SCHEMA_PATH: &str = "/diagrams/{diagram_id}/schema";
+
 /// The path of the API's description, under `/v1`.
 pub const OPENAPI_DOCUMENT_PATH: &str = "/openapi.json";
 
@@ -32,7 +35,7 @@ pub enum TokenRightsRow {
     Everybody,
     /// T1: list the diagrams of the token's place.
     ListDiagrams,
-    /// T2: read one diagram of the token's place.
+    /// T2: read one diagram of the token's place, and its schema.
     ReadDiagram,
 }
 
@@ -66,6 +69,12 @@ pub const V1_ROUTE_RULES: &[V1Route] = &[
     V1Route {
         method: Method::GET,
         path: DIAGRAM_PATH,
+        row: TokenRightsRow::ReadDiagram,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: DIAGRAM_SCHEMA_PATH,
         row: TokenRightsRow::ReadDiagram,
         audit_kinds: WRITES_NO_EVENT,
     },

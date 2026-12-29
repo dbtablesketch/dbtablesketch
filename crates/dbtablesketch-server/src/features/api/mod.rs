@@ -9,4 +9,5 @@ pub mod json_body;
 pub mod openapi_document;
 pub mod route_rules;
 pub mod routes;
+pub mod schema_body;
 pub mod token_bearer;

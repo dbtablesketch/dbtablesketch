@@ -3,9 +3,12 @@
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
+use axum::http::header::CONTENT_TYPE;
+use axum::response::{IntoResponse, Response};
 
 use super::cursor::{PageQuery, cursor_text};
 use super::dto::{DataBody, PageBody, PublicAddresses, V1DiagramBody};
+use super::schema_body::{SchemaQuery, schema_answer};
 use super::token_bearer::TokenBearer;
 use crate::error::AppError;
 use crate::features::diagrams::service::{DiagramService, diagram_not_found};
@@ -55,4 +58,29 @@ pub async fn read_diagram(
         .await?;
     let data = V1DiagramBody::from_entry(entry, &public_addresses)?;
     Ok(Json(DataBody { data }))
+}
+
+/// `GET /v1/diagrams/{diagram_id}/schema` (AP-04): 200 with the tables, relationships and enums by their
+/// names, in full or with `?level=simple` in short; 404 as [`read_diagram`]; 422 `invalid_fields` for
+/// another level.
+pub async fn read_schema(
+    State(diagram_service): State<DiagramService>,
+    token_bearer: TokenBearer,
+    diagram_id: Result<Path<String>, PathRejection>,
+    query: Result<Query<SchemaQuery>, QueryRejection>,
+) -> Result<Response, AppError> {
+    let Path(diagram_id) = diagram_id.map_err(|_| diagram_not_found())?;
+    let level = SchemaQuery::read(query)?;
+    let stored = diagram_service
+        .open_in_place(
+            &token_bearer.person,
+            token_bearer.team_id.as_deref(),
+            &diagram_id,
+        )
+        .await?;
+    let write_answer = move || schema_answer(&stored.document, stored.revision, level);
+    let answer = tokio::task::spawn_blocking(write_answer)
+        .await
+        .map_err(AppError::internal)??;
+    Ok(([(CONTENT_TYPE, "application/json")], answer).into_response())
 }

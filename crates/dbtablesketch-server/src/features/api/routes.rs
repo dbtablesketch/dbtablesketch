@@ -5,9 +5,11 @@ use axum::extract::OriginalUri;
 use axum::http::Method;
 use axum::middleware::from_fn_with_state;
 
-use super::handlers::{list_diagrams, read_diagram};
+use super::handlers::{list_diagrams, read_diagram, read_schema};
 use super::openapi_document::read_openapi_document;
-use super::route_rules::{DIAGRAMS_PATH, OPENAPI_DOCUMENT_PATH, V1_ROUTE_RULES, V1Router};
+use super::route_rules::{
+    DIAGRAM_SCHEMA_PATH, DIAGRAMS_PATH, OPENAPI_DOCUMENT_PATH, V1_ROUTE_RULES, V1Router,
+};
 use crate::error::AppError;
 use crate::features::access::route_rules::DIAGRAM_PATH;
 use crate::features::auth::guards::require_setup;
@@ -25,6 +27,7 @@ pub fn v1_routes(state: &AppState) -> Router {
         .route_for_everybody(Method::GET, OPENAPI_DOCUMENT_PATH, read_openapi_document)
         .route_with_token(state, Method::GET, DIAGRAMS_PATH, list_diagrams)
         .route_with_token(state, Method::GET, DIAGRAM_PATH, read_diagram)
+        .route_with_token(state, Method::GET, DIAGRAM_SCHEMA_PATH, read_schema)
         .into_router()
         .method_not_allowed_fallback(method_not_allowed)
         .fallback(unknown_v1_path)

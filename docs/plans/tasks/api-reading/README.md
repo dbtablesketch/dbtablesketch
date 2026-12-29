@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 Two levels of one text (2026-12-29; its tests have not run yet, CI is open)
-- [ ] Part 2 The schema as JSON
+- [x] Part 2 The schema as JSON (2026-12-29; its tests have not run yet, CI is open)
 - [ ] Part 3 Markdown, and the whole document
 - [ ] Part 4 Types, the patch format, and tags
 - [ ] Part 5 The admin's limit
@@ -84,17 +84,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-29, adviser): an entity tag is a hash of what decides the answer: the route, its form and level, the server's version, and the revision with what else the route shows. Reason: AP-10.1 wants no two of them equal, and a revision alone is equal for all.
 - D5 (2026-12-29, adviser): the admin's limit counts in windows of one minute that begin with a key's first request, one number for each key. Reason: `features/rate_limit.rs` keeps the time of every request, which is right for 20 and wrong for 100,000 a minute.
 - D6 (2026-12-29, part 1): `simple` also leaves out the diagram's description and whether a column is nullable; relationships keep their name and their actions, and a table without columns or an enum without values is its name alone. Reason: AP-04.4 names what stays, and a description is a comment on the diagram. The JSON of part 2 leaves out the same.
+- D7 (2026-12-29, part 2): in the JSON whatever refers to a table or an enum has `id`, `schema` and `name`, and to a column or a group `id` and `name`. A column's `type` is the text Markdown for AI has, with the named enum beside it in `enum`. The fields have the document's names, since a proposal uses those. Lists are in the document's order. A table's alias is not in it. Reason: names alone do not tell two tables of one name apart, and AP-04.1 does not list the alias.
 
 ## Handoff
 
-- Done: part 1. The Markdown export takes `level` (`simple`, `detailed`; anything else `invalid_request`). What `simple` leaves out is in one place, `simple_diagram` in `crates/dbtablesketch-core/src/export/schema_level.rs`: it gives a diagram without those things, and the writer writes that. The server has the core's `file-exports`.
-- Not run yet: `crates/dbtablesketch-core/tests/markdown_levels.rs` (AP-04.4: six golden files in `packages/core-protocol/fixtures/export/simple/`, and the large fixture at 1,147,542 and 829,542 bytes). The golden files and the two sizes were made by a script from the golden files of EX-10, not by the Rust writer, so a difference may be in either. `cargo clippy` (core, core without features, server), `cargo fmt --check` and `cargo clean` ran. `bun run check` passed its format and lint steps and stopped in the typecheck of the app at five imports of `wasm-modules/`, which are not built in this worktree; CI builds them.
-- CI on part 1's commits is open, and so was CI on `620d0226`, the commit it started from.
-- Image: 21,663,440 bytes before (the `docker image` job of 2026-12-29, run 52502913105, on `feat/change-review`), budget 23,750,000. After: read it in the `docker image` job of part 1's commit and write it here. Nothing in the server calls an exporter before part 3, so the linker may leave them out until then: look at the number again there.
-- Checked by the adviser on the commits 094513a1 and 2c8dc21a and their files, nothing to fix; their CI was still open.
-- Left: parts 2 to 6.
-- For part 2: `SchemaLevel::from_name` and `simple_diagram` are public in `dbtablesketch_core::export`, for `?level=` and for the JSON. `simple_diagram` keeps `nullable`, `auto_increment` and `identity` on a column (D6 says what the answer shows) and sets `primary_key` for the columns of a primary index.
+- Done: part 2. `GET /v1/diagrams/{diagram_id}/schema` answers the schema as JSON, `?level=simple` or `detailed`; another level is 422 `level_invalid`, one given twice `query_invalid`. The answer and its types are in `crates/dbtablesketch-server/src/features/api/schema_body.rs`: what only `detailed` has is in the types `...Details`. `DiagramService::open_in_place` gives the live document: `find_in_place` alone judges place and level, and the document is read after it.
+- Not run yet: `crates/dbtablesketch-server/tests/v1_schema.rs` (AP-04.1, AP-04.2, AP-04.4; seven tests), and the tests of `openapi_document.rs`, `v1_door.rs`, `v1_rights.rs`, `v1_closed.rs` and `v1_errors.rs` that walk through the routes and now meet this one. The 12 golden files in `tests/fixtures/v1-schema/` were made by a script from the diagram files, not by the server, so a difference may be in either; they and the example fit the description (checked with ajv, unknown fields refused).
+- Ran: `cargo clippy --all-targets` (server), `cargo fmt --check`, `cargo clean`, prettier and eslint. The typecheck passed but for the app, which needs `wasm-modules/`, not built in this worktree; CI builds them.
+- CI: on `2c8dc21a` nothing had failed when part 2 was pushed, but `rust` (ubuntu and windows), `server tests (PostgreSQL 15)`, `server e2e`, `performance` and some of `e2e` were still running, and the push cancels them. So the tests of part 1 (`markdown_levels.rs`) may see their first whole run on part 2's commit. Part 3 begins with the check runs of that commit.
+- Image: 21,663,440 bytes before the exporters, 21,784,230 with them on `2c8dc21a` (gzip, budget 23,750,000). Look at it again in part 3, whose Markdown is the first to call an exporter.
+- Left: parts 3 to 6.
+- For part 3: `read_schema` in `handlers.rs` takes `SchemaQuery`, where `format` belongs beside `level`; the message of its `query_invalid` names `level` alone, and `InvalidSchemaQueryError` in `openapi/v1.json` needs `format` too. The document is read and the answer written in one `spawn_blocking`. `assert_v1_answer` and `assert_described` expect JSON from every route.
+- Seen, for the adviser: the file format has no upper bound for `array_dims`, and the core's `format_column_type` writes `[]` that many times, so a small document with 4,000,000,000 would take gigabytes. The JSON stops at 100. Markdown for AI (part 3) and the DBML writer use the core's function without a bound: part 3 should bound it before the route answers Markdown, best in `array_suffix` of `rendering/render_context.rs`, in a commit of its own.
 - When `change-review` (#1323) is merged into this branch: `markdown_ai_exporter.rs` conflicts in three small places that both tasks had to change (the imports, `enum_lines`, `write`). Take that task's side, then put back `use super::schema_level::...`, the `match` on `self.level` for an enum without values, and in `write` the lines from `let level` to `whole_document];` with `MarkdownWriter::new(level, document, whole_document)`. With `with_ids` the short text then lists only the ids of what it shows, since the writer has the short diagram; add a test for that.
-- Decisions: D1 to D6.
-- Files: `schema_level.rs`, `markdown_ai_exporter.rs`, `markdown_levels.rs`, `docs/plans/09-core-interface.md` (Export).
+- Decisions: D1 to D7.
+- Files: `schema_body.rs`, `handlers.rs`, `routes.rs`, `route_rules.rs`, `diagrams/service.rs`, `openapi/v1.json`, `tests/v1_schema.rs`, `tests/fixtures/v1-schema/`, `docs/plans/09-core-interface.md` (the requests of `/v1`), `CHANGELOG.md`.
 - Open questions: none.
