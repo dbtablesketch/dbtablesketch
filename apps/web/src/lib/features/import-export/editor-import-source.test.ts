@@ -27,11 +27,16 @@ function bytesOf(text: string): ArrayBuffer {
 
 const sessions: CoreSession[] = [];
 
-/** The editor's session with a diagram file open: the blog (tables `users` and `posts`). */
-async function openSession(fileText = blogFileText): Promise<CoreSession> {
+async function startSession(): Promise<CoreSession> {
   const session = new CoreSession(startCoreWorker());
   sessions.push(session);
   await session.start("test");
+  return session;
+}
+
+/** The editor's session with a diagram file open: the blog (tables `users` and `posts`). */
+async function openSession(fileText = blogFileText): Promise<CoreSession> {
+  const session = await startSession();
   await session.open(bytesOf(fileText));
   return session;
 }
@@ -46,6 +51,7 @@ async function importSourceOf(session: CoreSession, fittedBoxes: (Rect | null)[]
     layout: { gridStep: 12 },
     index,
     viewport: { fitTo: (box) => fittedBoxes.push(box) },
+    startSession,
   });
 }
 

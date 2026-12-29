@@ -14,6 +14,7 @@ import {
   loadDiagramLinkOpening,
   loadLinkProblemDialog,
   loadOpenedLinkLog,
+  loadPatchAsFile,
 } from "#lib/features/diagram-links/load-diagram-links.ts";
 import {
   loadPreviewDocument,
@@ -53,6 +54,7 @@ export async function prefetchAppCode(): Promise<void> {
     preloadCode("/tools/sql-to-diagram"),
     preloadCode("/tools/dbml-to-diagram"),
     preloadCode("/tools/sql-formatter"),
+    // Not /tools/ai-prompts: the editor, which prefetches too, loads none of its code (AL-01.6).
     // Both workers' scripts and `core.wasm`, so a diagram opens with the network gone.
     keepWorkerScripts(),
     prefetchCoreModule(),
@@ -73,6 +75,8 @@ export async function prefetchAppCode(): Promise<void> {
     loadDiagramLinkOpening(),
     loadLinkProblemDialog(),
     loadOpenedLinkLog(),
+    // Changes pasted into the Import dialog (AL-01.4).
+    loadPatchAsFile(),
     // The check editors in the Tables list (CO-20).
     loadCheckEditor(),
     // The Schema field in the Inspector (DB-09).

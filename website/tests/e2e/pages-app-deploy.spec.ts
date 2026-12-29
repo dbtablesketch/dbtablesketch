@@ -46,7 +46,7 @@ test.describe("the app on Pages", () => {
     await expect(page.getByTestId("not-found-title")).toHaveCount(0);
   });
 
-  test("IM-12.1 TL-01.1 the tools pages open directly under /dbtablesketch/app/tools", async ({
+  test("IM-12.1 TL-01.1 AL-01.1 the tools pages open directly under /dbtablesketch/app/tools", async ({
     page,
   }) => {
     for (const [path, title] of [
@@ -54,6 +54,7 @@ test.describe("the app on Pages", () => {
       ["tools/sql-to-diagram", "SQL to diagram"],
       ["tools/dbml-to-diagram", "DBML to diagram"],
       ["tools/sql-formatter", "SQL formatter"],
+      ["tools/ai-prompts", "AI prompts"],
     ]) {
       await page.goto(`${basePath}/app/${path}`);
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();

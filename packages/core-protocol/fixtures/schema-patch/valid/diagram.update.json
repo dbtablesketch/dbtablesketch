@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "op": "diagram.update",
+      "set": {
+        "name": "Shop",
+        "description": "Orders and payments"
+      }
+    }
+  ]
+}

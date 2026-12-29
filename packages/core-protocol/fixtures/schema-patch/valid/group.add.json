@@ -1,0 +1,42 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "group.add",
+      "group": {
+        "id": "people",
+        "name": "People",
+        "color": "#3b82f6",
+        "comment": "Who can sign in"
+      },
+      "member_ids": ["users"]
+    }
+  ]
+}

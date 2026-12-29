@@ -43,6 +43,12 @@ describe("llms.txt", () => {
     expect(llmsText).toContain("[Full docs text](/dbtablesketch/llms-full.txt)");
   });
 
+  test("AL-02.3 llms.txt links the file for agents and the patch contract", () => {
+    const llmsText = buildLlmsText(site);
+    expect(llmsText).toContain("](/dbtablesketch/agents.md): ");
+    expect(llmsText).toContain("](/dbtablesketch/schema-patch-contract.json): ");
+  });
+
   test("WS-05.1 llms-full.txt holds every page's full text in order, without front matter", () => {
     const fullText = buildLlmsFullText(site);
     const introductionAt = fullText.indexOf("# Introduction\n\nSource: /dbtablesketch/docs/\n");

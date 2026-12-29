@@ -1,5 +1,2 @@
-/**
- * A link longer than this is not made (CM-11.2, PG-07.2): every browser opens one this long, and
- * Safari none over about 80,000 characters.
- */
-export const longestLinkLength = 64_000;
+// The rules of a link have one source, which the prompts for a chat read too (AL-02.4).
+export { longestLinkLength } from "@dbtablesketch/core-protocol/link-rules";

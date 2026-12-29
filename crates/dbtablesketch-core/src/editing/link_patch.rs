@@ -11,6 +11,7 @@ use super::apply::{
 };
 use super::link_ids::LinkIds;
 use super::link_layout::move_unplaced;
+use super::patch_fields::require_known_fields;
 use crate::core::CoreEnvironment;
 use crate::model::{Diagram, Id};
 use crate::protocol::{CoreFailure, ErrorCode};
@@ -19,8 +20,8 @@ use crate::tools::require_snap_step;
 
 const REQUEST: &str = "patch.apply";
 
-/// The operations that carry whole objects with ids of their own, which no link needs.
-const REFUSED_OPERATIONS: [&str; 3] = ["document.replace", "objects.paste", "changes.revert"];
+/// The operations that carry whole objects with ids of their own, which no patch needs.
+pub const REFUSED_OPERATIONS: [&str; 3] = ["document.replace", "objects.paste", "changes.revert"];
 
 pub(super) fn patch_apply_request(
     payload: &Map<String, Value>,
@@ -48,6 +49,8 @@ pub(super) fn patch_apply_request(
             );
             return Err(with_operation_position(failure, position));
         }
+        require_known_fields(operation)
+            .map_err(|failure| with_operation_position(failure, position))?;
     }
     if has_objects(document) {
         return Err(CoreFailure::new(

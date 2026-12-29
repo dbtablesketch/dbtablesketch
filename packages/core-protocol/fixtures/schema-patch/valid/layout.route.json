@@ -1,0 +1,85 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "table.add",
+      "table": {
+        "id": "posts",
+        "name": "posts",
+        "columns": [
+          {
+            "id": "posts.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "posts.user_id",
+            "name": "user_id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "relationship.add",
+      "relationship": {
+        "id": "posts-users",
+        "kind": "many_to_one",
+        "from": {
+          "table_id": "posts",
+          "column_ids": ["posts.user_id"]
+        },
+        "to": {
+          "table_id": "users",
+          "column_ids": ["users.id"]
+        }
+      }
+    },
+    {
+      "op": "layout.route",
+      "id": "posts-users",
+      "route": {
+        "from_side": "left",
+        "to_side": "right",
+        "vertical_xs": [200, 260],
+        "horizontal_ys": [140]
+      }
+    }
+  ]
+}

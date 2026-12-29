@@ -7,13 +7,17 @@
   "description": "Messages between the DBTableSketch UI and its core, and the conformance suite every core must pass",
   "exports": {
     ".": "./src/index.ts",
-    "./conformance": "./conformance/index.ts"
+    "./link-prompts": "./src/link-prompts/index.ts",
+    "./link-rules": "./src/link-prompts/link-rules.ts",
+    "./conformance": "./conformance/index.ts",
+    "./schema-patch-contract.json": "./schema-patch-contract.json"
   },
   "scripts": {
     "test": "bunx --bun vitest run",
     "typecheck": "bunx --bun tsc --noEmit -p tsconfig.json && bunx --bun tsc --noEmit -p tsconfig.test.json"
   },
   "devDependencies": {
+    "ajv": "8.20.0",
     "vitest": "5.1.0"
   }
 }

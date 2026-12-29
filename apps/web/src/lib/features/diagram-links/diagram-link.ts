@@ -3,10 +3,11 @@
 // `?driver=` names the database; or `#snapshot=`, a whole diagram (PG-07.1, snapshot-link.ts). A
 // browser never sends the hash to a server, so the text stays in the browser.
 import type { Dialect } from "@dbtablesketch/core-protocol";
+import { writtenLinkKinds } from "@dbtablesketch/core-protocol/link-rules";
 
 import { dialectOfDriverLink } from "#lib/features/diagrams/driver-link.ts";
 
-const diagramLinkKinds = ["ddl", "dbml", "gh", "patch", "snapshot"] as const;
+const diagramLinkKinds = [...writtenLinkKinds, "snapshot"] as const;
 
 export type DiagramLinkKind = (typeof diagramLinkKinds)[number];
 

@@ -7,6 +7,7 @@ use super::{Color, Id};
 /// How many rows of each end a relationship links.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RelationshipKind {
     /// Many `from` rows to one `to` row.
@@ -20,6 +21,7 @@ pub enum RelationshipKind {
 /// What happens to referencing rows when the referenced row is deleted or updated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ReferentialAction {
     /// `CASCADE`.
@@ -37,11 +39,13 @@ pub enum ReferentialAction {
 /// One end of a relationship: a table and its columns.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipEnd {
     /// The table's id.
     pub table_id: Id,
     /// The ids of the columns, in order.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minItems" = 1)))]
     pub column_ids: Vec<Id>,
 }
 

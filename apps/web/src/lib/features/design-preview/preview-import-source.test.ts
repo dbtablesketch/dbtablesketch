@@ -79,6 +79,24 @@ describe("design preview import source", () => {
     expect(diagram.tables).toEqual(tablesBefore);
   });
 
+  test("AL-01.4 changes a chat answered with are added to the preview as one undo step", async () => {
+    const diagram = new PreviewDiagram(onlineShopSample());
+    const tablesBefore = JSON.parse(JSON.stringify(diagram.tables)) as typeof diagram.tables;
+    const source = createPreviewImportSource(diagram, startSession, previewLayout);
+    const changes = {
+      ops: [{ op: "table.add", table: { id: "t1", name: "gift_cards", columns: [] } }],
+    };
+
+    const reading = await source.parse(bytesOf(JSON.stringify(changes)));
+    expect(reading.stats.tables).toBe(1);
+    await source.apply(reading.import_id, "keep_both");
+
+    expect(diagram.tables.map((table) => table.name)).toContain("gift_cards");
+    expect(diagram.tables).toHaveLength(tablesBefore.length + 1);
+    diagram.undo();
+    expect(diagram.tables).toEqual(tablesBefore);
+  });
+
   test("an imported enum column keeps its named enum and values", async () => {
     const diagram = new PreviewDiagram(onlineShopSample());
     const source = createPreviewImportSource(diagram, startSession, previewLayout);

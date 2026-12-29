@@ -84,6 +84,9 @@ packages/core-protocol/fixtures/auto-layout/
 # Protocol types, written by ts-rs from the Rust core's types exactly as it generates them (CR-03.13).
 packages/core-protocol/src/generated/
 
+# The patch contract, written by the Rust core's patch_contract example with one definition on each line (AL-03.1).
+packages/core-protocol/schema-patch-contract.json
+
 # The code editor's DBML parser, written by lezer-generator from dbml.grammar.
 apps/web/src/lib/features/code-mode/grammar/dbml-parser.ts
 apps/web/src/lib/features/code-mode/grammar/dbml-parser.terms.ts

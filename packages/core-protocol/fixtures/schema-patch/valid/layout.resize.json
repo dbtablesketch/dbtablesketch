@@ -1,0 +1,17 @@
+{
+  "ops": [
+    {
+      "op": "note.add",
+      "note": {
+        "id": "todo",
+        "content": "Add roles"
+      }
+    },
+    {
+      "op": "layout.resize",
+      "id": "todo",
+      "width": 320,
+      "height": 180
+    }
+  ]
+}

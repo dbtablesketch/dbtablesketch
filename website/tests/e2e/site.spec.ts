@@ -221,6 +221,8 @@ test.describe("Pages site", () => {
         `${basePath}/app/`,
         `${basePath}/llms.txt`,
         `${basePath}/llms-full.txt`,
+        `${basePath}/agents.md`,
+        `${basePath}/schema-patch-contract.json`,
       ]),
     );
     expectEveryDocsPageVisited(visited);

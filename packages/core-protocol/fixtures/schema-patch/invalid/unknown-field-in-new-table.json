@@ -1,0 +1,12 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "fields": []
+      }
+    }
+  ]
+}

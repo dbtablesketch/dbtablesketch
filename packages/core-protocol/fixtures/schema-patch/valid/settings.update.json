@@ -1,0 +1,19 @@
+{
+  "ops": [
+    {
+      "op": "settings.update",
+      "set": {
+        "default_table_color": "#3b82f6",
+        "default_column_type": {
+          "name": "bigint",
+          "params": [],
+          "array_dims": 0
+        },
+        "comments_collapsed": true,
+        "autosave_seconds": null,
+        "relationship_style": "crows_foot",
+        "code_relationships": "in_column"
+      }
+    }
+  ]
+}

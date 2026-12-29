@@ -1,3 +1,4 @@
+import contract from "@dbtablesketch/core-protocol/schema-patch-contract.json";
 import { describe, expect, test } from "vitest";
 
 import { CoreRequestError } from "#lib/core";
@@ -15,6 +16,28 @@ describe("reading the text of a link with changes", () => {
     expect(readLinkChanges(JSON.stringify({ ops: operations }))).toEqual({ ok: true, operations });
   });
 
+  test("AL-03.4 a link of version 1 opens as one without a version", () => {
+    const operations = [{ op: "table.add", table: { id: "users", name: "users" } }];
+    const { version } = contract.properties;
+    expect(version.const).toBe(1);
+    expect(readLinkChanges(JSON.stringify({ version: version.const, ops: operations }))).toEqual({
+      ok: true,
+      operations,
+    });
+  });
+
+  test("AL-03.4 another version says so before anything else of the link is read", () => {
+    for (const text of [
+      '{"version":2,"ops":[{"op":"table.add"}]}',
+      '{"version":2,"changes":{}}',
+      '{"ops":[{}],"version":0}',
+      '{"version":"1","ops":[{"op":"table.add"}]}',
+      '{"version":null,"ops":[{"op":"table.add"}]}',
+    ]) {
+      expect(messageOf(text), text).toBe("This link was written for another version of the app.");
+    }
+  });
+
   test("PG-04.3 a text that is not JSON says so", () => {
     expect(messageOf('{ "ops": [')).toMatch(/^The changes in this link are not valid JSON: ./);
   });
@@ -28,6 +51,7 @@ describe("reading the text of a link with changes", () => {
       '{"ops":{}}',
       '{"ops":[]}',
       '{"ops":[{"op":"a"}],"label":"x"}',
+      '{"version":1}',
     ]) {
       expect(messageOf(text), text).toContain('{ "ops": [...] }');
     }

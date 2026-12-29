@@ -57,16 +57,12 @@ export function followStartPageArrival(options: StartPageArrivalOptions): StartP
     if (openLinkInHash()) {
       return;
     }
-    // PG-08.9: only entering the app reopens the diagram open last; the logo and File > Close
-    // reach the list by client navigation, which is never "enter".
-    const isEntering = type === "enter";
-    if (isEntering) {
-      // DB-05.1: a driver link starts a new diagram and wins over reopening the last one.
-      const driverLink = dialectOfDriverLink(page.url);
-      if (driverLink) {
-        startFromDriverLink(driverLink);
-        return;
-      }
+    // DB-05.1: a driver link starts a new diagram and wins over reopening the last one, also when a
+    // page of the app has it, as the prompts for a chat do (AL-01.4).
+    const driverLink = dialectOfDriverLink(page.url);
+    if (driverLink) {
+      startFromDriverLink(driverLink);
+      return;
     }
     // NV-05.1: File > New reaches the list by client navigation with `?new`; an address typed
     // with it enters the app the same way. Either opens the New diagram dialog, not the last one.
@@ -75,7 +71,9 @@ export function followStartPageArrival(options: StartPageArrivalOptions): StartP
       options.openNewDiagramDialog();
       return;
     }
-    if (isEntering && options.isReopenLastDiagramOn()) {
+    // PG-08.9: only entering the app reopens the diagram open last; the logo and File > Close
+    // reach the list by client navigation, which is never "enter".
+    if (type === "enter" && options.isReopenLastDiagramOn()) {
       void reopenLastDiagram();
     }
   });

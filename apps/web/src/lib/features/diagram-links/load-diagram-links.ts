@@ -3,4 +3,6 @@
 // text open offline (PG-10.2).
 export const loadDiagramLinkOpening = () => import("./open-diagram-link.ts");
 export const loadLinkProblemDialog = () => import("./link-problem-dialog.svelte");
+/** What reads changes pasted into the Import dialog (AL-01.4). */
+export const loadPatchAsFile = () => import("./patch-as-file.ts");
 export const loadOpenedLinkLog = () => import("./opened-link-log.svelte");

@@ -1,0 +1,20 @@
+{
+  "ops": [
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "sales",
+        "name": "sales",
+        "comment": ""
+      }
+    },
+    {
+      "op": "schema.update",
+      "id": "sales",
+      "set": {
+        "name": "orders",
+        "comment": "Orders"
+      }
+    }
+  ]
+}
