@@ -18,7 +18,7 @@ use time::Duration;
 use common::fixed_now;
 use common::sharing_server::{Answer, SharingServer};
 use common::v1_requests::{
-    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_get_holding,
+    assert_v1_answer, example_request, make_api_token, routes_with_token, v1_get, v1_get_holding,
     v1_library_path, v1_request,
 };
 
@@ -109,7 +109,8 @@ async fn ap_10_3_a_new_instance_has_no_limit_and_answers_1000_requests() {
     }
     for rule in routes_with_token() {
         for token in [Some(made.token.as_str()), Some("dbts_pat_wrong"), None] {
-            let answer = v1_get(&server, &example_path(rule), token).await;
+            let answer = server.send_request(example_request(rule, token)).await;
+            assert_v1_answer(&answer, rule.path);
             assert_ne!(answer.status, StatusCode::TOO_MANY_REQUESTS);
             assert_not_counted(&answer, rule.path);
         }
@@ -174,7 +175,9 @@ async fn ap_10_4_each_token_has_its_own_count_and_the_next_minute_begins_anew() 
     server.clock.set(fixed_now() + Duration::seconds(18));
     let contents_before = server.database.contents().await;
     for rule in routes_with_token() {
-        let refused = v1_get(&server, &example_path(rule), Some(&first.token)).await;
+        let request = example_request(rule, Some(&first.token));
+        let refused = server.send_request(request).await;
+        assert_v1_answer(&refused, rule.path);
         assert_refused(&refused, 42, rule.path);
         assert_counted(&refused, 3, 0, Duration::ZERO, rule.path);
     }
@@ -211,7 +214,7 @@ async fn ap_10_4_each_token_has_its_own_count_and_the_next_minute_begins_anew() 
 async fn ap_10_4_every_counted_answer_has_the_headers_whatever_its_status() {
     let server = SharingServer::start("v1-limit-answers").await;
     let owner_token = server.owner_token.clone();
-    let made = make_api_token(&server, &owner_token, None, "read").await;
+    let made = make_api_token(&server, &owner_token, None, "read_write").await;
     let token = Some(made.token.as_str());
     let library = v1_library_path();
     set_limit(&server, json!(100)).await;
@@ -231,10 +234,8 @@ async fn ap_10_4_every_counted_answer_has_the_headers_whatever_its_status() {
     let mut remaining = 96;
     for rule in routes_with_token() {
         remaining -= 1;
-        let answer = server
-            .send_request(v1_request(Method::GET, &example_path(rule), token))
-            .await;
-        assert_eq!(answer.status, StatusCode::OK, "{}", rule.path);
+        let answer = server.send_request(example_request(rule, token)).await;
+        assert!(answer.status.is_success(), "{} {}", rule.method, rule.path);
         assert_counted(&answer, 100, remaining, Duration::ZERO, rule.path);
     }
 

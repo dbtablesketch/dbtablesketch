@@ -117,11 +117,13 @@ pub fn has_value(token: &Token, word: &str) -> bool {
     value_of(token).eq_ignore_ascii_case(word)
 }
 
-fn opens_group(token: &Token) -> bool {
+/// Whether the token opens a `(...)` or `[...]` group.
+pub(super) fn opens_group(token: &Token) -> bool {
     matches!(token, Token::LParen | Token::LBracket)
 }
 
-fn closes_group(token: &Token) -> bool {
+/// Whether the token closes a `(...)` or `[...]` group.
+pub(super) fn closes_group(token: &Token) -> bool {
     matches!(token, Token::RParen | Token::RBracket)
 }
 

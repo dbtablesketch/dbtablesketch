@@ -21,9 +21,11 @@ use dbtablesketch_server::config::{
     load_startup,
 };
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
+use dbtablesketch_server::features::api::idempotency::IdempotencyService;
 use dbtablesketch_server::features::api_tokens::daily_clean_up::start_daily_token_clean_ups;
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
+use dbtablesketch_server::features::diagram_making::without_quoted_inputs;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
 use dbtablesketch_server::features::invitations::service::InvitationService;
 use dbtablesketch_server::features::live::service::LiveService;
@@ -101,6 +103,7 @@ async fn main() -> ExitCode {
         eprintln!("dbtablesketch: the logs cannot be set up: {error}");
         return ExitCode::FAILURE;
     }
+    std::panic::set_hook(without_quoted_inputs(std::panic::take_hook()));
     let outcome = match &startup.command {
         ServerCommand::Serve => run(&settings, &environment).await,
         ServerCommand::ResetPassword(arguments) => reset_password(&settings, arguments).await,
@@ -183,6 +186,13 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         .await
     {
         tracing::warn!(%error, "invitations whose mail was lost may still show it as waiting");
+    }
+    // Nobody finishes what the last server was making when it stopped (AP-06.6).
+    if let Err(error) = IdempotencyService::from_ref(&state)
+        .free_left_running()
+        .await
+    {
+        tracing::warn!(%error, "requests that the last server left unfinished may still count as running");
     }
     let daily_checks = start_daily_checks(&state);
     let live_upkeep = start_live_upkeep(&state);

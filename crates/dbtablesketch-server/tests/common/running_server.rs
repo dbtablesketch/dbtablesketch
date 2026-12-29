@@ -197,6 +197,12 @@ impl RunningServer {
         }
     }
 
+    /// Whether the process that was started is still there.
+    pub fn is_running(&mut self) -> bool {
+        let status = self.child.try_wait().expect("the binary's status");
+        status.is_none()
+    }
+
     /// Sends a signal by name (`TERM`, `INT`) with `kill`, since the tests cannot use `unsafe`.
     #[cfg(unix)]
     pub fn send_signal(&self, signal_name: &str) {

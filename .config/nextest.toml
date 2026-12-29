@@ -18,6 +18,11 @@ threads-required = "num-test-threads"
 filter = "package(dbtablesketch-core) & test(=sql_format::tests::the_time_grows_with_the_text_and_not_with_its_square)"
 threads-required = "num-test-threads"
 
+# Asks for health again and again while two imports of 1 MB run (AP-10.6).
+[[profile.default.overrides]]
+filter = "package(dbtablesketch-server) & test(=ap_10_6_health_answers_within_a_second_while_ten_large_imports_wait)"
+threads-required = "num-test-threads"
+
 # Judges no time and only prints it (DS-03.7), so a run shows what it printed.
 [[profile.default.overrides]]
 filter = "package(dbtablesketch-server) & test(=ds_03_7_the_summary_of_500_threads_with_20_messages_each)"

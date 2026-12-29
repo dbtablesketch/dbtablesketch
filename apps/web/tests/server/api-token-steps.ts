@@ -22,6 +22,29 @@ export async function answerForProgram(
   return { status: answer.status, body: await answer.json() };
 }
 
+/** What `/v1` answers a program that sends this body to make a diagram, with a key to ask again. */
+export async function sendNewDiagram(
+  origin: string,
+  tokenText: string,
+  body: unknown,
+  idempotencyKey: string,
+): Promise<{ status: number; location: string | null; body: unknown }> {
+  const answer = await fetch(`${origin}/v1/diagrams`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${tokenText}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": idempotencyKey,
+    },
+    body: JSON.stringify(body),
+  });
+  return {
+    status: answer.status,
+    location: answer.headers.get("Location"),
+    body: await answer.json(),
+  };
+}
+
 export async function statusForProgram(origin: string, tokenText: string): Promise<number> {
   return (await answerForProgram(origin, tokenText)).status;
 }
@@ -32,10 +55,12 @@ export async function makeToken(
   name: string,
   password: string,
   placeName = "Personal",
+  scopeName: "Read" | "Read and write" = "Read",
 ): Promise<string> {
   await newToken(page).click();
   await dialog(page).getByLabel("Name").fill(name);
   await dialog(page).getByLabel("Place").selectOption({ label: placeName });
+  await dialog(page).getByRole("radio", { name: scopeName, exact: true }).check();
   await dialog(page).getByLabel("Your password").fill(password);
   await dialog(page).getByRole("button", { name: "Make token" }).click();
   await expect(issuedToken(page)).toBeVisible();

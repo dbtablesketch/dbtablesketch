@@ -12,7 +12,9 @@
 //!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`,
 //!   `api_requests_per_minute_invalid`, an API token's
 //!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
-//!   (AP-09.3), a message's
+//!   (AP-09.3), a new diagram's `one_input_required`, `ddl_invalid`, `dbml_invalid`, `patch_invalid`,
+//!   `patch_too_deep`, `patch_version_unknown`, `name_invalid`, `dialect_invalid`, `dialect_required`
+//!   and `dialect_not_allowed` and a header's `idempotency_key_invalid` there (AP-06), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -66,9 +68,18 @@
 //! - `revision_conflict` (409): a save started from an older revision than the stored one, or a
 //!   version is tagged from another one; the answer adds `revision`, the stored revision (SV-06.4,
 //!   VH-01.3).
-//! - `invalid_document` (422): the body is not a DBTableSketch diagram document (SV-06.7).
+//! - `invalid_document` (422): the document is not one of a DBTableSketch diagram (SV-06.7).
 //! - `format_too_new` (422): the document's `format_version` is newer than this server reads
 //!   (SV-06.7).
+//! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table; the
+//!   answer adds `line` and `column` when they are known, or `op_index` for a patch (AP-06.5).
+//! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
+//! - `busy` (503): so many imports run that this one found no place in time; the answer has
+//!   `Retry-After` in seconds (AP-10.6).
+//! - `still_creating` (409): the first request with this `Idempotency-Key` still runs; the answer has
+//!   `Retry-After` in seconds (AP-06.6).
+//! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body
+//!   (AP-06.6).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -103,8 +114,8 @@
 //!   replaced or revoked, has expired, lost its maker's right to invite or never was (TM-01.6).
 //! - `invitation_email_mismatch` (403): the signed-in user's email is not the invited one (TM-01.4).
 //! - `body_too_large` (413): the body is larger than the endpoint takes.
-//! - `diagram_too_large` (413): a diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`
-//!   (SV-05.8).
+//! - `diagram_too_large` (413): a diagram document, or a body sent to `/v1`, larger than
+//!   `DBTABLESKETCH_MAX_DIAGRAM_BYTES` (SV-05.8, AP-10.5).
 //! - `upgrade_required` (426): a live connection asked for by a request that is no WebSocket
 //!   handshake (RT-04.1).
 //! - `too_many_connections` (429): one more live connection of somebody who has as many as one may
@@ -152,6 +163,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
 
+use crate::features::api::idempotency::STILL_CREATING_RETRY_SECONDS;
 use crate::features::api::request_limit::RequestCount;
 use crate::features::api_tokens::api_token::ApiTokenScope;
 
@@ -342,7 +354,7 @@ pub enum AppError {
         /// The revision stored now.
         stored_revision: i64,
     },
-    /// The body is not a DBTableSketch diagram document: 422, code `invalid_document`. The core's
+    /// The document is not one of a DBTableSketch diagram: 422, code `invalid_document`. The core's
     /// own problem is never sent, since it can quote the body.
     #[error("invalid document")]
     InvalidDocument,
@@ -350,6 +362,39 @@ pub enum AppError {
     /// `format_too_new`.
     #[error("format too new")]
     FormatTooNew,
+    /// SQL, DBML or a patch sent to `/v1` makes no diagram: 422, code `invalid_schema`, with the line and
+    /// the column, or the operation of the patch, when they are known (AP-06.5). The core's own words are never sent, since they can quote
+    /// the input.
+    #[error("invalid schema")]
+    InvalidSchema {
+        /// What is wrong with it.
+        message: &'static str,
+        /// The line of the input, from 1.
+        line: Option<u64>,
+        /// The column, from 1.
+        column: Option<u64>,
+        /// The operation of a patch, from 0: `op_index`.
+        operation_index: Option<u64>,
+    },
+    /// SQL, DBML or a patch sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
+    #[error("schema too large")]
+    SchemaTooLarge,
+    /// No place for an import got free in time: 503, code `busy` (AP-10.6).
+    #[error("imports busy")]
+    ImportsBusy {
+        /// How long until it makes sense to ask again.
+        retry_after_seconds: u64,
+    },
+    /// The first request with this `Idempotency-Key` still runs: 409, code `still_creating` (AP-06.6).
+    #[error("still creating")]
+    StillCreating {
+        /// How long until it makes sense to ask again.
+        retry_after_seconds: u64,
+    },
+    /// The first request with this `Idempotency-Key` had another body: 422, code
+    /// `idempotency_key_reused` (AP-06.6).
+    #[error("idempotency key reused")]
+    IdempotencyKeyReused,
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
     /// field (VH-01.3).
     #[error("invalid version")]
@@ -433,8 +478,8 @@ pub enum AppError {
     /// The body is larger than the endpoint takes: 413, code `body_too_large`.
     #[error("body too large")]
     BodyTooLarge,
-    /// A diagram document larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`: 413, code
-    /// `diagram_too_large` (SV-05.8).
+    /// A diagram document, or a body sent to `/v1`, larger than `DBTABLESKETCH_MAX_DIAGRAM_BYTES`: 413,
+    /// code `diagram_too_large` (SV-05.8, AP-10.5).
     #[error("diagram too large")]
     DiagramTooLarge,
     /// A live connection asked for by a request that is no WebSocket handshake: 426, code
@@ -577,6 +622,13 @@ impl AppError {
         Self::Internal(cause.into())
     }
 
+    /// The answer while the first request with the same `Idempotency-Key` still runs (AP-06.6).
+    pub fn still_creating() -> Self {
+        Self::StillCreating {
+            retry_after_seconds: STILL_CREATING_RETRY_SECONDS,
+        }
+    }
+
     /// The stable code the API answers with.
     pub fn code(&self) -> &'static str {
         match self {
@@ -613,6 +665,11 @@ impl AppError {
             Self::RevisionConflict { .. } => "revision_conflict",
             Self::InvalidDocument => "invalid_document",
             Self::FormatTooNew => "format_too_new",
+            Self::InvalidSchema { .. } => "invalid_schema",
+            Self::SchemaTooLarge => "schema_too_large",
+            Self::ImportsBusy { .. } => "busy",
+            Self::StillCreating { .. } => "still_creating",
+            Self::IdempotencyKeyReused => "idempotency_key_reused",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
             Self::MentionNotAllowed => "mention_not_allowed",
@@ -677,6 +734,8 @@ impl AppError {
             | Self::ConfirmationMismatch { .. }
             | Self::InvalidDocument
             | Self::FormatTooNew
+            | Self::InvalidSchema { .. }
+            | Self::IdempotencyKeyReused
             | Self::InvalidVersion(_)
             | Self::AnchorNotFound
             | Self::MentionNotAllowed
@@ -727,6 +786,7 @@ impl AppError {
             | Self::FolderNameTaken
             | Self::BuiltInGroup
             | Self::DiagramExists
+            | Self::StillCreating { .. }
             | Self::IdTaken
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
@@ -736,7 +796,9 @@ impl AppError {
             | Self::EmailOff
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
-            Self::BodyTooLarge | Self::DiagramTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::BodyTooLarge | Self::DiagramTooLarge | Self::SchemaTooLarge => {
+                StatusCode::PAYLOAD_TOO_LARGE
+            }
             Self::UpgradeRequired => StatusCode::UPGRADE_REQUIRED,
             Self::UnsupportedMediaType { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::TooManyConnections
@@ -745,6 +807,7 @@ impl AppError {
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. }
             | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
+            Self::ImportsBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::SnapshotExpired => StatusCode::GONE,
             Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
@@ -863,8 +926,17 @@ impl AppError {
             Self::TooManySignIns { .. } => "Too many failed sign-ins. Try again later.",
             Self::DiagramExists => "A diagram with this id already exists.",
             Self::RevisionConflict { .. } => "This diagram was changed since you opened it.",
-            Self::InvalidDocument => "The body is not a DBTableSketch diagram document.",
+            Self::InvalidDocument => "The document is not one of a DBTableSketch diagram.",
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
+            Self::InvalidSchema { message, .. } => message,
+            Self::SchemaTooLarge => "This input is larger than an import takes.",
+            Self::ImportsBusy { .. } => "Too many imports are running. Try again later.",
+            Self::StillCreating { .. } => {
+                "The first request with this Idempotency-Key is still running. Try again later."
+            }
+            Self::IdempotencyKeyReused => {
+                "This Idempotency-Key was sent with another body before. Use a new key for a new diagram."
+            }
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",
             Self::MentionNotAllowed => "Somebody in this message cannot be mentioned here.",
@@ -964,6 +1036,24 @@ impl IntoResponse for AppError {
         {
             error.insert("revision".to_owned(), json!(stored_revision));
         }
+        if let Self::InvalidSchema {
+            line,
+            column,
+            operation_index,
+            ..
+        } = &self
+        {
+            let places = [
+                ("line", line),
+                ("column", column),
+                ("op_index", operation_index),
+            ];
+            for (name, place) in places {
+                if let Some(place) = place {
+                    error.insert(name.to_owned(), json!(place));
+                }
+            }
+        }
         if let Self::LastOwnerOfTeams { team_names } = &self {
             error.insert("teams".to_owned(), json!(team_names));
         }
@@ -986,6 +1076,12 @@ impl IntoResponse for AppError {
         if let Self::RateLimited {
             retry_after_seconds,
             ..
+        }
+        | Self::ImportsBusy {
+            retry_after_seconds,
+        }
+        | Self::StillCreating {
+            retry_after_seconds,
         }
         | Self::TooManySignIns {
             retry_after_seconds,

@@ -31,6 +31,8 @@ mod sqlserver_statements;
 #[cfg(all(test, feature = "import"))]
 mod sqlserver_tests;
 #[cfg(feature = "import")]
+mod statement_depth;
+#[cfg(feature = "import")]
 mod statement_kinds;
 #[cfg(feature = "import")]
 mod statement_splitter;

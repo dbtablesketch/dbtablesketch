@@ -8,6 +8,7 @@ use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::after_answer::AfterAnswerTasks;
+use crate::features::api::idempotency::IdempotencyKeyRepository;
 use crate::features::api::request_limit::RequestLimiter;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
@@ -19,6 +20,7 @@ use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use crate::features::auth::setup_service::SetupToken;
 use crate::features::auth::sign_in_limit::SignInLimiter;
+use crate::features::diagram_making::import_places::ImportPlaces;
 use crate::features::diagrams::repository::DiagramRepository;
 use crate::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use crate::features::discussions::repository::DiscussionRepository;
@@ -123,10 +125,14 @@ pub struct AppState {
     pub embed_tokens: Arc<dyn EmbedTokenRepository>,
     /// Where API tokens are stored (AP-01).
     pub api_tokens: Arc<dyn ApiTokenRepository>,
+    /// Where the keys of requests to the API are stored (AP-06.6).
+    pub idempotency_keys: Arc<dyn IdempotencyKeyRepository>,
     /// The last uses of API tokens that wait to be stored, shared by every request (AP-01.8).
     pub api_token_uses: Arc<AfterAnswerTasks>,
     /// The requests to `/v1` that count towards the admin's limit, shared by every request (AP-10.4).
     pub api_request_limiter: Arc<RequestLimiter>,
+    /// The places of the imports that run now, shared by every request (AP-10.6).
+    pub import_places: Arc<ImportPlaces>,
     /// Where the playground's snapshots are stored (PG-07).
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored (SV-05).
@@ -223,8 +229,10 @@ impl AppState {
             discussions: database.discussions,
             embed_tokens: database.embed_tokens,
             api_tokens: database.api_tokens,
+            idempotency_keys: database.idempotency_keys,
             api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
             api_request_limiter: Arc::new(RequestLimiter::default()),
+            import_places: Arc::new(ImportPlaces::default()),
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
             audit: database.audit,
