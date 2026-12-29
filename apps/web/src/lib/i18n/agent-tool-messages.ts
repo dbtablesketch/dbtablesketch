@@ -52,4 +52,28 @@ export const agentToolMessages = {
     unknownDialect: (names: readonly string[]) =>
       `The field "dialect" has to be one of ${names.join(", ")}.`,
   },
+  suggestChanges: {
+    description:
+      "Shows the person changes to the open diagram that you suggest: what would be added, changed and removed. It changes nothing by itself: only the person can apply them. Use it when the person asks to add to or change the diagram that is open.",
+    fields: {
+      title: "What the changes are for, in a few words. The person reads it above them.",
+      patch:
+        'The changes, { "ops": [...] }, by the ids that get_schema answers with with_ids. For what you add choose ids of your own, which are replaced. Only what the review can show is taken: the name, settings, database and sample rows of the diagram stay as they are. The format: "proposal" in https://shibbir.me/dbtablesketch/schema-patch-contract.json',
+    },
+    /** The name of the undo step of what the person applied. */
+    undoLabel: "Apply changes from an agent",
+    shown: (counts: string) =>
+      `The person now sees your changes in a review over the diagram: ${counts}. The diagram is as it was. The person decides whether to apply them, and this tool does not say what they decided: ask them, or read the diagram again.`,
+    shownWithoutChanges:
+      "The review is open, but there is nothing in it to apply: the diagram has all of this already. The diagram is as it was.",
+    reviewOpen:
+      "Other changes are waiting for the person's decision, so yours were not shown, and those stay. Ask the person to apply or close them, then call suggest_changes again.",
+    doesNotRun: (reason: string, place: number, operationName: string) =>
+      `${reason}\nChange ${place} is the operation ${operationName}, counted from 1 in ops. Nothing was shown, and the diagram is as it was. Correct the patch and call suggest_changes again.`,
+    notShown: (reason: string) =>
+      `${reason}\nYour changes were not shown, and the diagram is as it was.`,
+    unknownField: (field: string) => `There is no field "${field}". Give title and patch.`,
+    wrongTitle: (longestTitle: number) =>
+      `The field "title" has to be a text of 1 to ${longestTitle} characters.`,
+  },
 };

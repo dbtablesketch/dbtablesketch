@@ -6,6 +6,7 @@ import { extraAgentTools } from "./agent-tools-hook.ts";
 import { offerTool } from "./browser-tools.ts";
 import { fillEmptyDiagram } from "./fill-empty-diagram.ts";
 import { openSchemaTool, type SchemaOpener } from "./open-schema.ts";
+import { suggestChangesTool } from "./suggest-changes.ts";
 
 export class AgentToolSet {
   // Nothing on the page shows it, so it is no state: the effect below would follow itself.
@@ -50,14 +51,21 @@ export function openAgentTools(page: AgentPage): () => void {
   // Made once for each opening: a tool reads what it needs when it is called.
   const extraTools: AgentTool[] = extraAgentTools?.() ?? [];
   const openSchema = openSchemaTool(schemaOpenerOf(page));
+  const suggestChanges = page.name === "diagram" ? suggestChangesTool(page.changeReview) : null;
   const stopFollowing = $effect.root(() => {
     $effect(() => {
       if (page.name === "diagram" && !page.isShown()) {
         toolSet.offer([]);
         return;
       }
-      const hasRoomForSchema = page.name !== "diagram" || page.isFillable();
-      toolSet.offer(hasRoomForSchema ? [...extraTools, openSchema] : extraTools);
+      const tools = [...extraTools];
+      if (page.name !== "diagram" || page.isFillable()) {
+        tools.push(openSchema);
+      }
+      if (suggestChanges !== null && page.name === "diagram" && page.isChangeable()) {
+        tools.push(suggestChanges);
+      }
+      toolSet.offer(tools);
     });
   });
   return () => {

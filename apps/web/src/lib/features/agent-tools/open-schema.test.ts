@@ -86,3 +86,13 @@ test("MC-08.5 a second schema is refused while one is being opened, and taken af
   await first;
   await expect(tool.run(input, signal)).resolves.toContain("1 table");
 });
+
+test("MC-08.5 a long warning is cut", async () => {
+  const answer = await answerFor({
+    isNewDiagram: true,
+    tableCount: 1,
+    dialect: "mysql",
+    reading: readingWith({ warnings: [{ line: 1, message: "x".repeat(5000) }] }),
+  });
+  expect(answer.split("\n").at(-1)).toBe(`- Line 1: ${"x".repeat(197)}...`);
+});

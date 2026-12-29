@@ -35,6 +35,13 @@ async function openEditor(dialect: Dialect = "postgresql") {
     name: "diagram",
     isShown: () => true,
     isFillable: () => true,
+    isChangeable: () => true,
+    changeReview: {
+      isOpen: false,
+      reviewed: null,
+      show: () => Promise.resolve({ outcome: "closed" }),
+      close: () => undefined,
+    },
     dialect: () => dialect,
     importSource: createEditorImportSource({
       session,

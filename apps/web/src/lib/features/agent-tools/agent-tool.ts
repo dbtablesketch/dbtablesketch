@@ -8,6 +8,8 @@ import type { OpenedFileHandOff } from "#lib/features/diagrams/opened-files.ts";
 import type { EditorImportSource } from "#lib/features/import-export/editor-import-source.ts";
 import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
 
+import type { ReviewForAgent } from "./suggest-changes.ts";
+
 export type AgentTool = {
   name: string;
   /** What it does and when to call it, for the agent. */
@@ -53,9 +55,13 @@ export type PageWithDiagram = {
   isShown: () => boolean;
   /** Whether the diagram shows no object and the person may change it now. */
   isFillable: () => boolean;
+  /** Whether the person may change the diagram now and has it before them, not a version of it. */
+  isChangeable: () => boolean;
   dialect: () => Dialect;
   /** File > Import's reading and applying, in the editor's own core session. */
   importSource: EditorImportSource;
+  /** Where changes are seen before the person applies them (AI-08). */
+  changeReview: ReviewForAgent;
   /** Tells the person what a text brought, as for a link's (PG-04.1). */
   reportReading: (reading: ImportReading, logTitle: string) => void;
 };

@@ -40,10 +40,11 @@ export function readSchemaInput(input: Record<string, unknown>): SchemaInput {
   if (kind === undefined || givenKinds.length > 1) {
     throw wrongInput(messages.notOneSchema(givenKinds));
   }
-  return { kind, text: textOf(kind, input[kind]), dialect: dialectOf(input.dialect ?? null) };
+  return { kind, text: schemaTextOf(kind, input[kind]), dialect: dialectOf(input.dialect ?? null) };
 }
 
-function textOf(kind: SchemaKind, value: unknown): string {
+/** The field's text; throws an AgentToolError when it has none. */
+export function schemaTextOf(kind: SchemaKind, value: unknown): string {
   // Changes come as the object they are, or as its JSON.
   const text = kind === "patch" && typeof value === "object" ? JSON.stringify(value) : value;
   if (typeof text !== "string") {

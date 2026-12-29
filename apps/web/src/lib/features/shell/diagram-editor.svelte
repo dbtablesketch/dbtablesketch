@@ -1212,8 +1212,15 @@
       documentVersion === session.openCount &&
       index.entries.size === 0 &&
       namedEnums.enums.length === 0,
+    // Not while the code has errors only: the review opens then, and says why Apply is off.
+    isChangeable: () =>
+      versionsReadOnlyReason() === null &&
+      controller.recoveryDraft === null &&
+      comparedVersion === null &&
+      !layout.isPresenting,
     dialect: () => controller.dialect as Dialect,
     importSource,
+    changeReview,
     reportReading: reportLinkReading,
   });
   /** The open diagram with its unsaved changes, for the docs and the data dictionary. */

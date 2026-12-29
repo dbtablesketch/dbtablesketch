@@ -14,6 +14,9 @@ import { dialects, readSchemaInput, type SchemaInput } from "./schema-input.ts";
 /** How many warnings and skipped statements an answer names, as MC-04.1's does. */
 const longestLog = 20;
 
+/** Where a line of them is cut: a warning may quote a whole text of the schema. */
+const longestLogLine = 200;
+
 const messages = agentToolMessages.openSchema;
 
 export type OpenedSchema = {
@@ -78,7 +81,7 @@ function notKeptLines(reading: ImportReading | null): string[] {
   const lines = entries
     .slice(0, longestLog)
     .map(({ line, text, statement }) =>
-      messages.notKept.entry(line, text ?? messages.notKept.skipped(statement ?? "")),
+      messages.notKept.entry(line, cut(text ?? messages.notKept.skipped(statement ?? ""))),
     );
   const moreCount = entries.length - lines.length;
   return [
@@ -87,6 +90,9 @@ function notKeptLines(reading: ImportReading | null): string[] {
     ...(moreCount > 0 ? [messages.notKept.more(moreCount)] : []),
   ];
 }
+
+const cut = (text: string) =>
+  text.length > longestLogLine ? `${text.slice(0, longestLogLine - 3)}...` : text;
 
 /** Why a schema was not opened, with what was skipped when it had nothing to draw. */
 export function notOpened(reason: string, reading: ImportReading | null = null): AgentToolError {

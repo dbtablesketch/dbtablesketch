@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 What the browser has (CI on its commit still open)
 - [x] Part 2 Open a schema (CI on its commit still open)
-- [ ] Part 3 Suggest changes
+- [x] Part 3 Suggest changes (CI on its commit still open)
 - [ ] Part 4 Read the schema
 - [ ] Part 5 The switch, and ready
 
@@ -82,27 +82,31 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-29, adviser): the marks around a diagram's texts (MC-07.5) and the 48,000 characters (MC-07.6) are written in the core's Markdown export as options, with the random value given by the caller. Reason: the server's `/mcp` and the assistant answer the same text later, and the core makes nothing random by itself.
 - D5 (2026-12-29, adviser): `suggest_changes` answers as soon as the review is shown, and does not wait for the person. Reason: a call that stays open for minutes is ended by the browser or the agent, and the agent would take that for a failure.
 - D6 (2026-12-29, part 2): the tools pages offer their tools from `apps/web/src/routes/tools/+layout.svelte`, not from the frame. Reason: only the app has that layout, so the design preview's pages offer nothing without a prop through five components; going from one tools page to another keeps the tool.
+- D7 (2026-12-29, part 3): `suggest_changes` is not offered over a comparison, while presenting and while a recovery offer waits, besides the cases of MC-08.4. While the code has errors it is offered, and the review says why Apply is off. Reason: a review cannot be shown over the first two and a recovery replaces the diagram; errors in the code pass, as in D28 of change-review.
+- D8 (2026-12-29, part 3): the limit of a proposal's title (80, PR-01.4) is in `packages/core-protocol/proposal-limits.json`. Reason: MC-03.5 wants each limit from one source, and the server can read a JSON file too; there was none yet.
 
 ## Handoff
 
-- Done: parts 1 and 2, in `apps/web/src/lib/features/agent-tools/`.
-  - Part 1: `load-agent-tools.ts` (first load; `offerAgentTools(page)`), `agent-tools-state.svelte.ts` (offers what fits the page), `browser-tools.ts` (the adapter; a thrown `AgentToolError(code, message)` is answered as `code: message`), `agent-tool.ts` (types), `agent-tools-hook.ts` (`window.extraAgentTools` for the browser tests). The import has a `catch` now.
-  - Part 2: `open-schema.ts` (the tool and its answer), `schema-input.ts` (what it takes), `open-as-new-diagram.ts` (start page and tools pages, loaded by the first call), `fill-empty-diagram.ts` (the open, empty diagram). Texts: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
-  - Shared with the app: `openLinkContent` (`open-diagram-link.ts`, the step after `readDiagramLink`), `importLogEntries` (`import-log-entries.ts`), `placeOfVisitor` (`tools/visitor-place.ts`, also Open a copy of a snapshot) and `isDiagramEmpty` of the editor's import source.
-- For part 3:
-  - `AgentPage` is `PageWithoutDiagram | PageWithDiagram`. In the editor `isFillable` says whether `open_schema` is offered: the schema can be edited, no recovery offer waits, the index is loaded, and there is no table, group, note or enum. `suggest_changes` needs one of its own for the right to edit; add what opens the review beside `importSource`.
-  - `open_schema`'s refusal of a diagram with objects names `suggest_changes`, which does not exist before part 3.
-  - The core is asked for emptiness again right before the schema is applied. An object that arrives in the one round trip after that is not seen; the import then adds beside it, and nothing is lost.
-  - `readLinkChanges` with `diagramLinkMessages.pastedChanges` gives the words for changes that came without a link.
-  - The answer for a filled diagram does not say that nothing is saved: Autosave and live editing save it as any other change.
-  - Import converts to the open diagram's database, so `dialect` there only says how to read the SQL or DBML, and changes ignore it.
-- What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; whoever plans 0.5.0 should add it then. A tool that goes while its call runs does not end the call (Chrome 153 and later), which `open_schema` needs, since its own success takes it away.
-- Not run yet (CI on part 2's commit is open): `schema-input.test.ts`, `open-schema.test.ts`, `fill-empty-diagram.test.ts`, `tests/e2e/agent-open-schema.spec.ts`, `tests/server/agent-open-schema.spec.ts`, and the snapshot and link tests over the shared code.
-- Part 1's commit `1baf51f5`: `js` failed, because `agent-tools-state.svelte.test.ts` read a constant that only a build defines; mended in a commit of its own (the file is mocked there). No size was measured, since that step comes after the tests. All of part 1's browser tests passed: Playwright's Chromium has the API with `--enable-blink-features=WebMCP`, so no stand-in is needed. Three e2e shards, the server e2e and performance had not ended when part 2's push cancelled them, and no other check had failed.
-- Local checks: Prettier and ESLint on the changed files, and the type check, whose only errors are the five imports of the WebAssembly modules that are not built here.
-- For part 3, first: read the check runs of part 2's commit and fix what failed. Compare "first load" in the js job's log with the one of `1673c0fc`.
-- Files: the ones above, `apps/web/src/lib/features/shell/diagram-editor.svelte` (what the editor gives the tools), and the tests named under Not run yet; steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts`.
-- Checked by the adviser on the commits 57f5994d and 1dc23341 and their files; one small thing is asked of part 3; their CI was still open.
-- Left: parts 3 to 5.
-- Decisions: D1 to D6.
+- Done: parts 1 to 3, in `apps/web/src/lib/features/agent-tools/`.
+  - Part 1: `load-agent-tools.ts` (first load; `offerAgentTools(page)`), `agent-tools-state.svelte.ts` (offers what fits the page), `browser-tools.ts` (the adapter; a thrown `AgentToolError(code, message)` is answered as `code: message`), `agent-tool.ts` (types), `agent-tools-hook.ts` (`window.extraAgentTools` for the browser tests).
+  - Part 2: `open-schema.ts`, `schema-input.ts`, `open-as-new-diagram.ts` (start page and tools pages), `fill-empty-diagram.ts` (the open, empty diagram).
+  - Part 3: `suggest-changes.ts` (the tool, over `ReviewForAgent`, a part of `ChangeReviewState` that has no way to apply). `PageWithDiagram` has `isChangeable` and `changeReview`. Its codes: `wrong_input`, `review_open`, `does_not_run`, `not_shown`, `tool_gone`. Texts of all tools: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
+- How `suggest_changes` works:
+  - It answers at `onShown`. When the tool was taken away or the call cancelled while the core worked, it closes the review there, before anything is drawn.
+  - The counts in the answer are `reviewedChanges`' own, so they are those of the review's bar. On a large diagram that reads two documents once more.
+  - What a proposal may not hold is refused by the core (`REFUSED_IN_PROPOSALS`), and nothing had to be added. The core's words for it name its request ("patch.review does not take diagram.update").
+  - A dialog that is open when an agent calls (Export, Preferences) is not closed by the review. Nobody has looked at how that looks.
+- The small thing asked of part 3: the core cuts a skipped statement to 100 characters already (`statement_summary_of`). A warning has no such limit, so `open-schema.ts` cuts every line to 200.
+- For part 4:
+  - The texts of `suggest_changes` name `get_schema` and its `with_ids`, which do not exist before part 4.
+  - `agent-suggest-changes.spec.ts` has the list of the four names (`toolNames`) and only checks that no other tool is offered. Once all four are there, compare the lists as equal. Tests there and in `tests/server/agent-suggest-changes.spec.ts` that expect `[testToolName]` alone in a read-only diagram need the two reading tools added.
+  - `proposal-limits.json` has only the title's limit; MC-03.5 also wants those of a message (2,000, PR-01.4) and an input.
+- What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; whoever plans 0.5.0 should add it then.
+- CI: on part 2's commit `1dc23341` no check had failed at 20:20; `js`, all e2e shards, the server e2e, performance, the docker image and CodeQL for Rust had not ended, and part 3's push cancels them. So the tests of part 2 have no result yet: `schema-input.test.ts`, `open-schema.test.ts`, `fill-empty-diagram.test.ts`, `agent-open-schema.spec.ts` (e2e and server).
+- Not run yet from part 3: `suggest-changes.test.ts`, one more test in `open-schema.test.ts`, `tests/e2e/agent-suggest-changes.spec.ts`, `tests/server/agent-suggest-changes.spec.ts`.
+- Local checks: Prettier, ESLint and the type check, whose only errors are the five imports of the WebAssembly modules that are not built here. No Rust changed.
+- For part 4, first: read the check runs of part 3's commit and fix what failed. Compare "first load" in the js job's log with the one of `1673c0fc`.
+- Files: the ones above, `apps/web/src/lib/features/shell/diagram-editor.svelte` (what the editor gives the tools); steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts` and `change-review-pages.ts`.
+- Left: parts 4 and 5.
+- Decisions: D1 to D8.
 - Open questions: none.
