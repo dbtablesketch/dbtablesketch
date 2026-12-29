@@ -3,7 +3,7 @@
   "version": "0.1.0-beta.3",
   "private": true,
   "type": "module",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "description": "The DBTableSketch website: landing page, user docs from docs/wiki and the changelog (Next.js static export with Fumadocs, as in SendMock)",
   "scripts": {
     "sync-docs": "bun scripts/sync-docs.ts",

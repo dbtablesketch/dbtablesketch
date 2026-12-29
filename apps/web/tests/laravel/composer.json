@@ -2,7 +2,7 @@
   "name": "dbtablesketch/laravel-migrations-check",
   "type": "project",
   "description": "The Laravel app that runs the exported migrations and Blueprint drafts in CI.",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "require": {
     "php": "^8.3",
     "laravel-shift/blueprint": "2.13.0",

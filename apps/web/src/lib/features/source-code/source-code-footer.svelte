@@ -1,7 +1,7 @@
 <script lang="ts">
   // The source link in a page's footer (SV-09.2): in server mode the dashboard, /setup, /login and
-  // /sign-up show it, so a visitor who has not signed in can reach the running server's source,
-  // as the AGPL asks. The link is the shared one (source-link.svelte.ts); `children` is the
+  // /sign-up show it, so a visitor who has not signed in can reach the running server's source
+  // too. The link is the shared one (source-link.svelte.ts); `children` is the
   // footer's other text, shown before the link.
   import type { Snippet } from "svelte";
 

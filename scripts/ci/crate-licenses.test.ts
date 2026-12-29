@@ -33,7 +33,7 @@ test("a missing license fails, and the workspace's own crates are skipped", () =
   const metadata = {
     packages: [
       { name: "unlicensed", version: "0.1.0", license: null, source: registry },
-      { name: "dbtablesketch-core", version: "0.0.0", license: "AGPL-3.0-only", source: null },
+      { name: "dbtablesketch-core", version: "0.0.0", license: "Apache-2.0", source: null },
     ],
   };
   expect(crateLicenseProblems(metadata)).toEqual([

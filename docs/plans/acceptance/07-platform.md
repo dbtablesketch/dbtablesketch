@@ -155,7 +155,7 @@ Phase 1b. Plan: [08-releases.md](../08-releases.md#workflows) (`docker.yml`, Doc
 - [x] SV-02.5 The image's `HEALTHCHECK` runs `dbtablesketch healthcheck`, which needs no shell or other tool, calls `/api/health` and exits 0 on 200 and 1 otherwise; in CI the container reports `healthy` within 30 seconds. (#765)
 - [x] SV-02.6 CI starts the built image with `docker run -p 8080:8080 -v <volume>:/data` and no other setting, and a Playwright smoke spec against it sets up the admin, signs in, creates a diagram, adds a table, imports a SQL file, reloads and finds both. (#765)
 - [x] SV-02.7 Release images are one manifest for `linux/amd64` and `linux/arm64`; the arm64 image is built and health-checked on an arm64 runner (pull requests and `develop` build `linux/amd64` only). (#765)
-- [x] SV-02.8 The image has the OCI labels `org.opencontainers.image.source` (the repository), `version`, `revision` (the commit) and `licenses` (`AGPL-3.0-only`). (#765)
+- [x] SV-02.8 The image has the OCI labels `org.opencontainers.image.source` (the repository), `version`, `revision` (the commit) and `licenses` (`Apache-2.0`). (#765)
 - [x] SV-02.9 `performance-budgets.json` has a `docker` block with `compressedBytes`, set from the first real image plus about 10%, and the `docker.yml` job fails when the `linux/amd64` image's compressed size is over it. (#765)
 
 ## SV-03 First-run setup
@@ -253,7 +253,7 @@ Phase 1b. Plan: [08-releases.md](../08-releases.md#in-app-version-and-update-che
 
 ## SV-09 Source code link
 
-Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#editor-layout) (Help > About), [08-releases.md](../08-releases.md#in-app-version-and-update-check), decision D1 (AGPL-3.0) in [04-decisions.md](../04-decisions.md). The AGPL asks a server to offer its users the source of the version they use. Help > About already links the source (PG-10.3); SV-09 makes it the exact version and adds it where no editor is open. The link reads "Star on GitHub" (owner, 2026-12-28), and "Source code" on a modified build, where it leads to that build's own source (SV-09.3).
+Phase 1b. Plan: [11-ui-architecture.md](../11-ui-architecture.md#editor-layout) (Help > About), [08-releases.md](../08-releases.md#in-app-version-and-update-check), decision D38 (Apache-2.0) in [04-decisions.md](../04-decisions.md). The license does not ask for it any more, and a person still finds the source of the version they use. Help > About already links the source (PG-10.3); SV-09 makes it the exact version and adds it where no editor is open. The link reads "Star on GitHub" (owner, 2026-12-28), and "Source code" on a modified build, where it leads to that build's own source (SV-09.3).
 
 - [x] SV-09.1 The source link points to the running version's source: `https://github.com/shibbirweb/dbtablesketch/tree/v<version>` for a release build and `https://github.com/shibbirweb/dbtablesketch/tree/<commit>` (the full commit hash the build was made from) for any other build; a unit test covers a stable, a beta and a development build. (#795)
 - [x] SV-09.2 Help > About shows the source link in static mode and in server mode, and in server mode the dashboard, `/login` and `/setup` show it in their footer, so a visitor who has not signed in sees it too (Playwright on both builds checks the link's `href`). (#795)

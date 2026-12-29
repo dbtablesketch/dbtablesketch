@@ -915,7 +915,7 @@ export const messages = {
     version: "Version",
     channel: "Channel",
     license: "License",
-    licenseName: "AGPL-3.0",
+    licenseName: "Apache-2.0",
     docs: "Documentation",
   },
   clipboard: {

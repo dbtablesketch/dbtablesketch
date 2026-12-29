@@ -119,7 +119,7 @@ describe("release targets and archive names", () => {
     });
   });
 
-  test("DR-05.1 pack puts the binary, LICENSE and README.md in the archive", () => {
+  test("DR-05.1 pack puts the binary, LICENSE, NOTICE and README.md in the archive", () => {
     const fakeBinary = join(newFolder("pack-input"), "built-binary");
     writeFileSync(fakeBinary, "#!/bin/sh\necho fake\n");
     const outFolder = newFolder("pack-output");
@@ -134,18 +134,16 @@ describe("release targets and archive names", () => {
       join(outFolder, "dbtablesketch-0.2.0-beta.3-x86_64-unknown-linux-musl.tar.gz"),
     );
     const entries = run("tar", ["-tzf", archivePath]).split("\n").filter(Boolean).sort();
-    expect(entries).toEqual(["LICENSE", "README.md", "dbtablesketch"]);
+    expect(entries).toEqual(["LICENSE", "NOTICE", "README.md", "dbtablesketch"]);
     const unpackFolder = newFolder("pack-unpacked");
     run("tar", ["-xzf", archivePath, "-C", unpackFolder]);
     expect(statSync(join(unpackFolder, "dbtablesketch")).mode & 0o111).not.toBe(0);
-    expect(readFileSync(join(unpackFolder, "LICENSE"), "utf8")).toContain(
-      "GNU AFFERO GENERAL PUBLIC LICENSE",
-    );
+    expect(readFileSync(join(unpackFolder, "LICENSE"), "utf8")).toContain("Apache License");
   });
 
   test("DR-05.1 the Windows zip is written by bsdtar", () => {
     const windowsTarget = releaseTargetNamed("x86_64-pc-windows-msvc");
-    const entryNames = [windowsTarget.binaryName, "LICENSE", "README.md"];
+    const entryNames = [windowsTarget.binaryName, "LICENSE", "NOTICE", "README.md"];
     const onWindows = archiveCommand({
       archiveFormat: "zip",
       archivePath: "out.zip",
@@ -178,7 +176,7 @@ describe("release targets and archive names", () => {
     });
     expect(readFileSync(archivePath).subarray(0, 2).toString("latin1")).toBe("PK");
     const entries = run("tar", ["-tf", archivePath]).split("\n").filter(Boolean).sort();
-    expect(entries).toEqual(["LICENSE", "README.md", "dbtablesketch.exe"]);
+    expect(entries).toEqual(["LICENSE", "NOTICE", "README.md", "dbtablesketch.exe"]);
   });
 });
 

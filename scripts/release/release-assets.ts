@@ -25,7 +25,7 @@
 // DISPATCH_TAG, RELEASE_FILES_CHANGED and COMMIT_SHA. `check-tag` exits 1 when the tag is not `v` plus the root
 // Cargo.toml's version, read at `--revision` when given (the release commit, never checked out in
 // the `changes` job, D14). `pack` writes `dbtablesketch-<version>-<target>.tar.gz` (`.zip` for
-// Windows) with the binary, LICENSE and README.md at its top and prints its path. `sums` writes
+// Windows) with the binary, LICENSE, NOTICE and README.md at its top and prints its path. `sums` writes
 // SHA256SUMS for every other file in the folder, so the workflow writes the manifest first.
 // `manifest` writes release-manifest.json for the archives in the folder, checked against
 // `schemas/release-manifest.schema.json` before it is written; its channel is the version's own on a
@@ -455,13 +455,14 @@ export function archiveCommand({
   return { command, args: ["-a", "-c", "-f", archivePath, "-C", stagingFolder, ...entryNames] };
 }
 
-/** Packs the binary, LICENSE and README.md into the target's archive in the out folder; returns its path. */
+/** Packs the binary, LICENSE, NOTICE and README.md into the target's archive in the out folder; returns its path. */
 export function packArchive({
   releaseTarget,
   binaryPath,
   outFolder,
   version,
   licensePath = join(repositoryRoot, "LICENSE"),
+  noticePath = join(repositoryRoot, "NOTICE"),
   readmePath = join(repositoryRoot, "README.md"),
 }: {
   releaseTarget: ReleaseTarget;
@@ -469,6 +470,7 @@ export function packArchive({
   outFolder: string;
   version: string;
   licensePath?: string;
+  noticePath?: string;
   readmePath?: string;
 }): string {
   const archivePath = resolve(outFolder, archiveFileName(version, releaseTarget));
@@ -480,6 +482,7 @@ export function packArchive({
       chmodSync(stagedBinary, 0o755);
     }
     copyFileSync(licensePath, join(stagingFolder, "LICENSE"));
+    copyFileSync(noticePath, join(stagingFolder, "NOTICE"));
     copyFileSync(readmePath, join(stagingFolder, "README.md"));
     mkdirSync(outFolder, { recursive: true });
     rmSync(archivePath, { force: true });
@@ -487,7 +490,7 @@ export function packArchive({
       archiveFormat: releaseTarget.archiveFormat,
       archivePath,
       stagingFolder,
-      entryNames: [releaseTarget.binaryName, "LICENSE", "README.md"],
+      entryNames: [releaseTarget.binaryName, "LICENSE", "NOTICE", "README.md"],
       platform: process.platform,
     });
     // COPYFILE_DISABLE keeps macOS' tar from adding ._ metadata entries.

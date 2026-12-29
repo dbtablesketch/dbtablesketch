@@ -3,7 +3,7 @@
   "version": "0.1.0-beta.3",
   "private": true,
   "type": "module",
-  "license": "AGPL-3.0-only",
+  "license": "Apache-2.0",
   "description": "Reads, upgrades, validates and writes DBTableSketch diagram files (.dbts.json), with the format's JSON Schema and fixtures",
   "exports": {
     ".": "./src/index.ts",

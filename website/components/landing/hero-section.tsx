@@ -63,7 +63,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             )}
           </div>
           <p className="font-mono text-xs text-fd-muted-foreground">
-            runs in your browser · AGPL-3.0
+            runs in your browser · Apache-2.0
           </p>
         </div>
         <ErDiagramIllustration />
