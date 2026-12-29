@@ -16,6 +16,9 @@ Ten large imports at once, or one evil one, and everybody else notices nothing.
 - The 30 seconds count the waiting, not the import. The clock of the tests is a fake one, and tokio's own time is another.
 - `crates/dbtablesketch-server/tests/binary.rs` starts the binary and has the flake `Address already in use`: take a port the system gives.
 - A body is read whole before anything else, so ten bodies of 64 MiB are in memory at once: say in Handoff what that comes to, and whether a place should be taken before the body is read.
+- #1339 (webmcp) is merged into develop (`90bc0025`), and #1350, which leaves the Windows tests to the stable release, may be by the time you push: merge develop with your first push, and look at `openapi/v1.json`, `CHANGELOG.md` and `server-tests-on-both-databases.ts` for both sides.
+- `document` has no import limit of its own: the body's limit holds for it (AP-10.5 names `ddl`, `dbml` and `patch` alone).
+- Begin with the check runs of `64fa40a4`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
