@@ -90,6 +90,15 @@ pub const TESTS_WITHOUT_A_DATABASE: &[&str] = &[
     // The golden answers and the API's description, read as files.
     "v1_schema::ap_04_2_no_golden_answer_has_a_field_of_the_drawing",
     "v1_schema_markdown::ap_04_3_the_description_has_both_forms",
+    // Requests made of diagrams that are files, and a provider inside the test.
+    "assistant_requests::ai_06_1_the_request_for_each_kind_of_provider_is_the_golden_one",
+    "assistant_requests::ai_06_1_the_instructions_end_with_the_contract_for_a_diagram_that_is_there",
+    "assistant_requests::ai_06_3_a_schema_that_is_too_long_gives_the_names_and_the_selected_tables_in_full",
+    "assistant_requests::ai_06_3_no_schema_is_cut_when_the_selection_is_too_long_too",
+    "assistant_requests::ai_06_4_no_text_of_the_diagram_stands_outside_the_marks",
+    "assistant_requests::ai_06_4_each_request_has_marks_of_its_own",
+    "assistant_requests::ai_06_1_a_chat_is_sent_in_turns_and_whole_messages_up_to_its_bound",
+    "assistant_requests::ai_06_1_the_last_message_is_the_persons_and_not_too_long",
     // The password hasher alone.
     "sessions::the_argon2id_dummy_hash_is_made_once_and_matches_no_password",
 ];

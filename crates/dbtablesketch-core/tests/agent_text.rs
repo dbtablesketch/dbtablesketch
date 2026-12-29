@@ -7,7 +7,8 @@ use std::fs;
 use std::path::Path;
 
 use dbtablesketch_core::export::{
-    LONGEST_AGENT_TEXT, dialect_types_text, exporter_for, write_export,
+    LONGEST_AGENT_TEXT, dialect_types_text, distinct_table_names, exporter_for,
+    is_table_names_answer, text_between_marks, write_export,
 };
 use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::import::LARGEST_IMPORT_BYTES;
@@ -200,12 +201,41 @@ fn a_name_in_two_schemas_is_refused_with_both_between_marks() {
     assert_eq!(table_headings("sales.users"), ["### sales.users"]);
 }
 
+// AC: AI-06.4
+#[test]
+fn another_text_of_the_diagram_gets_the_marks_of_an_export() {
+    let diagram = attack_diagram();
+    let plain = markdown_of(&diagram, json!({}));
+    assert_eq!(
+        text_between_marks(&plain, GUESSED_MARK),
+        Ok(markdown_of(&diagram, json!({ "mark": GUESSED_MARK })))
+    );
+    let refusal = text_between_marks(&plain, "short").expect_err("the mark is refused");
+    assert_eq!(refusal.message, "mark must be 16 to 64 letters and digits");
+}
+
+// AC: AI-06.1
+#[test]
+fn the_name_of_each_table_asks_for_that_table_alone() {
+    let diagram = attack_diagram();
+    let names = distinct_table_names(&diagram);
+    assert_eq!(names, ["public.users", "posts", "sales.users"]);
+    for (name, table) in names.iter().zip(&diagram.schema.tables) {
+        assert_eq!(
+            markdown_of(&diagram, json!({ "tables": [name] })),
+            markdown_in(&diagram, &json!({ "ids": [table.id] }), json!({})).expect("the export"),
+            "{name}"
+        );
+    }
+}
+
 // AC: MC-07.6
 #[test]
 fn a_schema_that_is_too_long_is_answered_as_the_names_of_its_tables() {
     let diagram = large_diagram();
     let answer = markdown_of(&diagram, json!({ "mark": OTHER_MARK }));
     assert!(answer.chars().count() <= LONGEST_AGENT_TEXT);
+    assert!(is_table_names_answer(&answer));
     let (before, between, behind) = parts_of(&answer, OTHER_MARK);
     assert!(before.contains("Ask again with tables"));
     assert!(before.contains("with level \"simple\""));
@@ -223,6 +253,7 @@ fn a_schema_that_is_too_long_is_answered_as_the_names_of_its_tables() {
         json!({ "tables": ["table_7", "table_8"], "mark": OTHER_MARK }),
     );
     assert!(few.contains("### table_7") && few.contains("### table_8"));
+    assert!(!is_table_names_answer(&few));
 }
 
 // AC: MC-07.6

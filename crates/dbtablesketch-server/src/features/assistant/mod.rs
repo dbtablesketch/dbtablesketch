@@ -4,9 +4,12 @@
 pub mod dto;
 pub mod failure;
 pub mod handlers;
+pub mod instructions;
 pub mod provider;
+pub mod question;
 pub mod repository;
 pub mod routes;
+pub mod schema_for_a_model;
 pub mod service;
 pub mod settings;
 pub mod test_request;
