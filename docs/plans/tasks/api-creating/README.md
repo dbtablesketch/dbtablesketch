@@ -104,5 +104,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - For the adviser: the app's `#dbml=` link ignores `database_type` (D6), a small fix of its own.
 - Decisions: D1 to D9.
 - Files: `creating.rs`, `diagram_making/service.rs`, `made_diagram.rs`, `route_rules.rs`, `routes.rs`, `error.rs`, `openapi/v1.json`, the tests above, `server-tests-on-both-databases.ts`, `09-core-interface.md`, `CHANGELOG.md`.
+- Checked by the adviser on the commit, part 2's server code read whole on 2026-12-29: nothing to fix; its tests have not run yet.
 - Left: parts 3 to 6.
 - Open questions: none.
