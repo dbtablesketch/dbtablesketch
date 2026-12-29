@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
+use crate::features::auth::guards::percent_encoded;
 use crate::features::diagrams::dto::wire_time;
 use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::sharing::routes::{EMBED_PATH_PREFIX, SHARED_VIEW_PATH_PREFIX};
@@ -48,8 +49,9 @@ impl FromRef<AppState> for PublicAddresses {
 }
 
 impl PublicAddresses {
+    /// The address of a page. An id may be any text, so it is encoded as one part of the path.
     fn page(&self, path_prefix: &str, id: &str) -> String {
-        format!("{}{path_prefix}{id}", self.base)
+        format!("{}{path_prefix}{}", self.base, percent_encoded(id))
     }
 }
 
@@ -109,5 +111,28 @@ impl V1DiagramBody {
             visibility: entry.access.visibility.as_str(),
             access: entry.level,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EDITOR_PATH_PREFIX, PublicAddresses};
+
+    // AC: AP-03.2
+    #[test]
+    fn ap_03_2_an_id_of_any_text_is_one_part_of_the_address() {
+        let public_addresses = PublicAddresses {
+            base: "https://diagrams.example.com".to_owned(),
+        };
+        for (id, part) in [
+            ("0b9c-shop_1", "0b9c-shop_1"),
+            ("\u{e4} 1", "%C3%A4%201"),
+            ("a/b?c#d", "a%2Fb%3Fc%23d"),
+        ] {
+            assert_eq!(
+                public_addresses.page(EDITOR_PATH_PREFIX, id),
+                format!("https://diagrams.example.com/d/{part}")
+            );
+        }
     }
 }

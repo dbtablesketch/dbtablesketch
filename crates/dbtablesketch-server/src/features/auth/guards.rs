@@ -204,12 +204,12 @@ impl WebOrigin {
 pub fn sign_in_page_location(path_and_query: &str) -> String {
     format!(
         "{SIGN_IN_PAGE_PATH}?next={}",
-        percent_encoded_query_value(path_and_query)
+        percent_encoded(path_and_query)
     )
 }
 
-/// Every byte but the unreserved characters of RFC 3986 as `%XX`.
-pub(crate) fn percent_encoded_query_value(value: &str) -> String {
+/// Every byte but the unreserved characters of RFC 3986 as `%XX`, for a query value or one part of a path.
+pub(crate) fn percent_encoded(value: &str) -> String {
     value
         .bytes()
         .map(|byte| {
