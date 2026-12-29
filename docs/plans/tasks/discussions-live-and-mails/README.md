@@ -79,7 +79,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 4 Mentions on the server (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [x] Part 5 Mentions in the field (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [x] Part 6 Mails (2026-12-29; its tests have not run yet, CI on the commit is open)
-- [ ] Part 7 Settings, and ready
+- [x] Part 7 Settings, and ready (2026-12-29; the pull request is marked ready once every check on the head commit has passed)
 
 ## Decisions
 
@@ -122,13 +122,14 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 6, and the code of part 7, whose CI is still open:
+- Done: parts 1 to 7. Every test job on part 6's commit (`95b60999`) passed, PostgreSQL 15, both Rust jobs, server e2e and performance among them, so CM-03.6 needed nothing. Part 7:
   - `notificationKinds` has `discussion_mention` and `discussion_reply`, with their words in `notification-messages.ts`: "Mentions" and "New messages in discussions". The settings, the unsubscribe page and the design preview draw them from there.
   - `apps/web/tests/server/discussions-mails.spec.ts` (DS-09.7): the whole way on a personal diagram, which waits the two minutes once and checks the switches meanwhile, and a server without email.
   - `confirmEmail` in `mail-steps.ts`, shared with `notifications.spec.ts`.
   - `docs/plans/11-ui-architecture.md` as it was built; the changelog has a line each for live discussions, mentions and mails.
 - Known limits: a restart while an answer's mail waits for another try leaves its thread claimed until the person reads it. Without a live connection, a mention that a change adds to a message on an older page that is not loaded is unread until the thread is opened anew.
-- Left: every check on the head commit, the pull request description, `gh pr ready`.
+- Not run yet when this was written: `discussions-mails.spec.ts` and the changed unit tests of the switches. Every check on the head commit has to pass before `gh pr ready`; while #1278 is a draft, that is still open.
+- Left: the adviser's merge and fold.
 - Decisions: D1 to D36; part 7 added none.
 - Files: `apps/web/src/lib/server-api/`, `apps/web/src/lib/i18n/`, `apps/web/src/lib/features/notifications/`, `apps/web/src/lib/features/design-preview/`, `apps/web/tests/server/`, `docs/plans/11-ui-architecture.md`, `CHANGELOG.md`.
 - Open questions: none.
