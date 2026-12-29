@@ -2,7 +2,7 @@
   <a href="https://shibbir.me/dbtablesketch/app/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.webp">
-      <img alt="DBTableSketch: a database diagram of an online shop on the canvas, with its tables listed beside it" src=".github/assets/banner-light.webp" width="100%">
+      <img alt="DBTableSketch: a database diagram of an online shop on the canvas, and beside it the list of its tables with the columns of one open for editing" src=".github/assets/banner-light.webp" width="100%">
     </picture>
   </a>
 </p>
