@@ -99,7 +99,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - The page's way back was wrong and is corrected (D11), with a line in the changelog.
 - No image was pushed and no registry logged in to: the beta is pulled without an account, and `docker-workflow.test.ts` still finds no login or push outside the release jobs.
 - CI on the commit with this Handoff was still open when it was written. `gh pr view 1300 --json isDraft` tells how it ended: the pull request is marked ready only after every check has passed.
-- Left, for the adviser: 0.1.0-beta.3 was not published yet. If it is before the merge, this branch needs its diagram file from its tag (or develop, once that has it), else the upgrades and the backup page fail with its name.
+- Left: for the adviser, the merge and the fold. 0.1.0-beta.3 was not published yet. If it is before the merge, this branch needs its diagram file from its tag (or develop, once that has it), else the upgrades and the backup page fail with its name.
 - Decisions: D1 to D13.
 - Files: `scripts/ci/backup-page.ts` and its test, `scripts/release/release-upgrades.ts` (exports), `scripts/ci/changes.ts`, `.github/workflows/docker.yml`, `docs/wiki/self-hosting/backup-and-upgrade.md`, `docs/plans/08-releases.md`.
 - Open questions: none.
