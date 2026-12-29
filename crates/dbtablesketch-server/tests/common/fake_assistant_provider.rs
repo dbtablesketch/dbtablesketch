@@ -29,6 +29,9 @@ enum AnswerStep {
     Silence,
 }
 
+/// Reads a text from the body of a request.
+type ReadFromBody = fn(&Value) -> String;
+
 /// An answer of the script.
 #[derive(Clone)]
 pub struct FakeAnswer {
@@ -37,7 +40,7 @@ pub struct FakeAnswer {
     headers: Vec<(&'static str, String)>,
     steps: Vec<AnswerStep>,
     /// A text in the steps, and what reads from the request what stands there instead.
-    filled_in: Option<(&'static str, fn(&Value) -> String)>,
+    filled_in: Option<(&'static str, ReadFromBody)>,
 }
 
 impl FakeAnswer {
@@ -91,7 +94,7 @@ impl FakeAnswer {
     }
 
     /// Puts what this reads from the request in place of a text, which no step may split.
-    pub fn filling_in(mut self, text: &'static str, read: fn(&Value) -> String) -> Self {
+    pub fn filling_in(mut self, text: &'static str, read: ReadFromBody) -> Self {
         self.filled_in = Some((text, read));
         self
     }
