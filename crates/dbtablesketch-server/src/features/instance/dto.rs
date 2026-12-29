@@ -26,6 +26,9 @@ pub struct PublicInstanceBody {
     /// "Sign in as admin" (TM-08.8), also when nobody can sign in at the provider. Left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub password_sign_in: Option<bool>,
+    /// Whether the admin lets programs at the diagrams (AP-10.8). The pages ask before they offer tools
+    /// to an agent in the browser, on `/draw` without a session too (MC-08.7).
+    pub api_open: bool,
     /// Where the running version's source code is, for the footer of every server page
     /// (SV-09.3): `DBTABLESKETCH_SOURCE_URL` when it is set, else the build's own source.
     pub source_url: String,

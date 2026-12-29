@@ -30,7 +30,7 @@ import { importedDiagramName } from "#lib/storage/imported-files.ts";
 
 import { readDiagramLink, type DiagramLink, type DiagramLinkAddress } from "./diagram-link.ts";
 import { copyDocument } from "./document-copy.ts";
-import { changesProblem, readLinkChanges } from "./link-changes.ts";
+import { changesProblem, readLinkChanges, type ChangesWords } from "./link-changes.ts";
 import { readSnapshotData } from "./snapshot-link.ts";
 
 export { diagramLinkMessages };
@@ -59,6 +59,8 @@ type OpenDiagramLinkOptions = {
   /** Aborted when the link is no longer wanted. */
   signal: AbortSignal;
   fetchFile?: FetchFunction;
+  /** What is said of changes that cannot be read; the words for a link unless given. */
+  changesWords?: ChangesWords;
 };
 
 /** Reads the address's link into a new diagram, or says why it cannot. */
@@ -70,6 +72,14 @@ export async function openDiagramLink(
   if (link === null || link === "wrong_link") {
     return failure(diagramLinkMessages.wrongLink);
   }
+  return openLinkContent(link, options);
+}
+
+/** Reads what a link holds, also when it came without an address, as an agent's text (MC-08.5). */
+export async function openLinkContent(
+  link: DiagramLink,
+  options: OpenDiagramLinkOptions,
+): Promise<DiagramLinkResult> {
   try {
     if (link.kind === "patch") {
       return await openChanges(link, options);
@@ -107,7 +117,7 @@ async function openChanges(
   link: DiagramLink,
   options: OpenDiagramLinkOptions,
 ): Promise<DiagramLinkResult> {
-  const changes = readLinkChanges(link.text);
+  const changes = readLinkChanges(link.text, options.changesWords);
   if (!changes.ok) {
     return failure(changes.message);
   }

@@ -696,6 +696,29 @@ const outcome = await changeReview.show({
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
 
+### Tools for an agent in the browser
+
+A page offers an agent in the person's browser tools (MC-08, decision D35;
+built 2026-12-29), all in `features/agent-tools/`:
+
+- `offerAgentTools(page)` (`load-agent-tools.ts`) is the one call a page
+  makes, and all that is in the first load: it looks whether the browser takes
+  tools. The start page, the tools pages and the editor call it; a shared view,
+  an embed and a snapshot do not
+- `offer-while-allowed.svelte.ts` then asks the switch in Preferences
+  (`agent-tools-preference.svelte.ts`, one for the page, which follows other
+  tabs) and on a server `api_open`. Nothing of the tools is loaded before both
+  say yes (MC-08.7)
+- `agent-tools-state.svelte.ts` offers the tools that fit what the page shows
+  and takes the others away. A tool is a plain function with a name, a text, a
+  JSON Schema and an answer in text (`agent-tool.ts`)
+- `browser-tools.ts` alone knows the browser's API. When its names change, that
+  file changes, and the condition in `load-agent-tools.ts`
+- No tool applies, saves or sends anything: `suggest_changes` opens the review
+  above and answers that the person decides
+- `window.extraAgentTools` gives the browser tests a tool of their own, only in
+  builds with the design preview
+
 ### Image export
 
 The canvas only holds what is on screen at the current level of detail, so

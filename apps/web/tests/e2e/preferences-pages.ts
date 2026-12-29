@@ -16,3 +16,6 @@ export async function closePreferences(page: Page): Promise<void> {
   await preferencesDialog(page).getByRole("button", { name: "Done" }).click();
   await expect(preferencesDialog(page)).toBeHidden();
 }
+
+export const agentToolsSwitch = (page: Page) =>
+  preferencesDialog(page).getByRole("switch", { name: "Tools for an agent in this browser" });
