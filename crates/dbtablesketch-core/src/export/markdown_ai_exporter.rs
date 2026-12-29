@@ -4,16 +4,23 @@
 //! (UTF-16 code units, as JavaScript sorts), so the order on the canvas and in the document never
 //! shows (EX-10.4). Types, defaults and SQL stand in code spans, names and comments are escaped
 //! text. The option `level` says whether it is short or in full (AP-04.4, `schema_level.rs`). With the
-//! option `with_ids` a second part follows, `object_ids_text.rs`.
+//! option `with_ids` a second part follows, `object_ids_text.rs`. `tables` cuts the text to the tables of
+//! these names (`tables_by_name.rs`), `mark` makes it an answer for an agent (`agent_text.rs`), and
+//! `dialect_types` writes a dialect's column types instead (`dialect_types_text.rs`).
 
 use std::collections::{HashMap, HashSet};
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
+use super::agent_text::{AgentMark, AskedParts, agent_answer};
+use super::dialect_types_text::{dialect_types_option, dialect_types_text};
 use super::object_ids_text::object_ids_text;
 use super::schema_level::{SchemaLevel, simple_diagram};
 use super::sql::{boolean_option, referential_action_words};
-use super::{ExportContent, ExportInput, ExportOutput, Exporter, export_file_name};
+use super::tables_by_name::ids_of_named_tables;
+use super::{
+    ExportContent, ExportInput, ExportOutput, Exporter, export_file_name, scoped_document,
+};
 use crate::file_format::javascript_number_text;
 use crate::index_names::index_display_name;
 use crate::model::{
@@ -673,6 +680,38 @@ fn revision_option(options: &Map<String, Value>) -> Result<Option<u64>, CoreFail
     }
 }
 
+/// The scope's schema as the options ask for it.
+fn schema_text(input: &ExportInput<'_>) -> Result<String, CoreFailure> {
+    let has_ids = boolean_option(input.options, "with_ids", false)?;
+    let revision = revision_option(input.options)?;
+    let level = SchemaLevel::from_options(input.options)?;
+    let mark = AgentMark::from_options(input.options)?;
+    let named_tables = ids_of_named_tables(input.document, input.options, mark.as_ref())?
+        .map(|ids| scoped_document(input.whole_document, Some(&json!({ "ids": ids }))))
+        .transpose()?;
+    let shown_document = named_tables.as_deref().unwrap_or(input.document);
+    let simple_diagrams = (level == SchemaLevel::Simple)
+        .then(|| [shown_document, input.whole_document].map(simple_diagram));
+    let [document, whole_document] = match &simple_diagrams {
+        Some(diagrams) => diagrams.each_ref(),
+        None => [shown_document, input.whole_document],
+    };
+    let writer = MarkdownWriter::new(level, document, whole_document);
+    let mut text = writer.write();
+    if has_ids {
+        text.push('\n');
+        text.push_str(&object_ids_text(&writer, revision));
+    }
+    let asked = AskedParts {
+        is_detailed: level == SchemaLevel::Detailed,
+        has_ids,
+    };
+    Ok(match &mark {
+        Some(mark) => agent_answer(mark, &text, &writer, asked),
+        None => text,
+    })
+}
+
 /// Writes the scope as Markdown for an AI assistant.
 #[derive(Debug, Clone, Copy)]
 pub struct MarkdownAiExporter;
@@ -683,21 +722,10 @@ impl Exporter for MarkdownAiExporter {
     }
 
     fn write(&self, input: &ExportInput<'_>) -> Result<ExportOutput, CoreFailure> {
-        let has_ids = boolean_option(input.options, "with_ids", false)?;
-        let revision = revision_option(input.options)?;
-        let level = SchemaLevel::from_options(input.options)?;
-        let simple_diagrams = (level == SchemaLevel::Simple)
-            .then(|| [input.document, input.whole_document].map(simple_diagram));
-        let [document, whole_document] = match &simple_diagrams {
-            Some(diagrams) => diagrams.each_ref(),
-            None => [input.document, input.whole_document],
+        let text = match dialect_types_option(input.options)? {
+            Some(dialect) => dialect_types_text(dialect),
+            None => schema_text(input)?,
         };
-        let writer = MarkdownWriter::new(level, document, whole_document);
-        let mut text = writer.write();
-        if has_ids {
-            text.push('\n');
-            text.push_str(&object_ids_text(&writer, revision));
-        }
         Ok(ExportOutput {
             filename: export_file_name(&input.document.name, "-for-ai.md"),
             mime: "text/markdown".to_owned(),

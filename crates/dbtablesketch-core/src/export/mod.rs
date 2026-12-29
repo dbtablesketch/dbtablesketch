@@ -8,8 +8,12 @@
 #[cfg(feature = "file-exports")]
 pub mod adonisjs;
 #[cfg(feature = "file-exports")]
+mod agent_text;
+#[cfg(feature = "file-exports")]
 pub mod blueprint;
 mod dbml_exporter;
+#[cfg(feature = "file-exports")]
+mod dialect_types_text;
 mod export_file_name;
 mod export_requests;
 mod export_scope;
@@ -36,6 +40,8 @@ mod schema_level;
 pub mod sql;
 #[cfg(feature = "file-exports")]
 pub mod table_order;
+#[cfg(feature = "file-exports")]
+mod tables_by_name;
 #[cfg(test)]
 mod tests;
 #[cfg(feature = "file-exports")]
@@ -49,8 +55,12 @@ use crate::protocol::CoreFailure;
 #[cfg(feature = "file-exports")]
 pub use adonisjs::AdonisJsExporter;
 #[cfg(feature = "file-exports")]
+pub use agent_text::LONGEST_AGENT_TEXT;
+#[cfg(feature = "file-exports")]
 pub use blueprint::BlueprintExporter;
 pub use dbml_exporter::DbmlExporter;
+#[cfg(feature = "file-exports")]
+pub use dialect_types_text::dialect_types_text;
 pub use export_file_name::export_file_name;
 pub use export_requests::{EXPORT_REQUESTS, WrittenExport, write_export};
 pub use export_scope::scoped_document;

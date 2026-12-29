@@ -236,7 +236,10 @@ async fn pg_01_5_the_playground_answer_needs_no_session_and_holds_only_open_and_
         .expect("the answer is an object")
         .keys()
         .collect();
-    assert_eq!(public_keys, ["email_on", "sign_up_open", "source_url"]);
+    assert_eq!(
+        public_keys,
+        ["api_open", "email_on", "sign_up_open", "source_url"]
+    );
 }
 
 // AC: PG-02.1

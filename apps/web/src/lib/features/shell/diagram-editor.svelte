@@ -176,6 +176,8 @@
     type AnswerPorts,
     type TakeToAiSource,
   } from "#lib/features/take-to-ai/take-to-ai-source.ts";
+  import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
+  import { offerAgentTools } from "#lib/features/agent-tools/load-agent-tools.ts";
   import {
     ChangeReviewState,
     showWhatIsNew,
@@ -1192,15 +1194,36 @@
   });
 
   /** File > Import (IM-01): read and applied by the editor's own core session. */
-  const importFlow = new ImportFlow(
-    createEditorImportSource({
-      session,
-      layout,
-      index,
-      viewport,
-      startSession: startShortSession,
-    }),
-  );
+  const importSource = createEditorImportSource({
+    session,
+    layout,
+    index,
+    viewport,
+    startSession: startShortSession,
+  });
+  const importFlow = new ImportFlow(importSource);
+  // An offer to bring changes back is answered before anything fills the diagram.
+  offerAgentTools({
+    name: "diagram",
+    isShown: () => controller.status === "ready" && !host.isBehindDocs,
+    isFillable: () =>
+      isSchemaEditable() &&
+      controller.recoveryDraft === null &&
+      documentVersion === session.openCount &&
+      index.entries.size === 0 &&
+      namedEnums.enums.length === 0,
+    // Not while the code has errors only: the review opens then, and says why Apply is off.
+    isChangeable: () =>
+      versionsReadOnlyReason() === null &&
+      controller.recoveryDraft === null &&
+      comparedVersion === null &&
+      !layout.isPresenting,
+    dialect: () => controller.dialect as Dialect,
+    reader: session,
+    importSource,
+    changeReview,
+    reportReading: reportLinkReading,
+  });
   /** The open diagram with its unsaved changes, for the docs and the data dictionary. */
   const readOpenDiagram = async (options?: { waitsForCode: boolean }): Promise<Diagram> =>
     JSON.parse(new TextDecoder().decode(await controller.readOpenDocument(options)));
@@ -1702,13 +1725,16 @@
 
   /** The reading of the link this diagram was opened from, while its log is shown (PG-04.1). */
   let openedLinkReading = $state.raw<ImportReading | null>(null);
+  /** The log's title when no link brought the reading. */
+  let openedLogTitle = $state<string | undefined>();
   /** The log's dialog is loaded when a link has one, and then stays on the page. */
   let isOpenedLinkLogNeeded = $state(false);
 
   /** Says once what a link brought: its log when there is one, else the counts (PG-04.1). */
-  function reportLinkReading(reading: ImportReading) {
+  function reportLinkReading(reading: ImportReading, logTitle?: string) {
     if (reading.warnings.length + reading.skipped.length > 0) {
       openedLinkReading = reading;
+      openedLogTitle = logTitle;
       isOpenedLinkLogNeeded = true;
       return;
     }
@@ -1754,7 +1780,7 @@
             openPendingImport(pendingImport);
           }
           if (openedLink?.reading) {
-            reportLinkReading(openedLink.reading);
+            reportLinkReading(openedLink.reading, openedLink.logTitle);
           }
           if (isMoveRequested) {
             void saveToAccount({ isBackFromSigningIn: true });
@@ -2895,13 +2921,14 @@
         }}
       />
     {/if}
-    <!-- The server build's Preferences shows only the View section (CV-25.1, D2). -->
+    <!-- The server build's Preferences has no Saving section (CV-25.1, D2). -->
     <PreferencesDialog
       isOpen={isPreferencesOpen}
       onOpenChange={(isOpen) => (isPreferencesOpen = isOpen)}
       preferences={savingPreferences}
       canWriteFiles={storage.files.canChooseFolders}
       {viewPreferences}
+      {agentToolsPreference}
       isSavingShown={!isOnServer}
     />
     <SavedDiagramsDialog
@@ -2974,6 +3001,7 @@
   {#await loadOpenedLinkLog() then { default: OpenedLinkLog }}
     <OpenedLinkLog
       reading={isFirstVisitOpen || isEditorCovered || isCompareRequested ? null : openedLinkReading}
+      title={openedLogTitle}
       onClose={() => (openedLinkReading = null)}
     />
   {/await}
