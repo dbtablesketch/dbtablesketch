@@ -261,6 +261,7 @@ Default keyboard shortcuts.
 | Discussions panel | Ctrl/Cmd+; |
 | New discussion on selection | Ctrl/Cmd+Shift+; |
 | Hide or show discussion badges | Ctrl/Cmd+Alt/Option+; |
+| Comment tool (DS-11, planned) | C |
 | Take to your AI | Alt/Option+K |
 | Step through proposal changes | Left / Right arrows |
 | Search in Docs (on the docs site) | Ctrl/Cmd+K |
@@ -473,6 +474,13 @@ Decision: D27 in `04-decisions.md`.
 - DS-08 Hide or show discussion badges (Ctrl/Cmd+Alt/Option+;)
 - DS-09 Mentions, and mails for a mention and an answer
 - DS-10 Message text: a small part of Markdown, and nothing in it runs
+- DS-11 Comments pinned on the canvas (owner 2026-12-29): a Comment tool puts
+  a pin at a spot and starts a discussion there
+- DS-12 A pinned comment in a bubble: read and answered beside its pin, and
+  listed in a Comments tab of the right panel
+- DS-13 Where pins are, and when they show: a pin stays on its spot, or is
+  connected to a table or a group and moves with it; pins hide with the badges,
+  and are gathered when they would cover each other
 
 ## 22. Proposed changes (review flow)
 

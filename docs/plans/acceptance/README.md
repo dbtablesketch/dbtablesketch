@@ -99,9 +99,9 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 332 features, 1164 / 1397 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 335 features, 1164 / 1414 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
-Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
+Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, the stable release (Phase 4b), and comments pinned on the canvas of Phase 5; later phases get theirs before they start.
 
 | Feature | Name | Phase | Criteria | Status |
 | --- | --- | --- | --- | --- |
@@ -355,6 +355,9 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DS-08](05-sharing-teams.md#ds-08-hiding-the-badges) | Hiding the badges | Phase 3 | 3 | Accepted 2026-12-29 |
 | [DS-09](05-sharing-teams.md#ds-09-mentions-and-mails) | Mentions and mails | Phase 3 | 7 | Accepted 2026-12-29 |
 | [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | Accepted 2026-12-29 |
+| [DS-11](05-sharing-teams.md#ds-11-comments-pinned-on-the-canvas) | Comments pinned on the canvas | Phase 5 | 5 | Not started |
+| [DS-12](05-sharing-teams.md#ds-12-a-comment-in-a-bubble) | A comment in a bubble | Phase 5 | 6 | Not started |
+| [DS-13](05-sharing-teams.md#ds-13-where-pins-are-and-when-they-show) | Where pins are, and when they show | Phase 5 | 6 | Not started |
 | [PR-01](05-sharing-teams.md#pr-01-sending-a-proposal) | Sending a proposal | Phase 4 | 5 | Not started |
 | [PR-02](05-sharing-teams.md#pr-02-the-proposals-panel) | The Proposals panel | Phase 4 | 5 | Not started |
 | [PR-03](05-sharing-teams.md#pr-03-a-proposal-on-the-canvas) | A proposal on the canvas | Phase 4 | 7 | In progress |

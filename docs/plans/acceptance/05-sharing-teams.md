@@ -422,6 +422,40 @@ Phase 3, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] DS-10.5 A message of 10,000 characters made to be slow (`[` or `*` or `>` repeated) shows without a main-thread task over 50 ms, and a long word or a wide code block scrolls or wraps inside the panel (Playwright at the panel's smallest width). (#1237)
 - [x] DS-10.6 The Markdown parser is in no file the editor loads before the panel is opened, and the panel's own files stay within a budget set from the first build plus about 10% (the size check in CI). (#1237)
 
+## DS-11 Comments pinned on the canvas
+
+Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-comments-pinned-on-the-canvas). A pinned comment is a discussion (DS-01) with a place, beside the discussions there are. The design preview gets the tool, a pin and the bubble first for the owner's look.
+
+- [ ] DS-11.1 Comment in the canvas's toolbar, C and the command palette choose the Comment tool, with a cursor of its own; a click on the canvas then puts a pin there with an empty message field beside it, and Send stores the discussion and goes back to the Select tool. Esc or a click elsewhere with an empty field takes the pin away, and nothing is stored before Send; typed text is kept and asked about as in the panel (Playwright).
+- [ ] DS-11.2 A pin put on a table or a group is connected to it and its discussion is about that object, a table before the group around it; one on the empty canvas or on a note is free, and its discussion is about the whole diagram. The field names which. While the tool is chosen nothing is selected, moved or edited, a drag pans, and no undo step is made (Playwright for each kind).
+- [ ] DS-11.3 `POST /api/diagrams/{diagram_id}/discussions` takes `pin` with `x` and `y` beside the anchor and every answer with a thread has it, null without one; a value that is no finite number or is outside of the canvas's bounds answers 422 `invalid_fields` and stores nothing. Discussions made before have none and stay as they are (a Rust test with an upgraded database, on SQLite and PostgreSQL).
+- [ ] DS-11.4 The tool, its shortcut and its command are there from the level comment on; with view the pins are seen and opened and nothing else is offered, and a level that changes takes the tool away or brings it (Playwright for view, comment and edit, and a guest).
+- [ ] DS-11.5 With the keyboard alone C and Enter put a pin on the selected object, or in the middle of the view without one, the arrow keys move it before Enter, and the field has the focus then (Playwright).
+
+## DS-12 A comment in a bubble
+
+Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-comments-pinned-on-the-canvas) (The bubble).
+
+- [ ] DS-12.1 A pin shows the initials and color of the person who started it (RT-02), a dot when it is unread, and its accessible name says who, about what, the number of answers and whether it is unread. A click or Enter opens the thread in a bubble beside it, and the right panel stays open or closed as it was (Playwright).
+- [ ] DS-12.2 The bubble has the messages, the field with mentions, Resolve, Copy link and the menu of a message, by the rights of DS-06, and what is done there shows in the Comments tab at once and the other way round. A message holds what DS-10 lets it, with DS-10.2's attack texts in the bubble too (Playwright).
+- [ ] DS-12.3 The bubble stays whole inside the canvas and beside its pin while one pans and zooms, does not cover the pin, and closes with Esc, its button or a click on the empty canvas; the focus goes back to the pin. In a window too narrow for it the thread opens in the Comments tab (Playwright at three window sizes).
+- [ ] DS-12.4 The thread is read as DS-03.5 has it, once its newest message is in view in the bubble. A comment, an answer or a resolve by somebody else shows on the pin and in an open bubble without a reload, and text being typed stays (Playwright with two people).
+- [ ] DS-12.5 The right panel has a tab Comments beside Discussions, also as View > Comments and in the command palette, with Open and Resolved, the newest message first, 50 at a time, and the number of unread ones on it. A row names the table or group, or "On the canvas" for a free pin; a click opens the thread there, and Show on canvas moves the canvas to its pin, also when its object was deleted (Playwright).
+- [ ] DS-12.6 A comment is in Comments alone and a discussion in Discussions alone: the lists, their unread numbers and Mark all as read keep them apart, and the badges of DS-03.1 count discussions only. A link to a comment (DS-02.5), from Copy link or a mail, moves the canvas to its pin and opens the bubble, and Move names both ("Its 4 discussions and 2 comments go with it") (a Rust test and Playwright).
+
+## DS-13 Where pins are, and when they show
+
+Phase 5, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#21-discussions), decision: [D36](../04-decisions.md#d36-comments-pinned-on-the-canvas) (Free or connected, Seeing pins).
+
+- [ ] DS-13.1 A connected pin keeps its place on its table or group when that is moved, by hand, by auto layout, with its group or by somebody else, and shows at the nearest edge while the object is smaller than that place; a free pin stays on its spot through all of it (Playwright).
+- [ ] DS-13.2 When the table or group of a connected pin is deleted, by whomever and in whichever way, the pin stays on its spot for everybody, with every message, and can be opened, answered, moved and connected as a free one; the bubble says "Deleted table users" (DS-05.1). Each way of DS-05.2 that brings the object back connects the pin again at its place, unless it was moved or connected meanwhile (a Rust test for both kinds, and Playwright).
+- [ ] DS-13.3 From the level comment on a pin is connected by dragging it onto a table or a group, which is marked before the drop, and by Connect to in its menu, which takes a click or Enter on one, on the canvas or in the Tables list; it is freed by dragging it onto the empty canvas and by Disconnect, which leaves it where it is. Each sends `PUT .../discussions/{thread_id}/anchor` with its `pin`, and a comment without one, or a discussion with one, answers 422 `invalid_fields`; messages, status and read marks stay, Esc puts it back, and Ctrl/Cmd+Z never moves it (a Rust test, and Playwright by pointer and by keyboard).
+- [ ] DS-13.4 Pins have the same size on the screen at every zoom. The pin of a resolved comment is faded, with a check mark and "resolved" in its name, opens as any other, and is whole again once an answer or Reopen opens it. Pins that would cover each other are drawn as one with the number of open ones and a dot when one is unread; a click or Enter on it zooms in until they part, or lists them when they are at one spot (Playwright).
+- [ ] DS-13.5 The switch of DS-08.1 hides pins and badges together, and its text says so. Image export, thumbnail, share image, presentation, a version's preview, the comparison of versions, a review of changes, the shared view, the embeds and the static build have no pin, no Comment tool and no request for one; DS-07.1's and DS-07.4's tests have a pinned discussion among theirs.
+- [ ] DS-13.6 The pins come with the summary (DS-03.7), so the editor makes no other request for them; with 500 pins on the 2,000-table diagram pan and zoom stay in PF-01.4's budgets, and the code of the bubble is in no file the editor loads before a pin is opened or placed (the CI performance job and the size check).
+
+Later: pinning a comment to a column or a relationship (DS-01's Later).
+
 ## PR-01 Sending a proposal
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#22-proposed-changes-review-flow), decision: [D30](../04-decisions.md#d30-proposals) (What it can hold). A proposal is a patch (AL-03), a title and a message, kept beside the diagram until a person applies or declines it. It is sent through the API (AP-07) or MCP (MC-04).

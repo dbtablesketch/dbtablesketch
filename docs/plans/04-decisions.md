@@ -2115,3 +2115,76 @@ Sources (read 2026-12-29)
   (2026-11-26) and WebMCP tool security (2026-09-01): origin trial from Chrome
   149, `document.modelContext.registerTool`, annotations, the policy `tools`
 - When the trial ends, and what other browsers plan: (verify) when MC-08 is built
+
+## D36. Comments pinned on the canvas
+
+Decided 2026-12-29. The owner's:
+- The discussions stay as they are, and comments on the canvas itself come
+  beside them, on a server only
+- A pin stays on its spot, or is connected to a table or a group and moves with
+  it. It is connected by dropping it there and by a choice in its menu
+- When that table or group is deleted the pin stays on its spot as a free one
+- Comments have a tab of their own in the right panel, beside Discussions
+- The pin of a resolved comment stays on the canvas, faded
+
+The rest is the adviser's. Criteria: DS-11 to DS-13 in
+`acceptance/05-sharing-teams.md`.
+
+**One store, two lists.** A comment is a thread as D27 has it, with a pin beside
+its anchor: two numbers. A free pin's thread is about the whole diagram, a
+connected one's about its table or group. So rights, mentions, mails, unread
+marks, resolving, live updates and the rule that the public learns nothing hold
+with no code of their own; a second store would have every one of them twice.
+- A thread with a pin is a comment and is listed in Comments, one without is a
+  discussion and is listed in Discussions. It is one or the other from its start:
+  nothing turns one into the other
+- Each tab has its own list, its own number of unread ones and its own Mark all
+  as read
+- The badge of a table, group or note counts its discussions alone, since a click
+  on it opens them (DS-03.2), and a comment has its pin to be seen by
+
+**Free or connected**
+- A free pin has a place on the canvas and stays there. Auto layout does not move
+  it, since nothing says where it would belong then
+- A connected pin has a place on its table or group, counted from the top left
+  corner, and goes wherever that goes: by hand, by auto layout, with its group
+- Dropping is placing a new pin as well as dragging one: on a table or a group it
+  is connected, on the empty canvas it is free. The menu has Connect to and
+  Disconnect, so both work from the keyboard, and Disconnect leaves the pin where
+  it is
+- The smaller thing wins: over a table inside a group it is the table. A sticky
+  note connects nothing, since the owner named tables and groups; a pin over one
+  is free. A discussion about a note is there already (DS-01)
+- An object that got smaller than the pin's place (fewer columns, collapsed)
+  shows it at its nearest edge; the stored place stays, so it is back when the
+  object is
+- A deleted table leaves the pin on its spot, free to be moved, read and
+  answered. A group does the same (the owner spoke of a table only). The server
+  writes down the spot when it stores the deletion; that the object is gone is
+  worked out as ever (D27). So an undo connects the pin again with no code of its
+  own, unless somebody has moved or connected it meanwhile
+- The menu is the same at the pin, in the bubble and in the Comments tab
+
+**The bubble** opens beside the pin, and the right panel stays as it is. It is
+the panel's thread view in another frame, so both show and do the same, and
+its code is loaded with the first pin that is opened or placed. On a window too
+narrow for it the thread opens in the Comments tab.
+
+**Seeing pins**
+- A pin keeps its size on the screen at every zoom, unlike a badge. Reason: a
+  comment on an empty spot has no object by which one would find it
+- Pins that would cover each other are drawn as one with their number; a click
+  zooms in until they part
+- The one switch of DS-08 hides badges and pins. Reason: who wants a clean
+  canvas wants both gone
+- A resolved comment's pin is faded and has a check mark, so its color alone does
+  not tell it. Among pins that would cover each other the open ones count
+- Faded pins have no switch of their own. Reason: one more setting for something
+  that is quiet already; the design preview shows whether it is quiet enough
+
+**No undo step.** Placing, moving and deleting a pin is no change of the
+diagram, like everything of a discussion.
+
+For the owner's look at the preview, nothing waits: the milestone; whether faded
+pins need a switch of their own; whether a pin can be connected to a sticky note
+too.
