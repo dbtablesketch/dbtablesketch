@@ -19,6 +19,9 @@ A person makes a token with their password, sees it once, and can end it; a team
 - An audit event is an `AuditKind` (`crates/dbtablesketch-server/src/features/audit/kind.rs`), and the audit page needs a sentence for each kind (`grep -rn member_joined apps/web/src/lib/i18n`).
 - Team routes have their rows in `crates/dbtablesketch-server/src/features/teams/route_rules.rs`; the rows and their tests fail for a route without one.
 - The check of the fields comes before the password, as in AC-01.7, so nobody is locked out by a typing mistake in the name.
+- `0.1.0-beta.3` is being made today from `develop` without this branch. Migration 0024 stays the next free number until something else is merged.
+- Hold your first push until the jobs on the starting commit have ended, since they are the first run of part 1's tests on both databases.
+- Begin with the check runs of `aa1546b8`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
