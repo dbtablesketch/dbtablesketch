@@ -21,6 +21,15 @@ pub struct DataBody<Data> {
     pub data: Data,
 }
 
+/// The envelope of one page of a list (AP-02.1).
+#[derive(Debug, Serialize)]
+pub struct PageBody<Entry> {
+    /// The entries of the page.
+    pub data: Vec<Entry>,
+    /// What goes into `?cursor=` for the next page, `null` on the last one.
+    pub next_cursor: Option<String>,
+}
+
 /// Makes the addresses of the app's pages (AP-03.2): they start with the public URL and are paths
 /// without one, whatever the request calls the server.
 #[derive(Clone, Debug)]

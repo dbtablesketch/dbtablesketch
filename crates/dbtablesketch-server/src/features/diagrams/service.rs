@@ -16,7 +16,7 @@ use time::OffsetDateTime;
 use super::place::{MoveCheck, MoveOutlook};
 use super::repository::{
     CreateOutcome, DiagramChange, DiagramListEntry, DiagramListFields, DiagramPlace,
-    DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    DiagramPosition, DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::error::{AppError, FieldError};
 use crate::features::access::access_changes::{AccessChange, AccessChanges};
@@ -77,6 +77,15 @@ pub struct OpenedDiagram {
     pub stored: StoredDiagram,
     /// What the user may do with it.
     pub level: AccessLevel,
+}
+
+/// One page of the diagrams of a place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiagramPage {
+    /// The diagrams, the newest made first.
+    pub entries: Vec<DiagramListEntry>,
+    /// The position the next page comes after, `None` on the last page.
+    pub next_after: Option<DiagramPosition>,
 }
 
 /// A document read with the core and ready to store.
@@ -236,6 +245,37 @@ impl DiagramService {
             self.teams.find(user, team_id).await?;
         }
         self.diagrams.list(&user.id, place).await
+    }
+
+    /// Up to `entry_count` diagrams for a token that opens one place (AP-02): of the team, or without
+    /// one the user's own, each with a level of the user at this moment. Nothing in it tells whether
+    /// there are others.
+    pub async fn list_page(
+        &self,
+        user: &User,
+        team_id: Option<&str>,
+        after: Option<&DiagramPosition>,
+        entry_count: usize,
+    ) -> Result<DiagramPage, AppError> {
+        // One more than the page has shows whether another one follows.
+        let most = i64::try_from(entry_count + 1).map_err(AppError::internal)?;
+        let mut entries = self
+            .diagrams
+            .list_page(&user.id, team_id, after, most)
+            .await?;
+        let has_next_page = entries.len() > entry_count;
+        entries.truncate(entry_count);
+        let next_after = entries
+            .last()
+            .filter(|_| has_next_page)
+            .map(|entry| DiagramPosition {
+                created_at: entry.created_at,
+                id: entry.id.clone(),
+            });
+        Ok(DiagramPage {
+            entries,
+            next_after,
+        })
     }
 
     /// The diagram as the list shows it, for a token that opens one place (AP-03): the team, or without

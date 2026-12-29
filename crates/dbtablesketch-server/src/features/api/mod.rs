@@ -1,6 +1,7 @@
 //! The API for programs, `/v1` (decision D29): its own routes, answers and way in over the services
 //! `/api` calls. A token opens it and nothing else does.
 
+pub mod cursor;
 pub mod dto;
 pub mod handlers;
 pub mod json_body;

@@ -110,6 +110,17 @@ pub enum DiagramPlace<'a> {
     Shared,
 }
 
+/// Where a diagram stands among those of its place, the newest made first and of two made at the same
+/// time the one with the higher id. Neither ever changes, so a list that is read from one position to
+/// the next meets no diagram twice.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiagramPosition {
+    /// When the diagram was created, in UTC.
+    pub created_at: OffsetDateTime,
+    /// Its id.
+    pub id: String,
+}
+
 /// What storing a new diagram did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CreateOutcome {
@@ -217,6 +228,17 @@ pub trait DiagramRepository: Send + Sync {
         &self,
         user_id: &str,
         place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError>;
+
+    /// The first `most` diagrams after a position, or from the start without one, of the team, or
+    /// without one of the person's own, in the order of [`DiagramPosition`]. As
+    /// [`DiagramRepository::list`] it has only those the person has a level on.
+    async fn list_page(
+        &self,
+        user_id: &str,
+        team_id: Option<&str>,
+        after: Option<&DiagramPosition>,
+        most: i64,
     ) -> Result<Vec<DiagramListEntry>, AppError>;
 
     /// The diagram as [`DiagramRepository::list`] has it, when it is in the team, or without one among

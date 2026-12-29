@@ -71,6 +71,30 @@ pub async fn v1_get(server: &SharingServer, path: &str, token: Option<&str>) -> 
     answer
 }
 
+/// Stores a diagram without tables, of the team or without one of the person.
+pub async fn add_diagram(
+    server: &SharingServer,
+    diagram_id: &str,
+    owner_user_id: &str,
+    team_id: Option<&str>,
+    created_at: &str,
+) {
+    let (sql, place_id) = match team_id {
+        Some(team_id) => (
+            "INSERT INTO diagrams (id, team_id, revision, name, description, dialect, table_count, \
+             created_at, updated_at) VALUES (?, ?, 1, 'Added', '', 'postgresql', 0, ?, ?)",
+            team_id,
+        ),
+        None => (
+            "INSERT INTO diagrams (id, owner_user_id, revision, name, description, dialect, \
+             table_count, created_at, updated_at) VALUES (?, ?, 1, 'Added', '', 'postgresql', 0, ?, ?)",
+            owner_user_id,
+        ),
+    };
+    let values = [diagram_id, place_id, created_at, created_at];
+    server.database.execute(sql, &values).await;
+}
+
 /// The path of a line of the table for the library. A new parameter needs its value here.
 pub fn example_path(rule: &V1Route) -> String {
     let path = rule.path.replace("{diagram_id}", LIBRARY_ID);
@@ -78,7 +102,7 @@ pub fn example_path(rule: &V1Route) -> String {
     format!("{V1_PATH}{path}")
 }
 
-/// Every answer is JSON with `data` or `error` and never both, an error has only its own keys, and no
+/// Every answer is JSON with `data` or `error` and never both, a list also has `next_cursor`, an error has only its own keys, and no
 /// answer sets a cookie or lets another site read it.
 pub fn assert_v1_answer(answer: &Answer, case: &str) {
     assert_eq!(
@@ -94,9 +118,15 @@ pub fn assert_v1_answer(answer: &Answer, case: &str) {
         );
     }
     let body = answer.json();
-    let keys: Vec<&String> = body.as_object().expect("an object").keys().collect();
+    let mut keys: Vec<&String> = body.as_object().expect("an object").keys().collect();
+    keys.sort_unstable();
     if answer.status.is_success() {
-        assert_eq!(keys, ["data"], "{case}");
+        let expected_keys: &[&str] = if body["data"].is_array() {
+            &["data", "next_cursor"]
+        } else {
+            &["data"]
+        };
+        assert_eq!(keys, expected_keys, "{case}");
         return;
     }
     assert_eq!(keys, ["error"], "{case}");

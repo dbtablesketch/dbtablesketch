@@ -5,8 +5,8 @@ use axum::extract::{FromRef, OriginalUri};
 use axum::http::Method;
 use axum::middleware::from_fn_with_state;
 
-use super::handlers::read_diagram;
-use super::route_rules::{V1_ROUTE_RULES, V1Router};
+use super::handlers::{list_diagrams, read_diagram};
+use super::route_rules::{DIAGRAMS_PATH, V1_ROUTE_RULES, V1Router};
 use crate::error::AppError;
 use crate::features::access::route_rules::DIAGRAM_PATH;
 use crate::features::api_tokens::service::ApiTokenService;
@@ -23,6 +23,7 @@ pub const V1_PATH: &str = "/v1";
 pub fn v1_routes(state: &AppState) -> Router {
     let api_tokens = ApiTokenService::from_ref(state);
     V1Router::from_v1_rules(V1_ROUTE_RULES)
+        .route_with_token(&api_tokens, Method::GET, DIAGRAMS_PATH, list_diagrams)
         .route_with_token(&api_tokens, Method::GET, DIAGRAM_PATH, read_diagram)
         .into_router()
         .method_not_allowed_fallback(method_not_allowed)

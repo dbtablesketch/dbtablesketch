@@ -73,8 +73,8 @@ use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
 use dbtablesketch_server::features::diagrams::place::{MoveCheck, MoveOutlook};
 use dbtablesketch_server::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
-    SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramPosition,
+    DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::diagrams::service::DIAGRAM_NOT_FOUND_MESSAGE;
@@ -1585,6 +1585,16 @@ impl DiagramRepository for NoDiagramRepository {
         &self,
         _user_id: &str,
         _place: DiagramPlace<'_>,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn list_page(
+        &self,
+        _user_id: &str,
+        _team_id: Option<&str>,
+        _after: Option<&DiagramPosition>,
+        _most: i64,
     ) -> Result<Vec<DiagramListEntry>, AppError> {
         Ok(Vec::new())
     }

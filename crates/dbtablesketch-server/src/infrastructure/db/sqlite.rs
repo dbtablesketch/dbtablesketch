@@ -35,8 +35,8 @@ use self::discussions::keep_last_names;
 use self::documents::read_removed_objects;
 use self::invitations::find_by_token_hash;
 use super::diagram_list_sql::{
-    DiagramListRow, diagram_list_entries, diagram_list_entry, list_statement,
-    one_in_place_statement,
+    DiagramListRow, SQLITE_PAGE, diagram_list_entries, diagram_list_entry, list_statement,
+    one_in_place_statement, page_start,
 };
 use super::document_sql::{self, missing_batches};
 use super::email_confirmation_sql;
@@ -63,8 +63,8 @@ use crate::features::auth::repository::{
 };
 use crate::features::diagrams::place::{MoveCheck, MoveOutlook};
 use crate::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
-    SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramPosition,
+    DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::features::diagrams::service::diagram_not_found;
 use crate::features::health::HealthCheck;
@@ -971,6 +971,29 @@ impl DiagramRepository for SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         diagram_list_entries(rows)
+    }
+
+    async fn list_page(
+        &self,
+        user_id: &str,
+        team_id: Option<&str>,
+        after: Option<&DiagramPosition>,
+        most: i64,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
+        let (after_time, after_id) = page_start(after)?;
+        let mut query = sqlx::query_as::<_, DiagramListRow>(SQLITE_PAGE.of_place(team_id))
+            .bind(user_id)
+            .bind(after_time)
+            .bind(after_id)
+            .bind(most);
+        if let Some(team_id) = team_id {
+            query = query.bind(team_id);
+        }
+        let rows = query
+            .fetch_all(&self.readers)
+            .await
+            .map_err(AppError::internal)?;
+        rows.into_iter().map(diagram_list_entry).collect()
     }
 
     async fn find_in_place(

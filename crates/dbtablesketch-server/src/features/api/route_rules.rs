@@ -15,10 +15,15 @@ use crate::features::api_tokens::service::ApiTokenService;
 use crate::features::audit::kind::WRITES_NO_EVENT;
 use crate::state::AppState;
 
+/// The path of the diagrams of the token's place, under `/v1`.
+pub const DIAGRAMS_PATH: &str = "/diagrams";
+
 /// A row of the rights matrix for the API (decision D24). What the token's person may do is the
 /// service's to judge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TokenRightsRow {
+    /// T1: list the diagrams of the token's place.
+    ListDiagrams,
     /// T2: read one diagram of the token's place.
     ReadDiagram,
 }
@@ -27,7 +32,7 @@ impl TokenRightsRow {
     /// The lowest scope that opens the row's routes.
     pub fn needed_scope(self) -> ApiTokenScope {
         match self {
-            Self::ReadDiagram => ApiTokenScope::Read,
+            Self::ListDiagrams | Self::ReadDiagram => ApiTokenScope::Read,
         }
     }
 }
@@ -36,12 +41,20 @@ impl TokenRightsRow {
 pub type V1Route = RuledRoute<TokenRightsRow>;
 
 /// Every route of `/v1`.
-pub const V1_ROUTE_RULES: &[V1Route] = &[V1Route {
-    method: Method::GET,
-    path: DIAGRAM_PATH,
-    row: TokenRightsRow::ReadDiagram,
-    audit_kinds: WRITES_NO_EVENT,
-}];
+pub const V1_ROUTE_RULES: &[V1Route] = &[
+    V1Route {
+        method: Method::GET,
+        path: DIAGRAMS_PATH,
+        row: TokenRightsRow::ListDiagrams,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: DIAGRAM_PATH,
+        row: TokenRightsRow::ReadDiagram,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+];
 
 /// Builds the routes of `/v1`, each only when the table has a line for it.
 pub type V1Router = RuledRouter<TokenRightsRow>;
