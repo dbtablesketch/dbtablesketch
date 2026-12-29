@@ -122,7 +122,7 @@ jobs:
       - if: needs.changes.outputs.rust == 'true' && matrix.os != 'ubuntu-latest'
         run: cargo test --locked
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.152
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
@@ -608,7 +608,7 @@ jobs:
       - if: needs.changes.outputs.rust == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - if: needs.changes.outputs.rust == 'true'
-        uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9.152
       - if: needs.changes.outputs.rust == 'true'
