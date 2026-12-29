@@ -121,21 +121,44 @@ describe("ci.yml", () => {
     }
   });
 
-  test("DR-02.1 the server e2e job runs on Rust or JavaScript changes and is a no-op otherwise", () => {
-    const steps = ciWorkflow.jobs["server-e2e"]?.steps ?? [];
-    const noOps = steps.filter(
-      (step) =>
-        step.if === "needs.changes.outputs.rust != 'true' && needs.changes.outputs.js != 'true'",
-    );
-    expect(noOps).toHaveLength(1);
-    expect(noOps[0]?.run).toStartWith("echo ");
-    const real = steps.filter((step) => step !== noOps[0]);
-    expect(real.length).toBeGreaterThan(0);
-    for (const step of real) {
-      expect(step.if ?? "").toContain(
-        "needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'",
+  test("DR-02.1 the server e2e jobs run on Rust or JavaScript changes and are no-ops otherwise", () => {
+    for (const jobName of ["server-e2e-build", "server-e2e"]) {
+      const steps = ciWorkflow.jobs[jobName]?.steps ?? [];
+      const noOps = steps.filter(
+        (step) =>
+          step.if === "needs.changes.outputs.rust != 'true' && needs.changes.outputs.js != 'true'",
       );
+      expect(noOps, jobName).toHaveLength(1);
+      expect(noOps[0]?.run).toStartWith("echo ");
+      const real = steps.filter((step) => step !== noOps[0]);
+      expect(real.length, jobName).toBeGreaterThan(0);
+      for (const step of real) {
+        expect(step.if ?? "", jobName).toContain(
+          "needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'",
+        );
+      }
     }
+  });
+
+  test("DR-02.1 the server e2e shards test the one server that was built, and compile nothing", () => {
+    const job = ciWorkflow.jobs["server-e2e"] as {
+      needs?: string[];
+      strategy?: { matrix?: { shard?: string[] } };
+      steps?: { run?: string; with?: Record<string, unknown> }[];
+    };
+    expect(job.needs).toContain("server-e2e-build");
+    const shards = job.strategy?.matrix?.shard ?? [];
+    expect(shards).toEqual(shards.map((_, index) => `${index + 1}/${shards.length}`));
+    expect(shards.length).toBeGreaterThan(1);
+    const steps = job.steps ?? [];
+    const runs = steps.map((step) => step.run ?? "");
+    expect(runs).toContain("bun run test:server-e2e --shard=${{ matrix.shard }}");
+    expect(runs.some((run) => /\bcargo\b|build:server/.test(run))).toBe(false);
+    expect(steps.some((step) => step.with?.name === "server-build")).toBe(true);
+    // An artifact's name is taken once in a run, so each shard's report has the shard in its name.
+    expect(
+      steps.some((step) => step.with?.name === "junit-server-e2e-${{ strategy.job-index }}"),
+    ).toBe(true);
   });
 
   test("DR-02.1 the changes job maps files to areas", () => {

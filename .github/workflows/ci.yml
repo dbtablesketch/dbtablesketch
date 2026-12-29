@@ -380,7 +380,7 @@ jobs:
 
   # Runs on every change (W5): any acceptance file, test or README edit can break the rules.
   # It runs the script tests and every package's and app's Vitest suite itself for JUnit
-  # reports, and reads the JUnit reports the e2e shards, the server e2e job, the performance job,
+  # reports, and reads the JUnit reports the e2e shards, the server e2e shards, the performance job,
   # the Rust jobs and the server's PostgreSQL run upload, so it waits for them. A suite whose
   # job was a no-op has no report, and its tests count as not run (scripts/acceptance.ts,
   # criterionPassed).
@@ -536,33 +536,16 @@ jobs:
   # Every test starts its own server on a free port with a fresh data folder. The tests of the real
   # sign-in provider share one Keycloak in a container (TM-08.2, TM-10). Runs when the server or the
   # app changed.
-  server-e2e:
-    name: server e2e
+  server-e2e-build:
+    name: server e2e build
     needs: [changes, wasm]
-    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    # The system of the jobs that run the binary.
     runs-on: ubuntu-24.04
     steps:
       - if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.js != 'true'
-        run: echo "No Rust, JavaScript or TypeScript changes, nothing to test against the server."
+        run: echo "No Rust, JavaScript or TypeScript changes, nothing to build."
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
-        name: Passwords for Keycloak, made for this run
-        run: |
-          for name in KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_PERSON_PASSWORD KEYCLOAK_CLIENT_SECRET; do
-            value="$(openssl rand -hex 24)"
-            echo "::add-mask::$value"
-            echo "$name=$value" >> "$GITHUB_ENV"
-          done
-      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
-        name: Start Keycloak, the real sign-in provider (TM-08.2); it starts up during the builds
-        run: |
-          docker run --detach --name keycloak --publish 127.0.0.1:8080:8080 \
-            --env KC_BOOTSTRAP_ADMIN_USERNAME=admin \
-            --env KC_BOOTSTRAP_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" \
-            --env KEYCLOAK_PERSON_PASSWORD --env KEYCLOAK_CLIENT_SECRET \
-            --volume "$PWD/apps/web/tests/server/real-provider/realm.json:/opt/keycloak/data/import/realm.json:ro" \
-            quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
@@ -592,7 +575,82 @@ jobs:
         run: cargo build -p dbtablesketch-server --locked
         # The commit the app's build reads from git, so both link the same source (SV-09.2).
         env:
+          # Smaller to hand on; a backtrace needs no more than the lines.
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
           DBTABLESKETCH_COMMIT: ${{ github.sha }}
+      # In a tar file, since an artifact does not keep that the binary can be run.
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Pack the binary and the app for the jobs that test them
+        run: |
+          tar --create --zstd --file "$RUNNER_TEMP/server-build.tar.zst" target/debug/dbtablesketch apps/web/build
+          ls -lh "$RUNNER_TEMP/server-build.tar.zst"
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-build
+          path: ${{ runner.temp }}/server-build.tar.zst
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  # Five runners share the tests (Playwright's shards, split by test). None of them compiles anything:
+  # they unpack what the job above has built.
+  server-e2e:
+    name: server e2e (${{ matrix.shard }})
+    needs: [changes, wasm, server-e2e-build]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/5, 2/5, 3/5, 4/5, 5/5]
+    # ubuntu-24.04, not ubuntu-latest (26.04): Playwright's --with-deps fonts are missing there (#548).
+    runs-on: ubuntu-24.04
+    steps:
+      - if: needs.changes.outputs.rust != 'true' && needs.changes.outputs.js != 'true'
+        run: echo "No Rust, JavaScript or TypeScript changes, nothing to test against the server."
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Passwords for Keycloak, made for this run
+        run: |
+          for name in KEYCLOAK_ADMIN_PASSWORD KEYCLOAK_PERSON_PASSWORD KEYCLOAK_CLIENT_SECRET; do
+            value="$(openssl rand -hex 24)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Start Keycloak, the real sign-in provider (TM-08.2); it starts up during the steps below
+        run: |
+          docker run --detach --name keycloak --publish 127.0.0.1:8080:8080 \
+            --env KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+            --env KC_BOOTSTRAP_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" \
+            --env KEYCLOAK_PERSON_PASSWORD --env KEYCLOAK_CLIENT_SECRET \
+            --volume "$PWD/apps/web/tests/server/real-provider/realm.json:/opt/keycloak/data/import/realm.json:ro" \
+            quay.io/keycloak/keycloak:26.8.4 start-dev --import-realm
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        run: bun install --frozen-lockfile
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The core's WebAssembly modules from the wasm job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-modules
+          path: apps/web/src/lib/core/wasm-modules
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: The binary and the app from the job server-e2e-build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: server-build
+          path: ${{ runner.temp }}
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        name: Unpack them where a build puts them
+        run: tar --extract --zstd --file "$RUNNER_TEMP/server-build.tar.zst"
+      # The app's tsconfig extends one that SvelteKit writes, and Playwright reads it.
+      - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
+        working-directory: apps/web
+        run: bunx --bun svelte-kit sync
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -613,20 +671,20 @@ jobs:
       - if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true'
         name: Playwright tests against the server
         working-directory: apps/web
-        run: bun run test:server-e2e
+        run: bun run test:server-e2e --shard=${{ matrix.shard }}
         env:
           KEYCLOAK_ADDRESS: http://127.0.0.1:8080
       - if: failure() && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-results-server-e2e
+          name: playwright-results-server-e2e-${{ strategy.job-index }}
           path: apps/web/test-results/
           retention-days: 1
       # Pictures of the canvas that a person looks at; nothing compares them.
       - if: always() && (needs.changes.outputs.rust == 'true' || needs.changes.outputs.js == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pictures-server-e2e
+          name: pictures-server-e2e-${{ strategy.job-index }}
           path: apps/web/test-results/pictures/
           retention-days: 3
           if-no-files-found: ignore
@@ -635,7 +693,7 @@ jobs:
         name: JUnit report for the acceptance check
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-server-e2e
+          name: junit-server-e2e-${{ strategy.job-index }}
           path: apps/web/test-results/server-e2e-junit.xml
           retention-days: 1
           if-no-files-found: ignore
@@ -958,6 +1016,7 @@ jobs:
         acceptance,
         roadmap,
         e2e,
+        server-e2e-build,
         server-e2e,
         server-postgres,
         performance,
