@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue patch-contract-and-prompts part N from docs/plans/tasks/patch-contract-and-prompts/README.md.
+Continue patch-contract-and-prompts part N from docs/plans/archive/patch-contract-and-prompts/README.md.
 ```
 
 The session then:

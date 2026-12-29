@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 331 features accepted, 1108 / 1389 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 331 features accepted, 1119 / 1389 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -250,9 +250,9 @@ in [HISTORY.md](HISTORY.md).
   `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code`,
   `discussions-server`, `single-sign-on`, `live-editor`, `presence`, `discussions-panel`,
   `discussion-badges`, `large-diagram-pictures` and `discussions-live-and-mails` too, so every task of
-  0.4.0 is merged. Running: its docs, `docs-for-beta-3` (#1293 for #281), and
-  `patch-contract-and-prompts` (#1285 for #204, the first of 0.5.0); then the beta of 0.4.0, `release-upgrades`
-  (for #1270) and `api-tokens` (for #205), and on in the order of `03-feature-scope.md`,
+  0.4.0 is merged. Of 0.5.0, `patch-contract-and-prompts` is merged. Running: the
+  docs of 0.4.0, `docs-for-beta-3` (#1293 for #281), and `release-upgrades` (for
+  #1270); then the beta of 0.4.0 and `api-tokens` (for #205), and on in the order of `03-feature-scope.md`,
   Building order of Phase 4 and Phase 4b; several may run
   at once (owner, 2026-12-27).
 - The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
@@ -265,6 +265,14 @@ in [HISTORY.md](HISTORY.md).
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
   only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
   of `proposals-server` and `proposals-panel`.
+- The patch format and the prompts merged and folded (#1285 for #204, #202 and
+  #203, part issues #1280 to #1284; plan in
+  `archive/patch-contract-and-prompts/`): Tools > AI prompts, `/agents.md`, and
+  the format of `#patch=` links as a JSON Schema on the website. Open: AL-03.1
+  waits for `api-reading`, AL-03.4 for `api-creating`, AL-02.2 and AL-02.3 for
+  `mcp-setup-and-reference`. The task that builds proposals decides whether a
+  proposal's `table.add` may carry `records` (D30 says that a proposal cannot
+  change sample rows).
 - Discussions live, with mentions and mails, merged and folded (#1278 for #175
   and #1057, part issues #1271 to #1277; plan in
   `archive/discussions-live-and-mails/`): what others write shows at once, `@`
@@ -939,3 +947,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-29: Merged discussions live, with mentions and mails (#1278, seven
   parts): 17 criteria ticked, 1108 / 1389; archived. Every task of 0.4.0 is
   merged now. TM-08.9's test waits for a fade that may be called off.
+- 2026-12-29: Merged the patch format and the prompts (#1285, five parts):
+  11 criteria ticked, 1119 / 1389; archived. The first task of 0.5.0.
