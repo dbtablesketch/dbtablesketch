@@ -129,7 +129,8 @@ export function buildAgentsText(siteAddress: string): string {
     "",
     "## More",
     "",
-    `- Prompts with these rules for any chat: <${appAddress}tools/ai-prompts>`,
+    // Without the page's own address, which GitHub Pages answers with the app but status 404.
+    `- Prompts with these rules for any chat: Tools > AI prompts in the app, <${appAddress}>`,
     `- The docs as text: <${siteAddress}/llms.txt>`,
     `- The source code: <${repositoryUrl}>`,
     "",
