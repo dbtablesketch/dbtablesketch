@@ -176,6 +176,8 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- On a server, the account page says to the last admin why they cannot delete their account: somebody else has to be made an admin first. Before, it said that no admin can.
+- On a server, the notice that live editing is not available says that you see the changes of others after a reload. Before, it said that others see yours only then, which is not so when their own connection is live.
 - On a server, making the thumbnail of a very large diagram, and the image of a public one, no longer stops the page for a few seconds while you type or move a table: both are drawn in small steps, and look as before.
 - A control of the canvas that is out of view, such as the palette button of a selected group or note that reaches past the edge, comes into view when you reach it with the keyboard.
 - Shift-click on a column's row on the canvas adds its table to the selection, or takes it out, as on the table's name. Before, it left nothing selected.

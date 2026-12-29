@@ -254,7 +254,10 @@ describe("the account client", () => {
   test("AC-02.5 the admin's deletion comes back as last_admin", async () => {
     const { client } = fakeFetch([
       jsonResponse(409, {
-        error: { code: "last_admin", message: "The instance admin cannot delete their account." },
+        error: {
+          code: "last_admin",
+          message: "This is the last instance admin. Make somebody else an admin first.",
+        },
       }),
     ]);
 

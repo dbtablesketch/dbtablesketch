@@ -166,12 +166,12 @@ test("AC-02.1 a wrong password shows under the field and deletes nothing", async
   expect(((await diagrams.json()) as unknown[]).length).toBe(2);
 });
 
-test("AC-02.5 the admin sees why they cannot delete their account", async ({ page }) => {
+test("AC-02.5 the last admin sees why they cannot delete their account", async ({ page }) => {
   await setUpThroughApi(page.request);
   await openAccountPage(page, admin.email);
 
   await expect(deleteAccountSection(page)).toContainText(
-    "The instance admin cannot delete their account.",
+    "You are the last admin, so you cannot delete your account. Make somebody else an admin first.",
   );
   await expect(page.getByRole("button", { name: "Delete account" })).toHaveCount(0);
 });

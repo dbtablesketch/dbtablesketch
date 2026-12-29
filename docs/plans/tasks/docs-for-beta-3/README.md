@@ -85,50 +85,38 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4 wrote `self-hosting/single-sign-on.md` and
-  `audit-log.md`, both in the sidebar after `email.md`, and Live connections in
-  `https-and-proxy.md`: WebSocket in the nginx example (Caddy needs nothing), how
-  to see that it works, and what a proxy's headers do to embeds.
-- Beside them: `database.md` has Several servers on one database; everything in
-  the list "For part 4" is in `accounts-and-settings.md`, `email.md`,
-  `configuration.md`, `live-editing.md` and `teams.md`; `users.md` says that a
-  suspended person cannot sign in at the provider either.
-- Every `DBTABLESKETCH_SSO_*` variable (ten) has its row in the table of
-  `configuration.md`, compared with `config.rs` by hand.
-- What shows it (`crates/dbtablesketch-server/tests/` unless named):
-  - Single sign-on: `single_sign_on*.rs`, `password_sign_in_off.rs`,
-    `apps/web/tests/server/single-sign-on-*.spec.ts` and
-    `settings-single-sign-on.spec.ts`. The steps for Keycloak follow
-    `real-provider/realm.json`, with the names of buttons and fields from the
-    source of its admin console at 26.8.4, not clicked through.
-  - Audit log: `audit_*.rs`, `apps/web/tests/server/audit-log.spec.ts`, the kinds
-    in `features/audit/kind.rs`.
-  - Live connections: `live_connection.rs`, `features/live/connection.rs` (a ping
-    every 19 seconds), two servers in `live_order.rs` (RT-04.9). The lines for
-    nginx are those of its own documentation. No test runs nginx or Caddy, and
-    none sends `Cross-Origin-Opener-Policy`: that it can break the private embed
-    follows from its window using `window.opener`.
-- CI: `99ce77a1` had no failure when this part pushed; the e2e jobs, `server e2e`,
-  `js` and `website build` had not finished, and the push cancels them.
-  CI on this part's commit is open: part 5 reads it first. Not run yet:
-  `configuration-page.test.ts` and `docs-page-order.test.ts` with the changed
-  pages. Passed here: format, lint, the site's type check, `links.ts` and
-  `no-em-dash.ts`. The type check of `apps/web` was not run (no WASM here).
-- Checked by the adviser on the tick, the push and the files of `3ac40137`; the adviser reads its pages while part 5 runs and sends what is found into the tab.
-- Left: part 5.
-- For part 5:
-  - Two wordings of the app to mend. `adminCannotDeleteAccount` in `en.ts` says
-    "The instance admin cannot delete their account.", but only the last admin
-    sees it, and another admin can delete theirs. The menu under Users says it
-    right: "You are the last admin. Make somebody else an admin first."
-  - The notice "Others see your changes after a reload." (`live-messages.ts`,
-    `unavailable`) is not what happens when only this person has no live
-    connection: others who are live see the save at once, and this person sees
-    theirs only after a reload (`live-unavailable.spec.ts`).
-    `https-and-proxy.md` quotes only its first sentence.
-  - `getting-started.md` lists the self-hosting pages and has none of the new
-    ones; look whether it should.
+- Done: parts 1 to 5. Part 5 read all 38 pages of `docs/wiki/` and corrected these:
+  - `editor/export.md` has PDF; `editor/saving.md` has Start from a template, and
+    `index.md` and `getting-started.md` link it.
+  - `getting-started.md` has Work together, and names Users and Email among the
+    next steps of a new server.
+  - `editor/canvas.md`: the right panel has Discussions on a server.
+    `editor/selecting-and-editing.md`: Shift-click on a column.
+    `editor/links-and-tools.md`: the cards of the tools.
+  - `self-hosting/audit-log.md`: public links that were replaced (the adviser's
+    note). `self-hosting/users.md`: which teams the page names.
+    `self-hosting/https-and-proxy.md`: the new notice.
+  - The other pages needed no change.
+- Two wordings of the app, in a commit of their own, with their tests, two lines in
+  `CHANGELOG.md`, and the texts of AC-02.5 and RT-07.7 (both stay ticked):
+  `adminCannotDeleteAccount` in `en.ts` and `unavailable` in `live-messages.ts`.
+- How it was checked: every bold word of the pages was searched in the app's texts by
+  a script, and those it did not find were looked at by hand; templates and PDF were
+  read in the code and against TP-01 and EX-15. Every page of `working-together/` and
+  `self-hosting/` is linked from another one.
+- Left out: `/tools/ai-prompts` and Import of a patch, since #1285 is not in
+  `develop`. When it is merged, `editor/links-and-tools.md`, `editor/import.md` and
+  `editor/export.md` (Markdown for AI) need them.
+- Passed here: format, lint, the type checks but for `apps/web` (its five errors are
+  the WASM modules, not built here), `links.ts` and `no-em-dash.ts`. Only CI runs the
+  tests: `live-unavailable.spec.ts`, `account-deletion.spec.ts`,
+  `account-client.test.ts` and the site's own.
+- CI on the head commit: part 5 waits for it, and then runs `gh pr ready`.
+- For the adviser: somebody who can only view or comment gets no notice without a live
+  connection (`live-saving.svelte.ts`, `canChange`), though what it says now is true
+  for them too. Whether to show it to them is open; nothing was changed.
+- Left: nothing in this plan.
 - Decisions: D1 to D4, none new.
-- Files: `docs/wiki/self-hosting/`, `docs/wiki/working-together/teams.md`,
-  `docs/wiki/working-together/live-editing.md`.
+- Files: `docs/wiki/`, `apps/web/src/lib/i18n/en.ts` and `live-messages.ts`, their
+  tests, `CHANGELOG.md`, `docs/plans/acceptance/`.
 - Open questions: none.
