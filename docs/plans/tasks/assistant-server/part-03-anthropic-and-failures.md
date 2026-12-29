@@ -16,6 +16,8 @@ Whatever goes wrong at the provider has one code and one sentence.
 - The Messages API: `system` beside the messages, `content_block_start`, `input_json_delta`, `message_delta` with the stop reason, `ping`, an `error` event after a 200, `cache_control` after the instructions and the contract, which are the same each time.
 - Billing: 402, and 429 with a spend code, differ by provider; the codes are in their error pages.
 - The provider's message can hold part of a key: it is dropped where the answer is read, not where it is shown.
+- No test runs on this laptop (owner, again on 2026-12-30), and `cargo clippy` runs without `--all-targets`, once near the end of the part and never beside another check: CI lints the tests.
+- Begin with the check runs of `7262dba1`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
