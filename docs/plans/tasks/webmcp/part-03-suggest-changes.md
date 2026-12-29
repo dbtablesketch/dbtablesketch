@@ -17,6 +17,12 @@ An agent shows what it would change, and can change nothing.
 - `readLinkChanges` (`apps/web/src/lib/features/diagram-links/link-changes.ts`) checks a patch from outside: its size, its depth, its shape. `take-to-ai/read-answer.ts` uses it for a chat's answer.
 - The undo label is the caller's to give (D6 of change-review).
 - `versionsReadOnlyReason()` in `diagram-editor.svelte` says why a person may not change the diagram, live changes of the level included. The tool is offered only while there is no such reason.
+- Small, first: `notKeptLines` in `open-schema.ts` names a skipped statement as the core gives it. Look how long that can be (a dump's `INSERT` of megabytes): cut each entry to about 200 characters, or say in Handoff where the core already does.
+- The laptop runs short of memory when two type checks run at once (2026-12-29): run `bun run check` once at the end, not between the steps, and nothing beside it.
+- `suggest_changes` returns at `onShown`. When `show` is refused, `onShown` is never called: race the two, and leave no promise unhandled when the review is closed later.
+- The operation's number in an answer is as the contract counts: say it as the review's words do ("change 2"), and which operation it is by its `op`.
+- AL-03's rules for a proposal (what a patch may not hold, such as `diagram.update` or `records.set`, D30): a review that cannot show something must not let it through. Look at what `patch.review` refuses already, and name what else has to be refused here.
+- Begin with the check runs of `1dc23341`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
