@@ -107,6 +107,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Local checks: Prettier, ESLint and the type check, whose only errors are the five imports of the WebAssembly modules that are not built here. No Rust changed.
 - For part 4, first: read the check runs of part 3's commit and fix what failed. Compare "first load" in the js job's log with the one of `1673c0fc`.
 - Files: the ones above, `apps/web/src/lib/features/shell/diagram-editor.svelte` (what the editor gives the tools); steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts` and `change-review-pages.ts`.
+- Checked by the adviser on the commit d3b1f931 and its files, nothing to fix; its CI was still open.
 - Left: parts 4 and 5.
 - Decisions: D1 to D8.
 - Open questions: none.
