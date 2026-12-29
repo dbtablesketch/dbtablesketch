@@ -73,12 +73,16 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
         </div>
         <dl className="relative grid grid-cols-2 gap-x-4 gap-y-6 border-t bg-fd-background px-5 py-6 sm:px-10 lg:grid-cols-4">
           {projectFacts(shownRelease !== null).map(({ id, subject, value, Icon }) => (
-            <div key={id} className="flex items-center gap-3 max-sm:flex-col max-sm:items-start">
-              <TintedIcon Icon={Icon} />
-              <div>
-                <dt className="text-xs text-fd-muted-foreground">{subject}</dt>
-                <dd className="text-sm font-semibold">{value}</dd>
-              </div>
+            // A group in a dl may hold only dt and dd, so the icon stands inside the dt.
+            <div key={id} className="relative flex flex-col sm:justify-center sm:pl-12">
+              <dt className="text-xs text-fd-muted-foreground">
+                <TintedIcon
+                  Icon={Icon}
+                  className="max-sm:mb-3 sm:absolute sm:top-1/2 sm:left-0 sm:-translate-y-1/2"
+                />
+                {subject}
+              </dt>
+              <dd className="text-sm font-semibold">{value}</dd>
             </div>
           ))}
         </dl>

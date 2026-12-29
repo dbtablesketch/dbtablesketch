@@ -10,7 +10,8 @@ export function GithubStarBadge({ countText }: GithubStarBadgeProps) {
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
       <StarIcon aria-hidden="true" className="size-3.5" />
-      GitHub
+      {/* The space keeps the text "GitHub 1.2k", which the link's label starts with (WCAG 2.5.3). */}
+      {"GitHub "}
       {countText !== null && (
         <span
           data-star-count
