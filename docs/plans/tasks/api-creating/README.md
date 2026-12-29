@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/api-creating` | 2026-12-29 |
 | Branch | `feat/api-creating` from `origin/develop` at `8025a20e`; each part pulls it first | 2026-12-29 |
 | Commits | `<type>:[#210] summary` | 2026-12-29 |
-| Pull request | PULL_REQUEST (draft; part 6 marks it ready) | 2026-12-29 |
+| Pull request | #1347 (draft; part 6 marks it ready) | 2026-12-29 |
 | CI | every part | 2026-12-29 |
 | Issues | #210 (AP-06), with #214 (AP-10), #209 (AP-05), #205 (AP-01), #213 (AP-09) and #204 (AL-03); part sub-issues #1341 to #1346 (label `part`) | 2026-12-29 |
 | Criteria | AP-06.1 to AP-06.7, AP-10.5 to AP-10.7, and what waited for this route: AP-05.2, AP-09.3, AL-03.4, and AP-01.4's `insufficient_scope` on a real route (AP-01.4 itself is ticked after `proposals-server`) (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
