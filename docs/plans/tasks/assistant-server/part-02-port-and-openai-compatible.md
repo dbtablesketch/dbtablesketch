@@ -17,6 +17,9 @@ A question goes out and text, tool calls and an end come back as a stream.
 - Chat Completions: tool calls come in pieces by `index`, `[DONE]` ends the stream, `max_completion_tokens` and `max_tokens` differ by server, `usage` comes only when asked for, and an error can come as an event after a 200. Read which local servers know which field before choosing.
 - Local servers leave out what they do not know, or send a call whole in one piece, or without an id.
 - Tests have servers of their own in `crates/dbtablesketch-server/tests/common/` (`fake_openid_provider.rs`, `fake_smtp_server.rs`).
+- New from the owner (2026-12-30, D37 and AI-13, planned in pull request #1367, not on this branch yet): later each person can use a key of their own, in a task after `assistant-findings`. Build nothing of it now, but leave room: the port and everything that asks a provider take the provider (kind, address, model, key, bounds) as a value for this one question. Only the place that begins a question calls `working_settings`; no adapter, loop or tool reads the instance's settings or a global client with a key in it. Write this as a Decision (D9), it holds for parts 2 to 8.
+- The migration: `api-creating` merges first and has a 0025 too, so this one becomes 0026 when develop is brought in (part 9).
+- Begin with the check runs of `d0d7e250`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
