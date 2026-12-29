@@ -84,6 +84,7 @@ describe("ci.yml", () => {
   test("DR-02.1 area jobs run as no-ops when their area did not change", () => {
     for (const [job, area] of [
       ["rust", "rust"],
+      ["rust-tests", "rust"],
       ["js", "js"],
       ["e2e", "js"],
       ["performance", "canvas"],
@@ -297,9 +298,10 @@ describe("ci.yml", () => {
     ]) {
       expect(areasFor([file]).rust, file).toBe(true);
     }
-    const steps = ciWorkflow.jobs.rust?.steps ?? [];
-    const runs = steps.map((step) => step.run ?? "");
-    expect(runs).toContain("bun scripts/ci/openapi-breaks.ts");
+    const runsOf = (jobName: string) =>
+      (ciWorkflow.jobs[jobName]?.steps ?? []).map((step) => step.run ?? "");
+    expect(runsOf("rust")).toContain("bun scripts/ci/openapi-breaks.ts");
+    const runs = runsOf("rust-tests");
     // The tests write the codes they get before the check reads them, from the same file.
     const recordFile = "$RUNNER_TEMP/v1-codes.txt";
     const testsAt = runs.findIndex((run) => run.includes("cargo nextest run"));
@@ -429,7 +431,9 @@ describe("ci.yml", () => {
       const clippyRuns = runsOf(jobName).filter((run) => run.includes("cargo clippy"));
       expect(clippyRuns.some((run) => run.includes("-D warnings"))).toBe(true);
     }
-    expect(runsOf("rust").some((run) => run.includes("cargo nextest run"))).toBe(true);
+    // The tests have a disk of their own: with the lints and the release builds they filled one.
+    expect(runsOf("rust-tests").some((run) => run.includes("cargo nextest run"))).toBe(true);
+    expect(runsOf("rust").some((run) => run.includes("cargo nextest run"))).toBe(false);
     expect(runsOf("rust-desktop")).toContain("cargo test --locked");
   });
 
