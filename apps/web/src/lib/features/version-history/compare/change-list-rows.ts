@@ -165,7 +165,7 @@ export type ListWindow = {
 
 /** Where each row starts; the last entry is the height of them all. */
 export function listOffsets(
-  rows: readonly ChangeListRow[],
+  rows: readonly { key: string }[],
   measuredHeights: ReadonlyMap<string, number>,
 ): number[] {
   return rowOffsets(rows, (row) => measuredHeights.get(row.key) ?? estimatedRowHeight);

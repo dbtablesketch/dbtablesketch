@@ -250,6 +250,26 @@ pub fn apply_as_one_step(
         label,
         merge_key,
         operations,
+        is_whole: false,
+        prepared_paste: None,
+        dbml_text: None,
+    };
+    apply_batch_as_one_step(state, environment, batch)
+}
+
+/// `apply_as_one_step` for changes that were seen as a whole: the step goes back whole or not at all,
+/// as an import does.
+pub(super) fn apply_whole_as_one_step(
+    state: &mut CoreState,
+    environment: &mut dyn CoreEnvironment,
+    label: &str,
+    operations: &[Value],
+) -> Result<AppliedStep, CoreFailure> {
+    let batch = Batch {
+        label,
+        merge_key: None,
+        operations,
+        is_whole: true,
         prepared_paste: None,
         dbml_text: None,
     };
@@ -270,6 +290,7 @@ pub fn apply_import_as_one_step(
         label: "Import",
         merge_key: None,
         operations,
+        is_whole: true,
         prepared_paste: Some(prepared_paste),
         dbml_text,
     };
@@ -281,6 +302,8 @@ struct Batch<'request> {
     label: &'request str,
     merge_key: Option<String>,
     operations: &'request [Value],
+    /// Whether the step goes back only whole, whatever its operations are.
+    is_whole: bool,
     prepared_paste: Option<&'request ClipboardPayload>,
     dbml_text: Option<String>,
 }
@@ -326,13 +349,13 @@ fn apply_batch_as_one_step(
         label,
         merge_key,
         operations,
+        is_whole,
         prepared_paste,
         dbml_text,
     } = batch;
     #[cfg(feature = "live")]
     if state.live.is_some() {
-        let is_import = prepared_paste.is_some();
-        return apply_own_step(state, environment, label, merge_key, operations, is_import);
+        return apply_own_step(state, environment, label, merge_key, operations, is_whole);
     }
     refuse_unwritable_choice(state, operations)?;
     state.prepare_text_for_change();
@@ -352,8 +375,7 @@ fn apply_batch_as_one_step(
     let touched = batch.change.touched().to_vec();
     let schema_changed = batch.change.is_schema_changed();
     let dialect_change = batch.change.dialect_change().cloned();
-    let is_whole =
-        prepared_paste.is_some() || batch.undo_steps.iter().any(Change::needs_whole_step);
+    let is_whole = is_whole || batch.undo_steps.iter().any(Change::needs_whole_step);
     state.history.record(HistoryEntry {
         label: label.to_string(),
         merge_key,

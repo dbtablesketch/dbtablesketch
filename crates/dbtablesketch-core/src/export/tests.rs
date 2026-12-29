@@ -457,12 +457,13 @@ fn large_diagram(table_count: usize) -> Diagram {
 fn markdown_for_ai_of_2000_tables_does_not_grow_with_their_square() {
     let document = large_diagram(2_000);
     let exporter = exporter_for("markdown_ai").expect("the Markdown exporter");
+    let options = Map::from_iter([("with_ids".to_owned(), json!(true))]);
     let started = Instant::now();
     let output = exporter
         .write(&ExportInput {
             document: &document,
             whole_document: &document,
-            options: &Map::new(),
+            options: &options,
             exported_at: 0,
         })
         .expect("the export");
@@ -472,6 +473,7 @@ fn markdown_for_ai_of_2000_tables_does_not_grow_with_their_square() {
     };
     assert_eq!(text.matches("| FK -> table_").count(), 4_000);
     assert_eq!(text.matches("\n- Group ").count(), 2_000);
+    assert_eq!(text.matches("\n- group Group ").count(), 2_000);
     println!("2,000 tables as Markdown for AI: {elapsed:?}");
     assert!(
         elapsed < Duration::from_secs(5),

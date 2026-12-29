@@ -10,14 +10,18 @@ mod changes;
 #[cfg(feature = "live")]
 mod growth;
 mod history;
+mod layout_changes;
 mod link_ids;
 mod link_layout;
 mod link_patch;
 mod list_change;
 mod other_batch;
 mod patch_fields;
+mod patch_review;
 mod revert;
 mod revert_fit;
+mod review_comparisons;
+mod review_digest;
 
 #[cfg(feature = "live")]
 pub(crate) use apply::{AfterOperation, pass_over, require_operations, run_live_operations};
@@ -44,6 +48,8 @@ pub(crate) use link_ids::names_other_objects;
 pub use link_patch::REFUSED_OPERATIONS;
 pub use list_change::ListChange;
 pub(crate) use other_batch::apply_other_batch;
+pub use patch_review::REFUSED_IN_PROPOSALS;
+pub(crate) use patch_review::patch_review_request;
 pub use revert::{Revert, RevertMode, Reverted, revert_changes, revert_with, turn_back};
 
 #[cfg(test)]

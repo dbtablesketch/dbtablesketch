@@ -27,6 +27,8 @@ export async function openSample(
   page: Page,
   side: Side,
   sampleId: SampleId = "online-shop",
+  /** For the real side: the file's text where a test changes something in it, but for its id. */
+  changedText?: string,
 ): Promise<void> {
   const { diagram } = readFixture(sampleId);
   if (side === "preview") {
@@ -44,7 +46,7 @@ export async function openSample(
       { key: `dbtablesketch.viewport.${diagram.id}`, savedView: view },
     );
     await withoutFileSystemAccess(page);
-    await openFixtureFile(page, sampleId);
+    await openFixtureFile(page, sampleId, changedText);
   }
   const tableTotal = diagram.schema.tables.length;
   await expect(tableCount(page)).toContainText(new RegExp(`(^|\\D)${tableTotal} tables`));

@@ -3,6 +3,7 @@
 // contract.
 import type { ColumnType } from "../generated/ColumnType";
 import type { Dialect } from "../generated/Dialect";
+import type { Index } from "../generated/Index";
 import type { NewColumn } from "../generated/NewColumn";
 import type { Operation } from "../operations";
 
@@ -171,6 +172,44 @@ export function examplePatch(dialect: Dialect): { version: 1; ops: Operation[] }
         op: "group.add",
         group: { id: "g1", name: "Shop", color: "#3b82f6" },
         member_ids: ["t1", "t2", "n1"],
+      },
+    ],
+  };
+}
+
+/**
+ * A primary key of several columns as a patch writes it, in "indexes" of its table: two columns with
+ * `primary_key` are two keys to the app, which is an error.
+ */
+export const exampleKeyOfSeveralColumns: Index = {
+  id: "i1",
+  name: null,
+  kind: "primary",
+  method: null,
+  parts: [
+    { column_id: "c1", order: "asc" },
+    { column_id: "c2", order: "asc" },
+  ],
+  comment: "",
+};
+
+/** A table with that key, which a test opens as a link does. */
+export function patchWithKeyOfSeveralColumns(dialect: Dialect): { version: 1; ops: Operation[] } {
+  const type = namedType(dialect === "sqlite" ? "integer" : "bigint");
+  return {
+    version: 1,
+    ops: [
+      {
+        op: "table.add",
+        table: {
+          id: "t1",
+          name: "order_products",
+          columns: [
+            { id: "c1", name: "order_id", type },
+            { id: "c2", name: "product_id", type },
+          ],
+          indexes: [exampleKeyOfSeveralColumns],
+        },
       },
     ],
   };

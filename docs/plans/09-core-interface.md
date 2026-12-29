@@ -687,6 +687,18 @@ Export details (settled 2026-11-30, while building the TypeScript core):
   foreign key to a table outside the scope keeps its target with "(not in
   this export)", and a group is listed when it holds a table of the scope,
   chosen itself or not (added 2026-12-23)
+- `markdown_ai` options (added 2026-12-29, AI-10.2, MC-03.3): `with_ids`
+  (default false) adds a second part, `## Ids`, behind the same bytes: one
+  line for each object of the scope with its kind, its name and its id, such
+  as `` - column orders.user_id: `<id>` ``. The kinds are `schema`, `table`,
+  `column`, `index`, `check`, `relationship`, `enum`, `group` and `note`, the
+  order that of the first part. A check without a name has its expression, a
+  note its number, a note in a group the group's name, and a group with
+  members outside the scope says how many. `revision`, a whole number, puts
+  `Revision: <n>` above the lines; without one (a diagram in a file) the line
+  is left out. With `level` `simple` only what that text shows has a line.
+  Another type of either fails with `invalid_request`. The
+  TypeScript core does not know them and writes the first part alone
 - Both cores write `sql`, `json`, `dbml`, `markdown_ai` and `laravel`; the
   other framework formats are Phase 2 (`03-feature-scope.md`) and fail with `unsupported`
   until then. Images (PNG, JPG, WebP, SVG) and the docs PDF are rendered by
@@ -704,8 +716,9 @@ from the canvas, which only holds what is on screen
 | `validate` | | current issues (also pushed as `issues`) |
 | `clipboard.copy` | `{ ids }` | `{ json, dbml }`: the UI writes both to the system clipboard (our JSON as a web custom format for exact pasting where the browser supports it, DBML as plain text for text editors and chats; fallback in `11-ui-architecture.md`, Clipboard) |
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
+| `patch.review` | `{ ops, gives_ids?, first_changes?, snap_step? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops }`: what a patch would do to the open document, which stays as it is (D30, AI-08; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
-| `patch.apply` | `{ ops, label, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing) |
+| `patch.apply` | `{ ops, label, digest?, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing), or with `digest` those of a review on any diagram (AI-08.3; settled below) |
 
 `sql.format` (settled 2026-12-24, TL-01) changes white space and, where asked,
 the case of words, and nothing else:
@@ -761,6 +774,77 @@ storage and sends their bytes: the core knows no version ids.
   `font_size` in the schema section. Neither are the diagram's name, settings
   and `meta`. A named schema is no kind of its own: a table or enum put in
   another one has a changed `schema_id`, and renaming a schema is not listed
+
+The answer of `patch.review` (2026-12-29, D30, PR-01.3, AI-08). The operations
+run on a copy of the open document, waiting batches included; the document, its
+history and its revision stay as they are, and no event goes out.
+
+- `bytes` is the document with them applied, without its code mode text.
+  `added`, `changed` and `removed` are those of `diff` from the document to
+  `bytes`; a patch that changes nothing has all three empty
+- `schemas` has the same three lists for named schemas, with the kind `schema`
+- `layout_changes` lists what `diff` leaves out, for objects the document has
+  before and after: `{ kind, id, table_id?, name, change }`, one entry for each
+  object and kind of change. `change` is `position`, `size`, `color`,
+  `font_size`, `collapsed`, `locked`, `line` (a relationship's shape or the way
+  its dashes flow) or `order` (a group among the groups, an index among those of
+  its table). So each operation a proposal may hold is listed somewhere when it
+  changes anything (PR-03.5)
+- `new_issues` and `solved_issues` are the issues (EX-12) the operations add and
+  take away, as `validate` gives them. Two are the same when they have the same
+  code and objects, whatever their message says
+- `first_changes` is `{ added, changed, removed, schemas }` of an earlier review
+  of the patch. `edited_since` names the objects in its `changed` lists with a
+  field whose value in the document is not its `before` any more:
+  `{ kind, id, table_id?, name, changes: [{ field, before, now }] }`. For
+  `column_order` only the columns `before` names count. An object that is gone
+  is not named, and without `first_changes` the list is empty
+- `digest` is the SHA-256, in lowercase hex, of `added`, `changed`, `removed` and
+  `schemas`, never of the layout. Added and removed objects count whole, but for
+  `color` and `font_size`, and changed ones with both values. What is hashed is
+  compact JSON with sorted keys, numbers as JavaScript writes them and each
+  list as a map by kind and id, so the order of the operations makes no
+  difference. The server makes the same one with the same core (PR-05.4)
+- An id the document has means that object. Every other id has to be made by an
+  earlier operation, and none may be made twice, also after its object was
+  deleted (`not_found`, `conflict`). Ids stay as they are; with
+  `gives_ids: true` each made object gets a new one
+- `ops` are the operations with their ids and, last, the `layout.move` that
+  places what had no position. They give the same diagram when they run again
+- New tables and notes without a position are laid out and placed as one block,
+  as an import is: beside the tables they are related to, else beside the
+  tables of their group, else right of the diagram, rounded to `snap_step`. The
+  block lies on nothing that was there, a group counting as the canvas draws
+  it. A copy of a table without a position is placed too, where `patch.apply`
+  leaves it 40 beside its source. Nothing that was there moves
+- What `$defs/proposal` of the patch contract does not allow fails with
+  `invalid_request`, a field nothing reads with `invalid_op` (AL-03.2, AL-03.3)
+- A failure has `details.op_index`. Its `message` has the names of the
+  document's objects in place of their ids (`users.email` for a column), and
+  the ids the patch's writer chose as they were written; `details.id` is the id
+- The TypeScript core answers `unsupported`
+
+`patch.apply` with `digest` applies what a review showed (2026-12-29, D30,
+AI-08.3). `ops` and `digest` are those of its answer.
+
+- The review is made again on the document as it is, waiting batches included,
+  with the ids as they are. When its digest is another one, the request fails
+  with `conflict`, changes nothing and announces nothing. Somebody who moved a
+  table or changed something that is not listed is not in the way
+- An operation that no longer runs fails as in `patch.review`, with
+  `details.op_index`: `not_found` for a table that was deleted since. So the app
+  makes a new review after any failure but `unsupported`
+- The document may have objects, and what `patch.review` refuses is refused.
+  What has no position is placed as there; the operations of a review bring
+  their places along
+- It is one undo step that goes back whole or not at all, as an import
+  (RT-05.5). In a live document it is sent as one batch, which the server takes
+  or refuses like any other. A change of somebody else that reaches the server at
+  the same moment meets it as it meets any batch (RT-01.3 to RT-01.6)
+- A `digest` that is no text, `null` too, fails with `invalid_request`, so a
+  caller that lost it never applies changes nobody saw. A diagram that is open
+  read-only, or that this person may not change, refuses with `unsupported`
+  before anything is tried
 
 Issue codes (settled 2026-11-30, `06-data-model.md`, Validation): errors
 `missing_reference`, `duplicate_table_name` (same schema, names compared
@@ -1549,39 +1633,17 @@ editing, the others to Tools.
 
 | Request | Payload | Result |
 | --- | --- | --- |
-| `patch.review` | `{ ops, first_changes?, gives_ids? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops? }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4) |
 | `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
 | `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
 | `live.expect_own` | `{ batch_id, label }` | the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
 
-`patch.review` (D30) runs the operations on a copy of the open document, waiting
-batches included:
-- `bytes` is the document with them applied, for the canvas. `added`, `changed`
-  and `removed` are those of `diff` from the document to `bytes`, `schemas` the
-  same three lists for named schemas, and `layout_changes` lists what `diff`
-  leaves out: place, size, color, collapsed and locked state, line shapes
-- Tables without a position are placed as `patch.apply` does. Ids stay as they
-  are, since the server has given them; the operations a proposal may not hold
-  fail with `invalid_request` (AL-03.2)
-- An operation that cannot run fails the request with its code and
-  `details.op_index`, and `message` has names in the place of ids
-- `first_changes` are the listed changes when the proposal was sent;
-  `edited_since` names those whose `before` is another one now, with both values
-- `digest` is a hash of `added`, `changed` with its values, `removed` with the
-  whole objects, and `schemas`, never of the layout. The server makes the same
-  one with the same core and compares them (PR-05.4)
-- `new_issues` and `solved_issues` are the issues (EX-12) that the operations
-  would add and take away (AI-05.3)
-- `gives_ids: true` is for an answer pasted from a chat (AI-10): made objects
-  get new ids as PR-01.3 has them, and `ops` answers the operations with them.
-  The server does it with the same function for proposals and for the assistant
-
-Applying a suggestion of the assistant or a pasted answer (Phase 4, D32) is
-`patch.apply` with `digest`, on a diagram that has objects. It takes the ids as
-they are, fails with `conflict` when the digest is another one by
-then, places what has no position as above, and is one undo step that goes back
-whole. In a live diagram it is sent as a batch like any other.
+`patch.review` and `patch.apply` with `digest` (D30, D32) are built, in Tools.
+For a proposal `first_changes` are the listed changes when it was sent.
+`gives_ids: true` is for a pasted answer (AI-10) and for the tools of an agent
+in the browser; the server asks for the ids with the same request, for
+proposals and for the assistant. How the app calls both is in
+`11-ui-architecture.md`, Review of changes.
 
 ## Temporary TypeScript core
 

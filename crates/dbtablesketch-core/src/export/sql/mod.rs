@@ -85,7 +85,7 @@ fn sql_dialect_for(dialect: Dialect) -> Result<&'static dyn SqlDialect, CoreFail
 }
 
 /// A boolean option: missing or `null` is the fallback, anything else but a boolean fails.
-fn boolean_option(
+pub(super) fn boolean_option(
     options: &Map<String, Value>,
     name: &str,
     fallback: bool,

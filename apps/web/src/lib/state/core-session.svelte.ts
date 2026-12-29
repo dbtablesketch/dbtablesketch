@@ -240,11 +240,20 @@ export class CoreSession {
     operations: Operation[],
     mergeKey: string | null = null,
   ): Promise<RequestResult<"apply">> {
-    this.codeWriter?.sendNow();
-    const applying = this.#sendWithinTableCap(
-      () => countAddedTables(operations),
-      () => this.#client.request("apply", { label, merge_key: mergeKey, ops: operations }),
+    return this.#applyWithinTableCap(label, operations, mergeKey, () =>
+      this.#client.request("apply", { label, merge_key: mergeKey, ops: operations }),
     );
+  }
+
+  /** Sends operations that change the open diagram: typed code first, then as `apply` says. */
+  async #applyWithinTableCap(
+    label: string,
+    operations: Operation[],
+    mergeKey: string | null,
+    send: () => Promise<RequestResult<"apply">>,
+  ): Promise<RequestResult<"apply">> {
+    this.codeWriter?.sendNow();
+    const applying = this.#sendWithinTableCap(() => countAddedTables(operations), send);
     this.#editStarted(applying);
     let applied: RequestResult<"apply">;
     try {
@@ -255,6 +264,31 @@ export class CoreSession {
     await this.#refreshSummary();
     this.#announceChange(label, mergeKey);
     return applied;
+  }
+
+  /**
+   * What a patch would do to the open diagram, which stays as it is (`patch.review`, AI-08). Typed
+   * code is part of the diagram it is tried on. Throws a CoreRequestError whose `op_index` is the
+   * operation that does not run.
+   */
+  async reviewPatch(patch: RequestPayload<"patch.review">): Promise<RequestResult<"patch.review">> {
+    await this.#whenCodeSent();
+    return this.#client.request("patch.review", patch);
+  }
+
+  /**
+   * Applies the operations a review gave as one undo step that goes back only whole. Throws a
+   * CoreRequestError, `conflict` when they would do anything else by now than the review with this
+   * `digest` listed, and a TableCapError as `apply` does; the diagram then stays as it is.
+   */
+  async applyReviewed(
+    label: string,
+    { ops, digest }: Pick<RequestResult<"patch.review">, "ops" | "digest">,
+    snapStep: number | null,
+  ): Promise<void> {
+    await this.#applyWithinTableCap(label, ops, null, () =>
+      this.#client.request("patch.apply", { label, ops, digest, snap_step: snapStep }),
+    );
   }
 
   /**

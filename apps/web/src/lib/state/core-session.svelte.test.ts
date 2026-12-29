@@ -126,6 +126,62 @@ describe("CoreSession", () => {
     expect(session.diagramName).toBe("Company blog");
   });
 
+  test("AI-08.3 reviewed changes are applied as one step, and not once they are others", async () => {
+    const session = await startedSession();
+    await session.open(bytesOf(blogFileText));
+    const textOf = (bytes: ArrayBuffer) => new TextDecoder().decode(bytes);
+    const [table] = (JSON.parse(blogFileText) as { schema: { tables: { id: string }[] } }).schema
+      .tables;
+    const ops = [
+      { op: "table.update" as const, id: table!.id, set: { name: "people" } },
+      { op: "table.add" as const, table: { id: "tags", name: "tags" } },
+    ];
+    let sentCode = 0;
+    session.codeWriter = {
+      isAhead: true,
+      errorCount: 0,
+      sendNow: () => void (sentCode += 1),
+      whenSent: async () => void (sentCode += 1),
+    };
+
+    const review = await session.reviewPatch({ ops, gives_ids: true, snap_step: 20 });
+    expect(sentCode).toBe(1);
+    expect(review.added.map(({ name }) => name)).toEqual(["tags"]);
+    expect(textOf(await session.serialize({ markSaved: false }))).toBe(blogFileText);
+    sentCode = 0;
+
+    await session.applyReviewed("Apply changes", review, 20);
+    expect(sentCode).toBe(1);
+    session.codeWriter = null;
+    expect(session.history.undoLabel).toBe("Apply changes");
+    const contentOf = (bytes: ArrayBuffer) => {
+      const { schema, layout } = JSON.parse(textOf(bytes)) as {
+        schema: unknown;
+        layout: unknown;
+      };
+      return { schema, layout };
+    };
+    expect(contentOf(await session.serialize({ markSaved: false }))).toEqual(
+      contentOf(review.bytes),
+    );
+    await session.undo();
+    expect(session.history.canUndo).toBe(false);
+
+    // Another name of the diagram is in no list; another name of the table is.
+    await session.apply("Rename diagram", [
+      { op: "diagram.update", set: { name: "Company blog" } },
+    ]);
+    await session.apply("Rename table", [
+      { op: "table.update", id: table!.id, set: { name: "members" } },
+    ]);
+    const refusal = await session
+      .applyReviewed("Apply changes", review, 20)
+      .catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(CoreRequestError);
+    expect((refusal as CoreRequestError).code).toBe("conflict");
+    expect(session.history.undoLabel).toBe("Rename table");
+  });
+
   test("DC-01.3 the docs read the document without waiting for typed code, and it stays unsaved", async () => {
     const session = await startedSession();
     await session.open(bytesOf(blogFileText));

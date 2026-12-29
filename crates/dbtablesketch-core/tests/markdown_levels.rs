@@ -122,6 +122,30 @@ fn simple_markdown_of_some_tables_still_names_the_tables_outside() {
 
 // AC: AP-04.4
 #[test]
+fn simple_markdown_with_ids_lists_the_ids_of_what_it_shows_alone() {
+    let diagram = open_diagram("file-format/fixtures/valid/every-field.dbts.json");
+    let ids_part = |options: Value| {
+        let text = whole_markdown(&diagram, options);
+        let (_, ids_part) = text.split_once("## Ids\n").expect("the part with the ids");
+        ids_part.to_owned()
+    };
+    let has_line_of = |part: &str, kind: &str| {
+        part.lines()
+            .any(|line| line.starts_with(&format!("- {kind} ")))
+    };
+    let simple = ids_part(json!({ "level": "simple", "with_ids": true }));
+    let detailed = ids_part(json!({ "with_ids": true }));
+    for kind in ["table", "column", "relationship", "enum"] {
+        assert!(has_line_of(&simple, kind), "{kind}");
+    }
+    for kind in ["index", "check", "group", "note"] {
+        assert!(has_line_of(&detailed, kind), "{kind} in full");
+        assert!(!has_line_of(&simple, kind), "{kind}");
+    }
+}
+
+// AC: AP-04.4
+#[test]
 fn the_large_fixture_has_its_size_at_both_levels() {
     let diagram = large_diagram();
     let detailed = whole_markdown(&diagram, json!({ "level": "detailed" }));

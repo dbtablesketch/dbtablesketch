@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 
 import type { Dialect } from "../generated/Dialect";
 
-import { commonTypes, examplePatch, exampleText } from "./examples";
+import { commonTypes, examplePatch, exampleText, patchWithKeyOfSeveralColumns } from "./examples";
 import { driverOfDialect, longestChatLinkLength, writeLink } from "./link-rules";
 import { explainedOperations } from "./prompt-texts";
 
@@ -19,9 +19,12 @@ const readPackageFile = <Content>(...path: string[]): Content =>
 test.each(dialects)("AL-01.4 the example patch for %s fits the contract", (dialect) => {
   const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: true });
   const isPatch = ajv.compile(readPackageFile<object>("schema-patch-contract.json"));
-  expect(isPatch(JSON.parse(exampleText("patch", dialect))), JSON.stringify(isPatch.errors)).toBe(
-    true,
-  );
+  for (const patch of [
+    JSON.parse(exampleText("patch", dialect)),
+    patchWithKeyOfSeveralColumns(dialect),
+  ]) {
+    expect(isPatch(patch), JSON.stringify(isPatch.errors)).toBe(true);
+  }
 });
 
 test.each(dialects)("AL-01.4 the example patch for %s has each explained operation", (dialect) => {

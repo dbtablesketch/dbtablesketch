@@ -519,7 +519,12 @@ export async function openPreview(
   };
 }
 
-export async function openFixtureFile(page: Page, sampleId: SampleId): Promise<void> {
+export async function openFixtureFile(
+  page: Page,
+  sampleId: SampleId,
+  /** The file's text where a test changes something in it, but for its id. */
+  changedText?: string,
+): Promise<void> {
   const { text, diagram } = readFixture(sampleId);
   await page.goto(`${basePath}/`);
   const chooser = page.waitForEvent("filechooser");
@@ -529,7 +534,7 @@ export async function openFixtureFile(page: Page, sampleId: SampleId): Promise<v
   ).setFiles({
     name: `${sampleId}.dbts.json`,
     mimeType: "application/json",
-    buffer: Buffer.from(text),
+    buffer: Buffer.from(changedText ?? text),
   });
   await expect(page).toHaveURL(new RegExp(`${basePath}/d/${diagram.id}$`));
   await expect(page.locator(".svelte-flow__node[data-id]").first()).toBeVisible();

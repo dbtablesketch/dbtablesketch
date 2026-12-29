@@ -3,20 +3,24 @@
 //! Enums, Groups and Notes, each left out when it would be empty. Everything is sorted by name
 //! (UTF-16 code units, as JavaScript sorts), so the order on the canvas and in the document never
 //! shows (EX-10.4). Types, defaults and SQL stand in code spans, names and comments are escaped
-//! text. The option `level` says whether it is short or in full (AP-04.4, `schema_level.rs`).
+//! text. The option `level` says whether it is short or in full (AP-04.4, `schema_level.rs`). With the
+//! option `with_ids` a second part follows, `object_ids_text.rs`.
 
 use std::collections::{HashMap, HashSet};
 
+use serde_json::{Map, Value};
+
+use super::object_ids_text::object_ids_text;
 use super::schema_level::{SchemaLevel, simple_diagram};
-use super::sql::referential_action_words;
+use super::sql::{boolean_option, referential_action_words};
 use super::{ExportContent, ExportInput, ExportOutput, Exporter, export_file_name};
 use crate::file_format::javascript_number_text;
 use crate::index_names::index_display_name;
 use crate::model::{
-    Check, Column, ColumnDefault, Diagram, Dialect, Id, Index, IndexKind, IndexPart, Relationship,
-    RelationshipEnd, RelationshipKind, SortOrder, Table,
+    Check, Column, ColumnDefault, Diagram, Dialect, Enum, Id, Index, IndexKind, IndexPart, Note,
+    Relationship, RelationshipEnd, RelationshipKind, SortOrder, Table,
 };
-use crate::protocol::CoreFailure;
+use crate::protocol::{CoreFailure, ErrorCode};
 use crate::rendering::format_column_type;
 
 /// Characters that mean something anywhere in a line of Markdown.
@@ -83,7 +87,7 @@ fn cell_text(text: &str) -> String {
 }
 
 /// Text in a heading or a list line.
-fn line_text(text: &str) -> String {
+pub(super) fn line_text(text: &str) -> String {
     escaped_text(text, false, "<br>")
 }
 
@@ -93,7 +97,7 @@ fn block_text(text: &str) -> String {
 }
 
 /// A code span, with more backticks around it than the text has in a row.
-fn code_span(text: &str, is_cell: bool) -> String {
+pub(super) fn code_span(text: &str, is_cell: bool) -> String {
     let mut code = with_plain_line_breaks(text, " ");
     if code.is_empty() {
         return code;
@@ -151,7 +155,10 @@ fn sorted_places(keys: &[String]) -> Vec<usize> {
 }
 
 /// The objects sorted by their keys (`sortedByKey`).
-fn sorted_by_key<Named>(objects: &[Named], key_of: impl Fn(&Named) -> String) -> Vec<&Named> {
+pub(super) fn sorted_by_key<Named>(
+    objects: &[Named],
+    key_of: impl Fn(&Named) -> String,
+) -> Vec<&Named> {
     let keys: Vec<String> = objects.iter().map(key_of).collect();
     sorted_places(&keys)
         .into_iter()
@@ -251,14 +258,14 @@ fn check_line(check: &Check) -> String {
     )
 }
 
-struct MarkdownWriter<'writer> {
-    document: &'writer Diagram,
-    whole_document: &'writer Diagram,
+pub(super) struct MarkdownWriter<'writer> {
+    pub(super) document: &'writer Diagram,
+    pub(super) whole_document: &'writer Diagram,
     schema_names: HashMap<&'writer str, &'writer str>,
     enum_names: HashMap<&'writer str, &'writer str>,
     /// Every table of the diagram, since a foreign key may point outside the scope.
     tables: HashMap<&'writer str, &'writer Table>,
-    shown_tables: Vec<&'writer Table>,
+    pub(super) shown_tables: Vec<&'writer Table>,
     shown_table_ids: HashSet<&'writer str>,
     shown_tables_by_group: HashMap<&'writer str, Vec<&'writer Table>>,
     /// The whole diagram's foreign keys by their from table, sorted once for every table.
@@ -359,14 +366,14 @@ impl<'writer> MarkdownWriter<'writer> {
     }
 
     /// `schema.name`, or the name alone.
-    fn qualified_name(&self, schema_id: Option<&Id>, name: &str) -> String {
+    pub(super) fn qualified_name(&self, schema_id: Option<&Id>, name: &str) -> String {
         match self.schema_name(schema_id) {
             "" => name.to_owned(),
             schema_name => format!("{schema_name}.{name}"),
         }
     }
 
-    fn table_name(&self, table: &Table) -> String {
+    pub(super) fn table_name(&self, table: &Table) -> String {
         self.qualified_name(table.schema_id.as_ref(), &table.name)
     }
 
@@ -507,7 +514,7 @@ impl<'writer> MarkdownWriter<'writer> {
     }
 
     /// Relationships by their from table and columns, then their to table and columns.
-    fn sorted_relationships<'document>(
+    pub(super) fn sorted_relationships<'document>(
         &self,
         document: &'document Diagram,
     ) -> Vec<&'document Relationship> {
@@ -535,12 +542,19 @@ impl<'writer> MarkdownWriter<'writer> {
         }))
     }
 
+    /// `<name>: orders.user_id -> users.id`; `None` when a table is missing.
+    pub(super) fn relationship_name(&self, relationship: &Relationship) -> Option<String> {
+        let from = self.end_text(&relationship.from)?;
+        let to = self.end_text(&relationship.to)?;
+        let name = name_prefix(relationship.name.as_deref());
+        Some(format!("{name}{from} -> {to}"))
+    }
+
     fn relationship_lines(&self) -> Vec<String> {
         self.sorted_relationships(self.document)
             .into_iter()
             .filter_map(|relationship| {
-                let from = self.end_text(&relationship.from)?;
-                let to = self.end_text(&relationship.to)?;
+                let name = self.relationship_name(relationship)?;
                 let mut facts = match relationship.kind {
                     RelationshipKind::ManyToOne => "many to one",
                     RelationshipKind::OneToOne => "one to one",
@@ -557,44 +571,48 @@ impl<'writer> MarkdownWriter<'writer> {
                     }
                 }
                 Some(format!(
-                    "- {}{from} -> {to} ({facts}){}",
-                    name_prefix(relationship.name.as_deref()),
+                    "- {name} ({facts}){}",
                     comment_suffix(&relationship.comment)
                 ))
             })
             .collect()
     }
 
-    fn enum_lines(&self) -> Vec<String> {
+    /// Enums by their schema, then their name.
+    pub(super) fn sorted_enums(&self) -> Vec<&'writer Enum> {
         sorted_by_key(&self.document.schema.enums, |named_enum| {
             self.name_key(named_enum.schema_id.as_ref(), &named_enum.name)
         })
-        .into_iter()
-        .map(|named_enum| {
-            let values: Vec<String> = named_enum
-                .values
-                .iter()
-                .map(|value| {
-                    let name = line_text(&value.name);
-                    match line_text(&value.comment).as_str() {
-                        "" => name,
-                        note => format!("{name} ({note})"),
-                    }
-                })
-                .collect();
-            let list = match (values.is_empty(), self.level) {
-                (false, _) => format!(": {}", values.join(", ")),
-                (true, SchemaLevel::Detailed) => " (no values)".to_owned(),
-                (true, SchemaLevel::Simple) => String::new(),
-            };
-            let name = self.qualified_name(named_enum.schema_id.as_ref(), &named_enum.name);
-            format!(
-                "- {}{list}{}",
-                line_text(&name),
-                comment_suffix(&named_enum.comment)
-            )
-        })
-        .collect()
+    }
+
+    fn enum_lines(&self) -> Vec<String> {
+        self.sorted_enums()
+            .into_iter()
+            .map(|named_enum| {
+                let values: Vec<String> = named_enum
+                    .values
+                    .iter()
+                    .map(|value| {
+                        let name = line_text(&value.name);
+                        match line_text(&value.comment).as_str() {
+                            "" => name,
+                            note => format!("{name} ({note})"),
+                        }
+                    })
+                    .collect();
+                let list = match (values.is_empty(), self.level) {
+                    (false, _) => format!(": {}", values.join(", ")),
+                    (true, SchemaLevel::Detailed) => " (no values)".to_owned(),
+                    (true, SchemaLevel::Simple) => String::new(),
+                };
+                let name = self.qualified_name(named_enum.schema_id.as_ref(), &named_enum.name);
+                format!(
+                    "- {}{list}{}",
+                    line_text(&name),
+                    comment_suffix(&named_enum.comment)
+                )
+            })
+            .collect()
     }
 
     /// The groups that hold a shown table; a selection of tables leaves its group out of the cut.
@@ -620,6 +638,16 @@ impl<'writer> MarkdownWriter<'writer> {
         .collect()
     }
 
+    /// The note's name, or its place among the notes when it has none.
+    pub(super) fn note_name(&self, position: usize, note: &Note) -> String {
+        let name = line_text(note.name.as_deref().unwrap_or_default());
+        if name.is_empty() {
+            format!("Note {}", position + 1)
+        } else {
+            name
+        }
+    }
+
     /// Each note's text under its name, or under its place among the notes; none for a blank note.
     fn note_blocks(&self) -> Vec<String> {
         let mut blocks = Vec::new();
@@ -628,14 +656,20 @@ impl<'writer> MarkdownWriter<'writer> {
             if text.is_empty() {
                 continue;
             }
-            let mut name = line_text(note.name.as_deref().unwrap_or_default());
-            if name.is_empty() {
-                name = format!("Note {}", position + 1);
-            }
-            blocks.push(format!("### {name}"));
+            blocks.push(format!("### {}", self.note_name(position, note)));
             blocks.push(text);
         }
         blocks
+    }
+}
+
+/// The option `revision`: a whole number, or nothing for a diagram that has none.
+fn revision_option(options: &Map<String, Value>) -> Result<Option<u64>, CoreFailure> {
+    match options.get("revision") {
+        None | Some(Value::Null) => Ok(None),
+        Some(value) => value.as_u64().map(Some).ok_or_else(|| {
+            CoreFailure::new(ErrorCode::InvalidRequest, "revision must be a whole number")
+        }),
     }
 }
 
@@ -649,6 +683,8 @@ impl Exporter for MarkdownAiExporter {
     }
 
     fn write(&self, input: &ExportInput<'_>) -> Result<ExportOutput, CoreFailure> {
+        let has_ids = boolean_option(input.options, "with_ids", false)?;
+        let revision = revision_option(input.options)?;
         let level = SchemaLevel::from_options(input.options)?;
         let simple_diagrams = (level == SchemaLevel::Simple)
             .then(|| [input.document, input.whole_document].map(simple_diagram));
@@ -656,12 +692,16 @@ impl Exporter for MarkdownAiExporter {
             Some(diagrams) => diagrams.each_ref(),
             None => [input.document, input.whole_document],
         };
+        let writer = MarkdownWriter::new(level, document, whole_document);
+        let mut text = writer.write();
+        if has_ids {
+            text.push('\n');
+            text.push_str(&object_ids_text(&writer, revision));
+        }
         Ok(ExportOutput {
             filename: export_file_name(&input.document.name, "-for-ai.md"),
             mime: "text/markdown".to_owned(),
-            content: ExportContent::Text(
-                MarkdownWriter::new(level, document, whole_document).write(),
-            ),
+            content: ExportContent::Text(text),
         })
     }
 }

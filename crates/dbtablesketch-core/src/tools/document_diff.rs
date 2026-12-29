@@ -2,7 +2,8 @@
 //! two diagram files, by object id. Both files are read as `open` reads them, a newer app's file
 //! too, and compared as JSON values: one table of the kinds of objects and one list of the fields
 //! that are only looks, so a field added to the model is compared without a change here. It
-//! needs no open document and leaves the one that is open as it is.
+//! needs no open document and leaves the one that is open as it is. `patch.review` compares two
+//! documents in memory the same way, and their named schemas too, which `diff` leaves out.
 
 use serde_json::{Map, Value};
 
@@ -14,7 +15,7 @@ use crate::session::CoreState;
 /// Each list that holds objects with an id, and the kind of its objects, in the file's key order.
 /// The same lists are looked for in every object: a table has columns, indexes and checks, and a
 /// column has checks.
-const OBJECT_LISTS: [(&str, &str); 8] = [
+pub(crate) const OBJECT_LISTS: ObjectLists = &[
     ("enums", "enum"),
     ("tables", "table"),
     ("columns", "column"),
@@ -25,9 +26,15 @@ const OBJECT_LISTS: [(&str, &str); 8] = [
     ("notes", "note"),
 ];
 
+/// The list of named schemas, which is no kind of its own in `diff` (VH-05.1).
+pub(crate) const NAMED_SCHEMA_LISTS: ObjectLists = &[("schemas", "schema")];
+
+/// Lists of objects with an id, each with the kind of its objects.
+pub(crate) type ObjectLists = &'static [(&'static str, &'static str)];
+
 /// The fields of the schema section that only change how an object looks. Positions, sizes,
 /// routes, collapsed and locked are in the layout section, which is not compared at all.
-const LAYOUT_FIELDS: [&str; 2] = ["color", "font_size"];
+pub(crate) const LAYOUT_FIELDS: [&str; 2] = ["color", "font_size"];
 
 pub(super) fn diff_request(
     payload: &Map<String, Value>,
@@ -36,16 +43,25 @@ pub(super) fn diff_request(
 ) -> Result<Value, CoreFailure> {
     let older = document_json(payload, "base")?;
     let newer = document_json(payload, "other")?;
-    let mut result = differences(&older["schema"], &newer["schema"]);
+    Ok(schema_differences(
+        &older["schema"],
+        &newer["schema"],
+        OBJECT_LISTS,
+    ))
+}
+
+/// What was added, changed and removed in `lists` between two schema sections.
+pub(crate) fn schema_differences(older: &Value, newer: &Value, lists: ObjectLists) -> Value {
+    let mut result = differences(older, newer, lists);
     // What the older file lost is what it would add to the newer one, in the older file's order.
-    result["removed"] = differences(&newer["schema"], &older["schema"])["added"].take();
-    Ok(result)
+    result["removed"] = differences(newer, older, lists)["added"].take();
+    result
 }
 
 /// What `after` adds to `before` and what it changes.
-fn differences(before: &Value, after: &Value) -> Value {
+fn differences(before: &Value, after: &Value, lists: ObjectLists) -> Value {
     let (mut added, mut changed) = (Vec::new(), Vec::new());
-    compare_object_lists(before, after, &Value::Null, &mut added, &mut changed);
+    compare_object_lists(before, after, lists, &Value::Null, &mut added, &mut changed);
     let mut result = Value::Null;
     result["added"] = Value::Array(added);
     result["changed"] = Value::Array(changed);
@@ -65,12 +81,13 @@ fn document_json(payload: &Map<String, Value>, side: &str) -> Result<Value, Core
 fn compare_object_lists(
     before: &Value,
     after: &Value,
+    lists: ObjectLists,
     table_id: &Value,
     added: &mut Vec<Value>,
     changed: &mut Vec<Value>,
 ) -> bool {
     let mut is_different = false;
-    for (list_name, kind) in OBJECT_LISTS {
+    for &(list_name, kind) in lists {
         let objects_before = objects_of(&before[list_name]);
         let objects_after = objects_of(&after[list_name]);
         let positions_before = positions_by_id(objects_before);
@@ -89,7 +106,7 @@ fn compare_object_lists(
             let Some(position) = positions_before.get(id_of(object)) else {
                 is_different = true;
                 added.push(entry);
-                compare_object_lists(&Value::Null, object, inner_table_id, added, changed);
+                compare_object_lists(&Value::Null, object, lists, inner_table_id, added, changed);
                 continue;
             };
             let object_before = &objects_before[position.as_u64().unwrap_or(0) as usize];
@@ -97,7 +114,7 @@ fn compare_object_lists(
             // The object goes before what is in it, once it is known whether that changed.
             let entry_position = changed.len();
             let has_inner_difference =
-                compare_object_lists(object_before, object, inner_table_id, added, changed);
+                compare_object_lists(object_before, object, lists, inner_table_id, added, changed);
             let mut changes = Vec::new();
             if let Value::Object(fields) = object {
                 for (field, value) in fields {
@@ -141,7 +158,7 @@ fn add_change(changes: &mut Vec<Value>, field: &str, before: &Value, after: &Val
 
 /// An object with copies of these values: much less code than `json!` gives, and `core.wasm` has
 /// little room (`performance-budgets.json`).
-fn json_object(fields: &[(&str, &Value)]) -> Value {
+pub(crate) fn json_object(fields: &[(&str, &Value)]) -> Value {
     let mut object = Map::new();
     for (field, value) in fields {
         object.insert((*field).to_owned(), (*value).clone());
@@ -150,11 +167,11 @@ fn json_object(fields: &[(&str, &Value)]) -> Value {
 }
 
 /// The objects of a list; none when there is no such list.
-fn objects_of(list: &Value) -> &[Value] {
+pub(crate) fn objects_of(list: &Value) -> &[Value] {
     list.as_array().map_or(&[], Vec::as_slice)
 }
 
-fn id_of(object: &Value) -> &str {
+pub(crate) fn id_of(object: &Value) -> &str {
     object["id"].as_str().unwrap_or_default()
 }
 

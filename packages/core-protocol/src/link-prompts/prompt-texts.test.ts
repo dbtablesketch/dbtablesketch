@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Dialect } from "../generated/Dialect";
 
-import { exampleText } from "./examples";
+import { exampleKeyOfSeveralColumns, exampleText } from "./examples";
 import {
   dialectNames,
   driverOfDialect,
@@ -109,6 +109,14 @@ describe.each(dialects)("what the patch prompt for %s explains", (dialect) => {
       definitions.NewColumn,
       Object.keys(explainedColumnFields(dialect)),
       "NewColumn",
+    );
+  });
+
+  test("AL-01.4 the prompt says how a primary key of several columns is written", () => {
+    const prompt = writePrompt("patch", dialect, appAddress);
+    expect(prompt).toContain(JSON.stringify([exampleKeyOfSeveralColumns]));
+    expect(prompt).toContain(
+      'for a key of several columns leave it out and give the table "indexes"',
     );
   });
 

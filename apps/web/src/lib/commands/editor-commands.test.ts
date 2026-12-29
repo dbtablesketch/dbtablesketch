@@ -37,6 +37,7 @@ function editorCommands(isOnServer: boolean, saveToAccount?: () => void) {
       openPreferences: () => undefined,
       openFromDevice: () => undefined,
       openFromBrowser: () => undefined,
+      takeToAi: () => undefined,
       tagVersion: () => undefined,
       autosave: { isOn: () => true, toggle: () => undefined },
       setCommentsShown: () => undefined,

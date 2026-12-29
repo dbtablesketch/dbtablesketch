@@ -132,6 +132,22 @@ describe("the playground's table cap", () => {
     ).rejects.toBeInstanceOf(TableCapError);
   });
 
+  test("PG-02.2 reviewed changes over the cap are refused before the core has them", async () => {
+    const session = await openBlog(Promise.resolve(3));
+    const review = await session.reviewPatch({ ops: [addTable("tags"), addTable("roles")] });
+    const { revision, history } = session;
+    await expect(session.applyReviewed("Apply changes", review, null)).rejects.toBeInstanceOf(
+      TableCapError,
+    );
+    expect(session.counts.tables).toBe(2);
+    expect(session.revision).toBe(revision);
+    expect(session.history).toEqual(history);
+
+    const smaller = await session.reviewPatch({ ops: [addTable("tags")] });
+    await session.applyReviewed("Apply changes", smaller, null);
+    expect(session.counts.tables).toBe(3);
+  });
+
   test.each([
     ["no cap", () => Promise.resolve(null)],
     ["no answer", () => Promise.reject(new Error("offline"))],

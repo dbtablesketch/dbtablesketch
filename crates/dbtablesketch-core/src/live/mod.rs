@@ -50,6 +50,8 @@ mod live_session_tests;
 #[cfg(all(test, feature = "dbml-import"))]
 mod live_undo_tests;
 #[cfg(test)]
+mod reviewed_patch_tests;
+#[cfg(test)]
 mod same_moment_tests;
 #[cfg(test)]
 mod simulated_network;

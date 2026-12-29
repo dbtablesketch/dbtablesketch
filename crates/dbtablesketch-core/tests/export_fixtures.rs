@@ -175,6 +175,66 @@ fn markdown_for_ai_gives_the_typescript_bytes_on_every_shared_case() {
     assert_eq!(checked, 18, "every Markdown for AI export");
 }
 
+/// Markdown for AI of the open diagram.
+#[cfg(feature = "file-exports")]
+fn export_markdown(core: &mut Core, scope: &Value, options: &Value) -> Value {
+    let request = json!({
+        "v": 1, "id": 2, "type": "export",
+        "payload": { "format": "markdown_ai", "scope": scope, "options": options },
+    });
+    core.handle_message(&request, &mut FixedEnvironment::new())
+        .pop()
+        .expect("a response to export")
+}
+
+#[cfg(feature = "file-exports")]
+fn exported_text(response: &Value) -> String {
+    assert_eq!(response["ok"], json!(true), "{response}");
+    let bytes = Bytes::from_json(&response["result"]["bytes"]).expect("the export's bytes");
+    String::from_utf8(bytes.0).expect("an export is UTF-8")
+}
+
+/// Whole diagrams and selections, names with Markdown and line breaks in them, objects without a
+/// name, groups with members outside, and a revision.
+// AC: AI-10.2
+#[cfg(feature = "file-exports")]
+#[test]
+fn markdown_for_ai_with_ids_adds_a_line_for_each_object_behind_the_same_bytes() {
+    let cases = export_entries("with-ids/cases");
+    assert_eq!(cases.len(), 6, "every case");
+    for case in &cases {
+        let diagram = case["diagram"].as_str().expect("a case has a diagram");
+        let place = format!("{diagram} ({})", case["scope"]);
+        let mut core = core_with_file(diagram);
+        let without_ids = exported_text(&export_markdown(&mut core, &case["scope"], &json!({})));
+        let with_ids = export_markdown(&mut core, &case["scope"], &case["options"]);
+        let expected_ids = case["ids_text"].as_str().expect("a case has its ids");
+        assert_eq!(
+            exported_text(&with_ids),
+            format!("{without_ids}\n{expected_ids}"),
+            "{place}"
+        );
+        let turned_off = json!({ "with_ids": false, "revision": 3 });
+        let turned_off = export_markdown(&mut core, &case["scope"], &turned_off);
+        assert_eq!(exported_text(&turned_off), without_ids, "{place}");
+    }
+}
+
+// AC: AI-10.2
+#[cfg(feature = "file-exports")]
+#[test]
+fn markdown_for_ai_refuses_options_of_another_type() {
+    let mut core = core_with_file(&diagram_path("blog"));
+    for options in [
+        json!({ "with_ids": "yes" }),
+        json!({ "with_ids": true, "revision": "12" }),
+        json!({ "with_ids": true, "revision": -1 }),
+    ] {
+        let response = export_markdown(&mut core, &json!("all"), &options);
+        assert_eq!(response["error"]["code"], "invalid_request", "{options}");
+    }
+}
+
 /// The paths of the SQL import fixtures the core exports as SQL, such as
 /// `real-dumps/pagila/postgresql.sql`.
 #[cfg(all(feature = "import", feature = "file-exports"))]

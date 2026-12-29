@@ -50,3 +50,9 @@ core, change that list and run from `apps/web`:
 ```
 WRITE_EXPORT_FIXTURES=1 bunx --bun vitest run src/lib/core/ts-core/export/export-fixtures.test.ts
 ```
+
+`with-ids/cases.json` has Markdown for AI with the option `with_ids`
+(AI-10.2), which only the Rust core writes: each entry's `diagram` (a path
+from the repository root), `scope`, `options` and `ids_text`, the part that
+stands behind the text without ids and an empty line. Only
+`export_fixtures.rs` reads it.

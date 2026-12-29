@@ -90,6 +90,7 @@ is Delete and `↩` is Return.
 | Open a file | `Ctrl+O` | `⌘O` |
 | Import | `Ctrl+I` | `⌘I` |
 | Export | `Ctrl+E` | `⌘E` |
+| Take to your AI | `Alt+K` | `⌥K` |
 | Save | `Ctrl+S` | `⌘S` |
 | Save as | `Ctrl+Shift+S` | `⌘⇧S` |
 | Diagram settings | `Ctrl+,` | `⌘,` |
