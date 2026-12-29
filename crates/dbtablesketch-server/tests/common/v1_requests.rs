@@ -4,12 +4,20 @@
 use axum::body::Body;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, SET_COOKIE};
 use axum::http::{Method, Request, StatusCode};
-use dbtablesketch_server::features::api::route_rules::V1Route;
+use dbtablesketch_server::features::api::route_rules::{V1_ROUTE_RULES, V1Route};
 use dbtablesketch_server::features::api::routes::V1_PATH;
 use serde_json::json;
 
+use super::openapi_answers::assert_described;
 use super::sharing_server::{Answer, LIBRARY_ID, SharingServer};
 use super::valid_password;
+
+/// The lines of the table whose routes need a token: all but the API's description.
+pub fn routes_with_token() -> impl Iterator<Item = &'static V1Route> {
+    V1_ROUTE_RULES
+        .iter()
+        .filter(|rule| rule.row.needed_scope().is_some())
+}
 
 /// The library at `/v1`.
 pub fn v1_library_path() -> String {
@@ -62,12 +70,14 @@ pub fn v1_request(method: Method, path: &str, token: Option<&str>) -> Request<Bo
     request.body(Body::empty()).expect("the request is valid")
 }
 
-/// Reads this path of `/v1`, and checks what every answer has (AP-09.1, AP-09.5).
+/// Reads this path of `/v1`, and checks what every answer has (AP-09.1, AP-09.5) and that the API's
+/// description has this one.
 pub async fn v1_get(server: &SharingServer, path: &str, token: Option<&str>) -> Answer {
     let answer = server
         .send_request(v1_request(Method::GET, path, token))
         .await;
     assert_v1_answer(&answer, path);
+    assert_described(&Method::GET, path, &answer);
     answer
 }
 

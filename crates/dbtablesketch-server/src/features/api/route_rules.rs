@@ -21,10 +21,15 @@ use crate::state::AppState;
 /// The path of the diagrams of the token's place, under `/v1`.
 pub const DIAGRAMS_PATH: &str = "/diagrams";
 
+/// The path of the API's description, under `/v1`.
+pub const OPENAPI_DOCUMENT_PATH: &str = "/openapi.json";
+
 /// A row of the rights matrix for the API (decision D24). What the token's person may do is the
 /// service's to judge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TokenRightsRow {
+    /// No row of the matrix: what everybody may read, without a token (AP-11.1).
+    Everybody,
     /// T1: list the diagrams of the token's place.
     ListDiagrams,
     /// T2: read one diagram of the token's place.
@@ -32,10 +37,11 @@ pub enum TokenRightsRow {
 }
 
 impl TokenRightsRow {
-    /// The lowest scope that opens the row's routes.
-    pub fn needed_scope(self) -> ApiTokenScope {
+    /// The lowest scope that opens the row's routes, `None` when they need no token.
+    pub fn needed_scope(self) -> Option<ApiTokenScope> {
         match self {
-            Self::ListDiagrams | Self::ReadDiagram => ApiTokenScope::Read,
+            Self::Everybody => None,
+            Self::ListDiagrams | Self::ReadDiagram => Some(ApiTokenScope::Read),
         }
     }
 }
@@ -45,6 +51,12 @@ pub type V1Route = RuledRoute<TokenRightsRow>;
 
 /// Every route of `/v1`.
 pub const V1_ROUTE_RULES: &[V1Route] = &[
+    V1Route {
+        method: Method::GET,
+        path: OPENAPI_DOCUMENT_PATH,
+        row: TokenRightsRow::Everybody,
+        audit_kinds: WRITES_NO_EVENT,
+    },
     V1Route {
         method: Method::GET,
         path: DIAGRAMS_PATH,
@@ -68,8 +80,41 @@ impl V1Router {
         Self::below("", "V1_ROUTE_RULES (features/api/route_rules.rs)", rules)
     }
 
+    /// Adds a route that answers everybody, also while the API is closed.
+    ///
+    /// # Panics
+    ///
+    /// When the route has no line, or one whose row needs a token.
+    pub fn route_for_everybody<HandlerArguments, RouteHandler>(
+        self,
+        method: Method,
+        path: &str,
+        handler: RouteHandler,
+    ) -> Self
+    where
+        RouteHandler: Handler<HandlerArguments, AppState>,
+        HandlerArguments: 'static,
+    {
+        self.route_behind(
+            method,
+            path,
+            |row, method_router| {
+                assert!(
+                    row.needed_scope().is_none(),
+                    "{path} needs a token: add it with route_with_token"
+                );
+                method_router
+            },
+            handler,
+        )
+    }
+
     /// Adds a route that answers only while the API is open (AP-10.8), and only a working token with the
     /// scope its row needs. Another method on its path is refused before either is looked at.
+    ///
+    /// # Panics
+    ///
+    /// When the route has no line, or one whose row needs no token.
     pub fn route_with_token<HandlerArguments, RouteHandler>(
         self,
         state: &AppState,
@@ -87,9 +132,12 @@ impl V1Router {
             method,
             path,
             |row, method_router| {
+                let needed_scope = row.needed_scope().unwrap_or_else(|| {
+                    panic!("{path} needs no token: add it with route_for_everybody")
+                });
                 let token_check = TokenCheck {
                     api_tokens,
-                    needed_scope: row.needed_scope(),
+                    needed_scope,
                 };
                 // The last layer is the first to see a request, so a closed API reads no token.
                 method_router
@@ -114,6 +162,17 @@ mod tests {
         let _ = V1Router::from_v1_rules(V1_ROUTE_RULES).route(
             Method::POST,
             DIAGRAM_PATH,
+            answer_nothing,
+        );
+    }
+
+    // AC: AP-01.3
+    #[test]
+    #[should_panic(expected = "/diagrams needs a token")]
+    fn ap_01_3_a_route_that_needs_a_token_is_not_open_to_everybody() {
+        let _ = V1Router::from_v1_rules(V1_ROUTE_RULES).route_for_everybody(
+            Method::GET,
+            DIAGRAMS_PATH,
             answer_nothing,
         );
     }

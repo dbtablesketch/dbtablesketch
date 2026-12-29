@@ -1080,6 +1080,22 @@ token (AP-01.5):
   `name_too_long`, `team_id_invalid`, `scope_invalid` and `expiry_invalid`
 - An expired token stays in both lists until it is deleted
 
+The API for programs (D29, server mode only) has these requests. The file
+`crates/dbtablesketch-server/openapi/v1.json` describes each answer (AP-11), and
+tests compare it with the router's table and with the answers:
+
+| Request | Who | Answer |
+| --- | --- | --- |
+| `GET /v1/openapi.json` | anybody, no token, also while the API is closed | 200 the file, without an envelope |
+| `GET /v1/diagrams` with `limit` and `cursor` | a token with `read` | 200 `{ data, next_cursor }`; 422 `invalid_fields` |
+| `GET /v1/diagrams/{diagram_id}` | a token with `read` | 200 `{ data }`; 404 `not_found` |
+
+- With a token also 401 `unauthenticated` or `invalid_token`, and 403
+  `api_closed` or `sign_in_again`; every path answers 409 `setup_required`
+  before setup
+- A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
+  a new answer field or code fails the tests until the file has it
+
 Snapshot links on a server (PG-05, PG-07, D22) have these requests, neither with
 a session:
 

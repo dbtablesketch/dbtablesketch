@@ -156,6 +156,7 @@ export const otherTestFiles = [
   "email_text",
   "health",
   "healthcheck",
+  "openapi_document",
   "openid_provider",
   "postgres_tls",
   "router",

@@ -9,6 +9,7 @@ use axum::http::{Method, Request, StatusCode};
 use serde_json::{Value, json};
 
 use common::live_client::{LiveServer, batch_message, rename_diagram};
+use common::openapi_answers::assert_described;
 use common::sharing_server::{
     LIBRARY_ID, OWNER_EMAIL, OWNER_NAME, SharingServer, answer_of, diagram_path,
 };
@@ -134,6 +135,7 @@ async fn ap_03_2_addresses_start_with_the_public_url_and_never_with_the_host() {
         let state = server.state().with_public_url(public_url);
         let answer = answer_of(state, request).await;
         assert_v1_answer(&answer, base);
+        assert_described(&Method::GET, &v1_library_path(), &answer);
         assert_eq!(answer.status, StatusCode::OK);
         let public = answer.json()["data"].clone();
         assert_eq!(public["visibility"], "public");
@@ -168,6 +170,7 @@ async fn ap_03_3_a_confirmed_batch_is_in_the_next_answer() {
         let request = v1_request(Method::GET, &v1_library_path(), Some(&made.token));
         let answer = live.send_request(request).await;
         assert_v1_answer(&answer, &name);
+        assert_described(&Method::GET, &v1_library_path(), &answer);
         assert_eq!(answer.status, StatusCode::OK);
         let answered = answer.json()["data"].clone();
         let opened = live

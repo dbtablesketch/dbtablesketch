@@ -22,6 +22,9 @@ website/out-*/
 website/.source/
 website/next-env.d.ts
 
+# The published schemas of OpenAPI 3.1, kept exactly as downloaded.
+crates/dbtablesketch-server/tests/fixtures/openapi-3.1/
+
 # Written by scripts/roadmap/sync.ts.
 scripts/roadmap/roadmap-issue-numbers.json
 scripts/roadmap/roadmap-project.json

@@ -13,7 +13,6 @@ use axum::http::header::{
 use axum::http::{Method, Request, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::routing::get;
-use dbtablesketch_server::features::api::route_rules::V1_ROUTE_RULES;
 use dbtablesketch_server::features::api::token_bearer::{TokenBearer, TokenCheck, require_token};
 use dbtablesketch_server::features::api_tokens::api_token::ApiTokenScope;
 use dbtablesketch_server::features::api_tokens::service::ApiTokenService;
@@ -23,7 +22,8 @@ use tower::ServiceExt;
 use common::fixed_now;
 use common::sharing_server::SharingServer;
 use common::v1_requests::{
-    assert_v1_answer, example_path, make_api_token, v1_get, v1_library_path, v1_request,
+    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_library_path,
+    v1_request,
 };
 
 const ANOTHER_SITE: &str = "https://elsewhere.example.org";
@@ -56,7 +56,7 @@ async fn ap_01_3_every_route_refuses_a_request_without_a_working_token() {
     let contents_before = server.database.contents().await;
 
     let mut invalid_bodies = Vec::new();
-    for rule in V1_ROUTE_RULES {
+    for rule in routes_with_token() {
         let path = example_path(rule);
         let request = |path: &str| Request::builder().method(rule.method.clone()).uri(path);
         let session_cookie = format!("dbtablesketch_session={owner_token}");
@@ -119,7 +119,7 @@ async fn ap_01_3_every_route_refuses_a_request_without_a_working_token() {
         "a refusal changed the database"
     );
 
-    for rule in V1_ROUTE_RULES {
+    for rule in routes_with_token() {
         let path = example_path(rule);
         let request = v1_request(rule.method.clone(), &path, Some(&working.token));
         let answer = server.send_request(request).await;

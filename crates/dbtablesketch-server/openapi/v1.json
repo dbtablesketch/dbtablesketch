@@ -1,0 +1,448 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "DBTableSketch API",
+    "version": "1",
+    "summary": "Read the diagrams of a DBTableSketch server from a program.",
+    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description is the only answer without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
+    "license": { "name": "GNU Affero General Public License v3.0", "identifier": "AGPL-3.0-only" }
+  },
+  "servers": [{ "url": "/", "description": "The server this description comes from." }],
+  "security": [{ "apiToken": [] }],
+  "paths": {
+    "/v1/openapi.json": {
+      "get": {
+        "operationId": "readDescription",
+        "summary": "Read this description",
+        "description": "Needs no token, and answers while the admin has the API turned off too.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "This OpenAPI document.",
+            "content": { "application/json": { "schema": { "type": "object" } } }
+          },
+          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/v1/diagrams": {
+      "get": {
+        "operationId": "listDiagrams",
+        "summary": "List the diagrams of the token's place",
+        "description": "Answers the diagrams the token's person can open there, the newest first, in pages. A diagram that stays is in exactly one page, whatever is made, changed or deleted while a program reads them. Needs the scope `read`.",
+        "security": [{ "apiToken": ["read"] }],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The most diagrams of one page.",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "The `next_cursor` of the page before. Without it the first page is answered.",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of diagrams.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DiagramPage" },
+                "example": {
+                  "data": [
+                    {
+                      "id": "0193c5d2-7a40-7000-8000-00000000a001",
+                      "name": "Bakery",
+                      "description": "Orders, recipes and deliveries.",
+                      "dialect": "postgresql",
+                      "revision": 12,
+                      "table_count": 9,
+                      "created_at": "2026-12-01T10:00:00Z",
+                      "updated_at": "2026-12-14T16:25:30.5Z",
+                      "visibility": "private",
+                      "access": "edit",
+                      "url": "/d/0193c5d2-7a40-7000-8000-00000000a001",
+                      "share_url": null,
+                      "embed_url": null
+                    }
+                  ],
+                  "next_cursor": null
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Refused" },
+          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "422": {
+            "description": "`limit` or `cursor` cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidPageError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_fields",
+                    "message": "Some fields need changes.",
+                    "fields": {
+                      "limit": {
+                        "code": "limit_invalid",
+                        "message": "Give a whole number from 1 to 100."
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    },
+    "/v1/diagrams/{diagram_id}": {
+      "get": {
+        "operationId": "readDiagram",
+        "summary": "Read what one diagram is",
+        "description": "Answers the diagram's name, size, access and addresses, without its tables. Needs the scope `read`.",
+        "security": [{ "apiToken": ["read"] }],
+        "parameters": [
+          {
+            "name": "diagram_id",
+            "in": "path",
+            "required": true,
+            "description": "The `id` of the diagram.",
+            "schema": { "type": "string" },
+            "example": "0193c5d2-7a40-7000-8000-00000000a002"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The diagram.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DiagramAnswer" },
+                "example": {
+                  "data": {
+                    "id": "0193c5d2-7a40-7000-8000-00000000a002",
+                    "name": "Bicycle rental",
+                    "description": "",
+                    "dialect": "mysql",
+                    "revision": 3,
+                    "table_count": 6,
+                    "created_at": "2026-12-02T08:15:00Z",
+                    "updated_at": "2026-12-09T11:40:00Z",
+                    "visibility": "public",
+                    "access": "admin",
+                    "url": "/d/0193c5d2-7a40-7000-8000-00000000a002",
+                    "share_url": "/s/ExampleShareId00000001",
+                    "embed_url": "/embed/ExampleShareId00000001"
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": { "$ref": "#/components/responses/Refused" },
+          "404": {
+            "description": "There is no such diagram, it is in another place than the token's, or the token's person cannot open it. The answer does not say which.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundError" },
+                "example": {
+                  "error": {
+                    "code": "not_found",
+                    "message": "No diagram has this id."
+                  }
+                }
+              }
+            }
+          },
+          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "apiToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "An API token that a person made on this server, for their own diagrams or for one team. Its scope is `read` or `read_write`, which includes `read`. Each request names the scope it needs."
+      }
+    },
+    "responses": {
+      "Unauthenticated": {
+        "description": "`unauthenticated`: the request has no token. `invalid_token`: the token does not work. It is unknown, revoked or expired, and the answer does not say which.",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "`Bearer`, with `error=\"invalid_token\"` when the request had a token.",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/UnauthenticatedError" },
+            "example": {
+              "error": {
+                "code": "invalid_token",
+                "message": "This API token does not work. It may have expired."
+              }
+            }
+          }
+        }
+      },
+      "Refused": {
+        "description": "`api_closed`: the admin of the server has turned the API off. `sign_in_again`: the token rests, since its person has no password that works here and last signed in more than 30 days ago. It works again once they have signed in.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RefusedError" },
+            "example": {
+              "error": {
+                "code": "api_closed",
+                "message": "The admin of this instance has turned the API off."
+              }
+            }
+          }
+        }
+      },
+      "SetupRequired": {
+        "description": "The server is new and has no account yet.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/SetupRequiredError" },
+            "example": {
+              "error": { "code": "setup_required", "message": "Set up this server first." }
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "The server failed. The cause is only in its log.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/InternalError" },
+            "example": {
+              "error": {
+                "code": "internal",
+                "message": "Something went wrong on the server."
+              }
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Diagram": {
+        "type": "object",
+        "description": "What a diagram is, without its tables.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "dialect",
+          "revision",
+          "table_count",
+          "created_at",
+          "updated_at",
+          "visibility",
+          "access",
+          "url",
+          "share_url",
+          "embed_url"
+        ],
+        "properties": {
+          "id": { "type": "string", "description": "The diagram's id. It never changes." },
+          "name": { "type": "string" },
+          "description": { "type": "string", "description": "Empty when it has none." },
+          "dialect": {
+            "type": "string",
+            "description": "The database it is designed for.",
+            "enum": ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite"]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "1 for a new diagram, and higher after each change."
+          },
+          "table_count": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How many tables it has."
+          },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was last changed."
+          },
+          "visibility": {
+            "type": "string",
+            "description": "`public`: everybody with the link can see it.",
+            "enum": ["private", "public"]
+          },
+          "access": {
+            "type": "string",
+            "description": "What the token's person may do with it in the app. Each level includes those before it.",
+            "enum": ["view", "comment", "edit", "admin"]
+          },
+          "url": {
+            "type": "string",
+            "format": "uri-reference",
+            "description": "The page that opens it in the editor. This and the other addresses are whole ones when the admin has set the server's public address, and paths on this server when not."
+          },
+          "share_url": {
+            "type": ["string", "null"],
+            "format": "uri-reference",
+            "description": "The page everybody can open, null for a private diagram."
+          },
+          "embed_url": {
+            "type": ["string", "null"],
+            "format": "uri-reference",
+            "description": "The page to show in a frame of another site, null for a private diagram."
+          }
+        }
+      },
+      "DiagramAnswer": {
+        "type": "object",
+        "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/Diagram" } }
+      },
+      "DiagramPage": {
+        "type": "object",
+        "required": ["data", "next_cursor"],
+        "properties": {
+          "data": {
+            "type": "array",
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/Diagram" }
+          },
+          "next_cursor": {
+            "type": ["string", "null"],
+            "description": "What to send as `cursor` for the next page, null on the last one."
+          }
+        }
+      },
+      "UnauthenticatedError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["unauthenticated", "invalid_token"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "RefusedError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["api_closed", "sign_in_again"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "NotFoundError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["not_found"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "SetupRequiredError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["setup_required"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "InvalidPageError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message", "fields"],
+            "properties": {
+              "code": { "type": "string", "enum": ["invalid_fields"] },
+              "message": { "type": "string" },
+              "fields": {
+                "type": "object",
+                "description": "What is wrong, by the name of the parameter.",
+                "minProperties": 1,
+                "properties": {
+                  "limit": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["limit_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "cursor": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["cursor_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "query": {
+                    "type": "object",
+                    "description": "The parameters as a whole: one was given twice.",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["query_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["internal"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
