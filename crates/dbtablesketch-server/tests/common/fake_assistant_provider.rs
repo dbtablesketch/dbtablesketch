@@ -36,6 +36,8 @@ pub struct FakeAnswer {
     status: Option<u16>,
     headers: Vec<(&'static str, String)>,
     steps: Vec<AnswerStep>,
+    /// A text in the steps, and what reads from the request what stands there instead.
+    filled_in: Option<(&'static str, fn(&Value) -> String)>,
 }
 
 impl FakeAnswer {
@@ -45,6 +47,7 @@ impl FakeAnswer {
             status: Some(200),
             headers: vec![("content-type", "text/event-stream".to_owned())],
             steps: Vec::new(),
+            filled_in: None,
         }
         .then(text)
     }
@@ -66,6 +69,7 @@ impl FakeAnswer {
             status: Some(status),
             headers: vec![("content-type", "application/json".to_owned())],
             steps: Vec::new(),
+            filled_in: None,
         }
         .then(&body.to_string())
     }
@@ -76,12 +80,19 @@ impl FakeAnswer {
             status: None,
             headers: Vec::new(),
             steps: vec![AnswerStep::Silence],
+            filled_in: None,
         }
     }
 
     pub fn with_header(mut self, name: &'static str, value: &str) -> Self {
         self.headers.retain(|(other_name, _)| *other_name != name);
         self.headers.push((name, value.to_owned()));
+        self
+    }
+
+    /// Puts what this reads from the request in place of a text, which no step may split.
+    pub fn filling_in(mut self, text: &'static str, read: fn(&Value) -> String) -> Self {
+        self.filled_in = Some((text, read));
         self
     }
 
@@ -104,6 +115,20 @@ impl FakeAnswer {
 
     pub fn then_silence(self) -> Self {
         self.with_step(AnswerStep::Silence)
+    }
+
+    fn filled_in_from(mut self, question_body: &Value) -> Self {
+        let Some((text, read)) = self.filled_in else {
+            return self;
+        };
+        let replacement = read(question_body);
+        for step in &mut self.steps {
+            if let AnswerStep::Bytes(bytes) = step {
+                let filled_in = String::from_utf8_lossy(bytes).replace(text, &replacement);
+                *bytes = filled_in.into_bytes();
+            }
+        }
+        self
     }
 
     fn with_step(mut self, step: AnswerStep) -> Self {
@@ -247,6 +272,7 @@ impl Script {
         Connection: AsyncRead + AsyncWrite + Unpin,
     {
         let question = read_question(&mut connection).await?;
+        let question_body = question.body.clone();
         self.questions
             .lock()
             .expect("the record is not poisoned")
@@ -256,7 +282,9 @@ impl Script {
             .lock()
             .expect("the script is not poisoned")
             .pop_front();
-        let answer = next_answer.unwrap_or_else(|| FakeAnswer::json(500, &Value::Null));
+        let answer = next_answer
+            .unwrap_or_else(|| FakeAnswer::json(500, &Value::Null))
+            .filled_in_from(&question_body);
 
         let (mut reading, mut writing) = tokio::io::split(connection);
         let mut unexpected = [0; 1];

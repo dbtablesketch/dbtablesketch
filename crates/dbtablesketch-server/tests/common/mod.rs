@@ -38,6 +38,7 @@ mod test_database;
 pub mod user_requests;
 pub mod v1_diagrams;
 pub mod v1_requests;
+pub mod word_reading_provider;
 
 #[allow(unused_imports)]
 pub use running_server::*;
@@ -172,6 +173,8 @@ use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
 use time::OffsetDateTime;
+
+use self::word_reading_provider::WordReadingProvider;
 
 /// A small stand-in for the `apps/web` build: `index.html`, a script and a module under
 /// `_app/immutable/` and `favicon.svg`, each over 1 KiB so compression applies.
@@ -1943,6 +1946,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         mail_queue: Arc::new(MailQueue::default()),
         given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
         given_assistant_settings: Arc::new(GivenAssistantSettings::default()),
+        assistant_provider: Arc::new(WordReadingProvider),
         openid_provider: Arc::new(HttpOpenIdProvider::default()),
         public_url: None,
         source_url: None,

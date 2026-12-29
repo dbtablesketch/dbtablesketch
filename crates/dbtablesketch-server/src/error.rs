@@ -144,6 +144,9 @@
 //! - `email_off` (409): a test mail while email is turned off (SV-11.4).
 //! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
 //!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
+//! - `assistant_failed` (502): the admin's test request failed; the answer adds `step` (`connect`, `tls`,
+//!   `sign_in`, `model`, `tools` or `context`), `status` and `provider_code`, the provider's HTTP status
+//!   and error code or null (AI-11.1).
 //! - `assistant_key_refused`, `assistant_out_of_credit`, `assistant_busy`, `assistant_model_missing`,
 //!   `assistant_request_refused`, `assistant_declined`, `assistant_timeout` and `assistant_unreachable`
 //!   (502): the assistant's provider gave no answer; the list with what each means is in
@@ -586,6 +589,19 @@ pub enum AppError {
     /// that the provider said (AI-11.3).
     #[error("the assistant failed: {}", .0.code())]
     Assistant(AssistantFailure),
+    /// The admin's test request failed: 502, code `assistant_failed`, with the step and the provider's
+    /// status and error code, and nothing else that the provider said (AI-11.1).
+    #[error("the assistant's test request failed at {step}")]
+    AssistantTestFailed {
+        /// The step that failed.
+        step: &'static str,
+        /// What went wrong, for the admin.
+        message: &'static str,
+        /// The provider's HTTP status, when it gave one.
+        status: Option<u16>,
+        /// The provider's error code, when it gave one.
+        provider_code: Option<String>,
+    },
     /// An unexpected failure: 500, code `internal`. The cause is logged and never sent.
     #[error("internal error: {0}")]
     Internal(Box<dyn std::error::Error + Send + Sync>),
@@ -681,6 +697,7 @@ impl AppError {
             Self::EmailOff => "email_off",
             Self::EmailFailed { .. } => "email_failed",
             Self::Assistant(failure) => failure.code(),
+            Self::AssistantTestFailed { .. } => "assistant_failed",
             Self::Internal(_) => "internal",
         }
     }
@@ -769,7 +786,9 @@ impl AppError {
             | Self::TooManyPasswordResets { .. }
             | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::SnapshotExpired => StatusCode::GONE,
-            Self::EmailFailed { .. } | Self::Assistant(_) => StatusCode::BAD_GATEWAY,
+            Self::EmailFailed { .. } | Self::Assistant(_) | Self::AssistantTestFailed { .. } => {
+                StatusCode::BAD_GATEWAY
+            }
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -962,6 +981,7 @@ impl AppError {
             Self::EmailOff => "Turn email on first.",
             Self::EmailFailed { message, .. } => message,
             Self::Assistant(failure) => failure.message(),
+            Self::AssistantTestFailed { message, .. } => message,
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
         }
     }
@@ -1000,6 +1020,17 @@ impl IntoResponse for AppError {
         if let Self::EmailFailed { step, reply, .. } = &self {
             error.insert("step".to_owned(), json!(step));
             error.insert("reply".to_owned(), json!(reply));
+        }
+        if let Self::AssistantTestFailed {
+            step,
+            status,
+            provider_code,
+            ..
+        } = &self
+        {
+            error.insert("step".to_owned(), json!(step));
+            error.insert("status".to_owned(), json!(status));
+            error.insert("provider_code".to_owned(), json!(provider_code));
         }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
         if let Some(challenge) = self.token_challenge() {

@@ -11,6 +11,7 @@ use crate::features::after_answer::AfterAnswerTasks;
 use crate::features::api::request_limit::RequestLimiter;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use crate::features::assistant::provider::AssistantProvider;
 use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::assistant::settings::GivenAssistantSettings;
 use crate::features::audit::repository::AuditRepository;
@@ -54,6 +55,8 @@ use crate::features::update_check::source::{ReleaseSource, user_agent};
 use crate::features::users::repository::InstanceUserRepository;
 use crate::features::versions::repository::VersionRepository;
 use crate::infrastructure::argon2_hasher::Argon2PasswordHasher;
+use crate::infrastructure::assistant_providers::ProviderOfEachKind;
+use crate::infrastructure::assistant_providers::http_client::ProviderHttpClient;
 use crate::infrastructure::db::AppDatabase;
 use crate::infrastructure::github_releases::{GITHUB_API_URL, GithubReleases};
 use crate::infrastructure::instance_key::InstanceKey;
@@ -153,6 +156,8 @@ pub struct AppState {
     /// The assistant's settings the environment gives (`DBTABLESKETCH_ASSISTANT_*`), which win over the
     /// stored ones (AI-01.3).
     pub given_assistant_settings: Arc<GivenAssistantSettings>,
+    /// How the assistant's provider is asked (AI-11).
+    pub assistant_provider: Arc<dyn AssistantProvider>,
     /// The provider people sign in at, shared by every request, since it keeps what it read.
     pub openid_provider: Arc<dyn OpenIdProvider>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
@@ -242,6 +247,9 @@ impl AppState {
             mail_queue: Arc::new(MailQueue::default()),
             given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
             given_assistant_settings: Arc::new(GivenAssistantSettings::default()),
+            assistant_provider: Arc::new(ProviderOfEachKind::new(ProviderHttpClient::new(
+                user_agent(&running_build()),
+            ))),
             openid_provider: Arc::new(HttpOpenIdProvider::default()),
             public_url: None,
             source_url: None,

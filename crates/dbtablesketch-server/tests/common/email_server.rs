@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use super::fake_openid_provider::ReadableOpenIdProvider;
 use super::sharing_server::{Answer, SharingServer, send_to};
+use super::word_reading_provider::WordReadingProvider;
 use super::{fixture_assets, test_password};
 
 /// The email settings' path.
@@ -87,6 +88,7 @@ impl EmailServer {
             clock: self.people.clock.clone(),
             password_hasher: self.people.password_hasher.clone(),
             mail_sender: Arc::clone(&self.mail_sender),
+            assistant_provider: Arc::new(WordReadingProvider),
             openid_provider: Arc::clone(&self.openid_provider),
             mail_queue: Arc::clone(&self.mail_queue),
             password_reset_requests: Arc::clone(&self.password_reset_requests),

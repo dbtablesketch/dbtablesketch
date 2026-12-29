@@ -48,6 +48,13 @@ pub struct AssistantSettingsBody {
     pub last_failure: Option<LastFailureBody>,
 }
 
+/// The answer of `POST /api/instance/assistant/test`.
+#[derive(Debug, Serialize)]
+pub struct TestRequestBody {
+    /// The model that passed.
+    pub model: String,
+}
+
 /// A failure as the admin sees it.
 #[derive(Debug, Serialize)]
 pub struct LastFailureBody {

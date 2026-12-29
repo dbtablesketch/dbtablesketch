@@ -1,11 +1,12 @@
 //! A server for the tests of the assistant's settings: the instance admin, a member, an instance key and
 //! the settings of the environment, both of which a test can change between two requests.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use axum::extract::FromRef;
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::assistant::failure::AssistantFailure;
+use dbtablesketch_server::features::assistant::provider::AssistantProvider;
 use dbtablesketch_server::features::assistant::service::AssistantSettingsService;
 use dbtablesketch_server::features::assistant::settings::{
     AssistantSettings, GivenAssistantSettings, ProviderKey,
@@ -15,9 +16,13 @@ use dbtablesketch_server::state::AppState;
 use serde_json::{Value, json};
 
 use super::sharing_server::{Answer, SharingServer, send_to};
+use super::word_reading_provider::WordReadingProvider;
 
 /// The path of the assistant's settings.
 pub const ASSISTANT_PATH: &str = "/api/instance/assistant";
+
+/// Where the admin sends a test request.
+pub const ASSISTANT_TEST_PATH: &str = "/api/instance/assistant/test";
 
 /// The key the tests give the provider.
 pub fn provider_key() -> String {
@@ -40,6 +45,7 @@ pub struct AssistantServer {
     pub people: SharingServer,
     pub instance_key: InstanceKey,
     pub given: GivenAssistantSettings,
+    pub assistant_provider: Arc<dyn AssistantProvider>,
     /// Every answer's body, for the tests that look for a secret in them.
     pub bodies: Mutex<Vec<String>>,
 }
@@ -50,14 +56,18 @@ impl AssistantServer {
             people: SharingServer::start(&format!("assistant-{test_name}")).await,
             instance_key: InstanceKey::generate().expect("the system gives random bytes"),
             given: GivenAssistantSettings::default(),
+            assistant_provider: Arc::new(WordReadingProvider),
             bodies: Mutex::new(Vec::new()),
         }
     }
 
     /// A new state over the database, as a start of the server builds.
     pub fn state(&self) -> AppState {
-        self.people
-            .state()
+        let state = AppState {
+            assistant_provider: Arc::clone(&self.assistant_provider),
+            ..self.people.state()
+        };
+        state
             .with_instance_key(self.instance_key.clone())
             .with_given_assistant_settings(self.given.clone())
     }
@@ -90,6 +100,13 @@ impl AssistantServer {
         let answer = self.save(changes).await;
         assert_eq!(answer.status, StatusCode::OK);
         answer.json()
+    }
+
+    /// The admin's test request.
+    pub async fn send_test_request(&self) -> Answer {
+        let token = Some(self.people.owner_token.as_str());
+        self.send(Method::POST, ASSISTANT_TEST_PATH, None, token)
+            .await
     }
 
     /// The settings as the admin reads them.
