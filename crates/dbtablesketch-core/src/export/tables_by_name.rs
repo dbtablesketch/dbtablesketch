@@ -78,6 +78,27 @@ pub fn distinct_table_names(document: &Diagram) -> Vec<String> {
         .collect()
 }
 
+/// The ids of the tables that each name fits, by the names the option `tables` takes: a table's own and
+/// `schema.name`.
+pub fn table_ids_by_name(document: &Diagram) -> HashMap<String, Vec<&str>> {
+    let mut ids_by_name: HashMap<String, Vec<&str>> = HashMap::new();
+    for (table, full_name) in document
+        .schema
+        .tables
+        .iter()
+        .zip(full_table_names(document))
+    {
+        if full_name != table.name {
+            ids_by_name.entry(full_name).or_default().push(&table.id);
+        }
+        ids_by_name
+            .entry(table.name.clone())
+            .or_default()
+            .push(&table.id);
+    }
+    ids_by_name
+}
+
 /// The ids of the tables the option names, `None` without it. A name is a table's own or
 /// `schema.name`; one that no table has, or that fits tables of two schemas, is refused.
 pub(super) fn ids_of_named_tables(

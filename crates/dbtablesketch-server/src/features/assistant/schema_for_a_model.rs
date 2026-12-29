@@ -9,7 +9,7 @@ use dbtablesketch_core::export::{
 };
 use dbtablesketch_core::file_format::read_document;
 use dbtablesketch_core::model::Diagram;
-use dbtablesketch_core::protocol::CoreFailure;
+use dbtablesketch_core::protocol::{CoreFailure, ErrorCode};
 use serde_json::{Map, Value, json};
 
 use crate::error::AppError;
@@ -37,6 +37,11 @@ impl RequestMark {
     /// A value a test knows, of 16 to 64 letters and digits.
     pub fn known(mark: impl Into<String>) -> Self {
         Self(mark.into())
+    }
+
+    /// The text between two of these marks, after the sentence that says it is data.
+    pub fn around(&self, text: &str) -> Result<String, AppError> {
+        text_between_marks(text, &self.0).map_err(not_written)
     }
 }
 
@@ -95,21 +100,45 @@ impl AskedDiagram {
             .collect()
     }
 
+    /// The tables with these names in full, or only their names when they are too long together. When a
+    /// name fits no table, or tables of two schemas, it is what the core says about that instead.
+    pub fn text_of_tables_named(
+        &self,
+        names: &[String],
+        mark: &RequestMark,
+    ) -> Result<String, AppError> {
+        match self.write(&json!("all"), Some(names), mark) {
+            Ok(bytes) => String::from_utf8(bytes).map_err(AppError::internal),
+            Err(failure) if failure.code == ErrorCode::InvalidRequest => Ok(failure.message),
+            Err(failure) => Err(not_written(failure)),
+        }
+    }
+
     fn text_of(&self, scope: &Value, mark: &RequestMark) -> Result<SchemaText, AppError> {
+        let written = self.write(scope, None, mark).map_err(not_written)?;
+        let text = String::from_utf8(written).map_err(AppError::internal)?;
+        Ok(SchemaText {
+            is_names_only: is_table_names_answer(&text),
+            text,
+        })
+    }
+
+    fn write(
+        &self,
+        scope: &Value,
+        table_names: Option<&[String]>,
+        mark: &RequestMark,
+    ) -> Result<Vec<u8>, CoreFailure> {
         let RequestMark(mark) = mark;
         let options = Map::from_iter([
             ("with_ids".to_owned(), json!(true)),
             ("revision".to_owned(), json!(self.revision)),
             ("mark".to_owned(), json!(mark)),
+            ("tables".to_owned(), json!(table_names)),
         ]);
         // The text does not say when it was written.
-        let written = write_export(&MarkdownAiExporter, &self.diagram, Some(scope), &options, 0)
-            .map_err(not_written)?;
-        let text = String::from_utf8(written.bytes).map_err(AppError::internal)?;
-        Ok(SchemaText {
-            is_names_only: is_table_names_answer(&text),
-            text,
-        })
+        write_export(&MarkdownAiExporter, &self.diagram, Some(scope), &options, 0)
+            .map(|written| written.bytes)
     }
 }
 
@@ -126,12 +155,11 @@ pub fn names_between_marks<'names>(
     names: impl IntoIterator<Item = &'names str>,
     mark: &RequestMark,
 ) -> Result<String, AppError> {
-    let RequestMark(mark) = mark;
     let lines: Vec<String> = names
         .into_iter()
         .map(|name| format!("- {}", json!(name)))
         .collect();
-    text_between_marks(&lines.join("\n"), mark).map_err(not_written)
+    mark.around(&lines.join("\n"))
 }
 
 /// The failure's own message can hold a name, and this one goes to the log.

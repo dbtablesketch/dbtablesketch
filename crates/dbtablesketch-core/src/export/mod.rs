@@ -74,7 +74,7 @@ pub use schema_level::{SchemaLevel, simple_diagram};
 #[cfg(feature = "file-exports")]
 pub use sql::SqlExporter;
 #[cfg(feature = "file-exports")]
-pub use tables_by_name::distinct_table_names;
+pub use tables_by_name::{distinct_table_names, table_ids_by_name};
 
 /// What every exporter takes: the diagram cut to the export scope (EX-01.2), the request's
 /// options and the time.

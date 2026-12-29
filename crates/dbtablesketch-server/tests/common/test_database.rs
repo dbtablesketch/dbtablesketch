@@ -99,6 +99,11 @@ pub const TESTS_WITHOUT_A_DATABASE: &[&str] = &[
     "assistant_requests::ai_06_4_each_request_has_marks_of_its_own",
     "assistant_requests::ai_06_1_a_chat_is_sent_in_turns_and_whole_messages_up_to_its_bound",
     "assistant_requests::ai_06_1_the_last_message_is_the_persons_and_not_too_long",
+    // The tools of a model over diagrams that are files.
+    "assistant_tools::ai_06_5_there_are_four_tools_and_none_takes_an_address_or_a_diagram",
+    "assistant_tools::ai_06_5_an_address_a_diagrams_id_or_another_tool_is_an_error_for_the_model",
+    "assistant_tools::ai_06_3_read_tables_gives_tables_of_this_diagram_within_the_bound",
+    "assistant_tools::ai_06_5_findings_and_layouts_have_the_tables_the_diagram_has",
     // The password hasher alone.
     "sessions::the_argon2id_dummy_hash_is_made_once_and_matches_no_password",
 ];

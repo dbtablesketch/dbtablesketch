@@ -4,6 +4,7 @@
 
 pub mod account_requests;
 pub mod assistant_server;
+pub mod assistant_steps;
 pub mod audit_log;
 pub mod audited_requests;
 pub mod captured_logs;

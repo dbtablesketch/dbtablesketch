@@ -25,7 +25,7 @@ const DEFAULT_DIAGRAM_NAME: &str = "Imported diagram";
 const DEFAULT_DIALECT: Dialect = Dialect::Mysql;
 
 /// The grid step the app imports with (CV-14).
-const SNAP_STEP: u32 = 12;
+pub(super) const SNAP_STEP: u32 = 12;
 
 /// The label of the one step a patch makes. A document keeps no history, so nobody sees it.
 const PATCH_LABEL: &str = "Make the diagram";
@@ -340,13 +340,13 @@ impl CoreEnvironment for ServerEnvironment {
 }
 
 /// A core for one diagram, driven by the messages the app sends.
-struct CoreSession {
+pub(super) struct CoreSession {
     core: Core,
     environment: ServerEnvironment,
 }
 
 impl CoreSession {
-    fn new(clock: Arc<dyn Clock>) -> Self {
+    pub(super) fn new(clock: Arc<dyn Clock>) -> Self {
         Self {
             core: Core::new(dbtablesketch_core::VERSION),
             environment: ServerEnvironment { clock },
@@ -354,7 +354,11 @@ impl CoreSession {
     }
 
     /// Sends one request and works until it is answered.
-    fn request(&mut self, request_type: &str, payload: Value) -> Result<Value, CoreFailure> {
+    pub(super) fn request(
+        &mut self,
+        request_type: &str,
+        payload: Value,
+    ) -> Result<Value, CoreFailure> {
         let message =
             json!({ "v": PROTOCOL_VERSION, "id": 1, "type": request_type, "payload": payload });
         let mut messages = self.core.handle_message(&message, &mut self.environment);

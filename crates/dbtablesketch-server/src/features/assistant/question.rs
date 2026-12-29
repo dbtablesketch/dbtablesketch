@@ -9,6 +9,7 @@ use std::borrow::Cow;
 use super::instructions::instructions;
 use super::provider::{AssistantMessage, AssistantRequest};
 use super::schema_for_a_model::{AskedDiagram, RequestMark, names_between_marks};
+use super::tools::tools;
 use crate::error::{AppError, FieldError};
 
 /// The most characters a person's message may have (AI-11.7).
@@ -61,7 +62,7 @@ pub struct Question {
     pub selected_table_ids: Vec<String>,
 }
 
-/// The request a question begins with, still without tools. 422 `invalid_fields` when the last message is
+/// The request a question begins with, with the tools of every question. 422 `invalid_fields` when the last message is
 /// not one of the person's or is too long. The mark is a new one for each request.
 pub fn request_for_question(
     question: Question,
@@ -77,7 +78,7 @@ pub fn request_for_question(
     Ok(AssistantRequest {
         instructions: instructions().to_owned(),
         messages,
-        tools: Vec::new(),
+        tools: tools(),
     })
 }
 

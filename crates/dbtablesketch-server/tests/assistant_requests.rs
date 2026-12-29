@@ -1,7 +1,7 @@
 //! What a model gets with a question (AI-06): the whole request in the form of either kind of provider,
 //! a schema that is too long, the marks around what people typed, and how much of a chat is sent. The
 //! golden files in `fixtures/assistant-requests/` have the requests for a small library, with
-//! `(the instructions)` in place of the instructions and the contract.
+//! `(the instructions)` in place of the instructions and the contract, and without the tools.
 
 mod common;
 
@@ -38,6 +38,14 @@ const FIXTURES: &str = "crates/dbtablesketch-server/tests/fixtures/assistant-req
 
 /// What stands in a golden file for the instructions.
 const INSTRUCTIONS_PLACE: &str = "(the instructions)";
+
+/// The tools of every request, which the golden files leave out.
+const TOOL_NAMES: [&str; 4] = [
+    "read_tables",
+    "suggest_changes",
+    "report_findings",
+    "suggest_layout",
+];
 
 /// The value the attack fixture has in its texts, as if somebody had guessed it.
 const KNOWN_MARK: &str = "0123456789abcdef0123456789abcdef";
@@ -132,6 +140,22 @@ fn inside_and_outside(text: &str) -> (Vec<String>, String) {
     (inside, outside)
 }
 
+/// The names of the tools in a request of either kind, which has no tools after this.
+fn taken_tool_names(body: &mut Value) -> Vec<String> {
+    let tools = body
+        .as_object_mut()
+        .and_then(|fields| fields.remove("tools"))
+        .expect("the request has tools");
+    let tools = tools.as_array().expect("a list of tools");
+    tools
+        .iter()
+        .map(|tool| {
+            let name = tool["name"].as_str().or(tool["function"]["name"].as_str());
+            name.expect("a tool has a name").to_owned()
+        })
+        .collect()
+}
+
 fn assert_same_request(found: &Value, golden: &Value, kind: ProviderKind) {
     let found_text = serde_json::to_string_pretty(found).expect("the request is JSON");
     assert!(found == golden, "{kind:?} was sent this:\n{found_text}");
@@ -172,6 +196,7 @@ async fn ai_06_1_the_request_for_each_kind_of_provider_is_the_golden_one() {
         };
         assert_eq!(sent_instructions.as_str(), Some(instructions()));
         *sent_instructions = json!(INSTRUCTIONS_PLACE);
+        assert_eq!(taken_tool_names(&mut body), TOOL_NAMES, "{kind:?}");
         let golden = read_repository_json(&format!("{FIXTURES}/{}.json", kind.name()));
         assert_same_request(&body, &golden, kind);
         // The sample row, the place of a table and the diagram's own id are in the document only.
