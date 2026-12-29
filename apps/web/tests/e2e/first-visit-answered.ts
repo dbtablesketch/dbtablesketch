@@ -7,14 +7,13 @@
  * The entry `SavingPreferences` reads (`src/lib/features/diagrams/saving-preferences.svelte.ts`;
  * its runes cannot load in the Playwright config, so the key is repeated here).
  */
-function savingPreferencesEntry(isAutosaveOn: boolean, isReopenLastDiagramOn = false) {
+function savingPreferencesEntry(isAutosaveOn: boolean) {
   return {
     name: "dbtablesketch.saving-preferences",
     value: JSON.stringify({
       newDiagramPlace: "browser",
       isFirstVisitQuestionOn: false,
       isAutosaveOn,
-      isReopenLastDiagramOn,
     }),
   };
 }
@@ -38,13 +37,5 @@ export function autosaveOffStorageState(origin: string) {
   return {
     cookies: [],
     origins: [{ origin, localStorage: [savingPreferencesEntry(false)] }],
-  };
-}
-
-/** The answered state with reopening the last diagram on (PG-08.9), which other tests turn off. */
-export function reopenLastDiagramStorageState(origin: string) {
-  return {
-    cookies: [],
-    origins: [{ origin, localStorage: [savingPreferencesEntry(true, true)] }],
   };
 }

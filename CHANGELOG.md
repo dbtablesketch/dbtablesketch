@@ -150,6 +150,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 ### Changed
 
 - Until 1.0.0 the server comes with Docker alone. New betas have no single files for Linux, macOS and Windows to download; those of the betas before stay on their release pages, and the files come back with 1.0.0.
+- Opening the app shows your diagrams, not the diagram you had open last. A link to a diagram still opens it, and on a server the same holds for the dashboard.
 - The link to DBTableSketch's repository says Star on GitHub in place of Source code, on the start page, on a server's sign-in and setup pages and in Help > About. It still opens the source of the exact version you are running. On a server with `DBTABLESKETCH_SOURCE_URL` set it says Source code, since it leads to that copy's own source.
 - Redo of a large change, such as deleting every table of a diagram with thousands, is much faster.
 - Add an id primary key in the Issues panel adds an `int unsigned` that counts up in MySQL and MariaDB diagrams, not a `uuid`, a type MySQL does not have.

@@ -9,7 +9,7 @@ import { minutesAgo, readSavedDocumentText, saveDiagramsInBrowser } from "./brow
 import { tableNode, waitForCanvas } from "./canvas-diagrams";
 import { holdIdleCallbacks, runHeldIdleCallbacks } from "./core-wasm-pages";
 import { renameDiagram } from "./diagram-files";
-import { firstVisitAnswered, reopenLastDiagramStorageState } from "./first-visit-answered";
+import { firstVisitAnswered } from "./first-visit-answered";
 import { issuesPanel, openIssuesPanel, statusIssueCount } from "./issues-pages";
 import { saveStatus } from "./saving-editor-pages";
 import {
@@ -344,57 +344,6 @@ test.describe("templates on a first visit", () => {
     await expect(page.locator("html")).toHaveAttribute("data-app-code-prefetched", "true");
     await expect(page.getByText(emptyListText)).toBeVisible();
     await expect(page).toHaveURL(`${basePath}/`);
-  });
-});
-
-test.describe("templates and the diagram open last", () => {
-  test.use({ storageState: reopenLastDiagramStorageState(appOrigin) });
-
-  test("TP-01.3 an unchanged template's diagram is not reopened, and a changed one is", async ({
-    page,
-  }) => {
-    await openStartPage(page);
-    await chooseTemplate(page, "Blog");
-    await waitForCanvas(page);
-    const diagramAddress = page.url();
-    // Opened again at its own address, it still counts as unchanged.
-    await page.reload();
-    await waitForCanvas(page);
-
-    await page.goto(`${basePath}/`);
-    await expect(savedDiagramList(page).getByRole("heading")).toHaveText(["Blog"]);
-    await expect(page.locator("html")).toHaveAttribute("data-app-code-prefetched", "true");
-    await expect(page).toHaveURL(`${basePath}/`);
-
-    await savedDiagramList(page).getByRole("link", { name: "Blog" }).click();
-    await waitForCanvas(page);
-    await renameDiagram(page, "Company blog");
-    await expect
-      .poll(async () => (await readSavedDocumentText(page, openDiagramId(page))) ?? "")
-      .toContain('"name": "Company blog"');
-
-    await page.goto(`${basePath}/`);
-    await expect(page).toHaveURL(diagramAddress);
-    await expect(page.getByTestId("editor-title")).toHaveText("Company blog");
-  });
-
-  test("TP-01.3 the diagram open before an unchanged template's is still the last one", async ({
-    page,
-  }) => {
-    await openStartPage(page);
-    await saveDiagramsInBrowser(page, [
-      { id: "shop", name: "Shop", dialect: "mysql", tableCount: 6, savedAt: minutesAgo(10) },
-    ]);
-    await page.reload();
-    await savedDiagramList(page).getByRole("link", { name: "Shop" }).click();
-    await waitForCanvas(page);
-    await goBackToTheList(page);
-    await chooseTemplate(page, "Blog");
-    await waitForCanvas(page);
-
-    await page.goto(`${basePath}/`);
-
-    await expect(page).toHaveURL(`${basePath}/d/shop`);
   });
 });
 

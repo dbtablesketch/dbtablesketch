@@ -127,7 +127,7 @@ export class DashboardState {
   readonly #client: DashboardClient;
   /** Where the sort and the place are remembered. */
   readonly #browserStorage: RememberingStorage | null;
-  /** The first read of the list, shared by everyone who waits for it (`loadOnce`). */
+  /** The first read of the list of the place shown; opening that place again waits for it. */
   #firstLoad: Promise<void> | null = null;
   /** Counts the reads, so an answer that comes after another place was opened is dropped. */
   #loadNumber = 0;
@@ -257,15 +257,6 @@ export class DashboardState {
       // The menu asks again the next time it opens.
       this.#hasAskedForShared = false;
     }
-  }
-
-  /**
-   * Reads the list unless a read already started, and resolves once it is in: the dashboard and
-   * the reopening of the last diagram (PG-08.9) share one request (DM-01.1).
-   */
-  loadOnce(): Promise<void> {
-    this.#firstLoad ??= this.load();
-    return this.#firstLoad;
   }
 
   /** Sorts the list and remembers the sort in this browser (DM-01.2). */

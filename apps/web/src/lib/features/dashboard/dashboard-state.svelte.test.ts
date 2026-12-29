@@ -102,11 +102,11 @@ describe("DashboardState", () => {
     expect(listRequestCount()).toBe(1);
   });
 
-  test("DM-01.1 loadOnce shares one list request between everyone waiting for it", async () => {
+  test("DM-01.1 opening the same place again shares its one list request", async () => {
     const { client, listRequestCount } = fakeClient();
     const state = new DashboardState(client, memoryStorage());
-    await Promise.all([state.loadOnce(), state.loadOnce()]);
-    await state.loadOnce();
+    await Promise.all([state.openPlace(state.place), state.openPlace(state.place)]);
+    await state.openPlace(state.place);
     expect(state.diagrams).toHaveLength(3);
     expect(listRequestCount()).toBe(1);
   });

@@ -681,3 +681,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   item of its menu (AI-01.7).
 - 2026-12-30: Planned a person's own AI key (AI-13, D37), as the owner asked: 8
   criteria, 1173 / 1423.
+- 2026-12-30: The app opens at its start page and no longer at the diagram that was
+  open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.

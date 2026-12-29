@@ -728,7 +728,8 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   permission first, before serializing, because the browser only shows the
   prompt during the click; the recovery draft stays until the file is
   written
-- Reopen the last diagram on start (PG-08.9); Open offers This device and
+- The app opens at its start page and opens no diagram by itself (PG-08.10,
+  owner 2026-12-30; before, it reopened the last one, PG-08.9); Open offers This device and
   Browser, asks this window or a new window when there are unsaved
   changes, and Shift+drop opens a file in a new tab (PG-09.10)
 
@@ -1454,8 +1455,7 @@ storage. The details below are the adviser's (plan `start-page-templates`).
   a folder first, and a template has to open with one click
 - **Choosing it again is the reset**. There is no Reset command, which would
   throw changes away
-- **Nothing opens by itself**: a diagram from a template is not the one that
-  reopening the last diagram opens (PG-08.9) until something in it was changed
+- **Nothing opens by itself**, no template and no other diagram (PG-08.10)
 - **The design preview's pages stay** at their addresses, since the parity
   tests compare the canvas with them (CV-19); only the links to them leave the
   start page, in every build
