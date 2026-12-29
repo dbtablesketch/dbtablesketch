@@ -18,6 +18,8 @@ A model knows this diagram as well as a person who reads it, and nothing else.
 - The core's options for an agent (`crates/dbtablesketch-core/src/export/agent_text.rs`, `tables_by_name.rs`, `dialect_types_text.rs`; `docs/plans/09-core-interface.md`, Export): the mark is 16 to 64 letters and digits from the caller, and gets a number when the text holds it. The contract was 47,015 characters whole on 2026-12-29.
 - The document is read with every confirmed batch in it. The editor's own waiting changes: the browser names the revision it has confirmed, and the server waits for it or answers.
 - The mark's random value is new for each request.
+- Push nothing until the jobs `rust (ubuntu-latest)`, `server tests (PostgreSQL 15)`, `js` and `server e2e` on the commit named below have ended: the Rust tests of parts 1 to 4 run there for the first time. Fix what failed first, and push once with everything. This goes before the rule not to wait.
+- Begin with the check runs of `ee8d2105`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
