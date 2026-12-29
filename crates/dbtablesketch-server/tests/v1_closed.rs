@@ -143,3 +143,21 @@ async fn ap_10_8_the_api_is_open_on_a_new_instance() {
         .json();
     assert_eq!(settings["api_open"], true);
 }
+
+// AC: AP-10.8
+#[tokio::test]
+async fn ap_10_8_everybody_signed_in_learns_whether_the_api_is_open() {
+    let server = SharingServer::start("v1-closed-account").await;
+    for is_open in [false, true] {
+        set_api_open(&server, is_open).await;
+        for session in [&server.owner_token, &server.member_token] {
+            let account = server
+                .send(Method::GET, "/api/account", None, Some(session))
+                .await;
+            assert_eq!(account.status, StatusCode::OK);
+            assert_eq!(account.json()["api_open"], is_open);
+        }
+    }
+    let signed_out = server.send(Method::GET, "/api/account", None, None).await;
+    assert_eq!(signed_out.status, StatusCode::UNAUTHORIZED);
+}

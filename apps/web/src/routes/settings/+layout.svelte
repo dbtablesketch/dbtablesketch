@@ -1,6 +1,6 @@
 <script lang="ts">
   // The settings pages of the server build (11-ui-architecture.md, Routes; SV-05.1): a top bar
-  // back to the diagrams, the Settings heading, the navigation (Account and Teams for everyone,
+  // back to the diagrams, the Settings heading, the navigation (Account, Teams and API tokens for everyone,
   // Notifications while the server sends mails, Instance, Users and Audit log only for an admin) and the section. It reads the signed-in user once
   // and provides it to the sections; the server sends a signed-out visitor to /login first (server-accounts D15), and a
   // session that ends while the page is open goes there too.
@@ -16,6 +16,7 @@
   import { goToSignIn } from "#lib/features/settings/go-to-sign-in.ts";
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
   import { provideSettingsSession } from "#lib/features/settings/settings-session.svelte.ts";
+  import { apiTokenMessages } from "#lib/i18n/api-token-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
   import { usersMessages } from "#lib/i18n/users-messages.ts";
   import { AuthClient } from "#lib/server-api/auth-client.ts";
@@ -30,6 +31,7 @@
       | "/settings/account"
       | "/settings/notifications"
       | "/settings/teams"
+      | "/settings/tokens"
       | "/settings/instance"
       | "/settings/users"
       | "/settings/audit";
@@ -44,6 +46,7 @@
         ] satisfies SettingsSection[])
       : []),
     { path: "/settings/teams", label: messages.teamSettings.teams },
+    { path: "/settings/tokens", label: apiTokenMessages.heading },
     ...(session.isAdmin
       ? ([
           { path: "/settings/instance", label: labels.instance },
