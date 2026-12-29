@@ -113,6 +113,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   its type check stops at five `./wasm-modules/...` imports of `apps/web`,
   since the WASM is not built in this worktree. The site's own type check
   passes, and so do `links.ts` and `no-em-dash.ts` in `scripts/ci/`.
+- Checked by the adviser on every changed page, Status and Handoff; two claims of the table of levels against the route rules
 - Left: parts 2 to 5.
 - For part 2: add `live-editing` and `discussions` to
   `working-together/meta.json`. The table of levels on `access.md` has the rows

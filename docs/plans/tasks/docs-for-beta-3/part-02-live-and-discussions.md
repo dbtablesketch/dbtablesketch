@@ -17,6 +17,10 @@ People who open one diagram together know what they see and what becomes of thei
 - On a server changes are saved as they are made, so `editor/saving.md` (Saving on a server) and Autosave are wrong there; without a live connection the old way holds.
 - The shortcuts of the discussions are in the app's list already; `keyboard-shortcuts-page.test.ts` compares the page with it.
 - Undo takes back one's own steps only; a version restored while others edit tags the diagram first.
+- For part 2, from the adviser: `discussions-live-and-mails` is merged and its plan is in `docs/plans/archive/discussions-live-and-mails/` once #1294 is merged, until then in `docs/plans/tasks/`. This branch has all of its code.
+- The mail about new messages and mentions: `email.md` of part 3 explains which mails there are; `discussions.md` says when one comes and links there. Write the link in part 3, since `links.ts` refuses a page that does not exist.
+- `Read its discussions` for a person with Can view, and Mark as read: both are theirs. Whoever only views cannot be mentioned any less: look at who is offered (`GET .../discussions/people`).
+- Begin with the check runs of `b2f04924`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
