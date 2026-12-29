@@ -139,6 +139,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - The wait is no setting: a Playwright test waits its two minutes once, or part 7 makes one for test servers alone.
   - The invited guest of a personal diagram may mention its owner only after the owner has written in its discussions (DS-09.2).
 - Known limits: a restart while an answer's mail waits for another try leaves its thread claimed until the person reads it. Without a live connection, a mention that a change adds to a message on an older page that is not loaded is unread until the thread is opened anew.
+- Checked by the adviser on Status, D32 to D36, Handoff and CI on part 5's commit, where everything but performance (CM-03.6, 53 ms of 50) passed; the diff is read while part 7 runs, and what is found goes into its tab. Its new tests had not run yet
 - Left: part 7.
 - Decisions: D1 to D36; D32 to D36 are new.
 - Files: `crates/dbtablesketch-server/` (`migrations/`, `src/features/discussions/`, `src/features/notifications/`, `src/features/email/`, `src/infrastructure/db/`, `tests/`), `scripts/ci/server-tests-on-both-databases.ts`, `apps/web/tests/server/`, `docs/plans/06-data-model.md`, `CHANGELOG.md`.

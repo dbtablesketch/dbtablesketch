@@ -15,6 +15,12 @@ People decide which mails they get, and the task is whole.
 - `notificationKinds` in `apps/web/src/lib/server-api/notifications-client.ts` with its words in `apps/web/src/lib/i18n/notification-messages.ts` makes the switch and the unsubscribe page's sentence.
 - `apps/web/tests/server/` has tests that read mails from a mail server of their own: `grep -rln mail apps/web/tests/server/`.
 - The fake timer is for Rust alone. For Playwright the wait has to be short: only by a setting that a test server alone can have, or the test waits its two minutes once.
+- For part 7, from the adviser: hold your first push until both Rust jobs, server tests (PostgreSQL 15), js, server e2e and performance have ended on `95b60999`; PostgreSQL sees the statements of the mails for the first time there.
+- CM-03.6: develop has the same miss now and then (#1079, 53 ms and 57 ms before). When it fails again on `95b60999`, compare its line with the runs of develop and of #1285 before you look for a cause here, and never widen the limit.
+- One test may wait the two minutes once: no setting for test servers alone. Give that test its own timeout and let it do something else of the whole way meanwhile.
+- `patch-contract-and-prompts` (#1285) is in its last part too and raises `totalGzipBytes` to 1,160,000. When it merges first, take develop's number and measure again; the long comment of `performance-budgets.json` may conflict: keep both sentences.
+- When develop has moved, merge it in before you wait for the last run, so that the run counts.
+- Begin with the check runs of `95b60999`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
