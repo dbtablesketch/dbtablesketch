@@ -257,9 +257,6 @@ in [HISTORY.md](HISTORY.md).
   since the second beta and none failed (#1079, closed).
   `gh workflow run release.yml -f tag=v0.1.0-beta.3` adds the macOS files once
   GitHub has Macs; **before 1.0.0 macOS must pass.**
-- To do, small: the prompts page and `/agents.md` do not say that a primary key of
-  several columns is an index of the kind `primary`; two columns with
-  `primary_key` are an error, so a chat's patch can fail there.
 - The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
   issues #1248 to #1253; plan in `archive/phase-4-criteria/`): 51 features, 285
   criteria, D29 to D34 and 22 tasks in two lanes. What the owner may want to

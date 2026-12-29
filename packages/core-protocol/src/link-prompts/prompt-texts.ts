@@ -4,7 +4,13 @@
 import type { Dialect } from "../generated/Dialect";
 import type { OperationType } from "../operations";
 
-import { choiceStyles, commonTypes, exampleText, type ChoiceStyle } from "./examples";
+import {
+  choiceStyles,
+  commonTypes,
+  exampleKeyOfSeveralColumns,
+  exampleText,
+  type ChoiceStyle,
+} from "./examples";
 import {
   dialectNames,
   encodeLinkText,
@@ -54,6 +60,7 @@ const operationsOfEveryDialect: ExplainedOperation[] = [
       name: "its name in the database",
       comment: "what it is for (may be left out)",
       columns: "a list of columns in order, explained below",
+      indexes: `only for a primary key of several columns, with those columns in "parts": ${JSON.stringify([exampleKeyOfSeveralColumns])} (else left out)`,
     },
   },
   {
@@ -123,7 +130,8 @@ export function explainedColumnFields(dialect: Dialect): FieldMeanings {
     id: "its id",
     name: "its name in the database",
     type: `such as {"name":"decimal","params":[10,2],"array_dims":0} for decimal(10,2). All three fields are needed; "params" has the length of a text type too, such as [255], and is [] for a type without any. Common names: ${types}. ${choiceExplanations[choiceStyle]}`,
-    primary_key: "true for the primary key",
+    primary_key:
+      'true for the primary key, in one column at most: for a key of several columns leave it out and give the table "indexes"',
     auto_increment: "true for a number that counts up by itself",
     nullable: "true when it may be NULL; without it the column is NOT NULL",
     unique: "true when no two rows have the same value",

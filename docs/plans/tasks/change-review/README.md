@@ -117,6 +117,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
+- Part 9 has begun: the prompts page and `/agents.md` say how a primary key of several columns is written.
 - Done: part 8. The dialog of Take to your AI has a field for the chat's answer. Show changes opens the review with the changes of all its code blocks, Apply makes them as one undo step and empties the field, and Close comes back to the dialog with the answer in it. In the design preview and the editor.
 - How it is built: `readAnswer` (`read-answer.ts`) finds the changes, a schema in SQL or DBML, or why neither; `json-fault.ts` counts the depth and finds the line of a fault without `JSON.parse`; `answer-ids.ts` has the rule of D4; `AnswerState` (`answer-state.svelte.ts`) holds the text and what was found. The editor gives the dialog `AnswerPorts` (`take-to-ai-source.ts`), or null for somebody who may not edit.
 - For part 9 and `webmcp`: `changeReview.show` takes `onShown` too, called just before the review covers the editor and never for refused changes, to close what handed them over. `ImportFlow.readPastedText(text)` opens Import with a text read as if it had been pasted.
