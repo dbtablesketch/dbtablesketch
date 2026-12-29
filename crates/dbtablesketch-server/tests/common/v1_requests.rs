@@ -9,7 +9,6 @@ use dbtablesketch_server::features::api::route_rules::{DATA_TYPES_PATH, V1_ROUTE
 use dbtablesketch_server::features::api::routes::V1_PATH;
 use serde_json::json;
 
-use super::openapi_answers::assert_described;
 use super::sharing_server::{Answer, LIBRARY_ID, SharingServer};
 use super::valid_password;
 
@@ -71,14 +70,12 @@ pub fn v1_request(method: Method, path: &str, token: Option<&str>) -> Request<Bo
     request.body(Body::empty()).expect("the request is valid")
 }
 
-/// Reads this path of `/v1`, and checks what every answer has (AP-09.1, AP-09.5) and that the API's
-/// description has this one.
+/// Reads this path of `/v1`, and checks what every answer has (AP-09.1, AP-09.5).
 pub async fn v1_get(server: &SharingServer, path: &str, token: Option<&str>) -> Answer {
     let answer = server
         .send_request(v1_request(Method::GET, path, token))
         .await;
     assert_v1_answer(&answer, path);
-    assert_described(&Method::GET, path, &answer);
     answer
 }
 
@@ -94,7 +91,6 @@ pub async fn v1_get_holding(
     request.headers_mut().insert(IF_NONE_MATCH, entity_tag);
     let answer = server.send_request(request).await;
     assert_v1_answer(&answer, path);
-    assert_described(&Method::GET, path, &answer);
     answer
 }
 

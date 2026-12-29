@@ -249,7 +249,7 @@ src/
     ├── mailer/             SMTP
     ├── openid_provider.rs  the organization's provider: discovery document, keys, tokens
     └── assistant_providers/ the two adapters of AssistantProvider: OpenAI-compatible and Anthropic, Phase 4 (D32)
-openapi/v1.json             the REST API's description, written by hand (AP-11, D29)
+openapi/v1.json             the REST API's description, written by hand and checked against the tests' answers and the last stable release (AP-11, D29)
 mcp/tools.json              the MCP tools' names, inputs and texts, written by hand (MC-07, D31)
 migrations/
 ├── sqlite/

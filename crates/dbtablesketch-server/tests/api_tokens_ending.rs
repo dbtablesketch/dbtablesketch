@@ -20,7 +20,9 @@ use common::sharing_server::{Answer, MEMBER_EMAIL, SharingServer, answer_of};
 use common::single_sign_on_server::SingleSignOnServer;
 use common::team_server::{MEMBER_USER_ID, TEAM_NAME, TeamServer};
 use common::user_requests::{delete_own_account, send_suspension};
-use common::v1_requests::{assert_v1_answer, make_api_token, v1_get, v1_request};
+use common::v1_requests::{
+    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_request,
+};
 use common::{fixed_now, test_password, valid_password};
 
 const LIST_PATH: &str = "/v1/diagrams";
@@ -157,16 +159,24 @@ impl ServerWithProvider {
         answer
     }
 
-    /// Checks that the member's token rests so long after [`fixed_now`], and says only what to do.
+    /// Checks that the member's token rests so long after [`fixed_now`], and says only what to do, on
+    /// every route.
     async fn assert_rests_after(&self, passed: Duration) {
-        let answer = self.read_after(passed, &self.member_api_token).await;
-        assert_eq!(answer.status, StatusCode::FORBIDDEN, "{passed}");
-        let expected = json!({ "error": {
-            "code": "sign_in_again",
-            "message": "Sign in to this server in a browser, then this API token works again.",
-        } });
-        assert_eq!(answer.json(), expected, "{passed}");
-        assert_eq!(answer.header(WWW_AUTHENTICATE), None, "{passed}");
+        self.server.people.clock.set(fixed_now() + passed);
+        for rule in routes_with_token() {
+            let path = example_path(rule);
+            let case = format!("{} {path} after {passed}", rule.method);
+            let request = v1_request(rule.method.clone(), &path, Some(&self.member_api_token));
+            let answer = answer_of(self.server.state(), request).await;
+            assert_v1_answer(&answer, &case);
+            assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");
+            let expected = json!({ "error": {
+                "code": "sign_in_again",
+                "message": "Sign in to this server in a browser, then this API token works again.",
+            } });
+            assert_eq!(answer.json(), expected, "{case}");
+            assert_eq!(answer.header(WWW_AUTHENTICATE), None, "{case}");
+        }
     }
 
     async fn assert_works_after(&self, passed: Duration) {

@@ -11,7 +11,6 @@ use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use common::live_client::{LiveServer, batch_message, rename_diagram};
-use common::openapi_answers::assert_described;
 use common::sharing_server::SharingServer;
 use common::v1_diagrams::{
     EVERY_FIELD_PATH, create_diagram, delete_diagram, read_repository_json, schema_path,
@@ -327,7 +326,6 @@ async fn ap_04_1_a_confirmed_batch_is_in_the_next_answer() {
         .send_request(v1_request(Method::GET, &path, Some(&made.token)))
         .await;
     assert_v1_answer(&answer, &path);
-    assert_described(&Method::GET, &path, &answer);
     assert_eq!(answer.status, StatusCode::OK);
     let data = answer.json()["data"].clone();
     assert_eq!(data["revision"], 2);

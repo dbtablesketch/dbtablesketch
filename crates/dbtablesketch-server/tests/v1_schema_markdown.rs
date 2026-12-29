@@ -8,7 +8,7 @@ use axum::http::header::{ACCEPT, CONTENT_TYPE, SET_COOKIE, VARY};
 use axum::http::{HeaderValue, Method, StatusCode};
 use serde_json::{Value, json};
 
-use common::openapi_answers::{assert_described, openapi_document};
+use common::openapi_answers::openapi_document;
 use common::sharing_server::{Answer, SharingServer};
 use common::v1_diagrams::{
     EVERY_FIELD_PATH, create_diagram, delete_diagram, read_repository_file, read_repository_json,
@@ -99,10 +99,9 @@ fn assert_markdown(answer: &Answer, expected: &str, case: &str) {
     assert!(text == expected, "{case} differs from the export:\n{text}");
 }
 
-/// Checks that the answer is JSON, as the description has it.
-fn assert_json(answer: &Answer, path: &str, case: &str) {
+/// Checks that the answer is JSON.
+fn assert_json(answer: &Answer, case: &str) {
     assert_v1_answer(answer, case);
-    assert_described(&Method::GET, path, answer);
     assert_varies_by_accept(answer, case);
 }
 
@@ -156,7 +155,7 @@ async fn ap_04_3_json_is_the_default_and_format_wins_over_accept() {
         let path = format!("{path}{query}");
         let answer = get_accepting(&server, &path, accept, Some(&made.token)).await;
         assert_eq!(answer.status, StatusCode::OK, "{case}");
-        assert_json(&answer, &path, &case);
+        assert_json(&answer, &case);
         bodies.push(answer.body);
     }
     bodies.dedup();
@@ -191,7 +190,7 @@ async fn ap_04_3_a_refusal_is_json_also_when_markdown_was_asked_for() {
         let path = format!("{path}?{query}");
         let answer = get_accepting(&server, &path, accept, token).await;
         assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY, "{query}");
-        assert_json(&answer, &path, query);
+        assert_json(&answer, query);
         assert_eq!(answer.error_code(), "invalid_fields", "{query}");
         let fields = answer.json()["error"]["fields"].clone();
         let codes: Value = fields
@@ -206,14 +205,13 @@ async fn ap_04_3_a_refusal_is_json_also_when_markdown_was_asked_for() {
     let missing_path = "/v1/diagrams/no-such-diagram/schema?format=markdown";
     let missing = get_accepting(&server, missing_path, accept, token).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
-    assert_json(&missing, missing_path, "a missing diagram");
+    assert_json(&missing, "a missing diagram");
 
     // The door refuses before anything looks at the form, with one answer for everybody.
     let markdown_path = format!("{path}?format=markdown");
     let refused = get_accepting(&server, &markdown_path, accept, None).await;
     assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
     assert_v1_answer(&refused, "no token");
-    assert_described(&Method::GET, &markdown_path, &refused);
 }
 
 // AC: AP-04.3

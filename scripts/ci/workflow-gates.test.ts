@@ -279,12 +279,33 @@ describe("ci.yml", () => {
     for (const file of [
       "packages/core-protocol/fixtures/schema-patch/valid/table.add.json",
       "scripts/ci/stable-patch-fixtures.ts",
+      "scripts/ci/stable-release.ts",
     ]) {
       expect(areasFor([file]).rust, file).toBe(true);
       expect(areasFor([file]).js, file).toBe(true);
     }
     const runs = (ciWorkflow.jobs.rust?.steps ?? []).map((step) => step.run ?? "");
     expect(runs).toContain("bun scripts/ci/stable-patch-fixtures.ts");
+  });
+
+  test("AP-11.3 AP-11.4 the API's description is held to the answers and to the last stable release", () => {
+    for (const file of [
+      "crates/dbtablesketch-server/openapi/v1.json",
+      "scripts/ci/openapi-breaks.ts",
+      "scripts/ci/openapi-codes-met.ts",
+      "scripts/ci/openapi-description.ts",
+    ]) {
+      expect(areasFor([file]).rust, file).toBe(true);
+    }
+    const steps = ciWorkflow.jobs.rust?.steps ?? [];
+    const runs = steps.map((step) => step.run ?? "");
+    expect(runs).toContain("bun scripts/ci/openapi-breaks.ts");
+    // The tests write the codes they get before the check reads them, from the same file.
+    const recordFile = "$RUNNER_TEMP/v1-codes.txt";
+    const testsAt = runs.findIndex((run) => run.includes("cargo nextest run"));
+    const checkAt = runs.indexOf(`bun scripts/ci/openapi-codes-met.ts "${recordFile}"`);
+    expect(runs[testsAt]).toContain(`export DBTABLESKETCH_V1_CODE_RECORD="${recordFile}"`);
+    expect(checkAt).toBeGreaterThan(testsAt);
   });
 
   test("DR-08.2 the pages with the backup's commands and their check run the image job", () => {

@@ -6,8 +6,8 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use axum::http::header::CONTENT_TYPE;
-use axum::http::{Method, StatusCode};
+use axum::http::header::{CONTENT_TYPE, ETAG};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use dbtablesketch_core::model::Dialect;
 use dbtablesketch_server::features::api::openapi_document::OPENAPI_DOCUMENT;
 use dbtablesketch_server::features::api::route_rules::{
@@ -18,8 +18,10 @@ use dbtablesketch_server::features::audit::kind::WRITES_NO_EVENT;
 use jsonschema::{Registry, Validator};
 use serde_json::{Value, json};
 
-use common::openapi_answers::{content_validator, openapi_document, resolved};
-use common::sharing_server::answer_of;
+use common::openapi_answers::{
+    content_validator, description_problems, openapi_document, resolved,
+};
+use common::sharing_server::{Answer, answer_of};
 use common::v1_requests::v1_request;
 use common::{FakeSetupState, fixture_state_with};
 
@@ -210,4 +212,107 @@ fn the_document_names_every_dialect() {
     let document = openapi_document();
     let dialects = &document["components"]["schemas"]["Diagram"]["properties"]["dialect"]["enum"];
     assert_eq!(*dialects, json!(Dialect::ALL));
+}
+
+const DIAGRAM_PATH: &str = "/v1/diagrams/some-diagram";
+
+/// An answer with this body in the form of JSON, with an entity tag.
+fn json_answer(status: StatusCode, body: &Value) -> Answer {
+    let headers = HeaderMap::from_iter([
+        (CONTENT_TYPE, HeaderValue::from_static("application/json")),
+        (ETAG, HeaderValue::from_static("\"tag\"")),
+    ]);
+    Answer {
+        status,
+        headers,
+        body: body.to_string().into_bytes(),
+    }
+}
+
+/// The document's own example of a diagram.
+fn example_diagram() -> Value {
+    let pointer =
+        "/paths/~1v1~1diagrams~1{diagram_id}/get/responses/200/content/application~1json/example";
+    let document = openapi_document();
+    document.pointer(pointer).expect("it has one").clone()
+}
+
+fn error_body(code: &str) -> Value {
+    json!({ "error": { "code": code, "message": "A text for a person." } })
+}
+
+/// Whether the check of every test's answers takes this one, for this path.
+fn is_described(path: &str, answer: &Answer) -> bool {
+    description_problems(&Method::GET, path, answer).is_empty()
+}
+
+// AC: AP-11.3
+#[test]
+fn ap_11_3_an_answer_the_document_does_not_have_is_seen() {
+    let example = example_diagram();
+    let described = json_answer(StatusCode::OK, &example);
+    assert_eq!(
+        description_problems(&Method::GET, DIAGRAM_PATH, &described),
+        Vec::<String>::new()
+    );
+
+    let mut unknown_field = example.clone();
+    unknown_field["data"]["surprise"] = json!(1);
+    let mut missing_field = example.clone();
+    let fields = missing_field["data"].as_object_mut().expect("an object");
+    fields.remove("revision").expect("the example has it");
+    let mut other_type = example.clone();
+    other_type["data"]["revision"] = json!("3");
+    let mut unlisted_value = example.clone();
+    unlisted_value["data"]["visibility"] = json!("hidden");
+    for (case, body) in [
+        ("an unknown field", unknown_field),
+        ("a missing field", missing_field),
+        ("another type", other_type),
+        ("an unlisted value", unlisted_value),
+    ] {
+        let answer = json_answer(StatusCode::OK, &body);
+        assert!(!is_described(DIAGRAM_PATH, &answer), "{case}");
+    }
+
+    let listed_code = json_answer(StatusCode::NOT_FOUND, &error_body("not_found"));
+    assert!(is_described(DIAGRAM_PATH, &listed_code));
+    let unlisted_code = json_answer(StatusCode::NOT_FOUND, &error_body("gone"));
+    assert!(!is_described(DIAGRAM_PATH, &unlisted_code));
+    let unlisted_status = json_answer(StatusCode::GONE, &error_body("not_found"));
+    assert!(!is_described(DIAGRAM_PATH, &unlisted_status));
+
+    let mut without_tag = json_answer(StatusCode::OK, &example);
+    without_tag.headers.remove(ETAG);
+    assert!(!is_described(DIAGRAM_PATH, &without_tag), "no ETag");
+    let mut other_form = json_answer(StatusCode::OK, &example);
+    let markdown = HeaderValue::from_static("text/markdown; charset=utf-8");
+    other_form.headers.insert(CONTENT_TYPE, markdown);
+    assert!(!is_described(DIAGRAM_PATH, &other_form), "another form");
+    let schema_path = format!("{DIAGRAM_PATH}/schema");
+    let vary = (axum::http::header::VARY, HeaderValue::from_static("accept"));
+    other_form.headers.extend([vary]);
+    assert!(is_described(&schema_path, &other_form), "the schema has it");
+    let unchanged = json_answer(StatusCode::NOT_MODIFIED, &example);
+    assert!(!is_described(DIAGRAM_PATH, &unchanged), "304 with a body");
+}
+
+// AC: AP-11.3
+#[test]
+fn ap_11_3_a_request_the_document_does_not_have_gets_only_the_errors_it_names() {
+    let unknown_path = "/v1/nothing";
+    let not_found = json_answer(StatusCode::NOT_FOUND, &error_body("not_found"));
+    assert!(is_described(unknown_path, &not_found));
+    for (case, status, body) in [
+        ("an answer", StatusCode::OK, json!({ "data": 1 })),
+        ("another code", StatusCode::NOT_FOUND, error_body("gone")),
+        (
+            "a field more",
+            StatusCode::NOT_FOUND,
+            json!({ "error": { "code": "not_found", "message": "", "path": "/v1/nothing" } }),
+        ),
+    ] {
+        let answer = json_answer(status, &body);
+        assert!(!is_described(unknown_path, &answer), "{case}");
+    }
 }

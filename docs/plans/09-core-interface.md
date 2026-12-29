@@ -1199,7 +1199,13 @@ tests compare it with the router's table and with the answers:
   it the answer is 429 `rate_limited` with `Retry-After` (AP-10.4). The file, an
   unknown path, another method and a closed API are not counted
 - A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
-  a new answer field or code fails the tests until the file has it
+  a new answer field or code fails the tests until the file has it. Every answer a
+  Rust test gets from `/v1` is compared with the file, in the tests' `answer_of`
+- CI also fails when no test ever got a listed error code of a request
+  (`scripts/ci/openapi-codes-met.ts`, AP-11.3), and from 1.0.0 on when the file
+  breaks what the last stable release promised: something gone, a changed type or
+  default, a narrower limit, or a request that needs more
+  (`scripts/ci/openapi-breaks.ts`, AP-11.4). Adding passes
 
 Snapshot links on a server (PG-05, PG-07, D22) have these requests, neither with
 a session:

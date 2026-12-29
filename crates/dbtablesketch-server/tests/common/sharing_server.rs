@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::audit_log::clear_audit_events;
+use super::openapi_answers::assert_described;
 use super::recorded_access_changes::RecordedAccessChanges;
 use super::{
     CountingPasswordHasher, FixedClock, TestDatabase, fixture_assets, test_database, valid_password,
@@ -70,14 +71,17 @@ impl Answer {
     }
 }
 
-/// What the router over `state` answers to the request.
+/// What the router over `state` answers to the request. An answer of `/v1` that the API's description
+/// does not have fails the test (AP-11.3).
 pub async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
+    let method = request.method().clone();
+    let path = request.uri().path().to_owned();
     let response: Response = build_router(state)
         .oneshot(request)
         .await
         .expect("the router always answers");
     let (parts, body) = response.into_parts();
-    Answer {
+    let answer = Answer {
         status: parts.status,
         headers: parts.headers,
         body: body
@@ -86,7 +90,9 @@ pub async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
             .expect("the body is readable")
             .to_bytes()
             .to_vec(),
-    }
+    };
+    assert_described(&method, &path, &answer);
+    answer
 }
 
 /// An API request, signed in when a session token is given.

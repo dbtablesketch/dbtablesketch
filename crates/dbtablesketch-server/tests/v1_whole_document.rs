@@ -9,7 +9,6 @@ use serde_json::{Value, json};
 
 use common::discussion_steps::{grant_member, numbered_id, owner_user_id, start_thread};
 use common::live_client::{LiveServer, batch_message, rename_diagram};
-use common::openapi_answers::assert_described;
 use common::sharing_server::{
     Answer, LIBRARY_ID, OWNER_EMAIL, OWNER_NAME, SharingServer, respaced_library,
 };
@@ -99,7 +98,6 @@ async fn ap_05_1_a_confirmed_batch_is_in_the_next_answer() {
         .send_request(v1_request(Method::GET, &path, Some(&made.token)))
         .await;
     assert_v1_answer(&answer, &path);
-    assert_described(&Method::GET, &path, &answer);
     assert_eq!(answer.status, StatusCode::OK);
     let data = answer.json()["data"].clone();
     assert_eq!(data["revision"], 2);
