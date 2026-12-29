@@ -291,9 +291,9 @@ in [HISTORY.md](HISTORY.md).
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
   only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
   of `proposals-server` and `proposals-panel`.
-- Comments pinned on the canvas are planned (owner, 2026-12-29: keep the
-  discussions and add comments on the canvas beside them): DS-11 to DS-13 with 17
-  criteria and D36, task `canvas-comments` in 7 parts, not started. A comment is
+- Threads pinned on the canvas are planned (owner, 2026-12-29: keep the
+  discussions and add threads on the canvas beside them): DS-11 to DS-13 with 17
+  criteria and D36, task `canvas-threads` in 7 parts, not started. A canvas thread is
   stored as a discussion with a pin, free on the canvas or connected to a table
   or a group, and has a tab of its own. It stands in Phase 5 until the owner
   says in which milestone they want it; it waits for no other task.
@@ -662,5 +662,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   11 criteria ticked, 1150 / 1397; archived.
 - 2026-12-29: Merged reading a schema through `/v1` (#1332, six parts):
   14 criteria ticked, 1164 / 1397; archived.
-- 2026-12-29: Planned comments pinned on the canvas (DS-11 to DS-13, D36), as the
+- 2026-12-29: Planned threads pinned on the canvas (DS-11 to DS-13, D36), as the
   owner asked: 17 criteria, 1164 / 1414.

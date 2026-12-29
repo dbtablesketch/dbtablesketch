@@ -2116,33 +2116,38 @@ Sources (read 2026-12-29)
   149, `document.modelContext.registerTool`, annotations, the policy `tools`
 - When the trial ends, and what other browsers plan: (verify) when MC-08 is built
 
-## D36. Comments pinned on the canvas
+## D36. Threads pinned on the canvas
 
 Decided 2026-12-29. The owner's:
-- The discussions stay as they are, and comments on the canvas itself come
-  beside them, on a server only
+- The discussions stay as they are, and threads on the canvas itself come beside
+  them, on a server only. They are not called comments, which tables and columns
+  have
 - A pin stays on its spot, or is connected to a table or a group and moves with
   it. It is connected by dropping it there and by a choice in its menu
 - When that table or group is deleted the pin stays on its spot as a free one
-- Comments have a tab of their own in the right panel, beside Discussions
-- The pin of a resolved comment stays on the canvas, faded
+- They have a tab of their own in the right panel, beside Discussions
+- The pin of a resolved canvas thread stays on the canvas, faded
 - One click in the canvas's tools shows or hides the pins
 
-The rest is the adviser's. Criteria: DS-11 to DS-13 in
+The rest is the adviser's, the names among it: **Thread** for the tool,
+**Threads** for the tab and **Show threads** for the button. What a discussion
+is made of is a thread too (D27), in the code and the API, so docs and code say
+**canvas thread** for one with a pin; people only ever read Discussion and
+Thread. Criteria: DS-11 to DS-13 in
 `acceptance/05-sharing-teams.md`.
 
-**One store, two lists.** A comment is a thread as D27 has it, with a pin beside
+**One store, two lists.** A canvas thread is a thread as D27 has it, with a pin beside
 its anchor: two numbers. A free pin's thread is about the whole diagram, a
 connected one's about its table or group. So rights, mentions, mails, unread
 marks, resolving, live updates and the rule that the public learns nothing hold
 with no code of their own; a second store would have every one of them twice.
-- A thread with a pin is a comment and is listed in Comments, one without is a
+- A thread with a pin is a canvas thread and is listed in Threads, one without is a
   discussion and is listed in Discussions. It is one or the other from its start:
   nothing turns one into the other
 - Each tab has its own list, its own number of unread ones and its own Mark all
   as read
 - The badge of a table, group or note counts its discussions alone, since a click
-  on it opens them (DS-03.2), and a comment has its pin to be seen by
+  on it opens them (DS-03.2), and a canvas thread has its pin to be seen by
 
 **Free or connected**
 - A free pin has a place on the canvas and stays there. Auto layout does not move
@@ -2164,27 +2169,26 @@ with no code of their own; a second store would have every one of them twice.
   writes down the spot when it stores the deletion; that the object is gone is
   worked out as ever (D27). So an undo connects the pin again with no code of its
   own, unless somebody has moved or connected it meanwhile
-- The menu is the same at the pin, in the bubble and in the Comments tab
+- The menu is the same at the pin, in the bubble and in the Threads tab
 
 **The bubble** opens beside the pin, and the right panel stays as it is. It is
 the panel's thread view in another frame, so both show and do the same, and
 its code is loaded with the first pin that is opened or placed. On a window too
-narrow for it the thread opens in the Comments tab.
+narrow for it the thread opens in the Threads tab.
 
 **Seeing pins**
 - A pin keeps its size on the screen at every zoom, unlike a badge. Reason: a
-  comment on an empty spot has no object by which one would find it
+  canvas thread on an empty spot has no object by which one would find it
 - Pins that would cover each other are drawn as one with their number; a click
   zooms in until they part
 - The canvas's tools have a button for all pins, the faded ones too, beside the
-  menu entry. It is called Show comment pins and has a pin as its icon, since
-  Show comments on the canvas is there already for the comments of tables and
-  columns (CO-12.3), which keeps its name. The badges keep their own switch
+  menu entry. It has a pin as its icon. Show comments on the canvas,
+  for the comments of tables and columns (CO-12.3), stays as it is. The badges keep their own switch
   (DS-08), so nothing changes for the discussions
-- A comment that is asked for shows its pin while its bubble is open, also when
-  pins are hidden, and choosing the Comment tool shows them all again. Reason:
+- A canvas thread that is asked for shows its pin while its bubble is open, also when
+  pins are hidden, and choosing the Thread tool shows them all again. Reason:
   nobody should place or open something they cannot see
-- A resolved comment's pin is faded and has a check mark, so its color alone does
+- A resolved canvas thread's pin is faded and has a check mark, so its color alone does
   not tell it. Among pins that would cover each other the open ones count
 - The button hides all or nothing. Reason: hiding the resolved ones alone would be
   a second setting for something that is quiet already; the design preview shows
@@ -2193,6 +2197,6 @@ narrow for it the thread opens in the Comments tab.
 **No undo step.** Placing, moving and deleting a pin is no change of the
 diagram, like everything of a discussion.
 
-For the owner's look at the preview, nothing waits: the milestone; the name Show
-comment pins; whether resolved pins can be hidden alone; whether a pin can be
+For the owner's look at the preview, nothing waits: the milestone; the names;
+whether resolved pins can be hidden alone; whether a pin can be
 connected to a sticky note too.

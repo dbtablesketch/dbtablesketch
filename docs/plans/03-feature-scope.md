@@ -353,8 +353,8 @@ and ticked once the task named here has added the rest:
 - Views (DB-13), Oracle (DB-12)
 - Localization (TH-02) and touch support (TH-03)
 - AI chat history sync (AI-12)
-- Comments pinned on the canvas: DS-11 to DS-13 (D36, owner 2026-12-29), task
-  `canvas-comments` in 7 parts. It needs nothing that is not there already, so
+- Threads pinned on the canvas: DS-11 to DS-13 (D36, owner 2026-12-29), task
+  `canvas-threads` in 7 parts. It needs nothing that is not there already, so
   it can move into an earlier milestone at any time; the owner has not said
   which one
 - Signing in with OAuth for the API and MCP, which some chat apps need (a Later
