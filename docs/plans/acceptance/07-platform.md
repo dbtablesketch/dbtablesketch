@@ -102,10 +102,10 @@ Phase 1.
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#30-our-additions), decision: [D34](../04-decisions.md#d34-building-phase-4-and-the-stable-release), issue #1245. The editor draws the thumbnail (DM-01.6) and a public diagram's share image (SH-04.2) after a change. At 2,000 tables that stops the page for about 2.7 seconds.
 
-- [ ] PF-04.1 With the 2,000-table diagram public on a server and nobody else in it, 60 seconds of typing in the code and of moving a table, in which both pictures are drawn and sent at least once, have no main-thread task over 50 ms that comes from the pictures (the CI performance job, on the server build).
-- [ ] PF-04.2 Both pictures look as before: a pixel comparison with those drawn before this feature, on the online shop fixture and on one with groups, notes, enums and hand-shaped lines, and the sizes and formats of DM-01.6 and SH-04.2 hold.
-- [ ] PF-04.3 The picture sent with a revision shows that revision: a table added while a picture is being drawn is not in that one and is in the next (Playwright on the server build).
-- [ ] PF-04.4 A picture that cannot be drawn, or takes longer than 60 seconds, is given up without a message: the save status stays "Saved", editing goes on, and the next change draws it again (a test that makes the drawing fail once).
+- [x] PF-04.1 With the 2,000-table diagram public on a server and nobody else in it, 60 seconds of typing in the code and of moving a table, in which both pictures are drawn and sent at least once, have no main-thread task over 50 ms that comes from the pictures (the CI performance job, on the server build). (#1268)
+- [x] PF-04.2 Both pictures look as before: a pixel comparison with those drawn before this feature, on the online shop fixture and on one with groups, notes, enums and hand-shaped lines, and the sizes and formats of DM-01.6 and SH-04.2 hold. (#1268)
+- [x] PF-04.3 The picture sent with a revision shows that revision: a table added while a picture is being drawn is not in that one and is in the next (Playwright on the server build). (#1268)
+- [x] PF-04.4 A picture that cannot be drawn, or takes longer than 60 seconds, is given up without a message: the save status stays "Saved", editing goes on, and the next change draws it again (a test that makes the drawing fail once). (#1268)
 
 Later: the same for exporting an image or a PDF by hand (after 1.0.0, PF-04).
 

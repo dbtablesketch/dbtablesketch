@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 331 features accepted, 1087 / 1389 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 238 / 331 features accepted, 1091 / 1389 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -248,10 +248,10 @@ in [HISTORY.md](HISTORY.md).
   `own-undo`, `start-page-templates`, `canvas-pdf` and `email-sending` are
   merged, and `people-and-guests`, `audit-log`, `live-server`,
   `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code`,
-  `discussions-server`, `single-sign-on`, `live-editor`, `presence`, `discussions-panel` and
-  `discussion-badges` too.
-  Running: `large-diagram-pictures` (#1268 for #1245) and
-  `discussions-live-and-mails` (for #175 and #1057), then in the order of `03-feature-scope.md`,
+  `discussions-server`, `single-sign-on`, `live-editor`, `presence`, `discussions-panel`,
+  `discussion-badges` and `large-diagram-pictures` too.
+  Running: `discussions-live-and-mails` (#1278 for #175 and #1057) and
+  `patch-contract-and-prompts` (for #204, the first of 0.5.0), then in the order of `03-feature-scope.md`,
   Building order of Phase 4 and Phase 4b; several may run
   at once (owner, 2026-12-27).
 - The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
@@ -264,6 +264,13 @@ in [HISTORY.md](HISTORY.md).
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
   only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
   of `proposals-server` and `proposals-panel`.
+- The pictures of a large diagram merged and folded (#1268 for #1245 and
+  #1097, part issues #1264 to #1267; plan in
+  `archive/large-diagram-pictures/`): a thumbnail and a share image of 2,000
+  tables stopped the page for 2.6 seconds, and make no task over 50 ms of
+  their own now. The margin is thin: the public diagram needed the test's
+  second attempt in two runs (51 and 53 ms). The first share image takes 38 of
+  its 60 seconds on CI.
 - Discussions on the canvas merged and folded (#1261 for #178, part issues
   #1256 to #1260; plan in `archive/discussion-badges/`): badges, deleted
   objects, attaching elsewhere, and hiding the badges. For the owner: a look at
@@ -280,8 +287,6 @@ in [HISTORY.md](HISTORY.md).
   outlines and code cursors, and Restore says who is editing. For the owner:
   a look at `/d/online-shop?show=people` and `?show=many-people`; colors
   follow the order of joining, so they change when somebody earlier leaves.
-  Left: drawing the thumbnail and the share image stops the page of a diagram
-  with 2,000 tables for about 2.7 seconds (#1245), older than this task.
 - Live editing in the editor merged and folded (#1213 for #173, part issues
   #1203 to #1212; plan in `archive/live-editor/`): several people edit one
   diagram on a server, on the canvas and in the code. A place that ends a
@@ -396,8 +401,7 @@ in [HISTORY.md](HISTORY.md).
   the browser's own collection of memory stays the longest task. #1079 stays
   open until the next beta: it is closed, and CM-03 Accepted, when no
   `performance` run on `develop` has failed CM-03.6 by then. The group
-  toolbar never moved by itself, the test tool scrolled the canvas. Open:
-  a control out of view may stay there when the keyboard reaches it (#1097).
+  toolbar never moved by itself, the test tool scrolled the canvas.
 - The repairs before the beta merged and folded (#1078 for #1050, part
   issues #1074 to #1077; plan in `archive/before-the-beta/`, choices in its
   D1 to D11). For the owner: a look at `/d/online-shop?show=file-changed`
@@ -915,3 +919,9 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   1074 / 1389 criteria now; archived.
 - 2026-12-29: Merged discussions on the canvas (#1261, five parts): 13
   criteria ticked, 1087 / 1389; archived.
+- 2026-12-29: Merged the pictures of a large diagram (#1268, four parts): 4
+  criteria ticked, 1091 / 1389; archived.
+- 2026-12-29: The fold's CI failed on DS-03.7: the badges' tests pressed Zoom
+  out while the zoom was still gliding and went past 50%. The helper now
+  waits for each step (`discussion-badge-steps.ts`, the same change as on
+  `feat/discussions-live-and-mails`), and goes to `develop` with this fold.
