@@ -326,7 +326,7 @@ fn making_error(error: MakingError) -> AppError {
         RefusalReason::NoTables => "The input holds no table that can be read.",
     };
     AppError::InvalidSchema {
-        message,
+        message: message.into(),
         line,
         column,
         operation_index,

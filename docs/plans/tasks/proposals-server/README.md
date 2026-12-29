@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 Where proposals are kept (2026-12-30)
-- [ ] Part 2 A patch tried on a copy
+- [x] Part 2 A patch tried on a copy (2026-12-30)
 - [ ] Part 3 Sent and read through /v1
 - [ ] Part 4 Read, declined, reopened, deleted
 - [ ] Part 5 Applied, with its version
@@ -94,24 +94,28 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-30, part 1): `expires_at` is cut to whole seconds, 30 days after the sending. Reason: the times are compared as text in both databases, and texts with and without a part below a second are not in their order. A proposal can so expire up to a second early, never late.
 - D10 (2026-12-30, part 1): reopening one that is open answers it as it is and writes nothing, its expiry neither. Reason: PR-04.6 speaks of closed ones, and a second click must not give more time.
 - D11 (2026-12-30, part 1): there is no lock of its own on a proposal's row: every write locks the diagram's row first, which is enough. `06-data-model.md` says so now.
+- D12 (2026-12-30, part 2): a refused proposal is answered in the core's words, cut to 100 characters a word and 400 in all, where `POST /v1/diagrams` has words of its own. Reason: PR-01.2 asks for the core's message, which names what the sender may read anyway; the ids and names it quotes from the patch are only as long as a message needs (AP-09.3). A failure of the core itself is told and logged without its words.
 
 ## Handoff
 
-- Done: part 1. Proposals are stored, listed, found, declined, reopened and deleted on both databases, and one fixed digest is compared in the core's, the server's and the conformance tests.
-- The port: `ProposalRepository` in `features/proposals/repository.rs`, `proposals` in `AppState`, `NoProposalRepository` in `tests/common/mod.rs`. Every call takes `now`. An outcome is an enum (`AddOutcome`, `DeclineOutcome`, `ReopenOutcome`), not an error: there is no `too_many_proposals` or `proposal_closed` in `error.rs` yet, parts 3 and 4 add them. `NotOpen` and `AlreadyOpen` carry the whole entry, so the state and who closed it are in it.
-- For part 2: `try_patch` hands over what `NewProposal` has: `patch`, `first_changes` and `ChangeCounts` (`added`, `changed` and `removed` with the named schemas).
+- Done: parts 1 and 2. A sent patch runs once on a copy of its document and comes back as what is stored, or as its refusal. No route calls it yet.
+- `try_patch(document, operations, clock)` in `features/proposals/tried_patch.rs` answers a `TriedPatch`: `patch` (the operations as a JSON list, with the ids and places given), `first_changes` (`added`, `changed`, `removed`, `schemas`), `counts` as `ChangeCounts`, and `document`, the text of the diagram with the patch and without its DBML text. The refusals are `AppError`s: `InvalidSchema` with `op_index`, the new `NoChanges` (422 `no_changes`), `SchemaTooLarge`, and `FormatTooNew` for a stored diagram of a newer version.
+- For part 3: read the sent patch with `read_patch` first, which finds the size, version, shape and depth; its `PatchProblem` becomes field errors in `features/api/creating.rs`, to be shared. `try_patch` runs on an import's thread but takes no place: take one of the `ImportPlaces` before it and keep it until the proposal is stored. `no_changes` has to come into `openapi/v1.json` with the route.
+- For part 3: `document` can be larger than `max_diagram_bytes`, which `try_patch` does not look at. Live batches are refused then, so such a proposal could never be applied; `diagram_too_large` at sending would tell it at once.
+- For part 5: `NoChanges` is 422; D5 wants 409 for an apply, so that is an answer of its own. `CoreSession` (`features/diagram_making/core_session.rs`) is the core driven by messages, shared now with `made_diagram.rs`.
+- For `proposals-panel` (D6): the rows of a new table are in the stored patch and in the digest, but `added` names only the table, so the review has to say itself how many rows come with it.
+- Seen in the code, not measured: `table.duplicate` copies a table's sample rows, so a small patch with many copies of a table with many rows makes a very large document. `POST /v1/diagrams` and live batches run the same operation.
+- From part 1, the port: `ProposalRepository` in `features/proposals/repository.rs`, `proposals` in `AppState`, `NoProposalRepository` in `tests/common/mod.rs`. Every call takes `now`. An outcome is an enum (`AddOutcome`, `DeclineOutcome`, `ReopenOutcome`), not an error: there is no `too_many_proposals` or `proposal_closed` in `error.rs` yet, parts 3 and 4 add them. `NotOpen` and `AlreadyOpen` carry the whole entry, so the state and who closed it are in it.
 - For part 3: `add_proposal` takes the `KeyedRequest` and gives the key its proposal in the same transaction. `IdempotencyService::take` answers a `MadeByKey` (`Diagram` or `Proposal`); a diagram's request that finds a proposal answers `idempotency_key_reused` already (`diagram_making/service.rs`), the other direction is part 3's, and so is a test through the routes. `find_proposal_entry` finds one by its id alone, without the patch.
 - For part 4: a list is in the order of the ids, so `after` is the id of the last entry; an id is made by the clock's UUID v7. `delete_proposal` takes the check for `comment` and judges `edit` itself for somebody else's.
 - For part 5: an apply writes `state`, `closed_at`, `closed_by`, `applied_revision` and `applied_version_id`; the table refuses `applied` without a revision. The version has to be stored before the proposal names it. `state_at` and `proposal_sql.rs` read it already.
-- For parts 3 to 8: `proposals` is in `STAYING_TABLES` of `tests/diagram_moves.rs`, and `proposal_store` and `proposal_digest` are in `scripts/ci/server-tests-on-both-databases.ts`.
+- For parts 3 to 8: `proposals` is in `STAYING_TABLES` of `tests/diagram_moves.rs`. `proposal_store` is in `scripts/ci/server-tests-on-both-databases.ts` as a test with a database; `proposal_digest` and `proposal_patches` are there as tests without one.
 - The migration is 0026 in both folders. `assistant-server` (#1366) has one too: whichever merges second moves its number up, and with it `LAST_MIGRATION_BEFORE_PROPOSALS` in `tests/migrations.rs`.
-- Changed on the way: `sv_07_3_a_database_from_before_versions_gets_their_table_and_keeps_its_diagrams` starts from a real old database now (`old_test_database`), since PostgreSQL does not drop a table that `proposals` refers to.
-- Ran: `cargo check` (the server, its changed test files and the core's digest test), `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here. The SQLite migrations ran once in the `sqlite3` tool.
-- Not run yet, CI runs them for the first time: `proposal_store.rs`, `proposal_digest.rs`, the two changed tests of `migrations.rs`, `diagram_moves.rs`, `v1_idempotency.rs` over the changed key, `every_build_of_the_core_makes_the_digest_of_the_shared_patch`, and the conformance check PR-03.5 with the shared file.
-- CI: open on this part's commit. On `d1ebd89e`, which the part began with, `rust (ubuntu-latest)`, `server tests (PostgreSQL 15)`, server e2e and CodeQL passed and nothing had failed; its e2e shards were still queued when this part pushed.
+- Ran: `cargo check` (the server and `proposal_patches`), `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here.
+- Not run yet, CI runs them for the first time: `tests/proposal_patches.rs` and the three unit tests in `tried_patch.rs`.
+- CI: open on this part's commits.
 - For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
-- Checked by the adviser on the commit, the table, the port, its adapter and the handoff were read; nothing to fix
-- Left: parts 2 to 8.
-- Decisions: D1 to D11, D8 to D11 new.
-- Files: `migrations/*/0026_proposals.sql`, `features/proposals/`, `proposal_sql.rs`, both `proposals.rs`, `idempotency.rs`, `idempotency_key_sql.rs`, both `idempotency_keys.rs`, `packages/core-protocol/fixtures/patch-digest/`, `06-data-model.md`.
+- Left: parts 3 to 8.
+- Decisions: D1 to D12, D12 new.
+- Files: `features/proposals/tried_patch.rs`, `features/diagram_making/core_session.rs`, `made_diagram.rs`, `error.rs`, `tests/proposal_patches.rs`.
 - Open questions: none.

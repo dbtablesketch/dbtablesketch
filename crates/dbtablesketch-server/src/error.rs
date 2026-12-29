@@ -71,8 +71,10 @@
 //! - `invalid_document` (422): the document is not one of a DBTableSketch diagram (SV-06.7).
 //! - `format_too_new` (422): the document's `format_version` is newer than this server reads
 //!   (SV-06.7).
-//! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table; the
-//!   answer adds `line` and `column` when they are known, or `op_index` for a patch (AP-06.5).
+//! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table, or a
+//!   proposal's patch does not run on its diagram; the answer adds `line` and `column` when they are
+//!   known, or `op_index` for a patch (AP-06.5, PR-01.2).
+//! - `no_changes` (422): a proposal's patch changes nothing in the diagram (PR-01.2).
 //! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
 //! - `busy` (503): so many imports run that this one found no place in time; the answer has
 //!   `Retry-After` in seconds (AP-10.6).
@@ -362,13 +364,14 @@ pub enum AppError {
     /// `format_too_new`.
     #[error("format too new")]
     FormatTooNew,
-    /// SQL, DBML or a patch sent to `/v1` makes no diagram: 422, code `invalid_schema`, with the line and
-    /// the column, or the operation of the patch, when they are known (AP-06.5). The core's own words are never sent, since they can quote
-    /// the input.
+    /// SQL, DBML or a patch sent to `/v1` makes no diagram, or a proposal's patch does not run on its
+    /// diagram: 422, code `invalid_schema`, with the line and the column, or the operation of the patch,
+    /// when they are known (AP-06.5, PR-01.2).
     #[error("invalid schema")]
     InvalidSchema {
-        /// What is wrong with it.
-        message: &'static str,
+        /// What is wrong with it. The core's own words can quote the input, so they are sent for a
+        /// proposal alone, cut to a length.
+        message: Cow<'static, str>,
         /// The line of the input, from 1.
         line: Option<u64>,
         /// The column, from 1.
@@ -376,6 +379,9 @@ pub enum AppError {
         /// The operation of a patch, from 0: `op_index`.
         operation_index: Option<u64>,
     },
+    /// A proposal's patch leaves the diagram as it is: 422, code `no_changes` (PR-01.2).
+    #[error("no changes")]
+    NoChanges,
     /// SQL, DBML or a patch sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
     #[error("schema too large")]
     SchemaTooLarge,
@@ -666,6 +672,7 @@ impl AppError {
             Self::InvalidDocument => "invalid_document",
             Self::FormatTooNew => "format_too_new",
             Self::InvalidSchema { .. } => "invalid_schema",
+            Self::NoChanges => "no_changes",
             Self::SchemaTooLarge => "schema_too_large",
             Self::ImportsBusy { .. } => "busy",
             Self::StillCreating { .. } => "still_creating",
@@ -735,6 +742,7 @@ impl AppError {
             | Self::InvalidDocument
             | Self::FormatTooNew
             | Self::InvalidSchema { .. }
+            | Self::NoChanges
             | Self::IdempotencyKeyReused
             | Self::InvalidVersion(_)
             | Self::AnchorNotFound
@@ -929,6 +937,7 @@ impl AppError {
             Self::InvalidDocument => "The document is not one of a DBTableSketch diagram.",
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
             Self::InvalidSchema { message, .. } => message,
+            Self::NoChanges => "This patch changes nothing in the diagram.",
             Self::SchemaTooLarge => "This input is larger than an import takes.",
             Self::ImportsBusy { .. } => "Too many imports are running. Try again later.",
             Self::StillCreating { .. } => {

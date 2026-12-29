@@ -176,6 +176,7 @@ export const otherTestFiles = [
   "openid_provider",
   "postgres_tls",
   "proposal_digest",
+  "proposal_patches",
   "router",
   "settings",
   "source_url",

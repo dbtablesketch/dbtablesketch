@@ -3,3 +3,4 @@
 
 pub mod proposal;
 pub mod repository;
+pub mod tried_patch;
