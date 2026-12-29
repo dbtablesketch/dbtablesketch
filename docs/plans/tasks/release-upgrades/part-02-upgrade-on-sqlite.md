@@ -19,6 +19,10 @@ The new server opens the data folder of every published release, and nobody has 
 - Both betas have `/api/setup`, `/api/auth/*`, `/api/diagrams` with versions, and `/api/instance/settings`; sharing, snapshots and the playground came with beta.2. Read the routes and bodies of each at its tag: `git show v0.1.0-beta.1:crates/dbtablesketch-server/src/features/<feature>/dto.rs`.
 - The new binary comes from the workspace: `cargo nextest` has built the debug one in `target/debug/`. It starts without the app in it and answers only `/` with 503.
 - The job does its steps only when Rust changed; the scripts of this task have to count as an input of the Rust jobs.
+- `0.1.0-beta.3` is published soon, from a `develop` without this branch. Once it is there, develop's version is `0.1.0-beta.3`, and the test "the workspace's version has its file" fails after develop is merged in, until its file is added from its tag.
+- A release that is being published has a GitHub release before its archives are attached: such a release is no fault of the upgrade. Say in the error that its files are not there yet.
+- Hold your first push until the jobs on the starting commit have ended, since they are the first run of part 1's tests.
+- Begin with the check runs of `95a7262f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
