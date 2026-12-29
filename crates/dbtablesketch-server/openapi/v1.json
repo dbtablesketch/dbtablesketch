@@ -3,8 +3,8 @@
   "info": {
     "title": "DBTableSketch API",
     "version": "1",
-    "summary": "Read the diagrams of a DBTableSketch server from a program.",
-    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Limits.** A server answers as many requests as it can, unless its admin has set how many a minute may have. Each token then has its own count, and requests without a working token count for the address they come from. The headers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` say where the count stands. Above the limit the answer is 429 `rate_limited`: wait as many seconds as `Retry-After` says. A working token is never refused for what others send from its address. This description is never counted.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
+    "summary": "Read the diagrams of a DBTableSketch server from a program, and make new ones.",
+    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team. With a token of the scope `read_write` it can also make new diagrams there.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Limits.** A server answers as many requests as it can, unless its admin has set how many a minute may have. Each token then has its own count, and requests without a working token count for the address they come from. The headers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` say where the count stands. Above the limit the answer is 429 `rate_limited`: wait as many seconds as `Retry-After` says. A working token is never refused for what others send from its address. This description is never counted.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
     "license": { "name": "GNU Affero General Public License v3.0", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/", "description": "The server this description comes from." }],
@@ -110,6 +110,339 @@
           },
           "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
+        }
+      },
+      "post": {
+        "operationId": "createDiagram",
+        "summary": "Make a diagram from SQL, DBML, a document or a patch",
+        "description": "Makes a new diagram as File > Import in the editor does and stores it in the token's place, private and with a new id. In a team, its groups get the access they have to each new diagram. Tables without a position are laid out by the server. The diagram is there when the answer comes, and what the import did not keep is in `warnings` and `skipped`. An answer that is an error has stored nothing. A program that lost the answer can send the same request again with the same `Idempotency-Key` and gets the first diagram instead of a second one. Needs the scope `read_write`.",
+        "security": [{ "apiToken": ["read_write"] }],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A text the program makes up for each diagram it wants, a UUID for example. The same request sent again with it within 24 hours answers 201 with the first diagram as it is now, and `warnings` and `skipped` are empty then: only the first answer has them. The same request means the same bytes, so a body with other white space is another one. The key counts for this token alone. It is free again when no diagram was stored, and once that diagram is deleted.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[!-~]+$",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "example": "0193c5d2-7a40-7000-8000-00000000b001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NewDiagram" },
+              "examples": {
+                "ddl": {
+                  "summary": "SQL, whose view is left out",
+                  "value": {
+                    "name": "Bakery",
+                    "dialect": "postgresql",
+                    "ddl": "CREATE TABLE customers (id bigint PRIMARY KEY);\nCREATE TABLE orders (id bigint PRIMARY KEY, customer_id bigint REFERENCES customers (id));\nCREATE VIEW open_orders AS SELECT id FROM orders;"
+                  }
+                },
+                "dbml": {
+                  "summary": "DBML that names its database itself",
+                  "value": {
+                    "name": "Bakery",
+                    "dbml": "Project bakery {\n  database_type: 'PostgreSQL'\n}\n\nTable customers {\n  id bigint [pk]\n}\n\nTable orders {\n  id bigint [pk]\n  customer_id bigint [ref: > customers.id]\n}"
+                  }
+                },
+                "document": {
+                  "summary": "A whole document, here one without tables",
+                  "value": {
+                    "name": "Bicycle rental, copy",
+                    "document": {
+                      "format": "dbtablesketch",
+                      "format_version": 8,
+                      "id": "0193c5d2-7a40-7000-8000-00000000a002",
+                      "name": "Bicycle rental",
+                      "description": "",
+                      "dialect": "mysql",
+                      "settings": {
+                        "default_table_color": "auto",
+                        "default_column_type": { "name": "bigint", "params": [], "array_dims": 0 },
+                        "comments_collapsed": false,
+                        "autosave_seconds": null,
+                        "relationship_style": "labels",
+                        "code_relationships": "separate"
+                      },
+                      "schema": {
+                        "schemas": [],
+                        "enums": [],
+                        "tables": [],
+                        "relationships": [],
+                        "groups": [],
+                        "notes": []
+                      },
+                      "layout": { "tables": {}, "groups": {}, "notes": {}, "relationships": {} },
+                      "dbml_text": null,
+                      "meta": {
+                        "created_at": "2026-12-02T08:15:00Z",
+                        "updated_at": "2026-12-09T11:40:00Z",
+                        "app_version": "0.1.0"
+                      }
+                    }
+                  }
+                },
+                "patch": {
+                  "summary": "Operations that make two tables and their relationship",
+                  "value": {
+                    "name": "Bakery",
+                    "dialect": "postgresql",
+                    "patch": {
+                      "version": 1,
+                      "ops": [
+                        {
+                          "op": "table.add",
+                          "table": {
+                            "id": "customers",
+                            "name": "customers",
+                            "columns": [{ "id": "customers.id", "name": "id", "primary_key": true }]
+                          }
+                        },
+                        {
+                          "op": "table.add",
+                          "table": {
+                            "id": "orders",
+                            "name": "orders",
+                            "columns": [
+                              { "id": "orders.id", "name": "id", "primary_key": true },
+                              { "id": "orders.customer_id", "name": "customer_id" }
+                            ]
+                          }
+                        },
+                        {
+                          "op": "relationship.add",
+                          "relationship": {
+                            "id": "orders_customers",
+                            "kind": "many_to_one",
+                            "from": { "table_id": "orders", "column_ids": ["orders.customer_id"] },
+                            "to": { "table_id": "customers", "column_ids": ["customers.id"] }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new diagram.",
+            "headers": {
+              "Location": {
+                "description": "The path of the new diagram in this API.",
+                "required": true,
+                "schema": { "type": "string", "format": "uri-reference" }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreatedDiagramAnswer" },
+                "example": {
+                  "data": {
+                    "id": "0193c5d2-7a40-7000-8000-00000000a001",
+                    "name": "Bakery",
+                    "description": "",
+                    "dialect": "postgresql",
+                    "revision": 1,
+                    "table_count": 2,
+                    "created_at": "2026-12-01T10:00:00Z",
+                    "updated_at": "2026-12-01T10:00:00Z",
+                    "visibility": "private",
+                    "access": "admin",
+                    "url": "/d/0193c5d2-7a40-7000-8000-00000000a001",
+                    "share_url": null,
+                    "embed_url": null,
+                    "warnings": [],
+                    "skipped": [
+                      { "line": 3, "message": "CREATE VIEW open_orders AS SELECT id FROM orders" }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a JSON object.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidJsonError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_json",
+                    "message": "The request body must be a JSON object."
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthenticated" },
+          "403": {
+            "description": "`insufficient_scope`: the token has the scope `read` alone. `api_closed` and `sign_in_again` are those of the other requests: the admin of the server has turned the API off, or the token rests until its person has signed in.",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "With `insufficient_scope` alone: `Bearer` with the error and the scope that is needed.",
+                "schema": { "type": "string" }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateRefusedError" },
+                "example": {
+                  "error": {
+                    "code": "insufficient_scope",
+                    "message": "The scope of this API token does not allow this."
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The diagram that this `Idempotency-Key` made is in another place than the token's by now, or the token's person cannot open it any more.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundError" },
+                "example": {
+                  "error": {
+                    "code": "not_found",
+                    "message": "The diagram that this Idempotency-Key made is not in the token's place any more, or you cannot open it. Use a new key for a new diagram."
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`still_creating`: the first request with this `Idempotency-Key` still runs, or waits for its import. `setup_required`: the server is new and has no account yet.",
+            "headers": {
+              "Retry-After": {
+                "description": "With `still_creating` alone: in how many seconds it makes sense to send the request again.",
+                "schema": { "type": "integer", "minimum": 1 }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateConflictError" },
+                "example": {
+                  "error": {
+                    "code": "still_creating",
+                    "message": "The first request with this Idempotency-Key is still running. Try again later."
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`schema_too_large`: `ddl`, `dbml` or `patch` is larger than an import takes, which is 10 MB. `diagram_too_large`: the whole body, or the diagram made from it, is larger than the admin of the server allows for a diagram.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TooLargeError" },
+                "example": {
+                  "error": {
+                    "code": "schema_too_large",
+                    "message": "This input is larger than an import takes."
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The body is not said to be `application/json`.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/UnsupportedMediaTypeError" },
+                "example": {
+                  "error": {
+                    "code": "unsupported_media_type",
+                    "message": "Send the body as application/json."
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`invalid_fields`: a field is wrong, unknown or missing, or the `Idempotency-Key` is not one. `idempotency_key_reused`: the first request with this `Idempotency-Key` had another body. `invalid_schema`: `ddl`, `dbml` or `patch` cannot be read, or holds no table, or a name or description has a zero byte. `invalid_document`: `document` is not one of a diagram. `format_too_new`: `document` was saved by a newer version of the app than the server's.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/InvalidNewDiagramError" },
+                "example": {
+                  "error": {
+                    "code": "invalid_schema",
+                    "message": "The input cannot be read.",
+                    "line": 3,
+                    "column": 12
+                  }
+                }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/InternalError" },
+          "503": {
+            "description": "So many imports run on the server that this one waited 30 seconds and found no place. Nothing was stored.",
+            "headers": {
+              "Retry-After": {
+                "description": "In how many seconds it makes sense to send the request again.",
+                "required": true,
+                "schema": { "type": "integer", "minimum": 1 }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusyError" },
+                "example": {
+                  "error": {
+                    "code": "busy",
+                    "message": "Too many imports are running. Try again later."
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -876,6 +1209,112 @@
         "required": ["data"],
         "properties": { "data": { "$ref": "#/components/schemas/Diagram" } }
       },
+      "NewDiagram": {
+        "type": "object",
+        "description": "What to make a diagram from: exactly one of `ddl`, `dbml`, `document` and `patch`. A field that is null counts as left out.",
+        "properties": {
+          "ddl": {
+            "type": ["string", "null"],
+            "description": "SQL with `CREATE TABLE` statements, a dump for example."
+          },
+          "dbml": { "type": ["string", "null"], "description": "A schema as DBML." },
+          "document": {
+            "type": ["object", "null"],
+            "description": "A whole document in the app's file format, such as the one `/v1/diagrams/{diagram_id}/schema-full` answers or a file saved from the editor. The new diagram is equal to it but for its id and its times."
+          },
+          "patch": {
+            "type": ["object", "null"],
+            "description": "Operations that make the diagram, in the format that `/v1/schema-patch-contract` answers. It needs a `dialect`.",
+            "required": ["ops"],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "description": "The version of the patch format. Without it, it is 1.",
+                "enum": [1]
+              },
+              "ops": {
+                "type": "array",
+                "description": "The operations, in the order they run. The writer chooses the ids, and the server puts new ones in their place.",
+                "minItems": 1,
+                "items": { "type": "object" }
+              }
+            }
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "The name of the diagram, which is not blank. It wins over a name in `document` or `patch`. Without either the diagram is called \"Imported diagram\"."
+          },
+          "dialect": {
+            "type": ["string", "null"],
+            "description": "The database the schema is for. Without it the server finds it in the input, and takes `mysql` when the input does not show one. A `patch` needs it, and a `document` has its own, so it is not allowed there.",
+            "enum": ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite", null]
+          }
+        }
+      },
+      "CreatedDiagram": {
+        "type": "object",
+        "description": "The new diagram, with what the import did not keep.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "dialect",
+          "revision",
+          "table_count",
+          "created_at",
+          "updated_at",
+          "visibility",
+          "access",
+          "url",
+          "share_url",
+          "embed_url",
+          "warnings",
+          "skipped"
+        ],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Diagram/properties/id" },
+          "name": { "$ref": "#/components/schemas/Diagram/properties/name" },
+          "description": { "$ref": "#/components/schemas/Diagram/properties/description" },
+          "dialect": { "$ref": "#/components/schemas/Diagram/properties/dialect" },
+          "revision": { "$ref": "#/components/schemas/Diagram/properties/revision" },
+          "table_count": { "$ref": "#/components/schemas/Diagram/properties/table_count" },
+          "created_at": { "$ref": "#/components/schemas/Diagram/properties/created_at" },
+          "updated_at": { "$ref": "#/components/schemas/Diagram/properties/updated_at" },
+          "visibility": { "$ref": "#/components/schemas/Diagram/properties/visibility" },
+          "access": { "$ref": "#/components/schemas/Diagram/properties/access" },
+          "url": { "$ref": "#/components/schemas/Diagram/properties/url" },
+          "share_url": { "$ref": "#/components/schemas/Diagram/properties/share_url" },
+          "embed_url": { "$ref": "#/components/schemas/Diagram/properties/embed_url" },
+          "warnings": {
+            "type": "array",
+            "description": "What was read in another way than it was written, or in part, by line.",
+            "items": { "$ref": "#/components/schemas/ImportNote" }
+          },
+          "skipped": {
+            "type": "array",
+            "description": "The statements that are not in the diagram, by line.",
+            "items": { "$ref": "#/components/schemas/ImportNote" }
+          }
+        }
+      },
+      "ImportNote": {
+        "type": "object",
+        "description": "One line of the import log. Its text can quote the input.",
+        "required": ["line", "message"],
+        "properties": {
+          "line": {
+            "type": ["integer", "null"],
+            "minimum": 1,
+            "description": "The line of the input, null when it is about none."
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "CreatedDiagramAnswer": {
+        "type": "object",
+        "required": ["data"],
+        "properties": { "data": { "$ref": "#/components/schemas/CreatedDiagram" } }
+      },
       "DiagramPage": {
         "type": "object",
         "required": ["data", "next_cursor"],
@@ -1430,6 +1869,186 @@
           }
         }
       },
+      "InvalidNewDiagramError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "invalid_fields",
+                  "invalid_schema",
+                  "invalid_document",
+                  "format_too_new",
+                  "idempotency_key_reused"
+                ]
+              },
+              "message": { "type": "string" },
+              "fields": {
+                "type": "object",
+                "description": "With `invalid_fields`: what is wrong, by the name of the field.",
+                "minProperties": 1,
+                "properties": {
+                  "Idempotency-Key": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["idempotency_key_invalid"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The header of this name, which is read before the body."
+                  },
+                  "body": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["one_input_required"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The body as a whole: it has none of `ddl`, `dbml`, `document` and `patch`, or more than one."
+                  },
+                  "ddl": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["ddl_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "dbml": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["dbml_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "patch": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["patch_invalid", "patch_too_deep"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "patch.version": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["patch_version_unknown"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The `version` in `patch` is not one the server reads."
+                  },
+                  "name": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["name_invalid"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "dialect": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": {
+                        "type": "string",
+                        "enum": ["dialect_invalid", "dialect_required", "dialect_not_allowed"]
+                      },
+                      "message": { "type": "string" }
+                    }
+                  }
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "required": ["code", "message"],
+                  "properties": {
+                    "code": { "type": "string", "enum": ["unknown_field"] },
+                    "message": { "type": "string" }
+                  },
+                  "description": "A field this request does not have, by its own name."
+                }
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "With `invalid_schema`: the line of the input it is about, when that is known."
+              },
+              "column": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "With `invalid_schema`: the column in that line, when that is known."
+              },
+              "op_index": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "With `invalid_schema`: which operation of `patch` failed, counted from 0. None of them was made."
+              }
+            }
+          }
+        }
+      },
+      "InvalidJsonError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["invalid_json"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "TooLargeError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["diagram_too_large", "schema_too_large"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "BusyError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["busy"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "UnsupportedMediaTypeError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["unsupported_media_type"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
       "UnauthenticatedError": {
         "type": "object",
         "required": ["error"],
@@ -1458,6 +2077,23 @@
           }
         }
       },
+      "CreateRefusedError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["api_closed", "sign_in_again", "insufficient_scope"]
+              },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
       "RateLimitedError": {
         "type": "object",
         "required": ["error"],
@@ -1481,6 +2117,20 @@
             "required": ["code", "message"],
             "properties": {
               "code": { "type": "string", "enum": ["not_found"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "CreateConflictError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["still_creating", "setup_required"] },
               "message": { "type": "string" }
             }
           }

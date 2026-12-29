@@ -19,6 +19,8 @@ use crate::features::bearer::bearer_text;
 /// Whom the token of the request acts for and where: the only way a handler of `/v1` gets a person.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TokenBearer {
+    /// The token's id, which is no secret.
+    pub token_id: String,
     /// The person, whose rights each request reads anew.
     pub person: User,
     /// The team the token opens, `None` for the person's own diagrams.
@@ -65,6 +67,7 @@ pub async fn require_token(
         return Ok(with_count(refusal.into_response(), count));
     }
     request.extensions_mut().insert(TokenBearer {
+        token_id: found.token.id,
         person: found.person,
         team_id: found.token.team_id,
     });

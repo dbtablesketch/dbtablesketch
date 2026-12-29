@@ -18,8 +18,8 @@ use tower::ServiceExt;
 
 use common::sharing_server::{Answer, SharingServer, answer_of};
 use common::v1_requests::{
-    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_library_path,
-    v1_request,
+    assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
+    v1_library_path, v1_request,
 };
 use common::{FakeSetupState, fixture_state_with};
 
@@ -44,7 +44,7 @@ async fn ap_09_1_every_answer_has_data_or_an_error() {
             (Some("dbts_pat_wrong"), false),
             (None, false),
         ] {
-            let request = v1_request(rule.method.clone(), &path, token);
+            let request = example_request(rule, token);
             let answer = server.send_request(request).await;
             assert_v1_answer(&answer, &path);
             assert_eq!(answer.status.is_success(), is_success, "{path}");
@@ -214,7 +214,7 @@ fn assert_failure_without_cause(answer: &Answer, case: &str) {
 async fn ap_09_4_a_failing_database_is_told_without_its_cause() {
     for rule in V1_ROUTE_RULES {
         let failing_state = fixture_state_with(true, FakeSetupState::Failing);
-        let request = v1_request(rule.method.clone(), &example_path(rule), None);
+        let request = example_request(rule, None);
         let answer = answer_of(failing_state, request).await;
         assert_failure_without_cause(&answer, &format!("the setup check of {}", rule.path));
     }

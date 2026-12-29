@@ -23,6 +23,7 @@ use crate::features::access::access_changes::{AccessChange, AccessChanges};
 use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
+use crate::features::api::idempotency::KeyedRequest;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::Clock;
 use crate::features::discussions::anchor::{Anchor, objects_of};
@@ -135,18 +136,36 @@ impl DiagramService {
         team_id: Option<String>,
         document: Bytes,
     ) -> Result<CreatedDiagram, AppError> {
+        self.create_for_request(creator, team_id, document, None)
+            .await
+    }
+
+    /// As [`DiagramService::create`], for a request that may have taken a key (AP-06.6), which then gets
+    /// the diagram as it is stored.
+    pub async fn create_for_request(
+        &self,
+        creator: &User,
+        team_id: Option<String>,
+        document: Bytes,
+        keyed_request: Option<&KeyedRequest>,
+    ) -> Result<CreatedDiagram, AppError> {
         let checked_document = read_diagram_document(&document)?;
-        let outcome = self
-            .diagrams
-            .create(NewDiagram {
-                id: checked_document.id.clone(),
-                creator_user_id: creator.id.clone(),
-                team_id,
-                document: checked_document.text,
-                list_fields: checked_document.list_fields,
-                created_at: self.clock.now(),
-            })
-            .await?;
+        let new_diagram = NewDiagram {
+            id: checked_document.id.clone(),
+            creator_user_id: creator.id.clone(),
+            team_id,
+            document: checked_document.text,
+            list_fields: checked_document.list_fields,
+            created_at: self.clock.now(),
+        };
+        let outcome = match keyed_request {
+            Some(keyed_request) => {
+                self.diagrams
+                    .create_for_key(new_diagram, keyed_request)
+                    .await?
+            }
+            None => self.diagrams.create(new_diagram).await?,
+        };
         match outcome {
             CreateOutcome::Created {
                 revision,

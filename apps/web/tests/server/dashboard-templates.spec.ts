@@ -5,8 +5,6 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
 import { waitForCanvas } from "../e2e/canvas-diagrams";
-import { renameDiagram } from "../e2e/diagram-files";
-import { reopenLastDiagramStorageState } from "../e2e/first-visit-answered";
 import {
   chooseTemplate,
   expectCardsInTheColumn,
@@ -175,39 +173,7 @@ test("TP-01.7 while the teams cannot be read nothing is made, and the next choic
   await expect(chosenPlace(page)).toHaveText("Personal");
 });
 
-test.describe("with Reopen last diagram on, as it is by default", () => {
-  test.use({
-    storageState: async ({ server }, use) => {
-      await use(reopenLastDiagramStorageState(server.origin));
-    },
-  });
-
-  test("TP-01.3 an unchanged template's diagram is not reopened, and a changed one is", async ({
-    page,
-    server,
-  }) => {
-    await setUpThroughApi(page.request);
-    await page.goto("/");
-    await chooseTemplate(page, "Blog");
-    await waitForCanvas(page);
-    const diagramAddress = page.url();
-
-    await page.goto("/");
-    await expectCardNames(page, ["Blog"]);
-    await expect(page).toHaveURL(`${server.origin}/`);
-
-    await cardGrid(page).getByRole("link").click();
-    await waitForCanvas(page);
-    await renameDiagram(page, "Company blog");
-    // Autosave waits 20 seconds, longer than the test does.
-    await page.keyboard.press("ControlOrMeta+s");
-    await expect.poll(() => storedNames(page)).toEqual(["Company blog"]);
-    await page.goto("/");
-    await expect(page).toHaveURL(diagramAddress);
-  });
-});
-
-test("TP-01.3 a template's diagram edited on its card counts as changed", async ({ page }) => {
+test("TP-01.2 a template's diagram edited on its card counts as changed", async ({ page }) => {
   await setUpThroughApi(page.request);
   await page.goto("/");
   await chooseTemplate(page, "Blog");

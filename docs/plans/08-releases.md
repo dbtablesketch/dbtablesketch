@@ -101,12 +101,12 @@ bun scripts/version.ts notes 0.4.0
 
 | Workflow | Trigger | Does |
 | --- | --- | --- |
-| `ci.yml` | push to `develop` / `main`, pull requests | Rust (fmt, clippy, tests on Linux and Windows, and on macOS on `main` only), WASM build and size budget, app and website (lint, typecheck, unit, Playwright, build), version check, docs check, acceptance check |
+| `ci.yml` | push to `develop` / `main`, pull requests | Rust (fmt, clippy, tests on Linux, and on Windows and macOS on `main` only), WASM build and size budget, app and website (lint, typecheck, unit, Playwright, build), version check, docs check, acceptance check |
 | `release-prepare.yml` (Prepare release) | manual on `develop`: `bump`, `dry_run` (default `true`, prints the version and notes only) | Refuses while CI on `develop` is not green, a code scanning alert is open or a release is in progress; works out the version, writes it everywhere, dates the changelog for a stable, adds the diagram file of the release (`packages/file-format/fixtures/releases/`, DR-08.3); opens `chore:[REL-N] release X.Y.Z[-beta.N]` from `release/vX.Y.Z[-beta.N]` with the notes as description, or, when they are longer than the 65,536 characters a description may have, with a line that says where they are (2026-12-26); it refuses notes past the 125,000 characters of a release. An optional `RELEASE_TOKEN` secret lets CI start on that pull request; without it the workflow asks to close and reopen it once |
 | `beta-publish.yml` (Publish beta) | CI finished on `develop`; by hand is a dry run | Unpublished beta version on `develop`, CI passed on a push, no open code scanning alert: GitHub pre-release with `[Unreleased]` as body, checked word for word; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
 | `stable-promote.yml` (Promote stable) | CI finished on `develop`; by hand is a dry run | Untagged stable version on `develop`: opens the `develop` to `main` pull request (merge commit, never squash) |
 | `stable-publish.yml` (Publish stable) | CI finished on `main`; by hand is a dry run | Untagged stable on `main`, CI passed on a push, no open code scanning alert: GitHub release marked latest with its dated changelog section; then calls `release.yml`, which attaches the server archives, `SHA256SUMS` and `release-manifest.json` and calls `docker.yml` for the image (DR-05.7) |
-| `release.yml` | called by the publish workflows, or by hand to rebuild; a dry run on pull requests that change it | Builds server binaries for every target (Linux `x86_64` and `aarch64` musl, macOS `aarch64` and `x86_64`, Windows `x86_64`; a beta without the macOS ones, which a run by hand for its tag adds once GitHub has a Mac free), `SHA256SUMS`, `release-manifest.json`, build provenance attestations and Docker images; runs the binary tests on every platform before anything is published; the version must match the tag; then starts `website.yml` so `/download/` shows the release (DR-05, WS-07). No code signing before the extra channels are decided |
+| `release.yml` | called by the publish workflows, or by hand to rebuild; a dry run on pull requests that change it | Builds server binaries for every target (Linux `x86_64` and `aarch64` musl, macOS `aarch64` and `x86_64`, Windows `x86_64`; not for a beta, which comes as the Docker image alone; a run by hand for its tag adds them), `SHA256SUMS`, `release-manifest.json`, build provenance attestations and Docker images; runs the binary tests on every platform before anything is published; the version must match the tag; then starts `website.yml` so `/download/` shows the release (DR-05, WS-07). No code signing before the extra channels are decided |
 | `docker.yml` | push to `develop`, pull requests, release | Builds and tests the image every time; publishes tags only from a release |
 | `website.yml` | see `07-site.md` | Builds every docs version (each with its `/app/`) and deploys GitHub Pages |
 
@@ -117,7 +117,7 @@ requests; Pages source GitHub Actions; container registry permissions.
 
 | Channel | Beta (from `develop`) | Stable (from `main`) |
 | --- | --- | --- |
-| GitHub Releases | pre-release `vX.Y.Z-beta.N` with server binaries and checksums | release `vX.Y.Z` marked latest |
+| GitHub Releases | pre-release `vX.Y.Z-beta.N` with its notes and manifest; no server files before 1.0.0 (D33) | release `vX.Y.Z` marked latest |
 | Docker (`ghcr.io/shibbirweb/dbtablesketch`) | `beta`, `X.Y.Z-beta.N` | `latest`, `X`, `X.Y`, `X.Y.Z` |
 | Website and static mode app | `/next/` (and `/next/app/`) | `/` (and `/app/`); previous minor moves to `/vX.Y/` |
 | More channels (Homebrew, Scoop, `.deb`, `.rpm`) | later, decided before 1.0 | later |
@@ -159,8 +159,9 @@ Checked in CI
   (Definition of Done, 9)
 - Every check on `develop` and on `main` passes, and no code scanning alert is
   open (DR-04.4)
-- The Rust tests pass on macOS, and both macOS binaries are built and tested
-  (DR-08.5). When GitHub has no Mac free, the release waits
+- The Rust tests pass on Windows and macOS, and the binaries for Linux, macOS
+  and Windows are built and tested (DR-08.5). Until then the server comes with
+  Docker alone (owner, 2026-12-29). When GitHub has no Mac free, the release waits
 - A server of every published release upgrades with all its data, on SQLite and
   PostgreSQL (DR-08.1), and files saved by each one open (DR-08.3); Prepare
   release writes the file of the version it makes

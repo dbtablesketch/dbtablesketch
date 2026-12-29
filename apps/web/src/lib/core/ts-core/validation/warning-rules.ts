@@ -15,7 +15,13 @@ import { unknownColumnNames } from "../operations/check-expressions";
 import { hasSchemas, shownTableName } from "../schema-names";
 import { findCatalogType, isKnownType, takesAnyTypeName } from "../type-catalog";
 import { sqliteAffinity } from "../type-catalog/sqlite-affinity";
-import { checkLabel, checksOf, nameKey, type ValidationRule } from "./validation-rule";
+import {
+  checkLabel,
+  checksOf,
+  nameKey,
+  relationshipLabel,
+  type ValidationRule,
+} from "./validation-rule";
 
 /** The longest identifier each dialect accepts; SQLite has no limit. */
 const identifierLimits: Record<Dialect, number | null> = {
@@ -117,25 +123,26 @@ function targetNotUnique(document: Diagram): Issue[] {
       ({ relationship, to }) =>
         relationship.kind !== "many_to_many" && !isUniqueKey(to.table, to.columns),
     )
-    .map(({ relationship, to }) => ({
+    .map(({ relationship, from, to }) => ({
       code: "relationship_target_not_unique",
-      message: `Relationship ${relationship.name ?? relationship.id} points to columns of ${shownTableName(document, to.table)} that are not a primary key or unique`,
+      message: `${relationshipLabel(document, relationship, from.table, to.table)} points to columns of ${shownTableName(document, to.table)} that are not a primary key or unique`,
       object_ids: [relationship.id, to.table.id, ...to.columns.map((column) => column.id)],
     }));
 }
 
 function optionalMismatch(document: Diagram): Issue[] {
-  return resolveEnds(document).flatMap(({ relationship, from }) => {
+  return resolveEnds(document).flatMap(({ relationship, from, to }) => {
     const nullable = from.columns.some((column) => column.nullable);
     if (relationship.kind === "many_to_many" || nullable === relationship.from_optional) {
       return [];
     }
+    const label = relationshipLabel(document, relationship, from.table, to.table);
     return [
       {
         code: "optional_mismatch",
         message: relationship.from_optional
-          ? `Relationship ${relationship.name ?? relationship.id} is optional, but its foreign key in ${shownTableName(document, from.table)} is not nullable`
-          : `Relationship ${relationship.name ?? relationship.id} is required, but its foreign key in ${shownTableName(document, from.table)} is nullable`,
+          ? `${label} is optional, but its foreign key in ${shownTableName(document, from.table)} is not nullable`
+          : `${label} is required, but its foreign key in ${shownTableName(document, from.table)} is nullable`,
         // No table yet: the online shop's products would get a badge the design preview does not
         // draw, which changes its selected header (CV-19.4).
         object_ids: [relationship.id, ...from.columns.map((column) => column.id)],

@@ -21,7 +21,7 @@
 
   import { allowedActionsOf } from "#lib/features/diagrams/access-level-rules.ts";
   import DeleteDiagramDialog from "#lib/features/diagrams/delete-diagram-dialog.svelte";
-  import { forgetUnchangedTemplateDiagram } from "#lib/features/diagrams/last-diagram.ts";
+  import { forgetUnchangedTemplateDiagram } from "#lib/features/diagrams/unchanged-templates.ts";
   import type { MakeCopyChoice } from "#lib/features/diagrams/make-copy-dialog.svelte";
   import type { SavedDiagramChoice } from "#lib/features/diagrams/saved-diagrams-dialog.svelte";
   import { describeStorageProblem } from "#lib/features/diagrams/save-places.ts";

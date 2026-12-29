@@ -22,8 +22,8 @@ pub(super) const SELECT_MOVER_STANDING: &str = "SELECT diagrams.owner_user_id, d
 /// write on a diagram locks the rows that give a level. Its folder goes with [`UPDATE_PLACE`].
 ///
 /// What stays hangs on the diagram's id: its document, batches, versions, discussions, thumbnail and
-/// share image, and the favorites, which are each person's own and show nothing to whoever lost
-/// access. A new table that names a diagram is one or the other: `tests/diagram_moves.rs` lists both.
+/// share image, the favorites, which are each person's own and show nothing to whoever lost
+/// access, and the idempotency key that made it, which tells nothing to a token of another place. A new table that names a diagram is one or the other: `tests/diagram_moves.rs` lists both.
 pub(super) const DELETE_ACCESS: [&str; 4] = [
     "DELETE FROM diagram_user_grants WHERE diagram_id = $1",
     "DELETE FROM diagram_group_grants WHERE diagram_id = $1",

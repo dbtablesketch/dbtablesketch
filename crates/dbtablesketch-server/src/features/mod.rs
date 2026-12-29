@@ -9,6 +9,7 @@ pub mod assistant;
 pub mod audit;
 pub mod auth;
 pub(crate) mod bearer;
+pub mod diagram_making;
 pub mod diagrams;
 pub mod discussions;
 pub mod email;

@@ -47,6 +47,8 @@ pub enum TokenRightsRow {
     ListDiagrams,
     /// T2: read one diagram of the token's place, its schema and its whole document.
     ReadDiagram,
+    /// T3: make a diagram in the token's place.
+    CreateDiagram,
     /// T4: read what a program needs to write input, the column types and the format of a patch.
     ReadReference,
 }
@@ -59,6 +61,7 @@ impl TokenRightsRow {
             Self::ListDiagrams | Self::ReadDiagram | Self::ReadReference => {
                 Some(ApiTokenScope::Read)
             }
+            Self::CreateDiagram => Some(ApiTokenScope::ReadWrite),
         }
     }
 }
@@ -78,6 +81,12 @@ pub const V1_ROUTE_RULES: &[V1Route] = &[
         method: Method::GET,
         path: DIAGRAMS_PATH,
         row: TokenRightsRow::ListDiagrams,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::POST,
+        path: DIAGRAMS_PATH,
+        row: TokenRightsRow::CreateDiagram,
         audit_kinds: WRITES_NO_EVENT,
     },
     V1Route {

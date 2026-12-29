@@ -728,7 +728,8 @@ Phase 1, with linked files (PG-08.8, PG-09.5 to PG-09.8)
   permission first, before serializing, because the browser only shows the
   prompt during the click; the recovery draft stays until the file is
   written
-- Reopen the last diagram on start (PG-08.9); Open offers This device and
+- The app opens at its start page and opens no diagram by itself (PG-08.10,
+  owner 2026-12-30; before, it reopened the last one, PG-08.9); Open offers This device and
   Browser, asks this window or a new window when there are unsaved
   changes, and Shift+drop opens a file in a new tab (PG-09.10)
 
@@ -955,7 +956,7 @@ guest is not in the team and counts as "not a member" in every row.
 | --- | --- | --- | --- |
 | C1 | Create a team | yes | yes |
 | C2 | List, invite, suspend and delete accounts, give and take the admin role (SV-10), change instance settings (SV-05), email (SV-11), the provider (TM-08) and the assistant (AI-01, D32) included, read and export the instance's audit log (SV-12.5) | 403 | yes |
-| C3 | Make, see and revoke one's own API tokens (AP-01, D29) | yes | yes |
+| C3 | Make, see and revoke one's own API tokens (AP-01, D29); set, change and delete one's own AI key (AI-13, D37) | yes | yes |
 
 **The rights matrix, API** (Phase 4, D29): `/v1` with a token. A token has a
 scope and one place, and a request may do what both the token and its person
@@ -1454,8 +1455,7 @@ storage. The details below are the adviser's (plan `start-page-templates`).
   a folder first, and a template has to open with one click
 - **Choosing it again is the reset**. There is no Reset command, which would
   throw changes away
-- **Nothing opens by itself**: a diagram from a template is not the one that
-  reopening the last diagram opens (PG-08.9) until something in it was changed
+- **Nothing opens by itself**, no template and no other diagram (PG-08.10)
 - **The design preview's pages stay** at their addresses, since the parity
   tests compare the canvas with them (CV-19); only the links to them leave the
   start page, in every build
@@ -1793,7 +1793,8 @@ AI-11 in `acceptance/06-ai-api.md`. Server mode only, but for AI-10. Rights: the
 rows A3 and C2 of D24.
 
 **Turning it on**
-- One provider for the instance, set by the admin, from the page or the
+- One provider for the instance (D37 adds a person's own key), set by the
+  admin, from the page or the
   environment, its key kept as the mail password is (D25). Off, the interface
   has no trace of it. Reason: an entry that leads to "ask your admin" is an
   advertisement
@@ -2008,6 +2009,23 @@ Sources (read 2026-12-28)
 - www.w3.org/TR/png-3/: 11.3.3.4 `iTXt`, 12.10.1 (text for people belongs in
   `iTXt`, not in a private chunk)
 
+**The files for Linux, macOS and Windows come last** (owner, 2026-12-29: "adding
+multiple platforms slows the development", "at the end we will release for
+mac/linux/windows, not now"). Until 1.0.0 the server comes with Docker alone; the
+files are for people who want no Docker.
+- The Rust tests run on Linux. On Windows and macOS they run only on `main`; on a
+  pull request and on `develop` those jobs only report. Before, the Windows tests
+  took 36 minutes of each pull request that changed Rust
+- A beta has no server files. The files of the first three betas stay where they
+  are
+- The upgrade tests (DR-08.1) take the server of a release without files out of its
+  image
+- `gh workflow run release.yml` builds all five by hand, with `-f tag=v<beta>`
+  for a beta
+- `stable-release` runs the tests on Windows and macOS on its branch and builds
+  the five files by hand before anything is promoted, so that what broke since then
+  is found before `main`
+
 ## D34. Building Phase 4 and the stable release
 
 Decided 2026-12-28 (phase-4-criteria part 6). The order itself is in
@@ -2134,3 +2152,140 @@ Sources (read 2026-12-29)
 - chromiumdash.appspot.com: stable 159.0.8154.113, the dates of 162 and 166
 - Chromium's source at 159.0.8154.113 and main: `runtime_enabled_features.json5`
   (`WebMCP`, `WebMCPv2`), `core/script_tools/*.idl`, `model_context.cc`
+
+## D36. Threads pinned on the canvas
+
+Decided 2026-12-29. The owner's:
+- The discussions stay as they are, and threads on the canvas itself come beside
+  them, on a server only. They are not called comments, which tables and columns
+  have
+- A pin stays on its spot, or is connected to a table or a group and moves with
+  it. It is connected by dropping it there and by a choice in its menu
+- When that table or group is deleted the pin stays on its spot as a free one
+- They have a tab of their own in the right panel, beside Discussions
+- The pin of a resolved canvas thread stays on the canvas, faded
+- One click in the canvas's tools shows or hides the pins
+- The names: the tool **Thread**, the tab **Threads**, the button **Show threads**
+- It is built before 1.0.0
+
+The rest is the adviser's. What a discussion
+is made of is a thread too (D27), in the code and the API, so docs and code say
+**canvas thread** for one with a pin; people only ever read Discussion and
+Thread. Criteria: DS-11 to DS-13 in
+`acceptance/05-sharing-teams.md`.
+
+**One store, two lists.** A canvas thread is a thread as D27 has it, with a pin beside
+its anchor: two numbers. A free pin's thread is about the whole diagram, a
+connected one's about its table or group. So rights, mentions, mails, unread
+marks, resolving, live updates and the rule that the public learns nothing hold
+with no code of their own; a second store would have every one of them twice.
+- A thread with a pin is a canvas thread and is listed in Threads, one without is a
+  discussion and is listed in Discussions. It is one or the other from its start:
+  nothing turns one into the other
+- Each tab has its own list, its own number of unread ones and its own Mark all
+  as read
+- The badge of a table, group or note counts its discussions alone, since a click
+  on it opens them (DS-03.2), and a canvas thread has its pin to be seen by
+
+**Free or connected**
+- A free pin has a place on the canvas and stays there. Auto layout does not move
+  it, since nothing says where it would belong then
+- A connected pin has a place on its table or group, counted from the top left
+  corner, and goes wherever that goes: by hand, by auto layout, with its group
+- Dropping is placing a new pin as well as dragging one: on a table or a group it
+  is connected, on the empty canvas it is free. The menu has Connect to and
+  Disconnect, so both work from the keyboard, and Disconnect leaves the pin where
+  it is
+- The smaller thing wins: over a table inside a group it is the table. A sticky
+  note connects nothing, since the owner named tables and groups; a pin over one
+  is free. A discussion about a note is there already (DS-01)
+- An object that got smaller than the pin's place (fewer columns, collapsed)
+  shows it at its nearest edge; the stored place stays, so it is back when the
+  object is
+- A deleted table leaves the pin on its spot, free to be moved, read and
+  answered. A group does the same (the owner spoke of a table only). The server
+  writes down the spot when it stores the deletion; that the object is gone is
+  worked out as ever (D27). So an undo connects the pin again with no code of its
+  own, unless somebody has moved or connected it meanwhile
+- The menu is the same at the pin, in the bubble and in the Threads tab
+
+**The bubble** opens beside the pin, and the right panel stays as it is. It is
+the panel's thread view in another frame, so both show and do the same, and
+its code is loaded with the first pin that is opened or placed. On a window too
+narrow for it the thread opens in the Threads tab.
+
+**Seeing pins**
+- A pin keeps its size on the screen at every zoom, unlike a badge. Reason: a
+  canvas thread on an empty spot has no object by which one would find it
+- Pins that would cover each other are drawn as one with their number; a click
+  zooms in until they part
+- The canvas's tools have a button for all pins, the faded ones too, beside the
+  menu entry. It has a pin as its icon. Show comments on the canvas,
+  for the comments of tables and columns (CO-12.3), stays as it is. The badges keep their own switch
+  (DS-08), so nothing changes for the discussions
+- A canvas thread that is asked for shows its pin while its bubble is open, also when
+  pins are hidden, and choosing the Thread tool shows them all again. Reason:
+  nobody should place or open something they cannot see
+- A resolved canvas thread's pin is faded and has a check mark, so its color alone does
+  not tell it. Among pins that would cover each other the open ones count
+- The button hides all or nothing. Reason: hiding the resolved ones alone would be
+  a second setting for something that is quiet already; the design preview shows
+  whether it is quiet enough
+
+**No undo step.** Placing, moving and deleting a pin is no change of the
+diagram, like everything of a discussion.
+
+For the owner's look at the preview, nothing waits: whether resolved pins can be hidden alone; whether a pin can be
+connected to a sticky note too.
+
+## D37. A person's own AI key
+
+Decided 2026-12-30. The owner asked that everybody on a self-hosted server can
+use their own paid key, kept encrypted on the server and used only for them,
+with the admin's as the shared default; the Browser edition keeps no key (D32
+stays as it is there), and coding agents connect through MCP (MC-05). The rest
+was settled by the adviser. Criteria: AI-13 in `acceptance/06-ai-api.md`. It
+changes "One provider for the instance" of D32.
+
+**A person chooses a provider from a list, never an address.** The list has the
+two public providers whose APIs the adapters speak, with addresses fixed in the
+code, and the addresses an admin has added with a name. Reason: the server makes
+the request, so an address of one's own would let any account make it call hosts
+of the internal network. The model is free text, since models change often.
+
+**Allowed on a new instance, and the admin can turn it off.** Reason: every
+feature is there for every user, and a limit is the admin's setting, off by
+default. The admin's provider need not be set up for it. Turning it off, or
+taking an address off the list, uses no key from that moment on and deletes
+none: its owner sees why and can delete it.
+
+**Where it shows without a provider of the admin.** AI-01.4 hides the assistant
+while nobody can use it, since an entry that leads to "ask your admin" is an
+advertisement. Here a person can do something themselves, so the AI button's
+menu then has "Use your own AI key", which leads to their settings, and no
+panel. Where own keys are turned off and there is no provider, nothing shows, as
+before.
+
+**Which key is used**
+- One's own as soon as it is saved, with a switch to use the instance's
+  provider in its place. The panel always names whose key it is, the host and
+  the model
+- Never the other one by itself, also when a key is refused or out of credit.
+  Reason: somebody would pay, or a schema would go to a host, without anybody
+  having chosen it
+- What a person agreed to (AI-01.6) counts for the account, the host and whose
+  key it is, so a change of either asks again
+
+**Limits.** The messages a day (AI-11.6) and the numbers of 30 days (AI-11.8)
+are about what the admin pays, so they leave out one's own key. The bounds for
+the server's sake (AI-11.5, AI-11.7) hold for everybody.
+
+**The key** is kept as the instance's is (AI-01.2): encrypted with the instance
+key, never answered, not even to an admin, in no log, and asked for again when
+the provider changes. It goes with the account when that is deleted, and rests
+while the account is suspended. The audit log says that a key was set, changed or
+deleted and for which provider. An API token cannot reach it (row C3 is for a
+session).
+
+For the owner to look at, nothing waits: whether own keys should be off on a new
+instance.

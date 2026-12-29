@@ -26,11 +26,12 @@ base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
 # The clock for `openidconnect`, whose times are this crate's. Already here with it.
 chrono = { version = "=0.4.46", default-features = false }
 clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
-# The core reads each stored document (decision D4 of the server-storage plan): without its `import`
-# feature, so the server carries no SQL parser, but with the DBML reader of code mode, which keeps the
-# text of a live diagram (RT-06), and with the exporters, for the Markdown that `/v1` answers (AP-04.3).
+# The core reads each stored document (decision D4 of the server-storage plan): with its imports, which
+# make a diagram from what a program sends to `/v1` (AP-06, D29), the DBML reader among them, which also
+# keeps the text of a live diagram (RT-06), and with the exporters, for the Markdown that `/v1` answers
+# (AP-04.3).
 # A path crate of this workspace, so not pinned.
-dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["dbml-import", "file-exports", "live"] }
+dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["dbml-import", "file-exports", "import", "live"] }
 # Splits a live connection, so that one who reads slowly is still heard, and streams the export of the
 # audit log in pages (SV-12.8). Already here for axum.
 futures-util = { version = "=0.3.34", default-features = false, features = ["alloc", "sink", "std"] }

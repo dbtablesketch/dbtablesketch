@@ -478,21 +478,32 @@ Discussions (Phase 3, D27):
   and of a note the first line with text, at most 80 characters ("Empty note"
   without any). It stays when the object comes back and is not read then, goes
   when the thread is attached elsewhere, and raises no `discussion_count`
+- Planned (D36, DS-11): `discussion_threads` gains `pin_x` and `pin_y`, both
+  null for a discussion without a pin. They count from the top left corner of
+  the table or group it is connected to, and from the canvas's zero for a free
+  one, whose thread is about the whole diagram. `last_spot_x` and `last_spot_y`
+  are where a connected pin was on the canvas when its object was last deleted,
+  written in the transaction that writes `last_anchor_name`
 
 The REST API (Phase 4, D29):
 
 | Table | Holds | Goes with |
 | --- | --- | --- |
 | `api_tokens` | `id`, `token_hash` (SHA-256, unique), `last_characters` (4, to tell tokens apart), `name`, `user_id`, `team_id` (null for Personal), `scope` (`read`, `read_write`), `created_at`, `expires_at`, `last_used_at` (written at most every 5 minutes, null for never) | the user, and for a team's the membership (`team_id` and `user_id` in `team_members`) |
-| `api_idempotency_keys` | `token_id` and `key` (unique together), `body_hash`, either `diagram_id` or `proposal_id` (what the request made), `created_at` (kept 24 hours) | the token, the diagram, the proposal |
+| `api_idempotency_keys` | `token_id` and `key` (unique together), `body_hash` (SHA-256 of the bytes as sent), either `diagram_id` or `proposal_id` (what the request made, both null while it runs), `created_at` (kept 24 hours) | the token, the diagram, the proposal |
 
 - An expired token keeps its row for 30 days, so its page can say so
 - Suspending a person deletes their tokens in the same transaction as their
-  sessions. A key's row is written in the transaction that stores its diagram
+  sessions
+- A key's row is written before the import begins, and gets its diagram in the
+  transaction that stores it, so two requests at the same moment make one. A
+  request that stores nothing deletes its row, and so does the next start of
+  the server for one that was left running. `proposal_id` comes with the
+  proposals
 - The instance settings gain `api_open` (on), `api_requests_per_minute`
   (null: no limit) and `mcp_anonymous` (off), each for `/v1` and `/mcp` as D31
   says. So far there are `api_tokens`, `api_open` and
-  `api_requests_per_minute`; the keys and the other setting come with the tasks that need them
+  `api_requests_per_minute`, and the keys; the other setting comes with the task that needs it
 - MCP (D31) has no table of its own. A tool that writes makes its key itself,
   `mcp`, a space and the SHA-256 of the tool's name and its arguments with
   sorted keys; no header can hold that space (AP-06.6)
@@ -511,7 +522,9 @@ The assistant (Phase 4, D32):
 
 | Table | Holds | Goes with |
 | --- | --- | --- |
-| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code` | nothing |
+| `assistant_settings` | one row: `is_on`, `kind` (`openai_compatible`, `anthropic`), `address`, `model`, `encrypted_key` (null for none; as the mail password), `max_answer_tokens`, `reasoning_effort` (null: not sent), `messages_per_day` (null: no limit), `last_failure_at`, `last_failure_status`, `last_failure_code`; planned (D37): `own_keys_allowed` | nothing |
+| `assistant_addresses` | planned (D37): `id`, `name`, `kind`, `address`; what a person may choose beside the two public providers | nothing |
+| `assistant_own_keys` | planned (D37): `user_id` (unique), `provider` (one of the two public ones) or `address_id`, `model`, `encrypted_key`, `is_used`, `last_failure_at`, `last_failure_code` | the user |
 | `assistant_usage` | `user_id` and `day` (UTC, unique together), `messages`, `input_tokens`, `output_tokens` (as the provider tells them); rows are kept 30 days | the user |
 
 - No table holds a message, an answer or a suggestion: a chat is in the

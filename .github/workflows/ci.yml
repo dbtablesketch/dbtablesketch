@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
     # Without Rust changes the job still reports, as a no-op on Ubuntu.
     runs-on: ${{ needs.changes.outputs.rust == 'true' && matrix.os || 'ubuntu-latest' }}
     steps:
@@ -135,8 +135,6 @@ jobs:
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         name: The API keeps what the last stable release promised (AP-11.4)
         run: bun scripts/ci/openapi-breaks.ts
-      - if: needs.changes.outputs.rust == 'true' && matrix.os != 'ubuntu-latest'
-        run: cargo test --locked
       - if: needs.changes.outputs.rust == 'true' && matrix.os == 'ubuntu-latest'
         uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
@@ -191,29 +189,33 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
-  # macOS has a job of its own, since GitHub is often short of Macs and nothing before a stable
-  # release may wait for one (owner, 2026-12-24): it runs the tests only on main, where a failure or
-  # a missing Mac holds the stable release back, and reports from Ubuntu everywhere else.
-  # It is not a required check itself (scripts/ci/sync-required-checks.ts).
-  rust-macos:
-    name: rust (macos-latest)
+  # Windows and macOS have a job of their own: Docker is how the server is hosted, so both are tested
+  # at the end, for a stable release (owner, 2026-12-29). It runs the tests only on main, where a
+  # failure or a missing Mac holds the stable release back, and reports from Ubuntu everywhere else.
+  # The macOS one is not a required check itself (scripts/ci/sync-required-checks.ts).
+  rust-desktop:
+    name: rust (${{ matrix.os }})
     needs: changes
-    runs-on: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' && 'macos-latest' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' && matrix.os || 'ubuntu-latest' }}
     env:
-      RUNS_ON_MACOS: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' }}
+      RUNS_ON_DESKTOP: ${{ needs.changes.outputs.rust == 'true' && github.ref == 'refs/heads/main' }}
     steps:
-      - if: env.RUNS_ON_MACOS != 'true'
-        run: echo "No Rust changes, or not on main, since only a stable release waits for a Mac."
-      - if: env.RUNS_ON_MACOS == 'true'
+      - if: env.RUNS_ON_DESKTOP != 'true'
+        run: echo "No Rust changes, or not on main, since only a stable release is tested on Windows and macOS."
+      - if: env.RUNS_ON_DESKTOP == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - if: env.RUNS_ON_MACOS == 'true'
+      - if: env.RUNS_ON_DESKTOP == 'true'
         name: Install the pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
-      - if: env.RUNS_ON_MACOS == 'true'
+      - if: env.RUNS_ON_DESKTOP == 'true'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - if: env.RUNS_ON_MACOS == 'true'
+      - if: env.RUNS_ON_DESKTOP == 'true'
         run: cargo clippy --all-targets --locked -- -D warnings
-      - if: env.RUNS_ON_MACOS == 'true'
+      - if: env.RUNS_ON_DESKTOP == 'true'
         run: cargo test --locked
 
   # The core's WebAssembly modules for every job that builds or type-checks the app (CR-04.2):
@@ -904,7 +906,7 @@ jobs:
       [
         changes,
         rust,
-        rust-macos,
+        rust-desktop,
         wasm,
         js,
         docs,

@@ -5,7 +5,13 @@ import { collectObjectIds } from "../document-lookup";
 import { hasIdentityColumns, identityColumns } from "../identity-columns";
 import { hasSchemas, schemaKeysById, shownTableName } from "../schema-names";
 import { CascadeTree, refusesCascadePaths } from "./cascade-tree";
-import { checkLabel, checksOf, nameKey, type ValidationRule } from "./validation-rule";
+import {
+  checkLabel,
+  checksOf,
+  nameKey,
+  relationshipLabel,
+  type ValidationRule,
+} from "./validation-rule";
 
 function missingReferences(document: Diagram): Issue[] {
   const ids = collectObjectIds(document);
@@ -166,18 +172,25 @@ function multipleIdentityColumns(document: Diagram): Issue[] {
 }
 
 function relationshipColumnCounts(document: Diagram): Issue[] {
-  const tableIds = new Set(document.schema.tables.map((table) => table.id));
+  const findTable = (tableId: Id) => document.schema.tables.find((table) => table.id === tableId);
   return document.schema.relationships
     .filter(
       (relationship) => relationship.from.column_ids.length !== relationship.to.column_ids.length,
     )
-    .map((relationship) => ({
-      code: "relationship_column_count",
-      message: `Relationship ${relationship.name ?? relationship.id} links ${relationship.from.column_ids.length} columns to ${relationship.to.column_ids.length}`,
-      object_ids: tableIds.has(relationship.from.table_id)
-        ? [relationship.id, relationship.from.table_id]
-        : [relationship.id],
-    }));
+    .map((relationship) => {
+      const fromTable = findTable(relationship.from.table_id);
+      const label = relationshipLabel(
+        document,
+        relationship,
+        fromTable,
+        findTable(relationship.to.table_id),
+      );
+      return {
+        code: "relationship_column_count",
+        message: `${label} links ${relationship.from.column_ids.length} columns to ${relationship.to.column_ids.length}`,
+        object_ids: fromTable ? [relationship.id, fromTable.id] : [relationship.id],
+      };
+    });
 }
 
 /**

@@ -107,6 +107,7 @@ mod embed_token_sql;
 mod folder_sql;
 mod grant_sql;
 mod group_sql;
+mod idempotency_key_sql;
 mod invitation_sql;
 mod notification_sql;
 mod password_reset_sql;
@@ -137,6 +138,7 @@ use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
+use crate::features::api::idempotency::IdempotencyKeyRepository;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::audit::repository::AuditRepository;
@@ -212,6 +214,8 @@ pub struct AppDatabase {
     pub embed_tokens: Arc<dyn EmbedTokenRepository>,
     /// Where API tokens are stored.
     pub api_tokens: Arc<dyn ApiTokenRepository>,
+    /// Where the keys of requests to the API are stored.
+    pub idempotency_keys: Arc<dyn IdempotencyKeyRepository>,
     /// Where the playground's snapshots are stored.
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored.
@@ -266,6 +270,7 @@ impl From<SqliteDatabase> for AppDatabase {
             discussions: ports.clone(),
             embed_tokens: ports.clone(),
             api_tokens: ports.clone(),
+            idempotency_keys: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             assistant_settings: ports.clone(),
@@ -301,6 +306,7 @@ impl From<PostgresDatabase> for AppDatabase {
             discussions: ports.clone(),
             embed_tokens: ports.clone(),
             api_tokens: ports.clone(),
+            idempotency_keys: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             assistant_settings: ports.clone(),
