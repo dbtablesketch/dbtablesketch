@@ -16,6 +16,11 @@ Copy, paste into a chat, click the answer's link: a diagram.
 - `apps/web/src/lib/features/tools/tool-pages.ts` names the tools pages; `/tools` and the start page list them, and the preview has them at `/design-preview/tools`. What else reads `toolPageNames`: the website's sitemap, Pages deep links (PG-10) and the size check (`grep -rn`).
 - The Import dialog takes SQL and DBML pasted as text. Whether it takes a patch: look. If not, a pasted patch in a code block has to be read there (AL-01.4), without the fences.
 - On a server's `/` signed in, a link opens a draft that the first Save creates (PG-04.4).
+- For part 4, from the adviser: Import has to take a patch (AL-01.4). Read it with `readLinkChanges`, the one reader of a patch, so version, unknown fields and refusals say the same as a link; take off one pair of code fences around it first. Run it with `patch.apply`, in the app alone: `core.wasm` has 148 bytes left, so change no Rust.
+- Into a new, empty diagram it gives what the link gives, places included. Into one that has objects it only adds: one undo step, ids made anew as `patch.apply` does, no object that was there is changed, and `diagram.update`, `settings.update` and `dialect.change` are not applied without the person having been told. Look at what the dialog does with SQL there and do the same where it fits; write what you chose as a decision.
+- Raise `totalGzipBytes` for the page by the file's own rule (measured, plus about 10%, rounded up), with the numbers here. `discussions-live-and-mails` raises it too: whichever merges second takes the higher of the two and measures again.
+- Hold your first push until the jobs on `6247a1cd` have ended; the tests of the prompts first run there.
+- Begin with the check runs of `6247a1cd`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

@@ -107,4 +107,5 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Decisions: D1 to D11.
 - Files: `packages/core-protocol/src/link-prompts/`, `packages/core-protocol/package.json`; `apps/web/src/lib/features/diagram-links/` (`longest-link.ts`, `numbered-ids.ts`, `prompt-links.test.ts`, `open-diagram-link.test.ts`), `apps/web/src/lib/features/diagrams/driver-link.ts`.
 - Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.
+- Checked by the adviser on the whole diff, Status, D10 and D11, Handoff and CI on part 2's commit, where all tests of parts 1 and 2 passed. Its own new tests had not run yet
 - Left: parts 4 and 5.
