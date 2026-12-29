@@ -11,10 +11,12 @@ import {
 } from "lucide-react";
 import { useId, useState } from "react";
 
+import { badgeClassName, buttonClassName } from "@/components/control-styles";
 import { type TableColor, TintedIcon, tintStyle } from "@/components/landing/table-tint";
 import type { ShownChangelogRelease } from "@/lib/changelog/load-changelog";
 import type { GraphLane, GraphRow } from "@/lib/changelog/release-graph-rows";
 import { type ChangelogGroup, unreleasedVersion } from "@/lib/changelog/parse-changelog";
+import { cn } from "@/lib/utils";
 import { readableDate } from "@/lib/readable-date";
 
 import { ChangelogEntryItem } from "./changelog-entry-item";
@@ -31,9 +33,6 @@ const groupLooks: Record<string, { Icon: LucideIcon; color: TableColor }> = {
   Fixed: { Icon: WrenchIcon, color: "slate" },
 };
 const otherGroupLook = { Icon: CircleMinusIcon, color: "slate" } as const;
-
-const moreButtonClassName =
-  "rounded-xl px-4 py-2 text-sm font-medium transition-colors max-sm:min-h-11";
 
 /** One kind of change in a release, with the rest of a long list behind Show more. */
 function GroupCard({
@@ -71,11 +70,14 @@ function GroupCard({
           ))}
         </ul>
         {waitingCount > 0 && (
-          <div className="changelog-more flex flex-wrap items-center gap-2 border-t p-3 sm:px-5">
+          <div
+            className="changelog-more flex flex-wrap items-center gap-2 border-t p-3 sm:px-5"
+            style={tintStyle("blue")}
+          >
             <button
               type="button"
               onClick={() => setShownCount(shownCount + moreEntryCount)}
-              className={`${moreButtonClassName} bg-blueprint/10 hover:bg-blueprint/20`}
+              className={buttonClassName("soft")}
             >
               Show {Math.min(moreEntryCount, waitingCount)} more
             </button>
@@ -83,7 +85,7 @@ function GroupCard({
               <button
                 type="button"
                 onClick={() => setShownCount(group.entries.length)}
-                className={`${moreButtonClassName} text-fd-muted-foreground hover:bg-fd-muted hover:text-fd-foreground`}
+                className={buttonClassName("quiet")}
               >
                 Show all {group.entries.length}
               </button>
@@ -133,11 +135,7 @@ function ReleaseHeader({
             <h2 id={headingId} className="font-mono text-base font-semibold tracking-tight">
               {release.version}
             </h2>
-            {isNewest && !isUnreleased && (
-              <span className="rounded-full bg-(--tint)/12 px-2 py-0.5 text-[11px] font-medium">
-                Newest
-              </span>
-            )}
+            {isNewest && !isUnreleased && <span className={badgeClassName}>Newest</span>}
           </div>
           <p className="text-xs text-fd-muted-foreground">
             {isUnreleased ? (
@@ -154,7 +152,7 @@ function ReleaseHeader({
           <a
             href={release.notesUrl}
             aria-label={`${release.version} on GitHub`}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-fd-muted-foreground transition-colors hover:bg-fd-muted hover:text-fd-foreground max-sm:size-11 max-sm:p-0"
+            className={cn(buttonClassName("quiet"), "shrink-0 max-sm:size-11 max-sm:p-0")}
           >
             <GitHubLogoIcon aria-hidden="true" className="size-4" />
             <span className="max-sm:hidden">GitHub</span>

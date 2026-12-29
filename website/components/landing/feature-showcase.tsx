@@ -344,9 +344,9 @@ export function FeatureShowcase({
                 tabIndex={isShown ? 0 : -1}
                 onClick={() => goTo(index)}
                 className={cn(
-                  "flex flex-col gap-2 py-2 font-mono text-xs transition-colors max-sm:min-h-11 max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:px-3",
+                  "flex flex-col gap-2 py-2 text-sm font-medium transition-colors max-sm:min-h-11 max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:px-3",
                   isShown
-                    ? "font-semibold text-fd-foreground max-sm:border-current max-sm:bg-fd-card"
+                    ? "font-semibold text-fd-foreground max-sm:border-blueprint/40 max-sm:bg-blueprint-soft"
                     : "text-fd-muted-foreground hover:text-fd-foreground",
                 )}
               >

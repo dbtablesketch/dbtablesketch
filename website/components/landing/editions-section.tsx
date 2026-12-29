@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { badgeClassName, chipClassName } from "@/components/control-styles";
 import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
 import { cn } from "@/lib/utils";
 
@@ -71,13 +72,7 @@ function FeatureChips({
   return (
     <ul className="flex flex-wrap gap-2">
       {features.map(({ name, Icon }) => (
-        <li
-          key={name}
-          className={cn(
-            "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium",
-            isServerOnly ? "bg-self-hosted/10" : "bg-blueprint/10",
-          )}
-        >
+        <li key={name} className={cn(chipClassName, isServerOnly && "bg-self-hosted/10")}>
           <Icon
             aria-hidden="true"
             className={cn("size-3.5", isServerOnly ? "text-self-hosted" : "text-blueprint")}
@@ -121,9 +116,7 @@ function EditionPanel({ edition, name, deployment, Icon, picture }: EditionPanel
           </h3>
           <p className="font-mono text-sm text-fd-muted-foreground">{deployment}</p>
         </div>
-        <span className="ml-auto rounded-full bg-(--tint)/12 px-3 py-1 text-xs font-semibold">
-          Free
-        </span>
+        <span className={cn(badgeClassName, "ml-auto px-3 py-1 text-xs")}>Free</span>
       </div>
       <div className="flex flex-1 items-center justify-center">
         <div className="w-full">{picture}</div>

@@ -1,7 +1,8 @@
 import { ChevronDownIcon, HistoryIcon } from "lucide-react";
 import Link from "next/link";
 
-import { selfHostedTint, TintedIcon } from "@/components/landing/table-tint";
+import { badgeClassName } from "@/components/control-styles";
+import { TintedIcon } from "@/components/landing/table-tint";
 import { repositoryUrl } from "@/lib/community-links";
 import type { OlderRelease } from "@/lib/download/shown-release";
 import { readableDate } from "@/lib/readable-date";
@@ -18,14 +19,13 @@ export function OlderVersions({ releases }: { releases: OlderRelease[] }) {
   }
   return (
     <details
-      style={selfHostedTint}
-      className="group min-w-0 overflow-hidden rounded-xl border bg-fd-card shadow-sm"
+      className="group min-w-0 overflow-hidden rounded-2xl border bg-fd-card shadow-sm"
       data-testid="older-versions"
     >
       <summary className="flex cursor-pointer list-none items-center gap-3.5 p-4 transition-colors hover:bg-fd-muted sm:px-5 [&::-webkit-details-marker]:hidden">
         <TintedIcon Icon={HistoryIcon} />
         <span className="grid min-w-0 flex-1 gap-0.5">
-          <span className="font-semibold">See older versions</span>
+          <span className="font-display font-semibold">See older versions</span>
           <span className="text-sm text-fd-muted-foreground">
             For a server that stays on one version, or to go back to one.
           </span>
@@ -57,11 +57,7 @@ export function OlderVersions({ releases }: { releases: OlderRelease[] }) {
               <div>
                 <p className="flex items-center gap-2.5 font-mono text-sm font-semibold">
                   {release.version}
-                  {release.channel === "beta" && (
-                    <span className="rounded-full bg-blueprint/12 px-2 py-0.5 font-sans text-[11px] font-medium text-blueprint">
-                      Beta
-                    </span>
-                  )}
+                  {release.channel === "beta" && <span className={badgeClassName}>Beta</span>}
                 </p>
                 <p className="mt-0.5 text-xs text-fd-muted-foreground">
                   <time dateTime={release.releaseDate}>{readableDate(release.releaseDate)}</time>

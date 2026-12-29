@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { type ReactNode, useState } from "react";
 
-import { selfHostedTint } from "@/components/landing/table-tint";
 import {
   dockerComposeCommand,
   dockerComposeFile,
@@ -55,7 +54,7 @@ function DockerSteps({ release }: { release: ShownRelease }) {
   ];
   return (
     <>
-      <ol style={selfHostedTint} className="grid min-w-0">
+      <ol className="grid min-w-0">
         <SetupStep number={1} title="Start the server">
           <StartServerBox
             dockerCommand={dockerRunCommand(release)}
@@ -85,7 +84,7 @@ function DockerSteps({ release }: { release: ShownRelease }) {
           </p>
         </SetupStep>
       </ol>
-      <dl className="grid gap-px overflow-hidden rounded-xl border bg-fd-border sm:grid-cols-2 lg:grid-cols-[2fr_1fr_0.6fr_1.2fr]">
+      <dl className="grid gap-px overflow-hidden rounded-2xl border bg-fd-border sm:grid-cols-2 lg:grid-cols-[2fr_1fr_0.6fr_1.2fr]">
         {facts.map((fact) => (
           <div key={fact.name} className="grid content-start gap-1 bg-fd-card px-4 py-3">
             <dt className="text-xs text-fd-muted-foreground">{fact.name}</dt>
@@ -109,7 +108,7 @@ export function DockerSetup({
   const release = channels[chosenChannel];
   const hasBoth = channels.stable !== null && channels.beta !== null;
   return (
-    <div style={selfHostedTint} className="grid min-w-0 gap-6" data-channel={chosenChannel}>
+    <div className="grid min-w-0 gap-6" data-channel={chosenChannel}>
       <ChannelChoice
         channels={channels}
         chosenChannel={chosenChannel}

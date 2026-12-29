@@ -9,7 +9,8 @@ import { TintedGrid, tintStyle } from "./table-tint";
 
 /**
  * The diagram is laid out on a 560 by 420 board and scaled to fit: 0.4 below 320px, 0.5 on phones, 0.65 from 400px,
- * 0.85 from 640px and full size from 1024px. The outer box takes the scaled size.
+ * 0.85 from 640px, full size from 768px, 0.85 again beside the text from 1024px and full size from
+ * 1280px. The canvas around it is as wide as the window.
  */
 const boardWidth = 560;
 const boardHeight = 420;
@@ -203,101 +204,99 @@ export function ErDiagramIllustration({ view }: { view: EditorView }) {
   const secondTurnY = (diagramsBottomY + codeWindow.top) / 2 + 4;
 
   return (
-    <div
-      className={cn(
-        "relative h-[210px] w-[280px] max-[319px]:h-[168px] max-[319px]:w-[224px] min-[400px]:h-[273px] min-[400px]:w-[364px] sm:h-[357px] sm:w-[476px] lg:h-[420px] lg:w-[560px]",
-      )}
-    >
-      <div
-        className="absolute top-0 left-0 origin-top-left scale-[0.5] max-[319px]:scale-[0.4] bg-fd-background min-[400px]:scale-[0.65] sm:scale-[0.85] lg:scale-100"
-        style={{ width: boardWidth, height: boardHeight, ...tintStyle("blue") }}
-      >
-        <div aria-hidden="true">
-          <TintedGrid />
-          <svg
-            className="absolute inset-0"
-            width={boardWidth}
-            height={boardHeight}
-            viewBox={`0 0 ${boardWidth} ${boardHeight}`}
-            fill="none"
-          >
-            <path
-              className="relationship-line"
-              d={`M${usersRight} ${usersIdY} H${lineTurnX - 12} Q${lineTurnX} ${usersIdY} ${lineTurnX} ${usersIdY + 12} V${ownerIdY - 12} Q${lineTurnX} ${ownerIdY} ${lineTurnX + 12} ${ownerIdY} H${diagramsTable.left}`}
-              stroke="var(--table-blue)"
-              strokeWidth="1.5"
-            />
-            <path
-              d={oneMarkPath(usersRight + 8, usersIdY)}
-              stroke="var(--table-blue)"
-              strokeWidth="1.5"
-            />
-            <path
-              d={crowsFootPath(diagramsTable.left, ownerIdY, "left")}
-              stroke="var(--table-blue)"
-              strokeWidth="1.5"
-            />
-            <path
-              className="relationship-line"
-              d={`M${diagramsBottomX} ${diagramsBottomY} V${secondTurnY - 12} Q${diagramsBottomX} ${secondTurnY} ${diagramsBottomX - 12} ${secondTurnY} H${secondTurnX + 12} Q${secondTurnX} ${secondTurnY} ${secondTurnX} ${secondTurnY + 12} V${diagramIdY - 12} Q${secondTurnX} ${diagramIdY} ${secondTurnX - 12} ${diagramIdY} H${tablesRight}`}
-              stroke="var(--table-teal)"
-              strokeWidth="1.5"
-            />
-            <path
-              d={oneMarkPath(diagramsBottomX, diagramsBottomY + 8, true)}
-              stroke="var(--table-teal)"
-              strokeWidth="1.5"
-            />
-            <path
-              d={crowsFootPath(tablesRight, diagramIdY, "right")}
-              stroke="var(--table-teal)"
-              strokeWidth="1.5"
-            />
-          </svg>
+    <div className="relative bg-fd-background" style={tintStyle("blue")}>
+      <TintedGrid />
+      <div className="relative mx-auto h-[210px] w-[280px] max-[319px]:h-[168px] max-[319px]:w-[224px] min-[400px]:h-[273px] min-[400px]:w-[364px] sm:h-[357px] sm:w-[476px] md:h-[420px] md:w-[560px] lg:h-[357px] lg:w-[476px] xl:h-[420px] xl:w-[560px]">
+        <div
+          className="absolute top-0 left-0 origin-top-left scale-[0.5] max-[319px]:scale-[0.4] min-[400px]:scale-[0.65] sm:scale-[0.85] md:scale-100 lg:scale-[0.85] xl:scale-100"
+          style={{ width: boardWidth, height: boardHeight }}
+        >
+          <div aria-hidden="true">
+            <svg
+              className="absolute inset-0"
+              width={boardWidth}
+              height={boardHeight}
+              viewBox={`0 0 ${boardWidth} ${boardHeight}`}
+              fill="none"
+            >
+              <path
+                className="relationship-line"
+                d={`M${usersRight} ${usersIdY} H${lineTurnX - 12} Q${lineTurnX} ${usersIdY} ${lineTurnX} ${usersIdY + 12} V${ownerIdY - 12} Q${lineTurnX} ${ownerIdY} ${lineTurnX + 12} ${ownerIdY} H${diagramsTable.left}`}
+                stroke="var(--table-blue)"
+                strokeWidth="1.5"
+              />
+              <path
+                d={oneMarkPath(usersRight + 8, usersIdY)}
+                stroke="var(--table-blue)"
+                strokeWidth="1.5"
+              />
+              <path
+                d={crowsFootPath(diagramsTable.left, ownerIdY, "left")}
+                stroke="var(--table-blue)"
+                strokeWidth="1.5"
+              />
+              <path
+                className="relationship-line"
+                d={`M${diagramsBottomX} ${diagramsBottomY} V${secondTurnY - 12} Q${diagramsBottomX} ${secondTurnY} ${diagramsBottomX - 12} ${secondTurnY} H${secondTurnX + 12} Q${secondTurnX} ${secondTurnY} ${secondTurnX} ${secondTurnY + 12} V${diagramIdY - 12} Q${secondTurnX} ${diagramIdY} ${secondTurnX - 12} ${diagramIdY} H${tablesRight}`}
+                stroke="var(--table-teal)"
+                strokeWidth="1.5"
+              />
+              <path
+                d={oneMarkPath(diagramsBottomX, diagramsBottomY + 8, true)}
+                stroke="var(--table-teal)"
+                strokeWidth="1.5"
+              />
+              <path
+                d={crowsFootPath(tablesRight, diagramIdY, "right")}
+                stroke="var(--table-teal)"
+                strokeWidth="1.5"
+              />
+            </svg>
 
-          <SchemaTableCard
-            tableName="users"
-            className="absolute"
-            style={usersTable}
-            columns={[
-              { name: "id", type: "uuid", key: "primary" },
-              { name: "email", type: "varchar" },
-              { name: "name", type: "varchar" },
-              { name: "created_at", type: "timestamp" },
-            ]}
-          />
-          <SchemaTableCard
-            tableName="diagrams"
-            color="teal"
-            className="absolute"
-            style={diagramsTable}
-            columns={[
-              { name: "id", type: "uuid", key: "primary" },
-              { name: "owner_id", type: "uuid", key: "foreign" },
-              { name: "title", type: "varchar" },
-              { name: "updated_at", type: "timestamp" },
-            ]}
-          />
-          <SchemaTableCard
-            tableName="tables"
-            color="blue"
-            isSelected
-            className="absolute"
-            style={tablesTable}
-            columns={[
-              { name: "id", type: "uuid", key: "primary" },
-              { name: "diagram_id", type: "uuid", key: "foreign" },
-              { name: "name", type: "varchar" },
-              { name: "position", type: "point" },
-            ]}
-          />
-          <CanvasNote isShown={view === "canvas"} />
-          <MousePointer2Icon
-            className="absolute size-5 fill-fd-foreground text-fd-background"
-            style={{ left: tablesRight - 30, top: tablesTable.top + 22 }}
-          />
+            <SchemaTableCard
+              tableName="users"
+              className="absolute"
+              style={usersTable}
+              columns={[
+                { name: "id", type: "uuid", key: "primary" },
+                { name: "email", type: "varchar" },
+                { name: "name", type: "varchar" },
+                { name: "created_at", type: "timestamp" },
+              ]}
+            />
+            <SchemaTableCard
+              tableName="diagrams"
+              color="teal"
+              className="absolute"
+              style={diagramsTable}
+              columns={[
+                { name: "id", type: "uuid", key: "primary" },
+                { name: "owner_id", type: "uuid", key: "foreign" },
+                { name: "title", type: "varchar" },
+                { name: "updated_at", type: "timestamp" },
+              ]}
+            />
+            <SchemaTableCard
+              tableName="tables"
+              color="blue"
+              isSelected
+              className="absolute"
+              style={tablesTable}
+              columns={[
+                { name: "id", type: "uuid", key: "primary" },
+                { name: "diagram_id", type: "uuid", key: "foreign" },
+                { name: "name", type: "varchar" },
+                { name: "position", type: "point" },
+              ]}
+            />
+            <CanvasNote isShown={view === "canvas"} />
+            <MousePointer2Icon
+              className="absolute size-5 fill-fd-foreground text-fd-background"
+              style={{ left: tablesRight - 30, top: tablesTable.top + 22 }}
+            />
+          </div>
+          <CodeWindow isShown={view === "split"} />
         </div>
-        <CodeWindow isShown={view === "split"} />
       </div>
       <CodeView isShown={view === "code"} />
     </div>

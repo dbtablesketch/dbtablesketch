@@ -8,6 +8,8 @@ import {
   formatFileSize,
   processorLabel,
 } from "@/lib/download/download-commands";
+import { buttonClassName } from "@/components/control-styles";
+import { cn } from "@/lib/utils";
 import type { ShownArchive } from "@/lib/download/shown-release";
 
 import { CommandBlock } from "./command-block";
@@ -44,9 +46,9 @@ export function BinaryArchive({ archive }: { archive: ShownArchive }) {
         <a
           href={archive.downloadUrl}
           aria-label={`Download ${archive.file_name}`}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-blueprint/30 bg-blueprint/10 px-3.5 py-2 text-sm font-semibold transition-colors hover:border-blueprint/50 hover:bg-blueprint/18 max-sm:min-h-11 max-sm:w-full"
+          className={cn("shrink-0 max-sm:w-full", buttonClassName("soft"))}
         >
-          <DownloadIcon aria-hidden="true" className="size-4 text-blueprint" />
+          <DownloadIcon aria-hidden="true" className="size-4 text-(--tint)" />
           Download
         </a>
       </div>

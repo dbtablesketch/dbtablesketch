@@ -52,10 +52,10 @@ function FormatCard({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex h-full items-center gap-3 rounded-xl border border-t-2 border-t-(--tint)/60 bg-fd-card p-3 shadow-sm sm:p-3.5">
+    <div className="flex h-full items-center gap-3 rounded-xl border border-t-2 border-t-(--tint)/60 bg-fd-card p-3 shadow-sm max-[399px]:gap-2 max-[399px]:p-2.5 sm:p-3.5">
       <TintedIcon Icon={look.Icon} />
       <div className="min-w-0">
-        <p className="text-sm font-semibold">{name}</p>
+        <p className="text-sm font-semibold wrap-anywhere">{name}</p>
         {children}
         {detail !== undefined && (
           <p className="text-xs text-fd-muted-foreground max-sm:hidden">{detail}</p>
@@ -126,8 +126,9 @@ function FormatLines({ colors, isIncoming }: { colors: TableColor[]; isIncoming:
   );
 }
 
-const formatListClassName = "grid flex-1 auto-rows-fr max-sm:grid-cols-2 max-sm:gap-2";
-const formatRowClassName = "sm:py-1.5";
+const formatListClassName =
+  "grid flex-1 auto-rows-fr max-lg:grid-cols-2 max-lg:gap-2 sm:max-lg:gap-3";
+const formatRowClassName = "lg:py-1.5";
 
 /** What import reads into the editor and what export writes out of it, from the facts. */
 export function HowItWorksSection() {

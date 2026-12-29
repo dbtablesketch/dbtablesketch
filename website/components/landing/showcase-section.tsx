@@ -9,7 +9,7 @@ export function ShowcaseSection({ shownRelease }: { shownRelease: ShownRelease |
     <section
       id="showcase"
       aria-labelledby="showcase-heading"
-      className="scroll-mt-20 overflow-hidden border-b py-14 sm:py-20"
+      className="scroll-mt-20 overflow-hidden py-14 sm:py-20"
     >
       <div className="mx-auto w-full max-w-6xl px-4">
         <SectionHeading

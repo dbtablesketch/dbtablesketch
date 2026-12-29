@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { badgeClassName } from "@/components/control-styles";
 import type { ArchiveOs, OsGroup } from "@/lib/download/download-commands";
 import { orderForVisitor, type VisitorArchitecture, visitorOs } from "@/lib/download/visitor-os";
 
@@ -56,7 +57,7 @@ export function OsFirstBinaries({ groups }: { groups: OsGroup[] }) {
 
   return (
     <div
-      className="divide-y overflow-hidden rounded-xl border bg-fd-card shadow-sm"
+      className="divide-y overflow-hidden rounded-2xl border bg-fd-card shadow-sm"
       data-testid="os-groups"
       data-ordered-for={orderedFor}
     >
@@ -71,11 +72,7 @@ export function OsFirstBinaries({ groups }: { groups: OsGroup[] }) {
             <h3 id={`binaries-${group.os}`} className="font-semibold">
               {group.label}
             </h3>
-            {group.os === orderedFor && (
-              <span className="rounded-full bg-blueprint/12 px-2 py-0.5 text-[11px] font-medium text-blueprint">
-                Your system
-              </span>
-            )}
+            {group.os === orderedFor && <span className={badgeClassName}>Your system</span>}
           </div>
           <ul className="min-w-0 divide-y">
             {group.archives.map((archive) => (

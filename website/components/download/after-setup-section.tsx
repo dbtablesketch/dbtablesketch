@@ -1,7 +1,7 @@
 import { ArchiveRestoreIcon, LockIcon, MailIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
 
-import { selfHostedTint, TintedIcon } from "@/components/landing/table-tint";
+import { TintedIcon } from "@/components/landing/table-tint";
 
 import { DownloadSection } from "./download-section";
 
@@ -53,16 +53,16 @@ export function AfterSetupSection() {
       }
       testId="after-setup"
     >
-      <ul style={selfHostedTint} className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid gap-3 sm:grid-cols-2">
         {guides.map((guide) => (
           <li key={guide.href}>
             <Link
               href={guide.href}
-              className="flex h-full items-center gap-3.5 rounded-xl border bg-fd-card p-4 shadow-sm transition-colors hover:border-(--tint)/50"
+              className="flex h-full items-center gap-3.5 rounded-2xl border bg-fd-card p-4 shadow-sm transition-colors hover:border-(--tint)/50"
             >
               <TintedIcon Icon={guide.Icon} />
               <span className="grid gap-0.5">
-                <span className="font-semibold">{guide.title}</span>
+                <span className="font-display font-semibold">{guide.title}</span>
                 <span className="text-sm text-fd-muted-foreground">{guide.description}</span>
               </span>
             </Link>

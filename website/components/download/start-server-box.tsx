@@ -2,6 +2,7 @@
 
 import { type ReactNode, useState } from "react";
 
+import { switchOptionClassName } from "@/components/control-styles";
 import { cn } from "@/lib/utils";
 
 import { CopyCommandButton } from "./copy-command-button";
@@ -57,7 +58,7 @@ export function StartServerBox({
     <div>
       <div
         data-self-host={chosenMethod}
-        className="overflow-hidden rounded-xl border bg-fd-background shadow-sm"
+        className="overflow-hidden rounded-2xl border bg-fd-background shadow-sm"
       >
         <div
           role="group"
@@ -73,10 +74,8 @@ export function StartServerBox({
                 aria-pressed={isChosen}
                 onClick={() => setChosenMethod(method)}
                 className={cn(
-                  "rounded-lg px-4 py-1.5 text-sm font-medium transition-colors duration-200 max-sm:min-h-11 max-sm:flex-1",
-                  isChosen
-                    ? "bg-self-hosted-soft text-fd-foreground"
-                    : "text-fd-muted-foreground hover:bg-self-hosted-soft/40 hover:text-fd-foreground",
+                  "px-4 py-1.5 max-sm:flex-1",
+                  switchOptionClassName({ isChosen, color: "server" }),
                 )}
               >
                 {name}

@@ -9,10 +9,18 @@ export type AiStep = {
   /** The screenshot in `public/landing`, without its theme; null for the drawn chat. */
   screenshot: string | null;
   imageDescription: string;
-  /** The part phones show (CSS object-position). */
-  focus: string;
+  /**
+   * The part of the screenshot phones show up close, in its own pixels, as wide as `width` and as
+   * tall as the frame. Its edges run between the tables, so nothing is cut through.
+   * Null for the drawn chat.
+   */
+  phoneCrop: { left: number; top: number; width: number } | null;
   durationMs: number;
 };
+
+/** The size of every screenshot, and the shape of the frame on phones. */
+export const aiScreenshotSize = { width: 2160, height: 1290 };
+export const aiPhoneFrameRatio = 7 / 8;
 
 export const aiQuestion = "Which tables do I need for gift cards?";
 
@@ -24,7 +32,7 @@ export const aiSteps: readonly AiStep[] = [
     screenshot: "ai-ask",
     imageDescription:
       "The dialog Take to your AI, with the question about gift cards and the text to copy, for all 18 tables.",
-    focus: "50% 50%",
+    phoneCrop: { left: 562, top: 52, width: 1036 },
     durationMs: 4500,
   },
   {
@@ -34,7 +42,7 @@ export const aiSteps: readonly AiStep[] = [
     screenshot: null,
     imageDescription:
       "A chat: the question about gift cards, and an answer with two tables as a block of changes.",
-    focus: "50% 50%",
+    phoneCrop: null,
     durationMs: 4500,
   },
   {
@@ -45,7 +53,7 @@ export const aiSteps: readonly AiStep[] = [
     screenshot: "ai-review",
     imageDescription:
       "The review of an answer: the new tables gift_cards and gift_card_uses in green on the diagram, the changed orders table in amber, and the list of changes beside it.",
-    focus: "22% 0%",
+    phoneCrop: { left: 396, top: 132, width: 514 },
     durationMs: 6000,
   },
   {
@@ -55,7 +63,7 @@ export const aiSteps: readonly AiStep[] = [
     screenshot: "ai-applied",
     imageDescription:
       "The same diagram after applying, with the two gift card tables in the Orders group.",
-    focus: "40% 0%",
+    phoneCrop: { left: 692, top: 140, width: 504 },
     durationMs: 5000,
   },
 ];

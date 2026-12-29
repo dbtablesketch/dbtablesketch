@@ -1,26 +1,16 @@
 "use client";
 
+import {
+  buttonClassName,
+  switchClassName,
+  switchOptionClassName,
+} from "@/components/control-styles";
 import type { ReleaseChannel, ReleaseChannels } from "@/lib/download/release-channels";
 import { cn } from "@/lib/utils";
 
-const channelOptions: {
-  channel: ReleaseChannel;
-  name: string;
-  description: string;
-  missing: string;
-}[] = [
-  {
-    channel: "stable",
-    name: "Stable",
-    description: "For everyday work. Tried in a beta first.",
-    missing: "Not released yet",
-  },
-  {
-    channel: "beta",
-    name: "Beta",
-    description: "New features first. It changes more often.",
-    missing: "None newer than stable",
-  },
+const channelOptions: { channel: ReleaseChannel; name: string; missing: string }[] = [
+  { channel: "stable", name: "Stable", missing: "Not released yet" },
+  { channel: "beta", name: "Beta", missing: "None newer than stable" },
 ];
 
 /** The switch between the stable and the beta release, each with its version. */
@@ -36,8 +26,12 @@ export function ChannelChoice({
   label: string;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid gap-3 sm:grid-cols-2">
-      {channelOptions.map(({ channel, name, description, missing }) => {
+    <div
+      role="group"
+      aria-label={label}
+      className={cn("grid w-full max-w-md grid-cols-2", switchClassName)}
+    >
+      {channelOptions.map(({ channel, name, missing }) => {
         const isChosen = channel === chosenChannel;
         return (
           <button
@@ -46,28 +40,12 @@ export function ChannelChoice({
             aria-pressed={isChosen}
             onClick={() => onChoose(channel)}
             className={cn(
-              "grid gap-1 rounded-xl border px-4 py-3 text-left transition-colors",
-              isChosen ? "border-(--tint) bg-(--tint)/8" : "bg-fd-card hover:border-(--tint)/50",
+              "flex flex-col items-center gap-0.5 px-2 py-2.5",
+              switchOptionClassName({ isChosen, color: "server" }),
             )}
           >
-            <span className="flex flex-wrap items-center justify-between gap-x-3">
-              <span className="flex items-center gap-2.5 font-semibold">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-4 items-center justify-center rounded-full border",
-                    isChosen ? "border-(--tint)" : "border-fd-muted-foreground",
-                  )}
-                >
-                  {isChosen && <span className="size-2 rounded-full bg-(--tint)" />}
-                </span>
-                {name}
-              </span>
-              <span className="font-mono text-xs text-fd-muted-foreground">
-                {channels[channel]?.version ?? missing}
-              </span>
-            </span>
-            <span className="pl-6.5 text-sm text-fd-muted-foreground">{description}</span>
+            {name}{" "}
+            <span className="text-xs font-normal">{channels[channel]?.version ?? missing}</span>
           </button>
         );
       })}
@@ -86,7 +64,7 @@ export function MissingRelease({
   const isStable = channel === "stable";
   return (
     <div
-      className="grid justify-items-start gap-4 rounded-xl border border-dashed p-5 sm:p-6"
+      className="grid justify-items-start gap-4 rounded-2xl border border-dashed p-5 sm:p-6"
       data-testid="missing-release"
     >
       <div className="grid gap-1">
@@ -102,7 +80,7 @@ export function MissingRelease({
       <button
         type="button"
         onClick={onShowOther}
-        className="rounded-lg border border-(--tint)/30 bg-(--tint)/10 px-3.5 py-2 text-sm font-semibold transition-colors hover:border-(--tint)/50 hover:bg-(--tint)/18 max-sm:min-h-11 max-sm:w-full"
+        className={cn("max-sm:w-full", buttonClassName("soft"))}
       >
         {isStable ? "Show the beta" : "Show the stable release"}
       </button>

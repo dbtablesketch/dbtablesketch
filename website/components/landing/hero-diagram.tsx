@@ -3,6 +3,7 @@
 import { CodeIcon, Columns2Icon, type LucideIcon, SquareMousePointerIcon } from "lucide-react";
 import { useState } from "react";
 
+import { switchClassName, switchOptionClassName } from "@/components/control-styles";
 import { cn } from "@/lib/utils";
 
 import { type EditorView, ErDiagramIllustration } from "./er-diagram-illustration";
@@ -17,7 +18,7 @@ const editorViews: { view: EditorView; name: string; Icon: LucideIcon }[] = [
 export function HeroDiagram() {
   const [chosenView, setChosenView] = useState<EditorView>("split");
   return (
-    <div className="relative mx-auto w-fit">
+    <div className="relative w-full lg:w-fit">
       <div
         aria-hidden="true"
         className="absolute -inset-6 -z-10 rounded-[3rem] bg-linear-to-br from-(--table-blue)/10 to-(--table-teal)/8 blur-3xl max-sm:hidden"
@@ -33,7 +34,7 @@ export function HeroDiagram() {
           <div
             role="group"
             aria-label="View of the diagram"
-            className="flex gap-0.5 rounded-lg border bg-fd-background p-0.5 max-sm:w-full"
+            className={cn("flex max-sm:w-full", switchClassName, "bg-fd-background shadow-none")}
           >
             {editorViews.map(({ view, name, Icon }) => {
               const isChosen = view === chosenView;
@@ -44,10 +45,9 @@ export function HeroDiagram() {
                   aria-pressed={isChosen}
                   onClick={() => setChosenView(view)}
                   className={cn(
-                    "inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors duration-200 max-sm:min-h-11 max-sm:flex-1 max-sm:px-1",
-                    isChosen
-                      ? "bg-blueprint-soft text-fd-foreground"
-                      : "text-fd-muted-foreground hover:bg-blueprint-soft/40 hover:text-fd-foreground",
+                    "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 max-sm:flex-1 max-sm:px-1",
+                    switchOptionClassName({ isChosen }),
+                    "text-xs",
                   )}
                 >
                   <Icon

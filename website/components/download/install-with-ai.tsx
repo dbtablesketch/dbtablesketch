@@ -1,3 +1,6 @@
+import { BotIcon } from "lucide-react";
+
+import { PanelTitle } from "@/components/panel-title";
 import { installWithAiPrompt } from "@/lib/download/install-with-ai";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
 import type { ShownRelease } from "@/lib/download/shown-release";
@@ -15,7 +18,7 @@ export function InstallWithAi({ release = loadShownRelease() }: { release?: Show
   }
   const prompt = installWithAiPrompt(release);
   return (
-    <section aria-labelledby="install-with-ai" className="grid gap-4" data-testid="install-with-ai">
+    <section aria-labelledby="install-with-ai" className="grid gap-6" data-testid="install-with-ai">
       <div className="grid gap-2">
         <h2 id="install-with-ai" className="text-2xl font-bold tracking-tight">
           Install with AI
@@ -25,11 +28,10 @@ export function InstallWithAi({ release = loadShownRelease() }: { release?: Show
           checks the computer, shows you each command before it runs it, and starts the server.
         </p>
       </div>
-      <div className="not-prose overflow-hidden rounded-xl border bg-fd-background shadow-sm">
-        <div className="flex items-center justify-between gap-3 border-b bg-fd-card py-2 pr-2 pl-4">
-          <span className="text-sm font-medium">Prompt</span>
+      <figure className="not-prose my-0 overflow-hidden rounded-2xl border bg-fd-background shadow-sm">
+        <PanelTitle Icon={BotIcon} title="Prompt">
           <CopyCommandButton text={prompt} label="Copy the Install with AI prompt" />
-        </div>
+        </PanelTitle>
         {/* Long, and read by an agent more than by people: it scrolls, by keyboard too. */}
         <pre
           tabIndex={0}
@@ -39,7 +41,7 @@ export function InstallWithAi({ release = loadShownRelease() }: { release?: Show
         >
           <code data-testid="install-with-ai-prompt">{prompt}</code>
         </pre>
-      </div>
+      </figure>
     </section>
   );
 }

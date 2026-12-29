@@ -3,6 +3,11 @@
 import { SearchIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import {
+  buttonClassName,
+  switchOptionClassName,
+  wrappingSwitchClassName,
+} from "@/components/control-styles";
 import { countByHeading, filterReleases } from "@/lib/changelog/changelog-view";
 import type { ShownChangelogRelease } from "@/lib/changelog/load-changelog";
 import type { ChangelogRelease } from "@/lib/changelog/parse-changelog";
@@ -21,8 +26,7 @@ function entryCount(releases: readonly ChangelogRelease[]): number {
 /** How many releases a search shows at first, and how many more each click adds. */
 const resultStep = 5;
 
-const moreButtonClassName =
-  "rounded-xl bg-blueprint/10 px-5 py-2.5 text-sm font-medium transition-colors hover:bg-blueprint/20 disabled:opacity-60 max-sm:min-h-11";
+const moreButtonClassName = cn(buttonClassName("soft"), "disabled:opacity-60");
 
 type ChangelogBrowserProps = {
   /** The releases that are part of the page. */
@@ -117,7 +121,7 @@ export function ChangelogBrowser({
             </button>
           )}
         </label>
-        <div role="group" aria-label="Kind of change" className="flex flex-wrap gap-1 sm:gap-1.5">
+        <div role="group" aria-label="Kind of change" className={wrappingSwitchClassName}>
           {kinds.map(({ heading, label, count }) => {
             const isChosen = heading === chosenHeading;
             return (
@@ -127,10 +131,9 @@ export function ChangelogBrowser({
                 aria-pressed={isChosen}
                 onClick={() => setChosenHeading(heading)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors max-sm:min-h-11",
-                  isChosen
-                    ? "bg-blueprint-soft text-fd-foreground"
-                    : "text-fd-muted-foreground hover:bg-blueprint-soft/40 hover:text-fd-foreground",
+                  "inline-flex items-center gap-1.5",
+                  switchOptionClassName({ isChosen, isWrapping: true }),
+                  "sm:px-3",
                 )}
               >
                 {label}
@@ -217,7 +220,7 @@ export function ChangelogBrowser({
               changeSearch("");
               setChosenHeading(null);
             }}
-            className="rounded-xl bg-blueprint/10 px-4 py-2 text-sm font-medium transition-colors hover:bg-blueprint/20 max-sm:min-h-11"
+            className={buttonClassName("soft")}
           >
             Show every change
           </button>

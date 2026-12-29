@@ -15,6 +15,9 @@ export const appUrl = `${basePath}/app/`;
 /** The Download page (WS-07), built only when a release has a manifest (D4 of the download-page plan). */
 export const downloadPageUrl = `${basePath}/download/`;
 
+/** The header is as wide as the pages under it (`max-w-6xl`), so their edges line up. */
+export const homeLayoutClassName = "[--fd-layout-width:72rem]";
+
 /**
  * Navigation shared by the landing page and the docs, as in SendMock. Every item is a link item,
  * so Fumadocs renders it inside a list item. The layouts pass the stars the build read

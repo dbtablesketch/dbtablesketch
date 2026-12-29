@@ -3,6 +3,7 @@
 import { ChevronDownIcon } from "lucide-react";
 import { type MouseEvent, useId, useState } from "react";
 
+import { badgeClassName } from "@/components/control-styles";
 import { isServerEntry, shortEntryLength, splitLead } from "@/lib/changelog/changelog-view";
 import type { ChangelogEntry } from "@/lib/changelog/parse-changelog";
 import { repositoryUrl } from "@/lib/community-links";
@@ -54,9 +55,7 @@ export function ChangelogEntryItem({
           )}
         >
           {isServerEntry(entry) && (
-            <span className="mr-2 inline-block rounded-full bg-self-hosted/10 px-2 text-[11px] leading-5 font-medium text-fd-foreground">
-              Self-Hosted
-            </span>
+            <span className={cn(badgeClassName, "mr-2 bg-self-hosted/12")}>Self-Hosted</span>
           )}
           <span className="font-medium text-fd-foreground">
             <EntryText text={lead} />

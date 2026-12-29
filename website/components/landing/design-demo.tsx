@@ -5,11 +5,11 @@ import {
   ArrowLeftRightIcon,
   ArrowRightIcon,
   CodeIcon,
-  type LucideIcon,
   MousePointer2Icon,
   SquareMousePointerIcon,
 } from "lucide-react";
 
+import { PanelTitle } from "@/components/panel-title";
 import {
   demoBoard,
   type DemoDirection,
@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { DbmlLine } from "./dbml-line";
 import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
 import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-table-card";
-import { type TableColor, TintedGrid, TintedIcon, tintStyle } from "./table-tint";
+import { type TableColor, TintedGrid, tintStyle } from "./table-tint";
 
 /** Every line of the finished code, so the panel keeps its height while lines come and go. */
 const finishedLineCount = usersCodeLines.length + finishedDemoFrame.codeLines.length;
@@ -161,16 +161,6 @@ function CanvasPanel({ frame }: { frame: DemoFrame }) {
         </div>
       </div>
     </div>
-  );
-}
-
-/** The name of one side, with its icon in the side's color. */
-function PanelTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
-  return (
-    <figcaption className="flex items-center gap-2.5 border-b bg-(--tint)/5 px-3 py-2.5 text-sm font-semibold">
-      <TintedIcon Icon={Icon} className="size-7" />
-      {title}
-    </figcaption>
   );
 }
 

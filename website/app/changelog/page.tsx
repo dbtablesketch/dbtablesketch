@@ -24,7 +24,7 @@ export default function ChangelogPage() {
   const olderFileCount = olderPageCount(releases.length);
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 pt-12 pb-16 sm:pt-16">
+    <div className="mx-auto grid w-full max-w-6xl gap-6 px-4 pt-12 pb-16 sm:pt-16">
       <noscript>
         <style>{noScriptStyle}</style>
       </noscript>

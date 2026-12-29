@@ -11,6 +11,7 @@ import {
 import { AiDemo } from "./ai-demo";
 import { SectionHeading } from "./section-heading";
 import { TintedIcon, tintStyle } from "./table-tint";
+import { chipClassName } from "@/components/control-styles";
 
 const promises: { name: string; Icon: LucideIcon }[] = [
   { name: "No API key", Icon: KeyRoundIcon },
@@ -58,10 +59,7 @@ export function AiSection() {
         />
         <ul className="mt-5 flex flex-wrap gap-2">
           {promises.map(({ name, Icon }) => (
-            <li
-              key={name}
-              className="inline-flex items-center gap-1.5 rounded-full border bg-fd-card px-3 py-1.5 text-xs font-medium"
-            >
+            <li key={name} className={chipClassName}>
               <Icon aria-hidden="true" className="size-3.5 text-(--table-blue)" />
               {name}
             </li>

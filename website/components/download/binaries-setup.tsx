@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { selfHostedTint } from "@/components/landing/table-tint";
 import { osGroups } from "@/lib/download/download-commands";
 import type { ReleaseChannel, ReleaseChannels } from "@/lib/download/release-channels";
 import type { ShownRelease } from "@/lib/download/shown-release";
@@ -14,7 +13,7 @@ import { OsFirstBinaries } from "./os-first-binaries";
 function ReleaseFiles({ release }: { release: ShownRelease }) {
   if (release.archives.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed p-5 text-sm text-fd-muted-foreground sm:p-6">
+      <p className="rounded-2xl border border-dashed p-5 text-sm text-fd-muted-foreground sm:p-6">
         <span className="font-mono text-fd-foreground">{release.version}</span> comes with Docker
         alone. Use the Docker command above.
       </p>
@@ -48,7 +47,7 @@ export function BinariesSetup({
   const [chosenChannel, setChosenChannel] = useState<ReleaseChannel>(shownChannel);
   const release = channels[chosenChannel];
   return (
-    <div style={selfHostedTint} className="grid min-w-0 gap-6" data-channel={chosenChannel}>
+    <div className="grid min-w-0 gap-6" data-channel={chosenChannel}>
       <ChannelChoice
         channels={channels}
         chosenChannel={chosenChannel}

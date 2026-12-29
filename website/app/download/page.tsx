@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { badgeClassName } from "@/components/control-styles";
 import { AfterSetupSection } from "@/components/download/after-setup-section";
 import { BinariesSection } from "@/components/download/binaries-section";
 import { DockerSection } from "@/components/download/docker-section";
@@ -8,6 +9,7 @@ import { InstallWithAi } from "@/components/download/install-with-ai";
 import { OlderVersions } from "@/components/download/older-versions";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
 import { appUrl } from "@/lib/layout.shared";
+import { selfHostedTint } from "@/components/landing/table-tint";
 import { readableDate } from "@/lib/readable-date";
 
 export const metadata: Metadata = {
@@ -28,7 +30,10 @@ export default function DownloadPage() {
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] gap-14 px-4 pt-12 pb-20 sm:gap-16 sm:pt-16">
+    <div
+      className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-14 px-4 pt-12 pb-20 sm:gap-16 sm:pt-16"
+      style={selfHostedTint}
+    >
       <header className="grid gap-4" data-testid="download-header">
         <h1 className="text-4xl font-bold tracking-tight">Download DBTableSketch</h1>
         <p className="max-w-2xl text-fd-muted-foreground sm:text-lg">
@@ -40,10 +45,7 @@ export default function DownloadPage() {
             {release.version}
           </span>
           {release.channel === "beta" ? (
-            <span
-              className="rounded-full bg-blueprint/12 px-2.5 py-0.5 text-xs font-medium text-blueprint"
-              data-testid="beta-label"
-            >
+            <span className={badgeClassName} data-testid="beta-label">
               Beta
             </span>
           ) : null}
@@ -60,7 +62,7 @@ export default function DownloadPage() {
       <OlderVersions releases={release.olderReleases ?? []} />
       <InstallWithAi release={release} />
       <AfterSetupSection />
-      <p className="rounded-xl border border-dashed px-5 py-4 text-sm text-fd-muted-foreground">
+      <p className="rounded-2xl border border-dashed px-5 py-4 text-sm text-fd-muted-foreground">
         Working alone?{" "}
         <a className="font-medium text-blueprint underline underline-offset-4" href={appUrl}>
           Open the app in your browser

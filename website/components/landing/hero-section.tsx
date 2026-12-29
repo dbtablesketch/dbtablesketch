@@ -1,5 +1,6 @@
 import { MousePointer2Icon, ServerIcon } from "lucide-react";
 
+import { buttonClassName } from "@/components/control-styles";
 import { repositoryUrl } from "@/lib/community-links";
 import type { ShownRelease } from "@/lib/download/shown-release";
 import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
@@ -18,7 +19,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
         aria-hidden="true"
         className="blueprint-grid absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_80%)]"
       />
-      <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-10 sm:gap-12 px-4 pt-10 pb-12 sm:pb-16 sm:pt-20 xl:grid-cols-[1fr_auto] xl:pt-24">
+      <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-10 sm:gap-12 px-4 pt-10 pb-12 sm:pb-16 sm:pt-20 lg:grid-cols-[minmax(0,1fr)_auto] xl:pt-24">
         <div className="flex flex-col items-start gap-6">
           <a
             href={repositoryUrl}
@@ -30,7 +31,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
               <span className="max-sm:hidden">, follow along on GitHub</span>
             </span>
           </a>
-          <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
+          <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl lg:text-5xl xl:text-6xl">
             Design your database on a{" "}
             <span className="font-mono font-semibold text-blueprint">canvas</span> or in{" "}
             <span className="font-mono font-semibold text-blueprint">code</span>
@@ -39,19 +40,13 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             An open source database diagram tool. Draw tables on the canvas or write them as DBML,
             start from a schema you already have, and export SQL, migrations or an image.
           </p>
-          <div className="flex w-full items-center gap-3 max-sm:flex-wrap max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:py-3.5 max-sm:*:whitespace-nowrap">
-            <a
-              href={appUrl}
-              className="inline-flex items-center gap-2 rounded-xl bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
-            >
+          <div className="flex w-full items-center gap-3 max-sm:flex-wrap max-sm:*:flex-1 max-sm:*:whitespace-nowrap">
+            <a href={appUrl} className={buttonClassName("primary", "large")}>
               <MousePointer2Icon aria-hidden="true" className="size-4" />
               Open the app
             </a>
             {shownRelease !== null && (
-              <a
-                href={downloadPageUrl}
-                className="inline-flex items-center gap-2 rounded-xl border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground shadow-sm transition-colors hover:bg-fd-accent"
-              >
+              <a href={downloadPageUrl} className={buttonClassName("secondary", "large")}>
                 <ServerIcon aria-hidden="true" className="size-4" />
                 Self-host
               </a>

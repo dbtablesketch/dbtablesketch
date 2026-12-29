@@ -42,6 +42,8 @@
   --color-fd-ring: #3b82f6;
 
   --blueprint: #1d4ed8;
+  /* The color of a section's buttons, chips and icons; table-tint.tsx sets others. */
+  --tint: var(--blueprint);
   --blueprint-soft: #dbe7fb;
   --key: #0f766e;
   /* The dot in the logo keeps the app's amber, as in the app's own logo. */

@@ -3,6 +3,7 @@
 import { GlobeIcon, type LucideIcon, ServerIcon } from "lucide-react";
 import { useState } from "react";
 
+import { switchClassName, switchOptionClassName } from "@/components/control-styles";
 import { serverSlides, showcaseSlides } from "@/lib/landing/showcase-slides";
 import { cn } from "@/lib/utils";
 
@@ -21,17 +22,13 @@ const editionChoices: EditionChoice[] = [
   },
 ];
 
-/** The switch in each edition's color: full when chosen, and a hint of it under the pointer. */
+/** Each edition's icon in its color: when chosen, and under the pointer. */
 const editionColors = {
   browser: {
-    chosen: "bg-blueprint-soft ring-blueprint/30",
-    hover: "hover:bg-blueprint-soft/40 hover:ring-blueprint/20",
     chosenIcon: "text-blueprint",
     hoverIcon: "group-hover:text-blueprint",
   },
   server: {
-    chosen: "bg-self-hosted-soft ring-self-hosted/30",
-    hover: "hover:bg-self-hosted-soft/40 hover:ring-self-hosted/20",
     chosenIcon: "text-self-hosted",
     hoverIcon: "group-hover:text-self-hosted",
   },
@@ -62,7 +59,7 @@ export function EditionShowcase({ hasServer }: { hasServer: boolean }) {
           <div
             role="group"
             aria-label="Edition to show"
-            className="grid w-full max-w-xl grid-cols-2 gap-1 rounded-xl border bg-fd-card p-1 shadow-sm"
+            className={cn("grid w-full max-w-xl grid-cols-2", switchClassName)}
           >
             {editionChoices.map((choice) => {
               const isChosen = choice.edition === edition;
@@ -73,16 +70,11 @@ export function EditionShowcase({ hasServer }: { hasServer: boolean }) {
                   aria-pressed={isChosen}
                   onClick={() => setEdition(choice.edition)}
                   className={cn(
-                    "group flex flex-col items-center gap-0.5 rounded-lg px-2 py-2.5 ring-1 ring-inset transition-colors duration-200",
-                    isChosen
-                      ? cn("text-fd-foreground", editionColors[choice.edition].chosen)
-                      : cn(
-                          "cursor-pointer text-fd-muted-foreground ring-transparent hover:text-fd-foreground",
-                          editionColors[choice.edition].hover,
-                        ),
+                    "group flex flex-col items-center gap-0.5 px-2 py-2.5",
+                    switchOptionClassName({ isChosen, color: choice.edition }),
                   )}
                 >
-                  <span className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="flex items-center gap-2">
                     <choice.Icon
                       aria-hidden="true"
                       className={cn(
@@ -94,7 +86,7 @@ export function EditionShowcase({ hasServer }: { hasServer: boolean }) {
                     />
                     {choice.name}
                   </span>
-                  <span className="text-xs">{choice.note}</span>
+                  <span className="text-xs font-normal">{choice.note}</span>
                 </button>
               );
             })}

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { buttonClassName } from "@/components/control-styles";
 import { repositoryUrl } from "@/lib/community-links";
 import type { ShownRelease } from "@/lib/download/shown-release";
 import { appUrl } from "@/lib/layout.shared";
@@ -47,7 +48,7 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
       className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14 sm:py-20"
     >
       <div
-        className="rise-into-view relative overflow-hidden rounded-3xl border bg-fd-card shadow-lg"
+        className="rise-into-view relative overflow-hidden rounded-2xl border bg-fd-card shadow-lg"
         style={tintStyle("blue")}
       >
         <TintedGrid gridClassName="[mask-image:radial-gradient(ellipse_at_center,transparent_35%,black)] max-sm:hidden" />
@@ -59,18 +60,12 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
             description="Open source under the AGPL-3.0. No plans, paid tiers or limits."
             className="items-center text-center"
           />
-          <div className="flex w-full items-center justify-center gap-3 max-sm:flex-col max-sm:*:w-full max-sm:*:justify-center max-sm:*:py-3.5">
-            <a
-              href={appUrl}
-              className="inline-flex items-center gap-2 rounded-xl bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
-            >
+          <div className="flex w-full items-center justify-center gap-3 max-sm:flex-col max-sm:*:w-full">
+            <a href={appUrl} className={buttonClassName("primary", "large")}>
               <MousePointer2Icon aria-hidden="true" className="size-4" />
               Open the app
             </a>
-            <a
-              href={repositoryUrl}
-              className="inline-flex items-center gap-2 rounded-xl border bg-fd-background px-5 py-2.5 text-sm font-medium transition-colors hover:bg-fd-accent"
-            >
+            <a href={repositoryUrl} className={buttonClassName("secondary", "large")}>
               <GitHubLogoIcon aria-hidden="true" className="size-4" />
               Star on GitHub
             </a>

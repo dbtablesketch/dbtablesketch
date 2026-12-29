@@ -28,9 +28,9 @@ export function BrowserEditionPicture() {
     <div
       role="img"
       aria-label="One person, Shibbir, with a diagram open in a browser window. It is saved in that browser."
-      className="flex aspect-[4/3] items-center justify-center p-4 sm:aspect-[16/11] sm:p-6"
+      className="flex aspect-[4/3] items-center justify-center p-4 sm:aspect-auto sm:px-6 sm:pt-8 sm:pb-12 lg:aspect-[16/11] lg:p-6"
     >
-      <div className="relative w-full max-w-md">
+      <div className="relative w-full max-w-md sm:max-lg:max-w-xl">
         <div className="overflow-hidden rounded-xl border border-blueprint/50 bg-fd-background shadow-lg">
           <WindowBar />
           <WindowPicture screenshot="canvas" imageClassName="w-full" />
@@ -81,7 +81,7 @@ export function SelfHostedEditionPicture() {
     <div
       role="img"
       aria-label="One server that keeps the diagram, connected to three people, Shibbir, Raihan and Rezaul, who all have it open at the same time."
-      className="flex aspect-[4/3] flex-col items-center justify-center p-4 sm:aspect-[16/11] sm:p-6"
+      className="flex aspect-[4/3] flex-col items-center justify-center p-4 sm:aspect-auto sm:px-6 sm:pt-8 sm:pb-12 lg:aspect-[16/11] lg:p-6"
     >
       <div
         className="flex items-center gap-3 rounded-xl border border-self-hosted/40 bg-fd-card px-3 py-2.5 shadow-lg"
