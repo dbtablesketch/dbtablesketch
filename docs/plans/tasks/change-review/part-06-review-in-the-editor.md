@@ -17,6 +17,9 @@ Any code in the editor can hand over a patch, and the person decides.
 - `webmcp`, `proposals-panel` and `assistant-panel` call the same way in later: one function that takes a title, a patch and a label and resolves with applied, closed or a refusal. `webmcp` also asks whether a review is open.
 - A live change from somebody else and one's own waiting batches change the diagram behind the review. The document's own changes reach the state classes by `changed` events.
 - A level that drops below edit while the review is open: Apply goes, the review may stay.
+- Hold your first push until the jobs on the commit you start from have ended: the review's unit, browser, axe, 320 pixel and pixel tests and those of compare mode have no result yet. Mend what they found in a commit of its own, before the editor's part builds on it.
+- The preview is a file apart from the real editor, and `webmcp` is the next task that opens the review: name the one function it calls in Handoff.
+- Begin with the check runs of `7806908f`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
