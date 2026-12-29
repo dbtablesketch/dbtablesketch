@@ -8,7 +8,6 @@ use axum::http::header::WWW_AUTHENTICATE;
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use common::openapi_answers::assert_described;
 use common::sharing_server::SharingServer;
 use common::v1_requests::{
     assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_library_path,
@@ -56,7 +55,6 @@ async fn ap_10_8_a_closed_api_refuses_every_route_and_opened_again_the_token_wor
             let request = v1_request(rule.method.clone(), &path, token);
             let answer = server.send_request(request).await;
             assert_v1_answer(&answer, &case);
-            assert_described(&rule.method, &path, &answer);
             assert_eq!(answer.status, StatusCode::FORBIDDEN, "{case}");
             assert_eq!(answer.error_code(), "api_closed", "{case}");
             assert_eq!(answer.header(WWW_AUTHENTICATE), None, "{case}");

@@ -3,13 +3,15 @@
 //! Enums, Groups and Notes, each left out when it would be empty. Everything is sorted by name
 //! (UTF-16 code units, as JavaScript sorts), so the order on the canvas and in the document never
 //! shows (EX-10.4). Types, defaults and SQL stand in code spans, names and comments are escaped
-//! text. With the option `with_ids` a second part follows, `object_ids_text.rs`.
+//! text. The option `level` says whether it is short or in full (AP-04.4, `schema_level.rs`). With the
+//! option `with_ids` a second part follows, `object_ids_text.rs`.
 
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
 
 use super::object_ids_text::object_ids_text;
+use super::schema_level::{SchemaLevel, simple_diagram};
 use super::sql::{boolean_option, referential_action_words};
 use super::{ExportContent, ExportInput, ExportOutput, Exporter, export_file_name};
 use crate::file_format::javascript_number_text;
@@ -188,7 +190,7 @@ fn default_text(column: &Column) -> String {
 }
 
 /// The columns with the primary key flag or in a primary index.
-fn primary_key_columns(table: &Table) -> HashSet<&str> {
+pub(super) fn primary_key_columns(table: &Table) -> HashSet<&str> {
     let flagged = table
         .columns
         .iter()
@@ -268,10 +270,15 @@ pub(super) struct MarkdownWriter<'writer> {
     shown_tables_by_group: HashMap<&'writer str, Vec<&'writer Table>>,
     /// The whole diagram's foreign keys by their from table, sorted once for every table.
     foreign_keys_by_table: HashMap<&'writer str, Vec<&'writer Relationship>>,
+    level: SchemaLevel,
 }
 
 impl<'writer> MarkdownWriter<'writer> {
-    fn new(document: &'writer Diagram, whole_document: &'writer Diagram) -> Self {
+    fn new(
+        level: SchemaLevel,
+        document: &'writer Diagram,
+        whole_document: &'writer Diagram,
+    ) -> Self {
         let schema = &whole_document.schema;
         let mut writer = Self {
             document,
@@ -295,6 +302,7 @@ impl<'writer> MarkdownWriter<'writer> {
             shown_table_ids: HashSet::new(),
             shown_tables_by_group: HashMap::new(),
             foreign_keys_by_table: HashMap::new(),
+            level,
         };
         writer.shown_tables = sorted_by_key(&document.schema.tables, |table| {
             writer.name_key(table.schema_id.as_ref(), &table.name)
@@ -378,10 +386,10 @@ impl<'writer> MarkdownWriter<'writer> {
         let mut blocks = vec![
             format!("### {}", line_text(&self.table_name(table))),
             block_text(&table.comment),
-            if table.columns.is_empty() {
-                "This table has no columns.".to_owned()
-            } else {
-                self.column_table(table)
+            match (table.columns.is_empty(), self.level) {
+                (false, _) => self.column_table(table),
+                (true, SchemaLevel::Detailed) => "This table has no columns.".to_owned(),
+                (true, SchemaLevel::Simple) => String::new(),
             },
         ];
         let index_lines: Vec<String> = table
@@ -412,20 +420,29 @@ impl<'writer> MarkdownWriter<'writer> {
             .get(table.id.as_str())
             .map_or(&[][..], Vec::as_slice);
         let primary_key = primary_key_columns(table);
-        let mut lines = vec![
-            "| Column | Type | Nullable | Default | Key | Comment |".to_owned(),
-            "| --- | --- | --- | --- | --- | --- |".to_owned(),
-        ];
+        let mut lines = match self.level {
+            SchemaLevel::Simple => vec![
+                "| Column | Type | Key |".to_owned(),
+                "| --- | --- | --- |".to_owned(),
+            ],
+            SchemaLevel::Detailed => vec![
+                "| Column | Type | Nullable | Default | Key | Comment |".to_owned(),
+                "| --- | --- | --- | --- | --- | --- |".to_owned(),
+            ],
+        };
         for column in &table.columns {
-            let cells = [
-                cell_text(&column.name),
-                code_span(&self.type_text(column), true),
-                if column.nullable { "yes" } else { "no" }.to_owned(),
-                default_text(column),
-                self.key_text(column, &primary_key, foreign_keys),
-                cell_text(&column.comment),
-            ];
-            lines.push(format!("| {} |", cells.join(" | ")));
+            let name = cell_text(&column.name);
+            let column_type = code_span(&self.type_text(column), true);
+            let key = self.key_text(column, &primary_key, foreign_keys);
+            lines.push(match self.level {
+                SchemaLevel::Simple => format!("| {name} | {column_type} | {key} |"),
+                SchemaLevel::Detailed => format!(
+                    "| {name} | {column_type} | {} | {} | {key} | {} |",
+                    if column.nullable { "yes" } else { "no" },
+                    default_text(column),
+                    cell_text(&column.comment)
+                ),
+            });
         }
         lines.join("\n")
     }
@@ -583,10 +600,10 @@ impl<'writer> MarkdownWriter<'writer> {
                         }
                     })
                     .collect();
-                let list = if values.is_empty() {
-                    " (no values)".to_owned()
-                } else {
-                    format!(": {}", values.join(", "))
+                let list = match (values.is_empty(), self.level) {
+                    (false, _) => format!(": {}", values.join(", ")),
+                    (true, SchemaLevel::Detailed) => " (no values)".to_owned(),
+                    (true, SchemaLevel::Simple) => String::new(),
                 };
                 let name = self.qualified_name(named_enum.schema_id.as_ref(), &named_enum.name);
                 format!(
@@ -668,7 +685,14 @@ impl Exporter for MarkdownAiExporter {
     fn write(&self, input: &ExportInput<'_>) -> Result<ExportOutput, CoreFailure> {
         let has_ids = boolean_option(input.options, "with_ids", false)?;
         let revision = revision_option(input.options)?;
-        let writer = MarkdownWriter::new(input.document, input.whole_document);
+        let level = SchemaLevel::from_options(input.options)?;
+        let simple_diagrams = (level == SchemaLevel::Simple)
+            .then(|| [input.document, input.whole_document].map(simple_diagram));
+        let [document, whole_document] = match &simple_diagrams {
+            Some(diagrams) => diagrams.each_ref(),
+            None => [input.document, input.whole_document],
+        };
+        let writer = MarkdownWriter::new(level, document, whole_document);
         let mut text = writer.write();
         if has_ids {
             text.push('\n');

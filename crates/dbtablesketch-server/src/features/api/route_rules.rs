@@ -9,6 +9,7 @@ use axum::http::Method;
 use axum::middleware::from_fn_with_state;
 
 use super::closed_api::refuse_while_closed;
+use super::request_limit::RequestLimitService;
 use super::token_bearer::{TokenCheck, require_token};
 use crate::features::access::route_rules::DIAGRAM_PATH;
 use crate::features::access::ruled_router::{RuledRoute, RuledRouter};
@@ -21,6 +22,18 @@ use crate::state::AppState;
 /// The path of the diagrams of the token's place, under `/v1`.
 pub const DIAGRAMS_PATH: &str = "/diagrams";
 
+/// The path of what one diagram's database looks like, under `/v1`.
+pub const DIAGRAM_SCHEMA_PATH: &str = "/diagrams/{diagram_id}/schema";
+
+/// The path of one diagram's whole document, under `/v1`.
+pub const DIAGRAM_DOCUMENT_PATH: &str = "/diagrams/{diagram_id}/schema-full";
+
+/// The path of a dialect's column types, under `/v1`.
+pub const DATA_TYPES_PATH: &str = "/data-types";
+
+/// The path of the format of a patch, under `/v1`.
+pub const SCHEMA_PATCH_CONTRACT_PATH: &str = "/schema-patch-contract";
+
 /// The path of the API's description, under `/v1`.
 pub const OPENAPI_DOCUMENT_PATH: &str = "/openapi.json";
 
@@ -32,8 +45,10 @@ pub enum TokenRightsRow {
     Everybody,
     /// T1: list the diagrams of the token's place.
     ListDiagrams,
-    /// T2: read one diagram of the token's place.
+    /// T2: read one diagram of the token's place, its schema and its whole document.
     ReadDiagram,
+    /// T4: read what a program needs to write input, the column types and the format of a patch.
+    ReadReference,
 }
 
 impl TokenRightsRow {
@@ -41,7 +56,9 @@ impl TokenRightsRow {
     pub fn needed_scope(self) -> Option<ApiTokenScope> {
         match self {
             Self::Everybody => None,
-            Self::ListDiagrams | Self::ReadDiagram => Some(ApiTokenScope::Read),
+            Self::ListDiagrams | Self::ReadDiagram | Self::ReadReference => {
+                Some(ApiTokenScope::Read)
+            }
         }
     }
 }
@@ -69,6 +86,30 @@ pub const V1_ROUTE_RULES: &[V1Route] = &[
         row: TokenRightsRow::ReadDiagram,
         audit_kinds: WRITES_NO_EVENT,
     },
+    V1Route {
+        method: Method::GET,
+        path: DIAGRAM_SCHEMA_PATH,
+        row: TokenRightsRow::ReadDiagram,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: DIAGRAM_DOCUMENT_PATH,
+        row: TokenRightsRow::ReadDiagram,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: DATA_TYPES_PATH,
+        row: TokenRightsRow::ReadReference,
+        audit_kinds: WRITES_NO_EVENT,
+    },
+    V1Route {
+        method: Method::GET,
+        path: SCHEMA_PATCH_CONTRACT_PATH,
+        row: TokenRightsRow::ReadReference,
+        audit_kinds: WRITES_NO_EVENT,
+    },
 ];
 
 /// Builds the routes of `/v1`, each only when the table has a line for it.
@@ -80,7 +121,8 @@ impl V1Router {
         Self::below("", "V1_ROUTE_RULES (features/api/route_rules.rs)", rules)
     }
 
-    /// Adds a route that answers everybody, also while the API is closed.
+    /// Adds a route that answers everybody, also while the API is closed. The admin's limit does not
+    /// count it.
     ///
     /// # Panics
     ///
@@ -110,7 +152,8 @@ impl V1Router {
     }
 
     /// Adds a route that answers only while the API is open (AP-10.8), and only a working token with the
-    /// scope its row needs. Another method on its path is refused before either is looked at.
+    /// scope its row needs, as often as the admin's limit allows (AP-10.4). Another method on its path is
+    /// refused before any of it is looked at, and is not counted.
     ///
     /// # Panics
     ///
@@ -128,6 +171,7 @@ impl V1Router {
     {
         let api_tokens = ApiTokenService::from_ref(state);
         let instance_settings = InstanceSettingsService::from_ref(state);
+        let request_limit = RequestLimitService::from_ref(state);
         self.route_behind(
             method,
             path,
@@ -138,8 +182,10 @@ impl V1Router {
                 let token_check = TokenCheck {
                     api_tokens,
                     needed_scope,
+                    request_limit,
                 };
-                // The last layer is the first to see a request, so a closed API reads no token.
+                // The last layer is the first to see a request, so a closed API reads no token
+                // and counts nothing.
                 method_router
                     .route_layer(from_fn_with_state(token_check, require_token))
                     .route_layer(from_fn_with_state(instance_settings, refuse_while_closed))

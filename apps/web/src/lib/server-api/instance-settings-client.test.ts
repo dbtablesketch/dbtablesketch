@@ -54,6 +54,7 @@ describe("the instance settings client", () => {
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
       isApiOpen: true,
+      apiRequestsPerMinute: null,
       updateCheck: "off",
       auditDays: 365,
     });
@@ -73,6 +74,7 @@ describe("the instance settings client", () => {
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
       isApiOpen: true,
+      apiRequestsPerMinute: null,
       updateCheck: "off",
       auditDays: 365,
     });
@@ -92,6 +94,7 @@ describe("the instance settings client", () => {
       playgroundTableCap: null,
       isSnapshotExpiryOn: false,
       isApiOpen: true,
+      apiRequestsPerMinute: null,
       updateCheck: "daily",
       auditDays: 365,
     });
@@ -143,6 +146,24 @@ describe("the instance settings client", () => {
 
     expect((await client.saveSettings({ isApiOpen: false })).isApiOpen).toBe(false);
     expect(JSON.parse(String(requests[0]?.init.body))).toEqual({ api_open: false });
+  });
+
+  test("AP-10.3 the limit of the API is read and saved as a number, or null for none", async () => {
+    const { client, requests } = fakeFetch([
+      jsonResponse(200, { api_requests_per_minute: 600 }),
+      jsonResponse(200, { api_requests_per_minute: null }),
+    ]);
+
+    expect((await client.saveSettings({ apiRequestsPerMinute: 600 })).apiRequestsPerMinute).toBe(
+      600,
+    );
+    expect(
+      (await client.saveSettings({ apiRequestsPerMinute: null })).apiRequestsPerMinute,
+    ).toBeNull();
+    expect(requests.map(({ init }) => JSON.parse(String(init.body)))).toEqual([
+      { api_requests_per_minute: 600 },
+      { api_requests_per_minute: null },
+    ]);
   });
 
   test("TM-01.5 accounts by invitation are read and saved under their API key", async () => {

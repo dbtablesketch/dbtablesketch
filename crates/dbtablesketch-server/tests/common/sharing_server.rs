@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::api::request_limit::RequestLimiter;
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
@@ -20,6 +21,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use super::audit_log::clear_audit_events;
+use super::openapi_answers::assert_described;
 use super::recorded_access_changes::RecordedAccessChanges;
 use super::{
     CountingPasswordHasher, FixedClock, TestDatabase, fixture_assets, test_database, valid_password,
@@ -69,14 +71,17 @@ impl Answer {
     }
 }
 
-/// What the router over `state` answers to the request.
+/// What the router over `state` answers to the request. An answer of `/v1` that the API's description
+/// does not have fails the test (AP-11.3).
 pub async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
+    let method = request.method().clone();
+    let path = request.uri().path().to_owned();
     let response: Response = build_router(state)
         .oneshot(request)
         .await
         .expect("the router always answers");
     let (parts, body) = response.into_parts();
-    Answer {
+    let answer = Answer {
         status: parts.status,
         headers: parts.headers,
         body: body
@@ -85,7 +90,9 @@ pub async fn answer_of(state: AppState, request: Request<Body>) -> Answer {
             .expect("the body is readable")
             .to_bytes()
             .to_vec(),
-    }
+    };
+    assert_described(&method, &path, &answer);
+    answer
 }
 
 /// An API request, signed in when a session token is given.
@@ -141,6 +148,8 @@ pub struct SharingServer {
     pub failed_sign_in_events: Arc<AfterAnswerTasks>,
     /// Shared for the same reason.
     pub api_token_uses: Arc<AfterAnswerTasks>,
+    /// Shared for the same reason.
+    pub api_request_limiter: Arc<RequestLimiter>,
     /// What the requests told the open connections, of which this server has none.
     pub access_changes: Arc<RecordedAccessChanges>,
     pub owner_token: String,
@@ -156,6 +165,7 @@ impl SharingServer {
             sign_in_limiter: Arc::new(SignInLimiter::default()),
             failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
             api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
+            api_request_limiter: Arc::new(RequestLimiter::default()),
             access_changes: Arc::new(RecordedAccessChanges::default()),
             owner_token: String::new(),
             member_token: String::new(),
@@ -185,6 +195,7 @@ impl SharingServer {
             sign_in_limiter: self.sign_in_limiter.clone(),
             failed_sign_in_events: self.failed_sign_in_events.clone(),
             api_token_uses: self.api_token_uses.clone(),
+            api_request_limiter: self.api_request_limiter.clone(),
             access_changes: self.access_changes.clone(),
             ..self.database.state()
         }

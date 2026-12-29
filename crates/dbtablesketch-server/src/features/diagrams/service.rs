@@ -297,6 +297,12 @@ impl DiagramService {
             .ok_or_else(diagram_not_found)
     }
 
+    /// The document, as it is now, of a diagram that [`DiagramService::find_in_place`] just answered
+    /// (AP-04): that alone judges place and level.
+    pub async fn open_found(&self, found: &DiagramListEntry) -> Result<StoredDiagram, AppError> {
+        self.find_stored(&found.id).await
+    }
+
     /// Stores `image` as the diagram's thumbnail at `revision` (SV-06.13). Checked in this order:
     /// the user has edit (else the refusal of [`LevelCheck::judge`]), the content type is
     /// `image/webp` (else 415), the body fits the route's limit (else the 413 in `image`), and the

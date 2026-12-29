@@ -30,6 +30,7 @@ fn new_instance_settings() -> Value {
         "playground_table_cap": null,
         "snapshot_expiry": false,
         "api_open": true,
+        "api_requests_per_minute": null,
         "update_check": "off",
         "audit_days": 365,
     })
@@ -316,6 +317,30 @@ async fn sv_05_3_an_unknown_key_or_a_bad_value_answers_422_and_saves_nothing() {
             "a text api_open",
         ),
         (
+            json!({ "api_requests_per_minute": 0 }),
+            "api_requests_per_minute",
+            "api_requests_per_minute_invalid",
+            "no api_requests_per_minute at all",
+        ),
+        (
+            json!({ "api_requests_per_minute": 100_001 }),
+            "api_requests_per_minute",
+            "api_requests_per_minute_invalid",
+            "too many api_requests_per_minute",
+        ),
+        (
+            json!({ "api_requests_per_minute": 1.5 }),
+            "api_requests_per_minute",
+            "api_requests_per_minute_invalid",
+            "a part of a request as api_requests_per_minute",
+        ),
+        (
+            json!({ "api_requests_per_minute": "60" }),
+            "api_requests_per_minute",
+            "api_requests_per_minute_invalid",
+            "a text api_requests_per_minute",
+        ),
+        (
             json!({ "update_check": "hourly" }),
             "update_check",
             "update_check_invalid",
@@ -416,6 +441,7 @@ async fn sv_05_4_a_saved_setting_survives_a_restart() {
         "playground_table_cap": null,
         "snapshot_expiry": false,
         "api_open": true,
+        "api_requests_per_minute": null,
         "update_check": "daily",
         "audit_days": 365,
     });
@@ -444,6 +470,7 @@ async fn sv_05_5_sign_up_is_off_on_a_new_instance_and_the_admin_turns_it_on() {
         "playground_table_cap": null,
         "snapshot_expiry": false,
         "api_open": true,
+        "api_requests_per_minute": null,
         "update_check": "off",
         "audit_days": 365,
     });

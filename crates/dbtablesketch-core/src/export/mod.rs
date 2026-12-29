@@ -31,6 +31,8 @@ pub mod primary_key;
 #[cfg(feature = "file-exports")]
 mod refused_by_database;
 #[cfg(feature = "file-exports")]
+mod schema_level;
+#[cfg(feature = "file-exports")]
 pub mod sql;
 #[cfg(feature = "file-exports")]
 pub mod table_order;
@@ -57,6 +59,8 @@ pub use json_exporter::JsonExporter;
 pub use laravel::LaravelExporter;
 #[cfg(feature = "file-exports")]
 pub use markdown_ai_exporter::MarkdownAiExporter;
+#[cfg(feature = "file-exports")]
+pub use schema_level::{SchemaLevel, simple_diagram};
 #[cfg(feature = "file-exports")]
 pub use sql::SqlExporter;
 

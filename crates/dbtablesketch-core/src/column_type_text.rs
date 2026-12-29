@@ -9,6 +9,15 @@ use serde_json::json;
 use crate::model::{ColumnType, Id, TypeParameter};
 use crate::protocol::javascript_text;
 
+/// The most `[]` a type's text has. The file format has no bound for a type's dimensions, and the text
+/// of a very large number would take all the memory.
+const MOST_ARRAY_DIMENSIONS: u32 = 100;
+
+/// `[]` once per array dimension, at most [`MOST_ARRAY_DIMENSIONS`] times.
+pub fn array_suffix(array_dims: u32) -> String {
+    "[]".repeat(array_dims.min(MOST_ARRAY_DIMENSIONS) as usize)
+}
+
 /// A type parameter as JavaScript writes it (`36`, not `36.0`).
 pub fn type_parameter_text(parameter: &TypeParameter) -> String {
     match parameter {
@@ -25,7 +34,7 @@ pub fn column_type_text(column_type: &ColumnType, enum_names: &HashMap<Id, Strin
             array_dims,
         } => {
             let name = enum_names.get(enum_id).map_or("enum", String::as_str);
-            format!("{name}{}", "[]".repeat(*array_dims as usize))
+            format!("{name}{}", array_suffix(*array_dims))
         }
         ColumnType::Named {
             name,
@@ -39,7 +48,7 @@ pub fn column_type_text(column_type: &ColumnType, enum_names: &HashMap<Id, Strin
                 let texts: Vec<String> = params.iter().map(type_parameter_text).collect();
                 format!("({})", texts.join(","))
             };
-            format!("{name}{params_text}{}", "[]".repeat(*array_dims as usize))
+            format!("{name}{params_text}{}", array_suffix(*array_dims))
         }
     }
 }
@@ -68,5 +77,12 @@ mod tests {
             array_dims: 0,
         };
         assert_eq!(column_type_text(&unknown_enum, &enum_names), "enum");
+    }
+
+    #[test]
+    fn a_type_of_very_many_dimensions_has_a_short_text() {
+        assert_eq!(array_suffix(0), "");
+        assert_eq!(array_suffix(100), "[]".repeat(100));
+        assert_eq!(array_suffix(u32::MAX), array_suffix(100));
     }
 }

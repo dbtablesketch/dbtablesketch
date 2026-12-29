@@ -6,6 +6,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::dbml_text::{dbml_expression, dbml_name, dbml_string, in_double_quotes, is_plain_name};
+use crate::column_type_text::array_suffix;
 use crate::file_format::javascript_number_text;
 use crate::model::{
     Check, CodeRelationships, Column, ColumnDefault, ColumnType, Enum, EnumValue, Group, Id, Index,
@@ -318,7 +319,7 @@ impl<'schema> DbmlWriter<'schema> {
                 || "enum".to_owned(),
                 |found| self.enum_type_name(table, found),
             );
-            return format!("{name}{}", "[]".repeat(*array_dims as usize));
+            return format!("{name}{}", array_suffix(*array_dims));
         }
         let mut type_text = format_column_type(&column.column_type, &HashMap::new());
         if column.unsigned {

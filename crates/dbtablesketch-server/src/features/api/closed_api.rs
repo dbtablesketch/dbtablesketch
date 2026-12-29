@@ -4,18 +4,22 @@ use axum::extract::{Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
 
+use super::request_limit::RequestsPerMinute;
 use crate::error::AppError;
 use crate::features::instance::service::InstanceSettingsService;
 
 /// A layer on one route: 403 `api_closed` while the instance setting `api_open` is off, before a token
-/// is looked at.
+/// is looked at. It leaves the admin's limit for the next layer, which counts only what gets this far.
 pub async fn refuse_while_closed(
     State(instance_settings): State<InstanceSettingsService>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
-    if !instance_settings.read().await?.api_open {
+    let settings = instance_settings.read().await?;
+    if !settings.api_open {
         return Err(AppError::ApiClosed);
     }
+    let limit = RequestsPerMinute(settings.api_requests_per_minute);
+    request.extensions_mut().insert(limit);
     Ok(next.run(request).await)
 }

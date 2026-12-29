@@ -4,6 +4,7 @@
 
 use super::sql_dialect::{SqlColumnContext, SqlDialect};
 use super::type_parameters_text;
+use crate::column_type_text::array_suffix;
 use crate::file_format::javascript_number_text;
 use crate::model::{Column, ColumnDefault, ColumnType, Dialect, Index, IndexKind, Table};
 use crate::postgresql_names::quote_postgresql_name;
@@ -43,7 +44,7 @@ impl SqlDialect for PostgreSqlDialect {
             ColumnType::NamedEnum { array_dims, .. } => format!(
                 "{}{}",
                 context.enum_type_name.unwrap_or("text"),
-                "[]".repeat(*array_dims as usize)
+                array_suffix(*array_dims)
             ),
             // An inline enum gets a type of its own, made before the table (CO-09.2); other
             // inline values (a MySQL set) are text with a check, written by the table.
@@ -54,7 +55,7 @@ impl SqlDialect for PostgreSqlDialect {
             } => format!(
                 "{}{}",
                 context.enum_type_name.unwrap_or("text"),
-                "[]".repeat(*array_dims as usize)
+                array_suffix(*array_dims)
             ),
             ColumnType::Named {
                 name,
@@ -64,7 +65,7 @@ impl SqlDialect for PostgreSqlDialect {
             } => format!(
                 "{name}{}{}",
                 type_parameters_text(params),
-                "[]".repeat(*array_dims as usize)
+                array_suffix(*array_dims)
             ),
         }
     }
