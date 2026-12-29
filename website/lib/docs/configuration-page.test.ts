@@ -19,6 +19,12 @@ type Setting = { variable: string; defaultText: string };
 /** What the page says for a setting whose default is not a value. */
 const notSet = "Not set";
 
+/**
+ * The assistant's settings, which the server knows before the app has an assistant to turn on (AI-01.3).
+ * The docs describe what works today, so the page has none of them until the assistant's panel comes.
+ */
+const settingsWithoutTheirFeature = /^DBTABLESKETCH_ASSISTANT_/;
+
 /** Every `SettingDefinition` constant in `config.rs`, as the page should show it. */
 function settingsOfTheServer(source: string): Setting[] {
   const definitions = source.matchAll(
@@ -56,8 +62,11 @@ describe("configuration page", () => {
     const variablesInTheSource = new Set(settingsSource.match(/"DBTABLESKETCH_[A-Z_]+"/g));
     expect(settings.length).toBeGreaterThan(0);
     expect(settings.length).toBe(variablesInTheSource.size);
+    const settingsOfToday = settings.filter(
+      ({ variable }) => !settingsWithoutTheirFeature.test(variable),
+    );
     expect(settingsOnThePage(configurationPage).toSorted(byVariable)).toEqual(
-      settings.toSorted(byVariable),
+      settingsOfToday.toSorted(byVariable),
     );
   });
 });
