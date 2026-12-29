@@ -114,7 +114,12 @@ test("MC-08.8 no request leaves the page while the diagram's tools run", async (
   await page.waitForLoadState("networkidle");
 
   const requestAddresses: string[] = [];
-  page.context().on("request", (request) => requestAddresses.push(request.url()));
+  page.context().on("request", (request) => {
+    // A core worker starts again from its script in the page's memory (PG-10.2), which sends nothing.
+    if (!request.url().startsWith("blob:")) {
+      requestAddresses.push(request.url());
+    }
+  });
   await useEveryTool();
   await expect(tableCount(page)).toContainText("2 tables");
   expect(requestAddresses).toEqual([]);

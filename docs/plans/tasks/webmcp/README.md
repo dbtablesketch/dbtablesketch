@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Open a schema (CI on its commit still open)
 - [x] Part 3 Suggest changes (CI passed but for one wrong test, fixed in part 4)
 - [x] Part 4 Read the schema (CI on its commit still open)
-- [ ] Part 5 The switch, and ready (built; its checks are running)
+- [x] Part 5 The switch, and ready
 
 ## Decisions
 
@@ -110,7 +110,9 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Nobody has looked at how a dialog that is open when an agent suggests changes (Export, Preferences) looks beside the review.
 - For the server's `/mcp` later: the three options of the Markdown export and `dialect_types_text` are ready. The contract is 47,015 characters, so about 700 are left before `get_dialect_rules` passes 48,000; `reading-tools.test.ts` fails then.
 - #1332 (`api-reading`) is not merged, and this branch has it up to `95be8c89` in it. Merge this task after #1332.
-- Left: read the checks of part 5's commit, fix what fails, write the sizes here (before: first load 180,142 of 190,000, `core.wasm` 486,426 of 488,000, `export.wasm` 259,231 of 269,700 at `d3b1f931`), describe the pull request, `gh pr ready 1339`.
+- Sizes at `1c2cbef4` (gzip): first load 180,611 of 190,000 (180,142 before parts 4 and 5), all JavaScript 1,107,664 of 1,160,000, `core.wasm` 486,381 of 488,000, `export.wasm` 268,095 of 269,700 (260,798 on `feat/api-reading`). No budget was raised. `export.wasm` has 1,605 bytes left for whoever adds to it next.
+- CI on `1c2cbef4`: one test of part 4 failed, `agent-reading.spec.ts` (MC-08.8). It counted the core workers' scripts, `blob:` addresses in the page's memory, as requests; they leave the page no more than a variable does, so the test passes over them now. `version-restore.spec.ts` (VH-04.1) was flaky there and passed on its second run.
+- Left: nothing in the parts. The adviser merges once #1332 is in, and looks at the checks again if develop had to be merged in.
 - Files: the ones above; steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts`, `agent-tools-whole-steps.ts` and `change-review-pages.ts`.
 - Decisions: D1 to D14.
 - Open questions: none.
