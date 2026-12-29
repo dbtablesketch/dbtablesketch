@@ -83,12 +83,17 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-29, adviser): the JSON of `/schema` is made on the server from the core's `Diagram`, in types of its own. Reason: `/v1` is a promise, and a field added to the document must not appear there by itself.
 - D4 (2026-12-29, adviser): an entity tag is a hash of what decides the answer: the route, its form and level, the server's version, and the revision with what else the route shows. Reason: AP-10.1 wants no two of them equal, and a revision alone is equal for all.
 - D5 (2026-12-29, adviser): the admin's limit counts in windows of one minute that begin with a key's first request, one number for each key. Reason: `features/rate_limit.rs` keeps the time of every request, which is right for 20 and wrong for 100,000 a minute.
+- D6 (2026-12-29, part 1): `simple` also leaves out the diagram's description and whether a column is nullable; relationships keep their name and their actions, and a table without columns or an enum without values is its name alone. Reason: AP-04.4 names what stays, and a description is a comment on the diagram. The JSON of part 2 leaves out the same.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1. The Markdown export takes `level` (`simple`, `detailed`; anything else `invalid_request`). What `simple` leaves out is in one place, `simple_diagram` in `crates/dbtablesketch-core/src/export/schema_level.rs`: it gives a diagram without those things, and the writer writes that. The server has the core's `file-exports`.
+- Not run yet: `crates/dbtablesketch-core/tests/markdown_levels.rs` (AP-04.4: six golden files in `packages/core-protocol/fixtures/export/simple/`, and the large fixture at 1,147,542 and 829,542 bytes). The golden files and the two sizes were made by a script from the golden files of EX-10, not by the Rust writer, so a difference may be in either. `cargo clippy` (core, core without features, server), `cargo fmt --check` and `cargo clean` ran. `bun run check` passed its format and lint steps and stopped in the typecheck of the app at five imports of `wasm-modules/`, which are not built in this worktree; CI builds them.
+- CI on part 1's commits is open, and so was CI on `620d0226`, the commit it started from.
+- Image: 21,663,440 bytes before (the `docker image` job of 2026-12-29, run 52502913105, on `feat/change-review`), budget 23,750,000. After: read it in the `docker image` job of part 1's commit and write it here. Nothing in the server calls an exporter before part 3, so the linker may leave them out until then: look at the number again there.
+- Left: parts 2 to 6.
+- For part 2: `SchemaLevel::from_name` and `simple_diagram` are public in `dbtablesketch_core::export`, for `?level=` and for the JSON. `simple_diagram` keeps `nullable`, `auto_increment` and `identity` on a column (D6 says what the answer shows) and sets `primary_key` for the columns of a primary index.
+- When `change-review` (#1323) is merged into this branch: `markdown_ai_exporter.rs` conflicts in three small places that both tasks had to change (the imports, `enum_lines`, `write`). Take that task's side, then put back `use super::schema_level::...`, the `match` on `self.level` for an enum without values, and in `write` the lines from `let level` to `whole_document];` with `MarkdownWriter::new(level, document, whole_document)`. With `with_ids` the short text then lists only the ids of what it shows, since the writer has the short diagram; add a test for that.
+- Decisions: D1 to D6.
+- Files: `schema_level.rs`, `markdown_ai_exporter.rs`, `markdown_levels.rs`, `docs/plans/09-core-interface.md` (Export).
 - Open questions: none.

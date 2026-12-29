@@ -669,6 +669,13 @@ Export details (settled 2026-11-30, while building the TypeScript core):
   (`<diagram>.dbml`, `text/plain`, CM-10.1), brought up to date first as for
   `serialize`; a diagram without a code of its own, and a part of one, gets the
   clipboard's DBML
+- `markdown_ai` with `level` (added 2026-12-29, AP-04.4): `detailed`, the
+  default, is the text of the next point; `simple` keeps the name, the
+  dialect, tables with their columns (name, type and key), relationships and
+  enums. It leaves out the description, comments, defaults, whether a column
+  is nullable, indexes, checks, groups and notes, and a line that would only
+  say that something is missing. A column of a primary index keeps its `PK`.
+  Another value fails with `invalid_request`. Only the Rust core knows it
 - `markdown_ai` writes the schema for an AI assistant
   (`<diagram>-for-ai.md`, `text/markdown`, EX-10): the diagram's name,
   dialect and description, then the sections Tables, Relationships, Enums,
