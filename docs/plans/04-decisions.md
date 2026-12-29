@@ -2103,17 +2103,21 @@ text, a JSON Schema and what they answer. No package is added for it.
   `naturalLanguageProperties`, and the annotations are `effectHint`,
   `outputTrustHint` and `audienceHint`
 
-**On at first**, with a switch in `/settings`. Reason: without an agent in the
+**On at first**, with a switch in Preferences, in both builds: `/settings` is on a
+server alone, and Preferences holds what this browser keeps. Reason: without an agent in the
 browser nothing happens, and an agent there can read the page anyway. An admin
 who turns the API off (`api_open`) wants no programs at the diagrams, so that
-turns these off too.
+turns these off too. `GET /api/instance/public` says so, since `/draw` and the
+tools pages have no session to ask with.
 
 **The trial.** Chrome has WebMCP as an origin trial since version 149: a site
 gets it for everybody only with a token that its owner registers, for one
 address and a limited time. It was to end with 156, was extended to 162, and an
 extension to 166 was asked for on 2026-12-11. Without a token it works where a person turned it on in
-`chrome://flags`. The task is built and tested without a token. The website's comes in as a
-build setting when the owner has registered it; whoever runs a server can send
+`chrome://flags`. The task is built and tested without a token. The website's comes in as the
+build setting `PUBLIC_ORIGIN_TRIAL_TOKEN`, a `<meta>` in the built page, which the
+deploy takes from the repository variable `ORIGIN_TRIAL_TOKEN` once the owner has
+registered `https://shibbir.me`; whoever runs a server can send
 their own as the header `Origin-Trial` from their proxy. It needs a secure
 context, so a server on plain `http` has no such tools but at `localhost`.
 

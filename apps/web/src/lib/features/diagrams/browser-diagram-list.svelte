@@ -14,6 +14,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
   import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
   import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -360,6 +361,7 @@
       preferences={savingPreferences}
       canWriteFiles={storage.files.canChooseFolders}
       {viewPreferences}
+      {agentToolsPreference}
     />
   {/await}
 {/if}

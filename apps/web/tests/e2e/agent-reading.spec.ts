@@ -9,6 +9,7 @@ import {
   browserWithTools,
   callTool,
   expectTool,
+  idOf,
   textBetweenMarks,
   whenPrefetched,
 } from "./agent-tools-pages";
@@ -41,13 +42,6 @@ async function openSavedBlog(page: Page): Promise<void> {
   await openBlogFromTheList(page);
   await saveInBrowser(page);
   await expectTool(page, "get_schema");
-}
-
-/** The id that a line of `get_schema`'s second part has for an object. */
-function idOf(schemaText: string, object: string): string {
-  const line = schemaText.split("\n").find((text) => text.startsWith(`- ${object}: `));
-  expect(line, object).toBeDefined();
-  return line!.slice(`- ${object}: `.length).replaceAll("`", "");
 }
 
 test("MC-08.2 get_schema answers the export's text, and a change written from it runs", async ({

@@ -5,15 +5,17 @@
 // (`bun run build:server`, served from `/`).
 /// <reference types="vitest/config" />
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import adapter from "@sveltejs/adapter-static";
+import type { Adapter } from "@sveltejs/kit";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
 import { appModeFromBuildSetting } from "./src/lib/app-mode.ts";
+import { withOriginTrialToken } from "./src/lib/origin-trial.ts";
 
 const appPackage = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as {
   version: string;
@@ -141,6 +143,22 @@ function buildSourceValues(): { commit: string; releaseTag: string } {
   return { commit, releaseTag };
 }
 
+/** The static files with one page for every address, which gets the origin trial's token if set. */
+function staticFilesAdapter(): Adapter {
+  const staticFiles = adapter({ fallback: "index.html" });
+  return {
+    ...staticFiles,
+    async adapt(builder) {
+      await staticFiles.adapt(builder);
+      const token = process.env.PUBLIC_ORIGIN_TRIAL_TOKEN ?? "";
+      if (token !== "") {
+        const pageFile = fileURLToPath(new URL("./build/index.html", import.meta.url));
+        writeFileSync(pageFile, withOriginTrialToken(readFileSync(pageFile, "utf8"), token));
+      }
+    },
+  };
+}
+
 const sourceValues = buildSourceValues();
 const timingTests = "src/**/*.timing.test.ts";
 
@@ -149,7 +167,7 @@ export default defineConfig({
     requireWasmModules(),
     tailwindcss(),
     sveltekit({
-      adapter: adapter({ fallback: "index.html" }),
+      adapter: staticFilesAdapter(),
       // Absolute asset paths: deep links (and the ?route= restore) load the app from any path.
       paths: { base: basePath as "" | `/${string}`, relative: false },
     }),

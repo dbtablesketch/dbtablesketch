@@ -177,6 +177,7 @@
     type AnswerPorts,
     type TakeToAiSource,
   } from "#lib/features/take-to-ai/take-to-ai-source.ts";
+  import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
   import { offerAgentTools } from "#lib/features/agent-tools/load-agent-tools.ts";
   import {
     ChangeReviewState,
@@ -2922,13 +2923,14 @@
         }}
       />
     {/if}
-    <!-- The server build's Preferences shows only the View section (CV-25.1, D2). -->
+    <!-- The server build's Preferences has no Saving section (CV-25.1, D2). -->
     <PreferencesDialog
       isOpen={isPreferencesOpen}
       onOpenChange={(isOpen) => (isPreferencesOpen = isOpen)}
       preferences={savingPreferences}
       canWriteFiles={storage.files.canChooseFolders}
       {viewPreferences}
+      {agentToolsPreference}
       isSavingShown={!isOnServer}
     />
     <SavedDiagramsDialog

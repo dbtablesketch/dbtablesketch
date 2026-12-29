@@ -60,5 +60,9 @@ function schemaOptionsOf(input: Record<string, unknown>): Record<string, unknown
   return { level, tables, with_ids: withIds, mark: newMark() };
 }
 
-/** 32 random letters and digits, so nobody can have typed an answer's mark into the diagram. */
+/**
+ * 32 random letters and digits, so nobody can have typed an answer's mark into the diagram.
+ * `randomUUID` needs a secure context, and so does the browser's API for tools (`[SecureContext]` in
+ * its definition): on a server over plain HTTP nothing calls this.
+ */
 const newMark = () => crypto.randomUUID().replaceAll("-", "");

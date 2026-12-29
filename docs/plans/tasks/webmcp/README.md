@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Open a schema (CI on its commit still open)
 - [x] Part 3 Suggest changes (CI passed but for one wrong test, fixed in part 4)
 - [x] Part 4 Read the schema (CI on its commit still open)
-- [ ] Part 5 The switch, and ready
+- [ ] Part 5 The switch, and ready (built; its checks are running)
 
 ## Decisions
 
@@ -87,25 +87,30 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-29, part 4): what an agent reads is three options of the Markdown export: `tables` (names), `mark` (the marks and the 48,000 characters together, so no caller gets one without the other) and `dialect_types` (the types as a text, in place of the diagram). Reason: they reach `export.wasm` through the request that is there, so `core.wasm` and the protocol's types stay as they are, and the server calls the same exporter.
 - D10 (2026-12-29, part 4): `get_schema` gives no revision. Reason: it answers with unsaved changes, so the server's number would be wrong, and a diagram in a file has none.
 - D11 (2026-12-29, part 4): the names a name in two schemas could mean are answered between the marks too, and the default schema is named (`public.users`). Reason: schema names are typed by people, and without the default one a table there could not be asked for.
+- D12 (2026-12-29, part 5): SV-05.7 is reworded for `api_open` and stays ticked. Reason: SV-05 is Accepted, and the acceptance check refuses an Accepted feature with an open criterion; its Rust test compares the new answer.
+- D13 (2026-12-29, part 5): the switch counts in every open tab at once; the admin's `api_open` counts from the next load of a page. Reason: another tab of the same browser says so without a request, and asking the server again and again is not worth it for a setting that is turned off once.
+- D14 (2026-12-29, part 5): the trial's token is `PUBLIC_ORIGIN_TRIAL_TOKEN`, put into the built page after the adapter has written it; the deploy of the website takes it from the repository variable `ORIGIN_TRIAL_TOKEN`. Reason: a `<meta>` before every script needs no code in the first load, and a page without a token stays byte for byte as it was.
 
 ## Handoff
 
-- Done: parts 1 to 4, in `apps/web/src/lib/features/agent-tools/`.
-  - Part 1: `load-agent-tools.ts` (first load; `offerAgentTools(page)`), `agent-tools-state.svelte.ts` (offers what fits the page), `browser-tools.ts` (the adapter; a thrown `AgentToolError(code, message)` is answered as `code: message`), `agent-tool.ts` (types), `agent-tools-hook.ts` (`window.extraAgentTools` for the browser tests).
-  - Part 2: `open-schema.ts`, `schema-input.ts`, `open-as-new-diagram.ts` (start page and tools pages), `fill-empty-diagram.ts` (the open, empty diagram).
-  - Part 3: `suggest-changes.ts`, over `ReviewForAgent`, a part of `ChangeReviewState` that has no way to apply.
-  - Part 4: `get-schema.ts`, `get-dialect-rules.ts`, `read-for-agent.ts` (both ask `reader`, the editor's core session, for its export). Offered on every diagram on the screen, read-only ones too. Texts of all tools: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
-  - Part 4 in the core, `crates/dbtablesketch-core/src/export/`: `tables_by_name.rs`, `agent_text.rs` (`LONGEST_AGENT_TEXT`), `dialect_types_text.rs`; described in `09-core-interface.md`, Export.
-- For the server's `/mcp` later: the three options and `dialect_types_text` are ready. The few lines before the contract (`patchIntroduction`) are in the page's texts alone. The contract is 47,015 characters, so about 700 are left before `get_dialect_rules` passes 48,000; `reading-tools.test.ts` fails then.
-- CI on part 3's commit `d3b1f931`: one test failed, `agent-suggest-changes.spec.ts` (MC-08.4, an open review is not replaced). The test was wrong: the relationship of posts goes with the table, so 2 objects are removed. Fixed in a commit of its own.
-- #1332 was not merged, so this branch has `feat/api-reading` up to `95be8c89` merged in. Merge this task after #1332.
-- Not run yet from part 4: `crates/dbtablesketch-core/tests/agent_text.rs`, `reading-tools.test.ts`, `tests/e2e/agent-reading.spec.ts`, and the changed lists of tools in `agent-suggest-changes.spec.ts` (e2e and server).
-- Local checks: Prettier, ESLint, clippy, `cargo fmt --check` and the type check, whose only errors are the five imports of the WebAssembly modules that are not built here.
-- For part 5, first: read the check runs of part 4's commit and fix what failed. Compare the js job's sizes with those of `d3b1f931`: first load 180,142 of 190,000, `core.wasm` 486,426 of 488,000, `export.wasm` 259,231 of 269,700 (260,798 on `feat/api-reading`). No size of part 4 has been measured.
+- Done: parts 1 to 5. Everything is in `apps/web/src/lib/features/agent-tools/`, described in `11-ui-architecture.md`, Tools for an agent in the browser.
+- Part 5: the switch (`agent-tools-preference.svelte.ts`, in the Preferences dialog of the editor, the start page and the design preview, texts in `i18n/agent-tools-switch-messages.ts`); `offer-while-allowed.svelte.ts`, which asks the switch and `api_open` before anything of the tools is loaded; `api_open` in `GET /api/instance/public`; the trial's token (`apps/web/src/lib/origin-trial.ts`, `vite.config.ts`, `website.yml`).
+- `newMark` in `get-schema.ts` stays with `crypto.randomUUID()`: `Document.modelContext` is `[SecureContext]` in Chromium 159's definition (`model_context_supplement.idl`), so nothing calls it over plain HTTP.
+- Tests by criterion, for the fold (e2e: `apps/web/tests/e2e/`, server: `apps/web/tests/server/`):
+  - MC-08.1: e2e `agent-tools-in-browser`, `agent-tools-whole`; server `agent-tools-whole`; `agent-tools-state.svelte.test.ts`
+  - MC-08.2: e2e `agent-reading`; `reading-tools.test.ts`; Rust `agent_text.rs`
+  - MC-08.3: e2e and server `agent-suggest-changes`; the names of all tools in `agent-tools-whole-steps.ts`
+  - MC-08.4: e2e and server `agent-suggest-changes`; `suggest-changes.test.ts`
+  - MC-08.5: e2e and server `agent-open-schema`; `open-schema.test.ts`, `fill-empty-diagram.test.ts`, `schema-input.test.ts`
+  - MC-08.6: e2e `agent-tools`, `agent-tools-in-browser` (plain HTTP); the size check of the js job
+  - MC-08.7: e2e and server `agent-tools-switch`; `agent-tools-preference.svelte.test.ts`; Rust `sign_up.rs`
+  - MC-08.8: e2e `agent-reading`; `reading-tools.test.ts`
+- For the owner, the trial on the website: register `https://shibbir.me` for WebMCP at Chrome's origin trials (developer.chrome.com/origintrials), put the token into the repository variable `ORIGIN_TRIAL_TOKEN` (Settings, Secrets and variables, Actions, Variables), and let the website deploy again. The token has an end date and is renewed there. Without it the tools work only where a person turned WebMCP on in `chrome://flags`.
+- What Chrome has (D35): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; whoever plans 0.5.0 should add it then.
 - Nobody has looked at how a dialog that is open when an agent suggests changes (Export, Preferences) looks beside the review.
-- What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; whoever plans 0.5.0 should add it then.
-- Files: the ones above, `apps/web/src/lib/features/shell/diagram-editor.svelte` (what the editor gives the tools); steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts` and `change-review-pages.ts`.
-- Checked by the adviser on the commits, part 4's code and texts, read whole on 2026-12-29: nothing to fix; its tests have not run yet.
-- Left: part 5.
-- Decisions: D1 to D11.
+- For the server's `/mcp` later: the three options of the Markdown export and `dialect_types_text` are ready. The contract is 47,015 characters, so about 700 are left before `get_dialect_rules` passes 48,000; `reading-tools.test.ts` fails then.
+- #1332 (`api-reading`) is not merged, and this branch has it up to `95be8c89` in it. Merge this task after #1332.
+- Left: read the checks of part 5's commit, fix what fails, write the sizes here (before: first load 180,142 of 190,000, `core.wasm` 486,426 of 488,000, `export.wasm` 259,231 of 269,700 at `d3b1f931`), describe the pull request, `gh pr ready 1339`.
+- Files: the ones above; steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts`, `agent-tools-whole-steps.ts` and `change-review-pages.ts`.
+- Decisions: D1 to D14.
 - Open questions: none.

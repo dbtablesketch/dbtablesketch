@@ -87,6 +87,13 @@ export function textBetweenMarks(answer: string | null): string {
   return `${found?.[2]}\n`;
 }
 
+/** The id that a line of `get_schema`'s second part has for an object. */
+export function idOf(schemaText: string, object: string): string {
+  const line = schemaText.split("\n").find((text) => text.startsWith(`- ${object}: `));
+  expect(line, object).toBeDefined();
+  return line!.slice(`- ${object}: `.length).replaceAll("`", "");
+}
+
 /** Remembers a tool as an agent that listed the tools before would. */
 export const keepTool = (page: Page, name: string) =>
   page.evaluate(async (name) => {

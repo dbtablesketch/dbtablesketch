@@ -23,7 +23,7 @@
 
   type Props = {
     /** What the server lets people do here; null until it says so. */
-    publicInstance: Omit<PublicInstance, "sourceUrl"> | null;
+    publicInstance: Omit<PublicInstance, "sourceUrl" | "isApiOpen"> | null;
     /** Whether to link to /draw. */
     isPlaygroundOpen: boolean;
     /** The page asked for, which the linked pages keep. */
