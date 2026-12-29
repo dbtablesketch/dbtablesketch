@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 336 features, 1173 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 336 features, 1186 / 1423 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release with threads pinned on the canvas and a person's own AI key (Phase 4b); later phases get theirs before they start.
 
@@ -370,7 +370,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AP-03](06-ai-api.md#ap-03-read-one-diagram) | Read one diagram | Phase 4 | 3 | In progress |
 | [AP-04](06-ai-api.md#ap-04-read-a-schema) | Read a schema | Phase 4 | 4 | In progress |
 | [AP-05](06-ai-api.md#ap-05-read-the-whole-document) | Read the whole document | Phase 4 | 3 | In progress |
-| [AP-06](06-ai-api.md#ap-06-create-a-diagram) | Create a diagram | Phase 4 | 7 | Not started |
+| [AP-06](06-ai-api.md#ap-06-create-a-diagram) | Create a diagram | Phase 4 | 7 | In progress |
 | [AP-07](06-ai-api.md#ap-07-propose-a-change) | Propose a change | Phase 4 | 6 | Not started |
 | [AP-08](06-ai-api.md#ap-08-types-and-the-patch-format) | Types and the patch format | Phase 4 | 3 | In progress |
 | [AP-09](06-ai-api.md#ap-09-answers-and-errors) | Answers and errors | Phase 4 | 5 | In progress |
