@@ -89,6 +89,8 @@ test("PR-03.6 AI-07.3 nothing is changed or stored while it is open, and Close b
   const storageBefore = await readWholeBrowserStorage(page);
 
   for (const leave of [() => closeReview(page).click(), () => page.keyboard.press("Escape")]) {
+    // After the first visit it is the Edit button, which has the focus back from its menu.
+    const focusedBefore = await page.evaluateHandle(() => document.activeElement);
     await handOverChanges(page, request);
     await expectReview(page, "Add tags");
     await expect(reviewCounts(page)).toHaveText("1 added, 1 changed, 0 removed");
@@ -109,8 +111,10 @@ test("PR-03.6 AI-07.3 nothing is changed or stored while it is open, and Close b
     expect((await savedState(page).innerText()).split(" ")[0]).toBe(savedBefore.split(" ")[0]);
     await expect
       .poll(() =>
-        page.evaluate(
-          () => document.activeElement?.closest('[data-editor-region="canvas"]') !== null,
+        focusedBefore.evaluate((element) =>
+          element === document.body
+            ? document.activeElement?.closest('[data-editor-region="canvas"]') !== null
+            : document.activeElement === element,
         ),
       )
       .toBe(true);

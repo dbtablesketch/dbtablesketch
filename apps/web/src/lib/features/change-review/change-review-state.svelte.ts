@@ -141,7 +141,14 @@ export class ChangeReviewState {
       }
       visit.operations = reviewed.answer.ops;
       this.reviewed = reviewed;
-      visit.request.onShown?.();
+      if (visit.request.onShown) {
+        visit.request.onShown();
+        // A dialog that closes there keeps the focus to itself until then.
+        await tick();
+        if (visit !== this.#visit) {
+          return;
+        }
+      }
       this.screen = { title: visit.request.title, ChangeReview };
     } catch (error) {
       if (visit === this.#visit) {

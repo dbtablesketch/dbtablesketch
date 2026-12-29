@@ -289,7 +289,7 @@ test("AI-10.3 no request leaves the page while an answer is applied", async ({ p
   await expectReview(page, answerReviewTitle);
   await applyChanges(page).click();
   await expect(changeReview(page)).toHaveCount(0);
-  await expect(page.getByTestId("saved-state")).toHaveText(/^unsaved changes/);
+  await expect(page.getByTestId("saved-state")).toHaveText("not saved yet");
   expect(sent).toEqual([]);
 });
 
