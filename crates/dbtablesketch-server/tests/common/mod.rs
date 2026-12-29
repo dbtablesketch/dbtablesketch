@@ -75,6 +75,7 @@ use dbtablesketch_server::features::api_tokens::repository::{
 };
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use dbtablesketch_server::features::assistant::failure::LastFailure;
+use dbtablesketch_server::features::assistant::open_answers::OpenAnswers;
 use dbtablesketch_server::features::assistant::repository::{
     AssistantChangesReader, AssistantSettingsRepository,
 };
@@ -178,6 +179,7 @@ use dbtablesketch_server::features::versions::repository::{
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use dbtablesketch_server::infrastructure::openid_provider::HttpOpenIdProvider;
 use dbtablesketch_server::infrastructure::smtp_sender::SmtpSender;
+use dbtablesketch_server::infrastructure::system_clock::TokioTimer;
 use dbtablesketch_server::state::AppState;
 use rust_embed::RustEmbed;
 use time::OffsetDateTime;
@@ -1964,6 +1966,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         instance_users: Arc::new(NoInstanceUserRepository),
         password_hasher: Arc::new(CountingPasswordHasher::default()),
         clock: Arc::new(FixedClock::default()),
+        timer: Arc::new(TokioTimer),
         sessions: Arc::new(SignedInSessionRepository),
         single_sign_on: Arc::new(NoSingleSignOnRepository),
         access: Arc::new(NoAccessRepository),
@@ -2002,6 +2005,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
         given_assistant_settings: Arc::new(GivenAssistantSettings::default()),
         assistant_provider: Arc::new(WordReadingProvider),
+        open_answers: Arc::new(OpenAnswers::default()),
         openid_provider: Arc::new(HttpOpenIdProvider::default()),
         public_url: None,
         source_url: None,
