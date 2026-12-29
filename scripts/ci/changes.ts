@@ -39,12 +39,14 @@ const rustPatterns = [
 // against the native core (CR-03.3). They also stay JavaScript changes (the TypeScript side uses
 // them). The generated protocol types' check runs in the Rust job too (CR-03.13), and so do the
 // patch contract's (AL-03.1, AL-03.5) and the WebAssembly modules' build with the pinned wasm-bindgen CLI (CR-04.1).
+// The PostgreSQL job upgrades a server of every published release (DR-08.1).
 const rustInputPatterns = [
   /^packages\/file-format\/(schema|fixtures)\//,
   /^packages\/core-protocol\//,
   /^scripts\/ci\/(generated-protocol-types|schema-patch-contract|stable-patch-fixtures)\.ts$/,
   /^scripts\/build-wasm\.ts$/,
   /^scripts\/ci\/(install-wasm-bindgen|wasm-bindgen-version)\.ts$/,
+  /^scripts\/release\/(release-upgrades|upgrade-databases|published-releases|missing-fields|release-files|github-api)\.ts$/,
 ];
 
 // What the app's WebAssembly modules are built from (`bun run build:wasm`, CR-04.2): the crates
@@ -129,9 +131,13 @@ const dockerPatterns = [
   /^Dockerfile$/,
   /^\.dockerignore$/,
   /^scripts\/build-wasm\.ts$/,
-  /^scripts\/ci\/(install-wasm-bindgen|wasm-bindgen-version|docker-image-checks|docker-image-size)\.ts$/,
+  /^scripts\/ci\/(install-wasm-bindgen|wasm-bindgen-version|docker-image-checks|docker-image-size|backup-page)\.ts$/,
+  /^scripts\/release\/(release-upgrades|missing-fields|release-files)\.ts$/,
   /^performance-budgets\.json$/,
 ];
+
+// The pages whose commands the image job runs (DR-08.2). No other page changes that job.
+const dockerPagePatterns = [/^docs\/wiki\/self-hosting\/(backup-and-upgrade|database|docker)\.md$/];
 
 // What docker.yml's release jobs build from and run (SV-02.7): the workflow that holds them, the
 // publish workflows that call it, the Dockerfile and its context, the tags script and the image
@@ -181,7 +187,9 @@ export function areasFor(files: string[]): Areas {
       (file) => canvasPatterns.some((pattern) => pattern.test(file)) || isWasmModuleInput(file),
     ),
     docker: files.some(
-      (file) => !isNotJs(file) && dockerPatterns.some((pattern) => pattern.test(file)),
+      (file) =>
+        (!isNotJs(file) && dockerPatterns.some((pattern) => pattern.test(file))) ||
+        dockerPagePatterns.some((pattern) => pattern.test(file)),
     ),
     dockerRelease,
     binaryRelease,

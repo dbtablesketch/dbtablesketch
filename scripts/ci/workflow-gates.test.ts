@@ -14,7 +14,7 @@ const ciWorkflow = workflows.find(([file]) => file === "ci.yml")?.[1] as Workflo
       name?: string;
       "runs-on"?: string;
       strategy?: { matrix?: { os?: string[] } };
-      steps?: { if?: string; run?: string; uses?: string }[];
+      steps?: { if?: string; run?: string; uses?: string; env?: Record<string, string> }[];
     }
   >;
 };
@@ -287,10 +287,52 @@ describe("ci.yml", () => {
     expect(runs).toContain("bun scripts/ci/stable-patch-fixtures.ts");
   });
 
+  test("DR-08.2 the pages with the backup's commands and their check run the image job", () => {
+    for (const file of [
+      "docs/wiki/self-hosting/backup-and-upgrade.md",
+      "docs/wiki/self-hosting/database.md",
+      "docs/wiki/self-hosting/docker.md",
+      "scripts/ci/backup-page.ts",
+      "scripts/release/release-upgrades.ts",
+      "scripts/release/missing-fields.ts",
+      "scripts/release/release-files.ts",
+    ]) {
+      expect(areasFor([file]).docker, file).toBe(true);
+    }
+    expect(areasFor(["docs/wiki/self-hosting/email.md"]).docker).toBe(false);
+  });
+
+  test("DR-08.1 the PostgreSQL job upgrades every published release with the server it built", () => {
+    for (const scriptName of [
+      "release-upgrades",
+      "upgrade-databases",
+      "published-releases",
+      "missing-fields",
+      "release-files",
+      "github-api",
+    ]) {
+      const file = `scripts/release/${scriptName}.ts`;
+      expect(areasFor([file]).rust, file).toBe(true);
+      expect(areasFor([file]).js, file).toBe(true);
+    }
+    expect(areasFor(["scripts/release/release-upgrades.test.ts"]).rust).toBe(false);
+    const runs = (ciWorkflow.jobs["server-postgres"]?.steps ?? []).map((step) => step.run ?? "");
+    const buildPosition = runs.findIndex((run) => run.startsWith("cargo nextest run"));
+    const upgradePosition = runs.indexOf(
+      "bun scripts/release/release-upgrades.ts --new-binary target/debug/dbtablesketch",
+    );
+    expect(buildPosition).toBeGreaterThanOrEqual(0);
+    expect(upgradePosition).toBeGreaterThan(buildPosition);
+    // Without the address of the job's PostgreSQL the script ends with its usage.
+    const upgradeStep = ciWorkflow.jobs["server-postgres"]?.steps?.[upgradePosition];
+    expect(upgradeStep?.env?.DBTABLESKETCH_UPGRADE_DATABASE_URL).toContain("@localhost:5432/");
+  });
+
   test("CR-03.11 the file format's schema and fixtures run Rust and JavaScript checks", () => {
     for (const file of [
       "packages/file-format/schema/dbtablesketch.schema.json",
       "packages/file-format/fixtures/valid/blog.dbts.json",
+      "packages/file-format/fixtures/releases/0.1.0-beta.1.dbts.json",
     ]) {
       expect(areasFor([file]).rust, file).toBe(true);
       expect(areasFor([file]).js, file).toBe(true);
