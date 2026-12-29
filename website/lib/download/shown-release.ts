@@ -53,7 +53,15 @@ export type ShownRelease = {
   sha256SumsUrl: string;
   /** While a stable release is shown, the newest beta after it, when there is one. */
   newerBeta?: ShownRelease;
+  /** Every other release with an image, newest first; missing while there is none. */
+  olderReleases?: OlderRelease[];
 };
+
+/** A release the page still offers after a newer one took its place. */
+export type OlderRelease = Pick<
+  ShownRelease,
+  "version" | "channel" | "releaseDate" | "notesUrl" | "dockerImage"
+>;
 
 /** The release's version from its tag (`v0.1.0-beta.1`), or null when the tag is not a release tag. */
 function releaseVersionOf(release: GitHubRelease): Version | null {
@@ -117,6 +125,31 @@ export function pickNewerBeta(
         candidate.version.beta !== null && compareVersions(candidate.version, shownVersion) > 0,
     ),
   );
+}
+
+/**
+ * Every release the page may show besides the ones it offers already, newest first. Each has an
+ * image under its own version, which never changes.
+ */
+export function olderReleasesFrom(
+  releases: GitHubRelease[],
+  offeredReleases: GitHubRelease[],
+  imageName: string,
+): OlderRelease[] {
+  const offeredTags = new Set(offeredReleases.map((release) => release.tag_name));
+  return releaseCandidates(releases)
+    .filter(({ release }) => !offeredTags.has(release.tag_name))
+    .sort((left, right) => compareVersions(right.version, left.version))
+    .map(({ release, version }) => {
+      const versionText = release.tag_name.replace(/^v/, "");
+      return {
+        version: versionText,
+        channel: version.beta === null ? "stable" : "beta",
+        releaseDate: (release.published_at ?? "").slice(0, 10),
+        notesUrl: release.html_url,
+        dockerImage: `${imageName}:${versionText}`,
+      };
+    });
 }
 
 /** The hash in an asset's `sha256:<hex>` digest, or null when GitHub gave none. */

@@ -5,6 +5,7 @@ import { AfterSetupSection } from "@/components/download/after-setup-section";
 import { BinariesSection } from "@/components/download/binaries-section";
 import { DockerSection } from "@/components/download/docker-section";
 import { InstallWithAi } from "@/components/download/install-with-ai";
+import { OlderVersions } from "@/components/download/older-versions";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
 import { appUrl } from "@/lib/layout.shared";
 import { readableDate } from "@/lib/readable-date";
@@ -56,6 +57,7 @@ export default function DownloadPage() {
       </header>
       <DockerSection release={release} />
       <BinariesSection release={release} />
+      <OlderVersions releases={release.olderReleases ?? []} />
       <InstallWithAi release={release} />
       <AfterSetupSection />
       <p className="rounded-xl border border-dashed px-5 py-4 text-sm text-fd-muted-foreground">

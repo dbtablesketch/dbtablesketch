@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { manifestFileName, sumsFileName } from "../../scripts/release/release-assets";
 import {
   type GitHubRelease,
+  olderReleasesFrom,
   pickNewerBeta,
   pickShownRelease,
   type ShownRelease,
@@ -116,8 +117,8 @@ async function readCheckedRelease(
 }
 
 /**
- * The checked shown release, with the newer beta beside a stable one, null when no release has a
- * manifest, or the problems that fail the build.
+ * The checked shown release, with the newer beta beside a stable one and the older releases, null
+ * when no release has a manifest, or the problems that fail the build.
  */
 export async function readShownRelease(
   source: ReleaseSource,
@@ -128,15 +129,27 @@ export async function readShownRelease(
     return { shownRelease: null };
   }
   const shownResult = await readCheckedRelease(source, release);
-  const newerBeta = pickNewerBeta(releases, release);
-  if ("problems" in shownResult || newerBeta === null) {
+  if ("problems" in shownResult) {
     return shownResult;
   }
-  const betaResult = await readCheckedRelease(source, newerBeta);
-  if ("problems" in betaResult) {
-    return betaResult;
+  const { shownRelease } = shownResult;
+  const newerBeta = pickNewerBeta(releases, release);
+  if (newerBeta !== null) {
+    const betaResult = await readCheckedRelease(source, newerBeta);
+    if ("problems" in betaResult) {
+      return betaResult;
+    }
+    shownRelease.newerBeta = betaResult.shownRelease;
   }
-  return { shownRelease: { ...shownResult.shownRelease, newerBeta: betaResult.shownRelease } };
+  const olderReleases = olderReleasesFrom(
+    releases,
+    newerBeta === null ? [release] : [release, newerBeta],
+    shownRelease.dockerImage.slice(0, shownRelease.dockerImage.lastIndexOf(":")),
+  );
+  if (olderReleases.length > 0) {
+    shownRelease.olderReleases = olderReleases;
+  }
+  return { shownRelease };
 }
 
 /** Writes the generated file every page reads. */
