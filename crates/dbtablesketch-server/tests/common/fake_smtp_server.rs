@@ -231,7 +231,7 @@ impl FakeSmtpServer {
 }
 
 /// A new authority, and what a server with a certificate it signed for the host needs.
-fn certificate_for(host: &str) -> (CertificateDer<'static>, TlsAcceptor) {
+pub(super) fn certificate_for(host: &str) -> (CertificateDer<'static>, TlsAcceptor) {
     let authority_key = KeyPair::generate().expect("a key");
     let mut authority_parameters =
         CertificateParams::new(Vec::<String>::new()).expect("no names are valid names");

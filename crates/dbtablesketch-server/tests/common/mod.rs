@@ -14,6 +14,7 @@ pub mod discussion_mails;
 pub mod discussion_steps;
 pub mod email_server;
 pub mod embed_requests;
+pub mod fake_assistant_provider;
 pub mod fake_openid_provider;
 pub mod fake_smtp_server;
 pub mod instance_requests;
