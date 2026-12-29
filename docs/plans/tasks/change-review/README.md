@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 6 The review in the editor (2026-12-29)
 - [x] Part 7 Take to your AI (2026-12-29)
 - [x] Part 8 The answer comes back (2026-12-29)
-- [ ] Part 9 Both builds, and ready
+- [x] Part 9 Both builds, and ready (2026-12-29)
 
 ## Decisions
 
@@ -114,22 +114,51 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D27 (2026-12-29, part 8): whether an answer is about another diagram (D4) is asked only after the core has refused it. Reason: one that names nothing of this diagram never runs, and the ids of thousands of tables are then read only for a refused one.
 - D28 (2026-12-29, part 8): the part for the answer goes with the level (and for a file of a newer version), not while another tab edits the diagram or the code has errors: the review opens then, and says why Apply is off. Reason: both pass, and an answer that was pasted should not go away for them.
 - D29 (2026-12-29, part 8): `docs/wiki/editor/keyboard-shortcuts.md` has one new row. Reason: the required test WS-03.4 holds that page to the app's list of shortcuts; the rest of `docs/wiki/` stays as it is.
+- D30 (2026-12-29, part 9): `show` waits a moment (`tick`) between `onShown` and drawing the review. Reason: a dialog that closes in `onShown` holds the focus until its effects have run, and pulled it out of the review.
+- D31 (2026-12-29, part 9): the times of PR-03.7 are logged by a test without its ID and without a limit (`live-speed.spec.ts`). Reason: the criterion is `proposals-panel`'s, and it must not look tested.
 
 ## Handoff
 
-- Part 9 has begun: the prompts page and `/agents.md` say how a primary key of several columns is written, and the whole way has its tests on both builds. The review takes the focus from the dialog that handed the changes over.
-- Done: part 8. The dialog of Take to your AI has a field for the chat's answer. Show changes opens the review with the changes of all its code blocks, Apply makes them as one undo step and empties the field, and Close comes back to the dialog with the answer in it. In the design preview and the editor.
-- How it is built: `readAnswer` (`read-answer.ts`) finds the changes, a schema in SQL or DBML, or why neither; `json-fault.ts` counts the depth and finds the line of a fault without `JSON.parse`; `answer-ids.ts` has the rule of D4; `AnswerState` (`answer-state.svelte.ts`) holds the text and what was found. The editor gives the dialog `AnswerPorts` (`take-to-ai-source.ts`), or null for somebody who may not edit.
-- For part 9 and `webmcp`: `changeReview.show` takes `onShown` too, called just before the review covers the editor and never for refused changes, to close what handed them over. `ImportFlow.readPastedText(text)` opens Import with a text read as if it had been pasted.
-- Mended from parts 6 and 7, in two commits of their own: the logic of `ChangeReviewState.followEditor` is now in `noteEditor`, which its effect calls, since effects do not run in Vitest here (two tests failed); a new table counts once in the review without its columns (`change-review.spec.ts`); a group of one table says "1 table" (`take-to-ai.spec.ts`); the shortcut in the docs (D29).
-- CI on `8d3150f7`: every job ended. `js`, `e2e (app 2/6)` and `e2e (app 6/6)` failed for what is mended above; all others passed, with part 6's live tests and the pixel comparisons of parts 6 and 7. `CM-11.2 a code too large for a link` (`code-mode-files.spec.ts`) passed at the second try. CI on this part's commit is still open.
-- Not run yet, since no test runs on the laptop: `json-fault.test.ts`, `read-answer.test.ts`, `answer-state.svelte.test.ts`, the new tests in `import-flow.svelte.test.ts` and `change-review-state.svelte.test.ts`, `take-to-ai-answer.spec.ts`, and the changed `take-to-ai-preview.spec.ts` and `design-parity-take-to-ai.spec.ts`. The likeliest to need work: the focus after Close, the golden answers in the preview, and the answer above 10 MB.
-- The size budgets (PF-03.1) have not been measured since part 6: the `js` job stopped before that step.
-- Checked here: prettier and eslint on the changed files, and svelte-check, but for the WebAssembly modules, which are not built here. Nobody has looked at the dialog in a browser yet; the pictures of `take-to-ai-preview.spec.ts` have the new part (`test-results/pictures/`, a day).
-- Checked by the adviser on the commits b37a2df1, 23b28146 and d73c276d and their files, nothing to fix; their CI was still open.
-- Left: part 9. It reads the check runs of this part's commit first. On a server and in a live diagram (`tests/server/take-to-ai.spec.ts`): the golden answers, that the part for the answer comes and goes with the level (AI-10.6; the static tests have only the preview's `?show=view-only` and `?show=can-comment`), and `/draw`. The steps are in `take-to-ai-pages.ts` (`showChangesOf`, `answerField`, `answerFinding`) and the answers in `answer-fixtures.ts`.
-- From part 4, a small task of its own: two columns with `primary_key: true` are the error `multiple_primary_keys`; the patch prompt of Tools (AL-01) and `/agents.md` do not say that a key of several columns needs an index of the kind `primary`.
-- Known limits: a change that does not fit is named by its place and the core's words, which have the id of an object that is gone, not its name. An answer in a quoted block (`> `) is not found. When somebody else's change reaches the server at the same moment as the applied patch, the patch meets it like any batch (RT-01.4); the digest holds for the document this editor has. `edited_since` names only fields of changed objects. Two columns added to a table in another order give the same digest. A new table in a group goes 80 beside its members, and the group's region then grows over that space (part 1). Notes that a selected group brings along are in the text but not in the count beside Selection.
-- Decisions: D1 to D29.
-- Files: `apps/web/src/lib/features/take-to-ai/`, `apps/web/src/lib/features/design-preview/` (`preview-take-to-ai.ts`, `preview-changes.ts`, `preview-change-review.svelte`), `apps/web/src/lib/i18n/take-to-ai-messages.ts`, `apps/web/tests/e2e/` (`take-to-ai-answer.spec.ts`, `answer-fixtures.ts`, `take-to-ai-pages.ts`).
+- Done: part 9, the last. The whole way (copy, ask, paste, look, apply, undo) has its tests in the static build, on `/draw` and in a live diagram with a second person; the levels and a guest on the server. Every check on `d380c162` passed (62 check runs, no flaky test). The commits after it change only plans and docs; #1323 is marked ready once its checks have passed too.
+- Mended from part 8: with the review opened from the dialog the focus was on nothing (D30), a bug that people with a keyboard would meet. Two tests expected the wrong thing: a file never saved says "not saved yet", and after a menu the focus goes back to its button (`take-to-ai-answer.spec.ts`, `change-review.spec.ts`).
+- Mended beside it, in a commit of its own: the prompts page and `/agents.md` say that a primary key of several columns is an index of the kind `primary`; the point is gone from `PROGRESS.md`. Its example is opened in all five dialects (`prompt-links.test.ts`).
+- Looked at: the pictures of the dialog (laptop light, phone dark). Nobody has looked at the review itself but its tests.
+
+Which test proves what (Vitest and Rust in brackets):
+
+| Criterion | Tests |
+| --- | --- |
+| AI-08.1 | (`patch_review.rs`, `reviewed-changes.test.ts`) |
+| AI-08.2 | (`patch_review.rs`) |
+| AI-08.3 | `change-review.spec.ts`, `take-to-ai-whole.spec.ts`, server `take-to-ai.spec.ts` (`patch_review_apply.rs`) |
+| AI-10.1 | `take-to-ai.spec.ts` on both canvases, `take-to-ai-whole.spec.ts`, server `take-to-ai.spec.ts` |
+| AI-10.2 | `take-to-ai.spec.ts`, `take-to-ai-whole.spec.ts` (`answer-text.test.ts`, `answer_fixtures.rs`, `export_fixtures.rs`) |
+| AI-10.3 | `take-to-ai-preview.spec.ts`, `take-to-ai-answer.spec.ts`, server `take-to-ai.spec.ts` on `/draw` |
+| AI-10.4 | `take-to-ai-answer.spec.ts` in five dialects, server `take-to-ai.spec.ts` (`read-answer.test.ts`) |
+| AI-10.5 | `take-to-ai-answer.spec.ts`, server `take-to-ai.spec.ts` (`read-answer.test.ts`, `json-fault.test.ts`, `import-flow.svelte.test.ts`) |
+| AI-10.6 | server `take-to-ai.spec.ts` (view, comment, a guest, a level that changes), `take-to-ai-answer.spec.ts` |
+| AI-10.7 | `take-to-ai-preview.spec.ts`, `take-to-ai-answer.spec.ts` |
+| PR-03.5 | (`patch_review_lists.rs`, `patch_review_digest.rs`) |
+
+Sizes on `d380c162`, gzip, with `develop` and #1310 merged in: first load 179,480 of 190,000; code editor 137,481 of 150,000; all JavaScript 1,089,757 of 1,160,000; `core.wasm` 486,426 of 488,000 (1,574 left, so the next change of the core may need more); `live-core.wasm` 565,816 of 600,000; `import.wasm` 757,264 of 820,000; `dbml.wasm` 401,811 of 406,600; `export.wasm` 259,231 of 269,700; all WebAssembly 1,243,690 of 1,290,000.
+
+For `proposals-panel`:
+
+- PR-03.7 does not hold yet. One run in CI on 2,000 tables, 200 of them changed: opening has a task of 192 ms the first time and 121 ms the second (the review is there after about 0.9 s), and with 10 changes a second from somebody else the longest is 130 ms (5 in 5 seconds). Each is one long task that handles a worker's answer. The first place to look is `reviewedChanges`, whose `compareSides` reads two whole documents there; that is a guess, no profile was made. The `performance` job logs the times again on every run.
+- PR-03.1 to PR-03.4 and PR-03.6 are partly tested here by their names; they are not to be ticked at this task's fold.
+
+For `webmcp`, `proposals-panel` and `assistant-panel`:
+
+- The way in is `changeReview.show({ title, operations, undoLabel, onShown })`, written down with an example in `11-ui-architecture.md`, Review of changes. It resolves with `applied`, `closed` or `refused` (a sentence and the operation's index). It refuses while another review is open (`isOpen`) or something covers the canvas, and may wait for as long as the person looks. It does not check the level: whoever may not edit sees the review with Apply off.
+- `window.reviewChanges` (D22) is still used by `change-review.spec.ts`, `design-parity-change-review.spec.ts`, `change-review-live.spec.ts` and the speed log.
+
+For `proposals-server`, `mcp-server` and `assistant-server`:
+
+- New ids: the core's request `patch.review` with `gives_ids: true` (`patch_review_request` in `editing/patch_review.rs`, by `LinkIds::for_document` in `editing/link_ids.rs`); its `ops` have the ids and the places.
+- The text with ids: the export `markdown_ai` with `with_ids: true` and, on a server, `revision` (`object_ids_text` in `export/object_ids_text.rs`).
+
+- Known limits: a change that does not fit is named by its place and the core's words, which have the id of an object that is gone, not its name. An answer in a quoted block (`> `) is not found. When somebody else's change reaches the server at the same moment as the applied patch, the patch meets it like any batch (RT-01.4). `edited_since` names only fields of changed objects. Two columns added to a table in another order give the same digest. A new table in a group goes 80 beside its members, and the group's region then grows over that space (part 1). Notes that a selected group brings along are in the text but not in the count beside Selection.
+- Left: nothing in this plan. The adviser checks part 9, merges and folds.
+- Decisions: D1 to D31.
+- Files: `apps/web/src/lib/features/{take-to-ai,change-review}/`, `apps/web/tests/server/take-to-ai.spec.ts`, `apps/web/tests/e2e/take-to-ai-whole*.ts`, `apps/web/tests/performance/live-speed.spec.ts`, `docs/plans/11-ui-architecture.md`.
 - Open questions: none.
