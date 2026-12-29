@@ -4,6 +4,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+import { newestReleaseCount, olderPageSize } from "../../lib/changelog/changelog-pages";
 import { loadChangelog, type ShownChangelogRelease } from "../../lib/changelog/load-changelog";
 import { docsPageOrder, sidebarLinkOrder } from "../../lib/docs/docs-page-order";
 import { basePath } from "../../playwright.config";
@@ -142,11 +143,15 @@ test.describe("Pages site", () => {
       return;
     }
 
-    const showOlder = page.getByRole("button", { name: "Show older releases" });
-    while ((await showOlder.count()) > 0) {
-      await showOlder.click();
+    // The page holds the newest releases only, and each click loads a few older ones.
+    let shownCount = Math.min(newestReleaseCount, releases.length);
+    await expect(releaseSections).toHaveCount(shownCount);
+    while (shownCount < releases.length) {
+      await page.getByRole("button", { name: "Show older releases" }).click();
+      shownCount = Math.min(shownCount + olderPageSize, releases.length);
+      await expect(releaseSections).toHaveCount(shownCount);
     }
-    await expect(releaseSections).toHaveCount(releases.length);
+    await expect(page.getByRole("button", { name: "Show older releases" })).toHaveCount(0);
     for (const [index, release] of releases.entries()) {
       const releaseSection = releaseSections.nth(index);
       await expect(releaseSection.getByRole("heading", { level: 2 })).toHaveText(release.version);

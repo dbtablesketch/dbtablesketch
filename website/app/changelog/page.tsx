@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 
 import { ChangelogBrowser } from "@/components/changelog/changelog-browser";
+import { newestReleaseCount, olderPageCount } from "@/lib/changelog/changelog-pages";
+import { countByHeading } from "@/lib/changelog/changelog-view";
 import { loadChangelog } from "@/lib/changelog/load-changelog";
+import { repositoryUrl } from "@/lib/community-links";
 
 export const metadata: Metadata = {
   title: "Changelog",
@@ -11,7 +14,6 @@ export const metadata: Metadata = {
 /** Without JavaScript nothing opens, so every entry shows whole and the tools are left out. */
 const noScriptStyle = `
 li.changelog-waiting { display: flex; }
-div.changelog-waiting { display: block; }
 .changelog-clamped { display: block; overflow: visible; }
 .changelog-tools, .changelog-more { display: none; }
 `;
@@ -19,6 +21,7 @@ div.changelog-waiting { display: block; }
 /** What each GitHub release changed, read when the site is built (WS-06). */
 export default function ChangelogPage() {
   const releases = loadChangelog();
+  const olderFileCount = olderPageCount(releases.length);
 
   return (
     <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 pt-12 pb-16 sm:pt-16">
@@ -32,7 +35,25 @@ export default function ChangelogPage() {
           it.
         </p>
       </header>
-      {releases.length > 0 && <ChangelogBrowser releases={releases} />}
+      {releases.length > 0 && (
+        <ChangelogBrowser
+          newestReleases={releases.slice(0, newestReleaseCount)}
+          olderPageCount={olderFileCount}
+          counts={countByHeading(releases)}
+          hasStable={releases.some((release) => release.channel === "stable")}
+        />
+      )}
+      {olderFileCount > 0 && (
+        <noscript>
+          <p>
+            Older releases are{" "}
+            <a className="text-blueprint underline" href={`${repositoryUrl}/releases`}>
+              on GitHub
+            </a>
+            .
+          </p>
+        </noscript>
+      )}
     </div>
   );
 }
