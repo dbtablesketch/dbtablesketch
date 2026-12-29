@@ -117,5 +117,6 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Sizes: the image's budget is 26,740,000 bytes (D15); this part's size is not measured yet.
 - Decisions: D1 to D19.
 - Files: `import_places.rs`, `import_thread.rs`, `made_diagram.rs`, `service.rs`, `state.rs`, `error.rs`, `json_body.rs`, `main.rs`, `openapi/v1.json`, the two new test files, `running_server.rs` (`is_running`), `server-tests-on-both-databases.ts`, `.config/nextest.toml`, `09-core-interface.md`, `CHANGELOG.md`.
+- Checked by the adviser on the commit, the places, the spawned task, the panic hook and the codes were read; nothing to fix
 - Left: parts 5 and 6.
 - Open questions: none.

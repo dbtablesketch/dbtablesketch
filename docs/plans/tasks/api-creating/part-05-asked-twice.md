@@ -19,6 +19,9 @@ A script that lost the answer asks again without a second diagram.
 - What counts as the same body: the bytes as they were sent, by their SHA-256. A JSON text with other white space is another body, and the description says so.
 - `crates/dbtablesketch-server/src/features/api_tokens/daily_clean_up.rs` deletes old tokens each day: the keys older than 24 hours go there too, and are ignored before that by their time.
 - The answer to the second request is made from the stored diagram as it is now; `warnings` and `skipped` of the first are not stored. AP-06.6 says that it answers with the first diagram: decide whether the lists are empty then, and say it in the description.
+- `assistant-server` runs beside this task and has a migration 0025 of its own. This task merges first and takes 0025; the other moves up when it brings develop in. Nothing to do here but to look at develop before the number is final.
+- A key's row must be freed on every way out of the spawned task, a panic in the import included, and it must not be written while the request only waits for a place unless `still_creating` is what a second request should get then: say in Decisions which it is.
+- Begin with the check runs of `866d736c`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
