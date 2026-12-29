@@ -33,7 +33,7 @@ export function startPanel(
   level: AccessLevel = "comment",
   ports: Pick<DiscussionsPorts, "whenDiagramStored" | "tellOfAttaching"> = {},
 ) {
-  const server = new FakeDiscussions();
+  const server = new FakeDiscussions({ people: [ada, omar] });
   const requests = server.requestsOf(ada, level);
   for (const name of Object.keys(requests) as (keyof DiscussionRequests)[]) {
     vi.spyOn(requests, name);

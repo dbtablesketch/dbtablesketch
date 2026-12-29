@@ -3,28 +3,46 @@
 // discussions-panel plan) and goes when it was sent or given up.
 import { SvelteMap } from "svelte/reactivity";
 
-import type { DiscussionAnchor } from "#lib/server-api/discussions-client.ts";
+import type {
+  DiscussionAnchor,
+  DiscussionParticipant,
+} from "#lib/server-api/discussions-client.ts";
 
 import {
   anchorNotFoundCode,
   discussionProblemOf,
+  mentionNotAllowedCode,
   type DiscussionProblem,
 } from "./discussion-problem.ts";
+import {
+  editedField,
+  emptyFieldText,
+  fieldTextOf,
+  isSameFieldText,
+  joinedFieldTexts,
+  storedTextOf,
+  withMention,
+  type FieldText,
+} from "./mention-text.ts";
+import type { MentionablePeople } from "./mentionable-people.svelte.ts";
 
 /** The ids a text is sent with. An answer uses only the message's. */
 export type DraftIds = { threadId: string; messageId: string };
 
-export type SentText = DraftIds & { text: string };
+/** The text as it is stored, and the people it mentions. */
+export type SentText = DraftIds & { text: string; mentions: DiscussionParticipant[] };
 
-/** What the drafts need from outside: ids as the server takes them, and words. */
+/** What the drafts need from outside: ids as the server takes them, whom to mention, and words. */
 export type DraftTools = {
   /** A new UUID v7. */
   makeId(): string;
+  mentionable: MentionablePeople;
   unexpectedAnswer: string;
 };
 
 export class MessageDraft {
-  text = $state("");
+  /** What stands in the field, with the places of the people chosen in it (DS-09.1). */
+  #field = $state.raw<FieldText>(emptyFieldText);
   /**
    * The text that is on its way, null when none is. It is in `text` too until it is stored, so the
    * field is empty to look at and takes nothing meanwhile.
@@ -34,7 +52,7 @@ export class MessageDraft {
   problem = $state.raw<DiscussionProblem | null>(null);
 
   /** What the message had before, for one that is being changed. */
-  readonly originalText: string;
+  readonly #original: FieldText;
   readonly #tools: DraftTools;
   /**
    * The ids of the last text sent. Another text gets others, or its answer would be the old one, and so
@@ -42,15 +60,53 @@ export class MessageDraft {
    */
   #lastSent: (SentText & { target: string | null }) | null = null;
 
-  constructor(tools: DraftTools, originalText = "") {
+  constructor(tools: DraftTools, original = emptyFieldText) {
     this.#tools = tools;
-    this.originalText = originalText;
-    this.text = originalText;
+    this.#original = original;
+    this.#field = original;
+  }
+
+  /** As the field shows it, with names. */
+  get text(): string {
+    return this.#field.text;
+  }
+
+  set text(text: string) {
+    this.edit(text, null);
+  }
+
+  get field(): FieldText {
+    return this.#field;
+  }
+
+  /** As it is sent, whose length counts. */
+  get storedText(): string {
+    return storedTextOf(this.#field);
+  }
+
+  /** Who may be mentioned in it. */
+  get mentionable(): MentionablePeople {
+    return this.#tools.mentionable;
+  }
+
+  /** Takes what was typed, with the cursor after it. */
+  edit(text: string, cursor: number | null): void {
+    this.#field = editedField(this.#field, text, cursor);
+  }
+
+  /** Mentions somebody whose `@Name` was put in at this place. */
+  mention(start: number, person: DiscussionParticipant): void {
+    this.#field = withMention(this.#field, start, person);
+  }
+
+  /** Whether it is what the message had before. */
+  get isUnchanged(): boolean {
+    return isSameFieldText(this.#field, this.#original);
   }
 
   /** Whether something would be lost with it. */
   get isUnsent(): boolean {
-    return this.text.trim() !== "" && this.text !== this.originalText;
+    return this.text.trim() !== "" && !this.isUnchanged;
   }
 
   /**
@@ -65,6 +121,7 @@ export class MessageDraft {
     if (this.sending !== null || this.text.trim() === "") {
       return null;
     }
+    const sentField = this.#field;
     const sentText = this.#sentTextFor(target);
     this.sending = sentText;
     this.problem = null;
@@ -72,15 +129,19 @@ export class MessageDraft {
       const stored = await request(sentText);
       this.#lastSent = null;
       // What was typed in the meantime is the next text.
-      if (this.text === sentText.text) {
-        this.text = "";
+      if (isSameFieldText(this.#field, sentField)) {
+        this.#field = emptyFieldText;
       }
       return stored;
     } catch (error) {
-      if (this.text !== sentText.text) {
-        this.text = [sentText.text, this.text].filter((text) => text.trim() !== "").join("\n\n");
+      if (!isSameFieldText(this.#field, sentField)) {
+        this.#field =
+          this.text.trim() === "" ? sentField : joinedFieldTexts(sentField, this.#field);
       }
       this.problem = discussionProblemOf(error, this.#tools.unexpectedAnswer);
+      if (this.problem.code === mentionNotAllowedCode) {
+        this.mentionable.forget();
+      }
       if (this.problem.code === "id_taken") {
         this.#lastSent = null;
       } else if (this.problem.code === anchorNotFoundCode && this.#lastSent !== null) {
@@ -95,11 +156,14 @@ export class MessageDraft {
 
   #sentTextFor(target: string): SentText {
     const last = this.#lastSent;
+    const { storedText: text } = this;
     const isSentAgain =
-      last !== null && last.text === this.text && (last.target === null || last.target === target);
-    const sentText: SentText = isSentAgain
-      ? { threadId: last.threadId, messageId: last.messageId, text: last.text }
-      : { threadId: this.#tools.makeId(), messageId: this.#tools.makeId(), text: this.text };
+      last !== null && last.text === text && (last.target === null || last.target === target);
+    const ids: DraftIds = isSentAgain
+      ? { threadId: last.threadId, messageId: last.messageId }
+      : { threadId: this.#tools.makeId(), messageId: this.#tools.makeId() };
+    const mentions = this.#field.mentions.map(({ person }) => person);
+    const sentText: SentText = { ...ids, text, mentions };
     this.#lastSent = { ...sentText, target };
     return sentText;
   }
@@ -148,7 +212,12 @@ export class MessageDrafts {
   }
 
   /** Begins to change a message with exactly what was typed, or goes on where the person was. */
-  startChange(threadId: string, messageId: string, originalText: string): MessageDraft {
+  startChange(
+    threadId: string,
+    messageId: string,
+    originalText: string,
+    mentions: readonly DiscussionParticipant[] = [],
+  ): MessageDraft {
     let changes = this.#changes.get(threadId);
     if (changes === undefined) {
       changes = new SvelteMap();
@@ -156,7 +225,7 @@ export class MessageDrafts {
     }
     let draft = changes.get(messageId);
     if (draft === undefined) {
-      draft = new MessageDraft(this.#tools, originalText);
+      draft = new MessageDraft(this.#tools, fieldTextOf(originalText, mentions));
       changes.set(messageId, draft);
     }
     return draft;

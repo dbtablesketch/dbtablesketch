@@ -1,4 +1,7 @@
 // The first words of a message for the list of discussions: one line, without the marks.
+import type { DiscussionParticipant } from "#lib/server-api/discussions-client.ts";
+
+import { withoutCutMention } from "../mention-text.ts";
 import type { InlineNode, MessageNode } from "./message-nodes.ts";
 import { readMessage } from "./read-message.ts";
 
@@ -8,14 +11,19 @@ const readLength = 1000;
 const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /** At most `maximumLength` characters as a person counts them: an emoji is never cut in two. */
-export function plainBeginning(text: string, maximumLength = 120): string {
+export function plainBeginning(
+  text: string,
+  mentions: readonly DiscussionParticipant[] = [],
+  maximumLength = 120,
+): string {
   const trimmedText = text.trim();
-  const line = readMessage(trimmedText.slice(0, readLength))
+  const isReadInPart = trimmedText.length > readLength;
+  const readText = trimmedText.slice(0, readLength);
+  const line = readMessage(isReadInPart ? withoutCutMention(readText) : readText, mentions)
     .map(blockText)
     .join(" ")
     .replace(/\s+/g, " ")
     .trim();
-  const isReadInPart = trimmedText.length > readLength;
   let characterCount = 0;
   for (const { index } of characters.segment(line)) {
     if (characterCount === maximumLength) {
@@ -44,6 +52,8 @@ function inlineText(inline: InlineNode): string {
     case "text":
     case "code":
       return inline.text;
+    case "mention":
+      return `@${inline.name}`;
     case "break":
       return " ";
     case "bold":

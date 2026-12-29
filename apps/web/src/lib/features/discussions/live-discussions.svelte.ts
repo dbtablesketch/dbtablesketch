@@ -98,10 +98,12 @@ export class LiveDiscussions {
       panel()?.readAgain(true);
       return;
     }
-    // The numbers hang on what else is unread and on where the discussion was, which no event has.
-    if (news.kind !== "message_changed") {
+    const isOwn = news.user_id === this.#ownUserId;
+    // The numbers hang on what else is unread and on where the discussion was, which no event has. A
+    // changed message may mention the person now, or no more, unless they changed it themself.
+    if (news.kind !== "message_changed" || !isOwn) {
       void summary.read(count);
     }
-    panel()?.takeEvent(news, news.user_id === this.#ownUserId);
+    panel()?.takeEvent(news, isOwn);
   }
 }

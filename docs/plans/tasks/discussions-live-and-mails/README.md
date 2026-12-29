@@ -77,7 +77,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Live panel and badges (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [x] Part 3 Writing undisturbed (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [x] Part 4 Mentions on the server (2026-12-29; its tests have not run yet, CI on the commit is open)
-- [ ] Part 5 Mentions in the field
+- [x] Part 5 Mentions in the field (2026-12-29; its tests have not run yet, CI on the commit is open)
 - [ ] Part 6 Mails
 - [ ] Part 7 Settings, and ready
 
@@ -109,29 +109,27 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D24 (2026-12-29, part 4): a mention has its own read mark, `is_read`, and the count of the write that made it, `stored_at_count`. Reason: it can be older than the person's first look (DS-03.6), or come with a change of a message they have read; neither the thread's mark nor `read_before` can say that.
 - D25 (2026-12-29, part 4): the person themself and a suspended account are not offered, so a mention of either is refused as any other; a guest is offered those who have written and can still open the diagram. Reason: one query decides what is offered and what is refused, so they cannot differ.
 - D26 (2026-12-29, part 4): the list has `first_message_mentions` beside the beginning, with only the people in it, and the beginning ends before a mention that the cut goes through. Reason: the list shows names too, and half an id is nothing to read.
+- D27 (2026-12-29, part 5): the field stays a plain `textarea` with a listbox (`aria-autocomplete`, `aria-activedescendant`), not a `combobox`. Reason: HTML allows no other role on a `textarea`, and axe reports one.
+- D28 (2026-12-29, part 5, from the adviser): a message that mentions somebody since a change is marked once more when its own end is seen, whatever number was marked before. A mark for a newer message clears it too, as the server counts it. Reason: the dot would stay on a thread whose messages were all read.
+- D29 (2026-12-29, part 5): the numbers are read again after somebody else's changed text too (in place of D14's exception), and the list when that thread is unread or the text mentions anybody. Reason: a mention can come or go with a change, and only the server knows whether it was seen.
+- D30 (2026-12-29, part 5): the length that counts is that of the stored text, with ids. Reason: the server counts that one.
+- D31 (2026-12-29, part 5): `discussionsPanelGzipBytes` goes from 45,000 to 51,000: 45,756 measured, plus about 10%, rounded up to the next kB, the rule it was set by. Reason: the live panel of parts 2 and 3 and the mentions; they add no dependency.
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4:
-  - `mentions.rs`: `mentioned_ids(text)`, each `@{<id>}` once and at most 50, and `without_cut_mention` for the list's beginning. The service puts the ids into `NewMessage` and `NewText` (`mentioned_user_ids`).
-  - Migration 0022, `discussion_mentions` with `stored_at_count` and `is_read` (D24). `is_unread_sql` looks at the person's unread mentions beside the old rule; both ways of reading set `is_read`, and answer that the mark moved when only a mention was read, so the other tabs are told.
-  - `SELECT_MENTIONABLE_PEOPLE` in `discussion_sql.rs` is the one query for what is offered (`GET .../discussions/people`, a bare list of `id` and `name`) and for what a write refuses (422 `mention_not_allowed`, in the write's transaction, only for whom the text newly mentions). Everybody with a level comes from `people_with_level_sql` in `infrastructure/db/mod.rs`, which the count of who loses access by a move uses too.
-  - Every message has `mentions`, in answers and events; a thread in the list has `first_message_mentions` (D26). A message sent again is not judged again.
-  - Deleting an account writes `@{deleted}` in the place of its id (D23). On PostgreSQL the deletion locks the diagrams that mention the person too, and a changed message stores its mentions before its text, so the two do not wait for each other.
-  - The type `LiveDiscussionMessageBody` and the shared examples in `live-messages.json` have `mentions`; the app does not read them yet.
-- Checked on the laptop: `bun run check`, `cargo clippy` for the server with its tests, `cargo fmt --check`.
-- Part 3's commit (`a96b491a`): every job passed, server e2e with part 3's new tests, both Rust jobs and the Docker image among them; `acceptance` was still running when part 4 pushed. Nothing had to be mended.
-- `live_batch_speed` on 2,000 tables there, the slowest of 100 beside storing it, SQLite and PostgreSQL: moving a table 4.7 and 7.7 ms, renaming a column 0.5 and 0.7, adding a table 3.8 and 2.5, of 20; storing one 7.4 ms at most. Before (`docs/plans/archive/live-editor/README.md`): 4.5 and 6.6, 0.4 and 0.7, 4.1 and 4.8; 2.8 at most. So part 1's Done when holds.
-- The Docker image there: 21,556,734 bytes of 23,750,000. The summary of 500 threads with 20 messages on PostgreSQL: 14.8 ms, all unread; part 4 adds the mentions to it, so compare in its run (`ds_03_7_the_summary_of_500_threads`).
-- Not run yet, CI on the part's commit is open: `tests/discussion_mentions.rs` (9 tests), two new tests in `tests/discussion_marks.rs`, the unit tests of `mentions.rs`, the shared examples (Rust and `live.test.ts`), and the mentions in `discuss_library` (DS-07.1), `tests/discussion_deleting.rs` (DS-01.7) and `tests/live_discussions.rs` (RT-03.2).
-- For part 5, first: read the check runs of part 4's commit and fix what failed. Then:
-  - A mention added by a change makes a read thread unread again on the server, and the app does not follow it yet: `live-discussions.svelte.ts` reads no numbers after `message_changed`, and `threads-after-event.ts` leaves `isUnread` as it was. Both have to look whether `mentions` has the person's own id. The rows' names are in `first_message_mentions`.
-  - In the text `@{deleted}` is "Deleted account". An id that is not in `mentions` is plain text.
-  - `telling-server-under-test.ts` sends `mentions: []`, and `fake-discussions.ts` knows no mentions. `CHANGELOG.md` has no line about mentions yet, since nobody can write one.
-- For part 6: whom a change newly mentions is `new_mentions` in `discussion_sql.rs`, inside the transaction; the service is not told yet.
-- How long an event takes until it shows is written nowhere: the tests of RT-03.1 and RT-03.5 passed with their limit of one second, and a passed test keeps no trace.
-- Checked by the adviser on Status, D23 to D26, Handoff, the numbers of live_batch_speed and most of the diff of the server. Its new tests had not run yet
-- Left: parts 5 to 7.
-- Decisions: D1 to D26; D23 to D26 are new.
-- Files: `crates/dbtablesketch-server/migrations/` (0022), `crates/dbtablesketch-server/src/features/discussions/`, `crates/dbtablesketch-server/src/infrastructure/db/`, `crates/dbtablesketch-server/tests/`, `packages/core-protocol/`, `docs/plans/06-data-model.md`, `docs/plans/09-core-interface.md`.
+- Done: parts 1 to 5. Part 5:
+  - `mention-text.ts`: the field's text with the places of the people chosen (`FieldText`), to and from the stored text, moving with each edit; the cursor tells two equal names apart. `MessageDraft` keeps it: `text` is with names, `storedText` with ids. A name that was edited is plain text (D6).
+  - `mention-choice.svelte.ts` and `mention-menu.svelte`: the list at the field, over or under it, in the browser's top layer. `mentionable-people.svelte.ts` reads `GET .../discussions/people` at the first `@`, and again after the panel was opened anew or a mention was refused.
+  - `readMessage(text, mentions, readerId)` makes a node for each mention, also in what shows as typed; in code it is the name as text. One's own is marked (`data-mention="reader"`).
+  - `mention_not_allowed` keeps the text and says that somebody mentioned can no longer open the diagram.
+  - Unread by a change (D28, D29): `isToSeeAgain` and `markSeenAgain` in `thread-state.svelte.ts`, sent when the end of that message is in view.
+  - The pretend server knows people, mentions and their read marks. The preview's discussion about `orders` has a message with mentions; an `@` in a field shows the list.
+- Checked on the laptop: `bun run check`, and the build for a server: the Discussions panel has 45,756 bytes of now 51,000 (D31; 42,282 on part 4's commit, 40,385 before this plan).
+- Part 4's commit (`7012ec9c`): every check passed, its new Rust tests on SQLite and PostgreSQL among them, so nothing had to be mended. One server e2e test was flaky and passed on its second try: TM-08.9 in `single-sign-on-account.spec.ts:150`. The Docker image has 21,589,310 bytes of 23,750,000. The summary of 500 threads on PostgreSQL takes 19.6 ms, all unread (14.8 before the mentions).
+- Not run yet, CI on the part's commit is open: `mention-text.test.ts`, `mention-choice.svelte.test.ts`, new tests in `live-discussions.svelte.test.ts`, `message-drafts.svelte.test.ts`, `fake-discussions.test.ts`, `discussions-client.test.ts` and `message-text/`, and the server e2e files `discussions-mentions.spec.ts` (4 tests) and `discussions-mentions-preview.spec.ts` (light and dark, axe).
+- For part 6, first: read the check runs of part 5's commit and fix what failed. Then: whom a change newly mentions is `new_mentions` in `discussion_sql.rs`, inside the transaction; the service is not told yet.
+- Known limit: without a live connection, a mention that a change adds to a message on an older page that is not loaded is unread until the thread is opened anew.
+- Left: parts 6 and 7.
+- Decisions: D1 to D31; D27 to D31 are new.
+- Files: `apps/web/src/lib/features/discussions/`, `apps/web/src/lib/server-api/discussions-client.ts`, `apps/web/src/lib/i18n/discussion-messages.ts`, `apps/web/src/lib/features/design-preview/preview-discussions.ts`, `apps/web/tests/server/`, `performance-budgets.json`, `CHANGELOG.md`.
 - Open questions: none.

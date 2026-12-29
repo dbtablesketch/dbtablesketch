@@ -17,6 +17,7 @@ const messageOf = (
   number,
   author,
   text,
+  mentions: [],
   createdAt: "2026-12-28T10:00:00Z",
   editedAt: null,
 });

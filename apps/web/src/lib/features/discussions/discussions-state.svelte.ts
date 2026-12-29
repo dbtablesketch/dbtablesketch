@@ -15,6 +15,7 @@ import type {
 import { AttachMode, type TellOfAttaching } from "./attach-mode.svelte.ts";
 import { discussionProblemOf, type DiscussionProblem } from "./discussion-problem.ts";
 import { MessageDrafts, type NewThreadDraft } from "./message-drafts.svelte.ts";
+import { MentionablePeople } from "./mentionable-people.svelte.ts";
 import { readFirstThreads, readNextThreads, type ReadThreads } from "./thread-list-pages.ts";
 import { ThreadState, type ThreadTools } from "./thread-state.svelte.ts";
 import { threadsAfterEvent } from "./threads-after-event.ts";
@@ -77,6 +78,7 @@ export class DiscussionsState {
   readonly #unexpectedAnswer: string;
   readonly #whenDiagramStored: (() => Promise<void>) | undefined;
   readonly #threadTools: ThreadTools;
+  readonly #mentionable: MentionablePeople;
   /** Counts the lists asked for, since only the answer to the last one counts. */
   #readCount = 0;
   /** The count that the list has to have, told since it is being read. */
@@ -87,7 +89,12 @@ export class DiscussionsState {
     this.#requests = requests;
     this.#unexpectedAnswer = unexpectedAnswer;
     this.#whenDiagramStored = ports.whenDiagramStored;
-    this.drafts = new MessageDrafts({ makeId: () => ports.makeId(), unexpectedAnswer });
+    this.#mentionable = new MentionablePeople(() => requests.readPeople());
+    this.drafts = new MessageDrafts({
+      makeId: () => ports.makeId(),
+      mentionable: this.#mentionable,
+      unexpectedAnswer,
+    });
     this.attachMode = new AttachMode(ports.tellOfAttaching ?? (() => {}));
     this.#threadTools = {
       requests,
@@ -99,6 +106,7 @@ export class DiscussionsState {
         onChanged: (thread) => this.#takeChange(thread),
         onDeleted: () => this.showList(),
         onRead: (thread) => this.#takeRead(thread.id),
+        onSeenAgain: (thread, number) => this.takeReadMark(thread.id, number),
       },
     };
   }
@@ -117,6 +125,7 @@ export class DiscussionsState {
    * visible (D4 of the discussions-panel plan).
    */
   async load(): Promise<void> {
+    this.#mentionable.forget();
     await Promise.all([this.#readList(), this.openThread?.load()]);
   }
 

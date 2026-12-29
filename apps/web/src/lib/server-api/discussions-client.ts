@@ -1,4 +1,4 @@
-// The discussions of one diagram (DS-01 to DS-06): the twelve requests of
+// The discussions of one diagram (DS-01 to DS-06, DS-09.2): the thirteen requests of
 // crates/dbtablesketch-server/src/features/discussions/routes.rs. Every answer is checked field by
 // field, so what the panel gets has the shape its types say. Every failure is an `AuthRequestError`
 // (server-api-request.ts).
@@ -25,8 +25,10 @@ export type DiscussionMessage = {
   /** Its place in the thread. Numbers of deleted messages are missing. */
   number: number;
   author: DiscussionParticipant | null;
-  /** As typed, null for a deleted first message. */
+  /** As typed, with `@{id}` for each mention; null for a deleted first message. */
   text: string | null;
+  /** The people whose ids stand in the text, by the names they have now (DS-09.1). */
+  mentions: DiscussionParticipant[];
   /** RFC 3339 text, as every time here. */
   createdAt: string;
   /** When the text was last changed, null for never. */
@@ -66,6 +68,8 @@ export type ListedThread = {
   anchor: DiscussionAnchor;
   /** The first 300 characters of the first message as typed, null when that one was deleted. */
   firstMessageBeginning: string | null;
+  /** The people that beginning mentions. */
+  firstMessageMentions: DiscussionParticipant[];
   answerCount: number;
   newestMessage: { author: DiscussionParticipant | null; createdAt: string };
   /** Whether somebody else wrote in it what the person has not seen. */
@@ -102,7 +106,10 @@ export type NewThread = {
 
 export type NewMessage = { messageId: string; text: string };
 
-/** The requests about one diagram's discussions, which the panel's state is given. */
+/**
+ * The requests about one diagram's discussions, which the panel's state is given. A text that newly
+ * mentions somebody who is not among `readPeople` is refused with 422 `mention_not_allowed`.
+ */
 export interface DiscussionRequests {
   /** 422 `anchor_not_found` for an object that the stored diagram does not have, 409 `id_taken`. */
   startThread(newThread: NewThread): Promise<StartedThread>;
@@ -120,6 +127,8 @@ export interface DiscussionRequests {
     object: DiscussedObjectId | null,
   ): Promise<ThreadListPage>;
   readSummary(): Promise<DiscussionSummary>;
+  /** Everybody the person may mention, in no order (DS-09.2). It needs comment. */
+  readPeople(): Promise<DiscussionParticipant[]>;
   /** With the count of the list or the summary that the person has seen. */
   markAllRead(discussionCount: number): Promise<void>;
   /** The newest 100 messages, or the 100 before the cursor, in their order. */
@@ -197,6 +206,11 @@ export class DiscussionsClient implements DiscussionRequests {
   async readSummary(): Promise<DiscussionSummary> {
     const path = `${this.#discussionsPath}/summary`;
     return this.#read(await this.#requester.send<unknown>("GET", path), summaryOf);
+  }
+
+  async readPeople(): Promise<DiscussionParticipant[]> {
+    const people = await this.#requester.send<unknown>("GET", `${this.#discussionsPath}/people`);
+    return this.#read({ people }, (body) => listIn(body, "people", participantOf));
   }
 
   async markAllRead(discussionCount: number): Promise<void> {
@@ -300,13 +314,13 @@ function listIn<Entry>(body: Body, field: string, entryOf: (body: Body) => Entry
 const optionalTextIn = (body: Body, field: string): string | null =>
   body[field] === null ? null : textIn(body, field);
 
-function participantIn(body: Body, field: string): DiscussionParticipant | null {
-  if (body[field] === null) {
-    return null;
-  }
-  const participant = bodyOf(body[field]);
-  return { id: textIn(participant, "id"), name: textIn(participant, "name") };
-}
+const participantOf = (body: Body): DiscussionParticipant => ({
+  id: textIn(body, "id"),
+  name: textIn(body, "name"),
+});
+
+const participantIn = (body: Body, field: string): DiscussionParticipant | null =>
+  body[field] === null ? null : participantOf(bodyOf(body[field]));
 
 function anchorIn(body: Body): DiscussionAnchor {
   const anchor = bodyOf(body.anchor);
@@ -337,6 +351,7 @@ export const messageOf = (body: Body): DiscussionMessage => ({
   number: numberIn(body, "number"),
   author: participantIn(body, "author"),
   text: optionalTextIn(body, "text"),
+  mentions: listIn(body, "mentions", participantOf),
   createdAt: textIn(body, "created_at"),
   editedAt: optionalTextIn(body, "edited_at"),
 });
@@ -369,6 +384,7 @@ function listedThreadOf(body: Body): ListedThread {
     id: textIn(body, "id"),
     anchor: anchorIn(body),
     firstMessageBeginning: optionalTextIn(body, "first_message_beginning"),
+    firstMessageMentions: listIn(body, "first_message_mentions", participantOf),
     answerCount: numberIn(body, "answer_count"),
     newestMessage: {
       author: participantIn(newestMessage, "author"),

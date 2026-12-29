@@ -1,9 +1,10 @@
 // Text that is not sent yet: it stays until it is stored, and goes out with the same ids (DS-01.6).
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 import { heldBack, noConnection } from "./discussions-under-test.ts";
+import { MentionablePeople } from "./mentionable-people.svelte.ts";
 import { MessageDraft, MessageDrafts, type SentText } from "./message-drafts.svelte.ts";
 
 function draftTools() {
@@ -13,6 +14,7 @@ function draftTools() {
       idCount += 1;
       return `id ${idCount}`;
     },
+    mentionable: new MentionablePeople(async () => []),
     unexpectedAnswer: "Odd answer.",
   };
 }
@@ -164,4 +166,48 @@ test("DS-02.7 unsent text is kept apart for each thread, a new one and each chan
 
   drafts.newThread.text = "A new one";
   expect(drafts.hasUnsentText).toBe(true);
+});
+
+test("DS-09.1 a mention goes out as its id, and one that is refused keeps the text and says why", async () => {
+  const omar = { id: "omar", name: "Omar" };
+  const readPeople = vi.fn(async () => [omar]);
+  const tools = { ...draftTools(), mentionable: new MentionablePeople(readPeople) };
+  const draft = new MessageDraft(tools);
+  await tools.mentionable.read();
+  draft.edit("Ask @Omar ", 10);
+  draft.mention(4, omar);
+  const refused = new AuthRequestError({
+    code: "mention_not_allowed",
+    message: "Not here.",
+    status: 422,
+  });
+  const { sentTexts, request } = requestFailingWith(refused);
+  expect(await draft.send(request)).toBeNull();
+  expect(sentTexts[0]).toMatchObject({ text: "Ask @{omar} ", mentions: [omar] });
+  expect(draft.text).toBe("Ask @Omar ");
+  expect(draft.problem?.reason).toContain("can no longer open this diagram");
+  // Whoever may be mentioned is read anew.
+  await tools.mentionable.read();
+  expect(readPeople).toHaveBeenCalledTimes(2);
+
+  // The same letters without the mention are another text.
+  draft.edit("Ask Omar ", 4);
+  draft.edit("Ask @Omar ", 5);
+  expect(await draft.send(request)).toBe("stored");
+  expect(sentTexts[1]?.text).toBe("Ask @Omar ");
+  expect(sentTexts[1]?.messageId).not.toBe(sentTexts[0]?.messageId);
+  expect(draft.field).toEqual({ text: "", mentions: [] });
+});
+
+test("DS-09.1 a changed message shows names, and is unchanged with the same people alone", () => {
+  const omar = { id: "omar", name: "Omar" };
+  const drafts = new MessageDrafts(draftTools());
+  const change = drafts.startChange("thread", "message", "Ask @{omar}", [omar]);
+  expect(change.text).toBe("Ask @Omar");
+  expect(change.storedText).toBe("Ask @{omar}");
+  expect(change.isUnchanged).toBe(true);
+  change.text = "Ask @Oma";
+  change.text = "Ask @Omar";
+  expect(change.isUnchanged).toBe(false);
+  expect(change.isUnsent).toBe(true);
 });

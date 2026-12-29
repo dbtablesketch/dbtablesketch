@@ -98,6 +98,7 @@ async function createPreviewDiscussions(
   // Only the samples may be about a table that is not there.
   let areSamplesWritten = false;
   const server = new FakeDiscussions({
+    people: [ada, ana, bea, cleo, finn],
     now: () => new Date(Date.now() - writtenBefore),
     hasObject: (anchor) =>
       !areSamplesWritten ||
@@ -147,7 +148,7 @@ async function createPreviewDiscussions(
     "Do we need this table at all?",
     12 * day,
   );
-  await answer(viewer, ofDeletedAccount.threadId, "No, it can go.", 11 * day);
+  await answer(viewer, ofDeletedAccount.threadId, `No, it can go, @{${finn.id}}.`, 11 * day);
   server.deleteAccount(finn.id);
   server.keepLastName("removed-table", "coupons");
 
@@ -207,7 +208,12 @@ async function createPreviewDiscussions(
     "I will count them **today**.",
   );
   // Half a minute more, since the page's clock is a little behind.
-  await answer(cleo, formatted.threadId, "Finance answers by Friday.", 5.5 * minute);
+  await answer(
+    cleo,
+    formatted.threadId,
+    `@{${viewer.id}}, finance answers by Friday. @{${ana.id}} asked them.`,
+    5.5 * minute,
+  );
 
   if (hasBadges) {
     const sales: DiscussionAnchor = { kind: "group", id: "sales" };

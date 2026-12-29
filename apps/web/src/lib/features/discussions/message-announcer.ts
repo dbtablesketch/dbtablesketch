@@ -16,7 +16,7 @@ export class MessageAnnouncer {
   /** The highest number told or there from the start, null before the first reading. */
   #lastNumber: number | null = null;
   /** Others' messages that are not told yet. */
-  #gathered: { author: string; text: string }[] = [];
+  #gathered: { author: string; beginning: string }[] = [];
   #callOff: (() => void) | null = null;
 
   constructor(tell: (sentence: string) => void, runLater: RunLater = runLaterByTimer) {
@@ -32,14 +32,17 @@ export class MessageAnnouncer {
       return;
     }
     let isOwnSent = false;
-    for (const { number, author, text } of messages) {
+    for (const { number, author, text, mentions } of messages) {
       if (number <= lastNumber || text === null) {
         continue;
       }
       if (author?.id === userId) {
         isOwnSent = true;
       } else {
-        this.#gathered.push({ author: author?.name ?? discussionMessages.deletedAccount, text });
+        this.#gathered.push({
+          author: author?.name ?? discussionMessages.deletedAccount,
+          beginning: plainBeginning(text, mentions),
+        });
       }
     }
     if (isOwnSent) {
@@ -64,7 +67,7 @@ export class MessageAnnouncer {
     if (first !== undefined) {
       this.#tell(
         others.length === 0
-          ? discussionMessages.messageFrom(first.author, plainBeginning(first.text))
+          ? discussionMessages.messageFrom(first.author, first.beginning)
           : discussionMessages.severalMessages(others.length + 1),
       );
     }

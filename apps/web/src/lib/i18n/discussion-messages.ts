@@ -50,6 +50,15 @@ export const discussionMessages = {
     discussDiagram: "Discuss the whole diagram",
   },
   deletedAccount: "Deleted account",
+  mentions: {
+    /** The name of the list of people after an `@`. */
+    people: "People to mention",
+    /** What a screen reader hears when the list shows or gets shorter. */
+    offered: (peopleCount: number) =>
+      peopleCount === 1 ? "1 person to mention" : `${peopleCount} people to mention`,
+    notAllowed:
+      "Somebody you mention can no longer open this diagram. Take the name out and send it again.",
+  },
   messageDeleted: "Message deleted",
   edited: "edited",
   answers: (answerCount: number) => (answerCount === 1 ? "1 reply" : `${answerCount} replies`),

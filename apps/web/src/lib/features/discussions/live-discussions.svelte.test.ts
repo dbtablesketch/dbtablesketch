@@ -378,3 +378,94 @@ describe("what was read", () => {
     expect(panel.listedThreads[0]?.isUnread).toBe(true);
   });
 });
+
+describe("a mention that comes with a change", () => {
+  /** Ada's open thread with two messages of Omar's, both read. */
+  async function startWithReadThread() {
+    const live = await startLive();
+    const { omars, panel, requests } = live;
+    const threadId = await startThread(omars, "Why?", usersTable);
+    await answer(omars, threadId, "Because");
+    const thread = await openThread(panel, threadId);
+    await thread.markRead(thread.messages[1]!);
+    await live.summary.read();
+    await expectAsReloaded(live);
+    expect(live.summary.unreadCount).toBe(0);
+    vi.mocked(requests.markThreadRead).mockClear();
+    const change = async (position: number, text: string) => {
+      await omars.changeMessage(threadId, thread.messages[position]!.id, text);
+      await expectAsReloaded(live);
+    };
+    return { ...live, change, thread, threadId };
+  }
+
+  for (const position of [0, 1]) {
+    test(`DS-09.1 message ${position + 1} is unread until it is seen, and then marked once more`, async () => {
+      const live = await startWithReadThread();
+      const { change, panel, requests, summary, thread, threadId } = live;
+      await change(position, "Ask @{ada}");
+      expect(panel.listedThreads[0]?.isUnread).toBe(true);
+      expect(summary.unreadCount).toBe(1);
+      const message = thread.messages[position]!;
+      expect(thread.isToSeeAgain(message, ada.id)).toBe(true);
+      expect(requests.markThreadRead).not.toHaveBeenCalled();
+
+      // Seen twice at the same moment.
+      await Promise.all([thread.markSeenAgain(message), thread.markSeenAgain(message)]);
+      expect(requests.markThreadRead).toHaveBeenCalledTimes(1);
+      expect(requests.markThreadRead).toHaveBeenCalledWith(threadId, message.id);
+      expect(thread.isToSeeAgain(message, ada.id)).toBe(false);
+      // Without a connection the numbers follow by the request's own call.
+      await summary.read();
+      await expectAsReloaded(live);
+      expect(panel.listedThreads[0]?.isUnread).toBe(false);
+      expect(summary.unreadCount).toBe(0);
+    });
+  }
+
+  test("DS-09.1 a mark that did not get through goes out the next time it is seen", async () => {
+    const { change, requests, thread } = await startWithReadThread();
+    await change(0, "Ask @{ada}");
+    const message = thread.messages[0]!;
+    vi.mocked(requests.markThreadRead).mockRejectedValueOnce(noConnection());
+    await thread.markSeenAgain(message);
+    expect(thread.isToSeeAgain(message, ada.id)).toBe(true);
+    await thread.markSeenAgain(message);
+    expect(thread.isToSeeAgain(message, ada.id)).toBe(false);
+  });
+
+  test("DS-09.1 another change of a message with a mention that was seen makes nothing unread", async () => {
+    const { change, panel, thread } = await startWithReadThread();
+    await change(0, "Ask @{ada}");
+    await thread.markSeenAgain(thread.messages[0]!);
+    await change(0, "Please ask @{ada}");
+    expect(thread.isToSeeAgain(thread.messages[0]!, ada.id)).toBe(false);
+    expect(panel.listedThreads[0]?.isUnread).toBe(false);
+  });
+
+  test("DS-09.1 a mention that is taken out again leaves nothing unread", async () => {
+    const { change, panel, summary, thread } = await startWithReadThread();
+    await change(0, "Ask @{ada}");
+    await change(0, "Ask nobody");
+    expect(thread.isToSeeAgain(thread.messages[0]!, ada.id)).toBe(false);
+    expect(panel.listedThreads[0]?.isUnread).toBe(false);
+    expect(summary.unreadCount).toBe(0);
+  });
+
+  test("DS-09.1 a mark of another tab counts here, and a missed change is found by reading", async () => {
+    const live = await startWithReadThread();
+    const { change, connection, omars, thread, threadId } = live;
+    await change(0, "Ask @{ada}");
+    const otherTab = live.tellingRequestsOf(ada);
+    await otherTab.markThreadRead(threadId, thread.messages[0]!.id);
+    await expectAsReloaded(live);
+    expect(thread.isToSeeAgain(thread.messages[0]!, ada.id)).toBe(false);
+
+    connection.isDropping = true;
+    await omars.changeMessage(threadId, thread.messages[1]!.id, "Or @{ada}");
+    connection.isDropping = false;
+    await live.join();
+    await expectAsReloaded(live);
+    expect(thread.isToSeeAgain(thread.messages[1]!, ada.id)).toBe(true);
+  });
+});

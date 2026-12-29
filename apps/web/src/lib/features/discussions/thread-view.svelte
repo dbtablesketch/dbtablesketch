@@ -471,6 +471,10 @@
           <MessageView
             {message}
             {now}
+            readerId={reader.userId}
+            onSeen={isMarkingRead && thread.isToSeeAgain(message, reader.userId)
+              ? () => void thread.markSeenAgain(message)
+              : undefined}
             change={mayWrite ? thread.changeOf(message.id) : null}
             onStartChange={canChangeMessage(reader, message)
               ? () => thread.startChange(message)
@@ -483,7 +487,13 @@
         {#if thread.sendingMessage !== null}
           <li class="flex flex-col gap-1 px-3 py-2.5 opacity-70" data-sending-message>
             <p role="status" class="text-xs text-muted-foreground">{discussionMessages.sending}</p>
-            <MessageText nodes={readMessage(thread.sendingMessage.text)} />
+            <MessageText
+              nodes={readMessage(
+                thread.sendingMessage.text,
+                thread.sendingMessage.mentions,
+                reader.userId,
+              )}
+            />
           </li>
         {/if}
       </ul>

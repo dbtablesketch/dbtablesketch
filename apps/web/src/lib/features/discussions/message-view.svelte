@@ -17,11 +17,16 @@
   import MessageText from "./message-text/message-text.svelte";
   import { readMessage } from "./message-text/read-message.ts";
   import MessageTime from "./message-time.svelte";
+  import { whenSeen } from "./seen-messages.ts";
   import { describeExactMessageTime } from "./thread-times.ts";
 
   type Props = {
     message: DiscussionMessage;
     now: Date;
+    /** Whose mentions are marked as their own (DS-09.1). */
+    readerId: string;
+    /** To be called when its end is seen; left out where nothing waits for that. */
+    onSeen?: () => void;
     /** The new text while it is being changed, else null. */
     change: MessageDraft | null;
     /** Each is left out where the person may not do it. */
@@ -32,11 +37,22 @@
     onCancelChange: () => void;
   };
 
-  let { message, now, change, onStartChange, onDelete, onSaveChange, onCancelChange }: Props =
-    $props();
+  let {
+    message,
+    now,
+    readerId,
+    onSeen,
+    change,
+    onStartChange,
+    onDelete,
+    onSaveChange,
+    onCancelChange,
+  }: Props = $props();
 
   const authorName = $derived(message.author?.name ?? discussionMessages.deletedAccount);
-  const nodes = $derived(message.text === null ? [] : readMessage(message.text));
+  const nodes = $derived(
+    message.text === null ? [] : readMessage(message.text, message.mentions, readerId),
+  );
   const fieldId = $derived(`discussion-change-${message.id}`);
   let messageItem = $state<HTMLElement | null>(null);
   let menuButton = $state<HTMLElement | null>(null);
@@ -80,7 +96,7 @@
 
 <li
   bind:this={messageItem}
-  class="flex flex-col gap-1 px-3 py-2.5"
+  class="relative flex flex-col gap-1 px-3 py-2.5"
   data-discussion-message={message.id}
 >
   <div class="flex min-h-6 items-start gap-1">
@@ -140,5 +156,9 @@
     />
   {:else}
     <MessageText {nodes} />
+  {/if}
+  {#if onSeen}
+    <!-- Its end, which takes no space of its own. -->
+    <div aria-hidden="true" class="absolute bottom-0 h-px w-px" {@attach whenSeen(onSeen)}></div>
   {/if}
 </li>

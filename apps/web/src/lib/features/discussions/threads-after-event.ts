@@ -10,8 +10,7 @@ import {
   type ListedThread,
 } from "#lib/server-api/discussions-client.ts";
 
-/** As many characters of a first message as the server's list has. */
-const beginningLength = 300;
+import { beginningOfMessage } from "./mention-text.ts";
 
 export type ShownList = {
   threads: ListedThread[];
@@ -44,11 +43,11 @@ export function threadsAfterEvent(
       if (status !== "open" || !isAboutObject(anchor) || firstMessage === undefined) {
         return threads;
       }
-      const { author, createdAt, text } = firstMessage;
+      const { author, createdAt } = firstMessage;
       const started: ListedThread = {
         id,
         anchor,
-        firstMessageBeginning: beginningOf(text),
+        ...beginningOfMessage(firstMessage),
         answerCount: 0,
         newestMessage: { author, createdAt },
         isUnread: !isOwn,
@@ -73,8 +72,12 @@ export function threadsAfterEvent(
       return [answered, ...others];
     }
     case "message_changed":
+      // A mention that came or went may be what is unread in it, which only the server knows.
+      if (known !== undefined && !isOwn && (known.isUnread || event.message.mentions.length > 0)) {
+        return null;
+      }
       return event.message.number === 1
-        ? withKnown({ firstMessageBeginning: beginningOf(event.message.text) })
+        ? withKnown(beginningOfMessage(messageOf(event.message)))
         : threads;
     case "message_deleted":
       // Which message is the newest now, and whether one is unread, only the server knows.
@@ -91,6 +94,3 @@ export function threadsAfterEvent(
       return withoutKnown();
   }
 }
-
-const beginningOf = (text: string | null): string | null =>
-  text === null ? null : [...text].slice(0, beginningLength).join("");

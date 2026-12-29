@@ -24,7 +24,9 @@
   let { thread, discussedObject, now, onOpen, ...placeInList }: Props = $props();
 
   const beginning = $derived(
-    thread.firstMessageBeginning === null ? null : plainBeginning(thread.firstMessageBeginning),
+    thread.firstMessageBeginning === null
+      ? null
+      : plainBeginning(thread.firstMessageBeginning, thread.firstMessageMentions),
   );
   /** With its space, which the markup would lose at the end of a block. */
   const answersBefore = $derived(

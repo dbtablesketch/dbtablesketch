@@ -26,6 +26,7 @@ export function tellingOfChanges(
     deleteThread: (threadId) => andTell(requests.deleteThread(threadId)),
     listThreads: (status, cursor, object) => requests.listThreads(status, cursor, object),
     readSummary: () => requests.readSummary(),
+    readPeople: () => requests.readPeople(),
     markAllRead: (discussionCount) => andTell(requests.markAllRead(discussionCount)),
     readThread: (threadId, cursor) => requests.readThread(threadId, cursor),
     markThreadRead: (threadId, messageId) => andTell(requests.markThreadRead(threadId, messageId)),
