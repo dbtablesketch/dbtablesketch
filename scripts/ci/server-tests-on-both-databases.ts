@@ -159,6 +159,8 @@ export const databaseTestFiles = [
  */
 export const otherTestFiles = [
   "app",
+  "deep_inputs",
+  "diagram_making",
   "email_text",
   "health",
   "healthcheck",

@@ -70,7 +70,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 The import, on the server
+- [x] Part 1 The import, on the server (2026-12-29; its tests have not run yet, CI on its commit is open)
 - [ ] Part 2 SQL and DBML make a diagram
 - [ ] Part 3 Documents and patches make one too
 - [ ] Part 4 Bounds that keep the server up
@@ -84,12 +84,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-29, adviser): imports run on threads of their own with a stack of a fixed size, not on the blocking threads of the runtime. Reason: what a deep input needs of the stack differs by system (the Windows tests overflowed once), and a stack that overflows ends the whole process (AP-10.7).
 - D4 (2026-12-29, adviser): the work goes on when the client hangs up: a task of the server does it and stores the diagram, and the request only waits for it. Reason: AP-06.7, and a key whose request was cut off must find its diagram.
 - D5 (2026-12-29, adviser): the row of a key is written before the import begins, as running, and gets its diagram in the transaction that stores it. A row left running by a server that stopped is free again at the next start. Reason: two requests at the same moment must make one diagram, also on two connections of PostgreSQL.
+- D6 (2026-12-29, part 1): without `dialect`, a DBML text gets the one its `database_type` names (IM-09.5), else MySQL. Reason: AP-06.3 asks for detection, while the app's own `#dbml=` link without `?driver=` reads every text as MySQL (`new-diagram-from-text.ts` always gives the parse a diagram dialect, which goes before the text's).
+- D7 (2026-12-29, part 1): the core skips a statement with more than 100 brackets inside each other, and natively one with an expression of more than 10,000 words and signs, with a warning like any it cannot read. Reason: sqlparser limits its calls to 50 but not a chain (`1 + 1 + ...`), whose tree is dropped by recursion, so no fixed stack is enough for 10 MB of it. In WebAssembly the chain is left to CR-04.7, whose tests need one that crashes.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 6.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D5.
-- Files: none yet.
+- Done: part 1. `make_diagram(input, name, dialect, clock)` in `crates/dbtablesketch-server/src/features/diagram_making/` gives a `MadeDiagram` (document, dialect, counts, warnings, skipped) or a `MakingError`: `Refused` (reason, message, line, column, `operation_index`) or `Failed` (an `AppError`). It is the only way in, and always runs on a thread of its own with 64 MiB of stack; a panic there is the error of the one request.
+- Not run yet, since no test runs on the laptop: all of `tests/diagram_making.rs` (AP-06.4), `tests/deep_inputs.rs` (AP-10.7), the tests in `import_thread.rs` and in the core's `statement_depth.rs`, and `sql_import_counts.rs`, whose counts moved to `tests/common/sql_fixture_counts.rs`, which the server's test reads too. Ran: clippy over the core and the server with all targets, `cargo fmt`, prettier, eslint, the typecheck (only the five known errors about WASM modules that are not built here), `cargo clean`.
+- CI: on `eb8ea546` (the start) nothing had failed, but many jobs were still queued. On part 1's commit it is open: read it first. `deep_inputs.rs` is the one to look at, also for its time in a debug build on Windows.
+- Sizes: the image was 21,948,844 bytes on `9fa3a3cc` (api-reading), budget 23,750,000. The size with the `import` feature is not known yet: read it in the `docker image` job of part 1's commit and write it here. The binary alone is not measured on a pull request.
+- For part 2: `message` of a refusal is the core's own and can quote the input, so do not send it as it is; `line` and `column` are safe. `warnings` and `skipped` are the import log's and quote names and statements on purpose (AP-06.5). `SkippedStatement` has `statement`, where the answer promises `message`.
+- For part 2: the name is not checked in `make_diagram`; check it before. A name the core refuses for a patch would be a 500.
+- For part 3: `DiagramInput::Patch` takes the operations as JSON already read, so `patch_input.rs` checks the version, size, depth and shape before it. `serde_json` refuses 100,000 levels itself (tested).
+- For part 4: a panic's message goes to the log through Rust's own hook and can quote the text it stopped at. Not tried: brackets up to sqlparser's 50 around something wrong, which it may read many times over (`maybe_parse` in `FROM ((((...`); measure the time.
+- For the adviser: the app's `#dbml=` link ignores `database_type` (D6), a small fix of its own.
+- Decisions: D1 to D7.
+- Files: `diagram_making/` (`mod.rs`, `made_diagram.rs`, `import_thread.rs`), `import/sql/statement_depth.rs`, `sql_parse.rs`, `token_reader.rs`, the server's `Cargo.toml`, the tests above, `server-tests-on-both-databases.ts`, `09-core-interface.md`, `10-architecture.md`.
+- Left: parts 2 to 6.
 - Open questions: none.

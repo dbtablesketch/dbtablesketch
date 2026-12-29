@@ -1,0 +1,10 @@
+//! Making a diagram from SQL, DBML or a patch, as the app's Import and links do (AP-06, D29). The core
+//! does all the reading and the layout; this runs it where no input can end the process (AP-10.7).
+
+mod import_thread;
+mod made_diagram;
+
+pub use made_diagram::{
+    DiagramCounts, DiagramInput, MadeDiagram, MakingError, RefusalReason, RefusedInput,
+    make_diagram,
+};

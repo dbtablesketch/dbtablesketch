@@ -526,6 +526,10 @@ Import details (settled 2026-11-30, while building the TypeScript core):
   replaced by the type behind it, with one warning per type. A computed column
   becomes a plain one with a warning: of the type its `CONVERT` or `CAST`
   names, else `sql_variant`
+- A statement with more than 100 brackets inside each other, or natively with an
+  expression of more than 10,000 words and signs, is not read: it is skipped with
+  a warning like any other that cannot be read (AP-10.7). In the browser a chain
+  that overflows the stack is skipped once it has crashed the module (CR-04.7)
 - The input's bytes are UTF-8, or UTF-16 when they start with its byte order
   mark, as SQL Server Management Studio can save a script
 - A foreign key to a table the input does not have is looked up on the

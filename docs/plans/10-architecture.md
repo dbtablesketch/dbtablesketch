@@ -225,6 +225,7 @@ src/
 │   │   ├── service.rs
 │   │   ├── repository.rs   trait DiagramRepository (the port)
 │   │   └── dto.rs
+│   ├── diagram_making/     a document made from SQL, DBML or a patch, on threads of its own, Phase 4 (D29)
 │   ├── versions/
 │   ├── auth/               sessions, sign-in, rate limit, first-run setup
 │   ├── accounts/
