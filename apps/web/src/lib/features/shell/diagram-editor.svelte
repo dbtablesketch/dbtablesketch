@@ -1159,7 +1159,15 @@
   });
 
   /** File > Import (IM-01): read and applied by the editor's own core session. */
-  const importFlow = new ImportFlow(createEditorImportSource({ session, layout, index, viewport }));
+  const importFlow = new ImportFlow(
+    createEditorImportSource({
+      session,
+      layout,
+      index,
+      viewport,
+      startSession: startShortSession,
+    }),
+  );
   /** The open diagram with its unsaved changes, for the docs and the data dictionary. */
   const readOpenDiagram = async (options?: { waitsForCode: boolean }): Promise<Diagram> =>
     JSON.parse(new TextDecoder().decode(await controller.readOpenDocument(options)));

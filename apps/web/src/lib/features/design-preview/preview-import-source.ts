@@ -5,7 +5,12 @@
 // applying reads the result back and makes the same change on the preview as one undo step.
 import { readDiagramFile, writeDiagramFile } from "@dbtablesketch/file-format";
 
-import type { ImportSource } from "#lib/features/canvas-ui/import-dialog/import-source.ts";
+import type {
+  ImportReading,
+  ImportSource,
+} from "#lib/features/canvas-ui/import-dialog/import-source.ts";
+import { loadPatchAsFile } from "#lib/features/diagram-links/load-diagram-links.ts";
+import { patchTextOf } from "#lib/features/import-export/patch-input.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 import type { LayoutState } from "#lib/state/layout-state.svelte.ts";
 
@@ -36,12 +41,25 @@ export function createPreviewImportSource(
   layout: Pick<LayoutState, "gridStep" | "areCommentsShown">,
 ): ImportSource {
   const sessionsByImportId = new Map<string, CoreSession>();
+
+  /** Changes a chat answered with (AL-01.4), read as the diagram they make. */
+  async function parsePatch(session: CoreSession, patchText: string): Promise<ImportReading> {
+    const { readPatchAsFile, withLeftOutChanges } = await loadPatchAsFile();
+    const patch = await readPatchAsFile(patchText, diagram.dialect, startSession);
+    const reading = await session.parseImport(patch.bytes, "dbtablesketch");
+    return withLeftOutChanges(reading, patch.operations);
+  }
+
   return {
     parse: async (bytes, format, dialect) => {
+      const patchText = patchTextOf(bytes, format);
       const session = await startSession();
       try {
         await session.open(previewDiagramBytes(diagram), "dbtablesketch");
-        const reading = await session.parseImport(bytes, format, dialect);
+        const reading =
+          patchText === null
+            ? await session.parseImport(bytes, format, dialect)
+            : await parsePatch(session, patchText);
         sessionsByImportId.set(reading.import_id, session);
         return reading;
       } catch (error) {

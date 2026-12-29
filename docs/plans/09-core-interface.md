@@ -228,6 +228,10 @@ link's writer chose them, which may look like names (`"id": "users"`):
   to `snap_step`, and placed as one block beside the tables they are related
   to, else right of the others, as an import is (CV-06). A copy of a table
   counts as placed when its source is
+- The Import dialog takes the same text (AL-01.4, 2026-12-29). The app makes the
+  operations on a new diagram in a short session and gives its file to
+  `import.parse`, so they only add to an open diagram; one without objects gets
+  `patch.apply` itself, labeled "Import"
 - The core never sees the link's text, so the app checks its `version` (1, or
   left out, AL-03.4), its size and that it
   is not nested deeper than JSON messages may be. The TypeScript core answers

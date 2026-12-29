@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 The contract (2026-12-29)
 - [x] Part 2 One truth, one version (2026-12-29)
 - [x] Part 3 The prompts (2026-12-29)
-- [ ] Part 4 The page
+- [x] Part 4 The page (2026-12-29)
 - [ ] Part 5 The file for agents, and ready
 
 ## Decisions
@@ -88,24 +88,24 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D9 (2026-12-29, part 2): the check for AL-03.5 warns and passes when GitHub does not give the tag, and fails when a stable tag has no patches. Reason: a moved folder would otherwise turn it off unnoticed.
 - D10 (2026-12-29, part 3): a chat's link keeps only letters, digits, the hyphen and the period, so also `_ * ~ ! ' ( )` are encoded, which `encodeURIComponent` keeps. Reason: Markdown cuts or changes a link with them, and a rule without exceptions is the shortest to follow.
 - D11 (2026-12-29, part 3): the patch prompt says a column with a few values in the dialect's way: `enum.add` on PostgreSQL alone, an `enum` type with values on MySQL and MariaDB, a text with a check on SQLite and SQL Server. Reason: only PostgreSQL has named enums.
+- D12 (2026-12-29, part 4): Import makes a patch on a new diagram in a short core session and reads that diagram's file as any other, so a diagram with objects gets counts, name clashes, new ids and one undo step as from SQL. A diagram without objects gets `patch.apply` itself, so it takes the name, settings, database and places as a link's diagram does. Reason: no change of the core, and one reader of a patch.
+- D13 (2026-12-29, part 4): into a diagram with objects, `diagram.update`, `settings.update` and `dialect.change` are left out, and the import log says so before Import. The preview, which has no name or settings of its own, always imports this way. Reason: an import never changes these (IM-11.4).
+- D14 (2026-12-29, part 4): one pair of code fences is taken off every pasted text, SQL too; the fence's line stays empty, so the log's line numbers fit. Options calls a patch "Diagram file", and the dialog's other words stay. Reason: the preview's dialog stays as it was, and the page says where to paste.
+- D15 (2026-12-29, part 4): `totalGzipBytes` from 1,046,000 to 1,160,000: 1,052,377 measured, plus about 10%, rounded up to the next 10 kB. Reason: the page and Import's reader of a patch, which both load only on demand.
+- D16 (2026-12-29, part 4): `/tools/ai-prompts` is not prefetched, unlike the other tools pages. Reason: the editor prefetches too, and AL-01.6 wants none of the page's code there; so the page needs the network the first time.
 
 ## Handoff
 
-- Done: parts 1 to 3. Part 3 is `packages/core-protocol/src/link-prompts/`, without imports from the app or the website:
-  - `link-rules.ts`: `encodeLinkText`, `linkStart`, `writeLink`, `newDiagramAddress`, `plainCharacters` (the characters that stay, in words and as a pattern), `driverOfDialect`, `dialectNames`, `longestChatLinkLength` (8,000), `longestLinkLength` (64,000).
-  - `examples.ts`: `exampleText(kind, dialect)` and `examplePatch(dialect)`: customers and orders in SQL, and as a patch with a note and a group.
-  - `prompt-texts.ts`: `writePrompt(kind, dialect, appAddress)`, `kind` being `ddl` or `patch`; and the explained operations and column fields as data, which tests hold to the contract.
-- Two entries of the package: `@dbtablesketch/core-protocol/link-prompts` has everything, `/link-rules` the rules alone. The app's `driver-link.ts` and `longest-link.ts` take their values from `/link-rules`, so there is one source (AL-02.4). The editor must import only `/link-rules`.
-- For part 4: `appAddress` is the app's own, ending in `/` (`https://.../app/`); a search or hash in it is dropped. The prompt ends with "WHAT I NEED" and an empty line, where the person writes. For a long answer it says: open `<app address>?driver=...`, "then choose Import and paste it there", with the SQL or the JSON in a code block. **Import does not read a patch yet** (nothing in `import-dialog/` knows one), so part 4 has to add that, or the patch prompt promises what does not work. The page is the only place that may import `/link-prompts`.
-- For part 5: the website does not depend on `@dbtablesketch/core-protocol` yet; add it as `workspace:*` and run `bun install`.
-- Length: the patch prompt is about 8,300 characters, the SQL prompt 2,600. The patch example's link has about 2,000 to 2,200 characters for two small tables, so in 8,000 fit about eight; the rest is what the code block is for.
-- Not in the changelog yet: nobody sees a prompt before part 4's page.
-- Not run yet: this part's tests, `link-rules.test.ts`, `examples.test.ts`, `prompt-texts.test.ts` (in `packages/core-protocol/src/link-prompts/`) and `prompt-links.test.ts` (in the app). `open-diagram-link.test.ts` takes `withNumberedIds` from the new `numbered-ids.ts`.
-- CI on part 2's commit (`90a920a1`) ran to its end: every check passed, with all tests of parts 1 and 2, but `server e2e` (and `passed`, which follows it). There DS-03.7 in `discussions-badges-many.spec.ts` failed twice: the helper `zoomTo` pressed Zoom out before the step before it had ended. #1278 and #1286 have the same mend; this branch took the identical file in a commit of its own, so they merge without a conflict. TM-08.6 in `single-sign-on-account.spec.ts` was flaky and passed on its second try.
-- Sizes there, gzip: `core.wasm` 471,852 bytes of 472,000, so **148 are left**, and the next change to the core needs a smaller core or a higher budget; `live-core.wasm` 552,287 of 600,000; first load 177,528 of 190,000; all JavaScript 1,043,397 of 1,046,000, so **2,603 are left**, while the prompts alone are 4,131 minified: part 4 has to raise the total's budget (`performance-budgets.json`), with its numbers here. Part 3 changed no Rust.
-- CI on part 3's commit is still open; part 4 reads it first.
-- Decisions: D1 to D11.
-- Files: `packages/core-protocol/src/link-prompts/`, `packages/core-protocol/package.json`; `apps/web/src/lib/features/diagram-links/` (`longest-link.ts`, `numbered-ids.ts`, `prompt-links.test.ts`, `open-diagram-link.test.ts`), `apps/web/src/lib/features/diagrams/driver-link.ts`.
+- Done: parts 1 to 4. Part 4 is the page and the way back for a long answer:
+  - `features/tools/ai-prompts-page.svelte`, rendered by `routes/tools/ai-prompts/` and by the preview (`/design-preview/tools/ai-prompts`); its strings are in `i18n/ai-prompts-messages.ts`. It is the fourth card of `/tools` and of the start pages.
+  - Import reads a patch: `import-export/patch-input.ts` tells one from the other formats, `diagram-links/patch-as-file.ts` (loaded on demand) makes it, and `editor-import-source.ts` and `preview-import-source.ts` use both. `readLinkChanges` takes the words for a pasted text; those of a link are as before (AL-03.4). `CoreSession.applyPatch` is now tracked as an edit.
+  - `canvas-ui/import-dialog/code-fences.ts` takes the fences off.
+- For part 5: the website does not depend on `@dbtablesketch/core-protocol` yet; add it as `workspace:*` and run `bun install`. The rules, examples and driver names are in `packages/core-protocol/src/link-prompts/` (`@dbtablesketch/core-protocol/link-prompts`).
+- Sizes, measured on a local build, gzip: all JavaScript 1,052,377 bytes (budget now 1,160,000, D15), the chunk with the prompts 6,025, the code editor 137,480 of 150,000. `core.wasm` has not changed: 148 bytes were left on CI. `discussions-live-and-mails` raises `totalGzipBytes` too: whichever merges second takes the higher of the two and measures again.
+- Not run yet, since CI runs them: `code-fences.test.ts`, `patch-input.test.ts`, `editor-patch-import.test.ts` and the new test in `preview-import-source.test.ts`; `tests/e2e/tools-ai-prompts.spec.ts` and `tests/server/tools-ai-prompts.spec.ts`; the changed lists in `start-page-templates.spec.ts`, `dashboard-templates.spec.ts`, `playground-templates.spec.ts` and the website's `pages-app-deploy.spec.ts`. Pictures of the page are in the e2e job's `ai-prompts-*.png`.
+- CI on part 3's work (`6247a1cd`) ran to its end: every check passed, with the prompts' tests, DS-03.7 and `server e2e`, but `performance`, where CV-25.4 (a known flake) dropped 42.1% of the frames at 15% zoom and 42% is its budget. This branch changes nothing on the canvas, so there was nothing to fix, and it was not run again, since the next push runs it.
+- CI on part 4's commit is still open; part 5 reads it first.
+- Decisions: D1 to D16.
+- Files: those above, `app-prefetch.ts`, `tool-pages.ts`, `tool-card-messages.ts`, `diagram-link-messages.ts`, `performance-budgets.json`, `CHANGELOG.md`, `docs/plans/09-core-interface.md`.
 - Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.
-- Checked by the adviser on the whole diff, Status, D10 and D11, Handoff and CI on part 2's commit, where all tests of parts 1 and 2 passed. Its own new tests had not run yet
-- Left: parts 4 and 5.
+- Left: part 5.

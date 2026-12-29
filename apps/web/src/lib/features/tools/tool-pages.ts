@@ -1,4 +1,5 @@
-// The tools pages: those that make a diagram from a text (IM-12) and the SQL formatter (TL-01).
+// The tools pages: those that make a diagram from a text (IM-12), the SQL formatter (TL-01) and the
+// prompts for an AI chat (AL-01).
 import type { Dialect, InputFormat } from "@dbtablesketch/core-protocol";
 
 export const textToDiagramPages = [
@@ -8,12 +9,13 @@ export const textToDiagramPages = [
 
 export type TextToDiagramPageName = (typeof textToDiagramPages)[number]["name"];
 
-export type ToolPageName = TextToDiagramPageName | "sql-formatter";
+export type ToolPageName = TextToDiagramPageName | "sql-formatter" | "ai-prompts";
 
 /** Every tools page, in the order /tools lists them (IM-12.4). */
 export const toolPageNames: readonly ToolPageName[] = [
   ...textToDiagramPages.map(({ name }) => name),
   "sql-formatter",
+  "ai-prompts",
 ];
 
 /** The dialects a tools page offers, after Auto-detect where it has that (IM-12.1, TL-01.1). */

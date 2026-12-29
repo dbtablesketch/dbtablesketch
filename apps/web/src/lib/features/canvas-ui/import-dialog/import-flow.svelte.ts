@@ -17,6 +17,7 @@ import {
 } from "#lib/features/import-export/github-schema-files.ts";
 import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
+import { withoutCodeFences } from "./code-fences.ts";
 import {
   formatsWithDialect,
   type ImportConflictChoice,
@@ -47,10 +48,13 @@ export function hasImportableObjects(stats: ImportReading["stats"]): boolean {
   return stats.tables + stats.groups + stats.notes > 0;
 }
 
-/** The input's bytes as a copy of their own, since the core takes the ones it is given. */
+/**
+ * The input's bytes as a copy of their own, since the core takes the ones it is given; a pasted
+ * text without the code fences a chat puts around it.
+ */
 function inputBytes(input: ImportInput): ArrayBuffer {
   return typeof input === "string"
-    ? (new TextEncoder().encode(input).buffer as ArrayBuffer)
+    ? (new TextEncoder().encode(withoutCodeFences(input)).buffer as ArrayBuffer)
     : input.bytes.slice(0);
 }
 

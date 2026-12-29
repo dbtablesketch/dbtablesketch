@@ -13,4 +13,8 @@ export const toolCardMessages = {
     title: "SQL formatter",
     line: "Paste SQL and get it back with clean line breaks and indentation, laid out the way you choose.",
   },
+  "ai-prompts": {
+    title: "AI prompts",
+    line: "Copy a prompt into any AI chat, say what you need, and get a link that opens the diagram.",
+  },
 };

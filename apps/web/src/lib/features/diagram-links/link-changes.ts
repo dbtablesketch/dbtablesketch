@@ -1,6 +1,7 @@
-// The text of a link with changes (PG-04.3): `{ "ops": [...] }`, a list of the core's operations
-// with ids the link's writer chose, and the `version` of the format when it has one (AL-03.4).
-// Only its shape is checked here; the core checks each change.
+// The text of a link with changes (PG-04.3), also when it is pasted into Import (AL-01.4):
+// `{ "ops": [...] }`, a list of the core's operations with ids the writer chose, and the `version`
+// of the format when it has one (AL-03.4). Only its shape is checked here; the core checks each
+// change.
 import type { Operation } from "@dbtablesketch/core-protocol";
 
 import { CoreRequestError } from "#lib/core";
@@ -35,9 +36,17 @@ function isOfOtherVersion(content: unknown): boolean {
   return version !== undefined && version !== patchVersion;
 }
 
-/** The link's operations, or what is wrong with the text in words. */
-export function readLinkChanges(text: string): LinkChanges {
-  const { changes } = diagramLinkMessages;
+type ChangesWords = Pick<
+  typeof diagramLinkMessages.changes,
+  "notJson" | "wrongShape" | "otherVersion" | "tooDeep"
+>;
+
+/** The text's operations, or what is wrong with it in words: those for a link unless given. */
+export function readLinkChanges(
+  text: string,
+  words: ChangesWords = diagramLinkMessages.changes,
+): LinkChanges {
+  const changes = { ...diagramLinkMessages.changes, ...words };
   if (new TextEncoder().encode(text).byteLength > largestTextBytes) {
     return { ok: false, message: changes.tooLarge };
   }
