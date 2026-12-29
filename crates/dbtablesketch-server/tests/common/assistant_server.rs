@@ -5,6 +5,7 @@ use std::sync::Mutex;
 
 use axum::extract::FromRef;
 use axum::http::{Method, StatusCode};
+use dbtablesketch_server::features::assistant::failure::AssistantFailure;
 use dbtablesketch_server::features::assistant::service::AssistantSettingsService;
 use dbtablesketch_server::features::assistant::settings::{
     AssistantSettings, GivenAssistantSettings, ProviderKey,
@@ -105,6 +106,14 @@ impl AssistantServer {
             .working_settings()
             .await
             .expect("the settings are read")
+    }
+
+    /// Keeps the failure of a question, as the server does by itself.
+    pub async fn keep_failure(&self, failure: AssistantFailure, status: Option<u16>) {
+        AssistantSettingsService::from_ref(&self.state())
+            .keep_failure(failure, status)
+            .await
+            .expect("the failure is stored");
     }
 
     /// Whether a question would be sent with this key. Never prints another key.

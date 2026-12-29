@@ -11,31 +11,22 @@
 //! - `tools/server/server-schema.cpp` of llama.cpp and `chat_completion/protocol.py` of vLLM: both know
 //!   `max_completion_tokens` and `stream_options`
 
-use std::collections::VecDeque;
-use std::mem::size_of;
-
 use async_trait::async_trait;
-use futures_util::stream::unfold;
-use hyper::header::{AUTHORIZATION, HeaderValue};
+use hyper::header::AUTHORIZATION;
 use serde::Deserialize;
-use serde_json::{Map, Value, json};
-use uuid::Uuid;
+use serde_json::{Value, json};
 
-use super::event_stream::EventStreamReader;
-use super::http_client::{EventBody, ProviderHttpClient, refusal};
+use super::coming_answer::{
+    AnswerInParts, EventReader, OpenCall, StatedEnd, answer_stream, is_json_object,
+};
+use super::http_client::{ProviderHttpClient, refusal, secret_header};
 use crate::features::assistant::provider::{
-    AnswerEnd, AnswerEvent, AnswerStream, AskedProvider, AssistantMessage, AssistantProvider,
-    AssistantRequest, AssistantTool, FailureKind, ProviderFailure, TokenUsage, ToolCall,
+    AnswerStream, AskedProvider, AssistantMessage, AssistantProvider, AssistantRequest,
+    AssistantTool, FailureKind, ProviderFailure, TokenUsage, ToolCall,
 };
 
 /// What comes after the provider's address.
 const COMPLETIONS_PATH: &str = "/chat/completions";
-
-/// The data of the last event.
-const END_MARK: &str = "[DONE]";
-
-/// The most memory the calls of one answer may take.
-const MAX_TOOL_CALL_BYTES: usize = 4 * 1024 * 1024;
 
 /// A provider that speaks Chat Completions.
 pub struct OpenaiCompatibleProvider {
@@ -57,25 +48,17 @@ impl AssistantProvider for OpenaiCompatibleProvider {
         request: &AssistantRequest,
     ) -> Result<AnswerStream, ProviderFailure> {
         let address = format!("{}{COMPLETIONS_PATH}", provider.server.address);
-        let key_header = match &provider.provider_key {
-            Some(provider_key) => {
-                let value = HeaderValue::from_str(&format!("Bearer {}", provider_key.value()))
-                    .map_err(|_| FailureKind::NotConnected)?;
-                Some((AUTHORIZATION, value))
-            }
-            None => None,
-        };
+        let mut headers = Vec::new();
+        if let Some(provider_key) = &provider.provider_key {
+            let bearer_token = format!("Bearer {}", provider_key.value());
+            headers.push(secret_header(AUTHORIZATION, &bearer_token)?);
+        }
         let json = request_body(provider, request).to_string().into_bytes();
         let body = self
             .http_client
-            .post_for_events(&address, key_header, json)
+            .post_for_events(&address, headers, json)
             .await?;
-        let answer = ComingAnswer {
-            body,
-            reader: EventStreamReader::default(),
-            completion: Completion::default(),
-        };
-        Ok(Box::pin(unfold(answer, ComingAnswer::next_event)))
+        Ok(answer_stream(body, CompletionReader::default()))
     }
 }
 
@@ -87,7 +70,9 @@ fn request_body(provider: &AskedProvider, request: &AssistantRequest) -> Value {
             AssistantMessage::Person(text) => {
                 messages.push(json!({"role": "user", "content": text}));
             }
-            AssistantMessage::Model { text, tool_calls } => {
+            AssistantMessage::Model {
+                text, tool_calls, ..
+            } => {
                 messages.push(model_message(text, tool_calls));
             }
             AssistantMessage::ToolResults(results) => {
@@ -155,10 +140,6 @@ fn tool_definition(tool: &AssistantTool) -> Value {
     })
 }
 
-fn is_json_object(text: &str) -> bool {
-    serde_json::from_str::<Map<String, Value>>(text).is_ok()
-}
-
 /// The fields read of an event. Everything may be missing or `null`, and what is unknown is left out.
 #[derive(Deserialize)]
 struct CompletionChunk {
@@ -200,116 +181,36 @@ struct ChunkUsage {
     completion_tokens: Option<u64>,
 }
 
-/// An answer on its way.
-struct ComingAnswer {
-    body: EventBody,
-    reader: EventStreamReader,
-    completion: Completion,
+/// Whether the piece belongs to this call. Only a first piece has a name; a server may give every call
+/// the same index, or none.
+fn continues(call: &OpenCall, piece: &ToolCallPiece, id: &str, name: &str) -> bool {
+    let is_other_call = !name.is_empty()
+        && if id.is_empty() {
+            piece.index.is_none()
+        } else {
+            !call.id.is_empty() && id != call.id
+        };
+    !is_other_call && (piece.index.is_none() || piece.index == call.index)
 }
 
-impl ComingAnswer {
-    /// The next piece, `None` after the last.
-    async fn next_event(mut self) -> Option<(Result<AnswerEvent, ProviderFailure>, Self)> {
-        loop {
-            if let Some(event) = self.completion.ready.pop_front() {
-                return Some((event, self));
-            }
-            if self.completion.is_over {
-                return None;
-            }
-            match self.body.next_bytes().await {
-                Ok(Some(bytes)) => match self.reader.read(&bytes) {
-                    Ok(events) => {
-                        for data in events {
-                            self.completion.take_event(&data);
-                        }
-                    }
-                    Err(_) => self.completion.fail(FailureKind::NotUnderstood.into()),
-                },
-                Ok(None) => {
-                    if let Some(data) = self.reader.finish() {
-                        self.completion.take_event(&data);
-                    }
-                    self.completion.end_without_mark(FailureKind::BrokenOff);
-                }
-                Err(kind) => self.completion.end_without_mark(kind),
-            }
-        }
-    }
-}
-
-/// A call whose pieces still come.
-struct OpenCall {
-    index: Option<u64>,
-    id: String,
-    name: String,
-    arguments: String,
-}
-
-impl OpenCall {
-    /// Whether the piece belongs to this call. Only a first piece has a name; a server may give every
-    /// call the same index, or none.
-    fn continues_with(&self, piece: &ToolCallPiece, id: &str, name: &str) -> bool {
-        let is_other_call = !name.is_empty()
-            && if id.is_empty() {
-                piece.index.is_none()
-            } else {
-                !self.id.is_empty() && id != self.id
-            };
-        !is_other_call && (piece.index.is_none() || piece.index == self.index)
-    }
-
-    fn into_tool_call(self) -> ToolCall {
-        ToolCall {
-            id: if self.id.is_empty() {
-                format!("call_{}", Uuid::now_v7().simple())
-            } else {
-                self.id
-            },
-            name: self.name,
-            arguments: if self.arguments.trim().is_empty() {
-                "{}".to_owned()
-            } else {
-                self.arguments
-            },
-        }
-    }
-}
-
-/// Puts an answer together from its events.
+/// Reads the events of one answer.
 #[derive(Default)]
-struct Completion {
-    /// What nobody has taken yet.
-    ready: VecDeque<Result<AnswerEvent, ProviderFailure>>,
-    is_over: bool,
-    open_calls: Vec<OpenCall>,
-    tool_call_bytes: usize,
-    has_called_a_tool: bool,
-    is_refused: bool,
-    usage: Option<TokenUsage>,
-    /// Said before the usage and [`END_MARK`] come.
-    finish_reason: Option<String>,
+struct CompletionReader {
+    has_refused: bool,
 }
 
-impl Completion {
-    fn take_event(&mut self, data: &str) {
-        if self.is_over {
-            return;
-        }
-        if data.trim() == END_MARK {
-            self.end();
-            return;
-        }
+impl EventReader for CompletionReader {
+    fn take_event(&mut self, data: &str, answer: &mut AnswerInParts) {
         let Ok(chunk) = serde_json::from_str::<CompletionChunk>(data) else {
-            self.fail(FailureKind::NotUnderstood.into());
+            answer.fail(FailureKind::NotUnderstood.into());
             return;
         };
         if let Some(error) = chunk.error {
-            self.fail(refusal(&error));
+            answer.fail(refusal(&error));
             return;
         }
         if let Some(usage) = chunk.usage {
-            self.usage = Some(TokenUsage {
+            answer.usage = Some(TokenUsage {
                 input_tokens: usage.prompt_tokens.unwrap_or_default(),
                 output_tokens: usage.completion_tokens.unwrap_or_default(),
             });
@@ -319,121 +220,56 @@ impl Completion {
             return;
         };
         if let Some(delta) = choice.delta {
-            self.take_delta(delta);
+            self.take_delta(delta, answer);
         }
-        if choice.finish_reason.is_some() {
-            self.finish_reason = choice.finish_reason;
-        }
-    }
-
-    fn take_delta(&mut self, delta: ChunkDelta) {
-        if let Some(text) = delta.content.filter(|text| !text.is_empty()) {
-            self.ready.push_back(Ok(AnswerEvent::Text(text)));
-        }
-        self.is_refused |= delta.refusal.is_some_and(|refusal| !refusal.is_empty());
-        for piece in delta.tool_calls.unwrap_or_default() {
-            self.take_tool_call_piece(piece);
-            if self.tool_call_bytes > MAX_TOOL_CALL_BYTES {
-                self.fail(FailureKind::NotUnderstood.into());
-                return;
-            }
-        }
-    }
-
-    fn take_tool_call_piece(&mut self, mut piece: ToolCallPiece) {
-        let id = piece.id.take().unwrap_or_default();
-        let (name, arguments) = match piece.function.take() {
-            Some(function) => (function.name.unwrap_or_default(), function.arguments),
-            None => (String::new(), None),
-        };
-        let arguments = match arguments {
-            None => String::new(),
-            Some(Value::String(text)) => text,
-            Some(arguments) => arguments.to_string(),
-        };
-        self.tool_call_bytes += id.len() + name.len() + arguments.len();
-        let open_call = self
-            .open_calls
-            .iter_mut()
-            .rev()
-            .find(|call| call.continues_with(&piece, &id, &name));
-        if let Some(call) = open_call {
-            if call.id.is_empty() {
-                call.id = id;
-            }
-            call.arguments.push_str(&arguments);
-        } else if !name.is_empty() {
-            self.tool_call_bytes += size_of::<OpenCall>();
-            self.release_whole_calls();
-            self.open_calls.push(OpenCall {
-                index: piece.index,
-                id,
-                name,
-                arguments,
+        if let Some(finish_reason) = choice.finish_reason {
+            answer.stated_end = Some(match finish_reason.as_str() {
+                "length" => StatedEnd::CutOff,
+                "content_filter" => StatedEnd::Declined,
+                _ if self.has_refused => StatedEnd::Declined,
+                _ => StatedEnd::Whole,
             });
         }
     }
+}
 
-    /// Gives away the calls that are whole, up to the first that is not.
-    fn release_whole_calls(&mut self) {
-        let whole_count = self
-            .open_calls
-            .iter()
-            .take_while(|call| is_json_object(&call.arguments))
-            .count();
-        self.release_calls(whole_count);
-    }
-
-    fn release_calls(&mut self, call_count: usize) {
-        for call in self.open_calls.drain(..call_count) {
-            self.has_called_a_tool = true;
-            self.ready
-                .push_back(Ok(AnswerEvent::ToolCall(call.into_tool_call())));
+impl CompletionReader {
+    fn take_delta(&mut self, delta: ChunkDelta, answer: &mut AnswerInParts) {
+        answer.add_text(delta.content.unwrap_or_default());
+        self.has_refused |= delta.refusal.is_some_and(|refusal| !refusal.is_empty());
+        for piece in delta.tool_calls.unwrap_or_default() {
+            take_tool_call_piece(piece, answer);
         }
     }
+}
 
-    /// Ends the answer as the provider said. A call that was cut off is left out; one with broken
-    /// arguments in a finished answer is the model's mistake, which it can be told.
-    fn end(&mut self) {
-        let end = match self.finish_reason.as_deref() {
-            Some("length") => Some(AnswerEnd::CutOff),
-            Some("content_filter") => Some(AnswerEnd::Declined),
-            _ if self.is_refused => Some(AnswerEnd::Declined),
-            _ => None,
-        };
-        if end.is_some() {
-            self.release_whole_calls();
-        } else {
-            self.release_calls(self.open_calls.len());
+fn take_tool_call_piece(mut piece: ToolCallPiece, answer: &mut AnswerInParts) {
+    let id = piece.id.take().unwrap_or_default();
+    let (name, arguments) = match piece.function.take() {
+        Some(function) => (function.name.unwrap_or_default(), function.arguments),
+        None => (String::new(), None),
+    };
+    let arguments = match arguments {
+        None => String::new(),
+        Some(Value::String(text)) => text,
+        Some(arguments) => arguments.to_string(),
+    };
+    let open_call = answer
+        .open_calls()
+        .find(|call| continues(call, &piece, &id, &name));
+    if let Some(call) = open_call {
+        let byte_count = id.len() + arguments.len();
+        if call.id.is_empty() {
+            call.id = id;
         }
-        // Not every server says `tool_calls` after a call.
-        let end = end.unwrap_or(if self.has_called_a_tool {
-            AnswerEnd::ToolsCalled
-        } else {
-            AnswerEnd::Finished
+        call.arguments.push_str(&arguments);
+        answer.keep_bytes(byte_count);
+    } else if !name.is_empty() {
+        answer.open_call(OpenCall {
+            index: piece.index,
+            id,
+            name,
+            arguments,
         });
-        self.ready
-            .extend(self.usage.map(|usage| Ok(AnswerEvent::Usage(usage))));
-        self.ready.push_back(Ok(AnswerEvent::Ended(end)));
-        self.is_over = true;
-    }
-
-    /// Ends the answer when nothing more comes: whole when the provider gave the reason of its end.
-    fn end_without_mark(&mut self, kind: FailureKind) {
-        if self.is_over {
-            return;
-        }
-        if self.finish_reason.is_some() {
-            self.end();
-        } else {
-            self.fail(kind.into());
-        }
-    }
-
-    /// Ends the answer with a failure, after the calls that are whole.
-    fn fail(&mut self, failure: ProviderFailure) {
-        self.release_whole_calls();
-        self.ready.push_back(Err(failure));
-        self.is_over = true;
     }
 }

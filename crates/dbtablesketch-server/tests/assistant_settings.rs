@@ -3,18 +3,23 @@
 
 mod common;
 
+use std::time::Duration;
+
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::SecretSetting;
+use dbtablesketch_server::features::assistant::failure::AssistantFailure;
 use dbtablesketch_server::features::assistant::settings::{
     GivenAssistantSettings, ProviderKey, ProviderKind,
 };
 use dbtablesketch_server::infrastructure::instance_key::InstanceKey;
 use serde_json::{Value, json};
+use time::format_description::well_known::Rfc3339;
 
 use common::assistant_server::{
     ASSISTANT_PATH, AssistantServer, provider_key, working_assistant_settings,
 };
 use common::audit_log::{clear_audit_events, stored_events};
+use common::fixed_now;
 use common::sharing_server::Answer;
 
 /// What a new instance answers.
@@ -30,6 +35,7 @@ fn new_instance_settings() -> Value {
         "reasoning_effort": "",
         "messages_per_day": null,
         "set_by_environment": [],
+        "last_failure": null,
     })
 }
 
@@ -46,6 +52,7 @@ fn working_answer() -> Value {
         "reasoning_effort": "",
         "messages_per_day": null,
         "set_by_environment": [],
+        "last_failure": null,
     })
 }
 
@@ -403,5 +410,33 @@ async fn ai_01_3_with_another_instance_key_the_assistant_is_off_until_the_key_is
 
     let entered = server.save_accepted(json!({ "key": provider_key() })).await;
     assert_eq!(entered, working_answer());
+    assert!(server.asks_with_key(&provider_key()).await);
+}
+
+// AC: AI-11.3
+#[tokio::test]
+async fn ai_11_3_the_admin_sees_the_last_failure_with_its_time_status_and_code() {
+    let server = AssistantServer::start("last-failure").await;
+    // Before the first save too, since the environment may give the provider.
+    server
+        .keep_failure(AssistantFailure::KeyRefused, Some(401))
+        .await;
+    let at = fixed_now().format(&Rfc3339).expect("the time is valid");
+    let mut expected = new_instance_settings();
+    expected["last_failure"] = json!({ "at": at, "status": 401, "code": "assistant_key_refused" });
+    assert_eq!(server.read().await, expected);
+
+    // A save leaves it, and it leaves the settings.
+    let saved = server.save_accepted(working_assistant_settings()).await;
+    assert_eq!(saved["last_failure"], expected["last_failure"]);
+    let later = fixed_now() + Duration::from_secs(60);
+    server.people.clock.set(later);
+    server
+        .keep_failure(AssistantFailure::Unreachable, None)
+        .await;
+    let at = later.format(&Rfc3339).expect("the time is valid");
+    let mut expected = working_answer();
+    expected["last_failure"] = json!({ "at": at, "status": null, "code": "assistant_unreachable" });
+    assert_eq!(server.read().await, expected);
     assert!(server.asks_with_key(&provider_key()).await);
 }

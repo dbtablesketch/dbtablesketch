@@ -144,6 +144,10 @@
 //! - `email_off` (409): a test mail while email is turned off (SV-11.4).
 //! - `email_failed` (502): the test mail was not sent; the answer adds `step` (`connect`, `tls`,
 //!   `sign_in` or `send`) and `reply`, the mail server's reply or null (SV-11.4).
+//! - `assistant_key_refused`, `assistant_out_of_credit`, `assistant_busy`, `assistant_model_missing`,
+//!   `assistant_request_refused`, `assistant_declined`, `assistant_timeout` and `assistant_unreachable`
+//!   (502): the assistant's provider gave no answer; the list with what each means is in
+//!   `features/assistant/failure.rs` (AI-11.3).
 //! - `internal` (500): an unexpected failure, whose cause only the log holds.
 //!
 //! Later features add theirs here.
@@ -158,6 +162,7 @@ use serde_json::{Map, Value, json};
 
 use crate::features::api::request_limit::RequestCount;
 use crate::features::api_tokens::api_token::ApiTokenScope;
+use crate::features::assistant::failure::AssistantFailure;
 
 /// The message an unexpected failure answers with; its cause goes to the log only.
 pub const INTERNAL_ERROR_MESSAGE: &str = "Something went wrong on the server.";
@@ -577,6 +582,10 @@ pub enum AppError {
         /// The mail server's reply, which never holds the password.
         reply: Option<String>,
     },
+    /// The assistant's provider gave no answer: 502 with the failure's code and sentence, and nothing
+    /// that the provider said (AI-11.3).
+    #[error("the assistant failed: {}", .0.code())]
+    Assistant(AssistantFailure),
     /// An unexpected failure: 500, code `internal`. The cause is logged and never sent.
     #[error("internal error: {0}")]
     Internal(Box<dyn std::error::Error + Send + Sync>),
@@ -671,6 +680,7 @@ impl AppError {
             Self::UnsubscribeLinkNotFound => "unsubscribe_link_not_found",
             Self::EmailOff => "email_off",
             Self::EmailFailed { .. } => "email_failed",
+            Self::Assistant(failure) => failure.code(),
             Self::Internal(_) => "internal",
         }
     }
@@ -759,7 +769,7 @@ impl AppError {
             | Self::TooManyPasswordResets { .. }
             | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::SnapshotExpired => StatusCode::GONE,
-            Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
+            Self::EmailFailed { .. } | Self::Assistant(_) => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -951,6 +961,7 @@ impl AppError {
             }
             Self::EmailOff => "Turn email on first.",
             Self::EmailFailed { message, .. } => message,
+            Self::Assistant(failure) => failure.message(),
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
         }
     }

@@ -5,13 +5,15 @@ use std::borrow::Cow;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use super::failure::LastFailure;
 use super::settings::{
     AssistantProblem, AssistantSettings, ProviderKey, ProviderKind, StoredAssistantSettings,
     is_model, is_provider_key, is_reasoning_effort, max_answer_tokens_of, messages_per_day_of,
     provider_address_of,
 };
 use crate::config::SecretSetting;
-use crate::error::FieldError;
+use crate::error::{AppError, FieldError};
+use crate::features::diagrams::dto::wire_time;
 use crate::features::instance::settings::unknown_setting_error;
 
 /// The body of `PUT /api/instance/assistant`: any of the fields; one left out keeps its value. It can
@@ -42,12 +44,39 @@ pub struct AssistantSettingsBody {
     pub messages_per_day: Option<u32>,
     /// The fields the environment sets, which `PUT` refuses (AI-01.3).
     pub set_by_environment: Vec<&'static str>,
+    /// The last failure of a question, null before the first (AI-11.3).
+    pub last_failure: Option<LastFailureBody>,
+}
+
+/// A failure as the admin sees it.
+#[derive(Debug, Serialize)]
+pub struct LastFailureBody {
+    /// When it happened, in UTC.
+    pub at: String,
+    /// The provider's HTTP status, null when it gave none.
+    pub status: Option<u16>,
+    /// One of the `assistant_` codes.
+    pub code: &'static str,
+}
+
+impl LastFailureBody {
+    fn new(last_failure: LastFailure) -> Result<Self, AppError> {
+        Ok(Self {
+            at: wire_time(last_failure.at)?,
+            status: last_failure.status,
+            code: last_failure.failure.code(),
+        })
+    }
 }
 
 impl AssistantSettingsBody {
     /// The answer for the settings in use.
-    pub fn new(settings: AssistantSettings, set_by_environment: Vec<&'static str>) -> Self {
-        Self {
+    pub fn new(
+        settings: AssistantSettings,
+        set_by_environment: Vec<&'static str>,
+        last_failure: Option<LastFailure>,
+    ) -> Result<Self, AppError> {
+        Ok(Self {
             enabled: settings.is_on,
             problem: settings.problem_while_on().map(AssistantProblem::code),
             kind: settings.server.kind.name(),
@@ -58,7 +87,8 @@ impl AssistantSettingsBody {
             reasoning_effort: settings.reasoning_effort,
             messages_per_day: settings.messages_per_day,
             set_by_environment,
-        }
+            last_failure: last_failure.map(LastFailureBody::new).transpose()?,
+        })
     }
 }
 

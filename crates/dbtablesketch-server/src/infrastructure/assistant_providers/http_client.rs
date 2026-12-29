@@ -120,17 +120,17 @@ impl ProviderHttpClient {
         }
     }
 
-    /// Sends the JSON to the address with this header beside its own, and answers once the provider
+    /// Sends the JSON to the address with these headers beside its own, and answers once the provider
     /// began a stream of events.
     pub async fn post_for_events(
         &self,
         address: &str,
-        key_header: Option<(HeaderName, HeaderValue)>,
+        headers: Vec<(HeaderName, HeaderValue)>,
         json: Vec<u8>,
     ) -> Result<EventBody, ProviderFailure> {
         let address: Uri = address.parse().map_err(|_| FailureKind::NotConnected)?;
         let request = self
-            .request(&address, key_header, json)
+            .request(&address, headers, json)
             .ok_or(FailureKind::NotConnected)?;
         let mut connection = timeout(self.time_limits.connecting, self.connect(address))
             .await
@@ -148,7 +148,7 @@ impl ProviderHttpClient {
     fn request(
         &self,
         address: &Uri,
-        key_header: Option<(HeaderName, HeaderValue)>,
+        headers: Vec<(HeaderName, HeaderValue)>,
         json: Vec<u8>,
     ) -> Option<Request<Full<Bytes>>> {
         let mut request = Request::builder()
@@ -160,10 +160,7 @@ impl ProviderHttpClient {
             .header(ACCEPT, EVENT_STREAM)
             .body(Full::new(Bytes::from(json)))
             .ok()?;
-        if let Some((name, mut value)) = key_header {
-            value.set_sensitive(true);
-            request.headers_mut().insert(name, value);
-        }
+        request.headers_mut().extend(headers);
         Some(request)
     }
 
@@ -238,6 +235,16 @@ impl ProviderHttpClient {
     }
 }
 
+/// A header with a secret in it, which no debug output shows.
+pub fn secret_header(
+    name: HeaderName,
+    text: &str,
+) -> Result<(HeaderName, HeaderValue), FailureKind> {
+    let mut value = HeaderValue::from_str(text).map_err(|_| FailureKind::NotConnected)?;
+    value.set_sensitive(true);
+    Ok((name, value))
+}
+
 /// A connection that is served until this is dropped.
 struct OpenConnection {
     sender: SendRequest<Full<Bytes>>,
@@ -301,7 +308,9 @@ async fn within<Answer>(
 }
 
 /// The failure an error of the provider is, from the JSON it came in: `{"error": {"code", "type"}}` in
-/// both kinds of API, some servers without the outer object. A number as the code is a status.
+/// both kinds of API, some servers without the outer object. A number as the code is a status. The
+/// Messages API has its code in `details.error_code`
+/// (<https://platform.claude.com/docs/en/api/errors>, read on 2026-12-30).
 pub fn refusal(body: &Value) -> ProviderFailure {
     let error = body.get("error").unwrap_or(body);
     let status = error
@@ -309,9 +318,9 @@ pub fn refusal(body: &Value) -> ProviderFailure {
         .and_then(Value::as_u64)
         .and_then(|code| u16::try_from(code).ok())
         .filter(|code| (400..=599).contains(code));
-    let code = ["code", "type"]
+    let code = ["/code", "/details/error_code", "/type"]
         .iter()
-        .filter_map(|field| error.get(field)?.as_str())
+        .filter_map(|field| error.pointer(field)?.as_str())
         .find(|text| is_error_code(text));
     ProviderFailure {
         status,

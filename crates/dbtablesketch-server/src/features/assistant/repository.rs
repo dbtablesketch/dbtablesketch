@@ -3,6 +3,7 @@
 
 use async_trait::async_trait;
 
+use super::failure::LastFailure;
 use super::settings::StoredAssistantSettings;
 use crate::error::AppError;
 use crate::features::audit::event::AuditSource;
@@ -27,4 +28,11 @@ pub trait AssistantSettingsRepository: Send + Sync {
         read_changes: &AssistantChangesReader<'_>,
         audit_source: AuditSource<'_>,
     ) -> Result<(), AppError>;
+
+    /// The last failure, `None` before the first.
+    async fn read_last_failure(&self) -> Result<Option<LastFailure>, AppError>;
+
+    /// Stores the failure in place of the last one and leaves the settings as they are, also those of a
+    /// new instance, whose provider the environment may give.
+    async fn store_last_failure(&self, last_failure: LastFailure) -> Result<(), AppError>;
 }

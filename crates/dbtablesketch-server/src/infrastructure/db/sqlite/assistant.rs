@@ -5,11 +5,13 @@ use async_trait::async_trait;
 use super::SqliteDatabase;
 use super::audit_events::insert_audit_event;
 use crate::error::AppError;
+use crate::features::assistant::failure::LastFailure;
 use crate::features::assistant::repository::{AssistantChangesReader, AssistantSettingsRepository};
 use crate::features::assistant::settings::StoredAssistantSettings;
 use crate::features::audit::event::{AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
-use crate::infrastructure::db::assistant_sql::{self, AssistantSettingsRow};
+use crate::infrastructure::db::assistant_sql::{self, AssistantSettingsRow, LastFailureRow};
+use crate::infrastructure::db::stored_time;
 
 #[async_trait]
 impl AssistantSettingsRepository for SqliteDatabase {
@@ -52,5 +54,27 @@ impl AssistantSettingsRepository for SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         transaction.commit().await.map_err(AppError::internal)
+    }
+
+    async fn read_last_failure(&self) -> Result<Option<LastFailure>, AppError> {
+        let row = sqlx::query_as::<_, LastFailureRow>(assistant_sql::SELECT_LAST_FAILURE)
+            .fetch_optional(&self.readers)
+            .await
+            .map_err(AppError::internal)?;
+        row.map(assistant_sql::last_failure).transpose()
+    }
+
+    async fn store_last_failure(&self, last_failure: LastFailure) -> Result<(), AppError> {
+        let new_instance = StoredAssistantSettings::default();
+        sqlx::query(assistant_sql::STORE_LAST_FAILURE)
+            .bind(stored_time(last_failure.at)?)
+            .bind(last_failure.status.map(i64::from))
+            .bind(last_failure.failure.code())
+            .bind(new_instance.server.kind.name())
+            .bind(i64::from(new_instance.max_answer_tokens))
+            .execute(&self.writer)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(())
     }
 }

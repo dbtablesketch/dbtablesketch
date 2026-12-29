@@ -4,6 +4,7 @@
 //!
 //! What is asked has no `Debug`, so that no message of a person can reach a log line by accident.
 
+use std::fmt;
 use std::pin::Pin;
 use std::time::Duration;
 
@@ -69,9 +70,24 @@ pub enum AssistantMessage {
         text: String,
         /// The tools it called.
         tool_calls: Vec<ToolCall>,
+        /// What [`AnswerEvent::Turn`] gave, for the same provider, and then sent in place of the other
+        /// two.
+        answered_turn: Option<AnsweredTurn>,
     },
     /// The results of the calls of the turn before, all of them.
     ToolResults(Vec<ToolResult>),
+}
+
+/// A turn of the model in the provider's own form, with the thinking that must go back unchanged beside
+/// the results of its calls. It holds only for the same instructions, tools and messages before it, so
+/// it lives as long as one question and is never shown, stored or sent to a browser.
+#[derive(Clone, PartialEq, Eq)]
+pub struct AnsweredTurn(pub Value);
+
+impl fmt::Debug for AnsweredTurn {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("AnsweredTurn(..)")
+    }
 }
 
 /// A tool the model may call.
@@ -112,6 +128,8 @@ pub enum AnswerEvent {
     Text(String),
     /// A call. One that was cut off never comes.
     ToolCall(ToolCall),
+    /// The whole turn, only when the provider needs it back with the results of the calls.
+    Turn(AnsweredTurn),
     /// The tokens of the request, when the provider counts them.
     Usage(TokenUsage),
     /// The end. Nothing comes after it.

@@ -8,6 +8,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 
 use super::dto::{AssistantSettingsBody, AssistantSettingsChanges, AssistantSettingsRequest};
+use super::failure::{AssistantFailure, LastFailure};
 use super::repository::AssistantSettingsRepository;
 use super::settings::{
     AssistantProblem, AssistantSettings, GivenAssistantSettings, StoredAssistantSettings,
@@ -58,7 +59,8 @@ impl AssistantSettingsService {
     /// The assistant's settings, for the instance admin only (AI-01.1).
     pub async fn read_for_admin(&self, user: &User) -> Result<AssistantSettingsBody, AppError> {
         require_admin(user)?;
-        Ok(self.settings_body(&self.assistant_settings.read_settings().await?))
+        let stored = self.assistant_settings.read_settings().await?;
+        self.settings_body(&stored).await
     }
 
     /// Saves the changed fields for the instance admin and answers the settings after the save. A
@@ -81,7 +83,7 @@ impl AssistantSettingsService {
             AssistantSettingsChanges::from_request(&request).map_err(AppError::InvalidFields)?;
         let stored = self.assistant_settings.read_settings().await?;
         if request.is_empty() {
-            return Ok(self.settings_body(&stored));
+            return self.settings_body(&stored).await;
         }
         let changed = self.changed_settings(&stored, &changes)?;
         let settings_after = self.settings_in_use(&changed);
@@ -94,7 +96,24 @@ impl AssistantSettingsService {
                 audit_source,
             )
             .await?;
-        Ok(self.settings_body(&changed))
+        self.settings_body(&changed).await
+    }
+
+    /// Keeps the failure of a question for the admin (AI-11.3), with the provider's status when it gave
+    /// one and never with a text.
+    pub async fn keep_failure(
+        &self,
+        failure: AssistantFailure,
+        status: Option<u16>,
+    ) -> Result<(), AppError> {
+        let last_failure = LastFailure {
+            at: self.clock.now(),
+            status,
+            failure,
+        };
+        self.assistant_settings
+            .store_last_failure(last_failure)
+            .await
     }
 
     /// The stored settings with the changes, or why they are refused.
@@ -136,8 +155,16 @@ impl AssistantSettingsService {
         AssistantSettings::new(&self.given, stored, &self.instance_key)
     }
 
-    fn settings_body(&self, stored: &StoredAssistantSettings) -> AssistantSettingsBody {
-        AssistantSettingsBody::new(self.settings_in_use(stored), self.given.field_names())
+    async fn settings_body(
+        &self,
+        stored: &StoredAssistantSettings,
+    ) -> Result<AssistantSettingsBody, AppError> {
+        let last_failure = self.assistant_settings.read_last_failure().await?;
+        AssistantSettingsBody::new(
+            self.settings_in_use(stored),
+            self.given.field_names(),
+            last_failure,
+        )
     }
 }
 

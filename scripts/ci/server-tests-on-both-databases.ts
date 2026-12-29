@@ -161,6 +161,8 @@ export const databaseTestFiles = [
  */
 export const otherTestFiles = [
   "app",
+  "assistant_failures",
+  "assistant_messages_api",
   "assistant_providers",
   "email_text",
   "health",

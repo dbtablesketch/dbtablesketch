@@ -2,6 +2,7 @@
 //! environment. It is off on a new instance and nothing else needs it.
 
 pub mod dto;
+pub mod failure;
 pub mod handlers;
 pub mod provider;
 pub mod repository;

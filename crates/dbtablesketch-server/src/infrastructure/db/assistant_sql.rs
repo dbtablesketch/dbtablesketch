@@ -1,6 +1,8 @@
 //! The statements of the assistant's settings, the same on both databases.
 
+use super::read_time;
 use crate::error::AppError;
+use crate::features::assistant::failure::{AssistantFailure, LastFailure};
 use crate::features::assistant::settings::{ProviderKind, ProviderServer, StoredAssistantSettings};
 
 /// The [`AssistantSettingsRow`] of the one row, none on a new instance.
@@ -15,6 +17,36 @@ pub(super) const STORE_SETTINGS: &str = "INSERT INTO assistant_settings (id, is_
      address = excluded.address, model = excluded.model, encrypted_key = excluded.encrypted_key, \
      max_answer_tokens = excluded.max_answer_tokens, \
      reasoning_effort = excluded.reasoning_effort, messages_per_day = excluded.messages_per_day";
+
+/// The [`LastFailureRow`], none before the first failure.
+pub(super) const SELECT_LAST_FAILURE: &str = "SELECT last_failure_at, last_failure_status, \
+     last_failure_code FROM assistant_settings \
+     WHERE id = 1 AND last_failure_at IS NOT NULL AND last_failure_code IS NOT NULL";
+
+/// Stores the time, the status and the code. Before the first save of the settings the row begins with
+/// those of a new instance: the kind and the longest answer in tokens come after the failure.
+pub(super) const STORE_LAST_FAILURE: &str = "INSERT INTO assistant_settings (id, is_on, kind, \
+     address, model, max_answer_tokens, last_failure_at, last_failure_status, last_failure_code) \
+     VALUES (1, FALSE, $4, '', '', $5, $1, $2, $3) \
+     ON CONFLICT (id) DO UPDATE SET last_failure_at = excluded.last_failure_at, \
+     last_failure_status = excluded.last_failure_status, \
+     last_failure_code = excluded.last_failure_code";
+
+/// The time, status and code as both adapters select them.
+pub(super) type LastFailureRow = (String, Option<i64>, String);
+
+/// The failure from its row.
+pub(super) fn last_failure((at, status, code): LastFailureRow) -> Result<LastFailure, AppError> {
+    Ok(LastFailure {
+        at: read_time(&at)?,
+        status: status
+            .map(u16::try_from)
+            .transpose()
+            .map_err(AppError::internal)?,
+        failure: AssistantFailure::from_code(&code)
+            .ok_or_else(|| AppError::internal("a stored failure has a known code"))?,
+    })
+}
 
 /// The settings as both adapters select them.
 pub(super) type AssistantSettingsRow = (
