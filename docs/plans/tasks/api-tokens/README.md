@@ -77,7 +77,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Making and revoking (2026-12-29; its tests run in CI, still open when the part ended)
 - [x] Part 3 The door (2026-12-29; its tests run in CI, still open when the part ended)
 - [x] Part 4 The list, and whose it is (2026-12-29; its tests run in CI, still open when the part ended)
-- [ ] Part 5 Tokens that end
+- [ ] Part 5 Tokens that end (begun 2026-12-29: the CodeQL alerts first)
 - [ ] Part 6 The admin's switch
 - [ ] Part 7 The description
 - [ ] Part 8 The page of one's own tokens
@@ -102,6 +102,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI of part 4: pushed without waiting. Not run yet: `v1_list.rs` and `v1_rights.rs` (new, on both databases), the unit tests of `features/api/cursor.rs`, the changed plan test in `diagram_list_sql.rs`, and `embed_tokens.rs`, whose list of requests moved. `cargo clippy --all-targets`, `cargo fmt --check`, and Prettier and ESLint on the changed script passed; the type check of `apps/web` was not run, as nothing there changed.
 - Develop was not merged in: #1300 and #1313 were still open. Merge it once `release-upgrades` (#1300) is there.
 - Checked by the adviser on the commit `4d0541a2`, its server code read whole: pages by time and id that never repeat, one more row than the page to know of the next, level and place judged in the query.
+- Part 5, begun: the 9 CodeQL alerts had one cause, a test word in `v1_errors.rs` held in a variable whose name CodeQL takes for sensitive data, printed on failure. It has a neutral name now. Name no value `secret`, `password` or `token` that a test prints.
 - Left: parts 5 to 9.
 - For part 5: `ApiTokenService::authenticate` is where expiry is judged and where `sign_in_again` and the last use belong; the bearer has no token id yet. `note_api_token_use` always writes, so the 5 minutes are the caller's. `delete_api_tokens_expired_by` takes the time itself (now less 30 days). Deleting an expired token writes no event so far, and neither does ending one with its membership or account, whose own event tells of it.
 - For part 6: the switch goes into `v1_routes` as a layer inside `require_setup`; the document of part 7 must stay outside it.

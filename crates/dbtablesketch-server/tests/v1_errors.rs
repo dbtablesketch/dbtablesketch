@@ -158,21 +158,25 @@ async fn send_body(content_type: Option<&str>, body: &str) -> Answer {
 #[tokio::test]
 async fn ap_09_3_a_wrong_body_is_refused_without_being_quoted() {
     let json_type = Some("application/json");
-    let secret = "marmalade";
+    let sent_word = "marmalade";
     let bad_request = (StatusCode::BAD_REQUEST, "invalid_json");
     let unsupported = (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type");
     let invalid = (StatusCode::UNPROCESSABLE_ENTITY, "invalid_fields");
     for (content_type, body, (status, code)) in [
         (json_type, String::new(), bad_request),
-        (json_type, format!("{secret}: 1"), bad_request),
-        (json_type, format!(r#"{{"name": "{secret}""#), bad_request),
-        (json_type, format!(r#"["{secret}"]"#), bad_request),
-        (json_type, format!(r#""{secret}""#), bad_request),
-        (None, format!(r#"{{"name": "{secret}"}}"#), unsupported),
-        (Some("text/plain"), secret.to_owned(), unsupported),
+        (json_type, format!("{sent_word}: 1"), bad_request),
         (
             json_type,
-            format!(r#"{{"name": "Shop", "color": "{secret}"}}"#),
+            format!(r#"{{"name": "{sent_word}""#),
+            bad_request,
+        ),
+        (json_type, format!(r#"["{sent_word}"]"#), bad_request),
+        (json_type, format!(r#""{sent_word}""#), bad_request),
+        (None, format!(r#"{{"name": "{sent_word}"}}"#), unsupported),
+        (Some("text/plain"), sent_word.to_owned(), unsupported),
+        (
+            json_type,
+            format!(r#"{{"name": "Shop", "color": "{sent_word}"}}"#),
             invalid,
         ),
     ] {
@@ -181,7 +185,7 @@ async fn ap_09_3_a_wrong_body_is_refused_without_being_quoted() {
         assert_eq!(answer.status, status, "{body}");
         assert_eq!(answer.error_code(), code, "{body}");
         let answered = String::from_utf8_lossy(&answer.body);
-        assert!(!answered.contains(secret), "{answered}");
+        assert!(!answered.contains(sent_word), "{answered}");
         if code == "invalid_fields" {
             let fields = &answer.json()["error"]["fields"];
             assert_eq!(fields.as_object().map(serde_json::Map::len), Some(1));
