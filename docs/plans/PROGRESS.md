@@ -925,3 +925,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   out while the zoom was still gliding and went past 50%. The helper now
   waits for each step (`discussion-badge-steps.ts`, the same change as on
   `feat/discussions-live-and-mails`), and goes to `develop` with this fold.
+- 2026-12-29: Dependabot's #1255 redone as our own update for #310:
+  `taiki-e/install-action` 2.91.8, pinned to its tag's commit.

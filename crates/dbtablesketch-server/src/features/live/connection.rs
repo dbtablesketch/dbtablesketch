@@ -427,6 +427,7 @@ impl Conversation {
             connection_id: &self.connection.connection_id,
             user_id: &self.connection.current_user.user.id,
             people: people.iter().map(AsRef::as_ref).collect(),
+            discussion_count: seat.discussion_count,
         })?;
         for batch in seat.missing_batches {
             self.queue(OutgoingMessage::Missing(batch))?;
@@ -454,6 +455,10 @@ impl Conversation {
             change: message.change,
         };
         let answer = connection.live.accept(user_id, diagram_id, sent).await?;
+        if self.connection.place.has_waiting_access_change() {
+            // Who lost their level meanwhile hears nothing of what waits.
+            self.check_access(false).await?;
+        }
         // What came before the answer goes first: the change that is the reason for a refusal, and
         // the batches before one that was stored already.
         self.pass_on_waiting_events()?;
@@ -495,6 +500,9 @@ impl Conversation {
     fn pass_on(&mut self, event: Option<LiveEvent>) -> Result<(), ConnectionEnd> {
         match event {
             Some(LiveEvent::Batch(told)) => self.queue(OutgoingMessage::Text(told.text()?)),
+            Some(LiveEvent::Discussion(text)) => {
+                self.queue(OutgoingMessage::Text(text.into_text()))
+            }
             Some(LiveEvent::ReloadNeeded) | None => {
                 self.leave();
                 self.send(&ServerMessage::RELOAD_NEEDED)

@@ -13,6 +13,8 @@ export type InlineNode =
   | { type: "bold"; children: InlineNode[] }
   | { type: "italic"; children: InlineNode[] }
   | { type: "code"; text: string }
+  /** Somebody mentioned, by the name they have now (DS-09.1). `isReader` for whoever reads it. */
+  | { type: "mention"; name: string; isReader: boolean }
   /** `address` comes from `safeAddress`, never straight from the message. */
   | { type: "link"; address: string; children: InlineNode[] };
 

@@ -4,14 +4,13 @@
 mod common;
 
 use std::collections::VecDeque;
-use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::{LogFormat, LogLevel};
-use dbtablesketch_server::features::auth::clock::{Clock, Timer};
+use dbtablesketch_server::features::auth::clock::Timer;
 use dbtablesketch_server::features::email::mail_queue::{
     MAIL_QUEUE_CAPACITY, MailQueue, RETRY_DELAYS,
 };
@@ -22,9 +21,10 @@ use dbtablesketch_server::features::email::mail_text::TestMail;
 use dbtablesketch_server::features::email::settings::{EmailSettings, SmtpSecurity};
 use dbtablesketch_server::logging::log_subscriber;
 use serde_json::json;
-use tokio::sync::{Semaphore, watch};
+use tokio::sync::Semaphore;
 
-use common::FixedClock;
+use common::captured_logs::CapturedLogs;
+use common::clock_timer::ClockTimer;
 use common::email_server::{EmailServer, mail_password, working_email_settings};
 use common::fake_smtp_server::{FakeSmtpServerPlan, SmtpMoment};
 
@@ -35,53 +35,6 @@ const PATIENCE: Duration = Duration::from_secs(30);
 
 /// Long enough for a task that is wrongly ready to send its mail.
 const A_MOMENT: Duration = Duration::from_millis(100);
-
-/// A timer on a clock the test moves. It keeps the length of each wait.
-struct ClockTimer {
-    clock: FixedClock,
-    clock_moved: watch::Sender<()>,
-    waits: Mutex<Vec<Duration>>,
-}
-
-impl ClockTimer {
-    fn new() -> Arc<Self> {
-        Arc::new(Self {
-            clock: FixedClock::default(),
-            clock_moved: watch::Sender::new(()),
-            waits: Mutex::new(Vec::new()),
-        })
-    }
-
-    fn advance(&self, length: Duration) {
-        self.clock.set(self.clock.now() + length);
-        self.clock_moved.send_replace(());
-    }
-
-    fn waits(&self) -> Vec<Duration> {
-        self.waits
-            .lock()
-            .expect("the waits are not poisoned")
-            .clone()
-    }
-}
-
-#[async_trait]
-impl Timer for ClockTimer {
-    async fn wait(&self, length: Duration) {
-        let mut clock_moved = self.clock_moved.subscribe();
-        let end = self.clock.now() + length;
-        self.waits
-            .lock()
-            .expect("the waits are not poisoned")
-            .push(length);
-        while self.clock.now() < end {
-            clock_moved
-                .changed()
-                .await
-                .expect("the timer outlives its waits");
-        }
-    }
-}
 
 /// A try to send a mail: to whom, and through which mail server.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,33 +105,6 @@ impl MailSender for ScriptedSender {
             Some(failure) => Err(failure),
             None => Ok(()),
         }
-    }
-}
-
-/// Every log line of the test's own thread, which also runs its tasks.
-#[derive(Clone, Default)]
-struct CapturedLogs(Arc<Mutex<Vec<u8>>>);
-
-impl CapturedLogs {
-    fn lines_with(&self, part: &str) -> Vec<String> {
-        let captured = self.0.lock().expect("the log buffer is not poisoned");
-        String::from_utf8_lossy(&captured)
-            .lines()
-            .filter(|line| line.contains(part))
-            .map(str::to_owned)
-            .collect()
-    }
-}
-
-impl Write for CapturedLogs {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        let mut captured = self.0.lock().expect("the log buffer is not poisoned");
-        captured.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
     }
 }
 

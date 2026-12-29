@@ -69,7 +69,12 @@
     onSignedOut: () => undefined,
   });
   const settingsState = new NotificationSettingsState({
-    readSwitches: async () => ({ diagram_shared: true, invitation_accepted: true }),
+    readSwitches: async () => ({
+      diagram_shared: true,
+      invitation_accepted: true,
+      discussion_mention: true,
+      discussion_reply: true,
+    }),
     changeSwitch: answer,
     onSignedOut: () => undefined,
   });

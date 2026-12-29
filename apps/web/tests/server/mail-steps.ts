@@ -47,6 +47,20 @@ export async function linkOfMail(
   return link;
 }
 
+/** Confirms the email of whoever `person` is signed in as, with the mail that comes as this one. */
+export async function confirmEmail(
+  person: APIRequestContext,
+  mailServer: FakeMailServer,
+  mailCount: number,
+): Promise<void> {
+  expect((await person.post("/api/account/email-confirmation")).status()).toBe(202);
+  const link = await linkOfMail(mailServer, mailCount, "/confirm-email");
+  const confirmed = await person.put("/api/account/email-confirmation", {
+    data: { token: new URL(link).hash.slice(1) },
+  });
+  expect(confirmed.status()).toBe(204);
+}
+
 /** Every address, `Referer` and `Origin` the page's requests held from now on. */
 export function recordRequests(page: Page): string[] {
   const addresses: string[] = [];

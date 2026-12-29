@@ -29,6 +29,8 @@ import type { FoundObject } from "./discussion-object.ts";
 import type { DiscussionsEnd } from "./discussion-rights.ts";
 import { DiscussionSummary } from "./discussion-summary.svelte.ts";
 import type { DiscussionsState } from "./discussions-state.svelte.ts";
+import { pollWhileVisible } from "./discussion-polling.ts";
+import { LiveDiscussions } from "./live-discussions.svelte.ts";
 import type { OpenedDiscussions } from "./open-discussions.ts";
 
 export type EditorDiscussionsPorts = {
@@ -55,6 +57,8 @@ export class EditorDiscussions {
   hasFailed = $state(false);
 
   readonly summary: DiscussionSummary;
+  /** What the live connection says of them (RT-03). */
+  readonly live: LiveDiscussions;
 
   readonly commands: EditorCommand[];
   readonly findMenuItem: FindDiscussMenuItem;
@@ -72,9 +76,12 @@ export class EditorDiscussions {
 
   constructor(ports: EditorDiscussionsPorts) {
     this.#ports = ports;
-    this.summary = new DiscussionSummary({
-      readSummary: ports.readSummary,
-      canRead: () => this.isOffered && this.end === null,
+    const canRead = () => this.isOffered && this.end === null;
+    this.summary = new DiscussionSummary({ readSummary: ports.readSummary, canRead });
+    this.live = new LiveDiscussions({
+      summary: this.summary,
+      panel: () => this.opened?.discussions ?? null,
+      canRead,
     });
     const commandPorts: DiscussionCommandPorts = {
       layout: ports.layout,
@@ -143,8 +150,9 @@ export class EditorDiscussions {
   }
 
   /**
-   * Reads the numbers each time the diagram was opened, and when the page becomes visible again. To be
-   * called while a component is made; `openCount` is null until the diagram is there.
+   * Reads the numbers each time the diagram was opened, when the page becomes visible again, and again
+   * and again while there is no live connection (RT-03.8). To be called while a component is made;
+   * `openCount` is null until the diagram is there.
    */
   followDiagram(openCount: () => number | null): void {
     const readableOpenCount = $derived(this.isOffered && this.end === null ? openCount() : null);
@@ -159,6 +167,11 @@ export class EditorDiscussions {
           void this.summary.read();
         }
       }),
+    );
+    $effect(() =>
+      readableOpenCount === null || this.live.isFollowing
+        ? undefined
+        : pollWhileVisible(() => void this.live.look()),
     );
   }
 
@@ -236,7 +249,12 @@ export class EditorDiscussions {
     this.#isLoading = true;
     this.hasFailed = false;
     try {
-      const newlyOpened = await this.#ports.open(() => void this.summary.read());
+      const newlyOpened = await this.#ports.open(() => {
+        // Else it is told as what others do.
+        if (!this.live.isFollowing) {
+          void this.summary.read();
+        }
+      });
       const opened = this.#earlier?.userId === newlyOpened.userId ? this.#earlier : newlyOpened;
       this.#earlier = null;
       this.#showAsked?.(opened.discussions);

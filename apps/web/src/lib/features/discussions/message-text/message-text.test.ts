@@ -93,3 +93,10 @@ test.each(attackTexts)("DS-10.2 nothing runs or loads: %j", (attackText) => {
     }
   }
 });
+
+test("DS-09.1 a mention is an element with the name as text, whatever the name holds", () => {
+  const nodes = readMessage("@{ada}", [{ id: "ada", name: "<img src=x>" }], "ada");
+  const { body } = render(MessageText, { props: { nodes } });
+  expect(body).toContain('data-mention="reader"');
+  expect(body).toContain("@&lt;img src=x></bdi>");
+});

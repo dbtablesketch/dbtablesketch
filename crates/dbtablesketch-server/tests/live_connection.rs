@@ -122,7 +122,8 @@ async fn rt_04_1_from_view_on_the_connection_opens_and_tells_the_level() {
         assert_eq!(
             joined,
             json!({ "type": "joined", "revision": 1, "access": level,
-                "connection_id": connection_id, "user_id": MEMBER_USER_ID, "people": people })
+                "connection_id": connection_id, "user_id": MEMBER_USER_ID, "people": people,
+                "discussion_count": 0 })
         );
         connection_ids.push(connection_id);
     }

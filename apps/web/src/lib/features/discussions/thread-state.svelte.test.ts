@@ -246,6 +246,41 @@ describe("changing and deleting", () => {
     panel.showList();
     expect(panel.drafts.hasUnsentText).toBe(false);
   });
+
+  test("RT-03.4 what is known of a deleted thread stays when the panel reads again", async () => {
+    const { panel, requests, omarsRequests } = startPanel();
+    const threadId = await startThread(omarsRequests, "Why?");
+    const thread = await openThread(panel, threadId);
+    thread.answer.text = "Because";
+    await omarsRequests.deleteThread(threadId);
+    thread.takeEvent({
+      type: "discussion",
+      kind: "thread_deleted",
+      discussion_count: 2,
+      thread_id: threadId,
+      user_id: "omar",
+      user_name: "Omar",
+    });
+    const gone = { kind: "gone", deletedBy: "Omar", isAnswerKept: true };
+    expect(thread.view).toEqual(gone);
+    vi.mocked(requests.readThread).mockClear();
+    // Also once the field was emptied, which is still the one that is written in.
+    thread.answer.text = "";
+    await panel.load();
+    expect(thread.view).toEqual(gone);
+    expect(requests.readThread).not.toHaveBeenCalled();
+  });
+
+  test("RT-03.4 a thread that a reading finds deleted keeps the text, without a name", async () => {
+    const { panel, omarsRequests } = startPanel();
+    const threadId = await startThread(omarsRequests, "Why?");
+    const thread = await openThread(panel, threadId);
+    thread.answer.text = "Because";
+    await omarsRequests.deleteThread(threadId);
+    await panel.load();
+    expect(thread.view).toEqual({ kind: "gone", deletedBy: null, isAnswerKept: true });
+    expect(thread.answer.text).toBe("Because");
+  });
 });
 
 describe("resolving", () => {

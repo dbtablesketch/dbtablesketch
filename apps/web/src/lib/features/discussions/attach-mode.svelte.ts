@@ -44,6 +44,12 @@ export class AttachMode {
     return true;
   }
 
+  /** Ends the mode since somebody deleted the discussion, and says so: its panel may be closed. */
+  endGone(): void {
+    this.cancel();
+    this.#tell(discussionMessages.gone, true);
+  }
+
   /** Ends the mode with this object, whose name is null when it is not known. */
   async choose(object: DiscussedObjectId, name: string | null): Promise<void> {
     const { thread } = this;

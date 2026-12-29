@@ -21,12 +21,17 @@ import type {
 import { AuthRequestError, type FieldError } from "#lib/server-api/server-api-request.ts";
 import type { AccessLevel } from "#lib/storage/server-storage.ts";
 
+import { beginningOfMessage } from "./mention-text.ts";
+
 const threadsOnPage = 50;
 const messagesOnPage = 100;
 const longestText = 10_000;
-const beginningLength = 300;
 
-type StoredMessage = DiscussionMessage & { storedAtCount: number };
+type StoredMessage = Omit<DiscussionMessage, "mentions"> & {
+  storedAtCount: number;
+  /** Whom it mentions without their having seen it, by their id, and since which count. */
+  unreadMentions: Map<string, number>;
+};
 
 type StoredThread = {
   thread: DiscussionThread;
@@ -42,6 +47,8 @@ export type FakeDiscussionsOptions = {
   now?: () => Date;
   /** Whether the diagram has the object, which it has without this. */
   hasObject?: (anchor: DiscussionAnchor) => boolean;
+  /** Everybody who can open the diagram, and so be mentioned by the others. */
+  people?: DiscussionParticipant[];
 };
 
 export class FakeDiscussions {
@@ -50,11 +57,15 @@ export class FakeDiscussions {
   readonly #readBefore = new Map<string, number>();
   readonly #now: () => Date;
   readonly #hasObject: (anchor: DiscussionAnchor) => boolean;
+  #people: DiscussionParticipant[];
+  /** Those who can open it no more. What mentions them still has their names. */
+  readonly #removedIds = new Set<string>();
   #discussionCount = 0;
 
   constructor(options: FakeDiscussionsOptions = {}) {
     this.#now = options.now ?? (() => new Date());
     this.#hasObject = options.hasObject ?? (() => true);
+    this.#people = options.people ?? [];
   }
 
   /** The requests of one person with this level on the diagram. */
@@ -90,9 +101,18 @@ export class FakeDiscussions {
       listThreads: async (status, cursor, object) =>
         this.#listThreads(person, status, cursor, object),
       readSummary: async () => this.#readSummary(person),
+      readPeople: async () => {
+        requireComment();
+        return this.#mentionableBy(person);
+      },
       markAllRead: async (discussionCount) => {
         const readBefore = Math.min(discussionCount, this.#discussionCount);
         this.#readBefore.set(person.id, Math.max(readBefore, this.#readBeforeOf(person)));
+        for (const { unreadMentions } of this.#storedMessages()) {
+          if ((unreadMentions.get(person.id) ?? Number.POSITIVE_INFINITY) <= readBefore) {
+            unreadMentions.delete(person.id);
+          }
+        }
       },
       readThread: async (threadId, cursor) => this.#readThread(threadId, cursor),
       markThreadRead: async (threadId, messageId) => {
@@ -100,6 +120,11 @@ export class FakeDiscussions {
         const { number } = messageIn(stored, messageId);
         const readNumber = Math.max(number, stored.readNumbers.get(person.id) ?? 0);
         stored.readNumbers.set(person.id, readNumber);
+        for (const message of stored.messages) {
+          if (message.number <= number) {
+            message.unreadMentions.delete(person.id);
+          }
+        }
       },
       setThreadStatus: async (threadId, status) => {
         requireComment();
@@ -122,6 +147,18 @@ export class FakeDiscussions {
     }
   }
 
+  /** Gives somebody another name, which every mention of them has from then on. */
+  renamePerson(personId: string, name: string): void {
+    this.#people = this.#people.map((person) =>
+      person.id === personId ? { ...person, name } : person,
+    );
+  }
+
+  /** Takes somebody's access away, after which nobody can newly mention them. */
+  removePerson(personId: string): void {
+    this.#removedIds.add(personId);
+  }
+
   /** Leaves what a person wrote and did as that of a deleted account. */
   deleteAccount(personId: string): void {
     const withoutPerson = (participant: DiscussionParticipant | null) =>
@@ -136,8 +173,10 @@ export class FakeDiscussions {
       stored.messages = stored.messages.map((message) => ({
         ...message,
         author: withoutPerson(message.author),
+        text: message.text?.replaceAll(`@{${personId}}`, "@{deleted}") ?? null,
       }));
     }
+    this.#people = this.#people.filter(({ id }) => id !== personId);
   }
 
   #startThread(person: DiscussionParticipant, newThread: NewThread): StartedThread {
@@ -154,7 +193,7 @@ export class FakeDiscussions {
       if (!isOwn) {
         throw idTaken();
       }
-      return { thread: known.thread, messages: [messageOf(firstMessage)] };
+      return { thread: known.thread, messages: [this.#messageOf(firstMessage)] };
     }
     if (!this.#hasObject(anchor)) {
       throw anchorNotFound();
@@ -176,7 +215,7 @@ export class FakeDiscussions {
       lastNumber: 1,
       readNumbers: new Map(),
     });
-    return { thread, messages: [messageOf(message)] };
+    return { thread, messages: [this.#messageOf(message)] };
   }
 
   #addMessage(
@@ -192,13 +231,13 @@ export class FakeDiscussions {
       if (threadOfMessage !== stored || known.author?.id !== person.id) {
         throw idTaken();
       }
-      return messageOf(known);
+      return this.#messageOf(known);
     }
+    const message = this.#newMessage(person, stored.lastNumber + 1, newMessage);
     stored.lastNumber += 1;
-    const message = this.#newMessage(person, stored.lastNumber, newMessage);
     stored.messages.push(message);
     stored.thread = { ...stored.thread, status: "open", resolvedBy: null, resolvedAt: null };
-    return messageOf(message);
+    return this.#messageOf(message);
   }
 
   #changeMessage(
@@ -214,12 +253,20 @@ export class FakeDiscussions {
       throw forbidden("Only the person who wrote a message can change it.");
     }
     if (message.text === text) {
-      return messageOf(message);
+      return this.#messageOf(message);
     }
-    const changed = { ...message, text, editedAt: this.#now().toISOString() };
+    const mentionedBefore = new Set(this.#mentionedIn(message.text));
+    const mentionedNow = this.#mentionedIn(text);
+    const newlyMentioned = mentionedNow.filter((id) => !mentionedBefore.has(id));
+    this.#requireMentionable(person, newlyMentioned);
+    const unreadMentions = new Map([
+      ...[...message.unreadMentions].filter(([id]) => mentionedNow.includes(id)),
+      ...newlyMentioned.map((id) => [id, this.#discussionCount + 1] as const),
+    ]);
+    const changed = { ...message, text, unreadMentions, editedAt: this.#now().toISOString() };
     stored.messages = stored.messages.map((known) => (known === message ? changed : known));
     this.#discussionCount += 1;
-    return messageOf(changed);
+    return this.#messageOf(changed);
   }
 
   #deleteMessage(
@@ -236,7 +283,7 @@ export class FakeDiscussions {
     if (stored.messages.every((other) => other === message || other.text === null)) {
       this.#threads.delete(threadId);
     } else if (message.number === 1) {
-      const emptied = { ...message, text: null, editedAt: null };
+      const emptied = { ...message, text: null, unreadMentions: new Map(), editedAt: null };
       stored.messages = stored.messages.map((known) => (known === message ? emptied : known));
     } else {
       stored.messages = stored.messages.filter((known) => known !== message);
@@ -306,7 +353,7 @@ export class FakeDiscussions {
     const onPage = found.slice(0, threadsOnPage);
     const last = onPage.at(-1);
     return {
-      threads: onPage.map((stored) => listedThreadOf(stored, person, readBefore)),
+      threads: onPage.map((stored) => this.#listedThreadOf(stored, person, readBefore)),
       nextCursor: last !== undefined && found.length > threadsOnPage ? String(placeOf(last)) : null,
       discussionCount: this.#discussionCount,
     };
@@ -343,7 +390,7 @@ export class FakeDiscussions {
     const onPage = found.slice(-messagesOnPage);
     return {
       thread,
-      messages: onPage.map(messageOf),
+      messages: onPage.map((message) => this.#messageOf(message)),
       nextCursor: found.length > messagesOnPage ? String(onPage[0]?.number) : null,
     };
   }
@@ -360,6 +407,8 @@ export class FakeDiscussions {
     number: number,
     { messageId, text }: NewMessage,
   ): StoredMessage {
+    const mentioned = this.#mentionedIn(text);
+    this.#requireMentionable(author, mentioned);
     this.#discussionCount += 1;
     return {
       id: messageId,
@@ -369,6 +418,60 @@ export class FakeDiscussions {
       createdAt: this.#now().toISOString(),
       editedAt: null,
       storedAtCount: this.#discussionCount,
+      unreadMentions: new Map(mentioned.map((id) => [id, this.#discussionCount])),
+    };
+  }
+
+  #mentionableBy(person: DiscussionParticipant): DiscussionParticipant[] {
+    return this.#people.filter(({ id }) => id !== person.id && !this.#removedIds.has(id));
+  }
+
+  /** The ids in a text, each once; `deleted` is nobody's. */
+  #mentionedIn(text: string | null): string[] {
+    const ids = [...(text ?? "").matchAll(/@\{([\w-]+)\}/g)].map(([, id]) => id ?? "");
+    return [...new Set(ids)].filter((id) => id !== "deleted");
+  }
+
+  #requireMentionable(person: DiscussionParticipant, ids: string[]): void {
+    const mentionable = this.#mentionableBy(person);
+    if (ids.some((id) => !mentionable.some((known) => known.id === id))) {
+      throw mentionNotAllowed();
+    }
+  }
+
+  #storedMessages(): StoredMessage[] {
+    return [...this.#threads.values()].flatMap(({ messages }) => messages);
+  }
+
+  /** A message as an answer has it, a new object each time. */
+  #messageOf(stored: StoredMessage): DiscussionMessage {
+    const { id, number, author, text, createdAt, editedAt } = stored;
+    const mentioned = this.#mentionedIn(text);
+    const mentions = this.#people.filter((person) => mentioned.includes(person.id));
+    return { id, number, author, text, mentions, createdAt, editedAt };
+  }
+
+  #listedThreadOf(
+    stored: StoredThread,
+    person: DiscussionParticipant,
+    readBefore: number,
+  ): ListedThread {
+    const { thread, messages } = stored;
+    const [firstMessage] = messages;
+    const newestMessage = messages.at(-1);
+    return {
+      id: thread.id,
+      anchor: thread.anchor,
+      ...beginningOfMessage(
+        firstMessage === undefined ? { text: null, mentions: [] } : this.#messageOf(firstMessage),
+      ),
+      answerCount: messages.length - 1,
+      newestMessage: {
+        author: newestMessage?.author ?? null,
+        createdAt: newestMessage?.createdAt ?? thread.startedAt,
+      },
+      isUnread: isUnread(stored, person, readBefore),
+      lastAnchorName: thread.lastAnchorName,
     };
   }
 
@@ -388,12 +491,6 @@ export class FakeDiscussions {
     }
     return null;
   }
-}
-
-/** A message as an answer has it, a new object each time. */
-function messageOf(stored: StoredMessage): DiscussionMessage {
-  const { id, number, author, text, createdAt, editedAt } = stored;
-  return { id, number, author, text, createdAt, editedAt };
 }
 
 function messageIn(stored: StoredThread, messageId: string): StoredMessage {
@@ -424,34 +521,12 @@ function isUnread(
   const readNumber = stored.readNumbers.get(person.id) ?? 0;
   return stored.messages.some(
     (message) =>
-      message.text !== null &&
-      message.author?.id !== person.id &&
-      message.number > readNumber &&
-      message.storedAtCount > readBefore,
+      message.unreadMentions.has(person.id) ||
+      (message.text !== null &&
+        message.author?.id !== person.id &&
+        message.number > readNumber &&
+        message.storedAtCount > readBefore),
   );
-}
-
-function listedThreadOf(
-  stored: StoredThread,
-  person: DiscussionParticipant,
-  readBefore: number,
-): ListedThread {
-  const { thread, messages } = stored;
-  const firstText = messages[0]?.text ?? null;
-  const newestMessage = messages.at(-1);
-  return {
-    id: thread.id,
-    anchor: thread.anchor,
-    firstMessageBeginning:
-      firstText === null ? null : [...firstText].slice(0, beginningLength).join(""),
-    answerCount: messages.length - 1,
-    newestMessage: {
-      author: newestMessage?.author ?? null,
-      createdAt: newestMessage?.createdAt ?? thread.startedAt,
-    },
-    isUnread: isUnread(stored, person, readBefore),
-    lastAnchorName: thread.lastAnchorName,
-  };
 }
 
 const anchorKey = (anchor: DiscussionAnchor): string =>
@@ -492,5 +567,12 @@ const anchorNotFound = () =>
   new AuthRequestError({
     code: "anchor_not_found",
     message: "The diagram has no such object any more.",
+    status: 422,
+  });
+
+const mentionNotAllowed = () =>
+  new AuthRequestError({
+    code: "mention_not_allowed",
+    message: "Somebody in this message cannot be mentioned here.",
     status: 422,
   });

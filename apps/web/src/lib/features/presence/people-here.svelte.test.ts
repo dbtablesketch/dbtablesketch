@@ -21,6 +21,7 @@ function joinedWith(...others: LivePresentPerson[]): LiveJoinedMessage {
     connection_id: "own-1",
     user_id: "own",
     people: [...others, ownTab],
+    discussion_count: 0,
   };
 }
 

@@ -4,6 +4,8 @@
 use async_trait::async_trait;
 
 use super::diagram_shared::DIAGRAM_SHARED;
+use super::discussion_mention::DISCUSSION_MENTION;
+use super::discussion_reply::DISCUSSION_REPLY;
 use super::invitation_accepted::INVITATION_ACCEPTED;
 use super::mail_at_its_turn::NotificationFacts;
 use crate::error::AppError;
@@ -20,7 +22,12 @@ pub struct NotificationKind {
 }
 
 /// Every kind.
-pub static NOTIFICATION_KINDS: [&NotificationKind; 2] = [&DIAGRAM_SHARED, &INVITATION_ACCEPTED];
+pub static NOTIFICATION_KINDS: [&NotificationKind; 4] = [
+    &DIAGRAM_SHARED,
+    &INVITATION_ACCEPTED,
+    &DISCUSSION_MENTION,
+    &DISCUSSION_REPLY,
+];
 
 impl NotificationKind {
     /// The kind with this name.
@@ -53,6 +60,12 @@ pub trait Notification: Send + Sync {
         actor_name: String,
         unsubscribe_links: UnsubscribeLinks,
     ) -> Result<Option<Box<dyn MailKind>>, AppError>;
+
+    /// Takes back what [`Notification::mail_text`] stored, when no mail was sent in the end. Only one
+    /// that waited ([`super::service::NotificationService::notify_after`]) is asked.
+    async fn take_back(&self, _facts: &NotificationFacts) -> Result<(), AppError> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]

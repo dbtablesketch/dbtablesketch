@@ -1,4 +1,5 @@
-// Requests that say when a number of the summary may have changed (D6 of the discussion-badges plan).
+// Requests that say when a number of the summary may have changed (D6 of the discussion-badges plan), for
+// an editor without a live connection.
 import type { DiscussionRequests } from "#lib/server-api/discussions-client.ts";
 
 /**
@@ -25,6 +26,7 @@ export function tellingOfChanges(
     deleteThread: (threadId) => andTell(requests.deleteThread(threadId)),
     listThreads: (status, cursor, object) => requests.listThreads(status, cursor, object),
     readSummary: () => requests.readSummary(),
+    readPeople: () => requests.readPeople(),
     markAllRead: (discussionCount) => andTell(requests.markAllRead(discussionCount)),
     readThread: (threadId, cursor) => requests.readThread(threadId, cursor),
     markThreadRead: (threadId, messageId) => andTell(requests.markThreadRead(threadId, messageId)),

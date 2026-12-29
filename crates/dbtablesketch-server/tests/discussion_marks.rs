@@ -15,8 +15,8 @@ use futures_util::future::join;
 use serde_json::{Value, json};
 
 use common::discussion_steps::{
-    add_message, discussions_path, grant_member, insert_threads, mark_read, numbered_id,
-    owner_user_id, read_discussions, start_thread,
+    add_message, change_message, discussions_path, grant_member, has_started, insert_threads,
+    mark_read, mention_of, numbered_id, owner_user_id, read_discussions, start_thread,
 };
 use common::sharing_server::{Answer, LIBRARY_ID, MEMBER_EMAIL, SharingServer, session_token};
 use common::team_server::MEMBER_USER_ID;
@@ -281,6 +281,96 @@ async fn ds_03_6_a_message_after_the_count_was_read_stays_unread() {
     }
     answer_in(&server, owner_token, &numbered_id(0x10), 0xf0).await;
     assert_eq!(unread_count(&server, member_token).await, 1);
+}
+
+// AC: DS-03.6
+#[tokio::test]
+async fn ds_03_6_a_mention_from_before_the_first_look_is_unread_until_it_is_read() {
+    let server = start_with_member("old-mention", AccessLevel::Comment).await;
+    let (owner_token, member_token) = (&server.owner_token, &server.member_token);
+    owner_starts(&server, 1).await;
+    let mention = mention_of(MEMBER_USER_ID);
+    for number in [0x10, 0x20] {
+        let (thread_id, message_id) = (numbered_id(number), numbered_id(number + 1));
+        has_started(&server, owner_token, &thread_id, &message_id, &mention).await;
+        answer_in(&server, owner_token, &thread_id, number + 2).await;
+    }
+
+    let list = read_discussions(&server, member_token, "").await;
+    let unread_marks: Vec<_> = list["threads"]
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|thread| thread["is_unread"].clone())
+        .collect();
+    assert_eq!(unread_marks, [true, true, false], "the newest first");
+    let summary = read_discussions(&server, member_token, "/summary").await;
+    assert_eq!(summary["unread_count"], 2);
+    assert_eq!(summary["anchors"][0]["unread_count"], 2);
+    assert_eq!(unread_count(&server, owner_token).await, 0);
+
+    // By reading the message, without the answer after it.
+    let seen = mark_read(
+        &server,
+        member_token,
+        &numbered_id(0x10),
+        &numbered_id(0x11),
+    )
+    .await;
+    assert_eq!(seen.status, StatusCode::NO_CONTENT);
+    assert_eq!(unread_count(&server, member_token).await, 1);
+
+    // By Mark all as read, up to what the person has seen.
+    let seen = seen_count(&server, member_token, "/summary").await;
+    has_started(
+        &server,
+        owner_token,
+        &numbered_id(0x30),
+        &numbered_id(0x31),
+        &mention,
+    )
+    .await;
+    assert_eq!(unread_count(&server, member_token).await, 2);
+    let marked = mark_all_read(&server, member_token, &seen).await;
+    assert_eq!(marked.status, StatusCode::NO_CONTENT);
+    assert_eq!(unread_count(&server, member_token).await, 1, "a later one");
+    let seen = seen_count(&server, member_token, "/summary").await;
+    let marked = mark_all_read(&server, member_token, &seen).await;
+    assert_eq!(marked.status, StatusCode::NO_CONTENT);
+    assert_eq!(unread_count(&server, member_token).await, 0);
+}
+
+// AC: DS-03.6
+#[tokio::test]
+async fn ds_03_6_a_mention_added_to_a_read_message_is_unread_and_goes_with_it() {
+    let server = start_with_member("new-mention", AccessLevel::Comment).await;
+    let (owner_token, member_token) = (&server.owner_token, &server.member_token);
+    let (thread_id, message_id) = (owner_starts(&server, 1).await, numbered_id(2));
+    assert_eq!(unread_count(&server, member_token).await, 0);
+    let read_it = async || {
+        let seen = mark_read(&server, member_token, &thread_id, &message_id).await;
+        assert_eq!(seen.status, StatusCode::NO_CONTENT);
+    };
+    let has_changed = async |text: &str| {
+        let changed = change_message(&server, owner_token, &thread_id, &message_id, text).await;
+        assert_eq!(changed.status, StatusCode::OK);
+    };
+    read_it().await;
+    let mention = mention_of(MEMBER_USER_ID);
+
+    has_changed(&format!("Look, {mention}")).await;
+    assert_eq!(unread_count(&server, member_token).await, 1);
+    read_it().await;
+    assert_eq!(unread_count(&server, member_token).await, 0);
+    // One that was read is no news in the next text.
+    has_changed(&format!("Look here, {mention}")).await;
+    assert_eq!(unread_count(&server, member_token).await, 0);
+
+    has_changed("Nobody").await;
+    has_changed(&mention).await;
+    assert_eq!(unread_count(&server, member_token).await, 1);
+    has_changed("Nobody").await;
+    assert_eq!(unread_count(&server, member_token).await, 0);
 }
 
 // AC: DS-03.6

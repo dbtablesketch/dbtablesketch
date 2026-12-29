@@ -7,8 +7,8 @@
 /// person is in, and one to a group Everyone, whose members are read from `team_members`. Being the
 /// instance admin, a public link and a team membership by itself give none. `$row_lock` ends each
 /// source's own query. A new source also goes into the list of diagrams (`reached_levels_sql`),
-/// the list of who has access (`features/access/grants/access_list.rs`) and the count of who loses
-/// theirs by a move (`diagram_move_sql.rs`).
+/// the list of who has access (`features/access/grants/access_list.rs`) and everybody who has a level
+/// (`people_with_level_sql`).
 macro_rules! diagram_levels_sql {
     ($row_lock:literal) => {
         concat!(
@@ -70,6 +70,26 @@ macro_rules! reached_levels_sql {
          JOIN team_members ON team_members.team_id = user_groups.team_id \
          WHERE user_groups.is_everyone AND team_members.user_id = $1\
          ) AS sources GROUP BY sources.diagram_id"
+    };
+}
+
+/// The query for the id of everybody who has a level on the diagram `$1`, each once, as `user_id`: by
+/// every source that `diagram_levels_sql` knows.
+macro_rules! people_with_level_sql {
+    () => {
+        "SELECT owner_user_id AS user_id FROM diagrams \
+         WHERE id = $1 AND owner_user_id IS NOT NULL \
+         UNION SELECT team_members.user_id FROM diagrams \
+         JOIN team_members ON team_members.team_id = diagrams.team_id \
+         WHERE diagrams.id = $1 AND team_members.role IN ('owner', 'admin') \
+         UNION SELECT user_id FROM diagram_user_grants WHERE diagram_id = $1 \
+         UNION SELECT user_group_members.user_id FROM diagram_group_grants \
+         JOIN user_group_members ON user_group_members.group_id = diagram_group_grants.group_id \
+         WHERE diagram_group_grants.diagram_id = $1 \
+         UNION SELECT team_members.user_id FROM diagram_group_grants \
+         JOIN user_groups ON user_groups.id = diagram_group_grants.group_id \
+         JOIN team_members ON team_members.team_id = user_groups.team_id \
+         WHERE diagram_group_grants.diagram_id = $1 AND user_groups.is_everyone"
     };
 }
 

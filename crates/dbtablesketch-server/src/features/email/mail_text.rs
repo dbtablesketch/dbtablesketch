@@ -586,6 +586,101 @@ impl MailKind for InvitationAcceptedMail {
     }
 }
 
+/// Somebody mentioned the reader in a discussion (DS-09.5). It says nothing of the message or of what
+/// the discussion is about.
+pub struct DiscussionMentionMail {
+    /// The name of the person who wrote.
+    pub actor_name: String,
+    /// The diagram's name.
+    pub diagram_name: String,
+    /// Where the diagram opens with the discussion.
+    pub discussion_link: String,
+    /// How the reader turns this kind off.
+    pub unsubscribe_links: UnsubscribeLinks,
+}
+
+impl MailKind for DiscussionMentionMail {
+    fn name(&self) -> &'static str {
+        "discussion_mention"
+    }
+
+    fn subject(&self) -> String {
+        format!("{} mentioned you in {}", self.actor_name, self.diagram_name)
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        discussion_paragraphs(
+            format!(
+                "{} mentioned you in a discussion of the diagram {} on DBTableSketch.",
+                self.actor_name, self.diagram_name
+            ),
+            &self.discussion_link,
+        )
+    }
+
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        Some(&self.unsubscribe_links)
+    }
+}
+
+/// Somebody wrote in a discussion the reader takes part in, or in any of a personal diagram of theirs
+/// (DS-09.5). It says as little as [`DiscussionMentionMail`].
+pub struct DiscussionReplyMail {
+    /// The name of the person who wrote.
+    pub actor_name: String,
+    /// The diagram's name.
+    pub diagram_name: String,
+    /// Where the diagram opens with the discussion.
+    pub discussion_link: String,
+    /// How the reader turns this kind off.
+    pub unsubscribe_links: UnsubscribeLinks,
+}
+
+impl MailKind for DiscussionReplyMail {
+    fn name(&self) -> &'static str {
+        "discussion_reply"
+    }
+
+    fn subject(&self) -> String {
+        format!(
+            "{} wrote in a discussion of {}",
+            self.actor_name, self.diagram_name
+        )
+    }
+
+    fn paragraphs(&self) -> Vec<Paragraph> {
+        let mut paragraphs = discussion_paragraphs(
+            format!(
+                "{} wrote in a discussion of the diagram {} on DBTableSketch.",
+                self.actor_name, self.diagram_name
+            ),
+            &self.discussion_link,
+        );
+        paragraphs.push(Paragraph::Text(
+            "You get this email because you take part in the discussion or own the diagram. \
+             Until you have read it, no other one comes about new messages there, unless somebody \
+             mentions you."
+                .to_owned(),
+        ));
+        paragraphs
+    }
+
+    fn unsubscribe_links(&self) -> Option<&UnsubscribeLinks> {
+        Some(&self.unsubscribe_links)
+    }
+}
+
+/// What happened in a discussion, and the link to it.
+fn discussion_paragraphs(what_happened: String, discussion_link: &str) -> Vec<Paragraph> {
+    vec![
+        Paragraph::Text(what_happened),
+        Paragraph::Link {
+            introduction: "To open the discussion:".to_owned(),
+            address: discussion_link.to_owned(),
+        },
+    ]
+}
+
 /// A role in a team as a mail says it.
 fn readable_role(role: TeamRole) -> &'static str {
     match role {
@@ -677,6 +772,18 @@ pub fn example_of_every_kind(chosen_text: &str) -> Vec<Box<dyn MailKind>> {
                 role: TeamRole::Member,
             },
             place_link: format!("https://diagrams.example.com/settings/teams/{chosen_text}"),
+            unsubscribe_links: unsubscribe_links.clone(),
+        }),
+        Box::new(DiscussionMentionMail {
+            actor_name: chosen_text.to_owned(),
+            diagram_name: chosen_text.to_owned(),
+            discussion_link: format!("https://diagrams.example.com/d/{chosen_text}"),
+            unsubscribe_links: unsubscribe_links.clone(),
+        }),
+        Box::new(DiscussionReplyMail {
+            actor_name: chosen_text.to_owned(),
+            diagram_name: chosen_text.to_owned(),
+            discussion_link: format!("https://diagrams.example.com/d/{chosen_text}"),
             unsubscribe_links,
         }),
     ]

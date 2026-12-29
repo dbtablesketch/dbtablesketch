@@ -1,7 +1,7 @@
 // The numbers of the open diagram's discussions (DS-03.1, DS-03.7): those of the badges and of the
-// Discussions tab. All of them come in one request, which is made when the diagram opens, after an own
-// write or read mark and when the page becomes visible again (D6 of the discussion-badges plan). It is
-// there before the panel is loaded, and knows nothing of it.
+// Discussions tab. All of them come in one request, which is made when the diagram opens, when the live
+// connection tells of something new (RT-03), without one after an own write or read mark, and when the
+// page becomes visible again. It is there before the panel is loaded, and knows nothing of it.
 import type {
   AnchorNumbers,
   DiscussionSummary as SummaryAnswer,
@@ -17,8 +17,9 @@ export class DiscussionSummary {
   #answer = $state.raw<SummaryAnswer | null>(null);
   readonly #ports: DiscussionSummaryPorts;
   #isReading = false;
-  /** Whether something happened since the request on its way was sent. */
-  #isAskedAgain = false;
+  #reading = Promise.resolve();
+  /** The count that the numbers have to have, asked for since the request on its way was sent. */
+  #wantedCount = -1;
 
   constructor(ports: DiscussionSummaryPorts) {
     this.#ports = ports;
@@ -29,6 +30,11 @@ export class DiscussionSummary {
     return this.#answer?.anchors ?? [];
   }
 
+  /** The count of the diagram's discussions that the numbers are from, null before the first answer. */
+  get discussionCount(): number | null {
+    return this.#answer?.discussionCount ?? null;
+  }
+
   /** All unread discussions, resolved ones too. */
   get unreadCount(): number {
     return this.#answer?.unreadCount ?? 0;
@@ -36,22 +42,28 @@ export class DiscussionSummary {
 
   /**
    * Reads the numbers, one request at a time: asked for meanwhile, they are read once more after it.
-   * Without an answer the numbers stay as they were until the next occasion.
+   * With a count only when they are from before it. Without an answer the numbers stay as they were
+   * until the next occasion. Resolves once nothing is being read any more.
    */
-  async read(): Promise<void> {
-    this.#isAskedAgain = true;
-    if (this.#isReading) {
-      return;
+  read(upToCount = Number.POSITIVE_INFINITY): Promise<void> {
+    this.#wantedCount = Math.max(this.#wantedCount, upToCount);
+    if (!this.#isReading) {
+      this.#reading = this.#readWanted();
     }
+    return this.#reading;
+  }
+
+  async #readWanted(): Promise<void> {
     this.#isReading = true;
-    while (this.#isAskedAgain && this.#ports.canRead()) {
-      this.#isAskedAgain = false;
+    while (this.#wantedCount > (this.#answer?.discussionCount ?? -1) && this.#ports.canRead()) {
+      this.#wantedCount = -1;
       try {
         this.#take(await this.#ports.readSummary());
       } catch {
         // The panel says what is wrong with the server; a badge has no place for it.
       }
     }
+    this.#wantedCount = -1;
     this.#isReading = false;
   }
 

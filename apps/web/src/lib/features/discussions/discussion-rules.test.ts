@@ -28,7 +28,15 @@ const writtenAt = "2026-12-28T10:00:00Z";
 const adaWith = (level: AccessLevel): DiscussionReader => ({ userId: ada.id, level });
 
 function messageBy(author: typeof ada | null, text: string | null = "Hello"): DiscussionMessage {
-  return { id: "message", number: 1, author, text, createdAt: writtenAt, editedAt: null };
+  return {
+    id: "message",
+    number: 1,
+    author,
+    text,
+    mentions: [],
+    createdAt: writtenAt,
+    editedAt: null,
+  };
 }
 
 function threadWith(messages: DiscussionMessage[], olderCursor: string | null = null): ThreadView {

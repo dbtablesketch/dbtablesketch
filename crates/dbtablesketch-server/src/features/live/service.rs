@@ -5,9 +5,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::FromRef;
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 use tokio::task::JoinSet;
 
+use super::discussion_listeners::DiscussionWrite;
 use super::live_diagram::{BatchAnswer, JoinAnswer, LiveStorage};
 use super::messages::{PersonPosition, PresentPerson};
 use super::open_connections::ConnectionPlace;
@@ -19,6 +20,7 @@ use crate::features::access::level::{AccessLevel, LevelCheck};
 use crate::features::access::repository::{AccessRepository, PersonOnDiagram};
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::diagrams::service::{SavedDiagram, diagram_not_found};
+use crate::features::discussions::told_event::DiscussionNews;
 use crate::state::AppState;
 
 /// Joins diagrams and takes batches for signed-in people, with the ports it needs.
@@ -37,6 +39,7 @@ impl FromRef<AppState> for LiveService {
             storage: LiveStorage {
                 batches: state.batches.clone(),
                 diagrams: state.diagrams.clone(),
+                discussions: state.discussions.clone(),
                 clock: state.clock.clone(),
                 max_diagram_bytes: state.max_diagram_bytes,
                 code_readings: state.open_diagrams.code_readings.clone(),
@@ -59,7 +62,7 @@ impl LiveService {
     ) -> Result<JoinAnswer, AppError> {
         let level = self.require_view(user_id, diagram_id).await?;
         let diagram = self.open_diagrams.diagram(diagram_id);
-        diagram.join(&self.storage, level, revision).await
+        diagram.join(&self.storage, user_id, level, revision).await
     }
 
     /// Shows the person to everybody who has the diagram open, for as long as the place is held, and
@@ -159,6 +162,52 @@ impl LiveService {
         }
     }
 
+    /// Runs a write in the diagram's discussions, which answers what is new when it stored something,
+    /// and tells that to everybody who has the diagram open (RT-03.2). While somebody has, the writes
+    /// run one after the other, and never in the order of the batches.
+    ///
+    /// The work goes on when the caller stops waiting, as when a browser goes away, so what is stored is
+    /// always told.
+    pub async fn write_discussion<Answer: Send + 'static>(
+        &self,
+        diagram_id: &str,
+        write: impl Future<Output = Result<(Answer, Option<DiscussionNews>), AppError>> + Send + 'static,
+    ) -> Result<Answer, AppError> {
+        let (answer_sender, answer) = oneshot::channel();
+        let write_news = Box::pin(async move {
+            let (answer, news) = write.await?;
+            // Nobody takes it once the caller has stopped waiting.
+            let _ = answer_sender.send(answer);
+            Ok(news)
+        });
+        self.write_and_tell(diagram_id, write_news).await?;
+        answer.await.map_err(AppError::internal)
+    }
+
+    /// What is the same for every kind of write, apart so that it is compiled once.
+    async fn write_and_tell(
+        &self,
+        diagram_id: &str,
+        write: DiscussionWrite,
+    ) -> Result<(), AppError> {
+        let open_diagrams = self.open_diagrams.clone();
+        let diagram_id = diagram_id.to_owned();
+        tokio::spawn(async move {
+            if let Some(diagram) = open_diagrams.find(&diagram_id) {
+                return diagram.discussion_listeners.write(write).await;
+            }
+            // Who joined while it ran may have read the count from before it.
+            if let Some(news) = write.await?
+                && let Some(diagram) = open_diagrams.find(&diagram_id)
+            {
+                diagram.discussion_listeners.tell(&news);
+            }
+            Ok(())
+        })
+        .await
+        .map_err(AppError::internal)?
+    }
+
     /// Whether the diagram is still there, for whoever had a level on it until now.
     pub(super) async fn is_diagram_there(&self, diagram_id: &str) -> Result<bool, AppError> {
         self.access.is_diagram_there(diagram_id).await
@@ -176,7 +225,12 @@ impl LiveService {
         let mut tending = JoinSet::new();
         for diagram in self.open_diagrams.all() {
             let storage = self.storage.clone();
+            let looking = (diagram.clone(), storage.clone());
             tending.spawn(async move { diagram.tend(&storage).await });
+            tending.spawn(async move {
+                let (diagram, storage) = looking;
+                diagram.look_for_discussions(&storage).await
+            });
         }
         while let Some(tended) = tending.join_next().await {
             log_failure(tended.map_err(AppError::internal).flatten());

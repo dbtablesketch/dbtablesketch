@@ -109,5 +109,5 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Decisions: D1 to D19.
 - Files: those above, `website/app/agents.md/route.ts`, `website/lib/llms/llms-text.ts`, `website/tests/e2e/site-crawl.ts`, `link-rules.ts`, `examples.ts`, `diagram-link.ts`, `docs/plans/07-site.md`, `CHANGELOG.md`.
 - Open, for the adviser: AL-03.1's server route waits for `api-reading`, AL-03.4's `/v1` for `api-creating`, AL-02.2 and AL-02.3 for `mcp-setup-and-reference`.
-- `discussions-live-and-mails` raises `totalGzipBytes` too: whichever merges second takes the higher of the two and measures again.
+- `discussions-live-and-mails` (#1278, `b91fcf40`) is merged in, with its budgets for the Discussions panel (51,000) and `compressedBytes` (23,750,000). Measured on a local build after that merge, gzip: all JavaScript 1,052,594 bytes of 1,160,000, first load 178,355 of 190,000, code editor 137,480 of 150,000. The WebAssembly modules were not built again; CI measures them.
 - Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.

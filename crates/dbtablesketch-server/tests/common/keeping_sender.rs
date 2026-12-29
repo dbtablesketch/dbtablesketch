@@ -24,6 +24,7 @@ pub struct KeptMail {
     pub recipient: String,
     pub subject: String,
     pub text: String,
+    pub html: String,
 }
 
 impl KeptMail {
@@ -97,6 +98,7 @@ impl MailSender for KeepingSender {
                 recipient: mail.recipient_address.clone(),
                 subject: mail.subject.clone(),
                 text: mail.text.clone(),
+                html: mail.html.clone(),
             });
         Ok(())
     }

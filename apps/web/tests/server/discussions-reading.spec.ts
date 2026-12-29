@@ -17,6 +17,7 @@ import {
   panelButton,
   startDiscussionThroughApi,
 } from "./discussion-steps";
+import { followLiveConnection } from "./live-steps";
 import { expect, test } from "./server-fixture";
 import { openVisitorPage, setPageVisibility } from "./sharing-steps";
 
@@ -204,19 +205,23 @@ test("DS-03.6 Mark all as read clears what was shown, and leaves what came in si
   request,
 }) => {
   await shareShopWithMember(page, request, "view");
+  const connection = await followLiveConnection(page);
   await openEmptyList(page);
   await startDiscussionThroughApi(request, "Why two totals?");
   await startDiscussionThroughApi(request, "Who is in here?");
   await comeBack(page);
   await expect(unreadDot(page, "Why two totals?")).toBeVisible();
   await expect(unreadDot(page, "Who is in here?")).toBeVisible();
-  // Not on the page yet when the button is pressed.
+  // Not on the page yet when the button is pressed, since the page is not told of it.
+  await expect.poll(() => connection.hasJoined()).toBe(true);
+  connection.holdAnswers();
   await startDiscussionThroughApi(request, "Just now");
 
   await panelButton(page, "Mark all as read").click();
   await expect(unreadDot(page, "Just now")).toBeVisible();
   await expect(unreadDot(page, "Why two totals?")).toHaveCount(0);
   await expect(unreadDot(page, "Who is in here?")).toHaveCount(0);
+  connection.releaseAnswers();
 
   await panelButton(page, "Mark all as read").click();
   await expect(unreadDot(page, "Just now")).toHaveCount(0);

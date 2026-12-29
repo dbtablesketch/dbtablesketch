@@ -197,3 +197,38 @@ describe("links", () => {
     expect(readMessage(typed)).toEqual([paragraph(text(typed))]);
   });
 });
+
+describe("mentions", () => {
+  const ada = { id: "ada", name: "Ada *A*" };
+  const omar = { id: "omar", name: "Omar" };
+  const mentionOfAda: InlineNode = { type: "mention", name: "Ada *A*", isReader: true };
+  const read = (typed: string) => readMessage(typed, [ada, omar], "ada");
+
+  test("DS-09.1 a mention is a node of its own, and the reader's own is marked", () => {
+    expect(read("Ask @{ada} or **@{omar}**\n@{deleted}")).toEqual([
+      paragraph(
+        text("Ask "),
+        mentionOfAda,
+        text(" or "),
+        { type: "bold", children: [{ type: "mention", name: "Omar", isReader: false }] },
+        { type: "break" },
+        { type: "mention", name: "Deleted account", isReader: false },
+      ),
+    ]);
+  });
+
+  test("DS-09.1 in code it is the name as text", () => {
+    expect(read("`@{ada}`\n\n```\n@{omar}\n```")).toEqual([
+      paragraph({ type: "code", text: "@Ada *A*" }),
+      { type: "codeBlock", text: "@Omar" },
+    ]);
+  });
+
+  test("DS-09.1 in what shows as typed it is a mention too, and an id of nobody is text", () => {
+    expect(read("# @{ada}")).toEqual([paragraph(text("# "), mentionOfAda)]);
+    expect(read("@{nobody}")).toEqual([paragraph(text("@{nobody}"))]);
+    expect(read(`@{ada}${"*_".repeat(1000)}`)).toEqual([
+      paragraph(mentionOfAda, text("*_".repeat(1000))),
+    ]);
+  });
+});

@@ -3,6 +3,8 @@
 //! notification becomes a mail only when its turn to be sent comes, from what is true by then.
 
 pub mod diagram_shared;
+pub mod discussion_mention;
+pub mod discussion_reply;
 pub mod dto;
 pub mod handlers;
 pub mod invitation_accepted;
