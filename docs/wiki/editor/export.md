@@ -129,6 +129,9 @@ notes. Paste it into a chat, or keep it in your repository.
 
 Moving tables or changing colors does not change the text.
 
+To have a chat design a new database, use
+[AI prompts](./links-and-tools.md#ai-prompts).
+
 ## Data dictionary (PDF)
 
 Writes a PDF with a cover, a table of contents and a page for each table: its

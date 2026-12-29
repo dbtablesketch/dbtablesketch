@@ -104,9 +104,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
   a script, and those it did not find were looked at by hand; templates and PDF were
   read in the code and against TP-01 and EX-15. Every page of `working-together/` and
   `self-hosting/` is linked from another one.
-- Left out: `/tools/ai-prompts` and Import of a patch, since #1285 is not in
-  `develop`. When it is merged, `editor/links-and-tools.md`, `editor/import.md` and
-  `editor/export.md` (Markdown for AI) need them.
+- After #1285 was merged (`8dd62d14`), develop was merged in and
+  `editor/links-and-tools.md` has AI prompts, the version and the JSON Schema of the
+  patch format and `agents.md`; `editor/import.md` has A list of changes. Checked
+  against `ai-prompts-page.svelte`, `patch-input.ts`, `link-changes.ts` and
+  `editor-patch-import.test.ts`.
 - Passed here: format, lint, the type checks but for `apps/web` (its five errors are
   the WASM modules, not built here), `links.ts` and `no-em-dash.ts`. Only CI runs the
   tests: `live-unavailable.spec.ts`, `account-deletion.spec.ts`,

@@ -1,6 +1,6 @@
 ---
 title: Links and tools
-description: Links that open a schema as a new diagram, and small pages that turn SQL or DBML into a diagram or format SQL.
+description: Links that open a schema as a new diagram, prompts that let an AI chat write one, and small pages that turn SQL or DBML into a diagram or format SQL.
 ---
 
 ## Links that open a diagram
@@ -15,7 +15,7 @@ Add one of these to the address of the app:
 | `#ddl=` | SQL |
 | `#dbml=` | DBML |
 | `#gh=` | A public GitHub repository or file, as in [Import](./import.md#from-github) |
-| `#patch=` | A list of changes, see [Links made by a program](#links-made-by-a-program) |
+| `#patch=` | A list of changes as JSON, see [Links made by a program](#links-made-by-a-program) |
 
 For example, this opens a PostgreSQL diagram with one table:
 
@@ -127,15 +127,26 @@ This one makes two tables and a relationship between them:
 - A table without a `position` is placed for you.
 - Groups (`group.add`) and sticky notes (`note.add`) can be added too.
 - Without `?driver=`, the diagram is for MySQL.
-- If one change cannot be made, nothing opens, and the message says which one
-  it was and why.
+- If one change cannot be made, or has a field that the format does not know,
+  nothing opens, and the message says which one it was and why.
+- `"version": 1`, beside `ops`, names the version of the format. You can leave it
+  out. A link written for another version says so and does not open.
+
+The
+[JSON Schema of the format](https://shibbir.me/dbtablesketch/schema-patch-contract.json)
+lists every change and field, with what each one does. A program that writes
+links for people, such as an AI agent, finds all the rules with examples in
+[`agents.md`](https://shibbir.me/dbtablesketch/agents.md).
+
+The same JSON can be [imported as text](./import.md#a-list-of-changes) when it is
+too large for a link.
 
 ## Tools
 
-**Tools**, at the top of the list of your diagrams, leads to three small pages,
-and below the list each has a card. They work
-without opening the editor, and what you paste stays in your browser. On a
-self-hosted server they open without signing in.
+**Tools**, at the top of the list of your diagrams, leads to four small pages,
+and below the list each has a card. They work without opening the editor, and
+what you paste stays in your browser. On a self-hosted server they open without
+signing in.
 
 ### SQL to diagram and DBML to diagram
 
@@ -190,3 +201,31 @@ is not closed, the page says where.
 
 **Copy** takes the result. **Turn this into a diagram** opens it in SQL to
 diagram.
+
+### AI prompts
+
+This page has a prompt for any AI chat. The chat then designs the database you
+describe and answers with a link that opens it as a diagram.
+
+1. Under **What the chat writes**, choose **Tables, as SQL** or **A whole
+   diagram**, which also has notes, and groups around tables that belong
+   together.
+2. Choose the **Database**.
+3. Click **Copy** and paste the prompt into a chat.
+4. Below its last line, write what your database is for, and send it.
+5. Open the link the chat answers with. Nothing is saved until you press
+   **Save**.
+
+The page sends nothing to a chat: you do that yourself. A chat can make mistakes,
+so look at the diagram and its [issues](./issues.md) before you use it.
+
+A large diagram does not fit into a link. The chat then answers with a code
+block:
+
+1. Copy what is in the code block.
+2. Open a new diagram for the same database. The page has a link for that.
+3. Choose **File > Import**, paste the text, and go on with **Next** until
+   **Import**. The code fences around the text may stay.
+
+To ask a chat about a diagram you already have, export it as
+[Markdown for AI](./export.md#markdown-for-ai).
