@@ -9,6 +9,7 @@ use std::sync::Arc;
 use axum::extract::FromRef;
 use axum::http::header::WWW_AUTHENTICATE;
 use axum::http::{Method, StatusCode};
+use dbtablesketch_server::features::api::idempotency::IdempotencyService;
 use dbtablesketch_server::features::api_tokens::daily_clean_up::run_daily_token_clean_ups;
 use dbtablesketch_server::features::api_tokens::service::ApiTokenService;
 use serde_json::{Value, json};
@@ -335,6 +336,7 @@ async fn run_clean_ups(server: &SharingServer, from: OffsetDateTime, days: u32) 
     let timer = Arc::new(ClockAdvancingTimer::new(server.clock.clone(), days * 24));
     let clean_ups = tokio::spawn(run_daily_token_clean_ups(
         ApiTokenService::from_ref(&server.state()),
+        IdempotencyService::from_ref(&server.state()),
         timer.clone(),
     ));
     timer.finished.notified().await;

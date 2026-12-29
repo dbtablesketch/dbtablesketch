@@ -32,7 +32,8 @@ const COLLEAGUE_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000003";
 const GUEST_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000004";
 
 /// The tables whose rows stay with a diagram that moves.
-const STAYING_TABLES: [&str; 8] = [
+const STAYING_TABLES: [&str; 9] = [
+    "api_idempotency_keys",
     "diagram_batches",
     "diagram_discussion_reads",
     "diagram_documents",
@@ -368,6 +369,11 @@ async fn fill_library(team_server: &TeamServer) {
         "INSERT INTO diagram_discussion_reads (diagram_id, user_id, read_before) \
          SELECT diagrams.id, users.id, 0 FROM diagrams CROSS JOIN users \
          WHERE users.role = 'admin'",
+        "INSERT INTO api_tokens (id, token_hash, last_characters, name, user_id, scope, created_at, \
+         expires_at) SELECT 'token', 'hash', 'last', 'Script', id, 'read_write', \
+         '2026-12-13T09:30:00Z', '2027-12-13T09:30:00Z' FROM users WHERE role = 'admin'",
+        "INSERT INTO api_idempotency_keys (token_id, key, body_hash, diagram_id, created_at) \
+         SELECT 'token', 'key', 'hash', id, '2026-12-13T09:30:00Z' FROM diagrams",
     ] {
         database.execute(sql, &[]).await;
     }

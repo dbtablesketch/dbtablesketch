@@ -21,6 +21,7 @@ use dbtablesketch_server::config::{
     load_startup,
 };
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
+use dbtablesketch_server::features::api::idempotency::IdempotencyService;
 use dbtablesketch_server::features::api_tokens::daily_clean_up::start_daily_token_clean_ups;
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
@@ -185,6 +186,13 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         .await
     {
         tracing::warn!(%error, "invitations whose mail was lost may still show it as waiting");
+    }
+    // Nobody finishes what the last server was making when it stopped (AP-06.6).
+    if let Err(error) = IdempotencyService::from_ref(&state)
+        .free_left_running()
+        .await
+    {
+        tracing::warn!(%error, "requests that the last server left unfinished may still count as running");
     }
     let daily_checks = start_daily_checks(&state);
     let live_upkeep = start_live_upkeep(&state);

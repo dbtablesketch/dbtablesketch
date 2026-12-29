@@ -11,10 +11,15 @@ use super::import_places::ImportPlaces;
 use super::{DiagramInput, MadeDiagram, MakingError, make_diagram};
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
+use crate::features::api::idempotency::{IdempotencyService, KeyedRequest};
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
 use crate::state::AppState;
+
+/// What a request with a key that made a diagram is answered when the token cannot read that any more.
+const FIRST_DIAGRAM_GONE_MESSAGE: &str = "The diagram that this Idempotency-Key made is not in the \
+     token's place any more, or you cannot open it. Use a new key for a new diagram.";
 
 /// What to make, and how it is called.
 #[derive(Debug)]
@@ -32,9 +37,9 @@ pub struct DiagramOrder {
 pub struct StoredMadeDiagram {
     /// The diagram as the list has it.
     pub entry: DiagramListEntry,
-    /// The warnings of the import log (IM-04.1), by line.
+    /// The warnings of the import log (IM-04.1), by line. Empty for a diagram an earlier request made.
     pub warnings: Vec<ImportWarning>,
-    /// The statements the import did not read, by line.
+    /// The statements the import did not read, by line. Empty for such a diagram too.
     pub skipped: Vec<SkippedStatement>,
 }
 
@@ -42,6 +47,7 @@ pub struct StoredMadeDiagram {
 #[derive(Clone)]
 pub struct DiagramMakingService {
     diagrams: DiagramService,
+    idempotency: IdempotencyService,
     clock: Arc<dyn Clock>,
     import_places: Arc<ImportPlaces>,
     /// The largest document the server stores (SV-05.8).
@@ -52,6 +58,7 @@ impl FromRef<AppState> for DiagramMakingService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             diagrams: DiagramService::from_ref(state),
+            idempotency: IdempotencyService::from_ref(state),
             clock: state.clock.clone(),
             import_places: state.import_places.clone(),
             max_diagram_bytes: state.max_diagram_bytes,
@@ -62,12 +69,13 @@ impl FromRef<AppState> for DiagramMakingService {
 impl DiagramMakingService {
     /// Makes the diagram and stores it as the creator's own, or in the team, with the grants a new
     /// diagram has there (AP-06.2). A refusal stores nothing. It goes on to its end when the client has
-    /// hung up (AP-06.7).
+    /// hung up (AP-06.7). With a key that made a diagram before it answers that one (AP-06.6).
     pub async fn make_and_store(
         &self,
         creator: &User,
         team_id: Option<&str>,
         order: DiagramOrder,
+        keyed_request: Option<KeyedRequest>,
     ) -> Result<StoredMadeDiagram, MakingError> {
         // Before it waits for a place: nothing of it is going to be read (AP-10.5).
         order.input.check_size()?;
@@ -76,12 +84,81 @@ impl DiagramMakingService {
         let team_id = team_id.map(str::to_owned);
         // A request ends with its connection, a task does not.
         tokio::spawn(async move {
-            service
-                .make_and_store_in_a_place(&creator, team_id.as_deref(), order)
-                .await
+            match keyed_request {
+                Some(keyed_request) => {
+                    service
+                        .make_and_store_once(creator, team_id, order, keyed_request)
+                        .await
+                }
+                None => {
+                    service
+                        .make_and_store_in_a_place(&creator, team_id.as_deref(), order, None)
+                        .await
+                }
+            }
         })
         .await
         .map_err(AppError::internal)?
+    }
+
+    /// As [`DiagramMakingService::make_and_store`], for the first request with this key alone. The key is
+    /// taken before the import waits for its place, and is free again whenever no diagram was stored.
+    async fn make_and_store_once(
+        &self,
+        creator: User,
+        team_id: Option<String>,
+        order: DiagramOrder,
+        keyed_request: KeyedRequest,
+    ) -> Result<StoredMadeDiagram, MakingError> {
+        if let Some(diagram_id) = self.idempotency.take(&keyed_request).await? {
+            return self
+                .find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
+                .await
+                .map_err(Into::into);
+        }
+        let service = self.clone();
+        let taken_request = keyed_request.clone();
+        // In a task of its own, so that a panic frees the key too.
+        let outcome = tokio::spawn(async move {
+            service
+                .make_and_store_in_a_place(
+                    &creator,
+                    team_id.as_deref(),
+                    order,
+                    Some(&taken_request),
+                )
+                .await
+        })
+        .await
+        .unwrap_or_else(|error| Err(AppError::internal(error).into()));
+        if outcome.is_err() {
+            self.idempotency.free(&keyed_request).await;
+        }
+        outcome
+    }
+
+    /// The diagram an earlier request with the same key made, as it is now.
+    async fn find_first_diagram(
+        &self,
+        creator: &User,
+        team_id: Option<&str>,
+        diagram_id: &str,
+    ) -> Result<StoredMadeDiagram, AppError> {
+        let found = self
+            .diagrams
+            .find_in_place(creator, team_id, diagram_id)
+            .await;
+        let entry = found.map_err(|error| match error {
+            AppError::NotFound { .. } => AppError::NotFound {
+                message: FIRST_DIAGRAM_GONE_MESSAGE.to_owned(),
+            },
+            error => error,
+        })?;
+        Ok(StoredMadeDiagram {
+            entry,
+            warnings: Vec::new(),
+            skipped: Vec::new(),
+        })
     }
 
     /// As [`DiagramMakingService::make_and_store`], once an import may run (AP-10.6).
@@ -90,6 +167,7 @@ impl DiagramMakingService {
         creator: &User,
         team_id: Option<&str>,
         order: DiagramOrder,
+        keyed_request: Option<&KeyedRequest>,
     ) -> Result<StoredMadeDiagram, MakingError> {
         // Kept until the diagram is stored, since storing a large one reads all of it once more.
         let _place = self.import_places.take().await?;
@@ -110,7 +188,12 @@ impl DiagramMakingService {
         }
         let created = self
             .diagrams
-            .create(creator, team_id.map(str::to_owned), Bytes::from(document))
+            .create_for_request(
+                creator,
+                team_id.map(str::to_owned),
+                Bytes::from(document),
+                keyed_request,
+            )
             .await?;
         let entry = self
             .diagrams

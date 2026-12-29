@@ -148,6 +148,7 @@ export const databaseTestFiles = [
   "v1_door",
   "v1_entity_tags",
   "v1_errors",
+  "v1_idempotency",
   "v1_list",
   "v1_reference",
   "v1_request_limit",

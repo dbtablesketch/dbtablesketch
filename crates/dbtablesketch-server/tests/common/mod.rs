@@ -58,6 +58,9 @@ use dbtablesketch_server::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::api::idempotency::{
+    IdempotencyKeyRepository, KeyState, KeyedRequest,
+};
 use dbtablesketch_server::features::api::request_limit::RequestLimiter;
 use dbtablesketch_server::features::api_tokens::repository::{
     ApiTokenRepository, FoundApiToken, NewApiToken, StoredApiToken, TeamApiToken,
@@ -1436,6 +1439,35 @@ impl ApiTokenRepository for NoApiTokenRepository {
     }
 }
 
+/// A store of idempotency keys that keeps nothing, for the router tests over fakes: every key is free.
+pub struct NoIdempotencyKeyRepository;
+
+#[async_trait]
+impl IdempotencyKeyRepository for NoIdempotencyKeyRepository {
+    async fn take_idempotency_key(
+        &self,
+        _request: &KeyedRequest,
+        _now: OffsetDateTime,
+    ) -> Result<KeyState, AppError> {
+        Ok(KeyState::Taken)
+    }
+
+    async fn free_idempotency_key(&self, _request: &KeyedRequest) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn free_running_idempotency_keys(&self) -> Result<u64, AppError> {
+        Ok(0)
+    }
+
+    async fn delete_idempotency_keys_made_by(
+        &self,
+        _made_by: OffsetDateTime,
+    ) -> Result<u64, AppError> {
+        Ok(0)
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -1545,6 +1577,14 @@ impl DiagramRepository for NoDiagramRepository {
             revision: 1,
             updated_at: new_diagram.created_at,
         })
+    }
+
+    async fn create_for_key(
+        &self,
+        new_diagram: NewDiagram,
+        _keyed_request: &KeyedRequest,
+    ) -> Result<CreateOutcome, AppError> {
+        self.create(new_diagram).await
     }
 
     async fn find(&self, _diagram_id: &str) -> Result<Option<StoredDiagram>, AppError> {
@@ -1904,6 +1944,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         discussions: Arc::new(NoDiscussionRepository),
         embed_tokens: Arc::new(NoEmbedTokenRepository),
         api_tokens: Arc::new(NoApiTokenRepository),
+        idempotency_keys: Arc::new(NoIdempotencyKeyRepository),
         api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
         api_request_limiter: Arc::new(RequestLimiter::default()),
         import_places: Arc::new(ImportPlaces::default()),

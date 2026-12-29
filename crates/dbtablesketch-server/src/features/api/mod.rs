@@ -8,6 +8,7 @@ pub mod cursor;
 pub mod dto;
 pub mod entity_tags;
 pub mod handlers;
+pub mod idempotency;
 pub mod json_body;
 pub mod openapi_document;
 pub mod reference;

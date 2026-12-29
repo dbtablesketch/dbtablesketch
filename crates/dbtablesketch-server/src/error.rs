@@ -14,7 +14,7 @@
 //!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
 //!   (AP-09.3), a new diagram's `one_input_required`, `ddl_invalid`, `dbml_invalid`, `patch_invalid`,
 //!   `patch_too_deep`, `patch_version_unknown`, `name_invalid`, `dialect_invalid`, `dialect_required`
-//!   and `dialect_not_allowed` there (AP-06), a message's
+//!   and `dialect_not_allowed` and a header's `idempotency_key_invalid` there (AP-06), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -76,6 +76,10 @@
 //! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
 //! - `busy` (503): so many imports run that this one found no place in time; the answer has
 //!   `Retry-After` in seconds (AP-10.6).
+//! - `still_creating` (409): the first request with this `Idempotency-Key` still runs; the answer has
+//!   `Retry-After` in seconds (AP-06.6).
+//! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body
+//!   (AP-06.6).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -159,6 +163,7 @@ use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
 
+use crate::features::api::idempotency::STILL_CREATING_RETRY_SECONDS;
 use crate::features::api::request_limit::RequestCount;
 use crate::features::api_tokens::api_token::ApiTokenScope;
 
@@ -380,6 +385,16 @@ pub enum AppError {
         /// How long until it makes sense to ask again.
         retry_after_seconds: u64,
     },
+    /// The first request with this `Idempotency-Key` still runs: 409, code `still_creating` (AP-06.6).
+    #[error("still creating")]
+    StillCreating {
+        /// How long until it makes sense to ask again.
+        retry_after_seconds: u64,
+    },
+    /// The first request with this `Idempotency-Key` had another body: 422, code
+    /// `idempotency_key_reused` (AP-06.6).
+    #[error("idempotency key reused")]
+    IdempotencyKeyReused,
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
     /// field (VH-01.3).
     #[error("invalid version")]
@@ -607,6 +622,13 @@ impl AppError {
         Self::Internal(cause.into())
     }
 
+    /// The answer while the first request with the same `Idempotency-Key` still runs (AP-06.6).
+    pub fn still_creating() -> Self {
+        Self::StillCreating {
+            retry_after_seconds: STILL_CREATING_RETRY_SECONDS,
+        }
+    }
+
     /// The stable code the API answers with.
     pub fn code(&self) -> &'static str {
         match self {
@@ -646,6 +668,8 @@ impl AppError {
             Self::InvalidSchema { .. } => "invalid_schema",
             Self::SchemaTooLarge => "schema_too_large",
             Self::ImportsBusy { .. } => "busy",
+            Self::StillCreating { .. } => "still_creating",
+            Self::IdempotencyKeyReused => "idempotency_key_reused",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
             Self::MentionNotAllowed => "mention_not_allowed",
@@ -711,6 +735,7 @@ impl AppError {
             | Self::InvalidDocument
             | Self::FormatTooNew
             | Self::InvalidSchema { .. }
+            | Self::IdempotencyKeyReused
             | Self::InvalidVersion(_)
             | Self::AnchorNotFound
             | Self::MentionNotAllowed
@@ -761,6 +786,7 @@ impl AppError {
             | Self::FolderNameTaken
             | Self::BuiltInGroup
             | Self::DiagramExists
+            | Self::StillCreating { .. }
             | Self::IdTaken
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
@@ -905,6 +931,12 @@ impl AppError {
             Self::InvalidSchema { message, .. } => message,
             Self::SchemaTooLarge => "This input is larger than an import takes.",
             Self::ImportsBusy { .. } => "Too many imports are running. Try again later.",
+            Self::StillCreating { .. } => {
+                "The first request with this Idempotency-Key is still running. Try again later."
+            }
+            Self::IdempotencyKeyReused => {
+                "This Idempotency-Key was sent with another body before. Use a new key for a new diagram."
+            }
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",
             Self::MentionNotAllowed => "Somebody in this message cannot be mentioned here.",
@@ -1046,6 +1078,9 @@ impl IntoResponse for AppError {
             ..
         }
         | Self::ImportsBusy {
+            retry_after_seconds,
+        }
+        | Self::StillCreating {
             retry_after_seconds,
         }
         | Self::TooManySignIns {

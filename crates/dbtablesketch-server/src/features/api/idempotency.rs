@@ -1,0 +1,237 @@
+//! `Idempotency-Key` (AP-06.6): a program that lost the answer sends the same request again and gets what
+//! the first one made. A key belongs to its token and is kept for [`KEYS_KEPT_FOR`].
+
+use std::borrow::Cow;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use axum::extract::{FromRef, FromRequestParts};
+use axum::http::HeaderMap;
+use axum::http::request::Parts;
+use time::{Duration, OffsetDateTime};
+
+use crate::error::{AppError, FieldError};
+use crate::features::auth::clock::Clock;
+use crate::state::AppState;
+
+/// The header a program sends its key in.
+pub const IDEMPOTENCY_KEY_HEADER: &str = "Idempotency-Key";
+
+/// How long a key gives what it made. After that it is a new one.
+pub const KEYS_KEPT_FOR: Duration = Duration::hours(24);
+
+/// When a program is told to ask again while the first request with its key still runs.
+pub const STILL_CREATING_RETRY_SECONDS: u64 = 5;
+
+/// The most characters of a key.
+const LONGEST_KEY: usize = 255;
+
+const IDEMPOTENCY_KEY_INVALID: FieldError = FieldError {
+    field: Cow::Borrowed(IDEMPOTENCY_KEY_HEADER),
+    code: "idempotency_key_invalid",
+    message: "Give one key of 1 to 255 visible ASCII characters, without spaces, or leave the header out.",
+};
+
+/// The key a request came with, `None` without the header. It is read before the body, and one that
+/// breaks its rule answers 422 `invalid_fields`. Not `Debug`, so the key stays out of every log line.
+pub struct GivenIdempotencyKey(pub Option<String>);
+
+impl<RouterState: Send + Sync> FromRequestParts<RouterState> for GivenIdempotencyKey {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, _state: &RouterState) -> Result<Self, AppError> {
+        read_key(&parts.headers)
+            .map(Self)
+            .map_err(|error| AppError::InvalidFields(vec![error]))
+    }
+}
+
+fn read_key(headers: &HeaderMap) -> Result<Option<String>, FieldError> {
+    let mut values = headers.get_all(IDEMPOTENCY_KEY_HEADER).iter();
+    let Some(value) = values.next() else {
+        return Ok(None);
+    };
+    let key = value.as_bytes();
+    let is_valid = values.next().is_none()
+        && (1..=LONGEST_KEY).contains(&key.len())
+        && key.iter().all(u8::is_ascii_graphic);
+    if !is_valid {
+        return Err(IDEMPOTENCY_KEY_INVALID);
+    }
+    Ok(Some(key.iter().copied().map(char::from).collect()))
+}
+
+/// A request that came with a key. Not `Debug`, so the key stays out of every log line.
+#[derive(Clone)]
+pub struct KeyedRequest {
+    /// The token it came with: another token's key is another key.
+    pub token_id: String,
+    /// The key.
+    pub key: String,
+    /// The SHA-256 of the body as it was sent, as lowercase hex.
+    pub body_hash: String,
+}
+
+/// What a key is when a request comes with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum KeyState {
+    /// It was free and is this request's now, which either stores its diagram with it or frees it.
+    Taken,
+    /// The first request with it still runs.
+    Running,
+    /// The first request with it made this diagram.
+    Made {
+        /// The diagram's id.
+        diagram_id: String,
+    },
+    /// The first request with it had another body.
+    OtherBody,
+}
+
+/// A key as it is stored.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredKey {
+    /// The hash of the first request's body.
+    pub body_hash: String,
+    /// What the first request made, `None` while it runs.
+    pub diagram_id: Option<String>,
+    /// When the first request came.
+    pub created_at: OffsetDateTime,
+}
+
+impl StoredKey {
+    /// What the key is for a request with this body at this time, `None` when it is too old to count.
+    pub fn state_for(self, body_hash: &str, now: OffsetDateTime) -> Option<KeyState> {
+        if now - self.created_at >= KEYS_KEPT_FOR {
+            return None;
+        }
+        Some(if self.body_hash != body_hash {
+            KeyState::OtherBody
+        } else if let Some(diagram_id) = self.diagram_id {
+            KeyState::Made { diagram_id }
+        } else {
+            KeyState::Running
+        })
+    }
+}
+
+/// Where keys are stored. They go with their token and with the diagram they made. A key gets its
+/// diagram in the transaction that stores it, by
+/// [`crate::features::diagrams::repository::DiagramRepository::create_for_key`].
+#[async_trait]
+pub trait IdempotencyKeyRepository: Send + Sync {
+    /// Takes the key when it is free or too old to count, and answers what it was. Of two requests at the
+    /// same moment one alone takes it. A token that is gone answers 401 `invalid_token`.
+    async fn take_idempotency_key(
+        &self,
+        request: &KeyedRequest,
+        now: OffsetDateTime,
+    ) -> Result<KeyState, AppError>;
+
+    /// Frees the key of a request that made nothing. One that has a diagram stays.
+    async fn free_idempotency_key(&self, request: &KeyedRequest) -> Result<(), AppError>;
+
+    /// Frees every key whose request has made nothing so far, and answers how many.
+    async fn free_running_idempotency_keys(&self) -> Result<u64, AppError>;
+
+    /// Deletes the keys of this time and before, and answers how many.
+    async fn delete_idempotency_keys_made_by(
+        &self,
+        made_by: OffsetDateTime,
+    ) -> Result<u64, AppError>;
+}
+
+/// Takes and frees keys.
+#[derive(Clone)]
+pub struct IdempotencyService {
+    keys: Arc<dyn IdempotencyKeyRepository>,
+    clock: Arc<dyn Clock>,
+}
+
+impl FromRef<AppState> for IdempotencyService {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            keys: state.idempotency_keys.clone(),
+            clock: state.clock.clone(),
+        }
+    }
+}
+
+impl IdempotencyService {
+    /// Takes the key for this request: `None` when it is the first and has to do its work, and else the id
+    /// of the diagram the first one made. 409 `still_creating` while that runs, 422
+    /// `idempotency_key_reused` when it had another body.
+    pub async fn take(&self, request: &KeyedRequest) -> Result<Option<String>, AppError> {
+        let now = self.clock.now();
+        match self.keys.take_idempotency_key(request, now).await? {
+            KeyState::Taken => Ok(None),
+            KeyState::Made { diagram_id } => Ok(Some(diagram_id)),
+            KeyState::Running => Err(AppError::still_creating()),
+            KeyState::OtherBody => Err(AppError::IdempotencyKeyReused),
+        }
+    }
+
+    /// Frees the key of a request that made nothing. A failure is logged, without the key, which then
+    /// answers `still_creating` until the server starts again or the key is too old.
+    pub async fn free(&self, request: &KeyedRequest) {
+        if let Err(error) = self.keys.free_idempotency_key(request).await {
+            tracing::error!(%error, "the idempotency key of a request that failed could not be freed");
+        }
+    }
+
+    /// Frees the keys whose requests a server that stopped left running. Only for the start, before the
+    /// first request.
+    pub async fn free_left_running(&self) -> Result<u64, AppError> {
+        self.keys.free_running_idempotency_keys().await
+    }
+
+    /// Deletes the keys that are too old to count, and answers how many.
+    pub async fn delete_old(&self) -> Result<u64, AppError> {
+        self.keys
+            .delete_idempotency_keys_made_by(self.clock.now() - KEYS_KEPT_FOR)
+            .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::HeaderValue;
+
+    use super::*;
+
+    fn headers_with(values: &[&[u8]]) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        for value in values {
+            let value = HeaderValue::from_bytes(value).expect("the value fits a header");
+            headers.append(IDEMPOTENCY_KEY_HEADER, value);
+        }
+        headers
+    }
+
+    // AC: AP-06.6
+    #[test]
+    fn ap_06_6_a_key_has_1_to_255_visible_ascii_characters() {
+        assert_eq!(read_key(&HeaderMap::new()), Ok(None));
+        let longest = "k".repeat(255);
+        for key in ["k", "!~", longest.as_str()] {
+            let headers = headers_with(&[key.as_bytes()]);
+            assert_eq!(read_key(&headers), Ok(Some(key.to_owned())));
+        }
+        let too_long = "k".repeat(256);
+        let refused: [&[&[u8]]; 6] = [
+            &[b""],
+            &[too_long.as_bytes()],
+            &[b"two words"],
+            &[b"tab\tbetween"],
+            &["cl\u{e9}".as_bytes()],
+            &[b"one", b"two"],
+        ];
+        for values in refused {
+            assert_eq!(
+                read_key(&headers_with(values)),
+                Err(IDEMPOTENCY_KEY_INVALID),
+                "{values:?}"
+            );
+        }
+    }
+}

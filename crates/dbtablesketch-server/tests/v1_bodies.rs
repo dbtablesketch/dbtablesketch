@@ -7,6 +7,7 @@ mod common;
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::{LogFormat, LogLevel};
+use dbtablesketch_server::features::api::idempotency::IDEMPOTENCY_KEY_HEADER;
 use dbtablesketch_server::logging::log_subscriber;
 
 use common::captured_logs::CapturedLogs;
@@ -105,6 +106,9 @@ async fn ap_09_3_no_answer_and_no_log_line_quotes_a_body_that_is_refused() {
             let content_type = content_type.parse().expect("the type is a header");
             request.headers_mut().insert(CONTENT_TYPE, content_type);
         }
+        // A key is not quoted either. Each refusal frees it for the next body.
+        let key = SENT_WORD.parse().expect("the key is a header");
+        request.headers_mut().insert(IDEMPOTENCY_KEY_HEADER, key);
         let answer = server.send_request(request).await;
         assert_v1_answer(&answer, &body);
         assert_eq!(answer.status, status, "{body}");
@@ -117,6 +121,21 @@ async fn ap_09_3_no_answer_and_no_log_line_quotes_a_body_that_is_refused() {
             assert_eq!(fields["color"]["code"], "unknown_field");
         }
     }
+
+    // A key that breaks its rule.
+    let mut request = v1_request_with_body(
+        Method::POST,
+        CREATE_PATH,
+        Some(&made.token),
+        good_body.clone(),
+    );
+    let key = format!("{SENT_WORD} {SENT_WORD}");
+    let key = key.parse().expect("the key is a header");
+    request.headers_mut().insert(IDEMPOTENCY_KEY_HEADER, key);
+    let answer = server.send_request(request).await;
+    assert_v1_answer(&answer, "a wrong key");
+    assert_eq!(answer.error_code(), "invalid_fields");
+    assert!(!String::from_utf8_lossy(&answer.body).contains(SENT_WORD));
 
     // Over the server's limit, which is read before anything of the body.
     let request = v1_request_with_body(Method::POST, CREATE_PATH, Some(&made.token), good_body);

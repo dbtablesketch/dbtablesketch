@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::dto::{DataBody, PublicAddresses, V1DiagramBody};
-use super::json_body::{JsonBody, RequestFields};
+use super::idempotency::{GivenIdempotencyKey, KeyedRequest};
+use super::json_body::{HashedJsonBody, RequestFields};
 use super::reference::DIALECT_INVALID;
 use super::route_rules::DIAGRAMS_PATH;
 use super::routes::V1_PATH;
@@ -256,16 +257,28 @@ struct CreatedDiagramBody {
 /// `invalid_fields` for a body without exactly one input, 422 `invalid_schema` for an input that makes no
 /// diagram, SV-06.7's codes for a wrong document, 413 `schema_too_large` for an input over the import's
 /// limit and `diagram_too_large` for a body or a diagram over the server's, 503 `busy` when too many
-/// imports run. A refusal stores nothing.
+/// imports run. A refusal stores nothing. Sent again with the same `Idempotency-Key` it answers 201 with
+/// the first diagram as it is now, without what the import left out, which nothing keeps (AP-06.6).
 pub async fn create_diagram(
     State(diagram_making): State<DiagramMakingService>,
     State(public_addresses): State<PublicAddresses>,
     token_bearer: TokenBearer,
-    JsonBody(fields): JsonBody<CreateDiagramFields>,
+    GivenIdempotencyKey(key): GivenIdempotencyKey,
+    HashedJsonBody { fields, body_hash }: HashedJsonBody<CreateDiagramFields>,
 ) -> Result<impl IntoResponse, AppError> {
     let order = fields.read()?;
+    let keyed_request = key.map(|key| KeyedRequest {
+        token_id: token_bearer.token_id,
+        key,
+        body_hash,
+    });
     let stored = diagram_making
-        .make_and_store(&token_bearer.person, token_bearer.team_id.as_deref(), order)
+        .make_and_store(
+            &token_bearer.person,
+            token_bearer.team_id.as_deref(),
+            order,
+            keyed_request,
+        )
         .await
         .map_err(making_error)?;
     let location = format!("{V1_PATH}{DIAGRAMS_PATH}/{}", stored.entry.id);

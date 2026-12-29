@@ -115,8 +115,22 @@
       "post": {
         "operationId": "createDiagram",
         "summary": "Make a diagram from SQL, DBML, a document or a patch",
-        "description": "Makes a new diagram as File > Import in the editor does and stores it in the token's place, private and with a new id. In a team, its groups get the access they have to each new diagram. Tables without a position are laid out by the server. The diagram is there when the answer comes, and what the import did not keep is in `warnings` and `skipped`. An answer that is an error has stored nothing. Needs the scope `read_write`.",
+        "description": "Makes a new diagram as File > Import in the editor does and stores it in the token's place, private and with a new id. In a team, its groups get the access they have to each new diagram. Tables without a position are laid out by the server. The diagram is there when the answer comes, and what the import did not keep is in `warnings` and `skipped`. An answer that is an error has stored nothing. A program that lost the answer can send the same request again with the same `Idempotency-Key` and gets the first diagram instead of a second one. Needs the scope `read_write`.",
         "security": [{ "apiToken": ["read_write"] }],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A text the program makes up for each diagram it wants, a UUID for example. The same request sent again with it within 24 hours answers 201 with the first diagram as it is now, and `warnings` and `skipped` are empty then: only the first answer has them. The same request means the same bytes, so a body with other white space is another one. The key counts for this token alone. It is free again when no diagram was stored, and once that diagram is deleted.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[!-~]+$",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "example": "0193c5d2-7a40-7000-8000-00000000b001"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -211,7 +225,48 @@
               }
             }
           },
-          "409": { "$ref": "#/components/responses/SetupRequired" },
+          "404": {
+            "description": "The diagram that this `Idempotency-Key` made is in another place than the token's by now, or the token's person cannot open it any more.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotFoundError" },
+                "example": {
+                  "error": {
+                    "code": "not_found",
+                    "message": "The diagram that this Idempotency-Key made is not in the token's place any more, or you cannot open it. Use a new key for a new diagram."
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`still_creating`: the first request with this `Idempotency-Key` still runs, or waits for its import. `setup_required`: the server is new and has no account yet.",
+            "headers": {
+              "Retry-After": {
+                "description": "With `still_creating` alone: in how many seconds it makes sense to send the request again.",
+                "schema": { "type": "integer", "minimum": 1 }
+              },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CreateConflictError" },
+                "example": {
+                  "error": {
+                    "code": "still_creating",
+                    "message": "The first request with this Idempotency-Key is still running. Try again later."
+                  }
+                }
+              }
+            }
+          },
           "413": {
             "description": "`schema_too_large`: `ddl`, `dbml` or `patch` is larger than an import takes, which is 10 MB. `diagram_too_large`: the whole body, or the diagram made from it, is larger than the admin of the server allows for a diagram.",
             "headers": {
@@ -251,7 +306,7 @@
             }
           },
           "422": {
-            "description": "`invalid_fields`: a field is wrong, unknown or missing. `invalid_schema`: `ddl`, `dbml` or `patch` cannot be read, or holds no table, or a name or description has a zero byte. `invalid_document`: `document` is not one of a diagram. `format_too_new`: `document` was saved by a newer version of the app than the server's.",
+            "description": "`invalid_fields`: a field is wrong, unknown or missing, or the `Idempotency-Key` is not one. `idempotency_key_reused`: the first request with this `Idempotency-Key` had another body. `invalid_schema`: `ddl`, `dbml` or `patch` cannot be read, or holds no table, or a name or description has a zero byte. `invalid_document`: `document` is not one of a diagram. `format_too_new`: `document` was saved by a newer version of the app than the server's.",
             "headers": {
               "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
               "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
@@ -1733,7 +1788,13 @@
             "properties": {
               "code": {
                 "type": "string",
-                "enum": ["invalid_fields", "invalid_schema", "invalid_document", "format_too_new"]
+                "enum": [
+                  "invalid_fields",
+                  "invalid_schema",
+                  "invalid_document",
+                  "format_too_new",
+                  "idempotency_key_reused"
+                ]
               },
               "message": { "type": "string" },
               "fields": {
@@ -1741,6 +1802,15 @@
                 "description": "With `invalid_fields`: what is wrong, by the name of the field.",
                 "minProperties": 1,
                 "properties": {
+                  "Idempotency-Key": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["idempotency_key_invalid"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The header of this name, which is read before the body."
+                  },
                   "body": {
                     "type": "object",
                     "required": ["code", "message"],
@@ -1956,6 +2026,20 @@
             "required": ["code", "message"],
             "properties": {
               "code": { "type": "string", "enum": ["not_found"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "CreateConflictError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["still_creating", "setup_required"] },
               "message": { "type": "string" }
             }
           }
