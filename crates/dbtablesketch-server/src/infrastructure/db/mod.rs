@@ -95,6 +95,7 @@ macro_rules! people_with_level_sql {
 
 mod account_deletion_sql;
 mod api_token_sql;
+mod assistant_sql;
 mod audit_sql;
 mod batch_sql;
 mod diagram_list_sql;
@@ -137,6 +138,7 @@ use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::api_tokens::repository::ApiTokenRepository;
+use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
@@ -214,6 +216,8 @@ pub struct AppDatabase {
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored.
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
+    /// Where the assistant's settings are stored.
+    pub assistant_settings: Arc<dyn AssistantSettingsRepository>,
     /// Where the audit log is read, and old events are deleted.
     pub audit: Arc<dyn AuditRepository>,
     connections: DatabaseConnections,
@@ -264,6 +268,7 @@ impl From<SqliteDatabase> for AppDatabase {
             api_tokens: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
+            assistant_settings: ports.clone(),
             audit: ports,
             connections: DatabaseConnections::Sqlite(database),
         }
@@ -298,6 +303,7 @@ impl From<PostgresDatabase> for AppDatabase {
             api_tokens: ports.clone(),
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
+            assistant_settings: ports.clone(),
             audit: ports,
             connections: DatabaseConnections::Postgres(database),
         }

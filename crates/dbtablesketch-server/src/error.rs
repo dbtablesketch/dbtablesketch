@@ -123,11 +123,15 @@
 //! - `too_many_snapshots` (429): too many snapshots from this client address within an hour; the
 //!   answer has `Retry-After` in seconds (PG-07.3).
 //! - `snapshot_expired` (410): the snapshot was there and is past its date (PG-05.3).
-//! - `set_by_environment` (409): the email settings change a field that the environment sets; the
-//!   answer adds `fields`, one entry per such field under the same code (SV-11.3).
+//! - `set_by_environment` (409): the settings of email, single sign-on or the assistant change a field
+//!   that the environment sets; the answer adds `fields`, one entry per such field under the same code
+//!   (SV-11.3, AI-01.3).
 //! - `password_required` (422): the email settings have a username and no password for this mail
 //!   server, or name another server than the stored password's (SV-11.2). The answer adds `fields`
 //!   with `password` under the same code.
+//! - `key_required` (422): the assistant's settings name another provider than the stored key's, or
+//!   that key cannot be read any more (AI-01.2, AI-01.3). The answer adds `fields` with `key` under the
+//!   same code.
 //! - `insecure_sign_in` (422): the email settings have a username and no security; the answer adds
 //!   `fields` with `security` under the same code (SV-11.5).
 //! - `public_url_required` (422): email is turned on without `DBTABLESKETCH_PUBLIC_URL` (SV-11.1).
@@ -170,6 +174,9 @@ const SET_BY_ENVIRONMENT_MESSAGE: &str =
 
 const EMAIL_PASSWORD_REQUIRED_CODE: &str = "password_required";
 const EMAIL_PASSWORD_REQUIRED_MESSAGE: &str = "Enter the password for this mail server.";
+
+const ASSISTANT_KEY_REQUIRED_CODE: &str = "key_required";
+const ASSISTANT_KEY_REQUIRED_MESSAGE: &str = "Enter the key for this provider.";
 
 const CLIENT_SECRET_REQUIRED_CODE: &str = "client_secret_required";
 const CLIENT_SECRET_REQUIRED_MESSAGE: &str = "Enter the client secret for this provider.";
@@ -498,6 +505,10 @@ pub enum AppError {
     /// field `password` (SV-11.2).
     #[error("email password required")]
     EmailPasswordRequired,
+    /// The assistant's settings need the provider's key: 422, code `key_required`, with the field `key`
+    /// (AI-01.2).
+    #[error("assistant key required")]
+    AssistantKeyRequired,
     /// The email settings would send a username without protection: 422, code `insecure_sign_in`,
     /// with the field `security` (SV-11.5).
     #[error("insecure sign-in")]
@@ -645,6 +656,7 @@ impl AppError {
             Self::SnapshotExpired => "snapshot_expired",
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_CODE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_CODE,
+            Self::AssistantKeyRequired => ASSISTANT_KEY_REQUIRED_CODE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_CODE,
             Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_CODE,
             Self::IssuerUnreachable => ISSUER_UNREACHABLE_CODE,
@@ -688,6 +700,7 @@ impl AppError {
             | Self::FolderNotFound
             | Self::GuestLevel
             | Self::EmailPasswordRequired
+            | Self::AssistantKeyRequired
             | Self::InsecureSignIn
             | Self::ClientSecretRequired
             | Self::IssuerUnreachable
@@ -792,6 +805,11 @@ impl AppError {
                 "password",
                 EMAIL_PASSWORD_REQUIRED_CODE,
                 EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            )]),
+            Self::AssistantKeyRequired => Cow::Owned(vec![same_error(
+                "key",
+                ASSISTANT_KEY_REQUIRED_CODE,
+                ASSISTANT_KEY_REQUIRED_MESSAGE,
             )]),
             Self::ClientSecretRequired => Cow::Owned(vec![same_error(
                 "client_secret",
@@ -910,6 +928,7 @@ impl AppError {
             Self::SnapshotExpired => "This snapshot link has expired.",
             Self::SetByEnvironment { .. } => SET_BY_ENVIRONMENT_MESSAGE,
             Self::EmailPasswordRequired => EMAIL_PASSWORD_REQUIRED_MESSAGE,
+            Self::AssistantKeyRequired => ASSISTANT_KEY_REQUIRED_MESSAGE,
             Self::InsecureSignIn => INSECURE_SIGN_IN_MESSAGE,
             Self::ClientSecretRequired => CLIENT_SECRET_REQUIRED_MESSAGE,
             Self::IssuerUnreachable => ISSUER_UNREACHABLE_MESSAGE,

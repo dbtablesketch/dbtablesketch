@@ -128,6 +128,13 @@ fn expected_changes(rule: &InstanceRouteRule) -> Vec<(&'static str, Value)> {
             ("single_sign_on.client_secret", json!({})),
             ("single_sign_on.issuer", json!({})),
         ],
+        // The kind is that of a new instance.
+        ("PUT", "/assistant") => vec![
+            ("assistant.address", json!({})),
+            ("assistant.enabled", json!({})),
+            ("assistant.key", json!({})),
+            ("assistant.model", json!({})),
+        ],
         _ => panic!("say what {} writes to the audit log", case_name(rule)),
     }
 }

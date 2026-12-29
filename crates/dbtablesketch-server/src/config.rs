@@ -16,6 +16,10 @@ use std::time::Duration;
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use serde::Deserialize;
 
+use crate::features::assistant::settings::{
+    GivenAssistantSettings, ProviderKind, is_model, is_provider_key, is_reasoning_effort,
+    max_answer_tokens_of, messages_per_day_of, provider_address_of,
+};
 use crate::features::email::settings::{
     GivenEmailSettings, SmtpSecurity, is_host, is_sender_address, is_sender_name, is_sign_in_text,
 };
@@ -286,6 +290,57 @@ pub const SSO_PASSWORD_SIGN_IN_SETTING: SettingDefinition = SettingDefinition {
     default: SettingDefault::Described("true"),
 };
 
+/// The API the assistant's provider speaks.
+pub const ASSISTANT_KIND_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_kind",
+    variable: "DBTABLESKETCH_ASSISTANT_KIND",
+    default: SettingDefault::Described("openai_compatible"),
+};
+
+/// The provider's address (AI-01.3). Setting it turns the assistant on.
+pub const ASSISTANT_ADDRESS_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_address",
+    variable: "DBTABLESKETCH_ASSISTANT_ADDRESS",
+    default: SettingDefault::Described(
+        "not set, so the assistant is set up on the instance settings page",
+    ),
+};
+
+/// The model the provider is asked for.
+pub const ASSISTANT_MODEL_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_model",
+    variable: "DBTABLESKETCH_ASSISTANT_MODEL",
+    default: SettingDefault::Described("not set"),
+};
+
+/// The provider's key. With it the whole provider comes from here, never from the page.
+pub const ASSISTANT_KEY_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_key",
+    variable: "DBTABLESKETCH_ASSISTANT_KEY",
+    default: SettingDefault::Described("not set, as for a local model that needs none"),
+};
+
+/// The longest answer in tokens.
+pub const ASSISTANT_MAX_ANSWER_TOKENS_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_max_answer_tokens",
+    variable: "DBTABLESKETCH_ASSISTANT_MAX_ANSWER_TOKENS",
+    default: SettingDefault::Described("16000"),
+};
+
+/// The reasoning effort an `openai_compatible` provider is asked for.
+pub const ASSISTANT_REASONING_EFFORT_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_reasoning_effort",
+    variable: "DBTABLESKETCH_ASSISTANT_REASONING_EFFORT",
+    default: SettingDefault::Described("not set, so none is sent"),
+};
+
+/// The messages a person has in a day.
+pub const ASSISTANT_MESSAGES_PER_DAY_SETTING: SettingDefinition = SettingDefinition {
+    key: "assistant_messages_per_day",
+    variable: "DBTABLESKETCH_ASSISTANT_MESSAGES_PER_DAY",
+    default: SettingDefault::Described("not set, so nobody is limited"),
+};
+
 /// How log lines are written.
 pub const LOG_FORMAT_SETTING: SettingDefinition = SettingDefinition {
     key: "log_format",
@@ -301,7 +356,7 @@ pub const LOG_LEVEL_SETTING: SettingDefinition = SettingDefinition {
 };
 
 /// Every setting the file can hold, in the order `--help` lists them.
-pub const SETTING_DEFINITIONS: [SettingDefinition; 30] = [
+pub const SETTING_DEFINITIONS: [SettingDefinition; 37] = [
     HOST_SETTING,
     PORT_SETTING,
     PUBLIC_URL_SETTING,
@@ -330,6 +385,13 @@ pub const SETTING_DEFINITIONS: [SettingDefinition; 30] = [
     SSO_GROUPS_CLAIM_SETTING,
     SSO_SESSION_HOURS_SETTING,
     SSO_PASSWORD_SIGN_IN_SETTING,
+    ASSISTANT_KIND_SETTING,
+    ASSISTANT_ADDRESS_SETTING,
+    ASSISTANT_MODEL_SETTING,
+    ASSISTANT_KEY_SETTING,
+    ASSISTANT_MAX_ANSWER_TOKENS_SETTING,
+    ASSISTANT_REASONING_EFFORT_SETTING,
+    ASSISTANT_MESSAGES_PER_DAY_SETTING,
     LOG_FORMAT_SETTING,
     LOG_LEVEL_SETTING,
 ];
@@ -366,6 +428,8 @@ pub struct Settings {
     pub email: GivenEmailSettings,
     /// The single sign-on settings given here, which win over the settings page (TM-08.1).
     pub single_sign_on: GivenSingleSignOnSettings,
+    /// The assistant's settings given here, which win over the settings page (AI-01.3).
+    pub assistant: GivenAssistantSettings,
     /// How log lines are written.
     pub log_format: LogFormat,
     /// The lowest level that is logged.
@@ -593,6 +657,27 @@ struct CommandLine {
     /// Whether people can also sign in with a password: true or false; instance admins always can.
     #[arg(long, global = true, value_name = "BOOLEAN")]
     sso_password_sign_in: Option<String>,
+    /// How the assistant's provider is spoken to: openai_compatible (Chat Completions) or anthropic.
+    #[arg(long, global = true, value_name = "KIND")]
+    assistant_kind: Option<String>,
+    /// The address of the assistant's provider, up to the part before /chat/completions or /v1/messages; setting it turns the assistant on.
+    #[arg(long, global = true, value_name = "URL")]
+    assistant_address: Option<String>,
+    /// The model the assistant's provider is asked for.
+    #[arg(long, global = true, value_name = "NAME")]
+    assistant_model: Option<String>,
+    /// The key of the assistant's provider; with it, kind and address are read from here only.
+    #[arg(long, global = true, value_name = "SECRET")]
+    assistant_key: Option<String>,
+    /// The longest answer of the assistant in tokens (1000 to 128000).
+    #[arg(long, global = true, value_name = "TOKENS")]
+    assistant_max_answer_tokens: Option<String>,
+    /// The reasoning effort an openai_compatible provider is asked for, such as none or low; not every provider knows it.
+    #[arg(long, global = true, value_name = "EFFORT")]
+    assistant_reasoning_effort: Option<String>,
+    /// How many messages each person can send to the assistant in a day (1 to 10000).
+    #[arg(long, global = true, value_name = "COUNT")]
+    assistant_messages_per_day: Option<String>,
     /// How log lines are written: text or json (one JSON object per line).
     #[arg(long, global = true, value_name = "FORMAT")]
     log_format: Option<String>,
@@ -655,6 +740,13 @@ struct SettingsFile {
     sso_groups_claim: Option<String>,
     sso_session_hours: Option<i64>,
     sso_password_sign_in: Option<bool>,
+    assistant_kind: Option<String>,
+    assistant_address: Option<String>,
+    assistant_model: Option<String>,
+    assistant_key: Option<String>,
+    assistant_max_answer_tokens: Option<i64>,
+    assistant_reasoning_effort: Option<String>,
+    assistant_messages_per_day: Option<i64>,
     log_format: Option<String>,
     log_level: Option<String>,
 }
@@ -927,6 +1019,53 @@ fn merge_settings(
                 .map(parse_boolean)
                 .transpose()?,
         },
+        assistant: GivenAssistantSettings {
+            kind: sources
+                .pick_not_empty(ASSISTANT_KIND_SETTING, command_line.assistant_kind)
+                .map(parse_provider_kind)
+                .transpose()?,
+            address: sources
+                .pick_not_empty(ASSISTANT_ADDRESS_SETTING, command_line.assistant_address)
+                .map(parse_provider_address)
+                .transpose()?,
+            model: sources
+                .pick_not_empty(ASSISTANT_MODEL_SETTING, command_line.assistant_model)
+                .map(|value| {
+                    parse_checked_text(value, is_model, "one line of at most 200 characters")
+                })
+                .transpose()?,
+            provider_key: sources
+                .pick_not_empty(ASSISTANT_KEY_SETTING, command_line.assistant_key)
+                .map(parse_provider_key)
+                .transpose()?,
+            max_answer_tokens: sources
+                .pick_not_empty(
+                    ASSISTANT_MAX_ANSWER_TOKENS_SETTING,
+                    command_line.assistant_max_answer_tokens,
+                )
+                .map(parse_max_answer_tokens)
+                .transpose()?,
+            reasoning_effort: sources
+                .pick_not_empty(
+                    ASSISTANT_REASONING_EFFORT_SETTING,
+                    command_line.assistant_reasoning_effort,
+                )
+                .map(|value| {
+                    parse_checked_text(
+                        value,
+                        is_reasoning_effort,
+                        "one line of at most 50 characters",
+                    )
+                })
+                .transpose()?,
+            messages_per_day: sources
+                .pick_not_empty(
+                    ASSISTANT_MESSAGES_PER_DAY_SETTING,
+                    command_line.assistant_messages_per_day,
+                )
+                .map(parse_messages_per_day)
+                .transpose()?,
+        },
         log_format: parse_log_format(
             sources.pick_required(LOG_FORMAT_SETTING, command_line.log_format),
         )?,
@@ -1080,6 +1219,24 @@ fn read_settings_file(path: PathBuf) -> Result<FileValues, SettingsError> {
             SSO_PASSWORD_SIGN_IN_SETTING.key,
             file.sso_password_sign_in.map(|value| value.to_string()),
         ),
+        (ASSISTANT_KIND_SETTING.key, file.assistant_kind),
+        (ASSISTANT_ADDRESS_SETTING.key, file.assistant_address),
+        (ASSISTANT_MODEL_SETTING.key, file.assistant_model),
+        (ASSISTANT_KEY_SETTING.key, file.assistant_key),
+        (
+            ASSISTANT_MAX_ANSWER_TOKENS_SETTING.key,
+            file.assistant_max_answer_tokens
+                .map(|value| value.to_string()),
+        ),
+        (
+            ASSISTANT_REASONING_EFFORT_SETTING.key,
+            file.assistant_reasoning_effort,
+        ),
+        (
+            ASSISTANT_MESSAGES_PER_DAY_SETTING.key,
+            file.assistant_messages_per_day
+                .map(|value| value.to_string()),
+        ),
         (LOG_FORMAT_SETTING.key, file.log_format),
         (LOG_LEVEL_SETTING.key, file.log_level),
     ];
@@ -1199,6 +1356,37 @@ fn parse_claim_text(value: SettingValue<'_>) -> Result<String, SettingsError> {
 fn parse_session_hours(value: SettingValue<'_>) -> Result<u16, SettingsError> {
     let session_hours = value.text.parse::<u64>().ok().and_then(session_hours_of);
     session_hours.ok_or_else(|| value.invalid("a whole number of hours (1 to 720)"))
+}
+
+fn parse_provider_kind(value: SettingValue<'_>) -> Result<ProviderKind, SettingsError> {
+    ProviderKind::from_name(&value.text)
+        .ok_or_else(|| value.invalid("a kind of provider (openai_compatible or anthropic)"))
+}
+
+/// The assistant's address. An invalid one is named without its text, which can hold a password or a
+/// key.
+fn parse_provider_address(value: SettingValue<'_>) -> Result<String, SettingsError> {
+    provider_address_of(&value.text).ok_or_else(|| {
+        value.invalid_secret("an http:// or https:// address without a sign-in or a query")
+    })
+}
+
+/// The key of the assistant's provider. An invalid one is named without its text.
+fn parse_provider_key(value: SettingValue<'_>) -> Result<SecretSetting, SettingsError> {
+    if !is_provider_key(&value.text) {
+        return Err(value.invalid_secret("a key without spaces or line breaks"));
+    }
+    Ok(SecretSetting::new(value.text))
+}
+
+fn parse_max_answer_tokens(value: SettingValue<'_>) -> Result<u32, SettingsError> {
+    let max_answer_tokens = value.text.parse().ok().and_then(max_answer_tokens_of);
+    max_answer_tokens.ok_or_else(|| value.invalid("a whole number of tokens (1000 to 128000)"))
+}
+
+fn parse_messages_per_day(value: SettingValue<'_>) -> Result<u32, SettingsError> {
+    let messages_per_day = value.text.parse().ok().and_then(messages_per_day_of);
+    messages_per_day.ok_or_else(|| value.invalid("a whole number of messages (1 to 10000)"))
 }
 
 fn parse_smtp_security(value: SettingValue<'_>) -> Result<SmtpSecurity, SettingsError> {

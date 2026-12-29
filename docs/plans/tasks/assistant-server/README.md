@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 The provider's settings
+- [x] Part 1 The provider's settings (2026-12-30; CI on the commit still open)
 - [ ] Part 2 The provider port, and the first kind
 - [ ] Part 3 The second kind, and every failure
 - [ ] Part 4 Send a test request, and the section
@@ -91,12 +91,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D4 (2026-12-29, adviser): the marks around a diagram's texts, the bound of 48,000 characters and the names in place of a schema that is too long are the core's, made by `webmcp`: the options `mark`, `tables` and `with_ids` of the export `markdown_ai` (`crates/dbtablesketch-core/src/export/agent_text.rs`). The server calls them and writes nothing of it again; what a chat needs beyond them is added there.
 - D5 (2026-12-29, adviser): the two adapters use `hyper` with `rustls`, as the update check does; no crate of a provider is added. Reason: a redirect is then never followed, and the image stays small.
 - D6 (2026-12-29, adviser): `assistant_settings` is a table of its own and not rows of the instance settings. Reason: the last failure is written by the server while an admin edits.
+- D7 (2026-12-30, part 1): giving `DBTABLESKETCH_ASSISTANT_ADDRESS` turns the assistant on, as the mail server's host does, and a given key takes kind and address from the environment too. `config.example.toml` and `--help` name the variables although the rules say that no doc does. Reason: AI-01.3 needs them and SV-01.7's test wants every setting there; the wiki stays without them.
+- D8 (2026-12-30, part 1): an address is stored as the URL parser writes it, without a `/` at its end, so the same address written another way asks for no key. The audit events name the fields and show no value, also not the address or the model. Reason: AI-01.1, and SV-12.3 (hidden when in doubt).
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 9.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D6.
-- Files: none yet.
+- Done: part 1. Migration `0025_assistant.sql` (both tables, both databases), `GET` and `PUT /api/instance/assistant`, the seven variables `DBTABLESKETCH_ASSISTANT_*`, the error 422 `key_required` (`AppError::AssistantKeyRequired`), and a startup warning when it is on and cannot work.
+- Checked on the laptop: `cargo fmt --check` and `cargo clippy --all-targets` for the server without a warning; prettier and eslint. `bun run check` stops at the typecheck of `apps/web`: the generated `wasm-modules` are not built in this worktree (5 missing modules, none of this part). CI builds them.
+- Not run yet, CI does: `tests/assistant_settings.rs`, `tests/assistant_secrets.rs`, the new tests in `tests/settings.rs` and `src/features/assistant/settings.rs`, and the changed `tests/audit_events_of_settings.rs`, on both databases.
+- CI: open on part 1's commit. The commit it started from (`36e17eed`) had 19 checks passed, none failed and the rest still waiting when it was read. Part 2 begins with the check runs of part 1's commit.
+- Left: parts 2 to 9.
+- For part 2: `AssistantSettingsService::working_settings` answers `AssistantSettings` or `None` (off, or something keeps it from working). `server.address` is the base without a `/` at its end; the example and the help say that `/chat/completions` or `/v1/messages` comes after it, so an `openai_compatible` address has its `/v1` and an `anthropic` one does not. `provider_key` is `NotSet`, `Set` or `EnterAgain`, the last never in working settings; its text is visible ASCII, so it fits a header. `reasoning_effort` is empty for "send none" and is kept, not sent, with `anthropic`. Tests start from `tests/common/assistant_server.rs`.
+- For part 3: the columns `last_failure_at`, `last_failure_status` and `last_failure_code` are there and empty; a save of the page leaves them alone, and the port `AssistantSettingsRepository` has no method for them yet.
+- For part 4: the names in the body are those of `features/assistant/dto.rs`; `problem` is `address_required`, `model_required`, `key_required` (enter the key again) or null. `apps/web/src/lib/features/audit/describe-audit-event.ts` has no names for the settings `assistant.*` yet and shows their keys.
+- For part 9: 0025 is free on develop at `90bc0025`; look again before the merge.
+- Decisions: D1 to D8.
+- Files: `crates/dbtablesketch-server/src/features/assistant/`, `crates/dbtablesketch-server/src/infrastructure/db/assistant_sql.rs`, `sqlite/assistant.rs` and `postgres/assistant.rs` beside it, `crates/dbtablesketch-server/tests/common/assistant_server.rs`.
 - Open questions: none.

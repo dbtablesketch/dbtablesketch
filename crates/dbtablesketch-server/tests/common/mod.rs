@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod account_requests;
+pub mod assistant_server;
 pub mod audit_log;
 pub mod audited_requests;
 pub mod captured_logs;
@@ -63,6 +64,12 @@ use dbtablesketch_server::features::api_tokens::repository::{
     api_token_not_found,
 };
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use dbtablesketch_server::features::assistant::repository::{
+    AssistantChangesReader, AssistantSettingsRepository,
+};
+use dbtablesketch_server::features::assistant::settings::{
+    GivenAssistantSettings, StoredAssistantSettings,
+};
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 use dbtablesketch_server::features::audit::export::ExportFormat;
 use dbtablesketch_server::features::audit::filter::AuditFilter;
@@ -510,6 +517,25 @@ impl InstanceSettingsRepository for NoStoredInstanceSettings {
         &self,
         _values: Vec<(String, String)>,
         _read_changes: &SettingChangesReader<'_>,
+        _audit_source: AuditSource<'_>,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+}
+
+/// A store without the assistant's settings, for the router tests over fakes: it is off.
+pub struct NoStoredAssistantSettings;
+
+#[async_trait]
+impl AssistantSettingsRepository for NoStoredAssistantSettings {
+    async fn read_settings(&self) -> Result<StoredAssistantSettings, AppError> {
+        Ok(StoredAssistantSettings::default())
+    }
+
+    async fn save_settings(
+        &self,
+        _settings: &StoredAssistantSettings,
+        _read_changes: &AssistantChangesReader<'_>,
         _audit_source: AuditSource<'_>,
     ) -> Result<(), AppError> {
         Ok(())
@@ -1906,12 +1932,14 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         api_request_limiter: Arc::new(RequestLimiter::default()),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
+        assistant_settings: Arc::new(NoStoredAssistantSettings),
         audit: Arc::new(NoAuditRepository),
         instance_key: InstanceKey::of_this_process(),
         given_email_settings: Arc::new(GivenEmailSettings::default()),
         mail_sender: Arc::new(SmtpSender::default()),
         mail_queue: Arc::new(MailQueue::default()),
         given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
+        given_assistant_settings: Arc::new(GivenAssistantSettings::default()),
         openid_provider: Arc::new(HttpOpenIdProvider::default()),
         public_url: None,
         source_url: None,

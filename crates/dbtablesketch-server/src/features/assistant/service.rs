@@ -1,0 +1,157 @@
+//! The rules of the assistant's settings (AI-01.1 to AI-01.3): only the instance admin reads or changes
+//! them, what the environment sets cannot be changed, the key is stored encrypted and is never used for
+//! another provider than the one it was entered for.
+
+use std::net::IpAddr;
+use std::sync::Arc;
+
+use axum::extract::FromRef;
+
+use super::dto::{AssistantSettingsBody, AssistantSettingsChanges, AssistantSettingsRequest};
+use super::repository::AssistantSettingsRepository;
+use super::settings::{
+    AssistantProblem, AssistantSettings, GivenAssistantSettings, StoredAssistantSettings,
+};
+use crate::error::AppError;
+use crate::features::accounts::repository::User;
+use crate::features::audit::event::AuditSource;
+use crate::features::auth::clock::Clock;
+use crate::features::instance::service::require_admin;
+use crate::infrastructure::instance_key::InstanceKey;
+use crate::state::AppState;
+
+/// Reads and saves the assistant's settings, with the ports it needs.
+#[derive(Clone)]
+pub struct AssistantSettingsService {
+    assistant_settings: Arc<dyn AssistantSettingsRepository>,
+    clock: Arc<dyn Clock>,
+    instance_key: InstanceKey,
+    given: Arc<GivenAssistantSettings>,
+}
+
+impl FromRef<AppState> for AssistantSettingsService {
+    fn from_ref(state: &AppState) -> Self {
+        Self {
+            assistant_settings: state.assistant_settings.clone(),
+            clock: state.clock.clone(),
+            instance_key: state.instance_key.clone(),
+            given: state.given_assistant_settings.clone(),
+        }
+    }
+}
+
+impl AssistantSettingsService {
+    /// The settings to ask the provider with, `None` while the assistant is off or something keeps it
+    /// from working, which counts as off.
+    pub async fn working_settings(&self) -> Result<Option<AssistantSettings>, AppError> {
+        let settings = self.settings_in_use(&self.assistant_settings.read_settings().await?);
+        let is_working = settings.is_on && settings.problems().is_empty();
+        Ok(is_working.then_some(settings))
+    }
+
+    /// What keeps the assistant from working although it is turned on.
+    pub async fn problem(&self) -> Result<Option<AssistantProblem>, AppError> {
+        let stored = self.assistant_settings.read_settings().await?;
+        Ok(self.settings_in_use(&stored).problem_while_on())
+    }
+
+    /// The assistant's settings, for the instance admin only (AI-01.1).
+    pub async fn read_for_admin(&self, user: &User) -> Result<AssistantSettingsBody, AppError> {
+        require_admin(user)?;
+        Ok(self.settings_body(&self.assistant_settings.read_settings().await?))
+    }
+
+    /// Saves the changed fields for the instance admin and answers the settings after the save. A
+    /// refused change saves nothing.
+    pub async fn save(
+        &self,
+        admin: &User,
+        request: AssistantSettingsRequest,
+        client_address: IpAddr,
+    ) -> Result<AssistantSettingsBody, AppError> {
+        require_admin(admin)?;
+        let mut refused_names = self.given.field_names();
+        refused_names.retain(|name| request.contains_key(*name));
+        if !refused_names.is_empty() {
+            return Err(AppError::SetByEnvironment {
+                field_names: refused_names,
+            });
+        }
+        let changes =
+            AssistantSettingsChanges::from_request(&request).map_err(AppError::InvalidFields)?;
+        let stored = self.assistant_settings.read_settings().await?;
+        if request.is_empty() {
+            return Ok(self.settings_body(&stored));
+        }
+        let changed = self.changed_settings(&stored, &changes)?;
+        let settings_after = self.settings_in_use(&changed);
+        let audit_source =
+            AuditSource::by_user(&admin.id, self.clock.now()).from_address(client_address);
+        self.assistant_settings
+            .save_settings(
+                &changed,
+                &|stored| self.settings_in_use(stored).changes_to(&settings_after),
+                audit_source,
+            )
+            .await?;
+        Ok(self.settings_body(&changed))
+    }
+
+    /// The stored settings with the changes, or why they are refused.
+    fn changed_settings(
+        &self,
+        stored: &StoredAssistantSettings,
+        changes: &AssistantSettingsChanges,
+    ) -> Result<StoredAssistantSettings, AppError> {
+        let mut changed = stored.clone();
+        changes.apply_without_key(&mut changed);
+        let server = self.settings_in_use(&changed).server;
+        match &changes.provider_key {
+            Some(Some(provider_key)) => {
+                let encrypted_key = server
+                    .encrypt_key(provider_key, &self.instance_key)
+                    .map_err(AppError::internal)?;
+                changed.encrypted_key = Some(encrypted_key);
+            }
+            Some(None) => changed.encrypted_key = None,
+            None if changed.encrypted_key.is_some()
+                && server != self.settings_in_use(stored).server =>
+            {
+                return Err(AppError::AssistantKeyRequired);
+            }
+            None => {}
+        }
+
+        let after = self.settings_in_use(&changed);
+        // Settings that are not in use may be incomplete.
+        if after.is_on
+            && let Some(refusal) = refusal_of(&after.problems())
+        {
+            return Err(refusal);
+        }
+        Ok(changed)
+    }
+
+    fn settings_in_use(&self, stored: &StoredAssistantSettings) -> AssistantSettings {
+        AssistantSettings::new(&self.given, stored, &self.instance_key)
+    }
+
+    fn settings_body(&self, stored: &StoredAssistantSettings) -> AssistantSettingsBody {
+        AssistantSettingsBody::new(self.settings_in_use(stored), self.given.field_names())
+    }
+}
+
+/// The answer to settings with these problems, `None` without one: every field left empty at once, else
+/// the key.
+fn refusal_of(problems: &[AssistantProblem]) -> Option<AppError> {
+    let field_errors: Vec<_> = problems
+        .iter()
+        .filter_map(|problem| problem.field_error())
+        .collect();
+    if !field_errors.is_empty() {
+        return Some(AppError::InvalidFields(field_errors));
+    }
+    problems
+        .contains(&AssistantProblem::KeyRequired)
+        .then_some(AppError::AssistantKeyRequired)
+}

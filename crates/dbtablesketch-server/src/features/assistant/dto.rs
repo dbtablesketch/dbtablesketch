@@ -1,0 +1,227 @@
+//! The bodies of the assistant's settings endpoints.
+
+use std::borrow::Cow;
+
+use serde::Serialize;
+use serde_json::{Map, Value};
+
+use super::settings::{
+    AssistantProblem, AssistantSettings, ProviderKey, ProviderKind, StoredAssistantSettings,
+    is_model, is_provider_key, is_reasoning_effort, max_answer_tokens_of, messages_per_day_of,
+    provider_address_of,
+};
+use crate::config::SecretSetting;
+use crate::error::FieldError;
+use crate::features::instance::settings::unknown_setting_error;
+
+/// The body of `PUT /api/instance/assistant`: any of the fields; one left out keeps its value. It can
+/// hold the key, so it is never logged.
+pub type AssistantSettingsRequest = Map<String, Value>;
+
+/// The answer of `GET` and `PUT /api/instance/assistant`. It never holds the key (AI-01.2).
+#[derive(Debug, Serialize)]
+pub struct AssistantSettingsBody {
+    /// Whether the assistant is turned on.
+    pub enabled: bool,
+    /// The code of what keeps the assistant from working although it is on, null when it works or is
+    /// off. With `key_required` the key must be entered again.
+    pub problem: Option<&'static str>,
+    /// `openai_compatible` or `anthropic`.
+    pub kind: &'static str,
+    /// The provider's address, empty when not set.
+    pub address: String,
+    /// The model, empty when not set.
+    pub model: String,
+    /// Whether there is a key that can be used.
+    pub key_set: bool,
+    /// The longest answer in tokens.
+    pub max_answer_tokens: u32,
+    /// The reasoning effort, empty when none is sent.
+    pub reasoning_effort: String,
+    /// The messages a person has in a day, null for no limit.
+    pub messages_per_day: Option<u32>,
+    /// The fields the environment sets, which `PUT` refuses (AI-01.3).
+    pub set_by_environment: Vec<&'static str>,
+}
+
+impl AssistantSettingsBody {
+    /// The answer for the settings in use.
+    pub fn new(settings: AssistantSettings, set_by_environment: Vec<&'static str>) -> Self {
+        Self {
+            enabled: settings.is_on,
+            problem: settings.problem_while_on().map(AssistantProblem::code),
+            kind: settings.server.kind.name(),
+            address: settings.server.address,
+            model: settings.model,
+            key_set: matches!(settings.provider_key, ProviderKey::Set(_)),
+            max_answer_tokens: settings.max_answer_tokens,
+            reasoning_effort: settings.reasoning_effort,
+            messages_per_day: settings.messages_per_day,
+            set_by_environment,
+        }
+    }
+}
+
+/// The checked fields of a `PUT`, `None` for one left out.
+#[derive(Debug, Default)]
+pub struct AssistantSettingsChanges {
+    /// Whether the assistant is on.
+    pub is_on: Option<bool>,
+    /// The API the provider speaks.
+    pub kind: Option<ProviderKind>,
+    /// The provider's address, empty for none.
+    pub address: Option<String>,
+    /// The model, empty for none.
+    pub model: Option<String>,
+    /// The key, `Some(None)` to forget the stored one.
+    pub provider_key: Option<Option<SecretSetting>>,
+    /// The longest answer in tokens.
+    pub max_answer_tokens: Option<u32>,
+    /// The reasoning effort, empty for none.
+    pub reasoning_effort: Option<String>,
+    /// The messages a person has in a day, `Some(None)` for no limit.
+    pub messages_per_day: Option<Option<u32>>,
+}
+
+impl AssistantSettingsChanges {
+    /// Checks every field of the body and answers every refused one at once (AI-01.1).
+    pub fn from_request(request: &AssistantSettingsRequest) -> Result<Self, Vec<FieldError>> {
+        let mut changes = Self::default();
+        let mut field_errors = Vec::new();
+        for (name, value) in request {
+            if let Err(field_error) = changes.read_field(name, value) {
+                field_errors.push(field_error);
+            }
+        }
+        if field_errors.is_empty() {
+            Ok(changes)
+        } else {
+            Err(field_errors)
+        }
+    }
+
+    fn read_field(&mut self, name: &str, value: &Value) -> Result<(), FieldError> {
+        match name {
+            "enabled" => {
+                self.is_on = Some(value.as_bool().ok_or(FieldError {
+                    field: Cow::Borrowed("enabled"),
+                    code: "setting_boolean_required",
+                    message: "This is either true or false.",
+                })?);
+            }
+            "kind" => {
+                let kind = value.as_str().and_then(ProviderKind::from_name);
+                self.kind = Some(kind.ok_or(FieldError {
+                    field: Cow::Borrowed("kind"),
+                    code: "kind_invalid",
+                    message: "The kind is openai_compatible or anthropic.",
+                })?);
+            }
+            "address" => {
+                self.address = Some(address_of(value).ok_or(FieldError {
+                    field: Cow::Borrowed("address"),
+                    code: "address_invalid",
+                    message: "Enter an address like https://api.example.com/v1, without a \
+                              sign-in, a ? or a #.",
+                })?);
+            }
+            "model" => {
+                self.model = Some(trimmed_text(value, is_model).ok_or(FieldError {
+                    field: Cow::Borrowed("model"),
+                    code: "model_invalid",
+                    message: "Enter a name of at most 200 characters without line breaks.",
+                })?);
+            }
+            "key" => {
+                self.provider_key = Some(provider_key_of(value).ok_or(FieldError {
+                    field: Cow::Borrowed("key"),
+                    code: "key_invalid",
+                    message: "Enter a key without spaces or line breaks, or leave the field out.",
+                })?);
+            }
+            "max_answer_tokens" => {
+                let max_answer_tokens = value.as_u64().and_then(max_answer_tokens_of);
+                self.max_answer_tokens = Some(max_answer_tokens.ok_or(FieldError {
+                    field: Cow::Borrowed("max_answer_tokens"),
+                    code: "max_answer_tokens_invalid",
+                    message: "Enter a whole number from 1,000 to 128,000.",
+                })?);
+            }
+            "reasoning_effort" => {
+                let reasoning_effort = trimmed_text(value, is_reasoning_effort);
+                self.reasoning_effort = Some(reasoning_effort.ok_or(FieldError {
+                    field: Cow::Borrowed("reasoning_effort"),
+                    code: "reasoning_effort_invalid",
+                    message: "Enter at most 50 characters without line breaks.",
+                })?);
+            }
+            "messages_per_day" => {
+                self.messages_per_day = Some(message_limit_of(value).ok_or(FieldError {
+                    field: Cow::Borrowed("messages_per_day"),
+                    code: "messages_per_day_invalid",
+                    message: "Enter a whole number from 1 to 10,000, or nothing for no limit.",
+                })?);
+            }
+            unknown_name => return Err(unknown_setting_error(unknown_name)),
+        }
+        Ok(())
+    }
+
+    /// Writes every field but the key, which is encrypted for the server the others name.
+    pub fn apply_without_key(&self, stored: &mut StoredAssistantSettings) {
+        if let Some(is_on) = self.is_on {
+            stored.is_on = is_on;
+        }
+        if let Some(kind) = self.kind {
+            stored.server.kind = kind;
+        }
+        if let Some(max_answer_tokens) = self.max_answer_tokens {
+            stored.max_answer_tokens = max_answer_tokens;
+        }
+        if let Some(messages_per_day) = self.messages_per_day {
+            stored.messages_per_day = messages_per_day;
+        }
+        for (new_text, stored_text) in [
+            (&self.address, &mut stored.server.address),
+            (&self.model, &mut stored.model),
+            (&self.reasoning_effort, &mut stored.reasoning_effort),
+        ] {
+            if let Some(new_text) = new_text {
+                stored_text.clone_from(new_text);
+            }
+        }
+    }
+}
+
+/// An address as it is stored, or an empty text for none.
+fn address_of(value: &Value) -> Option<String> {
+    let text = value.as_str()?.trim();
+    if text.is_empty() {
+        return Some(String::new());
+    }
+    provider_address_of(text)
+}
+
+/// A text without the white space around it, when it passes its check.
+fn trimmed_text(value: &Value, is_valid: fn(&str) -> bool) -> Option<String> {
+    let text = value.as_str()?.trim();
+    is_valid(text).then(|| text.to_owned())
+}
+
+/// A key as it was typed, or `Some(None)` for null. An empty text is refused, since it could mean
+/// either "keep it" or "forget it".
+fn provider_key_of(value: &Value) -> Option<Option<SecretSetting>> {
+    if value.is_null() {
+        return Some(None);
+    }
+    let key_text = value.as_str()?;
+    is_provider_key(key_text).then(|| Some(SecretSetting::new(key_text)))
+}
+
+/// The messages of a day, or `Some(None)` for null.
+fn message_limit_of(value: &Value) -> Option<Option<u32>> {
+    if value.is_null() {
+        return Some(None);
+    }
+    messages_per_day_of(value.as_u64()?).map(Some)
+}

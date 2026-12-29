@@ -11,6 +11,8 @@ use crate::features::after_answer::AfterAnswerTasks;
 use crate::features::api::request_limit::RequestLimiter;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use crate::features::assistant::repository::AssistantSettingsRepository;
+use crate::features::assistant::settings::GivenAssistantSettings;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::guards::RememberedSetupState;
@@ -131,6 +133,8 @@ pub struct AppState {
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored (SV-05).
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
+    /// Where the assistant's settings are stored (AI-01).
+    pub assistant_settings: Arc<dyn AssistantSettingsRepository>,
     /// Where the audit log is read, and old events are deleted (SV-12).
     pub audit: Arc<dyn AuditRepository>,
     /// The key the instance's secrets are encrypted with (`DBTABLESKETCH_SECRET_KEY` or `secret.key`,
@@ -146,6 +150,9 @@ pub struct AppState {
     /// The single sign-on settings the environment gives (`DBTABLESKETCH_SSO_*`), which win over the
     /// stored ones (TM-08.1).
     pub given_single_sign_on_settings: Arc<GivenSingleSignOnSettings>,
+    /// The assistant's settings the environment gives (`DBTABLESKETCH_ASSISTANT_*`), which win over the
+    /// stored ones (AI-01.3).
+    pub given_assistant_settings: Arc<GivenAssistantSettings>,
     /// The provider people sign in at, shared by every request, since it keeps what it read.
     pub openid_provider: Arc<dyn OpenIdProvider>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
@@ -227,12 +234,14 @@ impl AppState {
             api_request_limiter: Arc::new(RequestLimiter::default()),
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
+            assistant_settings: database.assistant_settings,
             audit: database.audit,
             instance_key: InstanceKey::of_this_process(),
             given_email_settings: Arc::new(GivenEmailSettings::default()),
             mail_sender: Arc::new(SmtpSender::default()),
             mail_queue: Arc::new(MailQueue::default()),
             given_single_sign_on_settings: Arc::new(GivenSingleSignOnSettings::default()),
+            given_assistant_settings: Arc::new(GivenAssistantSettings::default()),
             openid_provider: Arc::new(HttpOpenIdProvider::default()),
             public_url: None,
             source_url: None,
@@ -272,6 +281,17 @@ impl AppState {
     ) -> Self {
         Self {
             given_single_sign_on_settings: Arc::new(given_single_sign_on_settings),
+            ..self
+        }
+    }
+
+    /// The same state with the assistant's settings of the environment (`DBTABLESKETCH_ASSISTANT_*`).
+    pub fn with_given_assistant_settings(
+        self,
+        given_assistant_settings: GivenAssistantSettings,
+    ) -> Self {
+        Self {
+            given_assistant_settings: Arc::new(given_assistant_settings),
             ..self
         }
     }

@@ -88,6 +88,18 @@ pub const INSTANCE_ROUTE_RULES: &[InstanceRouteRule] = &[
     ),
     rule(
         Method::GET,
+        "/assistant",
+        InstanceRightsRow::Administer,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::PUT,
+        "/assistant",
+        InstanceRightsRow::Administer,
+        &[AuditKind::SettingChanged],
+    ),
+    rule(
+        Method::GET,
         "/update-check",
         InstanceRightsRow::Administer,
         WRITES_NO_EVENT,

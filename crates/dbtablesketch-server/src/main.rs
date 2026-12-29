@@ -22,6 +22,7 @@ use dbtablesketch_server::config::{
 };
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
 use dbtablesketch_server::features::api_tokens::daily_clean_up::start_daily_token_clean_ups;
+use dbtablesketch_server::features::assistant::service::AssistantSettingsService;
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
 use dbtablesketch_server::features::email::service::EmailSettingsService;
@@ -129,6 +130,7 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         .with_instance_key(instance_key)
         .with_given_email_settings(settings.email.clone())
         .with_given_single_sign_on_settings(settings.single_sign_on.clone())
+        .with_given_assistant_settings(settings.assistant.clone())
         .with_public_url(settings.public_url.clone())
         .with_source_url(settings.source_url.clone())
         .with_setup_token(setup_token)
@@ -172,6 +174,12 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
         tracing::warn!(
             problem = problem.code(),
             "a sign-in provider is set and cannot work with its settings, so nobody can sign in there"
+        );
+    }
+    if let Ok(Some(problem)) = AssistantSettingsService::from_ref(&state).problem().await {
+        tracing::warn!(
+            problem = problem.code(),
+            "the assistant is turned on and cannot work with its settings, so it counts as off"
         );
     }
     if state.assets.file(INDEX_FILE).is_none() {

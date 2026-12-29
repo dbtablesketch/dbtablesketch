@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use dbtablesketch_server::config::{LogFormat, LogLevel, SecretSetting, Settings};
+use dbtablesketch_server::features::assistant::settings::GivenAssistantSettings;
 use dbtablesketch_server::features::email::settings::GivenEmailSettings;
 use dbtablesketch_server::features::single_sign_on::settings::GivenSingleSignOnSettings;
 use dbtablesketch_server::infrastructure::db::{
@@ -325,6 +326,7 @@ pub fn sqlite_settings(data_dir: PathBuf) -> Settings {
         secret_key: None,
         email: GivenEmailSettings::default(),
         single_sign_on: GivenSingleSignOnSettings::default(),
+        assistant: GivenAssistantSettings::default(),
         log_format: LogFormat::Text,
         log_level: LogLevel::Info,
     }

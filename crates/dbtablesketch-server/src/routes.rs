@@ -17,6 +17,7 @@ use crate::features::access::grants::routes::grant_routes;
 use crate::features::accounts::account_routes;
 use crate::features::api::routes::{V1_PATH, v1_routes};
 use crate::features::api_tokens::routes::api_token_routes;
+use crate::features::assistant::routes::assistant_routes;
 use crate::features::audit::routes::audit_routes;
 use crate::features::auth::auth_routes;
 use crate::features::auth::current_user::{CurrentUser, send_renewed_session_cookie};
@@ -165,6 +166,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(audit_routes())
         .merge(email_routes())
         .merge(single_sign_on_routes())
+        .merge(assistant_routes())
         .merge(playground_routes())
         .merge(update_check_routes());
     #[cfg(debug_assertions)]

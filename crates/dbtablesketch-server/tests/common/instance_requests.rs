@@ -8,6 +8,7 @@ use dbtablesketch_server::features::email::settings::SmtpSecurity;
 use dbtablesketch_server::features::instance::route_rules::{INSTANCE_PATH, InstanceRouteRule};
 use serde_json::json;
 
+use super::assistant_server::working_assistant_settings;
 use super::audit_log::clear_audit_events;
 use super::email_server::{EmailServer, working_email_settings};
 use super::fake_smtp_server::{FakeSmtpServer, FakeSmtpServerPlan};
@@ -30,6 +31,7 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
             | "/settings"
             | "/email"
             | "/single-sign-on"
+            | "/assistant"
             | "/update-check"
             | "/audit"
             | "/audit/people"
@@ -69,6 +71,10 @@ pub fn example_request(rule: &InstanceRouteRule) -> (Option<String>, StatusCode)
         ("PUT", "/email") => (Some(working_email_settings().to_string()), StatusCode::OK),
         ("PUT", "/single-sign-on") => (
             Some(working_single_sign_on_settings("https://id.example.com").to_string()),
+            StatusCode::OK,
+        ),
+        ("PUT", "/assistant") => (
+            Some(working_assistant_settings().to_string()),
             StatusCode::OK,
         ),
         (method, path) => panic!("add a request for {method} {INSTANCE_PATH}{path} to this test"),
