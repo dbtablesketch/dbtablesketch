@@ -3,7 +3,6 @@
 import type { Page } from "@playwright/test";
 
 import { readBrowserStorageText, watchRequestTexts } from "../e2e/diagram-links-pages";
-import { downloadWithSaveAs, withoutFileSystemAccess } from "../e2e/diagram-files";
 import { expectTablesInStatusBar } from "../e2e/import-dialog-pages";
 import { expectNoAxeViolations } from "../e2e/manage-access-pages";
 import {
@@ -16,6 +15,7 @@ import {
   promptText,
 } from "../e2e/tools-ai-prompts-pages";
 import { setUpThroughApi } from "./account-steps";
+import { storedDocument } from "./diagram-steps";
 import { expect, test } from "./server-fixture";
 
 const kinds = ["SQL", "JSON"] as const;
@@ -26,6 +26,16 @@ async function diagramsOnServer(page: Page): Promise<unknown[]> {
   const answer = await page.request.get("/api/diagrams");
   expect(answer.status()).toBe(200);
   return (await answer.json()) as unknown[];
+}
+
+/** Saves the open diagram and reads what the server has of it. */
+async function saveOnServer(page: Page) {
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByTestId("saved-state")).toHaveText(/^saved /);
+  const diagramId = new URL(page.url()).pathname.split("/").at(-1);
+  const readTables = async () => (await storedDocument(page, diagramId)).document.schema.tables;
+  await expect.poll(async () => (await readTables()).length).toBe(2);
+  return comparableDiagram(JSON.stringify((await storedDocument(page, diagramId)).document));
 }
 
 test("AL-01.1 AL-01.2 AL-01.6 signed out, the page gives prompts for this server and copies them", async ({
@@ -65,11 +75,10 @@ test("AL-01.1 AL-01.2 AL-01.6 signed out, the page gives prompts for this server
 });
 
 for (const kind of kinds) {
-  test(`AL-01.4 AL-01.5 signed in, a link with ${kind} creates nothing on the server, and its code block imports as the same diagram`, async ({
+  test(`AL-01.4 AL-01.5 signed in, a link with ${kind} creates nothing on the server before Save, and its code block imports as the same diagram`, async ({
     page,
   }) => {
     await setUpThroughApi(page.request);
-    await withoutFileSystemAccess(page);
     const creatingRequests: string[] = [];
     page.on("request", (request) => {
       if (request.method() !== "GET" && new URL(request.url()).pathname === "/api/diagrams") {
@@ -84,16 +93,17 @@ for (const kind of kinds) {
     await expect(page).toHaveURL(editorAddress);
     await expectTablesInStatusBar(page, 2);
     expect(await readBrowserStorageText(page)).not.toContain("customers");
-    const opened = comparableDiagram(await downloadWithSaveAs(page));
     expect(creatingRequests).toEqual([]);
     expect(await diagramsOnServer(page)).toEqual([]);
+    const opened = await saveOnServer(page);
+    expect(await diagramsOnServer(page)).toHaveLength(1);
 
     await page.goto("/tools/ai-prompts");
     await choosePrompt(page, kind, "PostgreSQL");
     await openDiagramForLongAnswer(page, "PostgreSQL");
     await importCodeBlock(page, text);
     await expectTablesInStatusBar(page, 2);
-    expect(comparableDiagram(await downloadWithSaveAs(page))).toEqual(opened);
+    expect(await saveOnServer(page)).toEqual(opened);
   });
 }
 
