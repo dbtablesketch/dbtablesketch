@@ -528,9 +528,12 @@ AI-10.
   for review before applying
 - AI-11 Optional limit of messages per user and day (admin setting, off by
   default); a test request; clear error when the AI provider fails
+- AI-13 A key of one's own (owner 2026-12-30): each person can use the
+  assistant with their own paid key, kept encrypted on the server and used only
+  for them; the admin's provider stays the shared default
 
 Self-host note: the admin brings the endpoint and key (OpenAI compatible,
-Anthropic, local). Static mode has AI-10 and the prompts of AL-01, no key in
+Anthropic, local), and a person may bring a key of their own (AI-13, D37). Static mode has AI-10 and the prompts of AL-01, no key in
 the browser (D32).
 
 ## 24. AI link generation

@@ -221,7 +221,8 @@ task, and ticked once the task named here has added the rest:
 - MCP server: MC-01 to MC-07
 - Tools for an agent in the browser (WebMCP): MC-08 (owner, 2026-12-29)
 - Proposals: PR-01 to PR-07, VH-07
-- AI assistant with the admin's own provider: AI-01 to AI-11
+- AI assistant with the admin's own provider: AI-01 to AI-11; with a person's
+  own key: AI-13 (owner, 2026-12-30), in milestone 1.0.0
 - AI links: AL-01 to AL-03
 - Speed: PF-04 the pictures of a very large diagram are drawn without stopping
   the page (#1245)
@@ -288,6 +289,7 @@ Milestone 1.0.0:
 | A11 | `offline-app` | PG-18 | A9, B9 | 6 |
 | A12 | `stable-release`: the docs of every feature, the checks that hold a stable back, the design preview out of the builds | WS-03.4, DR-08.4 to DR-08.6 | all others | 6 |
 | B12 | `canvas-threads`: threads pinned on the canvas, beside the discussions | DS-11, DS-12, DS-13 | B6, B7 | 7 |
+| B13 | `own-ai-key`: a person's own key for the assistant | AI-13 | B5, B7 | 5 |
 | B8 | `diagram-lock` | DM-12 | B6, B7 | 6 |
 | B9 | `merge-changes` | PG-19 | B8 | 8 |
 | B10 | `guided-tour` | NV-10 | A10, A11, B9 | 4 |
@@ -314,6 +316,10 @@ Milestone 1.0.0:
 - `canvas-threads` was planned last and is built first in lane B's part of
   1.0.0: it changes the canvas and the right panel, as `proposals-panel` and
   `assistant-panel` do, so it runs after them and beside no other task that does
+- `own-ai-key` runs after the panel and the findings, whose settings, panel and
+  menu it changes. `assistant-server` leaves room for it: whatever asks a
+  provider gets the provider, model and key as a value for that question, and
+  never reads the instance's settings itself (D37)
 - `release-upgrades` is early because its job reads the list of releases: each
   beta after it is checked with no further work, and nothing is left for the end
 - The lanes still share the server's `routes.rs`, `state.rs`, the instance

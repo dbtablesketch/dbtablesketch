@@ -955,7 +955,7 @@ guest is not in the team and counts as "not a member" in every row.
 | --- | --- | --- | --- |
 | C1 | Create a team | yes | yes |
 | C2 | List, invite, suspend and delete accounts, give and take the admin role (SV-10), change instance settings (SV-05), email (SV-11), the provider (TM-08) and the assistant (AI-01, D32) included, read and export the instance's audit log (SV-12.5) | 403 | yes |
-| C3 | Make, see and revoke one's own API tokens (AP-01, D29) | yes | yes |
+| C3 | Make, see and revoke one's own API tokens (AP-01, D29); set, change and delete one's own AI key (AI-13, D37) | yes | yes |
 
 **The rights matrix, API** (Phase 4, D29): `/v1` with a token. A token has a
 scope and one place, and a request may do what both the token and its person
@@ -1793,7 +1793,8 @@ AI-11 in `acceptance/06-ai-api.md`. Server mode only, but for AI-10. Rights: the
 rows A3 and C2 of D24.
 
 **Turning it on**
-- One provider for the instance, set by the admin, from the page or the
+- One provider for the instance (D37 adds a person's own key), set by the
+  admin, from the page or the
   environment, its key kept as the mail password is (D25). Off, the interface
   has no trace of it. Reason: an entry that leads to "ask your admin" is an
   advertisement
@@ -2219,3 +2220,55 @@ diagram, like everything of a discussion.
 
 For the owner's look at the preview, nothing waits: whether resolved pins can be hidden alone; whether a pin can be
 connected to a sticky note too.
+
+## D37. A person's own AI key
+
+Decided 2026-12-30. The owner asked that everybody on a self-hosted server can
+use their own paid key, kept encrypted on the server and used only for them,
+with the admin's as the shared default; the Browser edition keeps no key (D32
+stays as it is there), and coding agents connect through MCP (MC-05). The rest
+was settled by the adviser. Criteria: AI-13 in `acceptance/06-ai-api.md`. It
+changes "One provider for the instance" of D32.
+
+**A person chooses a provider from a list, never an address.** The list has the
+two public providers whose APIs the adapters speak, with addresses fixed in the
+code, and the addresses an admin has added with a name. Reason: the server makes
+the request, so an address of one's own would let any account make it call hosts
+of the internal network. The model is free text, since models change often.
+
+**Allowed on a new instance, and the admin can turn it off.** Reason: every
+feature is there for every user, and a limit is the admin's setting, off by
+default. The admin's provider need not be set up for it. Turning it off, or
+taking an address off the list, uses no key from that moment on and deletes
+none: its owner sees why and can delete it.
+
+**Where it shows without a provider of the admin.** AI-01.4 hides the assistant
+while nobody can use it, since an entry that leads to "ask your admin" is an
+advertisement. Here a person can do something themselves, so the AI button's
+menu then has "Use your own AI key", which leads to their settings, and no
+panel. Where own keys are turned off and there is no provider, nothing shows, as
+before.
+
+**Which key is used**
+- One's own as soon as it is saved, with a switch to use the instance's
+  provider in its place. The panel always names whose key it is, the host and
+  the model
+- Never the other one by itself, also when a key is refused or out of credit.
+  Reason: somebody would pay, or a schema would go to a host, without anybody
+  having chosen it
+- What a person agreed to (AI-01.6) counts for the account, the host and whose
+  key it is, so a change of either asks again
+
+**Limits.** The messages a day (AI-11.6) and the numbers of 30 days (AI-11.8)
+are about what the admin pays, so they leave out one's own key. The bounds for
+the server's sake (AI-11.5, AI-11.7) hold for everybody.
+
+**The key** is kept as the instance's is (AI-01.2): encrypted with the instance
+key, never answered, not even to an admin, in no log, and asked for again when
+the provider changes. It goes with the account when that is deleted, and rests
+while the account is suspended. The audit log says that a key was set, changed or
+deleted and for which provider. An API token cannot reach it (row C3 is for a
+session).
+
+For the owner to look at, nothing waits: whether own keys should be off on a new
+instance.
