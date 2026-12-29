@@ -14,6 +14,10 @@ A team's admins see who can reach their diagrams by a program, and the task is w
 
 - `apps/web/src/routes/settings/teams/[teamId]/audit/` and `groups/` are pages of a team with the same frame and rights.
 - A member who is no admin gets no link to it and a 403 from the server: what the other pages show then is the pattern.
+- Hold your first push until the jobs on the commit you start from have ended: the tests of parts 7 and 8 have no whole result yet. Mend what they found in a commit of its own.
+- Merge develop near the end, before you wait for every check: it has beta 3 and the WebMCP plan, and `release-upgrades` (#1300) and the fold (#1324) may be in by then. The upgrade job of #1300 fills a server of each release and opens it with this branch's server, so it also proves this branch's migration.
+- `docs/plans/PROGRESS.md` is the adviser's; take develop's side on a conflict there.
+- Begin with the check runs of `ca1bf3c2`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
