@@ -15,6 +15,7 @@ import { type TableColor, TintedIcon, tintStyle } from "@/components/landing/tab
 import type { ShownChangelogRelease } from "@/lib/changelog/load-changelog";
 import type { GraphLane, GraphRow } from "@/lib/changelog/release-graph-rows";
 import { type ChangelogGroup, unreleasedVersion } from "@/lib/changelog/parse-changelog";
+import { readableDate } from "@/lib/readable-date";
 
 import { ChangelogEntryItem } from "./changelog-entry-item";
 import { GraphLines, GroupBranch, ReleaseNode } from "./release-graph";
@@ -91,13 +92,6 @@ function GroupCard({
         )}
       </div>
     </div>
-  );
-}
-
-/** `Dec 29, 2026`, the same wherever the site is built and read. */
-function readableDate(releaseDate: string): string {
-  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${releaseDate}T00:00:00Z`),
   );
 }
 

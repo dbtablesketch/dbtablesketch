@@ -44,6 +44,14 @@ export const osLabels: Record<ArchiveOs, string> = {
   linux: "Linux",
 };
 
+/** The processor in words people know: `Apple silicon`, `Intel or AMD, 64-bit`, `ARM, 64-bit`. */
+export function processorLabel({ os, architecture }: Pick<ShownArchive, "os" | "architecture">) {
+  if (os === "macos") {
+    return architecture === "aarch64" ? "Apple silicon" : "Intel";
+  }
+  return architecture === "aarch64" ? "ARM, 64-bit" : "Intel or AMD, 64-bit";
+}
+
 export type OsGroup = {
   os: ArchiveOs;
   label: string;

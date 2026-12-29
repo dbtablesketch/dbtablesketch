@@ -12,6 +12,7 @@ import {
   extractAndStartCommands,
   formatFileSize,
   osGroups,
+  processorLabel,
   serverAddress,
 } from "./download-commands";
 import type { ShownRelease } from "./shown-release";
@@ -94,5 +95,14 @@ describe("download commands", () => {
     expect(formatFileSize(11010048)).toBe("10.5 MB");
     expect(formatFileSize(1636)).toBe("1.6 KB");
     expect(formatFileSize(702)).toBe("702 bytes");
+  });
+});
+
+describe("Processor names", () => {
+  test("WS-07.4 names the processor in words people know", () => {
+    expect(processorLabel({ os: "macos", architecture: "aarch64" })).toBe("Apple silicon");
+    expect(processorLabel({ os: "macos", architecture: "x86_64" })).toBe("Intel");
+    expect(processorLabel({ os: "linux", architecture: "aarch64" })).toBe("ARM, 64-bit");
+    expect(processorLabel({ os: "windows", architecture: "x86_64" })).toBe("Intel or AMD, 64-bit");
   });
 });

@@ -103,10 +103,12 @@ test.describe("Download page", () => {
       await expect(page).toHaveTitle(/^Download/);
       const header = page.getByTestId("download-header");
       await expect(
-        header.getByRole("heading", { level: 1, name: /Download DBTableSketch 0\.1\.0-beta\.1/ }),
+        header.getByRole("heading", { level: 1, name: "Download DBTableSketch" }),
       ).toBeVisible();
+      await expect(header.getByTestId("version")).toHaveText("0.1.0-beta.1");
       await expect(header.getByTestId("beta-label")).toHaveText("Beta");
-      await expect(header.locator("time")).toHaveText("2026-12-20");
+      await expect(header.locator("time")).toHaveText("Dec 20, 2026");
+      await expect(header.locator("time")).toHaveAttribute("datetime", "2026-12-20");
       await expect(header.getByRole("link", { name: "Release notes" })).toHaveAttribute(
         "href",
         betaRelease.html_url,
@@ -122,10 +124,9 @@ test.describe("Download page", () => {
       await page.goto(`${basePath}/download/`);
 
       const dockerBlock = page.getByTestId("docker-command");
-      await expect(dockerBlock.getByTestId("docker-command-text")).toHaveText(dockerCommand);
-      await expect(dockerBlock).toContainText(
-        "Then open http://localhost:8080, where setup starts.",
-      );
+      await expect(dockerBlock.locator("[data-self-host-command]")).toHaveText(dockerCommand);
+      await expect(dockerBlock).toContainText("Go to http://localhost:8080");
+      await expect(dockerBlock).toContainText("Create the admin account");
 
       // The Docker block comes before the binaries in the page's order.
       expect(await isDockerAboveBinaries(page)).toBe(true);

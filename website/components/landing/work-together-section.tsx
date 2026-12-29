@@ -8,11 +8,6 @@ import {
   UsersIcon,
 } from "lucide-react";
 
-import {
-  dockerComposeCommand,
-  dockerComposeFile,
-  dockerRunCommand,
-} from "@/lib/download/download-commands";
 import type { ShownRelease } from "@/lib/download/shown-release";
 
 import { SectionHeading } from "./section-heading";
@@ -109,11 +104,7 @@ export function WorkTogetherSection({ shownRelease }: { shownRelease: ShownRelea
             ))}
           </ul>
         </div>
-        <SelfHostCommand
-          dockerCommand={dockerRunCommand(shownRelease)}
-          composeFile={dockerComposeFile(shownRelease)}
-          composeCommand={dockerComposeCommand}
-        />
+        <SelfHostCommand shownRelease={shownRelease} />
       </div>
     </section>
   );

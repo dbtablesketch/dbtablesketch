@@ -74,6 +74,16 @@ describe("Install with AI prompt", () => {
     expect(prompt).toContain(release.sha256SumsUrl);
   });
 
+  test("WS-05.2 a release without binaries gets a prompt with Docker alone", async () => {
+    const release = { ...(await betaRelease()), archives: [] };
+    const prompt = installWithAiPrompt(release);
+    expect(promptCommands(prompt)).toEqual([dockerRunCommand(release)]);
+    expect(prompt).toContain("DBTableSketch needs Docker");
+    expect(prompt).not.toMatch(/binary/i);
+    expect(prompt).not.toContain("SHA256SUMS");
+    expect(prompt.endsWith("\n")).toBe(true);
+  });
+
   test("WS-05.2 the prompt is plain text with no em-dash", async () => {
     const prompt = installWithAiPrompt(await betaRelease());
     expect(prompt).not.toContain("\u2014");
