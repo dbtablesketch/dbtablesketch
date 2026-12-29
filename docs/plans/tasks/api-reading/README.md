@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 3 Markdown, and the whole document (2026-12-29; its tests have not run yet, CI is open)
 - [x] Part 4 Types, the patch format, and tags (2026-12-29; its tests have not run yet, CI is open)
 - [x] Part 5 The admin's limit (2026-12-29; its tests have not run yet, CI is open)
-- [ ] Part 6 Held to its word, and ready
+- [x] Part 6 Held to its word, and ready (2026-12-29; `gh pr ready` runs only once every check of its push has passed)
 
 ## Decisions
 
@@ -97,22 +97,21 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: part 5. The instance setting `api_requests_per_minute` (empty, or 1 to 100000, code `api_requests_per_minute_invalid`), its field "API requests per minute" on `/settings/instance`, and the count in `features/api/request_limit.rs`: `RequestLimiter` in `AppState.api_request_limiter`, one number for each token id or client address, in windows of one minute. `refuse_while_closed` reads the settings and leaves `RequestsPerMinute` in the request; `require_token` counts and adds the headers to every counted answer.
-- Not run yet: `v1_request_limit.rs` (AP-10.3, AP-10.4), the unit tests in `request_limit.rs`, the changed cases of `instance_settings.rs` and `v1_door.rs`, the client's test (AP-10.3), and in `settings-api.spec.ts` "AP-10.3 the admin limits the requests of a minute, and takes the limit off".
-- Ran: `cargo clippy --all-targets` over the workspace after the merge, `cargo fmt --check`, `cargo clean`, prettier, eslint and the typecheck. The typecheck of `apps/web` has only errors here about the WASM modules, which are not built on the laptop; the other packages have none.
-- CI on `455a4db9` (parts 1 to 4) has ended: `server tests (PostgreSQL 15)`, `server e2e`, `docker image` and `wasm` passed, so the server tests of parts 3 and 4 have been seen passing. Only `rust (ubuntu-latest)` failed, by one test of 2,207 that is not of this task: SV-11.4 freed a port, and another test took it before the mail was sent. The test keeps the port now, in a commit of its own. The steps after the tests in that job (RT-05.7, RT-01.9, CR-03.3) did not run there.
-- CI on part 5's push is open and runs everything: part 6 begins with its check runs.
-- Sizes on `455a4db9`: image 21,891,301 bytes (gzip, budget 23,750,000), `core.wasm` 471,865 bytes gzip. Part 5 adds no crate.
-- Merged `develop` in with `change-review` (#1323, `b4f2ed16`). The one conflict, in `markdown_ai_exporter.rs`, is solved as planned: `with_ids` with `level` `simple` lists the ids of what the short text shows alone, with a new test in `markdown_levels.rs`, which has not run yet. The server's `schema_markdown.rs` needed nothing.
-- Checked by the adviser on the commits 9c101cc1, 22c0bfd3 and 9fa3a3cc and their files; one change is asked of part 6 (D13); their CI was still open.
-- Left: part 6.
-- For part 6: the new code is `rate_limited` (429, response `TooManyRequests`), on every route with a token; `v1_request_limit.rs` gets it on each of them. The three `X-RateLimit-` headers are described on every counted answer and are not `required`, since the limit can be off. No route needs `read_write` yet, so `insufficient_scope` is not in the document.
+- Done: part 6, so all six. D13 is taken back (`a8f337ca`): a working token is counted for itself alone, and a new test answers one from an address far above the limit.
+- Done, AP-11.3: every answer a Rust test gets from `/v1` goes through `answer_of`, which compares it with `openapi/v1.json` (status, headers that are always there, form, unknown and missing fields, types, codes). `ap_11_3_*` in `openapi_document.rs` tries one answer of each wrong kind. The tests write the error codes they get to the file `DBTABLESKETCH_V1_CODE_RECORD` names, and `scripts/ci/openapi-codes-met.ts` fails in the Linux Rust job when a listed one is missing, for each request and status (D15). For that `setup_required`, `internal` and `sign_in_again` are now tried on every route.
+- Done, AP-11.4: `scripts/ci/openapi-breaks.ts` compares the document with that of the last stable release, in the Linux Rust job, with an example of each break and of the additions in its test (D16). `stable-release.ts` finds the release, for it and for `stable-patch-fixtures.ts`. No new CI job, so `sync-required-checks.ts` is not needed.
+- CI on `9fa3a3cc` (part 5): when part 6 pushed, nothing had failed. The Rust tests had passed on SQLite and on PostgreSQL 15, those of part 5 and `markdown_levels.rs` among them; `server e2e` with the settings test of AP-10.3 was still running. The push of part 6 runs everything again.
+- Not run on the laptop: every test of part 6. Ran there: clippy over the server with all targets, `cargo fmt --check`, `cargo clean`, prettier, eslint, the typecheck (`apps/web` has only the five errors about the WASM modules, which are not built there).
+- Sizes on `9fa3a3cc`: image 21,948,844 bytes gzip (budget 23,750,000); all JavaScript 1,090,092 (1,160,000), first load 179,585 (190,000); `core.wasm` 486,381 (488,000), so no budget is raised; `live-core.wasm` 565,761 (600,000). The binary alone is not measured on a pull request. Part 6 adds no crate and no code to the app.
+- Criteria proved whole, with tests that name them: AP-04.1 to AP-04.4, AP-05.1, AP-05.3, AP-08.1 to AP-08.3, AP-10.2, AP-10.3, AP-10.4, AP-11.4, and AL-03.1, whose last piece was the route of AP-08.3.
+- Waiting for `api-creating`: AP-05.2 (needs `POST /v1/diagrams`; send `document` of `/schema-full` as it is, with `every-field.dbts.json`).
+- Waiting for `proposals-server`: AP-10.1's row T6. The rows T2 and T4 are proved.
+- Proved for every route there is, and whole once the routes of `api-creating` and `proposals-server` are there: AP-09.1 and AP-11.3. Their tests take a new route along from `V1_ROUTE_RULES` by themselves.
+- For `api-creating`: an error's codes have to be an `enum` in the document, for each field too. `openapi-codes-met.ts` stops at an error without one, so `unknown_field` for a field of any name needs a place there first. `example_path` needs a value for a new path parameter, and tests that walk the table send no body yet.
 - For `mcp-server` (MC-06.1): count with the same `api_request_limiter` and the same `CountedKey`, then `/v1` and `/mcp` share one count.
-- For `proposals-server` (AP-10.1, row T6): `json_unless_held` makes the tag from the answer's text, so a decision or the expiry changes it by itself.
-- For `api-creating` (AP-05.2): `document` of `/schema-full` is the stored text as it is, so the test can send it to `POST /v1/diagrams`; use `every-field.dbts.json`, and `create_diagram` of `tests/common/v1_diagrams.rs` to store it.
-- Seen, for the adviser: D13 has a price. Behind a proxy without `DBTABLESKETCH_TRUST_PROXY=true` everybody has one address, so one script with a wrong token can shut out every program for the rest of each minute while a limit is set. The OpenAPI text says it, the setting's hint does not. Dropping `check_address` in `require_token` ends it, and then guessing is only counted, not slowed.
-- Seen, for the adviser: `release-upgrades.ts` had no value for `api_open`; it has one now, and one for the limit.
-- Seen, for the adviser: the app's own TypeScript still writes `[]` without a bound (`column-types.ts` of the tables panel, `change-words.ts` of the version history, and the TypeScript core), so a file with a very large number can still fill a browser tab.
-- Decisions: D1 to D14.
-- Files: `request_limit.rs`, `token_bearer.rs`, `closed_api.rs`, `route_rules.rs`, `client_address.rs`, `settings.rs` of the instance, `state.rs`, `error.rs`, `openapi/v1.json`, `tests/v1_request_limit.rs`, `tests/v1_door.rs`, `tests/instance_settings.rs`, `tests/common/mod.rs`, `tests/common/sharing_server.rs`, `instance-settings-client.ts`, the page of `/settings/instance`, `en.ts`, `describe-audit-event.ts`, `settings-api.spec.ts`, `settings-pages.spec.ts`, `settings-updates.spec.ts`, `release-upgrades.ts`, `server-tests-on-both-databases.ts`, `06-data-model.md`, `09-core-interface.md`, `CHANGELOG.md`, `markdown_ai_exporter.rs`, `tests/markdown_levels.rs`, `tests/email_sending.rs`.
-- Open questions: none.
+- For `proposals-server`: `json_unless_held` makes the tag from the answer's text, so a decision or the expiry changes it by itself.
+- Seen, for the adviser: the app's own TypeScript still writes `[]` without a bound (`column-types.ts` of the tables panel, `change-words.ts` of the version history, the TypeScript core): a small task of its own.
+- The changelog already had what can be read, in which forms, how to ask for changes only and the admin's limit (parts 2 to 5), so part 6 adds no line.
+- Decisions: D1 to D16.
+- Files of part 6: `request_limit.rs`, `token_bearer.rs`, `openapi/v1.json`, `tests/common/openapi_answers.rs`, `tests/common/sharing_server.rs`, `tests/common/v1_requests.rs`, `tests/openapi_document.rs`, `tests/api_tokens_ending.rs`, `tests/v1_*.rs`, `scripts/ci/openapi-breaks.ts`, `openapi-codes-met.ts`, `openapi-description.ts`, `stable-release.ts`, `stable-patch-fixtures.ts` and their tests, `changes.ts`, `workflow-gates.test.ts`, `ci.yml`, `09-core-interface.md`, `10-architecture.md`.
+- Left: nothing in this task. Open questions: none.
