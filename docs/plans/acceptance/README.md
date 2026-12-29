@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 238 / 331 features, 1119 / 1389 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 238 / 332 features, 1119 / 1397 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
@@ -380,6 +380,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [MC-05](06-ai-api.md#mc-05-connecting-an-agent) | Connecting an agent | Phase 4 | 5 | Not started |
 | [MC-06](06-ai-api.md#mc-06-limits) | Limits | Phase 4 | 3 | Not started |
 | [MC-07](06-ai-api.md#mc-07-the-tool-list-and-its-answers) | The tool list and its answers | Phase 4 | 6 | Not started |
+| [MC-08](06-ai-api.md#mc-08-tools-for-an-agent-in-the-browser) | Tools for an agent in the browser | Phase 4 | 8 | Not started |
 | [AL-01](06-ai-api.md#al-01-prompts-for-any-ai-chat) | Prompts for any AI chat | Phase 4 | 6 | In progress |
 | [AL-02](06-ai-api.md#al-02-files-for-agents) | Files for agents | Phase 4 | 4 | In progress |
 | [AL-03](06-ai-api.md#al-03-the-published-patch-format) | The published patch format | Phase 4 | 5 | In progress |

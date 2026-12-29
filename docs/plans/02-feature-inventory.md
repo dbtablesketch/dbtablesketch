@@ -581,6 +581,10 @@ Changed 2026-12-28 to fit the protocol of today and what was built since (D31).
   code
 - MC-05 The API's tokens; setup texts for Claude Code, Codex, Cursor, VS Code
 - MC-06 The API's optional rate limit, counted together with it
+- MC-08 Tools for an agent in the browser (WebMCP, owner 2026-12-29): the open
+  page offers `get_schema`, `get_dialect_rules`, `suggest_changes` (shown for
+  review, applied by the person) and `open_schema`; in static mode too, without
+  a token (D35)
 
 ## 27. Templates
 
