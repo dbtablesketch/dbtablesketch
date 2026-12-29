@@ -99,7 +99,7 @@ On top of its own criteria, a feature is done only when:
 
 ## Status
 
-**Accepted: 278 / 332 features, 1139 / 1397 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
+**Accepted: 278 / 332 features, 1150 / 1397 criteria ticked.** `bun scripts/acceptance.ts` fails when this line disagrees with the acceptance files.
 
 Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access, email, single sign-on, real-time editing, discussions and templates of Phase 3, the REST API, proposals, MCP, links, reference pages, the assistant and the pictures of a large diagram of Phase 4, and the stable release (Phase 4b); later phases get theirs before they start.
 
@@ -357,7 +357,7 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [DS-10](05-sharing-teams.md#ds-10-what-a-message-can-hold) | What a message can hold | Phase 3 | 6 | Accepted 2026-12-29 |
 | [PR-01](05-sharing-teams.md#pr-01-sending-a-proposal) | Sending a proposal | Phase 4 | 5 | Not started |
 | [PR-02](05-sharing-teams.md#pr-02-the-proposals-panel) | The Proposals panel | Phase 4 | 5 | Not started |
-| [PR-03](05-sharing-teams.md#pr-03-a-proposal-on-the-canvas) | A proposal on the canvas | Phase 4 | 7 | Not started |
+| [PR-03](05-sharing-teams.md#pr-03-a-proposal-on-the-canvas) | A proposal on the canvas | Phase 4 | 7 | In progress |
 | [PR-04](05-sharing-teams.md#pr-04-apply-decline-undo-and-reopen) | Apply, decline, undo and reopen | Phase 4 | 8 | Not started |
 | [PR-05](05-sharing-teams.md#pr-05-a-diagram-that-changed-meanwhile) | A diagram that changed meanwhile | Phase 4 | 4 | Not started |
 | [PR-06](05-sharing-teams.md#pr-06-how-long-a-proposal-lives) | How long a proposal lives | Phase 4 | 3 | Not started |
@@ -391,9 +391,9 @@ Criteria exist for Phase 0, Phase 1, Phase 1b and Phase 2, and for teams, access
 | [AI-05](06-ai-api.md#ai-05-changing-what-is-there) | Changing what is there | Phase 4 | 4 | Not started |
 | [AI-06](06-ai-api.md#ai-06-questions-and-what-the-model-sees) | Questions and what the model sees | Phase 4 | 7 | Not started |
 | [AI-07](06-ai-api.md#ai-07-seeing-applying-and-undoing-changes) | Seeing, applying and undoing changes | Phase 4 | 6 | Not started |
-| [AI-08](06-ai-api.md#ai-08-where-new-tables-go) | Where new tables go | Phase 4 | 3 | Not started |
+| [AI-08](06-ai-api.md#ai-08-where-new-tables-go) | Where new tables go | Phase 4 | 3 | In progress |
 | [AI-09](06-ai-api.md#ai-09-the-chats-history) | The chat's history | Phase 4 | 5 | Not started |
-| [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 7 | Not started |
+| [AI-10](06-ai-api.md#ai-10-take-to-your-ai) | Take to your AI | Phase 4 | 7 | In progress |
 | [AI-11](06-ai-api.md#ai-11-limits-and-failures) | Limits and failures | Phase 4 | 9 | Not started |
 | [CR-01](07-platform.md#cr-01-core-protocol-package) | Core protocol package | Phase 0 | 2 | Accepted 2026-12-24 |
 | [CR-02](07-platform.md#cr-02-temporary-typescript-core) | Temporary TypeScript core | Phase 1 | 4 | Accepted 2026-12-24 |

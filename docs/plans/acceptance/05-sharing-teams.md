@@ -454,7 +454,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [ ] PR-03.2 The panel lists every change with its old and new value ("price: decimal(8,2) to decimal(10,2)") and the counts, from the same answer the canvas is drawn from; Left and Right, or Previous and Next, step through them and locate each as VH-05.3 does (Playwright).
 - [ ] PR-03.3 Hide unchanged leaves only changed objects and the tables their lines end at, and turning it off brings all back; neither moves anything (Playwright).
 - [ ] PR-03.4 Changes of place, size, color and collapsed state are counted at all times ("and 3 layout changes") and are listed with Show layout changes.
-- [ ] PR-03.5 No operation a proposal can hold stays unseen: a Rust test applies each one that AL-03's contract allows in a proposal, alone, and finds at least one listed change or layout change, those of a named schema included.
+- [x] PR-03.5 No operation a proposal can hold stays unseen: a Rust test applies each one that AL-03's contract allows in a proposal, alone, and finds at least one listed change or layout change, those of a named schema included. (#1323)
 - [ ] PR-03.6 The review edits and saves nothing; Esc or Exit returns to the editor with the selection, undo history and save state as they were. While it is open it follows other people's changes, and says "The diagram has changed. This is the proposal on the diagram as it is now." when they alter what it lists (Playwright with two people).
 - [ ] PR-03.7 On the 2,000-table diagram a proposal that touches 200 tables opens without a main-thread task over 50 ms, and with a review open 10 changes a second from another person make none either (the CI performance job).
 
