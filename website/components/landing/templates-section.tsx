@@ -81,7 +81,7 @@ export function TemplatesSection() {
               key={template.id}
               data-template={template.id}
               className={cn(
-                "group rise-into-view flex flex-col overflow-hidden rounded-2xl border bg-fd-card shadow-lg transition-[border-color,translate] duration-200 hover:border-(--tint)/50 motion-safe:hover:-translate-y-0.5",
+                "group rise-into-view flex flex-col overflow-hidden rounded-2xl border bg-fd-card shadow-lg transition-colors duration-200 hover:border-(--tint)/50",
                 isLarge && "col-span-2 lg:row-span-2",
               )}
               style={tintStyle("blue")}

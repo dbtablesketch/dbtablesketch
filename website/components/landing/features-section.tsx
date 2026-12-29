@@ -288,7 +288,7 @@ export function FeaturesSection() {
               key={card.id}
               data-feature={card.id}
               className={cn(
-                "rise-into-view flex flex-col overflow-hidden rounded-2xl border bg-fd-card shadow-lg transition-[border-color,translate] duration-200 hover:border-(--tint)/50 motion-safe:hover:-translate-y-0.5",
+                "rise-into-view flex flex-col overflow-hidden rounded-2xl border bg-fd-card shadow-lg transition-colors duration-200 hover:border-(--tint)/50",
                 card.isWide && "md:col-span-2",
               )}
               style={tintStyle("blue")}
