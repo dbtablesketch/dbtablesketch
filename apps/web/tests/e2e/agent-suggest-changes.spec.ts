@@ -188,7 +188,8 @@ test("MC-08.4 an open review is not replaced, and the agent is told that one is 
 
   await closeReview(page).click();
   await expect(changeReview(page)).toHaveCount(0);
-  expect(await callTool(page, toolName, another)).toContain("1 removed");
+  // The relationship of posts goes with the table.
+  expect(await callTool(page, toolName, another)).toContain("0 added, 0 changed, 2 removed");
   await expectReview(page, "Delete posts");
 });
 
