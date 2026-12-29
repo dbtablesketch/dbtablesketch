@@ -18,6 +18,9 @@ Apply does what the review listed, or nothing.
 - In a live diagram the operations go out as a batch of this person; the server judges each by the level edit and may refuse the batch. The ids are already new, so nothing is given twice.
 - `patch.apply` without `digest` stays as it is, for links and Import.
 - `CoreSession.applyPatch` (`apps/web/src/lib/state/core-session.svelte.ts`) tells the code writer first, holds the playground's limit of tables and refreshes the summary: the new way needs all three. The table limit is checked before, not after.
+- No run of this branch has ended yet: each push cancelled the one before. Hold your first push until the jobs on the commit you start from have ended, and mend what they found in a commit of its own. The Rust tests of parts 1 and 2, the conformance checks and the generated types get their first result there.
+- `patch.apply` with a digest works out the review with the ids the operations have (`gives_ids: false`), since new ids give another digest.
+- Begin with the check runs of `4ed5a280`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
