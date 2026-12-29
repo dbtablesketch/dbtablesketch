@@ -111,8 +111,9 @@ test.describe("Landing page", () => {
     ).toEqual([]);
     expect(await context.cookies()).toEqual([]);
 
+    // The canonical address names the live site for search engines; the browser never loads it.
     const resourceUrls = await page
-      .locator("script[src], link[href], img[src]")
+      .locator('script[src], link[href]:not([rel="canonical"]), img[src]')
       .evaluateAll((elements) =>
         elements.map((element) =>
           element instanceof HTMLLinkElement
