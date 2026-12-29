@@ -17,7 +17,7 @@
     },
     {
       "code": "relationship_column_count",
-      "message": "Relationship r-pair links 2 columns to 1",
+      "message": "The relationship from posts to users links 2 columns to 1",
       "object_ids": ["r-pair", "t-posts"]
     }
   ],

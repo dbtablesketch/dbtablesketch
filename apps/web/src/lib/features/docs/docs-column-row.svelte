@@ -74,7 +74,7 @@
   <td class={cellClass}>{column.isNullable ? docsMessages.yes : docsMessages.no}</td>
   <td class="max-w-64 font-mono wrap-anywhere {cellClass}">{column.defaultText ?? ""}</td>
   <td class={cellClass}>
-    <span class="flex gap-1.5 font-mono">
+    <span class="flex gap-1.5 font-mono whitespace-nowrap">
       {#if column.isPrimaryKey}
         <span class="text-key">{docsMessages.keys.primary}</span>
       {/if}

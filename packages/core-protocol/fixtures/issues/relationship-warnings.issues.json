@@ -2,7 +2,7 @@
   "errors": [
     {
       "code": "relationship_column_count",
-      "message": "Relationship r-comment-id links 1 columns to 2",
+      "message": "The relationship from comments to posts links 1 columns to 2",
       "object_ids": ["r-comment-id", "t-comments"]
     }
   ],

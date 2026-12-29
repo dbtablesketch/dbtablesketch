@@ -10,7 +10,7 @@ mod warning_rules;
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{Check, Diagram, Id, Table};
+use crate::model::{Check, Diagram, Id, Relationship, Table};
 use crate::schema_names::shown_table_name;
 
 pub use validate_request::VALIDATION_REQUESTS;
@@ -151,6 +151,26 @@ fn check_label(document: &Diagram, table: &Table, check: &Check) -> String {
     match check.name.as_deref().map(str::trim) {
         Some(name) if !name.is_empty() => format!("Check {name} of table {table_name}"),
         _ => format!("A check of table {table_name}"),
+    }
+}
+
+/// What messages call a relationship: by its name when it has one, else by its tables, and by its id
+/// when one of them is missing (`relationshipLabel`).
+fn relationship_label(
+    document: &Diagram,
+    relationship: &Relationship,
+    from_table: Option<&Table>,
+    to_table: Option<&Table>,
+) -> String {
+    let name = relationship.name.as_deref().map(str::trim);
+    match (name, from_table, to_table) {
+        (Some(name), _, _) if !name.is_empty() => format!("Relationship {name}"),
+        (_, Some(from_table), Some(to_table)) => format!(
+            "The relationship from {} to {}",
+            shown_table_name(document, from_table),
+            shown_table_name(document, to_table)
+        ),
+        _ => format!("Relationship {}", relationship.id),
     }
 }
 

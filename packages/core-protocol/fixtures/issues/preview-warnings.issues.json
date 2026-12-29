@@ -8,7 +8,7 @@
     },
     {
       "code": "relationship_target_not_unique",
-      "message": "Relationship r-comment-self points to columns of posts that are not a primary key or unique",
+      "message": "The relationship from comments to posts points to columns of posts that are not a primary key or unique",
       "object_ids": ["r-comment-self", "t-posts", "c-posts-id", "c-posts-user"]
     },
     {

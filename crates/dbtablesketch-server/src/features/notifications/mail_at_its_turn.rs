@@ -11,6 +11,7 @@ use super::unsubscribe_token::Unsubscription;
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::access::repository::AccessRepository;
+use crate::features::auth::guards::percent_encoded;
 use crate::features::discussions::repository::DiscussionRepository;
 use crate::features::email::mail_queue::{MailMaker, MailOutcome, MailOutcomeReceiver};
 use crate::features::email::mail_sender::Mail;
@@ -58,7 +59,7 @@ impl NotificationFacts {
 
     /// Where the diagram opens.
     pub fn diagram_link(&self, diagram_id: &str) -> String {
-        format!("{}/d/{diagram_id}", self.app_url)
+        format!("{}/d/{}", self.app_url, percent_encoded(diagram_id))
     }
 
     /// Where the diagram opens with this discussion (DS-02.5).
