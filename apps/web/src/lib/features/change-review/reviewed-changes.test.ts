@@ -206,6 +206,7 @@ describe("the list and the bar", () => {
         areLayoutChangesShown: false,
         onShowLayoutChanges: doNothing,
         refusal,
+        notice: null,
         canApply: false,
         isApplying: false,
         onPrevious: doNothing,

@@ -25,6 +25,8 @@
     onShowLayoutChanges: (areShown: boolean) => void;
     /** Why Apply is disabled; null when it is not, or only for a moment. */
     refusal: string | null;
+    /** What to know beside the changes, such as that the diagram has changed. */
+    notice: string | null;
     canApply: boolean;
     isApplying: boolean;
     onPrevious: () => void;
@@ -42,6 +44,7 @@
     areLayoutChangesShown,
     onShowLayoutChanges,
     refusal,
+    notice,
     canApply,
     isApplying,
     onPrevious,
@@ -96,6 +99,15 @@
       <span class="tabular-nums">{compareLabels.position(currentStep.index + 1, stepCount)}</span>:
       <span class="text-foreground">{currentStep.text}</span>
     {/if}
+  </p>
+
+  <!-- Always there too; without a notice it takes no room. -->
+  <p
+    role="status"
+    class={notice === null ? "sr-only" : "max-w-full min-w-0 text-sm font-medium wrap-anywhere"}
+    data-testid="change-review-notice"
+  >
+    {notice ?? ""}
   </p>
 
   {#if refusal !== null}

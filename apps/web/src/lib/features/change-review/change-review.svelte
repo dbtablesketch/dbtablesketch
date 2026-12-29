@@ -31,6 +31,8 @@
     reviewed: ReviewedPatch | null;
     /** Why the changes cannot be applied, in words; Apply is then disabled. */
     refusal?: string | null;
+    /** Something to say beside the changes, such as that the diagram has changed. */
+    notice?: string | null;
     /** Applies the review that is on the screen. Apply waits until it is done. */
     onApply: (reviewed: ReviewedPatch) => Promise<void>;
     /** Close and Escape. The caller puts the focus back to where it was. */
@@ -42,6 +44,7 @@
     title,
     reviewed,
     refusal = null,
+    notice = null,
     onApply,
     onClose,
     class: extraClass = "",
@@ -144,9 +147,15 @@
   const shownRefusal = $derived(
     refusal ?? problem ?? (shown?.changes.isEmpty ? labels.nothingToApply : null),
   );
-  /** Only what is on the screen is applied, so Apply waits for a newer review to be drawn. */
+  /**
+   * Only what is on the screen is applied, so Apply waits for a newer review to be drawn. One that
+   * lists the same changes (its digest says so) keeps nobody waiting while others go on working.
+   */
   const canApply = $derived(
-    shown !== null && shown.reviewed === reviewed && shownRefusal === null && !isApplying,
+    shown !== null &&
+      shown.reviewed.answer.digest === reviewed?.answer.digest &&
+      shownRefusal === null &&
+      !isApplying,
   );
 
   async function apply(): Promise<void> {
@@ -201,6 +210,7 @@
     {areLayoutChangesShown}
     onShowLayoutChanges={(areShown) => (areLayoutChangesShown = areShown)}
     refusal={shown ? shownRefusal : null}
+    notice={shown ? notice : null}
     {canApply}
     {isApplying}
     onPrevious={() => step(-1)}

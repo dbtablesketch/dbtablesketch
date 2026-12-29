@@ -1,0 +1,310 @@
+// The review over the editor (AI-07.3, AI-07.4, PR-03.6) with a session that answers as the core
+// does; the real core and the screen are in tests/e2e/change-review.spec.ts and
+// tests/server/change-review-live.spec.ts.
+import type { Operation } from "@dbtablesketch/core-protocol";
+import { flushSync } from "svelte";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import { CoreRequestError } from "#lib/core";
+import { changeReviewStateMessages as labels } from "#lib/i18n/change-review-state-messages.ts";
+import type { CoreSession } from "#lib/state/core-session.svelte.ts";
+
+import { ChangeReviewState, showWhatIsNew } from "./change-review-state.svelte.ts";
+import type { PatchReview, ReviewedPatch } from "./reviewed-changes.ts";
+
+vi.mock("./load-change-review.ts", () => ({
+  loadChangeReview: () => Promise.resolve({ default: {} }),
+}));
+
+const operations: Operation[] = [{ op: "table.update", id: "posts-id", set: { name: "articles" } }];
+const givenOperations: Operation[] = [
+  ...operations,
+  { op: "layout.move", moves: [{ id: "new", x: 0, y: 0 }] },
+];
+const request = { title: "Rename posts", operations, undoLabel: "Apply changes from an answer" };
+
+const base = new TextEncoder().encode(
+  JSON.stringify({ schema: { tables: [{ id: "posts-id", name: "posts", columns: [] }] } }),
+).buffer as ArrayBuffer;
+
+const answerWith = (digest: string) => ({ digest, ops: givenOperations }) as PatchReview;
+const goneError = () =>
+  new CoreRequestError("not_found", "Table posts-id does not exist", "patch.review", {
+    op_index: 0,
+    id: "posts-id",
+  });
+
+/** A state over an editor whose session answers with `digest`, or fails with `failure`. */
+function openEditor() {
+  const listeners = new Set<() => void>();
+  const editor = $state({
+    openCount: 1,
+    isEditingHere: true,
+    refusal: null as string | null,
+    isCovered: false,
+  });
+  const core = { digest: "first", failure: null as Error | null };
+  const session = {
+    onChange: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    whenEditsSettle: () => Promise.resolve(),
+    serialize: vi.fn(() => Promise.resolve(base)),
+    reviewPatch: vi.fn(() =>
+      core.failure ? Promise.reject(core.failure) : Promise.resolve(answerWith(core.digest)),
+    ),
+    applyReviewed: vi.fn(() => Promise.resolve()),
+  };
+  const showApplied = vi.fn();
+  const tellClosed = vi.fn();
+  const review = new ChangeReviewState({
+    session: session as unknown as CoreSession,
+    gridStep: () => 12,
+    openDiagram: () => ({ openCount: editor.openCount, isEditingHere: editor.isEditingHere }),
+    isCanvasCovered: () => editor.isCovered,
+    changeRefusal: () => editor.refusal,
+    showApplied,
+    tellClosed,
+  });
+  const stopFollowing = $effect.root(() => review.followEditor());
+  cleanups.push(() => {
+    review.stop();
+    stopFollowing();
+  });
+  return {
+    review,
+    editor,
+    core,
+    session,
+    showApplied,
+    tellClosed,
+    listeners,
+    changeDiagram: () => listeners.forEach((listener) => listener()),
+  };
+}
+
+const cleanups: (() => void)[] = [];
+/** Lets what waits for answers go on, without the time going on. */
+const settle = () => vi.advanceTimersByTimeAsync(0);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("HTMLElement", class {});
+  vi.stubGlobal("document", { activeElement: null, body: null, querySelector: () => null });
+});
+
+afterEach(() => {
+  cleanups.splice(0).forEach((cleanUp) => cleanUp());
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe("the review over the editor", () => {
+  test("AI-07.4 Apply sends the operations and the digest that were shown, then says it is done", async () => {
+    const { review, session, showApplied, listeners } = openEditor();
+    const outcome = review.show(request);
+    await settle();
+    expect(session.reviewPatch).toHaveBeenCalledExactlyOnceWith({
+      ops: operations,
+      gives_ids: true,
+      snap_step: 12,
+    });
+    expect(review.screen?.title).toBe("Rename posts");
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+
+    await review.apply(review.reviewed!);
+    expect(await outcome).toEqual({ outcome: "applied" });
+    expect(session.applyReviewed).toHaveBeenCalledExactlyOnceWith(
+      "Apply changes from an answer",
+      { ops: givenOperations, digest: "first" },
+      12,
+    );
+    expect(showApplied).toHaveBeenCalledOnce();
+    expect(review.isOpen).toBe(false);
+    expect(review.screen).toBeNull();
+    expect(listeners.size).toBe(0);
+  });
+
+  test("PR-03.6 Close changes nothing", async () => {
+    const { review, session } = openEditor();
+    const outcome = review.show(request);
+    await settle();
+    review.close();
+    expect(await outcome).toEqual({ outcome: "closed" });
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+    expect(session.serialize).toHaveBeenCalledWith({ markSaved: false });
+  });
+
+  test("AI-07.3 changes that do not run are refused and not shown", async () => {
+    const { review, core } = openEditor();
+    core.failure = goneError();
+    expect(await review.show(request)).toEqual({
+      outcome: "refused",
+      reason: "Change 1 cannot be made: Table posts-id does not exist",
+      operationIndex: 0,
+    });
+    expect(review.isOpen).toBe(false);
+  });
+
+  test("a second review, and one under another screen, are refused", async () => {
+    const { review, editor } = openEditor();
+    editor.isCovered = true;
+    expect(await review.show(request)).toMatchObject({ reason: labels.covered });
+    editor.isCovered = false;
+    void review.show(request);
+    expect(review.isOpen).toBe(true);
+    expect(await review.show(request)).toMatchObject({ reason: labels.alreadyOpen });
+    await settle();
+    expect(review.screen).not.toBeNull();
+  });
+
+  test("PR-03.6 it follows the diagram once a second at most, and says when the list is another", async () => {
+    const { review, core, session, changeDiagram } = openEditor();
+    void review.show(request);
+    await settle();
+    for (let change = 0; change < 10; change += 1) {
+      changeDiagram();
+      await vi.advanceTimersByTimeAsync(90);
+    }
+    expect(session.reviewPatch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(session.reviewPatch).toHaveBeenCalledTimes(2);
+    // Later looks keep the ids and the places of the first.
+    expect(session.reviewPatch).toHaveBeenLastCalledWith({
+      ops: givenOperations,
+      gives_ids: false,
+      snap_step: 12,
+    });
+    expect(review.notice).toBeNull();
+
+    core.digest = "second";
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.notice).toBe(labels.diagramChanged);
+    expect(review.reviewed?.answer.digest).toBe("second");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(session.reviewPatch).toHaveBeenCalledTimes(3);
+  });
+
+  test("AI-07.3 what no longer fits says why in names, and fits again once the reason is gone", async () => {
+    const { review, core, session, changeDiagram } = openEditor();
+    void review.show(request);
+    await settle();
+    core.failure = goneError();
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.refusal).toBe("Change 1 cannot be made: Table posts does not exist");
+    expect(review.reviewed?.answer.digest).toBe("first");
+    await review.apply(review.reviewed!);
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+
+    core.failure = null;
+    changeDiagram();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.refusal).toBeNull();
+  });
+
+  test("AI-07.3 a conflict applies nothing and shows the new review", async () => {
+    const { review, core, session, showApplied } = openEditor();
+    void review.show(request);
+    await settle();
+    session.applyReviewed.mockRejectedValueOnce(
+      new CoreRequestError("conflict", "The changes are others by now", "patch.apply"),
+    );
+    core.digest = "second";
+    await review.apply(review.reviewed!);
+    expect(showApplied).not.toHaveBeenCalled();
+    expect(review.reviewed?.answer.digest).toBe("second");
+    expect(review.notice).toBe(labels.diagramChanged);
+    expect(review.refusal).toBeNull();
+    expect(review.isOpen).toBe(true);
+  });
+
+  test("AI-07.3 a refusal that a new review would not have stays", async () => {
+    const { review, session } = openEditor();
+    void review.show(request);
+    await settle();
+    session.applyReviewed.mockRejectedValueOnce(new Error("Too many tables"));
+    await review.apply(review.reviewed!);
+    expect(review.refusal).toBe("Too many tables");
+    expect(session.reviewPatch).toHaveBeenCalledOnce();
+  });
+
+  test("RT-04.3 without the right to change the diagram the review stays and Apply goes", async () => {
+    const { review, editor, session } = openEditor();
+    void review.show(request);
+    await settle();
+    editor.refusal = "You can no longer edit this diagram.";
+    flushSync();
+    expect(review.refusal).toBe("You can no longer edit this diagram.");
+    await review.apply(review.reviewed!);
+    expect(session.applyReviewed).not.toHaveBeenCalled();
+    expect(review.screen).not.toBeNull();
+    editor.refusal = null;
+    flushSync();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(review.refusal).toBeNull();
+    expect(session.reviewPatch).toHaveBeenCalledTimes(2);
+  });
+
+  test("it closes with a word when the diagram is opened again or edited in another tab", async () => {
+    for (const [change, reason] of [
+      [{ openCount: 2 }, labels.closedByReopening],
+      [{ isEditingHere: false }, labels.closedByTakeOver],
+    ] as const) {
+      const { review, editor, tellClosed } = openEditor();
+      const outcome = review.show(request);
+      await settle();
+      flushSync();
+      expect(tellClosed).not.toHaveBeenCalled();
+      Object.assign(editor, change);
+      flushSync();
+      expect(await outcome).toEqual({ outcome: "closed" });
+      expect(tellClosed).toHaveBeenCalledExactlyOnceWith(reason);
+    }
+  });
+});
+
+describe("where the view goes after Apply", () => {
+  const whole = { x: 0, y: 0, w: 5000, h: 5000 };
+  const places: Record<string, typeof whole> = {
+    tags: { x: 100, y: 100, w: 200, h: 100 },
+    far: { x: 4000, y: 4000, w: 200, h: 100 },
+    users: { x: 0, y: 0, w: 200, h: 100 },
+  };
+
+  /** Where the view went for these changes. */
+  function viewAfter(changes: { added?: unknown[]; changed?: unknown[] }, bounds = whole) {
+    const viewport = { width: 1000, height: 800, zoom: 1, centerOn: vi.fn(), fitTo: vi.fn() };
+    const boundsOf = (ids: Iterable<string>) => {
+      const known = [...ids].flatMap((id) => places[id] ?? []);
+      return known.length === 0 ? null : known.length === 1 ? known[0]! : whole;
+    };
+    const review = { added: [], changed: [], ...changes } as unknown as ReviewedPatch["answer"];
+    showWhatIsNew(review, { bounds: () => bounds, boundsOf }, viewport);
+    return { centered: viewport.centerOn.mock.calls, fitted: viewport.fitTo.mock.calls };
+  }
+  const table = (id: string): Partial<PatchReview["added"][number]> => ({ kind: "table", id });
+  const column = (tableId: string): Partial<PatchReview["added"][number]> => ({
+    kind: "column",
+    id: "column",
+    table_id: tableId,
+  });
+
+  test("AI-08.3 it goes to new tables first, then to new columns, then to what changed", () => {
+    expect(viewAfter({ added: [table("tags"), column("users")] }).centered).toEqual([
+      [places.tags],
+    ]);
+    expect(viewAfter({ added: [column("users")], changed: [table("far")] }).centered).toEqual([
+      [places.users],
+    ]);
+    expect(viewAfter({ changed: [table("far")] }).centered).toEqual([[places.far]]);
+    expect(viewAfter({}).centered).toEqual([]);
+  });
+
+  test("AI-08.1 what is larger than the view, or all there is, is shown whole", () => {
+    expect(viewAfter({ added: [table("tags"), table("far")] }).fitted).toEqual([[whole]]);
+    expect(viewAfter({ added: [table("tags")] }, places.tags).fitted).toEqual([[places.tags]]);
+  });
+});

@@ -2,18 +2,22 @@
 // changed and removed looks as it does in compare mode, whose look is proven on the real editor
 // (design-parity-version-compare.spec.ts). Both change the same column of the online shop's users,
 // remove the same one, and remove the same table. What is added and what stays the same look
-// different on purpose, so the table of users is compared part by part.
+// different on purpose, so the table of users is compared part by part. The real editor's review of the
+// same changes is held against the preview's as a whole screen.
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
-import { expectReview, reviewRow } from "./change-review-pages";
+import { previewChanges } from "../../src/lib/features/design-preview/preview-change-operations.ts";
+import { expectReview, handOverChanges, reviewRow, showLayoutChanges } from "./change-review-pages";
 import {
   compareElements,
   expectNoDifferences,
+  openFixtureFile,
   parityPageOptions,
   themes,
   type Comparison,
 } from "./design-parity-pages";
+import { withoutFileSystemAccess } from "./diagram-files";
 import { compareView, expectComparison, listRow } from "./version-compare-pages";
 
 test.use(parityPageOptions);
@@ -102,6 +106,49 @@ for (const theme of themes) {
         );
       }
     }
+    expectNoDifferences(comparisons);
+  });
+}
+
+for (const theme of themes) {
+  test(`PR-03.1 and CV-19.4 the editor's review matches the design preview's in the ${theme} theme`, async ({
+    page: real,
+    context,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    const preview = await context.newPage();
+    for (const page of [real, preview]) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    }
+    await withoutFileSystemAccess(real);
+    await openFixtureFile(real, "online-shop");
+    await handOverChanges(real, {
+      title: "Add wishlists",
+      operations: previewChanges,
+      undoLabel: "Add wishlists",
+    });
+    await preview.goto(`${basePath}/d/online-shop?show=changes`);
+
+    const comparisons: Comparison[] = [];
+    const screen = "[data-change-review]";
+    const compareScreens = async (label: string) => {
+      for (const page of [preview, real]) {
+        await page.bringToFront();
+        await expectReview(page, "Add wishlists");
+        await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+        await settle(page, screen);
+      }
+      comparisons.push(
+        await compareElements(testInfo, { page: preview }, { page: real }, label, screen, screen),
+      );
+    };
+    await compareScreens(`the review ${theme}`);
+    for (const page of [preview, real]) {
+      await page.bringToFront();
+      await showLayoutChanges(page).check();
+      await reviewRow(page, "email_address").first().getByRole("button").click();
+    }
+    await compareScreens(`the review at a change ${theme}`);
     expectNoDifferences(comparisons);
   });
 }
