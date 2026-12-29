@@ -649,12 +649,52 @@ core, except the live position of a node during and right after a gesture
 | Export (EX-01) | File > Export is a submenu: Export... (Mod+E) opens the dialog on the last format used, then every format (EX-11) grouped as SQL, Image, Code and Docs opens it with that format picked. The dialog runs scope first (all, selection, group) -> format -> options (SQL: comments, drop statements, a transaction where the dialect allows it; images: quality for WebP and JPG, scale, style, and a transparent background for PNG and SVG with the size checked against EX-07.3; AdonisJS version) -> download. The formats are a registry (`features/import-export/export-formats.ts`); the last one used is remembered |
 | Diagram settings | Phase 1: name, line notation (RL-10), defaults; the dialect changes from the status bar badge (DB-14, Phase 1 since 2026-12-02). Phase 1b (DM-05): description, default table color, default column type and comments collapsed in both modes, and autosave in server mode |
 | New diagram | name, dialect. Server mode (DM-07, the launchpad): start Empty, Import SQL (the editor opens with the Import dialog) or Open a file (`.dbts.json`), created on the server before the editor opens; an empty diagram shows the first-run card (CV-24). A template is not a choice here: it has a card on the start page (TP-01) |
+| Take to your AI (AI-10) | Edit > Take to your AI (Alt/Option+K), in both modes: scope, question and Copy; below them the field for the chat's answer, whose Show changes opens the review of changes, or Import for SQL and DBML. The field is there only for somebody who may edit. Its code (`features/take-to-ai/`) is loaded when it is first opened, and it stays on the page after that, with the question and the answer |
 | Keyboard shortcuts, About | from the registry; version and channel, source link (SV-09) |
 
 Notifications use toasts (Sonner): saved, undo hints, import results,
 errors. The undo message is raised above the canvas controls
 (`canvas-ui/undo-message.ts`), so it never covers their Undo and Redo
 (owner, 2026-12-24).
+
+### Review of changes
+
+Changes that somebody or something else wrote are seen before they are applied
+(AI-07, AI-08, PR-03; built 2026-12-29). `ChangeReviewState`
+(`features/change-review/change-review-state.svelte.ts`) is the one way in, for
+Take to your AI now, and for the tools of an agent in the browser, proposals and
+the assistant later. It knows nothing of where a patch came from:
+
+```ts
+const outcome = await changeReview.show({
+  title: "Add wishlists", // above the review
+  operations, // the ids their writer chose get new ones
+  undoLabel: "Apply changes from an answer",
+  onShown: closeWhatHandedThemOver, // optional
+});
+```
+
+- `show` tries the operations with `patch.review` and resolves once the person
+  is done: `{ outcome: "applied" }`, `{ outcome: "closed" }`, or
+  `{ outcome: "refused", reason, operationIndex }`, for which nothing was
+  shown. `reason` is a sentence for a person; `operationIndex` counts from 0
+  and is null when no single operation is to blame
+- It is refused too while another review is open, no diagram is ready, or
+  compare mode, presenting or the docs cover the canvas. `isOpen` says whether
+  a review is open or about to be
+- `onShown` is called just before the review covers the editor, never for
+  refused changes. A dialog closes itself there
+- Whoever may not edit can still look: Apply is off and says why. A caller
+  that must not offer that checks the level first, as Take to your AI does
+- While it is open it follows the diagram, at most once a second, and Apply
+  sends the `digest` of what is on the screen. No caller applies by itself:
+  `patch.apply` with a digest is called here alone
+- A core that starts again, a diagram that is opened again and an editing tab
+  that takes over close it (`closed`), and a toast says so
+- It is drawn by compare mode's canvas and list (`version-history/compare/`).
+  The design preview draws the same component (`?show=changes`)
+- `window.reviewChanges` is `show` for the browser tests, only in builds with
+  the design preview (`review-hook.ts`)
 
 ### Image export
 
@@ -916,7 +956,8 @@ lib/
 │   ├── live/                   the live connection and saving through it (server mode, Phase 3)
 │   ├── presence/               who else is here (server mode, Phase 3)
 │   ├── change-review/          changes seen before they are applied: canvas, list, Apply (Phase 4)
-│   ├── proposals/              Proposals panel and the review on compare mode (server mode, Phase 4)
+│   ├── take-to-ai/             the text for a chat, and reading the chat's answer (Phase 4)
+│   ├── proposals/              Proposals panel; its review is change-review/ (server mode, Phase 4)
 │   ├── command-palette/        (Phase 2)
 │   └── memory-panel/
 └── components/                 app-wide components on top of packages/ui

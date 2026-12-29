@@ -1579,12 +1579,12 @@ editing, the others to Tools.
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
 | `live.expect_own` | `{ batch_id, label }` | the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
 
-`patch.review` (D30) is in Tools. Its `first_changes` are, for a proposal, the
-listed changes when it was sent. `gives_ids: true` is for an answer pasted from a chat (AI-10). The server gives
-the ids with the same function for proposals and for the assistant.
-
-Applying a suggestion of the assistant or a pasted answer (Phase 4, D32) is
-`patch.apply` with `digest`, which is in Tools too.
+`patch.review` and `patch.apply` with `digest` (D30, D32) are built, in Tools.
+For a proposal `first_changes` are the listed changes when it was sent.
+`gives_ids: true` is for a pasted answer (AI-10) and for the tools of an agent
+in the browser; the server asks for the ids with the same request, for
+proposals and for the assistant. How the app calls both is in
+`11-ui-architecture.md`, Review of changes.
 
 ## Temporary TypeScript core
 
