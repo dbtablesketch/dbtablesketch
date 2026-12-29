@@ -25,7 +25,7 @@ and work like SendMock's. The app stays Svelte.
 | Code highlighting | Shiki | Fumadocs (Shiki) | same themes as the app's code mode |
 | Styling | Tailwind CSS v4 on Fumadocs' layout with our own blueprint theme (`website/app/global.css`, D16) | Fumadocs neutral theme | the app moves to the same palette with its theme work (TH-01) |
 | Shared components | none: `packages/ui` is the Svelte app's | none | a live mini diagram on the landing page would embed an `/app/` page |
-| Animated components | our own: the hero's schema diagram with moving relationship lines | Magic UI | landing page only, never in the docs reading area; respects `prefers-reduced-motion` |
+| Animated components | our own: diagrams with moving relationship lines, and demos of the app | Magic UI | landing page only, never in the docs reading area; respects `prefers-reduced-motion` |
 | Icons | Lucide (`lucide-react`) | same | |
 | Hosting | GitHub Pages via Actions (`upload-pages-artifact`, `deploy-pages`) | same | https://shibbirweb.github.io/dbtablesketch/, dbtablesketch.com later |
 | Diagrams in docs | Mermaid | same | |
@@ -38,7 +38,7 @@ and work like SendMock's. The app stays Svelte.
 | `/` | Landing page | first public release |
 | `/docs/` | User docs | since the first public release; they describe what works today (owner, 2026-12-25) |
 | `/app/` | The real app in static mode (works fully in the browser) | first public release |
-| `/changelog/` | Rendered `CHANGELOG.md` | first public release |
+| `/changelog/` | What each GitHub release added, read when the site is built (`CHANGELOG.md` before the first release) | first public release |
 | `/download/` | Self-host install: Docker, binaries per OS, detected OS first | Phase 1b |
 | `/api/` | REST API reference made from the shown release's OpenAPI document (WS-08) | Phase 4, with the first release that has it |
 | `/mcp/` | MCP tools reference made from the shown release's tool list, with the setup texts (WS-08) | Phase 4, with the first release that has it |
@@ -47,7 +47,7 @@ and work like SendMock's. The app stays Svelte.
 | `/next/...` | Same site built from `develop` (beta docs), with a "Beta" banner | with versioning |
 | `/vX.Y/...` | Older stable minor versions | with versioning |
 | `/llms.txt`, `/llms-full.txt` | Docs for AI agents | first public release |
-| `/sitemap.xml` | Sitemap | first public release |
+| `/sitemap.xml`, `/robots.txt` | Every page of the site, for search engines | with the landing page of 2026-12-30 |
 
 The `/app/` build is the same static mode app users get anywhere, built with
 the base path of its site version (`<base>/app/`). Its Help links point to
@@ -62,56 +62,59 @@ Beta, with the `beta` image tag; once a stable exists it shows the stable
 with `latest`, and the beta gets `/next/download/` with versioned docs
 (WS-04). Docker comes first, then the binaries grouped by OS with the
 visitor's OS first, each with its SHA-256, then the Install with AI prompt.
+Since 2026-12-30 (owner) Docker and the files each have a choice between
+stable and beta, which says so while one of them has no release; a stable
+release is shown with the newest beta after it. A closed list has the ten
+newest older versions with their images. Without archives (betas until 1.0.0,
+D33) the files are left out, and the prompt names Docker alone.
 
 ## Landing page
 
-| Section | Animated component (planned, Magic UI style) | Idea |
-| --- | --- | --- |
-| Hero | animated gradient text, shimmer button, dot pattern or grid background | "Design your database visually or in code" with Open the app and Self-host buttons |
-| How it works | Animated Beam | SQL / DBML / Rails / JSON flow into DBTableSketch, out come SQL, Laravel and Adonis migrations, images and Markdown for AI |
-| Two ways to design | Safari mockup with screenshots | canvas editing and DBML code mode side by side, synced |
-| Quick start | Terminal (typing animation) | tabs: Browser (open `/app/`), Docker (`docker run ... ghcr.io/shibbirweb/dbtablesketch`), binaries per OS, and an AI tab (see Install with AI) |
-| Works with | Marquee | text badges, no logos: MySQL, MariaDB, PostgreSQL, SQL Server, SQLite, DBML, Laravel, Rails, AdonisJS |
-| Features | Bento Grid | six cards with a small product scene each: Canvas editor, Code mode, Import and export, Teams and real-time, AI and MCP, Fast and self-hosted (Rust + WASM, memory panel) |
-| Numbers | Number Ticker | databases supported, import formats, export formats, keyboard shortcuts; each links to the page that lists them, kept in sync by a test |
-| Open source | plain section | AGPL-3.0, everything free, GitHub star badge |
-| Promotional video | Safari mockup as poster | later, when a video exists |
-| Footer | plain links | logo and tagline, GitHub, Product, Docs, Community columns |
+Rebuilt with the owner on 2026-12-30. It shows what works today, in pictures
+more than in words, for developers. In this order:
 
-Landing page for the first beta (`0.1.0-beta.1`, owner 2026-12-12: build
-WS-02 now, saying only what works today). Each section above is kept, with
-what the static mode editor does today:
+| Section | Shows |
+| --- | --- |
+| Hero | One diagram as canvas, code or both, with Open the app and Self-host |
+| See it at work | Real screenshots in a slideshow, for Browser and for Self-Hosted: what only a server has first, then what both have |
+| In the browser, or on your own server | The two editions side by side, both free |
+| From a dump to a diagram and back | The formats import reads and export writes |
+| Draw it or write it | A demo of canvas and DBML following each other. It loops without a visible end: the table is deleted, and drawn again |
+| Bring your own AI, keep control | Ask, paste, review and apply, step by step |
+| Explain your schema, live | A demo of presentation mode |
+| Works with your database | One table as each of the five databases has it, with the SQL the app exports |
+| What you can do today | Six cards with a small picture each |
+| Start from a template | The app's templates |
+| Self-host it, design together | A demo of two people on one diagram, and the Docker command or Compose file |
+| Every feature, side by side | All features of both editions, more on demand |
+| Free for everyone, every feature | License, price and limits |
 
-- Hero: Open the app only. No Self-host button until the Docker image
-  ships in Phase 1b, and the landing page does not mention the GitHub
-  Pages copy (owner, 2026-12-12: Self-host means the Docker image with
-  every feature, on the user's own machine or server). The page still says
-  the project is in development.
-- How it works: SQL from MySQL, MariaDB and PostgreSQL (and their hosted
-  dumps) and our JSON in; SQL, JSON, DBML and images out, as far as the
-  real editor writes them today. A new diagram is MySQL or PostgreSQL; SQL
-  Server and SQLite are not supported yet, so the page does not name them.
-- Two ways to design: draw on the canvas, or import a schema (paste or drop
-  a SQL dump). Code mode replaces the second when it ships.
-- Quick start: one Browser tab (open the app, draw or import a SQL dump,
-  export). The Docker tab and the Install with AI prompt for the Docker
-  image come with Phase 1b (owner, 2026-12-12).
-- Works with: only the databases and formats above.
-- Features: six cards of working features (canvas editor, import and
-  export, saving on this device, schema checks, large diagrams, keyboard
-  and themes); Teams and AI and MCP come back when they ship.
-- Numbers: databases, import formats and export formats, each linking to
-  the section that lists them; keyboard shortcuts joins with its generated
-  docs page (1.0.0, WS-03.4).
-- Animations are CSS only (no new packages), off under reduced motion; the
-  page loads nothing from other sites.
-
-The look is our own (D16, 2026-11-30), not SendMock's: database tables on a
-canvas grid. The component column above was written for the SendMock look
-and is revisited when WS-02 builds these sections; each section should show
-the product's own objects (tables, columns, relationships, DBML, data grids)
-rather than generic animated widgets. A comparison with other tools, if added, uses accurate sourced facts
-and no logos or branding.
+- **Names:** Browser is the app on this site, Self-Hosted a server of one's
+  own. Self-Hosted sections show only while a release has a Docker image
+  (WS-07.9).
+- **Nothing written twice by hand:** the formats, databases, templates and the
+  SQL examples come from the app's own lists or code, or a test compares them.
+  The list of all features (`website/lib/landing/feature-comparison.ts`) is
+  kept by hand, in the pull request that changes a feature (`AGENTS.md`). What
+  no release has yet says Next release under Self-Hosted.
+- **One design:** buttons, switches, chips and badges come from
+  `website/components/control-styles.ts`. Blue is the site and Browser, green
+  is Self-Hosted.
+- **Screenshots** are real, in light and dark, of the Online shop template with
+  each line in the color of its table. Retake them when the editor's look
+  changes.
+- **Demos** are drawn by the page, with a small script. They play while they
+  are in view, can be paused, and stand still under reduced motion. Cards do
+  not move on hover. The page loads nothing from other sites.
+- **Left out:** a quick start and a section of numbers (owner, 2026-12-30), and
+  logos of databases. A comparison with other tools, if added, uses accurate
+  sourced facts and no logos or branding.
+- **Search engines:** each page has a title, a description and one canonical
+  address (`website/lib/page-metadata.ts`), and the landing page describes the
+  app in structured data. The domain is one line in
+  `website/lib/site-address.ts`, for the domain of our own that comes later.
+  Until then the `robots.txt` at the root of `shibbir.me` has to name our
+  sitemap, since crawlers read that file only there.
 
 ## Reference pages
 
@@ -244,4 +247,4 @@ As in SendMock:
   site claims nothing about analytics
 - Dark and light mode, matching the app
 - Accessible (axe checks in CI), Lighthouse budgets in CI
-- Open Graph images generated for every page
+- One link preview picture for every page (`website/public/social-preview.png`)
