@@ -8,12 +8,17 @@ import { editorMessages } from "../../../apps/web/src/lib/i18n/editor-messages";
 
 const repositoryFolder = join(import.meta.dir, "..", "..", "..");
 const shortcutFormatPath = join(repositoryFolder, "apps/web/src/lib/commands/shortcut-format.ts");
+const discussionCommandsPath = join(
+  repositoryFolder,
+  "apps/web/src/lib/features/discussions/discussion-commands.ts",
+);
 const shortcutsPage = readFileSync(
   join(repositoryFolder, "docs", "wiki", "editor", "keyboard-shortcuts.md"),
   "utf8",
 );
 
 type FormatShortcut = (shortcut: string) => string;
+type ShortcutSection = { title: string; shortcuts: [string, string][] };
 type ShortcutRow = { action: string; otherKeys: string; appleKeys: string };
 
 const ownNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -34,6 +39,14 @@ async function shortcutFormatOn(platform: string): Promise<FormatShortcut> {
     formatShortcut: FormatShortcut;
   };
   return shortcutFormat.formatShortcut;
+}
+
+/** The shortcuts that only an editor on a server has, which the app shows after the others. */
+async function discussionShortcuts(): Promise<ShortcutSection> {
+  const discussionCommands = (await import(discussionCommandsPath)) as {
+    createDiscussionShortcutSection: () => ShortcutSection;
+  };
+  return discussionCommands.createDiscussionShortcutSection();
 }
 
 function writtenKeys(keys: string, formatShortcut: FormatShortcut): string {
@@ -66,7 +79,7 @@ describe("keyboard shortcuts page", () => {
     expect(formatForOthers("Mod+A")).toBe("Ctrl+A");
     expect(formatForApple("Mod+A")).toBe("⌘A");
 
-    const { sections } = editorMessages.shortcutsSheet;
+    const sections = [...editorMessages.shortcutsSheet.sections, await discussionShortcuts()];
     expect(sections.length).toBeGreaterThan(0);
     for (const section of sections) {
       expect({ area: section.title, rows: rowsUnder(shortcutsPage, section.title) }).toEqual({

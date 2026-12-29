@@ -97,6 +97,16 @@ is Delete and `↩` is Return.
 
 A diagram kept on your own server has no **Save as**.
 
+## Discussions
+
+[Discussions](../working-together/discussions.md) need a self-hosted server.
+
+| Action | Windows and Linux | Mac |
+| --- | --- | --- |
+| Show or hide discussions | `Ctrl+;` | `⌘;` |
+| New discussion | `Ctrl+Shift+;` | `⌘⇧;` |
+| Show or hide discussion badges | `Ctrl+Alt+;` | `⌘⌥;` |
+
 ## Without a mouse
 
 Everything in the editor can be done from the keyboard.

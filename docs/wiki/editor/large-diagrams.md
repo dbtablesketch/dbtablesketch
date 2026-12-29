@@ -5,8 +5,7 @@ description: Keep a diagram with hundreds of tables fast and readable, see how m
 
 DBTableSketch does not limit the number of tables. Only the admin of a
 self-hosted server can [set a limit](../self-hosting/accounts-and-settings.md#instance-settings),
-for its playground. These settings help
-when a diagram gets large.
+for its playground. These settings help when a diagram gets large.
 
 ## Optimized view
 
@@ -60,5 +59,5 @@ connection. If the tab does close, your work is still in the browser, and is
 there when you open the app online again.
 
 On a self-hosted server, you can keep editing when the server cannot be
-reached, but [nothing is saved to it](./saving.md#the-server-did-not-save)
-until the connection is back. Keep the tab open until then.
+reached. [Your changes wait](./saving.md#the-server-did-not-save) and are sent
+once the connection is back. Keep the tab open until then.

@@ -3,9 +3,10 @@ title: Getting started
 description: Make your first diagram by hand or from SQL, save it, and run DBTableSketch on your own server.
 ---
 
-The first four sections use
+The first sections use
 [the app on this site](https://shibbir.me/dbtablesketch/app/), with nothing
-to install. The last ones put DBTableSketch on a server of your own.
+to install. The last ones are about a server of your own, where people can work
+together.
 
 ## Create a diagram
 
@@ -18,6 +19,10 @@ to install. The last ones put DBTableSketch on a server of your own.
 
 The empty diagram opens in the editor. The canvas is in the middle, and the
 **Tables** list, where you edit columns, is on the left.
+
+To look at a finished diagram first, click one of the
+[templates](./editor/saving.md#start-from-a-template) below the list of your
+diagrams. It opens as a diagram of your own that you can change.
 
 ## Draw two tables
 
@@ -83,7 +88,7 @@ editing. The top bar says whether everything is saved, and where.
 - **To keep a file**, choose **File > Save as**. In Chrome and Edge, **This
   device** writes a `.dbts.json` file to a folder you pick, and later saves
   update that file. In Firefox and Safari, **Download** downloads it.
-- **To get SQL, code or an image**, choose **File > Export** (Ctrl+E, or
+- **To get SQL, code, an image or a PDF**, choose **File > Export** (Ctrl+E, or
   Cmd+E on a Mac) and pick a format. [Export](./editor/export.md) says what
   each one holds.
 - **To go back to the list of your diagrams**, click the logo at the top
@@ -128,13 +133,29 @@ Then:
 
 - [Run it with Docker](./self-hosting/docker.md) has a Compose file and a
   setup token.
-- [Accounts and settings](./self-hosting/accounts-and-settings.md) lets other
-  people in.
 - [HTTPS and a proxy](./self-hosting/https-and-proxy.md) comes before people
   use it over a network.
+- [Accounts and settings](./self-hosting/accounts-and-settings.md) lets other
+  people in, and [Users](./self-hosting/users.md) invites and manages them.
+- [Email](./self-hosting/email.md) sends invitations and links for forgotten
+  passwords.
 - [Backup and upgrade](./self-hosting/backup-and-upgrade.md) keeps it safe.
 
 <InstallWithAi />
+
+## Work together
+
+On a server, people work on the same diagrams:
+
+1. [Make a team](./working-together/teams.md) and invite people to it. A new
+   diagram asks whether it is for the team or for you alone.
+2. Open a diagram together. Everyone sees each change
+   [as it is made](./working-together/live-editing.md).
+3. Right-click a table and choose **Discuss** to start a
+   [discussion](./working-together/discussions.md) about it.
+
+[Access to a diagram](./working-together/access.md) says who can view, comment,
+edit or manage, and how to invite a guest to a single diagram.
 
 ## Get help
 

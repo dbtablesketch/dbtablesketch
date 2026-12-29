@@ -105,8 +105,9 @@ program does the rest.
 On the other computer, open the file with **File > Open > This device**. A
 diagram opened from the list shows that browser's own copy, which can be
 older than the file. When the browser may read the file without asking you, a
-message says that the file changed, with **Open the file's version**. Let the program finish syncing before you switch
-computers, and do not edit the diagram on both at the same time.
+message says that the file changed, with **Open the file's version**. Let the
+program finish syncing before you switch computers, and do not edit the diagram
+on both at the same time.
 
 ## Open a diagram
 
@@ -126,6 +127,22 @@ you drop a file to open it in a new tab.
 
 The app opens the diagram you had open last. To get back to the list,
 choose **File > Close** or click the logo at the top left.
+
+### Start from a template
+
+**Templates**, below the list of your diagrams, has five complete diagrams:
+**Online shop**, **Blog**, **Team project tracker**, **Booking** and **School**.
+They have groups, notes and sample rows. School is for MySQL, the others are for
+PostgreSQL. Online shop has every kind of object to try.
+
+Click one, and it opens as a diagram of your own. Click it again for a fresh
+copy; the first one stays as you left it.
+
+- **On this site**, it is saved in this browser right away, whatever you chose
+  for new diagrams. To keep it in a file, use **File > Save as**.
+- **On a self-hosted server**, it is saved in your account. If you are in a
+  [team](../working-together/teams.md), the app asks whether it goes to
+  **Personal** or a team.
 
 ### Go to another diagram
 
@@ -202,42 +219,60 @@ update DBTableSketch; on this site, reload the page.
 
 ## Saving on a server
 
-On a self-hosted server you sign in, and **Save** always saves to the server.
-There is no **Save as**, and files are not linked. To keep a file of your
-own, choose **File > Export** and then [**JSON**](./export.md#json). **Open file** reads it
-again.
+On a self-hosted server you sign in, and every change is saved as you make it.
+There is nothing to press. [Others who have the diagram
+open](../working-together/live-editing.md) see the change at once.
 
-### Autosave on a server
+The top bar says `saving...` until the server has your change, and then when it
+was saved. **Save** has nothing more to do. If you leave the editor right after
+a change, it waits until the change is saved.
 
-Autosave is a setting of each diagram, the same in every browser, in **File >
-Diagram settings**. It is on for a new diagram: it saves about a second after
-you stop editing, and also when you switch to another tab. **Save at least
-every** sets the longest wait while you keep editing: 20 seconds, 1 minute or
-5 minutes.
+There is no **Save as**, and files are not linked. To keep a file of your own,
+choose **File > Export** and then [**JSON**](./export.md#json). **Open file**
+reads it again.
 
-With autosave on, going back to your diagrams saves first. With it off, the
-app asks.
+In one browser, only one tab can edit a diagram, as
+[on this site](#the-diagram-is-open-in-another-tab).
 
 ### The server did not save
 
-The top bar says `not saved`. Point at it to read the reason. Your changes
-stay in the tab, with a recovery copy in this browser, and autosave keeps
-trying.
+Your changes stay in the tab, with a recovery copy in this browser.
 
-- **The server cannot be reached**: leave the tab open until the connection
-  is back.
-- **Sign in to continue**: your session ended. Sign in from another tab, then
-  press **Save** here.
-- **The diagram is larger than this server takes**: the limit is 64 MiB
-  unless the person who runs the server
-  [changed it](../self-hosting/configuration.md#larger-diagrams). Ask them to
-  raise it, or
-  export the diagram as **JSON** to keep your changes.
+- **`Offline. 3 changes are waiting.`**: the server cannot be reached. Go on
+  editing and leave the tab open. The changes are sent once the connection is
+  back. [Without a network](../working-together/live-editing.md#without-a-network)
+  says what happens if you close the tab or stay away for long.
+- **`Fix the errors in the code to save it.`**: the code you typed has errors.
+  Everything else is saved. See [Errors](./code-mode.md#errors).
+- **"You have been signed out."** Click **Sign in**, which opens a new tab. Once
+  you are signed in with the same account, your last changes are saved.
+- **"You can no longer edit this diagram."** Your access was changed. See
+  [When access changes](../working-together/access.md#when-access-changes).
+- **"This change is larger than this server takes."** The change is not applied.
+  The limit for a diagram is 64 MiB unless the person who runs the server
+  [changed it](../self-hosting/configuration.md#larger-diagrams).
+
+### Without a live connection
+
+If the editor says "Live editing is not available", it does not send each change
+by itself. It saves the whole diagram, with **Save** and autosave.
+
+Autosave is a setting of each diagram, in **File > Diagram settings**. It is on
+for a new diagram: it saves about a second after you stop editing. **Save at
+least every** sets the longest wait while you keep editing: 20 seconds, 1 minute
+or 5 minutes. With autosave off, the app asks before you leave with unsaved
+changes.
+
+With a live connection, these settings have no effect and cannot be changed.
+
+If a save fails, the top bar says `not saved`. Point at it to read the reason.
+Autosave keeps trying.
 
 ### Saved somewhere else
 
-If the diagram was saved from another browser or computer since you opened
-it, saving does not write over that version. **Saved somewhere else** asks:
+This too happens only without a live connection. If somebody else saved the
+diagram since you opened it, saving does not write over their version. **Saved
+somewhere else** asks:
 
 - **Save as a copy** keeps what you have here as a new diagram. The other
   version stays as it is.

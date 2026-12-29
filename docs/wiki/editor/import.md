@@ -1,6 +1,6 @@
 ---
 title: Import
-description: Bring a schema into a diagram from SQL, DBML, a Rails schema.rb, a diagram file or GitHub, how to get it out of your database, and what is left out.
+description: Bring a schema into a diagram from SQL, DBML, a Rails schema.rb, a diagram file, an AI chat's answer or GitHub, how to get it out of your database, and what is left out.
 ---
 
 Import adds tables to a diagram from a schema you already have. It reads:
@@ -9,6 +9,7 @@ Import adds tables to a diagram from a schema you already have. It reads:
 - **DBML**
 - the **`schema.rb`** of a Rails application
 - **diagram files** of DBTableSketch (`.dbts.json`)
+- a [list of changes](#a-list-of-changes) as JSON, such as an AI chat writes
 
 The text is read in your browser, on a self-hosted server too. A file can be
 up to 10 MB.
@@ -60,7 +61,9 @@ you chose.
 
 ### 1. Source
 
-- **Paste text**: SQL, DBML, the content of `schema.rb` or of a diagram file.
+- **Paste text**: SQL, DBML, the content of `schema.rb` or of a diagram file, or a
+  list of changes. A text copied from a chat may keep the code fences (three
+  backticks) around it.
 - **Upload a file**: `.sql`, `.dbml`, `.rb` or `.json`.
 - **GitHub**: a public repository or a file in one. See
   [From GitHub](#from-github).
@@ -198,6 +201,22 @@ settings of the file are not used. To open the file as it is, use **File >
 Open** instead.
 
 A file from a newer version of DBTableSketch cannot be imported.
+
+## A list of changes
+
+This is the JSON of a
+[`#patch=` link](./links-and-tools.md#links-made-by-a-program), written as
+`{ "ops": [...] }`. An AI chat gives it to you when a diagram is too large for a
+link: see [AI prompts](./links-and-tools.md#ai-prompts).
+
+- **Into an empty diagram**, all of it is made, as a link does it. That includes a
+  name, settings and a database, if the changes set them. Otherwise the diagram's
+  own database counts, so open a new diagram for the right one first.
+- **Into a diagram that has something in it**, it only adds tables,
+  relationships, groups and notes. What is there stays as it is, and so do the
+  name, the settings and the database. The log says so if the changes set them.
+- If one change cannot be made, nothing is imported, and the dialog says which one
+  it was and why.
 
 ## From GitHub
 

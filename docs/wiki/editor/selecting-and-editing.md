@@ -6,7 +6,8 @@ description: Select several tables, line them up, copy and paste, undo and redo,
 ## Select
 
 - **Click** a table, a group's header, a note or a line.
-- **Shift-click** a table to add it to the selection, or to take it out.
+- **Shift-click** a table, on its name or on a column, to add it to the
+  selection, or to take it out.
 - **Shift-drag** on empty canvas to draw a box. Every table it touches is
   selected.
 - **Ctrl+A** (Cmd+A on a Mac) selects every table.
@@ -49,6 +50,9 @@ Ctrl+Z (Cmd+Z) undoes the last change and Ctrl+Shift+Z (Cmd+Shift+Z) redoes
 it. A message says what changed, and the **Edit** menu names what comes
 next. Dragging several tables, an import and Reset all positions are one
 step each.
+
+On a server, when [others edit the diagram too](../working-together/live-editing.md#undo),
+Undo takes back only your own steps.
 
 The steps are kept while the diagram is open. To return to an earlier state
 later, [tag a version](./versions.md) with **File > Tag a version**.

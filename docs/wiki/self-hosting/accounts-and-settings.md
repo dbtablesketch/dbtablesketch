@@ -1,57 +1,93 @@
 ---
 title: Accounts and settings
-description: Let people sign up, manage your own account, reset a forgotten password, and set up the playground and the update check.
+description: Let people in, manage your own account, reset a forgotten password, find your diagrams, and change the settings of the server.
 ---
 
-The first account, made during the setup, is the server's admin. All other
-accounts are members. Each person sees only their own diagrams, and so does the
-admin.
+The first account, made during the setup, is the server's admin. Every other
+account is a member, until an admin
+[makes it one too](./users.md#more-than-one-admin). An admin runs the server,
+but that opens nobody's diagrams to them:
+[access](../working-together/access.md) is given for each diagram, and in
+[teams](../working-together/teams.md).
 
 ## Let people in
 
-People create their own accounts:
+On a new server, only people with an invitation can make an account. There are
+three ways in, and [single sign-on](./single-sign-on.md#who-gets-an-account) can
+be a fourth:
 
-1. On the list of your diagrams, choose **Settings**, then **Instance**.
-2. Turn on **Public sign-up** and click **Save**.
-3. Send people the address of the server. The sign-in page now has **Create an
-   account**.
-4. When everyone has an account, turn it off again.
+| Way | Who opens it | What the person gets |
+| --- | --- | --- |
+| [An invitation to the server](./users.md#invite-a-person) | An admin of the server | An account |
+| An invitation to a [team](../working-together/teams.md#invite-people) or a [diagram](../working-together/access.md#guests) | Whoever runs the team or manages access to the diagram | An account, and the team or the diagram |
+| **Public sign-up** | An admin of the server, for everybody | An account |
 
-While it is on, anyone who can reach the server can make an account, and an
-email address is not checked. Leave it off on a server that is open to the
-internet, except for the time you need it.
+Two switches under **Settings > Instance** decide about them:
 
-There is no page yet where the admin adds, changes or removes the accounts of
-others.
+- **Accounts by invitation** is on at first. With it off, an invitation to a
+  team or a diagram works only for people who have an account. Invitations to
+  the server still make accounts.
+- **Public sign-up** is off at first. While it is on, the sign-in page has
+  **Create an account**, and anyone who can reach the server can make one. The
+  server does not check that the email address is theirs. Leave it off on a
+  server that is open to the internet.
 
 ## Signing in
 
-You stay signed in for 30 days after your last visit. After 5 wrong passwords
-for one email, or 20 in all from one network address, the server refuses more
-tries for up to 15 minutes. The page says how long to wait.
+You stay signed in for 30 days after your last visit, or for 24 hours if you
+signed in at a [provider](./single-sign-on.md#how-long-a-sign-in-lasts). After 5
+wrong passwords for one email, or 20 in all from one network address, the server
+refuses more tries for up to 15 minutes. The page says how long to wait.
 
 ## Your account
 
 **Settings > Account** has:
 
 - **Profile**: your name and email. A new email needs your current password.
+  On a server that sends email, it also says whether your address is
+  [confirmed](./email.md#confirm-your-address).
 - **Password**: a new one signs you out everywhere except in this browser.
+- **Sign in with** and the provider's name, on a server with single sign-on:
+  [connect your account](./single-sign-on.md#connect-the-account-you-have) to it.
 - **Session**: **Sign out** ends it in this browser, and **Sign out
   everywhere** on every device.
-- **Delete account**: deletes your account and all your diagrams, for good. It
-  asks for your password and your email. The admin's account cannot be deleted.
+- **Delete account**: see below.
+
+An account [without a password](./single-sign-on.md#an-account-without-a-password)
+signs in at the provider again where the page would ask for one.
+
+On a server that sends email, **Settings > Notifications** has a switch for
+each kind of [email about diagrams, discussions and
+invitations](./email.md#which-emails-go-out).
+
+### Delete your account
+
+**Delete account** deletes your account and your personal diagrams, for good. It
+asks for your password and your email. Teams in which you are the only person
+are deleted too. Diagrams in other teams stay there.
+
+You cannot delete your account while you are:
+
+- the only owner of a team with other people. Make one of them an owner first,
+  or delete the team;
+- the last admin of the server. [Make somebody else an
+  admin](./users.md#more-than-one-admin) first.
 
 ## A forgotten password
 
-The server sends no emails. Whoever runs it sets a new password from the
-command line:
+On a server that [sends email](./email.md#a-new-password-by-email), use **Forgot
+password** on the sign-in page.
+
+Without email, or when no admin can sign in, whoever runs the server sets a new
+password from the command line:
 
 ```sh
 docker exec -it dbtablesketch dbtablesketch reset-password --email ana@example.com
 ```
 
 It asks for the new password twice, and signs that person out everywhere. They
-can then change it under **Settings > Account**.
+can then change it under **Settings > Account**. The app has no page where an
+admin sets the password of somebody else.
 
 With Compose, use `docker compose exec` in place of `docker exec -it`. Without
 Docker, run `./dbtablesketch reset-password --email ana@example.com` in the
@@ -60,26 +96,47 @@ folder you start the server from, with the same settings. In a script, add
 
 ## The dashboard
 
-After signing in you see your diagrams as cards. Sort them by **Last edited**,
-**Created** or **Name**. Click the star on a card to find it under
-**Favorites**. The `...` menu, or a right-click, has **Open in a new tab**,
-**Edit** for the name and description, **Make a copy** and **Delete**.
+After signing in you see your diagrams as cards, one place at a time. The menu
+above them switches between:
 
-**New diagram** starts with an empty diagram, an import or a diagram file.
+- **Personal**: your own diagrams;
+- each of your [teams](../working-together/teams.md): the diagrams there that
+  you can open;
+- **Shared with me**: diagrams you are a
+  [guest](../working-together/access.md#guests) on. It is there once somebody
+  shared one with you.
+
+The server opens the place you used last. Within a place:
+
+- Sort the cards by **Last edited**, **Created** or **Name**.
+- Click the star on a card to find it under **Favorites**.
+- Put diagrams into [folders](../working-together/access.md#folders).
+- The `...` menu of a card, or a right-click, has **Open in a new tab**, **Edit**
+  for the name and description, **Make a copy**, **Move to folder**, **Move to**
+  and **Delete**. It shows only what you may do with that diagram.
+
+**New diagram** starts with an empty diagram, an import or a diagram file. Once
+you are in a team, it asks where to save.
 [Saving on a server](../editor/saving.md#saving-on-a-server) explains the rest.
 
 ## Instance settings
 
-**Settings > Instance** is there for the admin only. Click **Save** after a
+**Settings > Instance** is there for the admins only. Click **Save** after a
 change; no restart is needed.
 
 | Setting | At first | What it does |
 | --- | --- | --- |
-| **Public sign-up** | Off | Lets people create accounts |
+| **Public sign-up** | Off | Lets [anyone](#let-people-in) create an account |
+| **Accounts by invitation** | On | Lets people [invited](#let-people-in) to a team or a diagram create an account |
 | **Playground without an account** | On | Opens the [playground](#the-playground) |
 | **Tables per playground diagram** | No limit | The most tables a playground diagram may have, from 1 to 10000 |
 | **Snapshot links expire** | Off | Deletes [snapshots](../sharing/snapshot-links.md#how-long-a-link-works) that nobody opens |
 | **Update check** | Off | Looks for [new versions](#updates) |
+| **Keep log for days** | 365 | How long the [audit logs](./audit-log.md) of the server and its teams keep an event, from 30 to 3650 days |
+
+Below them are three sections of their own: [**Email**](./email.md),
+[**Single sign-on**](./single-sign-on.md) and [**Updates**](#updates). The
+first two have their own save button.
 
 ### The playground
 
@@ -109,4 +166,6 @@ its release notes and how to get it. The server does not
 and stable releases.
 
 The request holds the version you run, and nothing about your diagrams or
-accounts. It is the only one the server makes to the internet by itself.
+accounts. Apart from it, the server connects only to what you set up: your
+[mail server](./email.md), a [sign-in provider](./single-sign-on.md) and your
+[database](./database.md).

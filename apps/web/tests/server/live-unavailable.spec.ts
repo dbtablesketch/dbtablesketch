@@ -1,6 +1,6 @@
 // The editor behind a proxy that takes no WebSocket (RT-07.7), against the real binary: it saves whole
-// diagrams as before live editing, says once that others do not see them at once, and is live again
-// at the next load.
+// diagrams as before live editing, says once that the changes of others show only after a reload,
+// and is live again at the next load.
 import type { Page } from "@playwright/test";
 
 import {
@@ -30,9 +30,9 @@ const tryCount = 3;
 const status = (page: Page) => page.getByTestId("saved-state");
 const title = (page: Page) => page.getByTestId("editor-title");
 const notice = (page: Page) =>
-  page
-    .locator("[data-sonner-toast]")
-    .filter({ hasText: "Live editing is not available. Others see your changes after a reload." });
+  page.locator("[data-sonner-toast]").filter({
+    hasText: "Live editing is not available. You see the changes of others after a reload.",
+  });
 
 /** Waits for the notice and closes it, so that another one would be a second one. */
 async function closeNotice(page: Page): Promise<void> {
@@ -115,7 +115,7 @@ test("RT-07.7 the next load is live again once the proxy takes WebSockets", asyn
   await proxiedPage.context().close();
 });
 
-test("RT-07.7 somebody who may only look is told nothing, since nobody waits for their changes", async ({
+test("RT-07.7 somebody who may only look is told nothing", async ({
   page,
   browser,
   socketlessProxy: proxy,

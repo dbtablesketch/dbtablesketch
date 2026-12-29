@@ -402,7 +402,7 @@ Phase 1b (server mode). Plan: [02-feature-inventory.md](../02-feature-inventory.
 - [x] AC-02.2 `DELETE /api/account` with the right `password` and `confirmation` equal to the user's email answers 204, deletes the user, their diagrams and their sessions in one transaction and clears the cookie; a wrong password answers 422 `wrong_password` (counted as in AC-01.7), a wrong confirmation 422 `confirmation_mismatch`, and neither deletes anything. (#785)
 - [x] AC-02.3 The deletion is all or nothing: a test that fails the transaction after the diagrams are deleted finds the user, every diagram and every session still there. (#785)
 - [x] AC-02.4 After the deletion the user's cookies from every browser answer 401, signing in with the old email answers SV-04.3's `invalid_credentials`, and the user's diagram ids answer 404 `not_found` to anyone. (#785)
-- [x] AC-02.5 The instance admin cannot delete their account: `/settings/account` shows "The instance admin cannot delete their account." in place of the Delete account button, and `DELETE /api/account` for the admin answers 409 with the code `last_admin` and deletes nothing. (#785)
+- [x] AC-02.5 The last instance admin cannot delete their account: `/settings/account` shows "You are the last admin, so you cannot delete your account. Make somebody else an admin first." in place of the Delete account button, and `DELETE /api/account` for them answers 409 with the code `last_admin` and deletes nothing. (#785)
 
 Later: the teams of a deleted account (Phase 3, TM-01.9), and the admin's own account once there is a second admin (Phase 3, SV-10.4).
 
