@@ -80,6 +80,7 @@ pub struct SuggestionSoFar {
     /// The operations of the parts that were kept, with the ids the model gave.
     operations: Vec<Value>,
     operation_bytes: usize,
+    part_count: usize,
     /// The document with these parts, as the core's review has it.
     document_with_parts: Value,
     added_table_count: usize,
@@ -110,6 +111,7 @@ impl SuggestionSoFar {
             import_places,
             operations: Vec::new(),
             operation_bytes: 0,
+            part_count: 0,
             added_table_count: 0,
             has_part_in_this_turn: false,
             has_failed_in_this_turn: false,
@@ -143,6 +145,16 @@ impl SuggestionSoFar {
             },
             Err(refused_part) => self.refuse(refused_part),
         })
+    }
+
+    /// How many parts were kept by now.
+    pub fn part_count(&self) -> usize {
+        self.part_count
+    }
+
+    /// How many tables they add together.
+    pub fn added_table_count(&self) -> usize {
+        self.added_table_count
     }
 
     /// The parts that never fit: those the model had its tries for, and those it did not send again.
@@ -204,6 +216,7 @@ impl SuggestionSoFar {
         }
         self.operations = operations;
         self.operation_bytes = operation_bytes;
+        self.part_count += 1;
         self.document_with_parts = document_with_part;
         self.added_table_count = added_table_count;
         Ok(Ok(()))
@@ -214,14 +227,21 @@ impl SuggestionSoFar {
         operations: Vec<Value>,
         gives_ids: bool,
     ) -> Result<Result<Value, CoreFailure>, AppError> {
-        let _place = self.import_places.take().await?;
-        review_patch(
+        let place = self.import_places.take().await?;
+        let review = review_patch(
             self.document.clone(),
             operations,
             gives_ids,
             self.clock.clone(),
-        )
+        );
+        // In a task of its own: an answer can be given up at any moment, and its place is taken until
+        // the review is over.
+        tokio::spawn(async move {
+            let _place = place;
+            review.await
+        })
         .await
+        .map_err(AppError::internal)?
     }
 
     fn refuse(&mut self, refused_part: RefusedPart) -> PartOutcome {

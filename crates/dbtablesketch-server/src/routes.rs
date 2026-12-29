@@ -6,7 +6,7 @@ use axum::http::header::{
     CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HeaderName, X_FRAME_OPTIONS,
 };
 use axum::http::request::Parts;
-use axum::http::{HeaderValue, StatusCode};
+use axum::http::{HeaderValue, StatusCode, Uri};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
@@ -195,6 +195,11 @@ async fn slow_test_answer(
 }
 
 async fn unknown_api_path(OriginalUri(original_uri): OriginalUri) -> AppError {
+    no_endpoint(&original_uri)
+}
+
+/// The answer to a path of the API that nobody has, also for one that is turned off.
+pub(crate) fn no_endpoint(original_uri: &Uri) -> AppError {
     AppError::NotFound {
         message: format!("No API endpoint at {}", original_uri.path()),
     }

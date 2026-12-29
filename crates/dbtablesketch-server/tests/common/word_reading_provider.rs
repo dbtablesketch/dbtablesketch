@@ -1,5 +1,5 @@
 //! An assistant's provider without a network: its model reads all of a test request and calls the tool
-//! with the word (AI-11.1).
+//! with the word (AI-11.1). Without that tool it answers any question with a sentence.
 
 use async_trait::async_trait;
 use dbtablesketch_server::features::assistant::provider::{
@@ -19,6 +19,12 @@ impl AssistantProvider for WordReadingProvider {
         _provider: &AskedProvider,
         request: &AssistantRequest,
     ) -> Result<AnswerStream, ProviderFailure> {
+        if request.tools.iter().all(|tool| tool.name != TEST_TOOL) {
+            return Ok(Box::pin(iter([
+                Ok::<_, ProviderFailure>(AnswerEvent::Text("There are seven tables.".to_owned())),
+                Ok(AnswerEvent::Ended(AnswerEnd::Finished)),
+            ])));
+        }
         let call = ToolCall {
             id: "call_1".to_owned(),
             name: TEST_TOOL.to_owned(),

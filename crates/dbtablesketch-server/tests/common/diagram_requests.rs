@@ -8,6 +8,7 @@ use dbtablesketch_server::features::access::level::AccessLevel;
 use dbtablesketch_server::features::access::route_rules::{
     DIAGRAM_PATH, ROUTE_RULES, RightsRow, RouteRule,
 };
+use dbtablesketch_server::features::assistant::settings::GivenAssistantSettings;
 use serde_json::json;
 
 use super::discussion_steps::{
@@ -24,6 +25,9 @@ pub const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
 /// A second diagram of the team, for the test that needs one.
 pub const OTHER_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000fc";
 
+/// The host of the provider of [`RouteServer`], which answers without a network.
+const ASSISTANT_HOST: &str = "assistant.example.com";
+
 /// The number of the id of the member's discussion of the library, and of its one message.
 const MEMBERS_THREAD_NUMBER: u64 = 0xd0;
 
@@ -31,7 +35,7 @@ const MEMBERS_THREAD_NUMBER: u64 = 0xd0;
 const OWNERS_THREAD_NUMBER: u64 = 0xd8;
 
 /// The library of the server's owner, in a team, with something for every route to find: a thumbnail, the
-/// member's star, a version of the owner's and one of the member's, and a discussion of each.
+/// member's star, a version of the owner's and one of the member's, a discussion of each, and an assistant.
 pub struct RouteServer {
     pub server: SharingServer,
     pub owners_version_id: String,
@@ -201,6 +205,16 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
         ("DELETE", "/invitations/{invitation_id}") => {
             ExampleRequest::without_body(StatusCode::NO_CONTENT)
         }
+        ("POST", "/assistant/answers") => ExampleRequest::with_body(
+            "application/json",
+            json!({
+                "provider_host": ASSISTANT_HOST,
+                "revision": 1,
+                "messages": [{ "author": "person", "text": "Which tables are there?" }],
+            })
+            .to_string(),
+            StatusCode::OK,
+        ),
         (method, path) => panic!("add a request for {method} {DIAGRAM_PATH}{path} to this test"),
     }
 }
@@ -217,7 +231,13 @@ impl RouteServer {
     }
 
     pub async fn start_private(test_name: &str) -> Self {
-        let server = SharingServer::start(&format!("route-levels-{test_name}")).await;
+        let mut server = SharingServer::start(&format!("route-levels-{test_name}")).await;
+        // While it is off its route is one nobody has, whatever the level (AI-01.4).
+        server.given_assistant_settings = GivenAssistantSettings {
+            address: Some(format!("https://{ASSISTANT_HOST}/v1")),
+            model: Some("example-model".to_owned()),
+            ..GivenAssistantSettings::default()
+        };
         let owners_version_id = server.tag_version("Owner's", "", 1).await;
         let members_version_id = server.tag_version("Member's", "", 1).await;
         let database = &server.database;

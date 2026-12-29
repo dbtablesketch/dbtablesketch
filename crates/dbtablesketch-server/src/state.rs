@@ -12,11 +12,12 @@ use crate::features::api::idempotency::IdempotencyKeyRepository;
 use crate::features::api::request_limit::RequestLimiter;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
+use crate::features::assistant::open_answers::OpenAnswers;
 use crate::features::assistant::provider::AssistantProvider;
 use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::assistant::settings::GivenAssistantSettings;
 use crate::features::audit::repository::AuditRepository;
-use crate::features::auth::clock::Clock;
+use crate::features::auth::clock::{Clock, Timer};
 use crate::features::auth::guards::RememberedSetupState;
 use crate::features::auth::password::PasswordHasher;
 use crate::features::auth::repository::{SessionRepository, SetupState};
@@ -64,7 +65,7 @@ use crate::infrastructure::github_releases::{GITHUB_API_URL, GithubReleases};
 use crate::infrastructure::instance_key::InstanceKey;
 use crate::infrastructure::openid_provider::HttpOpenIdProvider;
 use crate::infrastructure::smtp_sender::SmtpSender;
-use crate::infrastructure::system_clock::SystemClock;
+use crate::infrastructure::system_clock::{SystemClock, TokioTimer};
 
 /// What the handlers share, cloned into each request. The ports are `Arc<dyn Trait + Send + Sync>`
 /// fields, read through `FromRef` sub-states once a feature needs only one of them.
@@ -84,6 +85,8 @@ pub struct AppState {
     pub password_hasher: Arc<dyn PasswordHasher>,
     /// Where the current time comes from.
     pub clock: Arc<dyn Clock>,
+    /// How an answer that takes long waits (AI-11.5).
+    pub timer: Arc<dyn Timer>,
     /// Where sign-in sessions are stored.
     pub sessions: Arc<dyn SessionRepository>,
     /// Where the sign-ins at the provider and the connected identities are stored (TM-08).
@@ -164,6 +167,8 @@ pub struct AppState {
     pub given_assistant_settings: Arc<GivenAssistantSettings>,
     /// How the assistant's provider is asked (AI-11).
     pub assistant_provider: Arc<dyn AssistantProvider>,
+    /// The assistant's answers that are open now, shared by every request (AI-11.7).
+    pub open_answers: Arc<OpenAnswers>,
     /// The provider people sign in at, shared by every request, since it keeps what it read.
     pub openid_provider: Arc<dyn OpenIdProvider>,
     /// The address people open the server at (`DBTABLESKETCH_PUBLIC_URL`), when it is set.
@@ -218,6 +223,7 @@ impl AppState {
             instance_users: database.instance_users,
             password_hasher: Arc::new(Argon2PasswordHasher::default()),
             clock: Arc::new(SystemClock),
+            timer: Arc::new(TokioTimer),
             sessions: database.sessions,
             single_sign_on: database.single_sign_on,
             access: database.access,
@@ -258,6 +264,7 @@ impl AppState {
             assistant_provider: Arc::new(ProviderOfEachKind::new(ProviderHttpClient::new(
                 user_agent(&running_build()),
             ))),
+            open_answers: Arc::new(OpenAnswers::default()),
             openid_provider: Arc::new(HttpOpenIdProvider::default()),
             public_url: None,
             source_url: None,

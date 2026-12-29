@@ -125,6 +125,13 @@ impl ProviderServer {
         format!("{KEY_PURPOSE}\n{}\n{}", self.kind.name(), self.address)
     }
 
+    /// The host of the address, with its port when it has one, as a person is told where a question goes
+    /// (AI-01.6).
+    pub fn host(&self) -> &str {
+        let (_, without_scheme) = self.address.split_once("://").unwrap_or_default();
+        without_scheme.split('/').next().unwrap_or_default()
+    }
+
     /// The key encrypted for this server.
     pub fn encrypt_key(
         &self,

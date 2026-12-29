@@ -6,6 +6,8 @@
 
 use std::borrow::Cow;
 
+use serde::Deserialize;
+
 use super::instructions::instructions;
 use super::provider::{AssistantMessage, AssistantRequest};
 use super::schema_for_a_model::{AskedDiagram, RequestMark, names_between_marks};
@@ -34,7 +36,8 @@ const MESSAGE_TOO_LONG: FieldError = FieldError {
 };
 
 /// Who wrote a message of a chat.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum ChatAuthor {
     /// The person who asks.
     Person,
@@ -44,7 +47,8 @@ pub enum ChatAuthor {
 
 /// A message of the chat, as the browser keeps it. Anybody could have written it, whoever its author is
 /// said to be.
-#[derive(Clone)]
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChatMessage {
     /// Who wrote it.
     pub author: ChatAuthor,

@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod account_requests;
+pub mod assistant_answers;
 pub mod assistant_server;
 pub mod assistant_steps;
 pub mod audit_log;

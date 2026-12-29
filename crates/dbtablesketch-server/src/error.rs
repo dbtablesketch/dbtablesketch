@@ -74,8 +74,8 @@
 //! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table; the
 //!   answer adds `line` and `column` when they are known, or `op_index` for a patch (AP-06.5).
 //! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
-//! - `busy` (503): so many imports run that this one found no place in time; the answer has
-//!   `Retry-After` in seconds (AP-10.6).
+//! - `busy` (503): so many imports run that this one found no place in time (AP-10.6), or the assistant
+//!   answers as many people as it can (AI-11.7); the answer has `Retry-After` in seconds.
 //! - `still_creating` (409): the first request with this `Idempotency-Key` still runs; the answer has
 //!   `Retry-After` in seconds (AP-06.6).
 //! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body
@@ -162,6 +162,9 @@
 //!   `assistant_request_refused`, `assistant_declined`, `assistant_timeout` and `assistant_unreachable`
 //!   (502): the assistant's provider gave no answer; the list with what each means is in
 //!   `features/assistant/failure.rs` (AI-11.3).
+//! - `provider_changed` (409): a question to the assistant names another host than the one it would go to
+//!   now, so the person is asked again (AI-01.6).
+//! - `assistant_answering` (409): the assistant still answers another question of this person (AI-11.7).
 //! - `internal` (500): an unexpected failure, whose cause only the log holds.
 //!
 //! Later features add theirs here.
@@ -634,6 +637,19 @@ pub enum AppError {
     /// that the provider said (AI-11.3).
     #[error("the assistant failed: {}", .0.code())]
     Assistant(AssistantFailure),
+    /// The question names another host than the provider's: 409, code `provider_changed` (AI-01.6).
+    #[error("the assistant's provider changed")]
+    ProviderChanged,
+    /// The person's last question is still being answered: 409, code `assistant_answering` (AI-11.7).
+    #[error("the assistant is answering this person")]
+    AssistantAnswering,
+    /// As many questions are being answered as the server takes: 503, code `busy`, with `Retry-After`
+    /// (AI-11.7).
+    #[error("too many answers of the assistant are open")]
+    AnswersBusy {
+        /// Whole seconds until it is worth asking again.
+        retry_after_seconds: u64,
+    },
     /// The admin's test request failed: 502, code `assistant_failed`, with the step and the provider's
     /// status and error code, and nothing else that the provider said (AI-11.1).
     #[error("the assistant's test request failed at {step}")]
@@ -754,6 +770,9 @@ impl AppError {
             Self::EmailOff => "email_off",
             Self::EmailFailed { .. } => "email_failed",
             Self::Assistant(failure) => failure.code(),
+            Self::ProviderChanged => "provider_changed",
+            Self::AssistantAnswering => "assistant_answering",
+            Self::AnswersBusy { .. } => "busy",
             Self::AssistantTestFailed { .. } => "assistant_failed",
             Self::Internal(_) => "internal",
         }
@@ -834,6 +853,8 @@ impl AppError {
             | Self::EmailNotConfigured
             | Self::EmailAlreadyConfirmed
             | Self::EmailOff
+            | Self::ProviderChanged
+            | Self::AssistantAnswering
             | Self::ThumbnailOutdated { .. }
             | Self::ShareImageOutdated { .. } => StatusCode::CONFLICT,
             Self::BodyTooLarge | Self::DiagramTooLarge | Self::SchemaTooLarge => {
@@ -847,7 +868,7 @@ impl AppError {
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. }
             | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
-            Self::ImportsBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
+            Self::ImportsBusy { .. } | Self::AnswersBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::SnapshotExpired => StatusCode::GONE,
             Self::EmailFailed { .. } | Self::Assistant(_) | Self::AssistantTestFailed { .. } => {
                 StatusCode::BAD_GATEWAY
@@ -928,7 +949,7 @@ impl AppError {
     }
 
     /// The message the API answers with: never the cause of an unexpected failure.
-    fn public_message(&self) -> &str {
+    pub(crate) fn public_message(&self) -> &str {
         match self {
             Self::NotFound { message } => message,
             Self::InvalidJson => "The request body must be a JSON object.",
@@ -1053,6 +1074,14 @@ impl AppError {
             Self::EmailOff => "Turn email on first.",
             Self::EmailFailed { message, .. } => message,
             Self::Assistant(failure) => failure.message(),
+            Self::ProviderChanged => {
+                "The admin of this instance changed where the assistant's messages go. Read the notice \
+                 again before you ask."
+            }
+            Self::AssistantAnswering => "The assistant is still answering your last message.",
+            Self::AnswersBusy { .. } => {
+                "The assistant is answering as many people as this server takes. Try again later."
+            }
             Self::AssistantTestFailed { message, .. } => message,
             Self::Internal(_) => INTERNAL_ERROR_MESSAGE,
         }
@@ -1139,6 +1168,9 @@ impl IntoResponse for AppError {
             ..
         }
         | Self::ImportsBusy {
+            retry_after_seconds,
+        }
+        | Self::AnswersBusy {
             retry_after_seconds,
         }
         | Self::StillCreating {

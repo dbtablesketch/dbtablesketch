@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use dbtablesketch_core::export::table_ids_by_name;
 use dbtablesketch_core::model::Diagram;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use super::suggestion::shortened;
 
@@ -26,7 +26,7 @@ const MOST_LISTED_NAMES: usize = 20;
 const LONGEST_LISTED_NAME: usize = 200;
 
 /// Something wrong or risky in the diagram, as the model sees it.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct Finding {
     /// What it is, in a few words.
     pub title: String,
@@ -39,7 +39,7 @@ pub struct Finding {
 }
 
 /// What to arrange. With both lists empty it is the whole diagram.
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct LayoutSuggestion {
     /// The tables.
     pub table_ids: Vec<String>,

@@ -212,9 +212,12 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     let api_token_uses = Arc::clone(&state.api_token_uses);
     let mail_queue = Arc::clone(&state.mail_queue);
     let stopping_service = live_service.clone();
+    let open_answers = Arc::clone(&state.open_answers);
     let shutdown = async move {
         shutdown_signal().await;
         stopping_service.stop_connections();
+        // Requests in flight, which could go on for minutes (AI-11.7).
+        open_answers.stop();
     };
     let serving = async {
         let served = serve(listener, build_router(state), shutdown).await;

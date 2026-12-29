@@ -39,6 +39,8 @@ export const databaseTestFiles = [
   "api_token_store",
   "api_tokens",
   "api_tokens_ending",
+  "assistant_answers",
+  "assistant_bounds",
   "assistant_requests",
   "assistant_secrets",
   "assistant_settings",

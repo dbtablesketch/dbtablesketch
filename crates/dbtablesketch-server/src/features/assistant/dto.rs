@@ -2,10 +2,11 @@
 
 use std::borrow::Cow;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::failure::LastFailure;
+use super::question::ChatMessage;
 use super::settings::{
     AssistantProblem, AssistantSettings, ProviderKey, ProviderKind, StoredAssistantSettings,
     is_model, is_provider_key, is_reasoning_effort, max_answer_tokens_of, messages_per_day_of,
@@ -19,6 +20,22 @@ use crate::features::instance::settings::unknown_setting_error;
 /// The body of `PUT /api/instance/assistant`: any of the fields; one left out keeps its value. It can
 /// hold the key, so it is never logged.
 pub type AssistantSettingsRequest = Map<String, Value>;
+
+/// The body of `POST /api/diagrams/{diagram_id}/assistant/answers`. It names no address, model or key:
+/// those are the admin's. Not `Debug`: it holds what the person wrote.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct QuestionRequest {
+    /// The host the person agreed to send their messages to (AI-01.6).
+    pub provider_host: String,
+    /// The last revision the editor has confirmed.
+    pub revision: i64,
+    /// The chat, oldest first. The last message is the question.
+    pub messages: Vec<ChatMessage>,
+    /// The ids of the tables selected in the editor.
+    #[serde(default)]
+    pub selected_table_ids: Vec<String>,
+}
 
 /// The answer of `GET` and `PUT /api/instance/assistant`. It never holds the key (AI-01.2).
 #[derive(Debug, Serialize)]
