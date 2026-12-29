@@ -683,3 +683,5 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   criteria, 1173 / 1423.
 - 2026-12-30: The app opens at its start page and no longer at the diagram that was
   open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
+- 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
+  its tables, key marks in the docs view do not break, ids in links are encoded.

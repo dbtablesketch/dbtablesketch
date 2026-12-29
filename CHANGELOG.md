@@ -189,6 +189,9 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- The Issues panel, and the warnings of a review, call a relationship without a name by its two tables. Before, they showed its internal id.
+- In the docs view, the PK, UK and FK marks of a column no longer break in the middle of the word.
+- On a server, the links in mails about a diagram, and the page after an accepted invitation with single sign-on, lead to the diagram also when its id has characters such as `/` or `?`.
 - The docs say in which order to go back to an older version of a server: first the old version, then the backup. Before, following the page's commands started the new version on the restored backup, which updated it again, and the old version then refused it.
 - On a server, the account page says to the last admin why they cannot delete their account: somebody else has to be made an admin first. Before, it said that no admin can.
 - On a server, the notice that live editing is not available says that you see the changes of others after a reload. Before, it said that others see yours only then, which is not so when their own connection is live.

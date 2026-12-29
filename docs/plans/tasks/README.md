@@ -47,8 +47,8 @@ On top of the skill's runner steps:
    in `~/prefetch/dbtablesketch/<feature>/` (owner, 2026-12-04), never
    `/tmp`. Run `bun install` after a pull that changed `bun.lock`.
 2. Local checks: `bun run check`, and when Rust changed `cargo check`,
-   `cargo clippy` and `cargo fmt --check`, one at a time, then
-   `cargo clean`. Run no tests on the laptop (owner, 2026-12-27): no
+   `cargo clippy` (without `--all-targets`, CI lints the tests) and
+   `cargo fmt --check`, one at a time, then `cargo clean`. Run no tests on the laptop (owner, 2026-12-27): no
    `cargo test`, `vitest`, `bun test` or Playwright. Write them, and CI
    runs them; name in Handoff which have not run yet. New e2e tests go
    in a small spec file of their own per feature (`<area>-<feature>.spec.ts`,
