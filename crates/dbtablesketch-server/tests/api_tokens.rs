@@ -211,23 +211,20 @@ async fn ap_01_1_a_wrong_value_is_answered_with_its_field_and_stores_nothing() {
         );
         let answered = refused.json();
         let fields = answered["error"]["fields"]
-            .as_array()
+            .as_object()
             .expect("the answer names the fields");
         assert_eq!(fields.len(), 1, "{case}");
-        assert_eq!(fields[0]["field"], field, "{case}");
-        assert_eq!(fields[0]["code"], code, "{case}");
+        assert_eq!(fields[field]["code"], code, "{case}");
     }
 
     let all_wrong = json!({ "name": "", "team_id": 1, "scope": "", "expires_in_days": 1 });
     let refused = member_makes(&team_server, &all_wrong).await.json();
     let fields = refused["error"]["fields"]
-        .as_array()
+        .as_object()
         .expect("the answer names the fields");
-    let names: Vec<&str> = fields
-        .iter()
-        .filter_map(|field| field["field"].as_str())
-        .collect();
-    assert_eq!(names, ["name", "team_id", "scope", "expires_in_days"]);
+    let mut names: Vec<&str> = fields.keys().map(String::as_str).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["expires_in_days", "name", "scope", "team_id"]);
 
     // A field that is not there at all is a body of another form: a forgotten team never makes a
     // token for something else.
