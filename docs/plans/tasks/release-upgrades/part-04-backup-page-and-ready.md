@@ -19,6 +19,10 @@ Whoever follows the page word for word gets their server back.
 - Whether the image can be pulled without logging in: (verify) first. The job must not log in (`docker-workflow.test.ts`).
 - The Compose file stands in the docs as a `yaml` block. Port 8080 is used by the smoke spec's container in the same job: run after it was removed, or before it starts.
 - A page that changes only in `docs/wiki/` does not run the image job today; `dockerPatterns` leaves docs out on purpose, so only the pages read here are added.
+- First of all the log of `server tests (PostgreSQL 15)` on the starting commit: two `ok` lines for each beta. Wait for that job before your first push.
+- `0.1.0-beta.3` is being made today, once `develop` is green. When GitHub has it (`gh release view v0.1.0-beta.3`), add its diagram file from its tag, and merge develop, whose version is the beta's then. The image `ghcr.io/shibbirweb/dbtablesketch:beta` changes with it.
+- This is the last part: it waits for every check on the head commit and then runs `gh pr ready`.
+- Begin with the check runs of `19ad8884`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
