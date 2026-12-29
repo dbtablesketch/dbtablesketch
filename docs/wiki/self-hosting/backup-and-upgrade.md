@@ -3,8 +3,10 @@ title: Backup and upgrade
 description: Back up and restore a DBTableSketch server on SQLite or PostgreSQL, and move to a new version.
 ---
 
-Everything a server keeps is in its database. Back that up, and keep your
-[settings](./configuration.md) with it.
+Everything a server keeps is in its database, except one file: `secret.key` in
+the data folder, the [key](./email.md#the-secret-key) to the passwords it stores
+for other services. Back up both, and keep your [settings](./configuration.md)
+with them. A copy of the data folder, as below for SQLite, has both.
 
 A backup holds every diagram and the accounts of everyone, so store it as
 carefully as the server itself.
@@ -42,6 +44,9 @@ Stop the server, copy the whole `data` folder, and start it again. To restore,
 stop the server and put the copy in place of the folder.
 
 ## PostgreSQL
+
+The database is not in the data folder here, so copy `secret.key` from that
+folder once, or set `DBTABLESKETCH_SECRET_KEY` yourself and keep it.
 
 PostgreSQL can be backed up while the server runs. With the
 [Compose file](./database.md#with-compose) of the database page:
@@ -94,7 +99,7 @@ commands with the address of your database server.
 The server updates its database when it starts. People stay signed in, and
 changes that somebody had not saved yet are still in their browser.
 
-The admin can have the server
+An admin can have the server
 [look for new versions](./accounts-and-settings.md#updates).
 
 ### Going back

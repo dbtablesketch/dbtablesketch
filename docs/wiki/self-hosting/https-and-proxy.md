@@ -22,12 +22,14 @@ environment:
 ### The public address
 
 `DBTABLESKETCH_PUBLIC_URL` is the address in the browser, with `https://`.
-It does two things:
+It does three things:
 
 - The sign-in cookie is sent over HTTPS only.
 - Changes are accepted only from pages at that address. If it does not match
   what people open, signing in fails with "This request came from another
   site."
+- The links in [emails](./email.md) start with it. Without it, the server sends
+  none.
 
 ### Trust the proxy
 

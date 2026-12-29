@@ -25,13 +25,15 @@ Owners and admins of the team invite:
 
 1. Under **Settings > Teams**, open the team and click **Invite**.
 2. Enter the person's email and choose **Member** or **Admin**.
-3. Click **Create link**, or **Send invitation** on a server that sends email.
+3. Click **Create link**, or **Send invitation** on a server that
+   [sends email](../self-hosting/email.md).
 4. Copy the link and give it to them. It is shown only this once.
 
 The link works once, for 7 days, and only for an account with that email.
 Whoever opens it signs in, or creates an account for that email, and clicks
 **Join**. They can create one while public sign-up is off too, unless the
-server's admin turned off **Accounts by invitation**.
+server's admin turned off
+[**Accounts by invitation**](../self-hosting/accounts-and-settings.md#let-people-in).
 
 **Pending invitations** on the team's page lists the links nobody has used.
 **Revoke** ends one. Inviting the same email again makes a new link, and the

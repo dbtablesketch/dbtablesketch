@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 Teams, access and folders
 - [x] Part 2 Live editing and discussions
-- [ ] Part 3 Accounts, users and email
+- [x] Part 3 Accounts, users and email
 - [ ] Part 4 Single sign-on, the audit log and the proxy
 - [ ] Part 5 What is new in the editor, and the whole
 
@@ -85,54 +85,60 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 and 2. Part 2 wrote `working-together/live-editing.md` (titled
-  Editing together) and `discussions.md`, both in the sidebar and linked from
-  `index.md`. `editor/saving.md` has a new Saving on a server: changes are saved
-  as they are made, and autosave and Saved somewhere else are only there without
-  a live connection. Up to date with it: `versions.md`, `code-mode.md`,
-  `selecting-and-editing.md`, `databases.md`, `large-diagrams.md`.
-- `editor/keyboard-shortcuts.md` has the table Discussions.
-  `keyboard-shortcuts-page.test.ts` did not compare it, since the app adds that
-  section only on a server, so the test now reads it from
-  `discussion-commands.ts` too.
-- What shows it (`apps/web/tests/server/` unless named):
-  - Who is here, pointers, outlines, the switch: `presence-people`,
-    `presence-canvas`, `presence-code`, `presence-lost-network`.
-  - Changes that meet, deleted objects, undo: `live-conflicts`,
-    `live-nobody-disturbed`, `live-undo`. Code: `live-code`.
-  - Offline, a day away, an update: `live-offline`, `live-restart`. Saving and
-    the settings: `live-saving`. No live connection: `live-unavailable`.
-  - Restore: `presence-restore`.
-  - Discussions: the `discussions-*` specs; who may do what in
-    `discussion-rights.ts`; who is offered and mailed in
-    `crates/dbtablesketch-server/tests/discussion_mentions.rs` and
-    `src/features/discussions/hearers.rs`.
-- CI: `b2f04924` had no failure when this part pushed, with many checks still
-  queued; the push cancels that run. The two failures on `d01e76fb` are the
-  jobs `passed` and `release passed`, in a run with 14 cancelled checks; their
-  logs were not read. CI on this part's commit is open: part 3 reads it first.
-  Not run yet: `keyboard-shortcuts-page.test.ts` as changed. Passed here:
-  format, lint, the site's type check, `links.ts`, `no-em-dash.ts`. The type
-  check of `apps/web` was not run (no WASM in this worktree).
-- Checked by the adviser on Status and the pushed commit; its pages are read while part 3 runs, and what is found goes into its tab
-- Left: parts 3 to 5.
-- For part 3: `discussions.md`, Emails, says when a mail comes and names
-  **Settings > Notifications**, without a link: add one to `email.md`, which also
-  has to say that the email address must be confirmed. `teams.md` names
-  **Accounts by invitation** and **Send invitation** without a link.
-  `accounts-and-settings.md` still says that there is no page for the accounts of
-  others and that the server sends no emails.
-- For part 4: `live-editing.md#live-editing-is-not-available` says that a proxy
-  often does not let the live connection through, without a link: add one to what
-  a proxy has to pass (WebSocket on `/api/diagrams/<id>/live`). `teams.md` has the
-  team's audit log in its roles table without a link, and says nothing about
-  members from the sign-in provider.
-- For the adviser, a wording in the app: the notice "Others see your changes
-  after a reload." (`live-messages.ts`, `unavailable`) is not what happens when
-  only this person has no live connection. `live-unavailable.spec.ts` shows that
-  others who are live see the save at once, and that it is this person who sees
-  the others' changes only after a reload. The page says it that way.
+- Done: parts 1 to 3. Part 3 wrote `self-hosting/users.md` and `email.md`, both
+  in the sidebar after `accounts-and-settings.md`, which is up to date: the three
+  ways in, Accounts by invitation, one's own account, a forgotten password, the
+  dashboard with its places, and every instance setting. The table was compared by
+  hand with `INSTANCE_SETTINGS` in `features/instance/settings.rs` and with the
+  page: seven settings, then the sections Email, Single sign-on and Updates.
+- Beside them: `configuration.md` links the pages and says Star on GitHub;
+  `backup-and-upgrade.md` said that everything is in the database, and now names
+  `secret.key`, which a PostgreSQL dump does not have; `https-and-proxy.md` says
+  that links in emails need the public address; `docker.md`, `teams.md` and
+  `discussions.md` link the new pages.
+- What shows it (`crates/dbtablesketch-server/tests/` unless named):
+  - Users: `instance_invitations.rs`, `user_suspension.rs`, `instance_admins.rs`,
+    `account_deletion_by_admin.rs`, `account_deletion_teams.rs`, and the
+    `users-*` specs in `apps/web/tests/server/`.
+  - Email: `email_settings.rs`, `email_queue.rs`, `invitation_mails.rs`,
+    `password_reset.rs`, `email_confirmation.rs`, `notifications.rs`; every kind
+    of mail in `src/features/email/mail_text.rs`, the limits in
+    `invitations/mail_limits.rs`, `password_reset/requests.rs` and
+    `email_confirmation/mail_limit.rs`.
+- CI: `187e1a78` had no failure when this part pushed; `wasm` and one CodeQL
+  analysis ran and the website and app jobs had not started, and the push cancels
+  them. CI on this part's commit is open: part 4 reads it first. Not run yet:
+  `configuration-page.test.ts` and `docs-page-order.test.ts` with the changed
+  pages. Passed here: format, lint, the site's type check, `links.ts` and
+  `no-em-dash.ts`. The type check of `apps/web` was not run (no WASM here).
+- Left: parts 4 and 5.
+- For part 4:
+  - `accounts-and-settings.md` names **Single sign-on** (below the table of
+    settings), **Keep log for days** and "a sign-in provider" (end of Updates)
+    without links: add them. Its Signing in says 30 days, which is not so after
+    signing in at the provider, and Your account leaves out connecting to it and
+    accounts without a password.
+  - `email.md` has the notice about connecting a provider, but not that Forgot
+    password sends an account without a password a mail that names the provider in
+    place of a link (`NoPasswordMail`). Its section The secret key speaks of the
+    mail server's password; the provider's client secret is encrypted with it too.
+  - `configuration.md` links email from `DBTABLESKETCH_SMTP_HOST`: do the same
+    for `DBTABLESKETCH_SSO_ISSUER`.
+  - From part 2: `live-editing.md#live-editing-is-not-available` says that a proxy
+    often does not let the live connection through, without a link: add one to what
+    a proxy has to pass (WebSocket on `/api/diagrams/<id>/live`). `teams.md` has
+    the team's audit log in its roles table without a link, and says nothing about
+    members from the sign-in provider.
+- For the adviser, wordings in the app:
+  - `adminCannotDeleteAccount` in `en.ts` says "The instance admin cannot delete
+    their account.", but only the last admin sees it, and another admin can delete
+    theirs. The menu under Users says it right: "You are the last admin. Make
+    somebody else an admin first."
+  - From part 2: the notice "Others see your changes after a reload."
+    (`live-messages.ts`, `unavailable`) is not what happens when only this person
+    has no live connection: others who are live see the save at once, and this
+    person sees theirs only after a reload (`live-unavailable.spec.ts`).
 - Decisions: D1 to D4, none new.
-- Files: `docs/wiki/working-together/`, `docs/wiki/editor/`,
-  `docs/wiki/index.md`, `website/lib/docs/keyboard-shortcuts-page.test.ts`.
+- Files: `docs/wiki/self-hosting/`, `docs/wiki/working-together/teams.md`,
+  `docs/wiki/working-together/discussions.md`.
 - Open questions: none.

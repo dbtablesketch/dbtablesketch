@@ -6,8 +6,9 @@ description: Every setting of a DBTableSketch server, with its default and three
 A server needs no configuration to start. These settings are read once, when
 it starts, so restart it after a change.
 
-Who can sign up, the playground and the update check are not here. The admin
-sets those [in the app](./accounts-and-settings.md#instance-settings).
+Who can sign up, the playground and the update check are not here. An admin
+sets those [in the app](./accounts-and-settings.md#instance-settings). Email and
+single sign-on can be set in both places, and what is set here wins.
 
 ## Three ways to set a value
 
@@ -38,8 +39,8 @@ environment variable, then the file.
 | `DBTABLESKETCH_DATABASE_URL` | Not set | The database. Without it, a SQLite file in the data folder. See [Database](./database.md) |
 | `DBTABLESKETCH_DATABASE_CONNECT_SECONDS` | `30` | How long to wait for PostgreSQL when the server starts, in seconds |
 | `DBTABLESKETCH_MAX_DIAGRAM_BYTES` | `67108864` | The largest diagram the server saves, in bytes. The default is 64 MiB |
-| `DBTABLESKETCH_SECRET_KEY` | Not set | The key that encrypts the passwords the server stores for other services: 64 hexadecimal characters. Without it, the server makes `secret.key` in the data folder. Keep it: with another key those passwords must be entered again |
-| `DBTABLESKETCH_SMTP_HOST` | Not set | The mail server's host, without a port. It turns email on, which also needs `DBTABLESKETCH_PUBLIC_URL` |
+| `DBTABLESKETCH_SECRET_KEY` | Not set | The key that encrypts the passwords the server stores for other services: 64 hexadecimal characters. Without it, the server makes `secret.key` in the data folder. Keep it: with another key those passwords must be entered again. See [The secret key](./email.md#the-secret-key) |
+| `DBTABLESKETCH_SMTP_HOST` | Not set | The mail server's host, without a port. It turns [email](./email.md) on, which also needs `DBTABLESKETCH_PUBLIC_URL` |
 | `DBTABLESKETCH_SMTP_PORT` | Not set | The mail server's port. Without it, 587 for `starttls`, 465 for `tls` and 25 for `none` |
 | `DBTABLESKETCH_SMTP_SECURITY` | Not set | How the connection to the mail server is protected: `starttls`, `tls` or `none`. Without it, `starttls` |
 | `DBTABLESKETCH_SMTP_USERNAME` | Not set | The username at the mail server. It needs `starttls` or `tls` |
@@ -101,7 +102,6 @@ the limit of your [proxy](./https-and-proxy.md) if it has one.
 DBTableSketch is under the [AGPL-3.0](../../../LICENSE). If you run a changed
 copy for others, the license asks you to offer them its source code. The
 setup page, the sign-in page, the list of diagrams and **Help > About** have a
-**Source code** link. Set `DBTABLESKETCH_SOURCE_URL` to where your source code
-is, and they all lead there.
-
-Without it, the link opens the source of the exact version you run.
+link **Star on GitHub**, which opens the source of the exact version you run.
+Set `DBTABLESKETCH_SOURCE_URL` to where your source code is: the link then says
+**Source code** and leads there.

@@ -115,7 +115,9 @@ Deleting the diagram deletes its discussions.
 
 ## Emails
 
-On a server that sends email, you hear of discussions while you are away:
+On a server that [sends email](../self-hosting/email.md), you hear of
+discussions while you are away, once your address is
+[confirmed](../self-hosting/email.md#confirm-your-address):
 
 - when somebody mentions you;
 - when somebody writes in a discussion that you started, wrote in or were
