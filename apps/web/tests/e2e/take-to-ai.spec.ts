@@ -108,7 +108,7 @@ for (const side of sides) {
     expect(tables).toContain("users");
     expect(tables.length).toBeLessThan(17);
     expect(text).toContain("- group Accounts: `accounts`");
-    await expect(takenSize(page)).toContainText(new RegExp(`^${tables.length} tables, `));
+    await expect(takenSize(page)).toContainText(new RegExp(`^${tables.length} tables?, `));
   });
 
   test(`AI-10.2 Copy takes exactly the shown text, with the question and the ids (${side})`, async ({
