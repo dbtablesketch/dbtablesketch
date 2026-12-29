@@ -111,6 +111,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
   `configuration-page.test.ts` and `docs-page-order.test.ts` with the changed
   pages. Passed here: format, lint, the site's type check, `links.ts` and
   `no-em-dash.ts`. The type check of `apps/web` was not run (no WASM here).
+- Checked by the adviser on the commit `99ce77a1`: the pages on accounts, users and email agree with the limits, link lifetimes, retries and names of buttons in the server and the app.
 - Left: parts 4 and 5.
 - For part 4:
   - `accounts-and-settings.md` names **Single sign-on** (below the table of

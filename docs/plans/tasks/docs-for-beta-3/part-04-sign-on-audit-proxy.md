@@ -17,6 +17,10 @@ An admin connects a provider and sees who changed what.
 - CI signs in at a real Keycloak (`grep -n Keycloak .github/workflows/ci.yml`), so its steps can be written; steps for another provider only as far as the standard goes.
 - Live editing needs WebSocket: `https-and-proxy.md` has examples of proxies, some of which need two more lines for it. The app says once when live editing is not available.
 - Upgrading several servers on one database: only what a test shows.
+- The adviser read parts 2 and 3 and found nothing to change in them; follow the list "For part 4" in Handoff.
+- The two wordings of the app that Handoff names (`adminCannotDeleteAccount` in `en.ts`, `unavailable` in `live-messages.ts`) are mended in part 5, not here. Keep both in Handoff.
+- `patch-contract-and-prompts` (#1285) merges soon and adds `/agents.md`, Tools > AI prompts and the page of the patch format. They belong to 0.5.0, but are in the beta when it is made after that merge: part 5 decides with develop as it is then.
+- Begin with the check runs of `99ce77a1`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
