@@ -25,7 +25,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-3 py-1 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-key" />
-            -- in early development, follow along on GitHub
+            -- in early development<span className="max-sm:hidden">, follow along on GitHub</span>
           </a>
           <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
             Design your database on a{" "}
@@ -55,7 +55,8 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             )}
           </div>
           <p className="font-mono text-xs text-fd-muted-foreground">
-            runs in your browser · no account needed · AGPL-3.0
+            runs in your browser · no account needed ·{" "}
+            <span className="whitespace-nowrap">AGPL-3.0</span>
           </p>
         </div>
         <ErDiagramIllustration />

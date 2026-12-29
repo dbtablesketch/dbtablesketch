@@ -1,14 +1,6 @@
 "use client";
 
-import {
-  ArrowLeftIcon,
-  ArrowLeftRightIcon,
-  ArrowRightIcon,
-  MousePointer2Icon,
-  PauseIcon,
-  PlayIcon,
-} from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowLeftIcon, ArrowLeftRightIcon, ArrowRightIcon, MousePointer2Icon } from "lucide-react";
 
 import {
   demoBoard,
@@ -21,31 +13,12 @@ import {
 } from "@/lib/landing/design-demo-frames";
 import { cn } from "@/lib/utils";
 
+import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
 import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-table-card";
-
-/** How long the finished diagram stands before the demo first plays. */
-const firstWaitMs = 900;
 
 /** Every line of the finished code, so the panel keeps its height while lines come and go. */
 const codeLineHeight = 24;
 const codeMinHeight = (usersCodeLines.length + finishedDemoFrame.codeLines.length) * codeLineHeight;
-
-const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
-
-function subscribeToReducedMotion(onChange: () => void) {
-  const mediaQuery = window.matchMedia(reducedMotionQuery);
-  mediaQuery.addEventListener("change", onChange);
-  return () => mediaQuery.removeEventListener("change", onChange);
-}
-
-/** Whether the visitor asks for less motion; true on the server, so nothing plays by itself. */
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeToReducedMotion,
-    () => window.matchMedia(reducedMotionQuery).matches,
-    () => true,
-  );
-}
 
 /** One line of DBML: keywords in blue, types and comments muted, settings amber. */
 function DbmlLine({ text }: { text: string }) {
@@ -199,39 +172,7 @@ const directionLabels = {
  * until the visitor presses Play.
  */
 export function DesignDemo() {
-  const container = useRef<HTMLDivElement>(null);
-  const prefersReducedMotion = usePrefersReducedMotion();
-  const [isInView, setIsInView] = useState(false);
-  /** What the visitor chose with the button; null leaves it to their motion setting. */
-  const [chosenPlaying, setChosenPlaying] = useState<boolean | null>(null);
-  /** Null before the demo has played, when the finished diagram shows. */
-  const [frameIndex, setFrameIndex] = useState<number | null>(null);
-
-  const isPlaying = chosenPlaying ?? !prefersReducedMotion;
-  const frame = frameIndex === null ? finishedDemoFrame : demoFrames[frameIndex]!;
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => setIsInView(entries.at(-1)?.isIntersecting ?? false),
-      { threshold: 0.4 },
-    );
-    if (container.current) {
-      observer.observe(container.current);
-    }
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!isPlaying || !isInView) {
-      return;
-    }
-    const waitMs = frameIndex === null ? firstWaitMs : demoFrames[frameIndex]!.durationMs;
-    const timer = setTimeout(() => {
-      setFrameIndex(frameIndex === null ? 0 : (frameIndex + 1) % demoFrames.length);
-    }, waitMs);
-    return () => clearTimeout(timer);
-  }, [isPlaying, isInView, frameIndex]);
-
+  const { container, frame, isPlaying, togglePlaying } = useDemoPlayback(demoFrames);
   return (
     <div
       ref={container}
@@ -250,19 +191,12 @@ export function DesignDemo() {
       <div className="flex flex-col items-center justify-center gap-1 font-mono text-xs text-fd-muted-foreground">
         <DirectionArrow direction={frame.direction} />
         <span>{frame.direction === null ? "in sync" : directionLabels[frame.direction]}</span>
-        <button
-          type="button"
-          onClick={() => setChosenPlaying(!isPlaying)}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-md border bg-fd-card px-2 py-1 text-fd-foreground transition-colors hover:bg-fd-accent"
-        >
-          {isPlaying ? (
-            <PauseIcon aria-hidden="true" className="size-3" />
-          ) : (
-            <PlayIcon aria-hidden="true" className="size-3" />
-          )}
-          {isPlaying ? "Pause" : "Play"}
-          <span className="sr-only"> the demo</span>
-        </button>
+        <DemoPlayButton
+          isPlaying={isPlaying}
+          onToggle={togglePlaying}
+          demoName="the demo"
+          className="mt-2"
+        />
       </div>
       <figure
         data-two-ways="code"

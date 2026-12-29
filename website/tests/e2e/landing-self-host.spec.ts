@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { docsPageOrder } from "../../lib/docs/docs-page-order";
+import { serverSlides } from "../../lib/landing/showcase-slides";
 import { basePath } from "../../playwright.config";
 
 const wikiFolder = join(import.meta.dirname, "..", "..", "..", "docs", "wiki");
@@ -21,6 +22,13 @@ test.describe("Landing page self-hosting", () => {
       await expect(hero.getByRole("link", { name: "Open the app" })).toBeVisible();
       const selfHost = hero.getByRole("link", { name: "Self-host" });
       await expect(selfHost).toHaveAttribute("href", downloadPath);
+
+      const workTogether = page.locator("section#work-together");
+      await expect(workTogether.locator("[data-server-feature-list] > li")).toHaveCount(6);
+      await expect(workTogether.getByRole("link", { name: "Run your own server" })).toHaveAttribute(
+        "href",
+        downloadPath,
+      );
 
       const quickStart = page.locator("section#quick-start");
       const tabList = quickStart.getByRole("tablist");
@@ -81,6 +89,50 @@ test.describe("Landing page self-hosting", () => {
   );
 
   test(
+    "WS-07.9 with a release the server's screenshots can be looked through",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      await page.goto(`${basePath}/`);
+      const workTogether = page.locator("section#work-together");
+      for (const slide of serverSlides) {
+        await workTogether.getByRole("tab", { name: slide.label }).click();
+        const screenshot = workTogether.getByRole("img", { name: slide.imageDescription });
+        await expect(screenshot).toHaveAttribute(
+          "src",
+          `${basePath}/landing/${slide.id}-light.webp`,
+        );
+        await expect
+          .poll(() => screenshot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+      }
+    },
+  );
+
+  test(
+    "WS-07.9 with a release the team demo plays in view and can be paused",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(`${basePath}/`);
+      const demo = page.locator("[data-team-demo]");
+      await demo.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      // It starts over without the added columns, then each person adds one.
+      await expect(demo.getByText("total", { exact: true })).toHaveCount(0);
+      await expect(demo.getByText("name", { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(demo.getByText("total", { exact: true })).toBeVisible({ timeout: 15_000 });
+      await demo.getByRole("button", { name: "Pause the team demo" }).click();
+      await expect(demo).toHaveAttribute("data-team-demo", "paused");
+
+      // With reduced motion it stands still on the finished picture.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(`${basePath}/`);
+      await expect(demo).toHaveAttribute("data-team-demo", "paused");
+      await expect(demo.getByText("total", { exact: true })).toBeVisible();
+    },
+  );
+
+  test(
     "WS-07.9 with a release every quick start panel shows without JavaScript",
     { tag: "@with-release" },
     async ({ browser }) => {
@@ -105,6 +157,7 @@ test.describe("Landing page self-hosting", () => {
       await expect(hero.getByRole("link", { name: "Open the app" })).toBeVisible();
       await expect(hero.getByRole("link", { name: "Self-host" })).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText("Self-host");
+      await expect(page.locator("section#work-together")).toHaveCount(0);
 
       const quickStart = page.locator("section#quick-start");
       await expect(quickStart.getByRole("tablist")).toHaveCount(0);

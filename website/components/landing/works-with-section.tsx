@@ -1,20 +1,10 @@
-import { DatabaseIcon, FileIcon } from "lucide-react";
+import { DatabaseIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import {
-  exportFormats,
-  hostedDatabases,
-  importFormats,
-  supportedDatabases,
-} from "@/lib/landing/product-facts";
+import { hostedDatabases, supportedDatabases } from "@/lib/landing/product-facts";
 import { cn } from "@/lib/utils";
 
 import { SectionHeading } from "./section-heading";
-
-/** Every file format name the editor reads or writes, each once, imports first. */
-function fileFormatNames(): string[] {
-  return [...new Set([...importFormats, ...exportFormats].map((format) => format.name))];
-}
 
 const badgeClassName =
   "inline-flex items-center gap-2 rounded-md border bg-fd-card font-mono text-fd-foreground shadow-sm";
@@ -40,8 +30,8 @@ function BadgeGroup({
 }
 
 /**
- * The databases and formats the editor works with today, as text badges with no logos (07-site.md,
- * Works with). Static and wrapped, so each name is read once and the lists count true (WS-02.3).
+ * The databases the editor works with today, as text badges with no logos (07-site.md,
+ * Works with). Static and wrapped, so each name is read once and a test can count them (WS-02.3).
  */
 export function WorksWithSection() {
   return (
@@ -54,7 +44,7 @@ export function WorksWithSection() {
         headingId="works-with-heading"
         query="SELECT name FROM databases;"
         title="Works with"
-        description="The databases whose schemas DBTableSketch imports and exports today, and the files it reads and writes."
+        description="Draw for these databases, import their dumps and export their SQL."
       />
       <div className="mt-10 flex flex-col gap-8">
         <BadgeGroup caption="databases" captionId="works-with-databases">
@@ -83,16 +73,6 @@ export function WorksWithSection() {
             {hostedDatabases.map((hostedDatabase) => (
               <li key={hostedDatabase} className={cn(badgeClassName, "px-3 py-1.5 text-sm")}>
                 {hostedDatabase}
-              </li>
-            ))}
-          </ul>
-        </BadgeGroup>
-        <BadgeGroup caption="file formats" captionId="works-with-file-formats">
-          <ul aria-labelledby="works-with-file-formats" className="flex flex-wrap gap-2">
-            {fileFormatNames().map((formatName) => (
-              <li key={formatName} className={cn(badgeClassName, "px-3 py-1.5 text-sm")}>
-                <FileIcon aria-hidden="true" className="size-3.5 text-fd-muted-foreground" />
-                {formatName}
               </li>
             ))}
           </ul>

@@ -168,7 +168,7 @@ const featureCards: FeatureCard[] = [
     id: "saving",
     title: "Saving on this device",
     description:
-      "Diagrams autosave in the browser or in a linked file or folder on this device. Nothing is sent to a server.",
+      "Diagrams autosave in the browser or in a linked file or folder on this device. Tag a version before a big change, and go back to it any time. Nothing is sent to a server.",
     Icon: HardDriveIcon,
     scene: SavingScene,
   },

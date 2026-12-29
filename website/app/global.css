@@ -45,6 +45,20 @@
   --row-alternate: #f3f7fd;
   --grid-line: rgb(29 78 216 / 0.06);
   --grid-line-strong: rgb(29 78 216 / 0.12);
+
+  /* The app's table colors (packages/ui/src/theme.css), for the template pictures. */
+  --table-blue: #2563eb;
+  --table-sky: #0284c7;
+  --table-cyan: #0891b2;
+  --table-teal: #0d9488;
+  --table-green: #16a34a;
+  --table-lime: #65a30d;
+  --table-amber: #d97706;
+  --table-orange: #ea580c;
+  --table-rose: #e11d48;
+  --table-pink: #db2777;
+  --table-violet: #7c3aed;
+  --table-slate: #475569;
 }
 
 /* Dark mode: the app's neutral near-black, with grey cards and visible borders
@@ -73,6 +87,19 @@
   --row-alternate: #28292d;
   --grid-line: rgb(205 207 215 / 0.045);
   --grid-line-strong: rgb(205 207 215 / 0.09);
+
+  --table-blue: #60a5fa;
+  --table-sky: #38bdf8;
+  --table-cyan: #22d3ee;
+  --table-teal: #2dd4bf;
+  --table-green: #4ade80;
+  --table-lime: #a3e635;
+  --table-amber: #fbbf24;
+  --table-orange: #fb923c;
+  --table-rose: #fb7185;
+  --table-pink: #f472b6;
+  --table-violet: #a78bfa;
+  --table-slate: #94a3b8;
 }
 
 @layer base {
@@ -210,22 +237,31 @@
   }
 }
 
-/* Numbers (components/landing/numbers-section.tsx): each figure rises a little as it scrolls into
-   view, by transform only, so it is always readable and never shifts the layout. Only where the
-   browser drives animations by scrolling; elsewhere, and with reduced motion on, it stands still. */
-@keyframes number-figure-rise {
+/* The showcase (components/landing/feature-showcase.tsx): the line over the shown slide's tab fills
+   until the next one, and the caption rises as it changes. With reduced motion on, neither moves. */
+@keyframes showcase-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes showcase-caption-rise {
   from {
     transform: translateY(0.75rem);
   }
 }
 
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .number-figure {
-      animation: number-figure-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 80%;
-    }
+.showcase-progress {
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .showcase-progress {
+    animation: showcase-progress linear both;
+  }
+
+  .showcase-caption {
+    animation: showcase-caption-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 

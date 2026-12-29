@@ -1,19 +1,23 @@
 import { GitHubLogoIcon } from "@radix-ui/react-icons";
+import { MousePointer2Icon } from "lucide-react";
 
+import type { ShownRelease } from "@/lib/download/shown-release";
 import { repositoryUrl } from "@/lib/community-links";
+import { appUrl } from "@/lib/layout.shared";
 
 import { SectionHeading } from "./section-heading";
 
-const projectRecord: [field: string, value: string][] = [
-  ["license", "AGPL-3.0"],
-  ["price", "free, every feature"],
-  ["plans_and_limits", "none"],
-  ["runs_on", "your browser"],
-  ["source", "github.com/shibbirweb/dbtablesketch"],
-];
+function projectRecord(hasServer: boolean): [field: string, value: string][] {
+  return [
+    ["license", "AGPL-3.0"],
+    ["price", "free, every feature"],
+    ["plans_and_limits", "none"],
+    ["runs_on", hasServer ? "your browser or your own server" : "your browser"],
+  ];
+}
 
-/** The project's terms as one database record. */
-export function OpenSourceSection() {
+/** The project's terms as one database record, and the page's last way into the app. */
+export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease | null }) {
   return (
     <section
       id="open-source"
@@ -27,20 +31,29 @@ export function OpenSourceSection() {
           title="Free for everyone, every feature"
           description="Open source under the AGPL-3.0. No plans, paid tiers or limits."
         />
-        <a
-          href={repositoryUrl}
-          className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-5 py-2.5 text-sm font-medium transition-colors hover:bg-fd-accent"
-        >
-          <GitHubLogoIcon aria-hidden="true" className="size-4" />
-          Star on GitHub
-        </a>
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={appUrl}
+            className="inline-flex items-center gap-2 rounded-md bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
+          >
+            <MousePointer2Icon aria-hidden="true" className="size-4" />
+            Open the app
+          </a>
+          <a
+            href={repositoryUrl}
+            className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-5 py-2.5 text-sm font-medium transition-colors hover:bg-fd-accent"
+          >
+            <GitHubLogoIcon aria-hidden="true" className="size-4" />
+            Star on GitHub
+          </a>
+        </div>
       </div>
       <div className="overflow-hidden rounded-lg border bg-fd-card font-mono text-sm">
         <p className="border-b bg-blueprint-soft px-4 py-2 text-xs text-fd-foreground">
           project · 1 row
         </p>
         <dl>
-          {projectRecord.map(([field, value]) => (
+          {projectRecord(shownRelease !== null).map(([field, value]) => (
             <div
               key={field}
               className="grid border-b last:border-b-0 even:bg-row-alternate sm:grid-cols-[11rem_1fr]"

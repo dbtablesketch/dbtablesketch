@@ -1,0 +1,178 @@
+// The slides of the landing page's two slideshows: real screenshots of the editor with the Online shop
+// template, each relationship line in the color of the table it points to, as `public/landing/<id>-light.webp` and `<id>-dark.webp`, 2160 by 1290 pixels.
+// Take them again when the editor's look changes.
+
+export type ShowcaseSlide = {
+  id: string;
+  /** The tab's label. */
+  label: string;
+  title: string;
+  description: string;
+  /** What the screenshot shows, for people who cannot see it. */
+  imageDescription: string;
+  /** The app's table color that glows behind the slide (`--table-*` in global.css). */
+  glowColor: string;
+  /** The part that stays in view where phones crop the picture (CSS object-position). */
+  focus: string;
+  /** How long it shows before the next one. */
+  durationMs: number;
+};
+
+const durationMs = 6000;
+
+export const showcaseSlides: readonly ShowcaseSlide[] = [
+  {
+    id: "canvas",
+    label: "Canvas",
+    title: "The whole schema on one canvas",
+    description:
+      "Tables in groups, notes, and relationship lines in 12 colors, so you can follow each one.",
+    imageDescription:
+      "The editor with 18 tables in four groups, joined by relationship lines in different colors, and the list of tables on the left.",
+    glowColor: "blue",
+    focus: "60% 50%",
+    durationMs,
+  },
+  {
+    id: "tables",
+    label: "Tables",
+    title: "Shape every column in place",
+    description:
+      "Set names, types, keys, defaults and indexes in the side panel, and the table on the canvas changes with you.",
+    imageDescription:
+      "The orders table open in the side panel, with a row to edit each column, its status values and its indexes, and the same table selected on the canvas.",
+    glowColor: "sky",
+    focus: "0% 50%",
+    durationMs,
+  },
+  {
+    id: "code",
+    label: "Code",
+    title: "Canvas and code, side by side",
+    description:
+      "Split shows the DBML beside the diagram. Select a table on one side and find it on the other.",
+    imageDescription:
+      "Split view: the DBML of the orders table on the left, and the same table selected on the canvas.",
+    glowColor: "violet",
+    focus: "18% 50%",
+    durationMs,
+  },
+  {
+    id: "issues",
+    label: "Checks",
+    title: "Mistakes found while you draw",
+    description:
+      "A foreign key without an index, a table without a primary key, a missing relationship: fix each one with a click.",
+    imageDescription:
+      "The Issues panel beside the canvas, with three warnings and a button to fix each.",
+    glowColor: "amber",
+    focus: "100% 50%",
+    durationMs,
+  },
+  {
+    id: "docs",
+    label: "Docs",
+    title: "Documentation you never write twice",
+    description:
+      "Every table with its types, keys and comments, made from the diagram. Search it, or download it as a PDF.",
+    imageDescription:
+      "The documentation page of the products table: its columns with type, default, key and comment.",
+    glowColor: "teal",
+    focus: "55% 50%",
+    durationMs,
+  },
+  {
+    id: "present",
+    label: "Present",
+    title: "Explain it in the meeting",
+    description:
+      "Present shows the diagram alone. Point with a laser, and draw on it with a pen, arrows and boxes.",
+    imageDescription:
+      "The diagram in presentation mode, with a red box around the orders table, a red arrow to it and the drawing tools below.",
+    glowColor: "rose",
+    focus: "45% 50%",
+    durationMs,
+  },
+  {
+    id: "export",
+    label: "Export",
+    title: "Take it with you",
+    description: "SQL, migrations, DBML, images and documents, all from one menu.",
+    imageDescription:
+      "The File menu open at Export, listing SQL for five databases, images, code and documents.",
+    glowColor: "green",
+    focus: "22% 50%",
+    durationMs,
+  },
+];
+
+/** A server of one's own (0.1.0-beta.3 in Docker), with a team of five example people. */
+export const serverSlides: readonly ShowcaseSlide[] = [
+  {
+    id: "server-live",
+    label: "Live",
+    title: "Everyone on the same canvas",
+    description:
+      "See who is here and where they point. Each change shows up for everybody as it is made.",
+    imageDescription:
+      "The editor on a server: the avatars of Raihan and Rezaul in the top bar, and their pointers with their names on the canvas.",
+    glowColor: "pink",
+    focus: "52% 50%",
+    durationMs,
+  },
+  {
+    id: "server-dashboard",
+    label: "Diagrams",
+    title: "Your team's diagrams in one place",
+    description: "Sort them into folders, star the ones you need, and switch between your teams.",
+    imageDescription:
+      "The dashboard of a team, with two folders and a card with a picture for each diagram.",
+    glowColor: "blue",
+    focus: "20% 50%",
+    durationMs,
+  },
+  {
+    id: "server-access",
+    label: "Access",
+    title: "You decide who can do what",
+    description:
+      "Let people and groups view, comment or edit, invite a guest, or make a diagram public with a link.",
+    imageDescription:
+      "The Manage access dialog, with a level for everyone, for a group and for single people, an invited guest, and the choice between private and public.",
+    glowColor: "green",
+    focus: "50% 50%",
+    durationMs,
+  },
+  {
+    id: "server-discussions",
+    label: "Discussions",
+    title: "Talk where the tables are",
+    description:
+      "Ask about a table, answer beside it, and resolve it once it is settled. Badges show where people are talking.",
+    imageDescription:
+      "A discussion about the orders table in the panel beside the canvas, with messages from Raihan, Shibbir and Rezaul.",
+    glowColor: "violet",
+    focus: "100% 50%",
+    durationMs,
+  },
+  {
+    id: "server-team",
+    label: "Teams",
+    title: "Bring your team in with a link",
+    description: "Invite people by link or email, and make them members or admins.",
+    imageDescription:
+      "The settings of a team: its members with their roles, and a button to invite more.",
+    glowColor: "amber",
+    focus: "65% 50%",
+    durationMs,
+  },
+];
+
+/**
+ * How many places a slide is from the shown one, the short way round: 0 is shown, -1 stands on its
+ * left and 1 on its right.
+ */
+export function slideOffset(slideIndex: number, shownIndex: number, slideCount: number): number {
+  const ahead = (slideIndex - shownIndex + slideCount) % slideCount;
+  return ahead > slideCount / 2 ? ahead - slideCount : ahead;
+}

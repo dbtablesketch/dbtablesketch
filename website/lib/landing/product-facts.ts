@@ -156,10 +156,3 @@ export const exportFormatGroups: readonly ExportFormatGroup[] = [
 export const exportFormats: readonly ExportFormat[] = exportFormatGroups.flatMap(
   (group) => group.formats,
 );
-
-/** The numbers the landing page shows, each the length of the list it links to. */
-export const productCounts = {
-  databases: supportedDatabases.length,
-  importFormats: importFormats.length,
-  exportFormats: exportFormats.length,
-};

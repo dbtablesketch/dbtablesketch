@@ -1,30 +1,12 @@
 // The landing page for the first beta (WS-02, docs/plans/07-site.md): every section says only
 // what the static mode editor does today. Each test opens its own page.
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
-import {
-  exportFormats,
-  importFormats,
-  productCounts,
-  supportedDatabases,
-} from "../../lib/landing/product-facts";
+import { exportFormats, importFormats, supportedDatabases } from "../../lib/landing/product-facts";
+import { diagramTemplates } from "../../lib/landing/diagram-templates";
+import { showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath, siteOrigin } from "../../playwright.config";
 import { expectPathname } from "./app-deep-links";
-
-/** What each number on the page counts: its figure and the items of the list it links to. */
-const numberedLists = [
-  { numberId: "databases", count: productCounts.databases, itemSelector: "[data-database]" },
-  {
-    numberId: "import-formats",
-    count: productCounts.importFormats,
-    itemSelector: "[data-import-format]",
-  },
-  {
-    numberId: "export-formats",
-    count: productCounts.exportFormats,
-    itemSelector: "[data-export-format]",
-  },
-];
 
 /** True when a URL the page loads or points a resource at belongs to this site. */
 function isSiteUrl(resourceUrl: string): boolean {
@@ -45,25 +27,6 @@ function isHostAnalyticsUrl(resourceUrl: string): boolean {
 }
 
 /**
- * Watches for the end of a scroll that leaves the section's top in the viewport. The page scrolls
- * smoothly, so a heading is in view well before the scroll ends; a scroll that ends elsewhere (the
- * jump back to a link before it is clicked) does not count.
- */
-async function watchScrollTo(section: Locator) {
-  const scrollWatch = await section.evaluateHandle((sectionElement) => {
-    const watch = { hasEnded: false };
-    document.addEventListener("scrollend", () => {
-      const sectionTop = sectionElement.getBoundingClientRect().top;
-      if (sectionTop >= 0 && sectionTop < window.innerHeight) {
-        watch.hasEnded = true;
-      }
-    });
-    return watch;
-  });
-  return { hasEnded: () => scrollWatch.evaluate((watch) => watch.hasEnded) };
-}
-
-/**
  * Whether this build shows a release (WS-07.2): the main build reads the real releases, so it has
  * the hero's Self-host link once a release has a Docker image, and these tests hold either way.
  */
@@ -72,21 +35,22 @@ async function hasShownRelease(page: Page): Promise<boolean> {
 }
 
 test.describe("Landing page", () => {
-  test("WS-02.1 the landing page shows its sections in the order of 07-site.md", async ({
-    page,
-  }) => {
+  test("WS-02.1 the landing page shows its sections in order", async ({ page }) => {
     await page.goto(`${basePath}/`);
     const sectionIds = await page
       .locator("section[id]")
       .evaluateAll((sections) => sections.map((section) => section.id));
     expect(sectionIds).toEqual([
       "hero",
+      "showcase",
       "how-it-works",
       "two-ways",
-      "quick-start",
+      "presentation",
       "works-with",
       "features",
-      "numbers",
+      "templates",
+      ...((await hasShownRelease(page)) ? ["work-together"] : []),
+      "quick-start",
       "open-source",
     ]);
 
@@ -162,35 +126,6 @@ test.describe("Landing page", () => {
     ).toEqual([]);
   });
 
-  test("WS-02.3 each number matches the list it links to", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    const numbers = page.locator("section#numbers");
-    await expect(numbers.getByRole("heading", { level: 2 })).toBeVisible();
-    await expect(numbers.locator("[data-number]")).toHaveCount(numberedLists.length);
-
-    for (const numberedList of numberedLists) {
-      const numberLink = numbers.locator(`a[data-number="${numberedList.numberId}"]`);
-      await expect(numberLink.locator("[data-number-figure]")).toHaveText(
-        String(numberedList.count),
-      );
-
-      const listHref = await numberLink.getAttribute("href");
-      expect(listHref).toMatch(/^#[a-z-]+$/);
-      const listedSection = page.locator(`section${listHref}`);
-      await expect(listedSection.locator(numberedList.itemSelector)).toHaveCount(
-        numberedList.count,
-      );
-
-      const scrollToList = await watchScrollTo(listedSection);
-      await numberLink.click();
-      await expect(page).toHaveURL(new RegExp(`${listHref}$`));
-      await expect(listedSection.getByRole("heading", { level: 2 })).toBeInViewport();
-      // Two numbers link to the same list: a click on the second while the page still scrolls
-      // there for the first leaves the page where the click was.
-      await expect.poll(() => scrollToList.hasEnded()).toBe(true);
-    }
-  });
-
   test("WS-02.1 the hero opens the app", async ({ page }) => {
     await page.goto(`${basePath}/`);
     const hero = page.locator("section").first();
@@ -219,6 +154,88 @@ test.describe("Landing page", () => {
     await openTheApp.click();
     await expectPathname(page, `${basePath}/app/`);
     await expect(page.getByRole("heading", { level: 1, name: "Your diagrams" })).toBeVisible();
+  });
+
+  test("WS-02.1 the showcase shows its screenshots in the page's theme", async ({ page }) => {
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.goto(`${basePath}/`);
+      const showcase = page.locator("section#showcase");
+      await showcase.scrollIntoViewIfNeeded();
+      for (const slide of showcaseSlides) {
+        await showcase.getByRole("tab", { name: slide.label }).click();
+        await expect(showcase.getByRole("heading", { level: 3 })).toHaveText(slide.title);
+        const screenshot = showcase.getByRole("img", { name: slide.imageDescription });
+        await expect(screenshot).toHaveAttribute(
+          "src",
+          `${basePath}/landing/${slide.id}-${theme}.webp`,
+        );
+        await expect
+          .poll(() => screenshot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+      }
+    }
+  });
+
+  test("WS-02.1 the showcase moves on by itself until a slide is picked", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`${basePath}/`);
+    const showcase = page.locator("section#showcase");
+    const stage = showcase.locator("[data-showcase]");
+    await stage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const tabs = showcase.getByRole("tab");
+    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
+
+    await tabs.nth(3).click();
+    await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
+    await expect(stage).toHaveAttribute("data-showcase", "paused");
+    await page.keyboard.press("ArrowRight");
+    await expect(tabs.nth(4)).toBeFocused();
+    await expect(tabs.nth(4)).toHaveAttribute("aria-selected", "true");
+    await showcase.getByRole("button", { name: "Next screenshot" }).click();
+    await expect(tabs.nth(5)).toHaveAttribute("aria-selected", "true");
+    await showcase.getByRole("button", { name: "Next screenshot" }).click();
+    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("WS-02.1 the presentation demo draws on the diagram and can be paused", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`${basePath}/`);
+    const demo = page.locator("[data-presentation-demo]");
+    const writtenText = demo.getByText("Every checkout starts here", { exact: true });
+    await demo.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    // It starts over on a clean diagram, then draws again.
+    await expect(writtenText).toHaveCount(0);
+    await expect(writtenText).toBeVisible({ timeout: 20_000 });
+    await demo.getByRole("button", { name: "Pause the presentation demo" }).click();
+    await expect(demo).toHaveAttribute("data-presentation-demo", "paused");
+
+    // With reduced motion it stands still with every drawing on it.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${basePath}/`);
+    await expect(demo).toHaveAttribute("data-presentation-demo", "paused");
+    await expect(writtenText).toBeVisible();
+    await expect(page.locator("[data-presentation-fact-list] > li")).toHaveCount(4);
+  });
+
+  test("WS-02.1 the templates section shows the app's templates", async ({ page }) => {
+    await page.goto(`${basePath}/`);
+    const templates = page.locator("section#templates");
+    await expect(templates.getByRole("heading", { level: 2 })).toBeVisible();
+    const cards = templates.locator("[data-template-list] > li");
+    await expect(cards).toHaveCount(diagramTemplates.length);
+    for (const [index, template] of diagramTemplates.entries()) {
+      await expect(cards.nth(index).getByRole("heading", { level: 3 })).toHaveText(template.name);
+    }
+  });
+
+  test("WS-02.1 a shared link has a preview image", async ({ page, request }) => {
+    await page.goto(`${basePath}/`);
+    const imageUrl = await page.locator('meta[property="og:image"]').getAttribute("content");
+    const imagePath = new URL(imageUrl ?? "").pathname;
+    expect(imagePath).toBe(`${basePath}/social-preview.png`);
+    expect((await request.get(imagePath)).status()).toBe(200);
   });
 
   test("WS-02.1 how it works lists every import and export format", async ({ page }) => {

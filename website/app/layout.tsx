@@ -18,12 +18,27 @@ const headingFont = Space_Grotesk({
 const codeFont = JetBrains_Mono({ subsets: ["latin"], variable: "--font-code", display: "swap" });
 
 export const metadata: Metadata = {
+  // Link previews need whole addresses; the Pages host also answers for the site's other domain.
+  metadataBase: new URL("https://shibbirweb.github.io"),
   title: {
     default: "DBTableSketch: design your database on a canvas or in code",
     template: "%s | DBTableSketch",
   },
   description:
     "An open source database diagram tool: draw tables and relationships on a canvas or write them as DBML, import a SQL dump, DBML or a Rails schema.rb and export SQL, DBML, JSON or an image, all in your browser.",
+  openGraph: {
+    type: "website",
+    siteName: "DBTableSketch",
+    images: [
+      {
+        url: `${basePath}/social-preview.png`,
+        width: 1200,
+        height: 630,
+        alt: "DBTableSketch: design your database on a canvas or in code",
+      },
+    ],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
