@@ -11,7 +11,7 @@ The advisor (the adviser session in the main folder) starts each part in a new s
 To start a part by hand, start a new session with one line:
 
 ```
-Continue large-diagram-pictures part N from docs/plans/tasks/large-diagram-pictures/README.md.
+Continue large-diagram-pictures part N from docs/plans/archive/large-diagram-pictures/README.md.
 ```
 
 The session then:
