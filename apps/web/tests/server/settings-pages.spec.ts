@@ -126,6 +126,7 @@ test("SV-05.5 a new instance shows sign-up off and the admin turns it on", async
   expect(await publicBefore.json()).toEqual({
     sign_up_open: false,
     email_on: false,
+    api_open: true,
     source_url: expect.any(String),
   });
 
@@ -137,6 +138,7 @@ test("SV-05.5 a new instance shows sign-up off and the admin turns it on", async
   expect(await publicAfter.json()).toEqual({
     sign_up_open: true,
     email_on: false,
+    api_open: true,
     source_url: expect.any(String),
   });
 });

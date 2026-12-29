@@ -53,6 +53,8 @@ export type PublicInstance = {
   providerName: string | null;
   /** False while only instance admins can sign in with a password (TM-08.8). */
   isPasswordSignInOn: boolean;
+  /** Whether the admin lets programs at the diagrams, those in a browser too (AP-10.8, MC-08.7). */
+  isApiOpen: boolean;
   sourceUrl: string | null;
 };
 
@@ -136,6 +138,7 @@ export class AuthClient {
       email_on?: unknown;
       provider_name?: unknown;
       password_sign_in?: unknown;
+      api_open?: unknown;
       source_url?: unknown;
     }>("GET", "/api/instance/public");
     const { source_url: sourceUrl, provider_name: providerName } = answer;
@@ -144,6 +147,7 @@ export class AuthClient {
       isEmailOn: answer.email_on === true,
       providerName: typeof providerName === "string" ? providerName : null,
       isPasswordSignInOn: answer.password_sign_in !== false,
+      isApiOpen: answer.api_open === true,
       sourceUrl: typeof sourceUrl === "string" && webAddress.test(sourceUrl) ? sourceUrl : null,
     };
   }

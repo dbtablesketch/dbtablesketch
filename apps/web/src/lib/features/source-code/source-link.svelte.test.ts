@@ -40,6 +40,7 @@ describe("SourceLink", () => {
         isEmailOn: false,
         providerName: null,
         isPasswordSignInOn: true,
+        isApiOpen: false,
         sourceUrl: "https://git.example.com/fork",
       },
     ]);
@@ -68,6 +69,7 @@ describe("SourceLink", () => {
           isEmailOn: false,
           providerName: null,
           isPasswordSignInOn: true,
+          isApiOpen: false,
           sourceUrl: null,
         },
       ]).readPublicInstance,

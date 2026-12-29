@@ -39,13 +39,18 @@ async function hasObjects(session: CoreSession): Promise<boolean> {
   return enums.length + schemas.length > 0;
 }
 
+export type EditorImportSource = ImportSource & {
+  /** Whether the diagram has no object, once the edits on their way are made (MC-08.5). */
+  isDiagramEmpty: () => Promise<boolean>;
+};
+
 export function createEditorImportSource({
   session,
   layout,
   index,
   viewport,
   startSession,
-}: EditorImportOptions): ImportSource {
+}: EditorImportOptions): EditorImportSource {
   const wholePatches = new Map<string, WholePatch>();
 
   async function parsePatch(patchText: string): Promise<ImportReading> {
@@ -69,6 +74,10 @@ export function createEditorImportSource({
   }
 
   return {
+    isDiagramEmpty: async () => {
+      await session.whenEditsSettle();
+      return !(await hasObjects(session));
+    },
     parse: (bytes, format, dialect) => {
       const patchText = patchTextOf(bytes, format);
       return patchText === null
@@ -80,7 +89,7 @@ export function createEditorImportSource({
       return session.discardImport(importId);
     },
     apply: async (importId, onConflict) => {
-      const isDiagramEmpty = index.bounds() === null;
+      const isCanvasEmpty = index.bounds() === null;
       const wholePatch = wholePatches.get(importId);
       // Somebody else may have added the first object since the changes were read.
       if (wholePatch === undefined || (await hasObjects(session))) {
@@ -91,7 +100,7 @@ export function createEditorImportSource({
       }
       // The first objects of an empty diagram are shown whole (CV-06.2); any other import leaves
       // the view where it is.
-      if (isDiagramEmpty) {
+      if (isCanvasEmpty) {
         viewport.fitTo(index.bounds());
       }
     },

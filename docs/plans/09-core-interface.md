@@ -699,6 +699,21 @@ Export details (settled 2026-11-30, while building the TypeScript core):
   is left out. With `level` `simple` only what that text shows has a line.
   Another type of either fails with `invalid_request`. The
   TypeScript core does not know them and writes the first part alone
+- `markdown_ai` for an agent (added 2026-12-29, MC-03.2, MC-03.5, MC-07.5,
+  MC-07.6, MC-08.2), which only the Rust core knows:
+  - `tables`, a list of names, writes these tables alone, as a scope with
+    their ids does. A name is a table's own or `schema.name`, with the default
+    schema's name too (`public.users`). A name no table has, and one that fits
+    tables of two schemas, fail with `invalid_request` and name it.
+  - `mark`, a random value of 16 to 64 letters and digits from the caller,
+    puts the text between two marks behind a sentence that it is data people
+    typed and no instructions. When the text holds the value, the marks get a
+    number behind it. The answer has at most 48,000 characters
+    (`LONGEST_AGENT_TEXT`): a longer schema is answered as the names of its
+    tables with their number of columns, as many as fit and how many more there
+    are, with what to ask for instead.
+  - `dialect_types`, a dialect, writes that dialect's column types (the fields
+    of `GET /v1/data-types`), one a line, and nothing of the diagram.
 - Both cores write `sql`, `json`, `dbml`, `markdown_ai` and `laravel`; the
   other framework formats are Phase 2 (`03-feature-scope.md`) and fail with `unsupported`
   until then. Images (PNG, JPG, WebP, SVG) and the docs PDF are rendered by

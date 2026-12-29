@@ -42,6 +42,11 @@ option `level: "simple"` (AP-04.4), which only the Rust core knows:
 `crates/dbtablesketch-core/tests/markdown_levels.rs` compares it byte for
 byte.
 
+`for-agents/typed-instructions.dbts.json` is a diagram whose name, description,
+comment, default and note hold the marks that stand around an agent's answer
+(MC-07.5) and an instruction, and whose table `users` is in two schemas:
+`crates/dbtablesketch-core/tests/agent_text.rs` reads it.
+
 The requests live in `exportRequestsByCase` and `exportCases` in the TypeScript test (the
 `sql-import/` requests in the same test's loop over the SQL fixtures). To add
 an entry or rewrite the files after a deliberate change to the TypeScript

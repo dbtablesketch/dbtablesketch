@@ -27,6 +27,7 @@
     isUsedByCodeEditor,
     matchesShortcut,
   } from "#lib/commands/shortcuts.ts";
+  import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
   import CodePane from "#lib/features/code-mode/code-pane.svelte";
   import { CodeActions, createCodeCommands } from "#lib/features/code-mode/code-actions.ts";
   import { CodeJump } from "#lib/features/code-mode/code-jump.svelte.ts";
@@ -1793,6 +1794,7 @@
     {preferences}
     canWriteFiles={storage.files.canWriteFiles}
     {viewPreferences}
+    {agentToolsPreference}
   />
   <FileChangedDialog
     isOpen={saving.isFileChangedOpen}

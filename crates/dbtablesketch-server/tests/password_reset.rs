@@ -318,7 +318,10 @@ async fn ac_05_1_the_public_answer_says_only_whether_email_is_on() {
     assert_eq!(answer["email_on"], true);
     let mut names: Vec<&String> = answer.as_object().expect("an object").keys().collect();
     names.sort();
-    assert_eq!(names, ["email_on", "sign_up_open", "source_url"]);
+    assert_eq!(
+        names,
+        ["api_open", "email_on", "sign_up_open", "source_url"]
+    );
 
     reset
         .server
