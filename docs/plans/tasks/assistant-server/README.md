@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/assistant-server` | 2026-12-29 |
 | Branch | `feat/assistant-server` from `origin/develop` at `90bc0025`; each part pulls it first | 2026-12-29 |
 | Commits | `<type>:[#191] summary` | 2026-12-29 |
-| Pull request | PULL_REQUEST (draft; part 9 marks it ready) | 2026-12-29 |
+| Pull request | #1366 (draft; part 9 marks it ready) | 2026-12-29 |
 | CI | every part | 2026-12-29 |
 | Issues | #191 (AI-01), with #193 (AI-03), #195 (AI-05), #196 (AI-06), #199 (AI-09) and #201 (AI-11); part sub-issues #1357 to #1365 (label `part`) | 2026-12-29 |
 | Criteria | AI-01.1 to AI-01.3, AI-03.2, AI-05.1, AI-05.4, AI-06.1, AI-06.3 to AI-06.5, AI-09.2, AI-11.1 to AI-11.3, AI-11.5, AI-11.7 to AI-11.9. The server's half of AI-01.4 to AI-01.6, AI-03.3 to AI-03.6, AI-11.4 and AI-11.6 is tested here, and they are ticked after `assistant-panel`; AI-06.2 is ticked once a proposal is in its test's data (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
