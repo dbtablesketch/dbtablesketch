@@ -10,6 +10,7 @@
 
   import { isServerMode } from "#lib/app-info.ts";
   import AppLogo from "#lib/components/app-logo.svelte";
+  import { offerAgentTools } from "#lib/features/agent-tools/load-agent-tools.ts";
   import SourceCodeFooter from "#lib/features/source-code/source-code-footer.svelte";
   import { messages } from "#lib/i18n/en.ts";
 
@@ -25,6 +26,8 @@
   };
 
   let { title, line, metaDescription, back, isWide = false, children }: Props = $props();
+
+  offerAgentTools({ name: "tools" });
 </script>
 
 <svelte:head>

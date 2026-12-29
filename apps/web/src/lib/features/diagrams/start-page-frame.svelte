@@ -15,6 +15,7 @@
 
   import { appChannel, appVersion, isServerMode, sourceCodeUrl } from "#lib/app-info.ts";
   import AppLogo from "#lib/components/app-logo.svelte";
+  import { offerAgentTools } from "#lib/features/agent-tools/load-agent-tools.ts";
   import { loadLinkProblemDialog } from "#lib/features/diagram-links/load-diagram-links.ts";
   import SourceCodeFooter from "#lib/features/source-code/source-code-footer.svelte";
   import { sourceLink } from "#lib/features/source-code/source-link.svelte.ts";
@@ -61,6 +62,8 @@
     note,
     children,
   }: Props = $props();
+
+  offerAgentTools({ name: "start" });
 
   const storage = useAppStorage();
   /** The dialog is loaded with the first problem, and then stays on the page. */

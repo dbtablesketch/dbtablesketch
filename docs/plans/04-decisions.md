@@ -2090,10 +2090,18 @@ link until then.
 
 **One adapter.** The standard is a draft and its names still change: the draft of
 2026-12-24 has `window.toolManager`, Chrome has `document.modelContext`, and
-`navigator.modelContext` before that. One file in the app knows them; the tools
-are plain functions with a name, a text, a JSON Schema and what they answer. No
-package is added for it. The first part of the task looks again at what Chrome
-has by then
+`navigator.modelContext` before that. One file in the app knows them, beside the
+one condition in the first load; the tools are plain functions with a name, a
+text, a JSON Schema and what they answer. No package is added for it.
+- Looked at again on 2026-12-29: the newest stable Chrome is 159 and has only
+  `document.modelContext`, so that is what the adapter knows. `window.toolManager`
+  is in Chromium's main branch (162)
+- Chrome means to ship the new names for everybody, without a trial, in 162
+  (stable planned for 2027-02-02), and to keep the old ones as a trial until 166.
+  The adapter then needs the new names too: `registerTool` takes the description,
+  the input schema, a required output schema and the annotations in
+  `naturalLanguageProperties`, and the annotations are `effectHint`,
+  `outputTrustHint` and `audienceHint`
 
 **On at first**, with a switch in `/settings`. Reason: without an agent in the
 browser nothing happens, and an agent there can read the page anyway. An admin
@@ -2102,7 +2110,8 @@ turns these off too.
 
 **The trial.** Chrome has WebMCP as an origin trial since version 149: a site
 gets it for everybody only with a token that its owner registers, for one
-address and a limited time. Without one it works where a person turned it on in
+address and a limited time. It was to end with 156, was extended to 162, and an
+extension to 166 was asked for on 2026-12-11. Without a token it works where a person turned it on in
 `chrome://flags`. The task is built and tested without a token. The website's comes in as a
 build setting when the owner has registered it; whoever runs a server can send
 their own as the header `Origin-Trial` from their proxy. It needs a secure
@@ -2114,4 +2123,10 @@ Sources (read 2026-12-29)
 - developer.chrome.com/docs/ai/webmcp (2026-10-07), its Imperative API
   (2026-11-26) and WebMCP tool security (2026-09-01): origin trial from Chrome
   149, `document.modelContext.registerTool`, annotations, the policy `tools`
-- When the trial ends, and what other browsers plan: (verify) when MC-08 is built
+- chromestatus.com/feature/5117755740913664 and its Intent to Ship on blink-dev:
+  the trial's milestones, shipping in 162. Mozilla's position is positive
+  (mozilla/standards-positions 1412), WebKit's is oppose
+  (WebKit/standards-positions 670)
+- chromiumdash.appspot.com: stable 159.0.8154.113, the dates of 162 and 166
+- Chromium's source at 159.0.8154.113 and main: `runtime_enabled_features.json5`
+  (`WebMCP`, `WebMCPv2`), `core/script_tools/*.idl`, `model_context.cc`

@@ -177,6 +177,7 @@
     type AnswerPorts,
     type TakeToAiSource,
   } from "#lib/features/take-to-ai/take-to-ai-source.ts";
+  import { offerAgentTools } from "#lib/features/agent-tools/load-agent-tools.ts";
   import {
     ChangeReviewState,
     showWhatIsNew,
@@ -1178,6 +1179,10 @@
   if (offerReviewHook) {
     onDestroy(offerReviewHook(changeReview.show));
   }
+  offerAgentTools({
+    name: "diagram",
+    isShown: () => controller.status === "ready" && !host.isBehindDocs,
+  });
   /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
   const isEditorCovered = $derived(comparedVersion !== null || changeReview.screen !== null);
 

@@ -68,7 +68,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 What the browser has
+- [x] Part 1 What the browser has (CI on its commit still open)
 - [ ] Part 2 Open a schema
 - [ ] Part 3 Suggest changes
 - [ ] Part 4 Read the schema
@@ -84,9 +84,22 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 5.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1, in `apps/web/src/lib/features/agent-tools/`.
+  - `load-agent-tools.ts` (first load): `offerAgentTools(page)`, called while a component is made. The start page's frame, the tools pages' frame and the editor call it. It holds the one condition, `"modelContext" in document`, since importing the adapter for it would put the adapter in the first load.
+  - `agent-tools-state.svelte.ts`: `openAgentTools(page)` makes the tools of one opening once, and an effect offers them. `AgentToolSet.offer(tools)` compares by tool object: one that stays is left alone, so its running call goes on.
+  - `browser-tools.ts`: the adapter. A thrown `AgentToolError(code, message)` is answered as `code: message`, any other error as `tool_failed: ...`, a call after the end as `tool_gone: ...`.
+  - `agent-tool.ts`: `AgentTool` and `AgentPage`. Texts: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
+  - `agent-tools-hook.ts`: `window.extraAgentTools` gives the browser tests a tool of their own, in builds with the design preview only. The app itself offers no tool yet.
+- What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; the adapter does not know it, by this part's rule to support released browsers only. Whoever plans 0.5.0 should add it then.
+- Not known yet, since nothing was run here (CI on part 1's commit is open):
+  - No test of this part has run: `browser-tools.test.ts`, `agent-tools-state.svelte.test.ts`, `agent-tools.spec.ts`, `agent-tools-in-browser.spec.ts`.
+  - Whether Playwright's Chromium (159.0.8154.6) gives the API with `--enable-blink-features=WebMCP`. Its source has the feature under that name. If it does not work, `agent-tools-pages.ts` needs a stand-in.
+  - The growth of the first load: a build needs the WebAssembly modules, which this worktree has not built. Compare "first load" in the js job's log with the one of `1673c0fc`.
+- Local checks: Prettier and ESLint on the files of this part, and the type check. The type check's only errors are the five imports of the WebAssembly modules that are not built here.
+- For part 2: read the check runs of part 1's commit first and fix what failed. Then add `open_schema` where `openAgentTools` makes `tools`, and put what it needs into `AgentPage`. The tool closes over that and reads the current state when it is called. Opening a diagram from the start page ends the start page's tools, so `signal` is aborted by the tool's own success: check it before opening, not after.
+- `tools-page-frame.svelte` is also used by the design preview's tools pages, which therefore offer the tools as well; part 2 decides whether `open_schema` belongs there.
+- Files: the ones above, and in `apps/web/tests/e2e/` `agent-tools-pages.ts` (steps: list, call and keep a tool, find the tools' code in the scripts), `agent-tools.spec.ts` (without the API) and `agent-tools-in-browser.spec.ts` (with it).
+- Check runs of `1673c0fc` when this part ended: 56 passed, 4 still queued, none failed.
+- Left: parts 2 to 5.
 - Decisions: D1 to D5.
-- Files: none yet.
 - Open questions: none.
