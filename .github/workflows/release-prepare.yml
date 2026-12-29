@@ -77,6 +77,8 @@ jobs:
           # bun.lock records each workspace's version.
           bun install --lockfile-only
           bun scripts/version.ts changelog
+          # DR-08.3: the diagram file of this release, which every later version must open.
+          bun scripts/release/release-files.ts add "$version"
           bun scripts/release/release.ts release-body "$version" > "$RUNNER_TEMP/release-notes.md"
           echo "version=$version" >> "$GITHUB_OUTPUT"
         env:
@@ -94,7 +96,9 @@ jobs:
           bun scripts/release/release.ts release-pull-request "$VERSION"
           bun scripts/release/release.ts release-description "$VERSION" > "$RUNNER_TEMP/description.md"
           echo "The description is $(wc -c < "$RUNNER_TEMP/description.md") bytes."
-          git diff --stat
+          # Staged, so that the new file is in the list and in the commit.
+          git add packages/file-format/fixtures/releases
+          git diff --stat HEAD
         env:
           VERSION: ${{ steps.version.outputs.version }}
       - if: ${{ !inputs.dry_run }}

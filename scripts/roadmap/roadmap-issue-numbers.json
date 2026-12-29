@@ -1151,7 +1151,7 @@
   },
   "AC-02": {
     "number": 231,
-    "hash": "080ba55ced4f624e",
+    "hash": "01c10586ed043bd3",
     "itemId": "PVTI_lAHOAiP0Xc4Bto72zhMsQgI"
   },
   "RL-10": {
@@ -1746,7 +1746,7 @@
   },
   "RT-07": {
     "number": 1056,
-    "hash": "22de6828f1095db4",
+    "hash": "46361ab2348dc723",
     "itemId": "PVTI_lAHOAiP0Xc4Bto72zhU2Nvg"
   },
   "DS-09": {
@@ -1813,5 +1813,10 @@
     "number": 1270,
     "hash": "858c555e4b50ed51",
     "itemId": "PVTI_lAHOAiP0Xc4Bto72zhV1RGI"
+  },
+  "MC-08": {
+    "number": 1311,
+    "hash": "78a722416ab94704",
+    "itemId": "PVTI_lAHOAiP0Xc4Bto72zhWDex0"
   }
 }

@@ -199,6 +199,17 @@ describe("docker.yml", () => {
     expect(removeStep?.if).toBe("always() && needs.changes.outputs.docker == 'true'");
   });
 
+  test("DR-08.2 the image job follows the backup page once the smoke container has left the port", () => {
+    const steps = stepsOf("image");
+    const pageStep = steps.find(
+      (step) => step.run === "bun scripts/ci/backup-page.ts dbtablesketch:check",
+    );
+    expect(pageStep?.if).toBe("needs.changes.outputs.docker == 'true'");
+    const removeIndex = steps.findIndex((step) => step.name === "Remove the smoke container");
+    expect(removeIndex).toBeGreaterThanOrEqual(0);
+    expect(steps.indexOf(pageStep as Step)).toBeGreaterThan(removeIndex);
+  });
+
   test("the image job is a no-op when the image's sources did not change", () => {
     const steps = stepsOf("image");
     const noOps = steps.filter((step) => step.if === "needs.changes.outputs.docker != 'true'");

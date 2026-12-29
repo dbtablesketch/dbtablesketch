@@ -4,6 +4,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { releaseFilesFolder } from "./release-files";
+
 type Step = {
   id?: string;
   if?: string;
@@ -172,6 +174,25 @@ describe("release workflows", () => {
     for (const step of steps.slice(0, printIndex + 1)) {
       expect(step.if ?? "").not.toContain("dry_run");
     }
+  });
+
+  test("DR-08.3 Prepare release adds the diagram file of the version it makes", () => {
+    const steps = stepsOf(readWorkflow("release-prepare"), "prepare");
+    const versionRun = steps.find((step) => step.id === "version")?.run ?? "";
+    const copyIndex = versionRun.indexOf('bun scripts/release/release-files.ts add "$version"');
+    expect(copyIndex).toBeGreaterThan(versionRun.indexOf("scripts/version.ts bump"));
+
+    // `git commit --all` and `git diff` leave out a new file that is not staged.
+    const printRun = steps.find((step) => step.id === "print")?.run ?? "";
+    const stageIndex = printRun.indexOf(`git add ${releaseFilesFolder}`);
+    expect(stageIndex).toBeGreaterThan(-1);
+    expect(printRun.indexOf("git diff --stat HEAD")).toBeGreaterThan(stageIndex);
+    const openRun = stepNamed(
+      readWorkflow("release-prepare"),
+      "prepare",
+      "Open the release pull request",
+    ).run;
+    expect(openRun).toContain("git commit --all");
   });
 
   test("DR-04.4 Prepare release checks readiness before any step that writes", () => {

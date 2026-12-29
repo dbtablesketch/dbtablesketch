@@ -105,5 +105,30 @@ An admin can have the server
 ### Going back
 
 An older version does not start on a database that a newer one has updated. It
-says so and changes nothing. To go back, restore the backup from before the
-upgrade and start the old version.
+says so and changes nothing. To go back you need the backup from before the
+upgrade.
+
+1. Put the old version in place of the new one, by its number instead of `beta`.
+   In these examples it is `0.1.0-beta.2`.
+
+   With Compose, change the `image` line in `compose.yaml` to
+   `ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.2`, then:
+
+   ```sh
+   docker compose up -d
+   ```
+
+   With `docker run`:
+
+   ```sh
+   docker rm -f dbtablesketch
+   docker run -d --name dbtablesketch -p 8080:8080 -v dbtablesketch-data:/data ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.2
+   ```
+
+   Without Docker, stop the server and put the old file in place of the new one.
+2. The old version now stops as soon as it starts, because the database is still
+   the new one. Restore the backup, for [SQLite](#sqlite-in-docker) or for
+   [PostgreSQL](#postgresql). The last command there starts the old version.
+
+Keep this order. If you restore the backup first, the new version starts on it
+and updates it again.

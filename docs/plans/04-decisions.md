@@ -2044,3 +2044,74 @@ measured.
 - Locking a diagram whose file changed elsewhere merges first (PG-19.8)
 - Prepare release writes the sample file of its version (DR-08.3), or every
   release would turn the checks on `develop` red
+
+## D35. Tools for an agent in the browser (WebMCP)
+
+Decided 2026-12-29, after the owner asked for WebMCP in the app. Criteria:
+MC-08 in `acceptance/06-ai-api.md`. Static and server mode.
+
+**What it is, beside MCP** (D31): with MCP an agent outside of the browser calls
+the server, with a token. With WebMCP the page that is open offers functions of
+its own to an agent in that browser. So it works without a server, on the
+website too, and as the person who is signed in. The two share their texts and
+rules, not their transport.
+
+**Four tools**, by the page that is open: `get_schema`, `get_dialect_rules` and
+`suggest_changes` in the editor, `open_schema` on the start page and the tools
+pages, and in a diagram that is still empty.
+- The first two answer what MC-03 answers, from the same source. Reason: an
+  agent that knows one door knows the other
+- No list of diagrams, and no tool for what a person does with one click. Reason:
+  each tool costs the agent room, and the browser's agent can click
+
+**A person applies.** `suggest_changes` opens the review of `change-review`
+(AI-10) and ends there. Reason: D30 holds here too. The agent works in a
+session that may edit, and it may have read a comment somebody else wrote as an
+order to it
+- It is no proposal (PR-01): nothing is stored, and it works without a server
+- `open_schema` makes a new diagram that is not saved, as a link does, or fills
+  the empty one that is open. Reason: there is nothing to lose, and one undo
+  takes it back; an agent that makes a diagram should not need a click for it
+
+**Any agent makes a diagram** (owner, 2026-12-29: "if user want to make diagram
+by any ai agent, then an agent should able to use our app"). Each kind of agent
+has a way in:
+
+| The agent | Its way | State |
+| --- | --- | --- |
+| a chat without tools | a link it writes, by the prompts of AL-01 | works |
+| an agent that reads web pages | `/agents.md` (AL-02), then a link | works |
+| a program or coding agent, with a server | `/v1` (AP-06) and MCP (MC-04) | 0.5.0 |
+| an agent in the browser | the tools of MC-08 | 0.5.0 |
+| the app's own assistant, on a server | AI-01 to AI-11 | 0.5.0 |
+
+A chat app that connects only with OAuth waits for Phase 5 (MC-05) and uses a
+link until then.
+
+**One adapter.** The standard is a draft and its names still change: the draft of
+2026-12-24 has `window.toolManager`, Chrome has `document.modelContext`, and
+`navigator.modelContext` before that. One file in the app knows them; the tools
+are plain functions with a name, a text, a JSON Schema and what they answer. No
+package is added for it. The first part of the task looks again at what Chrome
+has by then
+
+**On at first**, with a switch in `/settings`. Reason: without an agent in the
+browser nothing happens, and an agent there can read the page anyway. An admin
+who turns the API off (`api_open`) wants no programs at the diagrams, so that
+turns these off too.
+
+**The trial.** Chrome has WebMCP as an origin trial since version 149: a site
+gets it for everybody only with a token that its owner registers, for one
+address and a limited time. Without one it works where a person turned it on in
+`chrome://flags`. The task is built and tested without a token. The website's comes in as a
+build setting when the owner has registered it; whoever runs a server can send
+their own as the header `Origin-Trial` from their proxy. It needs a secure
+context, so a server on plain `http` has no such tools but at `localhost`.
+
+Sources (read 2026-12-29)
+- webmachinelearning.github.io/webmcp: draft report of the community group,
+  2026-12-24, not on the standards track; ToolManager Interface, Mitigations
+- developer.chrome.com/docs/ai/webmcp (2026-10-07), its Imperative API
+  (2026-11-26) and WebMCP tool security (2026-09-01): origin trial from Chrome
+  149, `document.modelContext.registerTool`, annotations, the policy `tools`
+- When the trial ends, and what other browsers plan: (verify) when MC-08 is built
