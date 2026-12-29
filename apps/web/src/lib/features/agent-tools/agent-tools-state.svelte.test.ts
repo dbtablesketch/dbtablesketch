@@ -8,6 +8,8 @@ import { AgentToolSet } from "./agent-tools-state.svelte.ts";
 
 const offers = vi.hoisted(() => [] as { name: string; signal: AbortSignal }[]);
 
+// Only a build defines the constant this file reads.
+vi.mock("./agent-tools-hook.ts", () => ({ extraAgentTools: null }));
 vi.mock("./browser-tools.ts", () => ({
   offerTool: (tool: AgentTool, signal: AbortSignal) => {
     offers.push({ name: tool.name, signal });
