@@ -4,8 +4,9 @@ description: Let people sign up, manage your own account, reset a forgotten pass
 ---
 
 The first account, made during the setup, is the server's admin. All other
-accounts are members. Each person sees only their own diagrams, and so does the
-admin.
+accounts are members. The admin runs the server, but that opens nobody's
+diagrams to them: [access](../working-together/access.md) is given for each
+diagram, and in [teams](../working-together/teams.md).
 
 ## Let people in
 

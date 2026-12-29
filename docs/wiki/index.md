@@ -29,11 +29,14 @@ what differs:
 | Diagrams are saved        | In your browser, or in a file        | On the server                                    |
 | Open them somewhere else  | Take the file with you               | Sign in from any browser                         |
 | Show a diagram to someone | A link with a copy, a file, an image | Also a public link, or embedded in another page  |
+| Work with others          | Send them a copy                     | Teams, and access for each diagram               |
 | Without an account        | Everything                           | A playground that keeps diagrams in your browser |
 
 [Getting started](./getting-started.md) covers both. Sharing has pages on
 [public links](./sharing/public-link.md), [embeds](./sharing/embeds.md) and
-[snapshot links](./sharing/snapshot-links.md).
+[snapshot links](./sharing/snapshot-links.md). Working together, on a server,
+has pages on [teams](./working-together/teams.md) and
+[access to a diagram](./working-together/access.md).
 
 ## Where your diagrams are
 
