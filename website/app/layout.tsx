@@ -19,11 +19,11 @@ const codeFont = JetBrains_Mono({ subsets: ["latin"], variable: "--font-code", d
 
 export const metadata: Metadata = {
   title: {
-    default: "DBTableSketch: design your database on a canvas",
+    default: "DBTableSketch: design your database on a canvas or in code",
     template: "%s | DBTableSketch",
   },
   description:
-    "An open source database diagram tool: draw tables and relationships on a canvas, import a SQL dump, DBML or a Rails schema.rb and export SQL, DBML, JSON or an image, all in your browser.",
+    "An open source database diagram tool: draw tables and relationships on a canvas or write them as DBML, import a SQL dump, DBML or a Rails schema.rb and export SQL, DBML, JSON or an image, all in your browser.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

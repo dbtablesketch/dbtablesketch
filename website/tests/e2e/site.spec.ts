@@ -27,7 +27,7 @@ test.describe("Pages site", () => {
   }) => {
     await page.goto(`${basePath}/`);
     await expect(
-      page.getByRole("heading", { level: 1, name: "Design your database on a canvas" }),
+      page.getByRole("heading", { level: 1, name: "Design your database on a canvas or in code" }),
     ).toBeVisible();
 
     await page.goto(`${basePath}/docs/`);

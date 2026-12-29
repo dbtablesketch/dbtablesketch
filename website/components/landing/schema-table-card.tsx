@@ -8,6 +8,8 @@ export type SchemaColumn = {
   type: string;
   /** A primary key gets an amber key, a foreign key a blue link. */
   key?: "primary" | "foreign";
+  /** Marked as just changed, in the design demo. */
+  isChanged?: boolean;
 };
 
 type SchemaTableCardProps = {
@@ -55,6 +57,7 @@ export function SchemaTableCard({
             className={cn(
               "flex items-center gap-2 px-3",
               index % 2 === 1 && "bg-row-alternate",
+              column.isChanged && "bg-blueprint-soft",
               index === columns.length - 1 && "rounded-b-lg",
             )}
             style={{ height: schemaRowHeight }}

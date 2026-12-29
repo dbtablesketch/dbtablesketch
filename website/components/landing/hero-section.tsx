@@ -1,12 +1,6 @@
 import { MousePointer2Icon, ServerIcon } from "lucide-react";
 
 import { repositoryUrl } from "@/lib/community-links";
-import {
-  designDatabases,
-  exportFormats,
-  namesInSentence,
-  sqlImportDatabases,
-} from "@/lib/landing/product-facts";
 import type { ShownRelease } from "@/lib/download/shown-release";
 import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
 
@@ -35,14 +29,12 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
           </a>
           <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
             Design your database on a{" "}
-            <span className="font-mono font-semibold text-blueprint">canvas</span>
+            <span className="font-mono font-semibold text-blueprint">canvas</span> or in{" "}
+            <span className="font-mono font-semibold text-blueprint">code</span>
           </h1>
           <p className="max-w-xl text-lg text-fd-muted-foreground">
-            An open source database diagram tool. Draw tables and relationships for{" "}
-            {namesInSentence(designDatabases)}, import DBML, a Rails schema.rb or a SQL dump from{" "}
-            {namesInSentence(sqlImportDatabases)}, and export {namesInSentence(exportFormats)}. Your
-            diagrams are saved in this browser or in files on your device, and it all runs in your
-            browser.
+            An open source database diagram tool. Draw tables on the canvas or write them as DBML,
+            start from a schema you already have, and export SQL, migrations or an image.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <a
@@ -63,7 +55,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             )}
           </div>
           <p className="font-mono text-xs text-fd-muted-foreground">
-            runs in your browser · AGPL-3.0
+            runs in your browser · no account needed · AGPL-3.0
           </p>
         </div>
         <ErDiagramIllustration />

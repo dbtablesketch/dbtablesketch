@@ -1,10 +1,5 @@
 import { DbTableSketchLogo } from "@/components/dbtablesketch-logo";
-import {
-  exportFormats,
-  importFormats,
-  namesInSentence,
-  type ProductFormat,
-} from "@/lib/landing/product-facts";
+import { exportFormats, importFormats, type ProductFormat } from "@/lib/landing/product-facts";
 
 import { SectionHeading } from "./section-heading";
 
@@ -70,7 +65,7 @@ export function HowItWorksSection() {
         headingId="how-it-works-heading"
         query="INSERT INTO diagram SELECT * FROM your_dump;"
         title="From a dump to a diagram and back"
-        description={`Bring in a SQL dump, DBML, a Rails schema.rb or a diagram you saved, edit it on the canvas, then take it out as ${namesInSentence(exportFormats)}.`}
+        description="Bring in the schema you have, edit it, then take it out as SQL, migrations for your framework, documentation or an image."
       />
       <div className="mt-10 grid gap-0 lg:grid-cols-[minmax(0,1fr)_4rem_auto_4rem_minmax(0,1fr)] lg:items-center">
         <FormatListCard

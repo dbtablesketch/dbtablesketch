@@ -73,7 +73,7 @@ export function SiteFooter() {
             <span className="text-base font-semibold">DBTableSketch</span>
           </Link>
           <p className="max-w-xs text-fd-muted-foreground">
-            Design your database on a canvas, right in your browser.
+            Design your database on a canvas or in code, right in your browser.
           </p>
           <a
             href={repositoryUrl}

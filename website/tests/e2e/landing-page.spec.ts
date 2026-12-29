@@ -6,7 +6,6 @@ import {
   exportFormats,
   importFormats,
   productCounts,
-  sqlImportDatabases,
   supportedDatabases,
 } from "../../lib/landing/product-facts";
 import { basePath, siteOrigin } from "../../playwright.config";
@@ -242,7 +241,9 @@ test.describe("Landing page", () => {
     }
   });
 
-  test("WS-02.1 two ways to design shows the canvas and a SQL dump", async ({ page }) => {
+  test("WS-02.1 two ways to design shows the canvas and code mode", async ({ page }) => {
+    // With reduced motion the demo stands still on the finished diagram.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(`${basePath}/`);
     const twoWays = page.locator("section#two-ways");
     await expect(twoWays.getByRole("heading", { level: 2 })).toBeVisible();
@@ -252,18 +253,39 @@ test.describe("Landing page", () => {
     await expect(canvas.getByText("users", { exact: true })).toBeVisible();
     await expect(canvas.getByText("orders", { exact: true })).toBeVisible();
 
-    const sqlDump = twoWays.locator('figure[data-two-ways="sql-dump"]');
-    await expect(sqlDump.locator("pre")).toContainText("CREATE TABLE");
-    await expect(sqlDump.locator("pre")).toContainText("REFERENCES users (id)");
-    for (const database of sqlImportDatabases) {
-      await expect(sqlDump).toContainText(database.name);
-    }
-    await expect(sqlDump).toContainText("public GitHub repository");
+    const code = twoWays.locator('figure[data-two-ways="code"]');
+    await expect(code.locator("pre")).toContainText("Table users {");
+    await expect(code.locator("pre")).toContainText("Table orders {");
+    await expect(code.locator("pre")).toContainText("Ref: orders.user_id > users.id");
 
-    // DBML is imported (IM-09); writing it next to the canvas, code mode, is not built yet.
     const sectionText = (await twoWays.innerText()).toLowerCase();
-    expect(sectionText).toContain("drop a sql dump, dbml or a rails schema.rb");
-    expect(sectionText).not.toContain("code mode");
+    expect(sectionText).toContain("code mode");
+    expect(sectionText).toContain("dbml");
+  });
+
+  test("WS-02.1 the design demo writes what is drawn and draws what is written", async ({
+    page,
+  }) => {
+    test.slow();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`${basePath}/`);
+    const demo = page.locator("[data-design-demo]");
+    const canvas = demo.locator('figure[data-two-ways="canvas"]');
+    const code = demo.locator('figure[data-two-ways="code"] pre');
+    await demo.scrollIntoViewIfNeeded();
+    await demo.evaluate((element) => element.scrollIntoView({ block: "center" }));
+
+    // It starts over without the second table, which is drawn first and then written.
+    await expect(code).not.toContainText("orders");
+    await expect(canvas.getByText("orders", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(code).toContainText("Ref: orders.user_id > users.id", { timeout: 15_000 });
+
+    // The typed columns reach the canvas.
+    await expect(canvas.getByText("status", { exact: true })).toBeVisible({ timeout: 15_000 });
+
+    await demo.getByRole("button", { name: "Pause the demo" }).click();
+    await expect(demo).toHaveAttribute("data-design-demo", "paused");
+    await expect(demo.getByRole("button", { name: "Play the demo" })).toBeVisible();
   });
 
   test("WS-02.1 works with lists the databases as text badges", async ({ page }) => {
