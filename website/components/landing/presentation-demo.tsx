@@ -179,14 +179,14 @@ export function PresentationDemo() {
     <div
       ref={container}
       data-presentation-demo={isPlaying ? "playing" : "paused"}
-      className="mt-10 flex flex-col items-center gap-2"
+      className="mt-8 sm:mt-10 flex flex-col items-center gap-2"
     >
       <div className="relative w-full">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-10 -inset-y-14 opacity-25"
+          className="pointer-events-none absolute -inset-x-24 -inset-y-20 opacity-30"
           style={{
-            background: "radial-gradient(55% 55% at 50% 50%, var(--table-rose), transparent 90%)",
+            background: "radial-gradient(50% 50% at 50% 50%, var(--table-rose), transparent)",
           }}
         />
         <div className="relative aspect-square w-full overflow-hidden rounded-xl border bg-fd-background shadow-2xl sm:aspect-[1440/860]">

@@ -9,7 +9,7 @@ export function TwoWaysSection() {
       aria-labelledby="two-ways-heading"
       className="scroll-mt-20 border-y bg-fd-card/50"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-20">
+      <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <SectionHeading
           headingId="two-ways-heading"
           query="-- two ways to design, one diagram"

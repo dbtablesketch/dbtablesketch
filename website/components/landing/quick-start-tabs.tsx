@@ -83,8 +83,8 @@ export function QuickStartTabs({ tabs }: { tabs: QuickStartTab[] }) {
                 onKeyDown={(event) => selectTabAfterKey(event, index)}
                 className={
                   isSelected
-                    ? "-mb-px rounded-t-md border border-b-0 bg-fd-card px-4 py-1.5 font-mono text-xs text-fd-foreground"
-                    : "rounded-t-md border border-transparent px-4 py-1.5 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+                    ? "-mb-px rounded-t-md border border-b-0 bg-fd-card px-4 py-1.5 max-sm:py-3.5 font-mono text-xs text-fd-foreground"
+                    : "rounded-t-md border border-transparent px-4 py-1.5 max-sm:py-3.5 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
                 }
               >
                 {tab.id}

@@ -43,7 +43,7 @@ function ImportFormatTable() {
         {importFormats.map((format) => (
           <li key={format.id} data-import-format={format.id} className={formatRowClassName}>
             <span className="block font-semibold text-fd-foreground">{format.name}</span>
-            <span className="block font-sans text-xs text-fd-muted-foreground">
+            <span className="block font-sans text-xs text-fd-muted-foreground max-sm:hidden">
               {format.detail}
             </span>
           </li>
@@ -80,7 +80,9 @@ function ExportFormatTable() {
                 </li>
               ))}
             </ul>
-            <span className="block font-sans text-xs text-fd-muted-foreground">{group.detail}</span>
+            <span className="block font-sans text-xs text-fd-muted-foreground max-sm:hidden">
+              {group.detail}
+            </span>
           </li>
         ))}
       </ul>
@@ -104,7 +106,7 @@ export function HowItWorksSection() {
     <section
       id="how-it-works"
       aria-labelledby="how-it-works-heading"
-      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20"
+      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14 sm:py-20"
     >
       <SectionHeading
         headingId="how-it-works-heading"
@@ -112,7 +114,7 @@ export function HowItWorksSection() {
         title="From a dump to a diagram and back"
         description="Bring in the schema you have, edit it, then take it out as SQL, migrations for your framework, documentation or an image."
       />
-      <div className="mt-10 grid gap-0 lg:grid-cols-[minmax(0,1fr)_4rem_auto_4rem_minmax(0,1fr)] lg:items-center">
+      <div className="mt-8 sm:mt-10 grid gap-0 lg:grid-cols-[minmax(0,1fr)_4rem_auto_4rem_minmax(0,1fr)] lg:items-center">
         <ImportFormatTable />
         <FormatFlowLine />
         <div className="blueprint-grid flex flex-col items-center gap-3 rounded-xl border-2 border-blueprint bg-fd-card px-8 py-8 text-center shadow-sm ring-4 ring-blueprint/15">

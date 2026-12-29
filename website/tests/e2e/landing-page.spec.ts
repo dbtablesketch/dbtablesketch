@@ -3,6 +3,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 import { exportFormats, importFormats, supportedDatabases } from "../../lib/landing/product-facts";
+import { aiSteps } from "../../lib/landing/ai-steps";
 import { diagramTemplates } from "../../lib/landing/diagram-templates";
 import { showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath, siteOrigin } from "../../playwright.config";
@@ -43,8 +44,10 @@ test.describe("Landing page", () => {
     expect(sectionIds).toEqual([
       "hero",
       "showcase",
+      ...((await hasShownRelease(page)) ? ["editions"] : []),
       "how-it-works",
       "two-ways",
+      "ai",
       "presentation",
       "works-with",
       "features",
@@ -199,6 +202,34 @@ test.describe("Landing page", () => {
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
   });
 
+  test("WS-02.1 the AI section shows asking, reviewing and applying an answer", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto(`${basePath}/`);
+    const ai = page.locator("section#ai");
+    await expect(ai.getByRole("tab")).toHaveCount(aiSteps.length);
+    // With reduced motion it stands on the review.
+    await expect(ai.getByRole("tab", { name: "Review every change" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    for (const step of aiSteps) {
+      await ai.getByRole("tab", { name: step.label }).click();
+      await expect(ai.getByRole("tab", { name: step.label })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      if (step.screenshot !== null) {
+        const screenshot = ai.getByRole("img", { name: step.imageDescription });
+        await expect
+          .poll(() => screenshot.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+      }
+    }
+    await expect(ai.locator("[data-ai-feature-list] > li")).toHaveCount(3);
+  });
+
   test("WS-02.1 the presentation demo draws on the diagram and can be paused", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto(`${basePath}/`);
@@ -217,6 +248,37 @@ test.describe("Landing page", () => {
     await expect(demo).toHaveAttribute("data-presentation-demo", "paused");
     await expect(writtenText).toBeVisible();
     await expect(page.locator("[data-presentation-fact-list] > li")).toHaveCount(4);
+  });
+
+  test("WS-02.1 the page fits a phone, with buttons large enough to tap", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [280, 320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${basePath}/`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    const hero = page.locator("section#hero");
+    const showcase = page.locator("section#showcase");
+    for (const target of [
+      hero.getByRole("link", { name: "Open the app" }),
+      showcase.getByRole("tab").first(),
+      showcase.getByRole("button", { name: "Play the slides" }),
+    ]) {
+      expect((await target.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+
+    // Nothing is cut off: every tab and card is inside the screen.
+    for (const items of [
+      showcase.getByRole("tab"),
+      page.locator("[data-edition-card]"),
+      page.locator("[data-feature-list] > li"),
+      page.locator("[data-template-list] > li"),
+    ]) {
+      const edges = await items.evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().right),
+      );
+      expect(Math.max(...edges)).toBeLessThanOrEqual(390);
+    }
   });
 
   test("WS-02.1 the templates section shows the app's templates", async ({ page }) => {

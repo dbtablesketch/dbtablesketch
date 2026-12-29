@@ -22,7 +22,7 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
     <section
       id="open-source"
       aria-labelledby="open-source-heading"
-      className="mx-auto grid w-full max-w-6xl scroll-mt-20 items-center gap-10 px-4 py-20 xl:grid-cols-2"
+      className="mx-auto grid w-full max-w-6xl scroll-mt-20 items-center gap-10 px-4 py-14 sm:py-20 xl:grid-cols-2"
     >
       <div className="flex flex-col items-start gap-6">
         <SectionHeading
@@ -31,17 +31,17 @@ export function OpenSourceSection({ shownRelease }: { shownRelease: ShownRelease
           title="Free for everyone, every feature"
           description="Open source under the AGPL-3.0. No plans, paid tiers or limits."
         />
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex w-full items-center gap-3 max-sm:flex-wrap max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:px-4 max-sm:*:whitespace-nowrap">
           <a
             href={appUrl}
-            className="inline-flex items-center gap-2 rounded-md bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
+            className="inline-flex items-center gap-2 rounded-md bg-blueprint px-5 py-2.5 max-sm:py-3.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
           >
             <MousePointer2Icon aria-hidden="true" className="size-4" />
             Open the app
           </a>
           <a
             href={repositoryUrl}
-            className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-5 py-2.5 text-sm font-medium transition-colors hover:bg-fd-accent"
+            className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-5 py-2.5 max-sm:py-3.5 text-sm font-medium transition-colors hover:bg-fd-accent"
           >
             <GitHubLogoIcon aria-hidden="true" className="size-4" />
             Star on GitHub

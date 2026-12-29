@@ -42,7 +42,7 @@ export function PresentationSection() {
       aria-labelledby="presentation-heading"
       className="scroll-mt-20 overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-20">
+      <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <SectionHeading
           headingId="presentation-heading"
           query="-- one click on Present"
@@ -52,15 +52,15 @@ export function PresentationSection() {
         <PresentationDemo />
         <ul
           data-presentation-fact-list
-          className="mt-10 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4"
+          className="mt-8 sm:mt-10 grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8 sm:gap-y-7 lg:grid-cols-4"
         >
           {presentationFacts.map((fact) => (
             <li key={fact.id} className="flex flex-col gap-1.5">
-              <h3 className="flex items-center gap-2 font-semibold">
-                <fact.Icon aria-hidden="true" className="size-4 text-blueprint" />
+              <h3 className="flex items-center gap-2 font-semibold max-sm:text-sm">
+                <fact.Icon aria-hidden="true" className="size-4 shrink-0 text-blueprint" />
                 {fact.title}
               </h3>
-              <p className="text-sm text-fd-muted-foreground">{fact.description}</p>
+              <p className="text-sm text-fd-muted-foreground max-sm:hidden">{fact.description}</p>
             </li>
           ))}
         </ul>

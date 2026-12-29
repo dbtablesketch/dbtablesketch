@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-table-card";
 
 /**
- * The diagram is laid out on a 560 by 420 board and scaled to fit: 0.5 on phones, 0.65 from 400px,
+ * The diagram is laid out on a 560 by 420 board and scaled to fit: 0.4 below 320px, 0.5 on phones, 0.65 from 400px,
  * 0.85 from 640px and full size from 1024px. The outer box takes the scaled size.
  */
 const boardWidth = 560;
@@ -50,12 +50,12 @@ export function ErDiagramIllustration({ className }: { className?: string }) {
     <div
       aria-hidden="true"
       className={cn(
-        "relative mx-auto h-[210px] w-[280px] min-[400px]:h-[273px] min-[400px]:w-[364px] sm:h-[357px] sm:w-[476px] lg:h-[420px] lg:w-[560px]",
+        "relative mx-auto h-[210px] w-[280px] max-[319px]:h-[168px] max-[319px]:w-[224px] min-[400px]:h-[273px] min-[400px]:w-[364px] sm:h-[357px] sm:w-[476px] lg:h-[420px] lg:w-[560px]",
         className,
       )}
     >
       <div
-        className="blueprint-grid absolute top-0 left-0 origin-top-left scale-[0.5] rounded-xl border bg-fd-background/60 min-[400px]:scale-[0.65] sm:scale-[0.85] lg:scale-100"
+        className="blueprint-grid absolute top-0 left-0 origin-top-left scale-[0.5] max-[319px]:scale-[0.4] rounded-xl border bg-fd-background/60 min-[400px]:scale-[0.65] sm:scale-[0.85] lg:scale-100"
         style={{ width: boardWidth, height: boardHeight }}
       >
         <svg

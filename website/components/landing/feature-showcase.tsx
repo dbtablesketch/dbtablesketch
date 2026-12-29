@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon } from "lucide-react";
 import { type KeyboardEvent, useRef } from "react";
 
 import { basePath } from "@/lib/base-path";
@@ -8,6 +8,7 @@ import { type ShowcaseSlide, slideOffset } from "@/lib/landing/showcase-slides";
 import { cn } from "@/lib/utils";
 
 import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
+import { type AppEdition, EditionBadge } from "./edition-badge";
 
 /** How far a finger moves sideways before it counts as a swipe, in pixels. */
 const swipeDistance = 40;
@@ -16,6 +17,8 @@ type FeatureShowcaseProps = {
   /** Starts the ids of its tabs and panel, so a page can have more than one. */
   showcaseId: string;
   slides: readonly ShowcaseSlide[];
+  /** Which app the slideshow is about; a badge on every slide says who has the feature. */
+  edition: AppEdition;
   /** What the tabs are together, for screen readers. */
   tabListName: string;
   /** What Pause and Play are about, such as `the slides`. */
@@ -58,6 +61,24 @@ function SlideImage({ slide, isShown }: { slide: ShowcaseSlide; isShown: boolean
   ));
 }
 
+/** On phones, a way to the whole screenshot, to zoom into; one link for each theme. */
+function FullSizeLinks({ slide }: { slide: ShowcaseSlide }) {
+  return (["light", "dark"] as const).map((theme) => (
+    <a
+      key={theme}
+      href={`${basePath}/landing/${slide.id}-${theme}.webp`}
+      target="_blank"
+      aria-label={`Open the whole screenshot: ${slide.title}`}
+      className={cn(
+        "absolute right-2 bottom-2 size-11 items-center justify-center rounded-full border bg-fd-card/95 text-fd-foreground shadow-lg sm:hidden",
+        theme === "light" ? "flex dark:hidden" : "hidden dark:flex",
+      )}
+    >
+      <MaximizeIcon aria-hidden="true" className="size-4" />
+    </a>
+  ));
+}
+
 /**
  * Features as a stage of real screenshots: one in front, its neighbours turned away
  * beside it, and a glow in the slide's color behind. It moves on by itself while in view, until the
@@ -66,6 +87,7 @@ function SlideImage({ slide, isShown }: { slide: ShowcaseSlide; isShown: boolean
 export function FeatureShowcase({
   showcaseId,
   slides,
+  edition,
   tabListName,
   demoName,
   tabListClassName,
@@ -102,18 +124,18 @@ export function FeatureShowcase({
     <div
       ref={container}
       data-showcase={isPlaying ? "playing" : "paused"}
-      className="relative mt-10"
+      className="relative mt-8 sm:mt-10"
     >
       {slides.map((slide, index) => (
         <div
           key={slide.id}
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute inset-x-0 -top-24 -bottom-10 motion-safe:transition-opacity motion-safe:duration-1000",
-            index === frameIndex ? "opacity-30 dark:opacity-25" : "opacity-0",
+            "pointer-events-none absolute inset-x-0 -top-40 -bottom-20 motion-safe:transition-opacity motion-safe:duration-1000",
+            index === frameIndex ? "opacity-35 dark:opacity-30" : "opacity-0",
           )}
           style={{
-            background: `radial-gradient(55% 60% at 50% 50%, var(--table-${slide.glowColor}), transparent)`,
+            background: `radial-gradient(50% 50% at 50% 50%, ${slide.glowColor}, transparent)`,
           }}
         />
       ))}
@@ -125,7 +147,7 @@ export function FeatureShowcase({
         className="relative"
       >
         <div
-          className="relative mx-auto aspect-[6/5] max-w-[1400px] touch-pan-y [perspective:1800px] sm:aspect-auto sm:h-[min(56vw,640px,60svh)]"
+          className="relative mx-auto aspect-square max-w-[1400px] touch-pan-y [perspective:1800px] sm:aspect-auto sm:h-[min(56vw,640px,52svh)]"
           onTouchStart={(event) => {
             touchStartX.current = event.touches[0]?.clientX ?? null;
           }}
@@ -161,6 +183,7 @@ export function FeatureShowcase({
                 style={{ transform: slideTransform(offset) }}
               >
                 {(isShown || isNeighbour) && <SlideImage slide={slide} isShown={isShown} />}
+                {isShown && <FullSizeLinks slide={slide} />}
               </div>
             );
           })}
@@ -184,19 +207,27 @@ export function FeatureShowcase({
 
         <div
           key={frame.id}
-          className="showcase-caption mx-auto mt-8 flex min-h-28 max-w-2xl flex-col items-center gap-2 px-4 text-center sm:min-h-24"
+          className="showcase-caption mx-auto mt-5 sm:mt-8 flex min-h-40 max-w-2xl flex-col items-center gap-2 px-4 text-center sm:min-h-36"
         >
+          <EditionBadge
+            edition={frame.isServerOnly ? "server" : edition === "server" ? "both" : "browser"}
+            className="mb-2"
+          />
           <h3 className="text-xl font-bold tracking-tight sm:text-2xl">{frame.title}</h3>
           <p className="text-balance text-fd-muted-foreground">{frame.description}</p>
         </div>
       </div>
 
-      <div className="relative mx-auto mt-4 flex max-w-3xl flex-col items-center gap-3 px-4">
+      <div className="relative mx-auto mt-3 sm:mt-4 flex max-w-6xl flex-col items-center gap-1 sm:gap-3 px-4">
         <div
           role="tablist"
           aria-label={tabListName}
           onKeyDown={onTabKeyDown}
-          className={cn("grid w-full gap-x-3 gap-y-1", tabListClassName)}
+
+          className={cn(
+            "w-full gap-x-3 gap-y-1 max-sm:flex max-sm:flex-wrap max-sm:justify-center max-sm:gap-1.5 sm:grid",
+            tabListClassName,
+          )}
         >
           {slides.map((slide, index) => {
             const isShown = index === frameIndex;
@@ -214,25 +245,36 @@ export function FeatureShowcase({
                 tabIndex={isShown ? 0 : -1}
                 onClick={() => goTo(index)}
                 className={cn(
-                  "flex flex-col gap-2 py-2 font-mono text-xs transition-colors",
+                  "flex flex-col gap-2 py-2 font-mono text-xs transition-colors max-sm:min-h-11 max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:px-3",
                   isShown
-                    ? "font-semibold text-fd-foreground"
+                    ? "font-semibold text-fd-foreground max-sm:border-current max-sm:bg-fd-card"
                     : "text-fd-muted-foreground hover:text-fd-foreground",
                 )}
               >
                 <span
                   aria-hidden="true"
-                  className="block h-0.5 w-full overflow-hidden rounded-full bg-fd-border"
+                  className="block h-0.5 w-full overflow-hidden rounded-full bg-fd-border max-sm:hidden"
                 >
                   {isShown && (
                     <span
                       key={String(isRunning)}
-                      className={cn("block h-full bg-blueprint", isRunning && "showcase-progress")}
+                      className={cn(
+                        "block h-full",
+                        slide.isServerOnly ? "bg-self-hosted" : "bg-blueprint",
+                        isRunning && "showcase-progress",
+                      )}
                       style={{ animationDuration: `${slide.durationMs}ms` }}
                     />
                   )}
                 </span>
-                {slide.label}
+                <span className="whitespace-nowrap">
+                  {slide.isServerOnly && (
+                    <span aria-hidden="true" className="text-self-hosted">
+                      +{" "}
+                    </span>
+                  )}
+                  {slide.label}
+                </span>
               </button>
             );
           })}

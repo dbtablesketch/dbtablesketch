@@ -18,14 +18,17 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
         aria-hidden="true"
         className="blueprint-grid absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_80%)]"
       />
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-4 pt-16 pb-16 sm:pt-20 xl:grid-cols-[1fr_auto] xl:pt-24">
+      <div className="mx-auto grid grid-cols-1 w-full max-w-6xl items-center gap-10 sm:gap-12 px-4 pt-10 pb-12 sm:pb-16 sm:pt-20 xl:grid-cols-[1fr_auto] xl:pt-24">
         <div className="flex flex-col items-start gap-6">
           <a
             href={repositoryUrl}
             className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-3 py-1 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-key" />
-            -- in early development<span className="max-sm:hidden">, follow along on GitHub</span>
+            <span>
+              -- in early development
+              <span className="max-sm:hidden">, follow along on GitHub</span>
+            </span>
           </a>
           <h1 className="text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
             Design your database on a{" "}
@@ -36,7 +39,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             An open source database diagram tool. Draw tables on the canvas or write them as DBML,
             start from a schema you already have, and export SQL, migrations or an image.
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex w-full items-center gap-3 max-sm:flex-wrap max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:py-3.5 max-sm:*:whitespace-nowrap">
             <a
               href={appUrl}
               className="inline-flex items-center gap-2 rounded-md bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
@@ -54,9 +57,10 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
               </a>
             )}
           </div>
-          <p className="font-mono text-xs text-fd-muted-foreground">
-            runs in your browser · no account needed ·{" "}
-            <span className="whitespace-nowrap">AGPL-3.0</span>
+          <p className="flex flex-wrap gap-x-2 gap-y-1 font-mono text-xs text-fd-muted-foreground *:whitespace-nowrap">
+            <span>runs in your browser ·</span>
+            <span>no account needed ·</span>
+            <span>AGPL-3.0</span>
           </p>
         </div>
         <ErDiagramIllustration />

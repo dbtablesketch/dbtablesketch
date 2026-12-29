@@ -8,10 +8,8 @@ import {
   UsersIcon,
 } from "lucide-react";
 
-import { serverSlides } from "@/lib/landing/showcase-slides";
 import { downloadPageUrl } from "@/lib/layout.shared";
 
-import { FeatureShowcase } from "./feature-showcase";
 import { SectionHeading } from "./section-heading";
 import { TeamDemo } from "./team-demo";
 
@@ -70,20 +68,20 @@ export function WorkTogetherSection() {
     <section
       id="work-together"
       aria-labelledby="work-together-heading"
-      className="scroll-mt-20 overflow-hidden border-y bg-fd-card/50 py-20"
+      className="scroll-mt-20 overflow-hidden border-y bg-fd-card/50 py-14 sm:py-20"
     >
       <div className="mx-auto w-full max-w-6xl px-4">
         <SectionHeading
           headingId="work-together-heading"
           query="SELECT * FROM team JOIN diagrams;"
-          title="On your own server, work together"
-          description="Run DBTableSketch yourself, and your team draws on the same diagrams. They stay on your server."
+          title="Self-host it, design together"
+          description="Self-Hosted runs on your own server with Docker. Everyone works on the same diagrams, and the data stays on your infrastructure."
         />
-        <div className="mt-10 grid gap-8 lg:grid-cols-[2fr_3fr]">
+        <div className="mt-8 sm:mt-10 grid gap-8 lg:grid-cols-[2fr_3fr]">
           <TeamDemo />
           <ul
             data-server-feature-list
-            className="grid content-center gap-x-8 gap-y-7 sm:grid-cols-2"
+            className="grid content-center grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8 sm:gap-y-7"
           >
             {serverFeatures.map((feature) => (
               <li
@@ -91,31 +89,25 @@ export function WorkTogetherSection() {
                 data-server-feature={feature.id}
                 className="flex flex-col gap-1.5"
               >
-                <h3 className="flex items-center gap-2 font-semibold">
-                  <feature.Icon aria-hidden="true" className="size-4 text-blueprint" />
+                <h3 className="flex items-center gap-2 font-semibold max-sm:text-sm">
+                  <feature.Icon aria-hidden="true" className="size-4 shrink-0 text-self-hosted" />
                   {feature.title}
                 </h3>
-                <p className="text-sm text-fd-muted-foreground">{feature.description}</p>
+                <p className="text-sm text-fd-muted-foreground max-sm:hidden">
+                  {feature.description}
+                </p>
               </li>
             ))}
           </ul>
         </div>
-        <p className="mt-20 font-mono text-sm text-blueprint">-- what your own server looks like</p>
-      </div>
-      <FeatureShowcase
-        showcaseId="server-showcase"
-        slides={serverSlides}
-        tabListName="Features of your own server"
-        demoName="the server slides"
-        tabListClassName="grid-cols-3 sm:grid-cols-5"
-      />
-      <div className="mx-auto mt-8 flex w-full max-w-6xl justify-center px-4">
-        <a
-          href={downloadPageUrl}
-          className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-5 py-2.5 text-sm font-medium transition-colors hover:bg-fd-accent"
-        >
-          Run your own server
-        </a>
+        <div className="mt-8 sm:mt-10">
+          <a
+            href={downloadPageUrl}
+            className="inline-flex items-center gap-2 max-sm:w-full max-sm:justify-center rounded-md bg-self-hosted px-5 py-2.5 max-sm:py-3.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
+          >
+            Run your own server
+          </a>
+        </div>
       </div>
     </section>
   );

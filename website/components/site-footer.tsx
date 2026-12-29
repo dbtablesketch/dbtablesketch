@@ -45,7 +45,8 @@ const footerColumns: { heading: string; links: FooterLink[] }[] = [
   },
 ];
 
-const footerLinkClassName = "text-fd-muted-foreground transition-colors hover:text-fd-foreground";
+const footerLinkClassName =
+  "block px-4 py-3 sm:py-2 text-fd-muted-foreground transition-colors hover:text-fd-foreground";
 
 function FooterLinkItem({ footerLink }: { footerLink: FooterLink }) {
   if (footerLink.isExternal) {
@@ -78,26 +79,26 @@ export function SiteFooter() {
           <a
             href={repositoryUrl}
             aria-label="DBTableSketch on GitHub"
-            className="w-fit rounded-md border p-2 text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-foreground"
+            className="w-fit rounded-md border p-3.5 sm:p-2 text-fd-muted-foreground transition-colors hover:bg-fd-accent hover:text-fd-foreground"
           >
             <GitHubLogoIcon aria-hidden="true" className="size-4" />
           </a>
         </div>
         <nav
           aria-label="Footer"
-          className="grid overflow-hidden rounded-lg border bg-fd-card sm:grid-cols-3"
+          className="grid grid-cols-2 overflow-hidden rounded-lg border bg-fd-card sm:grid-cols-3"
         >
           {footerColumns.map((footerColumn) => (
             <div
               key={footerColumn.heading}
-              className="border-b last:border-b-0 sm:border-r sm:border-b-0 sm:last:border-r-0"
+              className="border-r last:col-span-2 last:border-t last:border-r-0 sm:last:col-span-1 sm:last:border-t-0"
             >
               <h2 className="border-b bg-blueprint-soft px-4 py-2 font-mono text-xs font-medium">
                 {footerColumn.heading}
               </h2>
               <ul>
                 {footerColumn.links.map((footerLink) => (
-                  <li key={footerLink.label} className="border-b px-4 py-2 last:border-b-0">
+                  <li key={footerLink.label} className="border-b last:border-b-0">
                     <FooterLinkItem footerLink={footerLink} />
                   </li>
                 ))}

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 import { docsPageOrder } from "../../lib/docs/docs-page-order";
-import { serverSlides } from "../../lib/landing/showcase-slides";
+import { serverSlides, showcaseSlides } from "../../lib/landing/showcase-slides";
 import { basePath } from "../../playwright.config";
 
 const wikiFolder = join(import.meta.dirname, "..", "..", "..", "docs", "wiki");
@@ -29,6 +29,18 @@ test.describe("Landing page self-hosting", () => {
         "href",
         downloadPath,
       );
+
+      // The page says which of the two apps has what, so nobody looks for a server's features here.
+      await expect(page.locator('section#showcase [data-edition="browser"]')).toBeVisible();
+      const editions = page.locator("section#editions");
+      await expect(editions.getByText("Free", { exact: true })).toHaveCount(2);
+      const discussionsChip = { hasText: "Discussions" };
+      await expect(
+        editions.locator('[data-edition-features="browser"] li').filter(discussionsChip),
+      ).toHaveCount(0);
+      await expect(
+        editions.locator('[data-edition-features="server"] li').filter(discussionsChip),
+      ).toHaveCount(1);
 
       const quickStart = page.locator("section#quick-start");
       const tabList = quickStart.getByRole("tablist");
@@ -89,15 +101,22 @@ test.describe("Landing page self-hosting", () => {
   );
 
   test(
-    "WS-07.9 with a release the server's screenshots can be looked through",
+    "WS-07.9 with a release the showcase switches to the server, which has the app's slides and more",
     { tag: "@with-release" },
     async ({ page }) => {
       await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
       await page.goto(`${basePath}/`);
-      const workTogether = page.locator("section#work-together");
+      const showcase = page.locator("section#showcase");
+      const tabs = showcase.getByRole("tab");
+      await expect(tabs).toHaveCount(showcaseSlides.length);
+      await expect(showcase.locator('[data-edition="browser"]')).toBeVisible();
+
+      await showcase.getByRole("button", { name: /^Self-Hosted/ }).click();
+      await expect(tabs).toHaveCount(serverSlides.length + showcaseSlides.length);
       for (const slide of serverSlides) {
-        await workTogether.getByRole("tab", { name: slide.label }).click();
-        const screenshot = workTogether.getByRole("img", { name: slide.imageDescription });
+        await showcase.getByRole("tab", { name: slide.label, exact: true }).click();
+        await expect(showcase.locator('[data-edition="server"]')).toBeVisible();
+        const screenshot = showcase.getByRole("img", { name: slide.imageDescription });
         await expect(screenshot).toHaveAttribute(
           "src",
           `${basePath}/landing/${slide.id}-light.webp`,
@@ -106,6 +125,11 @@ test.describe("Landing page self-hosting", () => {
           .poll(() => screenshot.evaluate((image: HTMLImageElement) => image.naturalWidth))
           .toBeGreaterThan(0);
       }
+      await showcase.getByRole("tab", { name: "Canvas", exact: true }).click();
+      await expect(showcase.locator('[data-edition="both"]')).toBeVisible();
+
+      await showcase.getByRole("button", { name: /^Browser/ }).click();
+      await expect(tabs).toHaveCount(showcaseSlides.length);
     },
   );
 
@@ -158,6 +182,8 @@ test.describe("Landing page self-hosting", () => {
       await expect(hero.getByRole("link", { name: "Self-host" })).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText("Self-host");
       await expect(page.locator("section#work-together")).toHaveCount(0);
+      await expect(page.locator("section#editions")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^Self-Hosted/ })).toHaveCount(0);
 
       const quickStart = page.locator("section#quick-start");
       await expect(quickStart.getByRole("tablist")).toHaveCount(0);

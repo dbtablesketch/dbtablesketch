@@ -206,14 +206,17 @@ export function FeaturesSection() {
       aria-labelledby="features-heading"
       className="scroll-mt-20 border-y bg-fd-card/50"
     >
-      <div className="mx-auto w-full max-w-6xl px-4 py-20">
+      <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <SectionHeading
           headingId="features-heading"
           query="SELECT feature FROM editor WHERE works_today;"
           title="What you can do today"
           description="Everything here works in the app now, for everyone, with no account."
         />
-        <ul data-feature-list className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <ul
+          data-feature-list
+          className="mt-8 sm:mt-10 grid gap-2 sm:gap-4 md:grid-cols-2 lg:grid-cols-4"
+        >
           {featureCards.map((card) => (
             <li
               key={card.id}
@@ -225,11 +228,11 @@ export function FeaturesSection() {
             >
               <div
                 aria-hidden="true"
-                className="blueprint-grid flex min-h-36 items-center justify-center border-b px-4 py-6"
+                className="blueprint-grid flex max-sm:hidden min-h-36 items-center justify-center border-b px-4 py-6"
               >
                 {card.scene()}
               </div>
-              <div className="flex flex-col gap-2 p-5">
+              <div className="flex flex-col gap-1.5 p-4 sm:gap-2 sm:p-5">
                 <h3 className="flex items-center gap-2 font-semibold">
                   <card.Icon aria-hidden="true" className="size-4 text-blueprint" />
                   {card.title}

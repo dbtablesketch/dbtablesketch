@@ -118,7 +118,7 @@ export function DemoPlayButton({ isPlaying, onToggle, demoName, className }: Dem
       type="button"
       onClick={onToggle}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm px-1.5 py-1 font-mono text-xs text-fd-muted-foreground underline-offset-4 transition-colors hover:text-fd-foreground hover:underline",
+        "inline-flex items-center gap-1.5 rounded-sm px-1.5 py-1 font-mono max-sm:min-h-11 max-sm:px-5 text-xs text-fd-muted-foreground underline-offset-4 transition-colors hover:text-fd-foreground hover:underline",
         className,
       )}
     >

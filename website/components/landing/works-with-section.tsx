@@ -38,7 +38,7 @@ export function WorksWithSection() {
     <section
       id="works-with"
       aria-labelledby="works-with-heading"
-      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20"
+      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14 sm:py-20"
     >
       <SectionHeading
         headingId="works-with-heading"
@@ -46,7 +46,7 @@ export function WorksWithSection() {
         title="Works with"
         description="Draw for these databases, import their dumps and export their SQL."
       />
-      <div className="mt-10 flex flex-col gap-8">
+      <div className="mt-8 sm:mt-10 flex flex-col gap-8">
         <BadgeGroup caption="databases" captionId="works-with-databases">
           <ul
             data-database-list

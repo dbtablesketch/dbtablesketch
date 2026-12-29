@@ -1,4 +1,4 @@
-// The slides of the landing page's two slideshows: real screenshots of the editor with the Online shop
+// The slides of the landing page's slideshow: real screenshots of the editor with the Online shop
 // template, each relationship line in the color of the table it points to, as `public/landing/<id>-light.webp` and `<id>-dark.webp`, 2160 by 1290 pixels.
 // Take them again when the editor's look changes.
 
@@ -10,10 +10,12 @@ export type ShowcaseSlide = {
   description: string;
   /** What the screenshot shows, for people who cannot see it. */
   imageDescription: string;
-  /** The app's table color that glows behind the slide (`--table-*` in global.css). */
+  /** The color that glows behind the slide: one of the app's table colors, or Self-Hosted's green. */
   glowColor: string;
   /** The part that stays in view where phones crop the picture (CSS object-position). */
   focus: string;
+  /** Whether only a server has it; the app on this site has everything else. */
+  isServerOnly?: boolean;
   /** How long it shows before the next one. */
   durationMs: number;
 };
@@ -29,7 +31,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Tables in groups, notes, and relationship lines in 12 colors, so you can follow each one.",
     imageDescription:
       "The editor with 18 tables in four groups, joined by relationship lines in different colors, and the list of tables on the left.",
-    glowColor: "blue",
+    glowColor: "var(--table-blue)",
     focus: "60% 50%",
     durationMs,
   },
@@ -41,7 +43,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Set names, types, keys, defaults and indexes in the side panel, and the table on the canvas changes with you.",
     imageDescription:
       "The orders table open in the side panel, with a row to edit each column, its status values and its indexes, and the same table selected on the canvas.",
-    glowColor: "sky",
+    glowColor: "var(--table-sky)",
     focus: "0% 50%",
     durationMs,
   },
@@ -53,7 +55,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Split shows the DBML beside the diagram. Select a table on one side and find it on the other.",
     imageDescription:
       "Split view: the DBML of the orders table on the left, and the same table selected on the canvas.",
-    glowColor: "violet",
+    glowColor: "var(--table-violet)",
     focus: "18% 50%",
     durationMs,
   },
@@ -65,7 +67,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "A foreign key without an index, a table without a primary key, a missing relationship: fix each one with a click.",
     imageDescription:
       "The Issues panel beside the canvas, with three warnings and a button to fix each.",
-    glowColor: "amber",
+    glowColor: "var(--table-amber)",
     focus: "100% 50%",
     durationMs,
   },
@@ -77,7 +79,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Every table with its types, keys and comments, made from the diagram. Search it, or download it as a PDF.",
     imageDescription:
       "The documentation page of the products table: its columns with type, default, key and comment.",
-    glowColor: "teal",
+    glowColor: "var(--table-teal)",
     focus: "55% 50%",
     durationMs,
   },
@@ -89,7 +91,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Present shows the diagram alone. Point with a laser, and draw on it with a pen, arrows and boxes.",
     imageDescription:
       "The diagram in presentation mode, with a red box around the orders table, a red arrow to it and the drawing tools below.",
-    glowColor: "rose",
+    glowColor: "var(--table-rose)",
     focus: "45% 50%",
     durationMs,
   },
@@ -100,7 +102,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     description: "SQL, migrations, DBML, images and documents, all from one menu.",
     imageDescription:
       "The File menu open at Export, listing SQL for five databases, images, code and documents.",
-    glowColor: "green",
+    glowColor: "var(--table-green)",
     focus: "22% 50%",
     durationMs,
   },
@@ -115,20 +117,23 @@ export const serverSlides: readonly ShowcaseSlide[] = [
     description:
       "See who is here and where they point. Each change shows up for everybody as it is made.",
     imageDescription:
-      "The editor on a server: the avatars of Raihan and Rezaul in the top bar, and their pointers with their names on the canvas.",
-    glowColor: "pink",
+      "The editor on a server: the avatars of Shibbir and Raihan in the top bar, and on the canvas their pointers and what each of them has selected.",
+    glowColor: "var(--self-hosted)",
     focus: "52% 50%",
+    isServerOnly: true,
     durationMs,
   },
   {
-    id: "server-dashboard",
-    label: "Diagrams",
-    title: "Your team's diagrams in one place",
-    description: "Sort them into folders, star the ones you need, and switch between your teams.",
+    id: "server-code",
+    label: "Live code",
+    title: "Write the schema together",
+    description:
+      "Everyone's cursor shows in the DBML too, with their name, and the diagram follows what each of you types.",
     imageDescription:
-      "The dashboard of a team, with two folders and a card with a picture for each diagram.",
-    glowColor: "blue",
-    focus: "20% 50%",
+      "Split view on a server: the cursors of Shibbir and Raihan with their names in the DBML of the orders table, and the same table marked with both names on the canvas.",
+    glowColor: "var(--self-hosted)",
+    focus: "12% 50%",
+    isServerOnly: true,
     durationMs,
   },
   {
@@ -139,31 +144,22 @@ export const serverSlides: readonly ShowcaseSlide[] = [
       "Let people and groups view, comment or edit, invite a guest, or make a diagram public with a link.",
     imageDescription:
       "The Manage access dialog, with a level for everyone, for a group and for single people, an invited guest, and the choice between private and public.",
-    glowColor: "green",
+    glowColor: "var(--self-hosted)",
     focus: "50% 50%",
+    isServerOnly: true,
     durationMs,
   },
   {
     id: "server-discussions",
-    label: "Discussions",
+    label: "Discuss",
     title: "Talk where the tables are",
     description:
       "Ask about a table, answer beside it, and resolve it once it is settled. Badges show where people are talking.",
     imageDescription:
-      "A discussion about the orders table in the panel beside the canvas, with messages from Raihan, Shibbir and Rezaul.",
-    glowColor: "violet",
+      "A discussion about the orders table in the panel beside the canvas, with messages from Shibbir and Raihan.",
+    glowColor: "var(--self-hosted)",
     focus: "100% 50%",
-    durationMs,
-  },
-  {
-    id: "server-team",
-    label: "Teams",
-    title: "Bring your team in with a link",
-    description: "Invite people by link or email, and make them members or admins.",
-    imageDescription:
-      "The settings of a team: its members with their roles, and a button to invite more.",
-    glowColor: "amber",
-    focus: "65% 50%",
+    isServerOnly: true,
     durationMs,
   },
 ];

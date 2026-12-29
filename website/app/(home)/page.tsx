@@ -1,3 +1,5 @@
+import { AiSection } from "@/components/landing/ai-section";
+import { EditionsSection } from "@/components/landing/editions-section";
 import { FeaturesSection } from "@/components/landing/features-section";
 import { HeroSection } from "@/components/landing/hero-section";
 import { HowItWorksSection } from "@/components/landing/how-it-works-section";
@@ -21,9 +23,11 @@ export default function HomePage() {
   return (
     <div className="flex flex-col">
       <HeroSection shownRelease={shownRelease} />
-      <ShowcaseSection />
+      <ShowcaseSection shownRelease={shownRelease} />
+      {shownRelease !== null && <EditionsSection />}
       <HowItWorksSection />
       <TwoWaysSection />
+      <AiSection />
       <PresentationSection />
       <WorksWithSection />
       <FeaturesSection />

@@ -94,7 +94,7 @@ export function QuickStartSection({ shownRelease }: { shownRelease: ShownRelease
     <section
       id="quick-start"
       aria-labelledby="quick-start-heading"
-      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20"
+      className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-14 sm:py-20"
     >
       {shownRelease === null ? (
         <SectionHeading
@@ -111,7 +111,7 @@ export function QuickStartSection({ shownRelease }: { shownRelease: ShownRelease
           description="Open the app with nothing to install, or run your own server with Docker."
         />
       )}
-      <div className="mt-10 overflow-hidden rounded-lg border bg-fd-card shadow-sm">
+      <div className="mt-8 sm:mt-10 overflow-hidden rounded-lg border bg-fd-card shadow-sm">
         {shownRelease === null ? (
           <>
             <div className="flex items-end gap-3 border-b bg-blueprint-soft px-4 pt-2">

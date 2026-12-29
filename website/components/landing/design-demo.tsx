@@ -17,8 +17,7 @@ import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
 import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-table-card";
 
 /** Every line of the finished code, so the panel keeps its height while lines come and go. */
-const codeLineHeight = 24;
-const codeMinHeight = (usersCodeLines.length + finishedDemoFrame.codeLines.length) * codeLineHeight;
+const finishedLineCount = usersCodeLines.length + finishedDemoFrame.codeLines.length;
 
 /** One line of DBML: keywords in blue, types and comments muted, settings amber. */
 function DbmlLine({ text }: { text: string }) {
@@ -57,8 +56,11 @@ function CodePanel({ frame }: { frame: DemoFrame }) {
     })),
   ];
   return (
-    <pre className="flex-1 overflow-hidden py-5 font-mono text-[13px] leading-6">
-      <code className="block" style={{ minHeight: codeMinHeight }}>
+    <pre className="flex-1 overflow-hidden py-3 font-mono text-xs leading-(--code-line-height) [--code-line-height:19px] sm:py-5 sm:text-[13px] sm:[--code-line-height:24px]">
+      <code
+        className="block"
+        style={{ minHeight: `calc(var(--code-line-height) * ${finishedLineCount})` }}
+      >
         {lines.map((line, index) => (
           <span
             key={index}
@@ -111,7 +113,7 @@ function RelationshipLine() {
 function CanvasPanel({ frame }: { frame: DemoFrame }) {
   const changedColumns = new Set(frame.changedColumns);
   return (
-    <div className="blueprint-grid flex flex-1 items-center justify-center py-6">
+    <div className="blueprint-grid flex flex-1 items-center justify-center py-3 sm:py-6">
       {/* Laid out on a fixed board and scaled to fit phones, as the hero's diagram is. */}
       <div className="h-[189px] w-[273px] min-[400px]:h-[247px] min-[400px]:w-[357px] sm:h-[290px] sm:w-[420px]">
         <div
@@ -177,7 +179,7 @@ export function DesignDemo() {
     <div
       ref={container}
       data-design-demo={isPlaying ? "playing" : "paused"}
-      className="mt-10 grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)]"
+      className="mt-8 sm:mt-10 grid items-stretch gap-1 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1fr)]"
     >
       <figure
         data-two-ways="canvas"
@@ -188,14 +190,14 @@ export function DesignDemo() {
         </figcaption>
         <CanvasPanel frame={frame} />
       </figure>
-      <div className="flex flex-col items-center justify-center gap-1 font-mono text-xs text-fd-muted-foreground">
+      <div className="flex items-center justify-center gap-2 lg:flex-col lg:gap-1 font-mono text-xs text-fd-muted-foreground">
         <DirectionArrow direction={frame.direction} />
         <span>{frame.direction === null ? "in sync" : directionLabels[frame.direction]}</span>
         <DemoPlayButton
           isPlaying={isPlaying}
           onToggle={togglePlaying}
           demoName="the demo"
-          className="mt-2"
+          className="lg:mt-2"
         />
       </div>
       <figure
@@ -206,7 +208,7 @@ export function DesignDemo() {
           code · DBML
         </figcaption>
         <CodePanel frame={frame} />
-        <p className="border-t px-4 py-2 text-xs text-fd-muted-foreground">
+        <p className="border-t px-4 py-2 text-xs text-fd-muted-foreground max-sm:hidden">
           With suggestions while you type, and mistakes listed with their line.
         </p>
       </figure>

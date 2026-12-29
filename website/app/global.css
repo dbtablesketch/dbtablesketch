@@ -17,6 +17,8 @@
   --color-blueprint: var(--blueprint);
   --color-blueprint-soft: var(--blueprint-soft);
   --color-key: var(--key);
+  --color-self-hosted: var(--self-hosted);
+  --color-self-hosted-soft: var(--self-hosted-soft);
   --color-row-alternate: var(--row-alternate);
 }
 
@@ -42,6 +44,9 @@
   --blueprint: #1d4ed8;
   --blueprint-soft: #dbe7fb;
   --key: #a3530a;
+  /* Self-Hosted, beside blueprint blue for Browser: emerald, 4.5:1 as text on every surface. */
+  --self-hosted: #047857;
+  --self-hosted-soft: #d5f3e6;
   --row-alternate: #f3f7fd;
   --grid-line: rgb(29 78 216 / 0.06);
   --grid-line-strong: rgb(29 78 216 / 0.12);
@@ -84,6 +89,8 @@
   --blueprint: #6ea8ff;
   --blueprint-soft: #22314b;
   --key: #fbbf24;
+  --self-hosted: #34d399;
+  --self-hosted-soft: #17402f;
   --row-alternate: #28292d;
   --grid-line: rgb(205 207 215 / 0.045);
   --grid-line-strong: rgb(205 207 215 / 0.09);
