@@ -17,6 +17,10 @@ Both databases upgrade alike, and going back by mistake breaks nothing.
 - The binaries of the betas are static and speak PostgreSQL (SV-07); whether each really takes the address: try it in CI.
 - An older binary refuses a newer database with `was migrated by a newer version` (`crates/dbtablesketch-server/src/infrastructure/db/mod.rs`) and changes nothing.
 - PostgreSQL's `jsonb` would order keys anew: the comparison goes by name, never by text.
+- First of all the log of `server tests (PostgreSQL 15)` on the starting commit: both `ok` lines, and the time of the job. Wait for that job before your first push, since your push cancels it.
+- For a few minutes while a beta is being published its files are not on GitHub, and the step fails on every branch. `0.1.0-beta.3` comes today: when only that is the reason, run the job again later.
+- When `0.1.0-beta.3` is out before this part ends, add its diagram file from its tag here. Its upgrade then runs too.
+- Begin with the check runs of `decc3432`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
