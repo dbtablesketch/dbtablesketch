@@ -239,7 +239,9 @@ src/
 │   ├── api/                `/v1`: its routes, answers and entity tags over the services above, Phase 4 (D29)
 │   │   ├── route_rules.rs  every route with its row T1 to T6; V1Router builds none without one
 │   │   ├── token_bearer.rs the check in front of each route, and the person a handler gets
-│   │   ├── json_body.rs    a JSON body with its refusals
+│   │   ├── json_body.rs    a JSON body with its refusals, and its hash
+│   │   ├── creating.rs     `POST /v1/diagrams`
+│   │   ├── idempotency.rs  `Idempotency-Key`: the header, the service and its port
 │   │   ├── routes.rs
 │   │   ├── handlers.rs
 │   │   └── dto.rs          the `data` envelope and the promised answers

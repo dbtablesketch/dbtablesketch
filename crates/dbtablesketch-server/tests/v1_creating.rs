@@ -7,6 +7,7 @@ use axum::http::header::{CONTENT_TYPE, LOCATION, WWW_AUTHENTICATE};
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
+use common::openapi_answers::openapi_document;
 use common::sharing_server::{LIBRARY_ID, SharingServer};
 use common::team_server::{MEMBER_USER_ID, TeamServer};
 use common::v1_new_diagrams::{
@@ -55,6 +56,41 @@ async fn ap_06_1_sql_and_dbml_each_make_a_stored_diagram() {
         let relationships = opened["document"]["schema"]["relationships"].as_array();
         assert_eq!(relationships.map(Vec::len), Some(1), "{body}");
     }
+}
+
+// AC: AP-06.1, AP-11.1
+#[tokio::test]
+async fn ap_06_1_each_example_of_the_description_makes_its_diagram() {
+    let server = SharingServer::start("v1-creating-examples").await;
+    let made = make_api_token(&server, &server.owner_token, None, "read_write").await;
+    let document = openapi_document();
+    let request = &document["paths"][CREATE_PATH]["post"];
+    let examples = &request["requestBody"]["content"]["application/json"]["examples"];
+    let mut example_answer = Value::Null;
+    for (input, table_count) in [("ddl", 2), ("dbml", 2), ("document", 0), ("patch", 2)] {
+        let body = &examples[input]["value"];
+        assert!(!body[input].is_null(), "{input} has an example");
+        let diagram = created(&server, &made.token, body).await;
+        assert_eq!(diagram["name"], body["name"], "{input}");
+        assert_eq!(diagram["table_count"], table_count, "{input}");
+        assert_eq!(diagram["warnings"], json!([]), "{input}");
+        if input == "ddl" {
+            example_answer = diagram;
+        } else {
+            assert_eq!(diagram["skipped"], json!([]), "{input}");
+        }
+    }
+
+    // The example of the answer is the one to the SQL, but for what each diagram has of its own.
+    let answer = &request["responses"]["201"]["content"]["application/json"]["example"];
+    let mut expected = answer["data"].clone();
+    for diagram in [&mut example_answer, &mut expected] {
+        let fields = diagram.as_object_mut().expect("an object");
+        for own_field in ["id", "created_at", "updated_at", "url"] {
+            assert!(fields.remove(own_field).is_some(), "{own_field}");
+        }
+    }
+    assert_eq!(example_answer, expected);
 }
 
 // AC: AP-06.1, AP-06.3

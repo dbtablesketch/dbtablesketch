@@ -1200,7 +1200,7 @@ tests compare it with the router's table and with the answers:
 | --- | --- | --- |
 | `GET /v1/openapi.json` | anybody, no token, also while the API is closed | 200 the file, without an envelope |
 | `GET /v1/diagrams` with `limit` and `cursor` | a token with `read` | 200 `{ data, next_cursor }`; 422 `invalid_fields` |
-| `POST /v1/diagrams` with one of `ddl`, `dbml`, `document` and `patch`, and if wanted `name` and `dialect` (needed with `patch`, refused with `document`) | a token with `read_write` | 201 `{ data }`, the diagram's fields with `warnings` and `skipped`, and `Location`; 400 `invalid_json`; 413 `schema_too_large`, `diagram_too_large` (the body, or the diagram made from it); 415 `unsupported_media_type`; 422 `invalid_fields`, `invalid_schema` with `line` and `column` when known or `op_index` (from 0) for a patch, `invalid_document`, `format_too_new`; 503 `busy` with `Retry-After` when an import waited 30 seconds for its place |
+| `POST /v1/diagrams` with one of `ddl`, `dbml`, `document` and `patch`, and if wanted `name` and `dialect` (needed with `patch`, refused with `document`), and if wanted the header `Idempotency-Key` | a token with `read_write` | 201 `{ data }`, the diagram's fields with `warnings` and `skipped`, and `Location`; 400 `invalid_json`; 403 `insufficient_scope`; 404 `not_found` when the key's diagram cannot be read with the token any more; 409 `still_creating` with `Retry-After` while the key's first request runs; 413 `schema_too_large`, `diagram_too_large` (the body, or the diagram made from it); 415 `unsupported_media_type`; 422 `invalid_fields`, `idempotency_key_reused` for another body, `invalid_schema` with `line` and `column` when known or `op_index` (from 0) for a patch, `invalid_document`, `format_too_new`; 503 `busy` with `Retry-After` when an import waited 30 seconds for its place |
 | `GET /v1/diagrams/{diagram_id}` | a token with `read` | 200 `{ data }`; 404 `not_found` |
 | `GET /v1/diagrams/{diagram_id}/schema` with `level`, and `format` or `Accept` | a token with `read` | 200 `{ data }`, the schema by names, or `text/markdown`, Markdown for AI without an envelope; 404 `not_found`; 422 `invalid_fields` |
 | `GET /v1/diagrams/{diagram_id}/schema-full` | a token with `read` | 200 `{ data }` with `revision`, `updated_at` and `document`, the bytes `GET /api/diagrams/{diagram_id}` has; 404 `not_found` |
@@ -1218,6 +1218,16 @@ tests compare it with the router's table and with the answers:
   `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and above
   it the answer is 429 `rate_limited` with `Retry-After` (AP-10.4). The file, an
   unknown path, another method and a closed API are not counted
+- A diagram is made by the core's own requests (`new`, `import.parse`,
+  `import.apply`, `patch.apply`, `serialize`), so it is what the app's import
+  or link makes. The work runs on a thread of its own with a stack of a fixed
+  size, takes one of the places all imports share (half the cores, at least
+  one), and goes on when the client hangs up (AP-06.7, AP-10.6, AP-10.7)
+- An `Idempotency-Key` counts for its token and 24 hours, and only for the same
+  bytes. A request that stores nothing frees it, and so does deleting its
+  diagram. Asked again, the answer has the diagram as it is now, with empty
+  `warnings` and `skipped` (AP-06.6)
+- The file has an example of each input, and a test sends each as it stands
 - A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
   a new answer field or code fails the tests until the file has it. Every answer a
   Rust test gets from `/v1` is compared with the file, in the tests' `answer_of`

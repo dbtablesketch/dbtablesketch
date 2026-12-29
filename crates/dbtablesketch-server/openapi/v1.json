@@ -136,10 +136,99 @@
           "content": {
             "application/json": {
               "schema": { "$ref": "#/components/schemas/NewDiagram" },
-              "example": {
-                "name": "Bakery",
-                "dialect": "postgresql",
-                "ddl": "CREATE TABLE customers (id bigint PRIMARY KEY);\nCREATE TABLE orders (id bigint PRIMARY KEY, customer_id bigint REFERENCES customers (id));"
+              "examples": {
+                "ddl": {
+                  "summary": "SQL, whose view is left out",
+                  "value": {
+                    "name": "Bakery",
+                    "dialect": "postgresql",
+                    "ddl": "CREATE TABLE customers (id bigint PRIMARY KEY);\nCREATE TABLE orders (id bigint PRIMARY KEY, customer_id bigint REFERENCES customers (id));\nCREATE VIEW open_orders AS SELECT id FROM orders;"
+                  }
+                },
+                "dbml": {
+                  "summary": "DBML that names its database itself",
+                  "value": {
+                    "name": "Bakery",
+                    "dbml": "Project bakery {\n  database_type: 'PostgreSQL'\n}\n\nTable customers {\n  id bigint [pk]\n}\n\nTable orders {\n  id bigint [pk]\n  customer_id bigint [ref: > customers.id]\n}"
+                  }
+                },
+                "document": {
+                  "summary": "A whole document, here one without tables",
+                  "value": {
+                    "name": "Bicycle rental, copy",
+                    "document": {
+                      "format": "dbtablesketch",
+                      "format_version": 8,
+                      "id": "0193c5d2-7a40-7000-8000-00000000a002",
+                      "name": "Bicycle rental",
+                      "description": "",
+                      "dialect": "mysql",
+                      "settings": {
+                        "default_table_color": "auto",
+                        "default_column_type": { "name": "bigint", "params": [], "array_dims": 0 },
+                        "comments_collapsed": false,
+                        "autosave_seconds": null,
+                        "relationship_style": "labels",
+                        "code_relationships": "separate"
+                      },
+                      "schema": {
+                        "schemas": [],
+                        "enums": [],
+                        "tables": [],
+                        "relationships": [],
+                        "groups": [],
+                        "notes": []
+                      },
+                      "layout": { "tables": {}, "groups": {}, "notes": {}, "relationships": {} },
+                      "dbml_text": null,
+                      "meta": {
+                        "created_at": "2026-12-02T08:15:00Z",
+                        "updated_at": "2026-12-09T11:40:00Z",
+                        "app_version": "0.1.0"
+                      }
+                    }
+                  }
+                },
+                "patch": {
+                  "summary": "Operations that make two tables and their relationship",
+                  "value": {
+                    "name": "Bakery",
+                    "dialect": "postgresql",
+                    "patch": {
+                      "version": 1,
+                      "ops": [
+                        {
+                          "op": "table.add",
+                          "table": {
+                            "id": "customers",
+                            "name": "customers",
+                            "columns": [{ "id": "customers.id", "name": "id", "primary_key": true }]
+                          }
+                        },
+                        {
+                          "op": "table.add",
+                          "table": {
+                            "id": "orders",
+                            "name": "orders",
+                            "columns": [
+                              { "id": "orders.id", "name": "id", "primary_key": true },
+                              { "id": "orders.customer_id", "name": "customer_id" }
+                            ]
+                          }
+                        },
+                        {
+                          "op": "relationship.add",
+                          "relationship": {
+                            "id": "orders_customers",
+                            "kind": "many_to_one",
+                            "from": { "table_id": "orders", "column_ids": ["orders.customer_id"] },
+                            "to": { "table_id": "customers", "column_ids": ["customers.id"] }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             }
           }
@@ -176,7 +265,9 @@
                     "share_url": null,
                     "embed_url": null,
                     "warnings": [],
-                    "skipped": [{ "line": 14, "message": "CREATE VIEW open_orders" }]
+                    "skipped": [
+                      { "line": 3, "message": "CREATE VIEW open_orders AS SELECT id FROM orders" }
+                    ]
                   }
                 }
               }

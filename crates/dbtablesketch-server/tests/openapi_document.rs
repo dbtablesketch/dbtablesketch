@@ -196,16 +196,17 @@ fn ap_11_1_every_example_is_a_body_by_its_own_schema() {
     });
     let mut example_count = 0;
     for content in contents {
-        let Some(example) = content.get("example") else {
-            continue;
-        };
-        let validator = content_validator(content);
-        assert!(validator.is_valid(example), "{example}");
-        // A body with a field more is another one.
-        let mut with_unknown_field = example.clone();
-        with_unknown_field["surprise"] = json!(1);
-        assert!(!validator.is_valid(&with_unknown_field), "{example}");
-        example_count += 1;
+        let named_examples = content["examples"].as_object().into_iter().flatten();
+        let named_examples = named_examples.map(|(_, example)| &example["value"]);
+        for example in content.get("example").into_iter().chain(named_examples) {
+            let validator = content_validator(content);
+            assert!(validator.is_valid(example), "{example}");
+            // A body with a field more is another one.
+            let mut with_unknown_field = example.clone();
+            with_unknown_field["surprise"] = json!(1);
+            assert!(!validator.is_valid(&with_unknown_field), "{example}");
+            example_count += 1;
+        }
     }
     assert!(example_count > 0, "the document has examples");
 }
