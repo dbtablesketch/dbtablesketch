@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 Two levels of one text
+- [x] Part 1 Two levels of one text (2026-12-29; its tests have not run yet, CI is open)
 - [ ] Part 2 The schema as JSON
 - [ ] Part 3 Markdown, and the whole document
 - [ ] Part 4 Types, the patch format, and tags

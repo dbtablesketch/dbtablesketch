@@ -28,8 +28,9 @@ chrono = { version = "=0.4.46", default-features = false }
 clap = { version = "=4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 # The core reads each stored document (decision D4 of the server-storage plan): without its `import`
 # feature, so the server carries no SQL parser, but with the DBML reader of code mode, which keeps the
-# text of a live diagram (RT-06). A path crate of this workspace, so not pinned.
-dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["dbml-import", "live"] }
+# text of a live diagram (RT-06), and with the exporters, for the Markdown that `/v1` answers (AP-04.3).
+# A path crate of this workspace, so not pinned.
+dbtablesketch-core = { path = "../dbtablesketch-core", default-features = false, features = ["dbml-import", "file-exports", "live"] }
 # Splits a live connection, so that one who reads slowly is still heard, and streams the export of the
 # audit log in pages (SV-12.8). Already here for axum.
 futures-util = { version = "=0.3.34", default-features = false, features = ["alloc", "sink", "std"] }
