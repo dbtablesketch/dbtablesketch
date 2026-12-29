@@ -1,6 +1,6 @@
 // One table as each database has it, for the landing page's Works with section. The file is written
 // by scripts/write-dialect-examples.ts with the app's own core.
-import dialectExamplesFile from "./dialect-examples.json";
+import dialectExamplesFile from "./dialect-examples.json" with { type: "json" };
 
 export type DialectExample = {
   /** The database's id in product-facts.ts. */

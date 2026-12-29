@@ -1,6 +1,6 @@
 // The templates on the app's start page, as the landing page shows them. diagram-templates.test.ts
 // checks them against the app's own list and drawings, so neither can drift.
-import templateDrawingsFile from "./template-drawings.json";
+import templateDrawingsFile from "./template-drawings.json" with { type: "json" };
 
 export type LandingTemplate = {
   id: string;
