@@ -32,6 +32,14 @@ pub trait CoreEnvironment {
     /// Fills `bytes` with random bytes, for new ids.
     fn fill_random_bytes(&mut self, bytes: &mut [u8]);
 
+    /// How many bytes the operations of one patch may add to a diagram, `None` for any number. One of
+    /// a few bytes can copy a large table, so whoever takes patches from strangers sets a bound. What an
+    /// operation takes away makes no room for the next.
+    #[cfg(feature = "live")]
+    fn most_bytes_added_by_a_patch(&self) -> Option<usize> {
+        None
+    }
+
     /// The current time as `meta` stores it.
     fn now_text(&mut self) -> String {
         iso_timestamp(self.now_milliseconds())

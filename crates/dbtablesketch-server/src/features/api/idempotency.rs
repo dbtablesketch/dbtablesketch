@@ -2,12 +2,14 @@
 //! the first one made. A key belongs to its token and is kept for [`KEYS_KEPT_FOR`].
 
 use std::borrow::Cow;
+use std::future::Future;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::HeaderMap;
 use axum::http::request::Parts;
+use sha2::{Digest, Sha256};
 use time::{Duration, OffsetDateTime};
 
 use crate::error::{AppError, FieldError};
@@ -68,8 +70,18 @@ pub struct KeyedRequest {
     pub token_id: String,
     /// The key.
     pub key: String,
-    /// The SHA-256 of the body as it was sent, as lowercase hex.
+    /// What tells whether the same request is sent again, as lowercase hex: the SHA-256 of the body as it
+    /// was sent, and [`hash_of_request`] where the path says a part of what is asked for.
     pub body_hash: String,
+}
+
+/// The SHA-256, as lowercase hex, of a request's path and the hash of its body: the same body sent to
+/// another path is another request (AP-07.3).
+pub fn hash_of_request(path: &str, body_hash: &str) -> String {
+    Sha256::digest(format!("{path}\n{body_hash}"))
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 /// What the first request with a key made.
@@ -79,6 +91,15 @@ pub enum MadeByKey {
     Diagram(String),
     /// The proposal with this id (AP-07.3).
     Proposal(String),
+}
+
+/// What came of a request with a key.
+#[derive(Debug)]
+pub enum MadeOnce<Made> {
+    /// It was the first, and made this now.
+    Now(Made),
+    /// The first one made this before.
+    Before(MadeByKey),
 }
 
 /// What a key is when a request comes with it.
@@ -178,6 +199,30 @@ impl IdempotencyService {
         }
     }
 
+    /// Runs `make` for the first request with this key alone, which has to store the key with what it
+    /// makes. The key is free again whenever `make` fails.
+    pub async fn make_once<Made, Error>(
+        &self,
+        request: &KeyedRequest,
+        make: impl Future<Output = Result<Made, Error>> + Send + 'static,
+    ) -> Result<MadeOnce<Made>, Error>
+    where
+        Made: Send + 'static,
+        Error: From<AppError> + Send + 'static,
+    {
+        if let Some(made) = self.take(request).await? {
+            return Ok(MadeOnce::Before(made));
+        }
+        // In a task of its own, so that a panic frees the key too.
+        let outcome = tokio::spawn(make)
+            .await
+            .unwrap_or_else(|error| Err(AppError::internal(error).into()));
+        if outcome.is_err() {
+            self.free(request).await;
+        }
+        outcome.map(MadeOnce::Now)
+    }
+
     /// Frees the key of a request that made nothing. A failure is logged, without the key, which then
     /// answers `still_creating` until the server starts again or the key is too old.
     pub async fn free(&self, request: &KeyedRequest) {
@@ -213,6 +258,20 @@ mod tests {
             headers.append(IDEMPOTENCY_KEY_HEADER, value);
         }
         headers
+    }
+
+    // AC: AP-07.3
+    #[test]
+    fn ap_07_3_the_same_body_to_another_path_is_another_request() {
+        let hash = hash_of_request("/v1/diagrams/a/proposals", "0a");
+        assert_eq!(hash, hash_of_request("/v1/diagrams/a/proposals", "0a"));
+        assert_eq!(hash.len(), 64);
+        for (path, body_hash) in [
+            ("/v1/diagrams/b/proposals", "0a"),
+            ("/v1/diagrams/a/proposals", "0b"),
+        ] {
+            assert_ne!(hash, hash_of_request(path, body_hash), "{path} {body_hash}");
+        }
     }
 
     // AC: AP-06.6

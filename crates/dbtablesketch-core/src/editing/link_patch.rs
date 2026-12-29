@@ -10,6 +10,8 @@ use serde_json::{Map, Value, json};
 use super::apply::{
     apply_answer, apply_as_one_step, require_operations, run_operations, with_operation_position,
 };
+#[cfg(feature = "live")]
+use super::growth::growth_of;
 use super::link_ids::LinkIds;
 use super::link_layout::{GroupsInTheWay, move_unplaced};
 use super::patch_fields::require_known_fields;
@@ -106,7 +108,8 @@ fn has_objects(document: &Diagram) -> bool {
 }
 
 /// Puts the new ids into the operations and runs them on `trial`, one by one. `after_operation` sees
-/// each one with its new ids once it ran.
+/// each one with its new ids once it ran. Fails with `too_large` at the operation that adds more than
+/// the environment lets a patch add.
 pub(super) fn try_operations(
     trial: &mut Diagram,
     operations: &mut [Value],
@@ -114,15 +117,29 @@ pub(super) fn try_operations(
     after_operation: &mut dyn FnMut(&Value),
     environment: &mut dyn CoreEnvironment,
 ) -> Result<(), CoreFailure> {
+    #[cfg(feature = "live")]
+    let mut bytes_left = environment
+        .most_bytes_added_by_a_patch()
+        .map(|most_bytes| i64::try_from(most_bytes).unwrap_or(i64::MAX));
     for (position, operation) in operations.iter_mut().enumerate() {
         let id_problem = link_ids.rewrite(operation, trial, &mut || environment.new_id());
         let one_operation = std::slice::from_ref(operation);
-        run_operations(trial, one_operation, &mut || environment.new_id(), &[])
-            .map(|_| ())
-            .and_then(|()| id_problem.map_or(Ok(()), Err))
-            .map_err(|failure| {
-                with_operation_position(link_ids.in_link_words(failure), position)
-            })?;
+        let ran = run_operations(trial, one_operation, &mut || environment.new_id(), &[])
+            .and_then(|ran| id_problem.map_or(Ok(ran), Err));
+        #[cfg(feature = "live")]
+        let ran = ran.and_then(|ran| {
+            if let Some(bytes_left) = &mut bytes_left {
+                *bytes_left -= growth_of(&ran.undo_steps, trial).max(0);
+                if *bytes_left < 0 {
+                    return Err(CoreFailure::new(
+                        ErrorCode::TooLarge,
+                        "The patch adds more to the diagram than it may",
+                    ));
+                }
+            }
+            Ok(ran)
+        });
+        ran.map_err(|failure| with_operation_position(link_ids.in_link_words(failure), position))?;
         after_operation(operation);
     }
     Ok(())

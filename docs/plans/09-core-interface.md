@@ -232,6 +232,12 @@ link's writer chose them, which may look like names (`"id": "users"`):
   operations on a new diagram in a short session and gives its file to
   `import.parse`, so they only add to an open diagram; one without objects gets
   `patch.apply` itself, labeled "Import"
+- A host can set how many bytes the operations of one patch may add, here and in
+  `patch.review` (2026-12-30, `CoreEnvironment::most_bytes_added_by_a_patch`):
+  the operation that goes beyond it fails with `too_large`, before a small patch
+  that copies a large table again and again fills the memory. What an operation
+  takes away makes no room. The server sets it to its largest diagram and the
+  import limit together; the app sets none
 - The core never sees the link's text, so the app checks its `version` (1, or
   left out, AL-03.4), its size and that it
   is not nested deeper than JSON messages may be. The TypeScript core answers

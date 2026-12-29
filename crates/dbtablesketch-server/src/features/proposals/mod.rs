@@ -2,5 +2,7 @@
 //! a person applies or declines it.
 
 pub mod proposal;
+pub mod proposal_texts;
 pub mod repository;
+pub mod service;
 pub mod tried_patch;

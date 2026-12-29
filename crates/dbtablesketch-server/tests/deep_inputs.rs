@@ -10,6 +10,7 @@ use dbtablesketch_core::model::Dialect;
 use dbtablesketch_server::features::diagram_making::{
     DiagramInput, MadeDiagram, MakingError, RefusalReason, make_diagram,
 };
+use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use serde_json::{Value, json};
 
 use common::FixedClock;
@@ -21,7 +22,8 @@ async fn try_to_make(
     input: DiagramInput,
     dialect: Option<Dialect>,
 ) -> Result<MadeDiagram, MakingError> {
-    make_diagram(input, None, dialect, Arc::new(FixedClock::default())).await
+    let clock = Arc::new(FixedClock::default());
+    make_diagram(input, None, dialect, clock, DEFAULT_MAX_DIAGRAM_BYTES).await
 }
 
 /// `opening` and `closing` around `inside`, 100,000 times.

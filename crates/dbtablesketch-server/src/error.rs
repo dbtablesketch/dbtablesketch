@@ -14,7 +14,9 @@
 //!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
 //!   (AP-09.3), a new diagram's `one_input_required`, `ddl_invalid`, `dbml_invalid`, `patch_invalid`,
 //!   `patch_too_deep`, `patch_version_unknown`, `name_invalid`, `dialect_invalid`, `dialect_required`
-//!   and `dialect_not_allowed` and a header's `idempotency_key_invalid` there (AP-06), a message's
+//!   and `dialect_not_allowed` and a header's `idempotency_key_invalid` there (AP-06), a proposal's
+//!   `title_required`, `title_too_long`, `title_invalid`, `message_too_long` and `message_invalid`
+//!   (PR-01.4), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -75,13 +77,15 @@
 //!   proposal's patch does not run on its diagram; the answer adds `line` and `column` when they are
 //!   known, or `op_index` for a patch (AP-06.5, PR-01.2).
 //! - `no_changes` (422): a proposal's patch changes nothing in the diagram (PR-01.2).
-//! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
+//! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit, or the
+//!   patch copies so much that the diagram would be far too large (AP-10.5).
 //! - `busy` (503): so many imports run that this one found no place in time; the answer has
 //!   `Retry-After` in seconds (AP-10.6).
 //! - `still_creating` (409): the first request with this `Idempotency-Key` still runs; the answer has
 //!   `Retry-After` in seconds (AP-06.6).
-//! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body
-//!   (AP-06.6).
+//! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body, or
+//!   went to another address (AP-06.6, AP-07.3).
+//! - `too_many_proposals` (409): the diagram has as many open proposals as it may have (PR-01.4).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -401,6 +405,9 @@ pub enum AppError {
     /// `idempotency_key_reused` (AP-06.6).
     #[error("idempotency key reused")]
     IdempotencyKeyReused,
+    /// The diagram has as many open proposals as it may have: 409, code `too_many_proposals` (PR-01.4).
+    #[error("too many proposals")]
+    TooManyProposals,
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
     /// field (VH-01.3).
     #[error("invalid version")]
@@ -677,6 +684,7 @@ impl AppError {
             Self::ImportsBusy { .. } => "busy",
             Self::StillCreating { .. } => "still_creating",
             Self::IdempotencyKeyReused => "idempotency_key_reused",
+            Self::TooManyProposals => "too_many_proposals",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
             Self::MentionNotAllowed => "mention_not_allowed",
@@ -796,6 +804,7 @@ impl AppError {
             | Self::DiagramExists
             | Self::StillCreating { .. }
             | Self::IdTaken
+            | Self::TooManyProposals
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
@@ -944,7 +953,10 @@ impl AppError {
                 "The first request with this Idempotency-Key is still running. Try again later."
             }
             Self::IdempotencyKeyReused => {
-                "This Idempotency-Key was sent with another body before. Use a new key for a new diagram."
+                "This Idempotency-Key was sent with another request before. Use a new key for a new one."
+            }
+            Self::TooManyProposals => {
+                "This diagram has 100 open proposals, and no room for another until one of them is closed."
             }
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",

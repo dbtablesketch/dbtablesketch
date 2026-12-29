@@ -163,15 +163,21 @@ impl From<CoreFailure> for MakingError {
 
 /// Makes the document of a new diagram from the input. The name wins over one in the input, and without
 /// a dialect the text's own is detected; a document has its own, and the one given is not looked at.
-/// Nothing is stored, and no input ends the process.
+/// Nothing is stored, and no input ends the process. The document can be longer than
+/// `max_diagram_bytes`, but a patch that would make one far longer is refused before it is made.
 pub async fn make_diagram(
     input: DiagramInput,
     name: Option<String>,
     dialect: Option<Dialect>,
     clock: Arc<dyn Clock>,
+    max_diagram_bytes: usize,
 ) -> Result<MadeDiagram, MakingError> {
     input.check_size()?;
-    run_on_import_thread(move || make_document(&input, name.as_deref(), dialect, clock)).await?
+    run_on_import_thread(move || {
+        let session = CoreSession::new(clock, max_diagram_bytes);
+        make_document(&input, name.as_deref(), dialect, session)
+    })
+    .await?
 }
 
 /// As [`make_diagram`], on the thread it is called on.
@@ -179,9 +185,8 @@ fn make_document(
     input: &DiagramInput,
     name: Option<&str>,
     dialect: Option<Dialect>,
-    clock: Arc<dyn Clock>,
+    mut session: CoreSession,
 ) -> Result<MadeDiagram, MakingError> {
-    let mut session = CoreSession::new(clock);
     let log = match input {
         DiagramInput::Document(document) => {
             let diagram = copy_of_document(document, name, &mut session.environment)?;

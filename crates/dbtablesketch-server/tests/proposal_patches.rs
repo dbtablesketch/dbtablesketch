@@ -8,10 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use dbtablesketch_core::editing::{REFUSED_IN_PROPOSALS, REFUSED_OPERATIONS};
+use dbtablesketch_core::file_format::{read_document, write_compact_json};
 use dbtablesketch_core::protocol::Bytes;
 use dbtablesketch_core::{Core, CoreEnvironment};
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::diagram_making::patch_input::read_patch;
+use dbtablesketch_server::features::diagrams::routes::DEFAULT_MAX_DIAGRAM_BYTES;
 use dbtablesketch_server::features::proposals::tried_patch::{TriedPatch, try_patch};
 use serde_json::{Value, json};
 
@@ -115,11 +117,21 @@ fn blog() -> String {
 
 /// What the server makes of the operations, read as a sent patch is.
 async fn tried(document: &str, operations: &Value) -> Result<TriedPatch, AppError> {
+    tried_within(document, operations, DEFAULT_MAX_DIAGRAM_BYTES).await
+}
+
+/// The same on a server that stores documents of up to this many bytes.
+async fn tried_within(
+    document: &str,
+    operations: &Value,
+    max_diagram_bytes: usize,
+) -> Result<TriedPatch, AppError> {
     let operations = read_patch(json!({ "ops": operations })).expect("a patch");
     try_patch(
         document.to_owned(),
         operations,
         Arc::new(FixedClock::default()),
+        max_diagram_bytes,
     )
     .await
 }
@@ -224,6 +236,59 @@ async fn a_diagram_of_a_newer_version_takes_no_patch() {
     let operations = json!([{ "op": "table.delete", "id": "table-1" }]);
     let answer = tried(&document.to_string(), &operations).await;
     assert!(matches!(answer, Err(AppError::FormatTooNew)));
+}
+
+/// How a diagram's document is written when it is stored.
+fn compact(document: &str) -> String {
+    let read = read_document(document.as_bytes()).expect("the document reads");
+    write_compact_json(&read.diagram)
+}
+
+// AC: AP-10.5
+#[tokio::test]
+async fn ap_10_5_a_diagram_that_would_be_too_long_with_the_patch_is_refused() {
+    let document = compact(&blog());
+    let longer = json!([{ "op": "column.add", "table_id": "table-1",
+        "column": { "id": "email", "name": "email" } }]);
+    let length = compact(&accepted(&document, &longer).await.document).len();
+    assert!(length > document.len());
+    assert!(tried_within(&document, &longer, length).await.is_ok());
+    for max_diagram_bytes in [length - 1, 10] {
+        let refused = tried_within(&document, &longer, max_diagram_bytes).await;
+        assert!(matches!(refused, Err(AppError::DiagramTooLarge)));
+    }
+    // One that is too long already can be made shorter.
+    let shorter = json!([{ "op": "table.delete", "id": "table-1" }]);
+    assert!(tried_within(&document, &shorter, 10).await.is_ok());
+}
+
+// AC: AP-10.5
+#[tokio::test]
+async fn ap_10_5_many_copies_of_a_table_with_many_rows_are_refused_early() {
+    let rows: Vec<Value> = (0..1_000).map(|_| json!(["a".repeat(1_000)])).collect();
+    let mut logs = table("logs", "logs", (0, 0));
+    logs["table"]["records"] = json!({ "columns": ["logs-id"], "rows": rows });
+    let document = document_of(&[logs]);
+    // Ten gigabytes, which no machine of the tests has.
+    let copies: Vec<Value> = (0..10_000)
+        .map(|number| {
+            json!({ "op": "table.duplicate", "id": "logs", "new_id": format!("copy-{number}"),
+                "id_map": { "logs-id": format!("id-{number}") } })
+        })
+        .collect();
+    let refused = tried_within(&document, &json!(copies), 2_000_000).await;
+    assert!(matches!(refused, Err(AppError::SchemaTooLarge)));
+
+    // What is taken away again makes no room: the work would be the same.
+    let copied_and_deleted: Vec<Value> = copies
+        .into_iter()
+        .flat_map(|copy| {
+            let id = copy["new_id"].clone();
+            [copy, json!({ "op": "table.delete", "id": id })]
+        })
+        .collect();
+    let refused = tried_within(&document, &json!(copied_and_deleted), 2_000_000).await;
+    assert!(matches!(refused, Err(AppError::SchemaTooLarge)));
 }
 
 #[tokio::test]

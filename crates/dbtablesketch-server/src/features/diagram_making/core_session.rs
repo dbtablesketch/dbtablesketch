@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use dbtablesketch_core::import::LARGEST_IMPORT_BYTES;
 use dbtablesketch_core::protocol::{CoreFailure, ErrorCode, PROTOCOL_VERSION};
 use dbtablesketch_core::{Core, CoreEnvironment};
 use serde_json::{Value, json};
@@ -16,6 +17,8 @@ pub(crate) const SNAP_STEP: u32 = 12;
 /// The server's time and random bytes for a core.
 pub(crate) struct ServerEnvironment {
     clock: Arc<dyn Clock>,
+    /// The largest document the server stores (SV-05.8).
+    max_diagram_bytes: usize,
 }
 
 impl CoreEnvironment for ServerEnvironment {
@@ -28,6 +31,12 @@ impl CoreEnvironment for ServerEnvironment {
     fn fill_random_bytes(&mut self, bytes: &mut [u8]) {
         getrandom::fill(bytes).expect("the system gives random bytes");
     }
+
+    /// As much as the largest diagram and the largest patch have together. No honest patch comes near it,
+    /// and one that copies a large table again and again ends before it fills the memory.
+    fn most_bytes_added_by_a_patch(&self) -> Option<usize> {
+        Some(self.max_diagram_bytes.saturating_add(LARGEST_IMPORT_BYTES))
+    }
 }
 
 /// A core for one diagram, driven by the messages the app sends.
@@ -37,11 +46,14 @@ pub(crate) struct CoreSession {
 }
 
 impl CoreSession {
-    /// A core without a diagram.
-    pub(crate) fn new(clock: Arc<dyn Clock>) -> Self {
+    /// A core without a diagram, on a server that stores documents of up to `max_diagram_bytes`.
+    pub(crate) fn new(clock: Arc<dyn Clock>, max_diagram_bytes: usize) -> Self {
         Self {
             core: Core::new(dbtablesketch_core::VERSION),
-            environment: ServerEnvironment { clock },
+            environment: ServerEnvironment {
+                clock,
+                max_diagram_bytes,
+            },
         }
     }
 

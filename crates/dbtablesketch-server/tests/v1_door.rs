@@ -24,6 +24,7 @@ use tower::ServiceExt;
 
 use common::fixed_now;
 use common::sharing_server::SharingServer;
+use common::v1_proposals::add_example_proposal;
 use common::v1_requests::{
     assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
     v1_library_path, v1_request,
@@ -40,6 +41,7 @@ fn unknown_token() -> String {
 #[tokio::test]
 async fn ap_01_3_every_route_refuses_a_request_without_a_working_token() {
     let server = SharingServer::start("v1-door").await;
+    add_example_proposal(&server).await;
     let owner_token = server.owner_token.clone();
     let working = make_api_token(&server, &owner_token, None, "read_write").await;
     let expired = make_api_token(&server, &owner_token, None, "read_write").await;

@@ -151,6 +151,8 @@ export const databaseTestFiles = [
   "v1_errors",
   "v1_idempotency",
   "v1_list",
+  "v1_proposal_reading",
+  "v1_proposals",
   "v1_reference",
   "v1_request_limit",
   "v1_rights",

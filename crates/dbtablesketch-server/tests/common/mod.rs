@@ -34,6 +34,7 @@ mod test_database;
 pub mod user_requests;
 pub mod v1_diagrams;
 pub mod v1_new_diagrams;
+pub mod v1_proposals;
 pub mod v1_requests;
 
 #[allow(unused_imports)]
