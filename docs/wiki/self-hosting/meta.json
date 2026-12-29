@@ -8,6 +8,10 @@
     "https-and-proxy",
     "database",
     "backup-and-upgrade",
-    "accounts-and-settings"
+    "accounts-and-settings",
+    "users",
+    "email",
+    "single-sign-on",
+    "audit-log"
   ]
 }

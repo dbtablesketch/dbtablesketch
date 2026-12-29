@@ -20,6 +20,9 @@ before a change you may want to take back.
 Unsaved changes are saved first. A diagram that was never saved asks where to
 save it.
 
+On a server, tagging and restoring need **Can edit**. The version has what
+[others changed](../working-together/live-editing.md) up to that moment too.
+
 ## The History tab
 
 **File > Version history** opens the **History** tab in the panel on the
@@ -71,6 +74,16 @@ what you had, as long as the diagram stays open. The other versions stay.
 
 A version tagged by a newer DBTableSketch cannot be restored until you update
 the app.
+
+### While others edit the diagram
+
+On a server, the question says who is editing the diagram, and **Tag the current
+diagram first** cannot be turned off, so nobody's work is lost. The others read
+who restored which version.
+
+Once somebody has changed the diagram after that, you cannot undo the restore.
+The message names the version that has the diagram as it was before. Restore that
+one to go back.
 
 ## Delete a version
 

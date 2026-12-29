@@ -7,7 +7,7 @@ DBTableSketch is an open source tool for database diagrams (ER diagrams).
 You draw tables, columns and relationships on a canvas, or write them as
 code in [DBML](./editor/code-mode.md), and each side follows the other. You
 can also start from a schema you already have, and export the result as SQL,
-code, images or documentation.
+code, images, a PDF or documentation.
 
 It works with MySQL, MariaDB, PostgreSQL, SQL Server and SQLite.
 
@@ -29,11 +29,16 @@ what differs:
 | Diagrams are saved        | In your browser, or in a file        | On the server                                    |
 | Open them somewhere else  | Take the file with you               | Sign in from any browser                         |
 | Show a diagram to someone | A link with a copy, a file, an image | Also a public link, or embedded in another page  |
+| Work with others          | Send them a copy                     | Teams, live editing and discussions              |
 | Without an account        | Everything                           | A playground that keeps diagrams in your browser |
 
 [Getting started](./getting-started.md) covers both. Sharing has pages on
 [public links](./sharing/public-link.md), [embeds](./sharing/embeds.md) and
-[snapshot links](./sharing/snapshot-links.md).
+[snapshot links](./sharing/snapshot-links.md). Working together, on a server,
+has pages on [teams](./working-together/teams.md),
+[access to a diagram](./working-together/access.md),
+[editing together](./working-together/live-editing.md) and
+[discussions](./working-together/discussions.md).
 
 ## Where your diagrams are
 
@@ -68,6 +73,8 @@ change.
 
 - [Getting started](./getting-started.md): make a first diagram, then run
   your own server.
+- [Templates](./editor/saving.md#start-from-a-template): open a finished diagram
+  and change it.
 - [The canvas](./editor/canvas.md): move around, zoom and arrange.
 - [Tables](./editor/tables.md), [columns](./editor/columns.md) and
   [relationships](./editor/relationships.md): build the schema.

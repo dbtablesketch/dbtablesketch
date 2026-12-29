@@ -3,9 +3,14 @@ title: Public links
 description: Give a diagram on your server a link that anyone can open, copy it for a README, and take it back.
 ---
 
-On a self-hosted server, a diagram is private: only you can open it. Make it
-public, and anyone with its link can look at it, without an account. Nobody
-else can change it.
+On a self-hosted server, a new diagram is private: only people with
+[access](../working-together/access.md) can open it, and for a personal diagram
+that is you alone until you invite somebody. Make it public, and anyone with
+its link can look at it, without an account. The link lets nobody change it.
+
+The owner of a personal diagram can make it public. In a team, everyone who has
+[Can manage access](../working-together/access.md#what-each-level-allows) on
+the diagram can.
 
 On this site and in a server's playground there is no server that holds your
 diagram. Use a [snapshot link](./snapshot-links.md) there.
@@ -17,7 +22,8 @@ diagram. Use a [snapshot link](./snapshot-links.md) there.
 3. Click **Copy** beside the link.
 
 A globe beside the diagram's name now shows that it is public, and so does its
-card in the list. Later, **Share > Copy link** copies the link again.
+card in the list. Later, **Share > Copy link** copies the link again. Everyone
+who can open the diagram in the editor has it, also those who can only view.
 
 The link has a long random part that cannot be guessed, and the server asks
 search engines not to list the page. But everyone you send it to can pass it
@@ -42,7 +48,8 @@ including comments and sticky notes.
 A page that is open looks for changes every 30 seconds and shows them without
 a reload. Changes you have not saved are not shown.
 
-If you open the link yourself while signed in, it has **Open in editor**.
+If you are signed in and have access to the diagram, the page also has **Open
+in editor**.
 
 ## Put it in a README or a pull request
 
@@ -63,13 +70,15 @@ new one later.
 
 ## Take it back
 
-Under **Share > Manage access**:
+Under **Share > Manage access**, for the same people who can make it public:
 
-- **Private** closes the link, the embeds and the picture at once. Visitors see
-  **This diagram is not shared.** If you make the diagram public again, it gets
-  a new link, and the old one stays closed.
+- **Private** closes the link, its embeds and the picture at once. Visitors see
+  **This diagram is not shared.** People you gave access keep it. If you make
+  the diagram public again, it gets a new link, and the old one stays closed.
 - **New link** closes the old link and makes another, if the old one reached
   the wrong people. Replace it everywhere you used it, embeds too.
 
 A page that is already open closes at its next look for changes. Deleting the
 diagram closes its link as well.
+[Moving it](../working-together/access.md#move-a-diagram) to a team or out of
+one does not.

@@ -1364,7 +1364,8 @@ export const messages = {
     deleteAccount: "Delete account",
     deleteAccountDescription: "Delete your account and every diagram you saved on this server.",
     deletingAccount: "Deleting account...",
-    adminCannotDeleteAccount: "The instance admin cannot delete their account.",
+    adminCannotDeleteAccount:
+      "You are the last admin, so you cannot delete your account. Make somebody else an admin first.",
     deleteAccountTitle: "Delete your account?",
     countingDiagrams: "Counting your diagrams...",
     deleteAccountWarning: (diagramCount: number) => {

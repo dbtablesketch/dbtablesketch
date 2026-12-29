@@ -94,4 +94,5 @@ A new release does not change a container that is running. See
 - [HTTPS and a proxy](./https-and-proxy.md), before people use it over a
   network.
 - [Accounts and settings](./accounts-and-settings.md), to let others in.
+- [Email](./email.md), for invitations and forgotten passwords.
 - [Backup](./backup-and-upgrade.md).

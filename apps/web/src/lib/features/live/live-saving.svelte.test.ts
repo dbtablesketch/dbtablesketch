@@ -252,7 +252,7 @@ test("RT-07.7 that there is no live editing is told once, also when the diagram 
   expect(counts.unavailableNotices).toBe(3);
 });
 
-test("RT-07.7 somebody who may only comment is not told that others do not see their changes", async () => {
+test("RT-07.7 somebody who may only comment is told nothing", async () => {
   const saving = liveSavingWith({ level: "comment" });
   await saving.live.open("shop");
   await settle();
