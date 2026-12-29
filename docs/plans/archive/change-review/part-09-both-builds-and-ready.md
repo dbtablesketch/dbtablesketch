@@ -8,7 +8,7 @@ Copy, ask, paste, look, apply, undo: once in each build, and with somebody else 
 
 1. This plan's README and part 8's Handoff.
 2. Every criterion of Base in its file.
-3. The Handoffs of parts 1 to 8 (`git log -p docs/plans/tasks/change-review/README.md`).
+3. The Handoffs of parts 1 to 8 (`git log -p docs/plans/archive/change-review/README.md`).
 4. The files the Code section names.
 
 ## Known facts

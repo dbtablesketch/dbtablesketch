@@ -351,9 +351,9 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Applying). The model gives no coordinates; the app places what is new.
 
-- [ ] AI-08.1 New tables and notes are placed by the core as an import's (CV-06.1 to CV-06.3): as one block beside the tables they are related to, on the grid, overlapping nothing that is there; into an empty diagram they are laid out from the origin and the view fits them (Rust fixtures of 1, 10 and 200 tables on a diagram with groups and notes).
-- [ ] AI-08.2 Nothing that was there moves, is resized or changes its color unless the suggestion says so, and then it is counted as a layout change (PR-03.4); a new table in an existing group makes the group's region larger and moves no member (a Rust test).
-- [ ] AI-08.3 The instructions do not ask for positions; the review shows the places the tables will have, and after Apply they are there (a test compares both).
+- [x] AI-08.1 New tables and notes are placed by the core as an import's (CV-06.1 to CV-06.3): as one block beside the tables they are related to, on the grid, overlapping nothing that is there; into an empty diagram they are laid out from the origin and the view fits them (Rust fixtures of 1, 10 and 200 tables on a diagram with groups and notes). (#1323)
+- [x] AI-08.2 Nothing that was there moves, is resized or changes its color unless the suggestion says so, and then it is counted as a layout change (PR-03.4); a new table in an existing group makes the group's region larger and moves no member (a Rust test). (#1323)
+- [x] AI-08.3 The instructions do not ask for positions; the review shows the places the tables will have, and after Apply they are there (a test compares both). (#1323)
 
 ## AI-09 The chat's history
 
@@ -371,13 +371,13 @@ Later: chats kept on the server (Phase 5, AI-12).
 
 Phase 4, static and server mode, `/draw` included. Plan: [02-feature-inventory.md](../02-feature-inventory.md#23-ai-assistant), decision: [D32](../04-decisions.md#d32-the-assistant) (Take to your AI). Copy the schema into any chat and bring its answer back. Needs no provider and no server, and works while AI-01 is off. The design preview gets the dialog first for the owner's look.
 
-- [ ] AI-10.1 Alt/Option+K, Edit > Take to your AI and the command palette open a dialog with the scope (the selected tables, groups and notes, else the whole diagram), a field for the question, the number of tables and an estimate of the tokens (the characters divided by 4, shown as "about"). The shortcut does nothing in a text field and is in the shortcuts sheet (Playwright on both builds).
-- [ ] AI-10.2 Copy puts exactly the shown text on the clipboard: the question, how to answer, and Markdown for AI (EX-10) of the scope with the ids of MC-03.3. The operations and examples it describes are run against the contract (AL-03) and the core in a test, so they cannot be wrong.
-- [ ] AI-10.3 The dialog sends nothing: no request leaves the page while it is open, used and its answer applied but the saving of the diagram itself. It names no AI product.
-- [ ] AI-10.4 Pasting an answer takes the patches out of its code blocks, in their order, as one suggestion, whatever words stand around them; ids and checks are AI-03.2's, by the browser's own core. It opens AI-07.2's review and is applied, undone and placed as AI-07.3, AI-07.4 and AI-08 say (Playwright on both builds, with golden answers).
-- [ ] AI-10.5 An answer without a patch says "No changes were found in this text.", one with SQL or DBML offers to open it in Import, a patch that does not run names the operation and the reason, and one above 10 MB or nested 100,000 levels deep is refused with a message; none changes the diagram (Vitest and Playwright).
-- [ ] AI-10.6 With view or comment one can copy (A1) and the part for the answer is not there; an answer copied from another diagram names ids this one does not have and is refused with "This answer belongs to another diagram." (Playwright).
-- [ ] AI-10.7 The dialog works by keyboard, axe finds no violations in both themes, and its code is in no file the editor loads before it is opened.
+- [x] AI-10.1 Alt/Option+K, Edit > Take to your AI and the command palette open a dialog with the scope (the selected tables, groups and notes, else the whole diagram), a field for the question, the number of tables and an estimate of the tokens (the characters divided by 4, shown as "about"). The shortcut does nothing in a text field and is in the shortcuts sheet (Playwright on both builds). (#1323)
+- [x] AI-10.2 Copy puts exactly the shown text on the clipboard: the question, how to answer, and Markdown for AI (EX-10) of the scope with the ids of MC-03.3. The operations and examples it describes are run against the contract (AL-03) and the core in a test, so they cannot be wrong. (#1323)
+- [x] AI-10.3 The dialog sends nothing: no request leaves the page while it is open, used and its answer applied but the saving of the diagram itself. It names no AI product. (#1323)
+- [x] AI-10.4 Pasting an answer takes the patches out of its code blocks, in their order, as one suggestion, whatever words stand around them; ids and checks are AI-03.2's, by the browser's own core. It opens AI-07.2's review and is applied, undone and placed as AI-07.3, AI-07.4 and AI-08 say (Playwright on both builds, with golden answers). (#1323)
+- [x] AI-10.5 An answer without a patch says "No changes were found in this text.", one with SQL or DBML offers to open it in Import, a patch that does not run names the operation and the reason, and one above 10 MB or nested 100,000 levels deep is refused with a message; none changes the diagram (Vitest and Playwright). (#1323)
+- [x] AI-10.6 With view or comment one can copy (A1) and the part for the answer is not there; an answer copied from another diagram names ids this one does not have and is refused with "This answer belongs to another diagram." (Playwright). (#1323)
+- [x] AI-10.7 The dialog works by keyboard, axe finds no violations in both themes, and its code is in no file the editor loads before it is opened. (#1323)
 
 ## AI-11 Limits and failures
 
