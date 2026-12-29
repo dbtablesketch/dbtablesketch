@@ -84,15 +84,15 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     durationMs,
   },
   {
-    id: "present",
-    label: "Present",
-    title: "Explain it in the meeting",
+    id: "import",
+    label: "Import",
+    title: "Start from the schema you have",
     description:
-      "Present shows the diagram alone. Point with a laser, and draw on it with a pen, arrows and boxes.",
+      "Paste SQL or DBML, upload a file, or fetch one from a public GitHub repository. Review it before anything changes.",
     imageDescription:
-      "The diagram in presentation mode, with a red box around the orders table, a red arrow to it and the drawing tools below.",
+      "The Import dialog over the diagram, with the choices Paste text, Upload a file and GitHub, and the SQL of two gift card tables pasted in.",
     glowColor: "var(--table-rose)",
-    focus: "45% 50%",
+    focus: "50% 50%",
     durationMs,
   },
   {

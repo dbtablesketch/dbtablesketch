@@ -1,27 +1,19 @@
 import {
-  ArrowLeftRightIcon,
   FileJsonIcon,
   GaugeIcon,
   HardDriveIcon,
+  HistoryIcon,
   KeyboardIcon,
+  LinkIcon,
   type LucideIcon,
   MoonIcon,
-  ShieldCheckIcon,
-  SquareMousePointerIcon,
   SunIcon,
-  TriangleAlertIcon,
+  WrenchIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import {
-  exportFormatGroups,
-  importFormats,
-  importSources,
-  namesInSentence,
-} from "@/lib/landing/product-facts";
 import { cn } from "@/lib/utils";
 
-import { SchemaTableCard } from "./schema-table-card";
 import { SectionHeading } from "./section-heading";
 
 type FeatureCard = {
@@ -35,55 +27,66 @@ type FeatureCard = {
   isWide?: boolean;
 };
 
-const chipClassName = "rounded border bg-fd-card px-2 py-0.5 font-mono text-[11px] shadow-sm";
+const versionChanges = [
+  { tableName: "invoices", sign: "+", label: "added", color: "var(--table-green)" },
+  { tableName: "orders", sign: "~", label: "changed", color: "var(--table-amber)" },
+  { tableName: "old_bills", sign: "-", label: "removed", color: "var(--table-rose)" },
+];
 
-function CanvasEditorScene() {
+function VersionHistoryScene() {
   return (
-    <div className="flex flex-col items-center justify-center sm:flex-row">
-      <SchemaTableCard
-        tableName="users"
-        className="w-40"
-        columns={[
-          { name: "id", type: "bigint", key: "primary" },
-          { name: "email", type: "varchar" },
-        ]}
-      />
-      <span className="block h-6 w-px bg-blueprint sm:h-px sm:w-8" />
-      <SchemaTableCard
-        tableName="orders"
-        isSelected
-        className="w-40"
-        columns={[
-          { name: "id", type: "bigint", key: "primary" },
-          { name: "user_id", type: "bigint", key: "foreign" },
-        ]}
-      />
+    <div className="flex flex-col items-center gap-4">
+      <span className="flex items-center gap-2 rounded-md border bg-fd-card px-3 py-1.5 text-[11px] shadow-sm">
+        <HistoryIcon className="size-3.5 shrink-0 text-blueprint" />
+        <span className="font-medium text-fd-foreground">Before the billing change</span>
+        <span className="text-fd-muted-foreground">&rarr; Current diagram</span>
+      </span>
+      <div className="flex gap-2.5">
+        {versionChanges.map((change) => (
+          <span
+            key={change.tableName}
+            className="flex flex-col gap-0.5 rounded-md border-2 bg-fd-card px-2.5 py-1.5 font-mono text-[11px] shadow-sm"
+            style={{ borderColor: change.color }}
+          >
+            <span className="font-semibold text-fd-foreground">
+              {change.sign} {change.tableName}
+            </span>
+            <span className="text-fd-muted-foreground">{change.label}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
 
-function ImportAndExportScene() {
+const formattedSql = `select
+  id,
+  email
+from
+  users;`;
+
+function SqlToolsScene() {
+  const codeClassName =
+    "rounded-md border bg-fd-card px-3 py-2 font-mono text-[11px] leading-4 shadow-sm";
   return (
-    <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
-      <div className="flex flex-wrap justify-center gap-1.5">
-        {importFormats.map((format) => (
-          <span key={format.id} className={chipClassName}>
-            {format.name}
-          </span>
-        ))}
-      </div>
-      <span className="inline-block rotate-90 text-blueprint sm:rotate-0">&rarr;</span>
-      <span className="rounded-md border-2 border-blueprint bg-fd-card px-3 py-1 font-mono text-xs font-semibold">
-        diagram
+    <div className="flex items-center justify-center gap-3">
+      <pre className={cn(codeClassName, "max-w-44 whitespace-pre-wrap text-fd-muted-foreground")}>
+        select id, email from users;
+      </pre>
+      <span className="text-blueprint">&rarr;</span>
+      <pre className={cn(codeClassName, "border-blueprint text-fd-foreground")}>{formattedSql}</pre>
+    </div>
+  );
+}
+
+function SnapshotLinksScene() {
+  return (
+    <div className="flex w-full max-w-56 items-center gap-2 rounded-md border bg-fd-card px-3 py-2 text-[11px] shadow-sm">
+      <LinkIcon className="size-4 shrink-0 text-blueprint" />
+      <span className="truncate font-medium text-fd-foreground">Snapshot link</span>
+      <span className="ml-auto rounded border border-blueprint px-2 py-0.5 font-medium text-blueprint">
+        Copy
       </span>
-      <span className="inline-block rotate-90 text-blueprint sm:rotate-0">&rarr;</span>
-      <div className="flex max-w-56 flex-wrap justify-center gap-1.5">
-        {exportFormatGroups.map((group) => (
-          <span key={group.id} className={chipClassName}>
-            {group.name}
-          </span>
-        ))}
-      </div>
     </div>
   );
 }
@@ -96,20 +99,6 @@ function SavingScene() {
       <span className="ml-auto flex items-center gap-1 text-fd-muted-foreground">
         <span className="text-blueprint">&#10003;</span>
         saved
-      </span>
-    </div>
-  );
-}
-
-function SchemaChecksScene() {
-  return (
-    <div className="flex w-full max-w-56 flex-col gap-2 rounded-md border bg-fd-card p-2.5 text-[11px] shadow-sm">
-      <span className="flex items-center gap-1.5 font-mono text-fd-foreground">
-        <TriangleAlertIcon className="size-3.5 shrink-0 text-key" />
-        orders.user_id has no index
-      </span>
-      <span className="self-start rounded border border-blueprint px-2 py-0.5 font-medium text-blueprint">
-        Add an index
       </span>
     </div>
   );
@@ -145,40 +134,44 @@ function KeyboardAndThemesScene() {
   );
 }
 
-/** The six cards, one per thing the real editor does today (Known facts of the plan's part 3). */
+/**
+ * The six cards, one per thing the real editor does today that the slideshow and the other
+ * sections do not show.
+ */
 const featureCards: FeatureCard[] = [
   {
-    id: "canvas-editor",
-    title: "Canvas editor",
+    id: "version-history",
+    title: "Version history",
     description:
-      "Draw tables, columns and relationships on the canvas, gather tables in groups and add notes. Align and space tables, and undo any change.",
-    Icon: SquareMousePointerIcon,
-    scene: CanvasEditorScene,
+      "Tag a version before a big change. Compare it with the diagram as it is now, on the canvas or as a list, and restore it any time.",
+    Icon: HistoryIcon,
+    scene: VersionHistoryScene,
     isWide: true,
   },
   {
-    id: "import-and-export",
-    title: "Import and export",
-    description: `Import a SQL dump, DBML, a Rails schema.rb or a diagram you saved, ${namesInSentence(importSources)}. Export SQL, migrations, documentation or an image.`,
-    Icon: ArrowLeftRightIcon,
-    scene: ImportAndExportScene,
+    id: "sql-tools",
+    title: "SQL tools",
+    description:
+      "Format SQL for your database, or turn SQL and DBML into a diagram, on small pages of their own. What you paste stays in your browser.",
+    Icon: WrenchIcon,
+    scene: SqlToolsScene,
     isWide: true,
+  },
+  {
+    id: "snapshot-links",
+    title: "Snapshot links",
+    description:
+      "Share a copy of a diagram with one link. The copy is in the link itself, so nothing is uploaded, and whoever opens it gets a diagram of their own.",
+    Icon: LinkIcon,
+    scene: SnapshotLinksScene,
   },
   {
     id: "saving",
     title: "Saving on this device",
     description:
-      "Diagrams autosave in the browser or in a linked file or folder on this device. Tag a version before a big change, and go back to it any time. Nothing is sent to a server.",
+      "Diagrams autosave in the browser, or in a linked file or folder on this device. Nothing is sent to a server.",
     Icon: HardDriveIcon,
     scene: SavingScene,
-  },
-  {
-    id: "schema-checks",
-    title: "Schema checks",
-    description:
-      "The Issues panel lists errors and warnings with their table, each table shows a badge, and many issues fix in one click.",
-    Icon: ShieldCheckIcon,
-    scene: SchemaChecksScene,
   },
   {
     id: "large-diagrams",
@@ -228,7 +221,10 @@ export function FeaturesSection() {
             >
               <div
                 aria-hidden="true"
-                className="blueprint-grid flex max-sm:hidden min-h-36 items-center justify-center border-b px-4 py-6"
+                className={cn(
+                  "blueprint-grid flex max-sm:hidden min-h-36 items-center justify-center border-b px-4 py-6",
+                  card.isWide && "min-h-40",
+                )}
               >
                 {card.scene()}
               </div>

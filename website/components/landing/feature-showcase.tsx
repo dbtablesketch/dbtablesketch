@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon } from "lucide-react";
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
 import { basePath } from "@/lib/base-path";
 import { type ShowcaseSlide, slideOffset } from "@/lib/landing/showcase-slides";
@@ -10,7 +10,10 @@ import { cn } from "@/lib/utils";
 import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
 import { type AppEdition, EditionBadge } from "./edition-badge";
 
-/** How far a finger moves sideways before it counts as a swipe, in pixels. */
+/** How far a finger moves sideways before the slide follows it, in pixels; less is a tap. */
+const dragStartDistance = 8;
+
+/** How far a slide is dragged before letting go shows the next one, in pixels. */
 const swipeDistance = 40;
 
 type FeatureShowcaseProps = {
@@ -23,7 +26,7 @@ type FeatureShowcaseProps = {
   tabListName: string;
   /** What Pause and Play are about, such as `the slides`. */
   demoName: string;
-  /** The columns of the tab list, by the number of slides. */
+  /** The width of the tab list and its tabs, by the number of slides. */
   tabListClassName: string;
 };
 
@@ -68,10 +71,11 @@ function FullSizeLinks({ slide }: { slide: ShowcaseSlide }) {
       key={theme}
       href={`${basePath}/landing/${slide.id}-${theme}.webp`}
       target="_blank"
+      draggable={false}
       aria-label={`Open the whole screenshot: ${slide.title}`}
       className={cn(
         "absolute right-2 bottom-2 size-11 items-center justify-center rounded-full border bg-fd-card/95 text-fd-foreground shadow-lg sm:hidden",
-        theme === "light" ? "flex dark:hidden" : "hidden dark:flex",
+        theme === "light" ? "flex dark:hidden" : "hidden max-sm:dark:flex",
       )}
     >
       <MaximizeIcon aria-hidden="true" className="size-4" />
@@ -97,9 +101,58 @@ export function FeatureShowcase({
   const { container, frame, frameIndex, isPlaying, isRunning, togglePlaying, goTo } =
     useDemoPlayback(slides, { startIndex: 0, firstWaitMs: slides[0]!.durationMs });
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
-  const touchStartX = useRef<number | null>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  /** Where the finger or mouse button went down, or null while nothing is held. */
+  const dragStart = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  /** Whether the last press moved the slide, so its end is no click on what is below it. */
+  const hasDragged = useRef(false);
+  /** How far the slides are dragged now, in pixels; null while they are not. */
+  const [dragDistance, setDragDistance] = useState<number | null>(null);
 
   const showSlide = (index: number) => goTo(wrappedIndex(index));
+
+  const onPointerDown = (event: PointerEvent) => {
+    hasDragged.current = false;
+    // A mouse drags the picture only, so the text below it can still be selected.
+    const isOnStage = stage.current?.contains(event.target as Node) ?? false;
+    if (!event.isPrimary || event.button !== 0 || (event.pointerType === "mouse" && !isOnStage)) {
+      return;
+    }
+    dragStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+
+  const onPointerMove = (event: PointerEvent) => {
+    const start = dragStart.current;
+    if (start === null || event.pointerId !== start.pointerId) {
+      return;
+    }
+    const distance = event.clientX - start.x;
+    if (dragDistance === null) {
+      const isSideways = Math.abs(distance) > Math.abs(event.clientY - start.y);
+      if (Math.abs(distance) < dragStartDistance || !isSideways) {
+        return;
+      }
+      hasDragged.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      // Stops the slides from moving on under the finger.
+      goTo(frameIndex);
+    }
+    setDragDistance(distance);
+  };
+
+  const onPointerUp = () => {
+    dragStart.current = null;
+    if (dragDistance !== null && Math.abs(dragDistance) >= swipeDistance) {
+      showSlide(frameIndex + (dragDistance < 0 ? 1 : -1));
+    }
+    setDragDistance(null);
+  };
+
+  /** The browser took the finger over, to scroll the page or to zoom. */
+  const onPointerCancel = () => {
+    dragStart.current = null;
+    setDragDistance(null);
+  };
 
   const onTabKeyDown = (event: KeyboardEvent) => {
     const nextIndexes: Record<string, number> = {
@@ -144,24 +197,23 @@ export function FeatureShowcase({
         id={`${showcaseId}-panel`}
         role="tabpanel"
         aria-labelledby={`${showcaseId}-tab-${frame.id}`}
-        className="relative"
+        className="relative [touch-action:pan-y_pinch-zoom]"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+        onClickCapture={(event) => {
+          if (hasDragged.current) {
+            hasDragged.current = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
       >
         <div
-          className="relative mx-auto aspect-square max-w-[1400px] touch-pan-y [perspective:1800px] sm:aspect-auto sm:h-[min(56vw,640px,52svh)]"
-          onTouchStart={(event) => {
-            touchStartX.current = event.touches[0]?.clientX ?? null;
-          }}
-          onTouchEnd={(event) => {
-            const endX = event.changedTouches[0]?.clientX;
-            if (touchStartX.current === null || endX === undefined) {
-              return;
-            }
-            const distance = endX - touchStartX.current;
-            touchStartX.current = null;
-            if (Math.abs(distance) >= swipeDistance) {
-              showSlide(frameIndex + (distance < 0 ? 1 : -1));
-            }
-          }}
+          ref={stage}
+          data-showcase-stage
+          className="relative mx-auto aspect-square max-w-[1400px] select-none [perspective:1800px] sm:aspect-auto sm:h-[min(56vw,640px,52svh)]"
         >
           {slides.map((slide, index) => {
             const offset = slideOffset(index, frameIndex, slideCount);
@@ -175,12 +227,15 @@ export function FeatureShowcase({
                 onClick={isNeighbour ? () => showSlide(index) : undefined}
                 className={cn(
                   "absolute top-0 left-1/2 h-full w-[calc(100%-2rem)] overflow-hidden rounded-xl border bg-fd-background shadow-2xl sm:aspect-[2160/1290] sm:w-auto",
-                  "motion-safe:transition-[transform,opacity] motion-safe:duration-700 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  dragDistance === null &&
+                    "motion-safe:transition-[transform,opacity] motion-safe:duration-700 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]",
                   isShown && "z-10 ring-1 ring-fd-foreground/10",
                   isNeighbour && "cursor-pointer opacity-45 hover:opacity-70",
                   !isShown && !isNeighbour && "pointer-events-none opacity-0",
                 )}
-                style={{ transform: slideTransform(offset) }}
+                style={{
+                  transform: `translateX(${dragDistance ?? 0}px) ${slideTransform(offset)}`,
+                }}
               >
                 {(isShown || isNeighbour) && <SlideImage slide={slide} isShown={isShown} />}
                 {isShown && <FullSizeLinks slide={slide} />}
@@ -225,7 +280,7 @@ export function FeatureShowcase({
           onKeyDown={onTabKeyDown}
 
           className={cn(
-            "w-full gap-x-3 gap-y-1 max-sm:flex max-sm:flex-wrap max-sm:justify-center max-sm:gap-1.5 sm:grid",
+            "flex w-full flex-wrap justify-center gap-x-3 gap-y-1 max-sm:gap-1.5",
             tabListClassName,
           )}
         >

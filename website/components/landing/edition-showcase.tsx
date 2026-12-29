@@ -27,9 +27,10 @@ const slidesByEdition = {
   server: [...serverSlides, ...showcaseSlides],
 };
 
+/** From tablet width up, 7 tabs in a row, and for a server 6, then 11; the last row is centered. */
 const tabListClassNames = {
-  browser: "sm:max-w-3xl sm:grid-cols-7",
-  server: "sm:max-w-6xl sm:grid-cols-6 lg:grid-cols-11",
+  browser: "sm:max-w-3xl sm:*:w-[calc(100%/7-0.75rem)]",
+  server: "sm:max-w-6xl sm:*:w-[calc(100%/6-0.75rem)] lg:*:w-[calc(100%/11-0.75rem)]",
 };
 
 /**

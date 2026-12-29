@@ -198,7 +198,35 @@ test.describe("Landing page", () => {
     await expect(tabs.nth(4)).toHaveAttribute("aria-selected", "true");
     await showcase.getByRole("button", { name: "Next screenshot" }).click();
     await expect(tabs.nth(5)).toHaveAttribute("aria-selected", "true");
+    // After the last slide comes the first one again.
+    await tabs.last().click();
     await showcase.getByRole("button", { name: "Next screenshot" }).click();
+    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("WS-02.1 the showcase is swiped by hand on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`${basePath}/`);
+    const showcase = page.locator("section#showcase");
+    const stage = showcase.locator("[data-showcase-stage]");
+    await stage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const tabs = showcase.getByRole("tab");
+    const box = (await stage.boundingBox())!;
+    const middleY = box.y + box.height / 2;
+    const swipe = async (fromX: number, toX: number) => {
+      await page.mouse.move(fromX, middleY);
+      await page.mouse.down();
+      await page.mouse.move(toX, middleY, { steps: 8 });
+      await page.mouse.up();
+    };
+
+    await swipe(300, 100);
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await swipe(100, 300);
+    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+    // A short pull lets the slide go back to its place.
+    await swipe(200, 180);
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
   });
 
@@ -417,10 +445,10 @@ test.describe("Landing page", () => {
 
     const featureCards = features.locator("[data-feature-list] > li");
     const featureIds = [
-      "canvas-editor",
-      "import-and-export",
+      "version-history",
+      "sql-tools",
+      "snapshot-links",
       "saving",
-      "schema-checks",
       "large-diagrams",
       "keyboard-and-themes",
     ];
