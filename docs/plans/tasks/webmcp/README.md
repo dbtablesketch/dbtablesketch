@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/webmcp` | 2026-12-29 |
 | Branch | `feat/webmcp` from `origin/develop` at `b4f2ed16`; each part pulls it first | 2026-12-29 |
 | Commits | `<type>:[#1311] summary` | 2026-12-29 |
-| Pull request | PULL_REQUEST (draft; part 5 marks it ready) | 2026-12-29 |
+| Pull request | #1339 (draft; part 5 marks it ready) | 2026-12-29 |
 | CI | every part | 2026-12-29 |
 | Issues | #1311 (MC-08); part sub-issues #1334 to #1338 (label `part`) | 2026-12-29 |
 | Criteria | MC-08.1 to MC-08.8 (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
