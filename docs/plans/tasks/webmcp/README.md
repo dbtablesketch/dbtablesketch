@@ -70,8 +70,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 What the browser has (CI on its commit still open)
 - [x] Part 2 Open a schema (CI on its commit still open)
-- [x] Part 3 Suggest changes (CI on its commit still open)
-- [ ] Part 4 Read the schema
+- [x] Part 3 Suggest changes (CI passed but for one wrong test, fixed in part 4)
+- [x] Part 4 Read the schema (CI on its commit still open)
 - [ ] Part 5 The switch, and ready
 
 ## Decisions
@@ -84,30 +84,27 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D6 (2026-12-29, part 2): the tools pages offer their tools from `apps/web/src/routes/tools/+layout.svelte`, not from the frame. Reason: only the app has that layout, so the design preview's pages offer nothing without a prop through five components; going from one tools page to another keeps the tool.
 - D7 (2026-12-29, part 3): `suggest_changes` is not offered over a comparison, while presenting and while a recovery offer waits, besides the cases of MC-08.4. While the code has errors it is offered, and the review says why Apply is off. Reason: a review cannot be shown over the first two and a recovery replaces the diagram; errors in the code pass, as in D28 of change-review.
 - D8 (2026-12-29, part 3): the limit of a proposal's title (80, PR-01.4) is in `packages/core-protocol/proposal-limits.json`. Reason: MC-03.5 wants each limit from one source, and the server can read a JSON file too; there was none yet.
+- D9 (2026-12-29, part 4): what an agent reads is three options of the Markdown export: `tables` (names), `mark` (the marks and the 48,000 characters together, so no caller gets one without the other) and `dialect_types` (the types as a text, in place of the diagram). Reason: they reach `export.wasm` through the request that is there, so `core.wasm` and the protocol's types stay as they are, and the server calls the same exporter.
+- D10 (2026-12-29, part 4): `get_schema` gives no revision. Reason: it answers with unsaved changes, so the server's number would be wrong, and a diagram in a file has none.
+- D11 (2026-12-29, part 4): the names a name in two schemas could mean are answered between the marks too, and the default schema is named (`public.users`). Reason: schema names are typed by people, and without the default one a table there could not be asked for.
 
 ## Handoff
 
-- Done: parts 1 to 3, in `apps/web/src/lib/features/agent-tools/`.
+- Done: parts 1 to 4, in `apps/web/src/lib/features/agent-tools/`.
   - Part 1: `load-agent-tools.ts` (first load; `offerAgentTools(page)`), `agent-tools-state.svelte.ts` (offers what fits the page), `browser-tools.ts` (the adapter; a thrown `AgentToolError(code, message)` is answered as `code: message`), `agent-tool.ts` (types), `agent-tools-hook.ts` (`window.extraAgentTools` for the browser tests).
   - Part 2: `open-schema.ts`, `schema-input.ts`, `open-as-new-diagram.ts` (start page and tools pages), `fill-empty-diagram.ts` (the open, empty diagram).
-  - Part 3: `suggest-changes.ts` (the tool, over `ReviewForAgent`, a part of `ChangeReviewState` that has no way to apply). `PageWithDiagram` has `isChangeable` and `changeReview`. Its codes: `wrong_input`, `review_open`, `does_not_run`, `not_shown`, `tool_gone`. Texts of all tools: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
-- How `suggest_changes` works:
-  - It answers at `onShown`. When the tool was taken away or the call cancelled while the core worked, it closes the review there, before anything is drawn.
-  - The counts in the answer are `reviewedChanges`' own, so they are those of the review's bar. On a large diagram that reads two documents once more.
-  - What a proposal may not hold is refused by the core (`REFUSED_IN_PROPOSALS`), and nothing had to be added. The core's words for it name its request ("patch.review does not take diagram.update").
-  - A dialog that is open when an agent calls (Export, Preferences) is not closed by the review. Nobody has looked at how that looks.
-- The small thing asked of part 3: the core cuts a skipped statement to 100 characters already (`statement_summary_of`). A warning has no such limit, so `open-schema.ts` cuts every line to 200.
-- For part 4:
-  - The texts of `suggest_changes` name `get_schema` and its `with_ids`, which do not exist before part 4.
-  - `agent-suggest-changes.spec.ts` has the list of the four names (`toolNames`) and only checks that no other tool is offered. Once all four are there, compare the lists as equal. Tests there and in `tests/server/agent-suggest-changes.spec.ts` that expect `[testToolName]` alone in a read-only diagram need the two reading tools added.
-  - `proposal-limits.json` has only the title's limit; MC-03.5 also wants those of a message (2,000, PR-01.4) and an input.
+  - Part 3: `suggest-changes.ts`, over `ReviewForAgent`, a part of `ChangeReviewState` that has no way to apply.
+  - Part 4: `get-schema.ts`, `get-dialect-rules.ts`, `read-for-agent.ts` (both ask `reader`, the editor's core session, for its export). Offered on every diagram on the screen, read-only ones too. Texts of all tools: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
+  - Part 4 in the core, `crates/dbtablesketch-core/src/export/`: `tables_by_name.rs`, `agent_text.rs` (`LONGEST_AGENT_TEXT`), `dialect_types_text.rs`; described in `09-core-interface.md`, Export.
+- For the server's `/mcp` later: the three options and `dialect_types_text` are ready. The few lines before the contract (`patchIntroduction`) are in the page's texts alone. The contract is 47,015 characters, so about 700 are left before `get_dialect_rules` passes 48,000; `reading-tools.test.ts` fails then.
+- CI on part 3's commit `d3b1f931`: one test failed, `agent-suggest-changes.spec.ts` (MC-08.4, an open review is not replaced). The test was wrong: the relationship of posts goes with the table, so 2 objects are removed. Fixed in a commit of its own.
+- #1332 was not merged, so this branch has `feat/api-reading` up to `95be8c89` merged in. Merge this task after #1332.
+- Not run yet from part 4: `crates/dbtablesketch-core/tests/agent_text.rs`, `reading-tools.test.ts`, `tests/e2e/agent-reading.spec.ts`, and the changed lists of tools in `agent-suggest-changes.spec.ts` (e2e and server).
+- Local checks: Prettier, ESLint, clippy, `cargo fmt --check` and the type check, whose only errors are the five imports of the WebAssembly modules that are not built here.
+- For part 5, first: read the check runs of part 4's commit and fix what failed. Compare the js job's sizes with those of `d3b1f931`: first load 180,142 of 190,000, `core.wasm` 486,426 of 488,000, `export.wasm` 259,231 of 269,700 (260,798 on `feat/api-reading`). No size of part 4 has been measured.
+- Nobody has looked at how a dialog that is open when an agent suggests changes (Export, Preferences) looks beside the review.
 - What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; whoever plans 0.5.0 should add it then.
-- CI: on part 2's commit `1dc23341` no check had failed at 20:20; `js`, all e2e shards, the server e2e, performance, the docker image and CodeQL for Rust had not ended, and part 3's push cancels them. So the tests of part 2 have no result yet: `schema-input.test.ts`, `open-schema.test.ts`, `fill-empty-diagram.test.ts`, `agent-open-schema.spec.ts` (e2e and server).
-- Not run yet from part 3: `suggest-changes.test.ts`, one more test in `open-schema.test.ts`, `tests/e2e/agent-suggest-changes.spec.ts`, `tests/server/agent-suggest-changes.spec.ts`.
-- Local checks: Prettier, ESLint and the type check, whose only errors are the five imports of the WebAssembly modules that are not built here. No Rust changed.
-- For part 4, first: read the check runs of part 3's commit and fix what failed. Compare "first load" in the js job's log with the one of `1673c0fc`.
 - Files: the ones above, `apps/web/src/lib/features/shell/diagram-editor.svelte` (what the editor gives the tools); steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts` and `change-review-pages.ts`.
-- Checked by the adviser on the commit d3b1f931 and its files, nothing to fix; its CI was still open.
-- Left: parts 4 and 5.
-- Decisions: D1 to D8.
+- Left: part 5.
+- Decisions: D1 to D11.
 - Open questions: none.
