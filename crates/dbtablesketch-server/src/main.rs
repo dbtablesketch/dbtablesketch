@@ -23,6 +23,7 @@ use dbtablesketch_server::config::{
 use dbtablesketch_server::features::accounts::reset_password::PasswordResetService;
 use dbtablesketch_server::features::api::idempotency::IdempotencyService;
 use dbtablesketch_server::features::api_tokens::daily_clean_up::start_daily_token_clean_ups;
+use dbtablesketch_server::features::assistant::daily_clean_up::start_daily_usage_clean_ups;
 use dbtablesketch_server::features::assistant::service::AssistantSettingsService;
 use dbtablesketch_server::features::audit::daily_clean_up::start_daily_clean_ups;
 use dbtablesketch_server::features::auth::setup_service::SetupToken;
@@ -207,6 +208,7 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     let live_service = LiveService::from_ref(&state);
     let daily_clean_ups = start_daily_clean_ups(&state);
     let daily_token_clean_ups = start_daily_token_clean_ups(&state);
+    let daily_usage_clean_ups = start_daily_usage_clean_ups(&state);
     let password_reset_requests = Arc::clone(&state.password_reset_requests);
     let failed_sign_in_events = Arc::clone(&state.failed_sign_in_events);
     let api_token_uses = Arc::clone(&state.api_token_uses);
@@ -234,6 +236,7 @@ async fn run(settings: &Settings, environment: &HashMap<String, String>) -> Resu
     daily_checks.abort();
     daily_clean_ups.abort();
     daily_token_clean_ups.abort();
+    daily_usage_clean_ups.abort();
     // Before the mail queue, which they put mails into, and before the database closes.
     password_reset_requests.stop().await;
     // Mails wait only in memory, so those left are lost: nothing waits for a mail server here.

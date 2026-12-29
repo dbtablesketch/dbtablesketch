@@ -99,6 +99,10 @@ pub const TESTS_WITHOUT_A_DATABASE: &[&str] = &[
     "assistant_requests::ai_06_4_each_request_has_marks_of_its_own",
     "assistant_requests::ai_06_1_a_chat_is_sent_in_turns_and_whole_messages_up_to_its_bound",
     "assistant_requests::ai_06_1_the_last_message_is_the_persons_and_not_too_long",
+    // Long answers of a provider inside the test, and the tools over diagrams that are files.
+    "assistant_long_answers::ai_03_5_an_answer_cut_at_every_1000th_character_gives_its_whole_parts_only",
+    "assistant_long_answers::ai_03_6_parts_that_came_back_count_for_the_bounds",
+    "assistant_long_answers::ai_03_5_the_model_reads_the_tables_it_made_before",
     // The tools of a model over diagrams that are files.
     "assistant_tools::ai_06_5_there_are_four_tools_and_none_takes_an_address_or_a_diagram",
     "assistant_tools::ai_06_5_an_address_a_diagrams_id_or_another_tool_is_an_error_for_the_model",

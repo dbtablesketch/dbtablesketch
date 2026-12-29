@@ -36,6 +36,7 @@ fn new_instance_settings() -> Value {
         "messages_per_day": null,
         "set_by_environment": [],
         "last_failure": null,
+        "last_30_days": { "messages": 0, "input_tokens": 0, "output_tokens": 0 },
     })
 }
 
@@ -53,6 +54,7 @@ fn working_answer() -> Value {
         "messages_per_day": null,
         "set_by_environment": [],
         "last_failure": null,
+        "last_30_days": { "messages": 0, "input_tokens": 0, "output_tokens": 0 },
     })
 }
 
@@ -326,6 +328,7 @@ async fn ai_01_3_the_environment_wins_over_the_page_and_cannot_be_changed_there(
                 "enabled", "kind", "address", "key", "max_answer_tokens", "messages_per_day"
             ],
             "last_failure": null,
+            "last_30_days": { "messages": 0, "input_tokens": 0, "output_tokens": 0 },
         })
     );
     assert!(server.asks_with_key(&given_key).await);

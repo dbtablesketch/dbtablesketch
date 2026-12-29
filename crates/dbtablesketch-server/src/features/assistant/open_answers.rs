@@ -2,6 +2,7 @@
 //! each holds a diagram in memory and a connection to the provider. They end when the server stops.
 
 use std::collections::HashSet;
+use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tokio::sync::watch;
@@ -74,6 +75,24 @@ impl OpenAnswers {
     }
 }
 
+impl AnswerPlace {
+    /// Does this work in a task of its own and gives the place back with its result. When nobody waits
+    /// for it any more, the work goes on to its end, since a thread cannot be stopped, and the place is
+    /// taken until then: who asks and goes away again and again has one such work at a time.
+    pub async fn keep_for<Work>(self, work: Work) -> Result<(Self, Work::Output), AppError>
+    where
+        Work: Future + Send + 'static,
+        Work::Output: Send + 'static,
+    {
+        tokio::spawn(async move {
+            let output = work.await;
+            (self, output)
+        })
+        .await
+        .map_err(AppError::internal)
+    }
+}
+
 impl Drop for AnswerPlace {
     fn drop(&mut self) {
         self.open_answers.asking_user_ids().remove(&self.user_id);
@@ -110,6 +129,34 @@ mod tests {
         assert!(open_answers.take_place("somebody else").is_ok());
         drop(places);
         assert_eq!(open_answers.count(), 0);
+    }
+
+    // AC: AI-11.7
+    #[tokio::test]
+    async fn ai_11_7_who_goes_away_keeps_the_place_until_the_work_is_over() {
+        let open_answers = Arc::new(OpenAnswers::default());
+        let place = open_answers
+            .take_place("person")
+            .unwrap_or_else(|error| panic!("a place, not {error}"));
+        let (begun_sender, begun) = tokio::sync::oneshot::channel();
+        let (end_sender, end) = tokio::sync::oneshot::channel::<()>();
+        let asking = tokio::spawn(place.keep_for(async move {
+            let _ = begun_sender.send(());
+            let _ = end.await;
+        }));
+        begun.await.expect("the work begins");
+        asking.abort();
+        assert!(asking.await.is_err_and(|error| error.is_cancelled()));
+        assert!(matches!(
+            open_answers.take_place("person"),
+            Err(AppError::AssistantAnswering)
+        ));
+
+        end_sender.send(()).expect("the work still waits");
+        while open_answers.count() > 0 {
+            tokio::task::yield_now().await;
+        }
+        assert!(open_answers.take_place("person").is_ok());
     }
 
     // AC: AI-11.7

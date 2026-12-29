@@ -95,6 +95,7 @@ fn question(messages: Vec<ChatMessage>, selected_table_ids: &[&str]) -> Question
             .iter()
             .map(|id| (*id).to_owned())
             .collect(),
+        goes_on: false,
     }
 }
 

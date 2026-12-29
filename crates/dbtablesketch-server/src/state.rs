@@ -16,6 +16,7 @@ use crate::features::assistant::open_answers::OpenAnswers;
 use crate::features::assistant::provider::AssistantProvider;
 use crate::features::assistant::repository::AssistantSettingsRepository;
 use crate::features::assistant::settings::GivenAssistantSettings;
+use crate::features::assistant::usage::AssistantUsageRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::clock::{Clock, Timer};
 use crate::features::auth::guards::RememberedSetupState;
@@ -147,6 +148,8 @@ pub struct AppState {
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
     /// Where the assistant's settings are stored (AI-01).
     pub assistant_settings: Arc<dyn AssistantSettingsRepository>,
+    /// Where the numbers of the assistant's use are stored (AI-11.8).
+    pub assistant_usage: Arc<dyn AssistantUsageRepository>,
     /// Where the audit log is read, and old events are deleted (SV-12).
     pub audit: Arc<dyn AuditRepository>,
     /// The key the instance's secrets are encrypted with (`DBTABLESKETCH_SECRET_KEY` or `secret.key`,
@@ -254,6 +257,7 @@ impl AppState {
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
             assistant_settings: database.assistant_settings,
+            assistant_usage: database.assistant_usage,
             audit: database.audit,
             instance_key: InstanceKey::of_this_process(),
             given_email_settings: Arc::new(GivenEmailSettings::default()),

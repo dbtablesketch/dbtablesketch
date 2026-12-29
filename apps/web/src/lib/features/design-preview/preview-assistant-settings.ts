@@ -16,11 +16,19 @@ const workingSettings: AssistantSettings = {
   messagesPerDay: null,
   fieldsSetByEnvironment: [],
   lastFailure: null,
+  recentUsage: { messages: 128, inputTokens: 3_950_400, outputTokens: 86_200 },
 };
 
 /** The settings each state starts with; those not here start with settings that work. */
 const settingsByView: Record<string, AssistantSettings> = {
-  off: { ...workingSettings, isEnabled: false, address: "", model: "", isKeySet: false },
+  off: {
+    ...workingSettings,
+    isEnabled: false,
+    address: "",
+    model: "",
+    isKeySet: false,
+    recentUsage: { messages: 0, inputTokens: 0, outputTokens: 0 },
+  },
   unencrypted: { ...workingSettings, address: "http://models.example.com:8000/v1" },
   environment: {
     ...workingSettings,

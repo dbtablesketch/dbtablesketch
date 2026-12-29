@@ -2,6 +2,7 @@
 //! refused before anything is sent, then the requests to the provider with the model's tools between
 //! them, and what the browser is told meanwhile. Nothing of it is stored.
 
+use std::borrow::Cow;
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
@@ -17,13 +18,14 @@ use super::failure::AssistantFailure;
 use super::open_answers::{AnswerPlace, OpenAnswers};
 use super::provider::{
     AnswerEnd, AnswerEvent, AskedProvider, AssistantMessage, AssistantProvider, AssistantRequest,
-    FailureKind, ProviderFailure, ToolCall, ToolResult,
+    FailureKind, ProviderFailure, TokenUsage, ToolCall, ToolResult,
 };
 use super::question::{Question, request_for_question};
 use super::schema_for_a_model::{AskedDiagram, RequestMark};
 use super::service::AssistantSettingsService;
 use super::tools::QuestionTools;
-use crate::error::AppError;
+use super::usage::{AskedMessage, UsageService};
+use crate::error::{AppError, FieldError};
 use crate::features::access::level::AccessLevel;
 use crate::features::access::service::AccessService;
 use crate::features::auth::clock::{Clock, Timer};
@@ -52,10 +54,33 @@ pub const RETRY_PAUSE: Duration = Duration::from_secs(2);
 /// What stands between the texts of two turns of the model.
 const BETWEEN_TURNS: &str = "\n\n";
 
+/// The answer to parts that came back and are refused, also when the diagram was changed meanwhile.
+const SUGGESTION_DOES_NOT_FIT: FieldError = FieldError {
+    field: Cow::Borrowed("suggested_ops"),
+    code: "suggestion_does_not_fit",
+    message: "The changes so far do not fit the diagram any more. Ask again without them.",
+};
+
+/// Where a question goes now.
+pub struct ProviderNow {
+    /// The provider, with its bounds.
+    pub provider: AskedProvider,
+    /// How many messages a person has in a day there, `None` for no limit (AI-11.6).
+    pub messages_per_day: Option<u32>,
+}
+
+/// A question that was read, with the diagram it is about.
+struct PreparedQuestion {
+    revision: i64,
+    tools: QuestionTools,
+    request: AssistantRequest,
+}
+
 /// Answers questions, with the ports it needs.
 #[derive(Clone)]
 pub struct AnsweringService {
     settings: AssistantSettingsService,
+    usage: UsageService,
     assistant_provider: Arc<dyn AssistantProvider>,
     access: AccessService,
     sessions: SessionService,
@@ -70,6 +95,7 @@ impl FromRef<AppState> for AnsweringService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             settings: AssistantSettingsService::from_ref(state),
+            usage: UsageService::from_ref(state),
             assistant_provider: state.assistant_provider.clone(),
             access: AccessService::from_ref(state),
             sessions: SessionService::from_ref(state),
@@ -84,9 +110,16 @@ impl FromRef<AppState> for AnsweringService {
 
 impl AnsweringService {
     /// The provider a question goes to now, `None` while the assistant is off.
-    pub async fn provider_now(&self) -> Result<Option<AskedProvider>, AppError> {
-        let settings = self.settings.working_settings().await?;
-        Ok(settings.as_ref().and_then(AskedProvider::of_instance))
+    pub async fn provider_now(&self) -> Result<Option<ProviderNow>, AppError> {
+        let Some(settings) = self.settings.working_settings().await? else {
+            return Ok(None);
+        };
+        Ok(
+            AskedProvider::of_instance(&settings).map(|provider| ProviderNow {
+                provider,
+                messages_per_day: settings.messages_per_day,
+            }),
+        )
     }
 
     /// Whether the person may ask about this diagram: 404 without a level, 403 below edit.
@@ -102,32 +135,47 @@ impl AnsweringService {
     }
 
     /// Begins the answer to somebody who may ask, and gives its events. What is refused sends the
-    /// provider nothing: 409 `provider_changed`, 409 `assistant_answering`, 503 `busy`, 409
-    /// `revision_conflict` and 422 `invalid_fields`, in this order.
+    /// provider nothing: 409 `provider_changed`, 429 `assistant_limit_reached`, 409
+    /// `assistant_answering`, 503 `busy`, 409 `revision_conflict` and 422 `invalid_fields`, in this
+    /// order.
     pub async fn begin_answer(
         &self,
         current_user: CurrentUser,
         diagram_id: String,
-        provider: AskedProvider,
+        provider_now: ProviderNow,
         request: QuestionRequest,
     ) -> Result<impl Stream<Item = Result<Bytes, Infallible>> + Send + 'static, AppError> {
+        let ProviderNow {
+            provider,
+            messages_per_day,
+        } = provider_now;
         if request.provider_host != provider.server.host() {
             return Err(AppError::ProviderChanged);
         }
+        let message = self
+            .usage
+            .begin_message(&current_user.user.id, messages_per_day)
+            .await?;
         // Before the document is read: an open answer holds it in memory.
         let place = self.open_answers.take_place(&current_user.user.id)?;
-        let (revision, tools, request) = self.prepare(&diagram_id, request).await?;
+        let preparing = self.clone().prepare(diagram_id.clone(), request);
+        let (place, prepared) = place.keep_for(preparing).await?;
+        let PreparedQuestion {
+            revision,
+            tools,
+            request,
+        } = prepared?;
         let (sender, receiver) = answer_channel();
         let answer = Answer {
             service: self.clone(),
             current_user,
             diagram_id,
             provider,
+            message,
             revision,
             tools,
             request,
             sender,
-            has_shown_something: false,
             has_text: false,
             has_tried_again: false,
         };
@@ -135,33 +183,49 @@ impl AnsweringService {
         Ok(receiver.into_body_of(answering.abort_handle()))
     }
 
-    /// Reads the diagram as it is now and writes the first request. Takes many milliseconds on a large
-    /// one, so it has a thread of its own.
+    /// Reads the diagram as it is now, runs the parts of an answer to go on with and writes the first
+    /// request. Takes many milliseconds on a large diagram, so it has threads of its own.
     async fn prepare(
-        &self,
-        diagram_id: &str,
+        self,
+        diagram_id: String,
         request: QuestionRequest,
-    ) -> Result<(i64, QuestionTools, AssistantRequest), AppError> {
+    ) -> Result<PreparedQuestion, AppError> {
         let stored = self
             .diagrams
-            .find(diagram_id)
+            .find(&diagram_id)
             .await?
             .ok_or_else(diagram_not_found)?;
-        let (clock, import_places) = (self.clock.clone(), self.import_places.clone());
-        spawn_blocking(move || {
-            let mark = Arc::new(RequestMark::random()?);
+        let mark = Arc::new(RequestMark::random()?);
+        let tools_mark = Arc::clone(&mark);
+        let mut tools = spawn_blocking(move || {
             let asked_diagram = Arc::new(AskedDiagram::read(&stored, request.revision)?);
-            let question = Question {
-                messages: request.messages,
-                selected_table_ids: request.selected_table_ids,
-            };
-            let request = request_for_question(question, &asked_diagram, &mark)?;
-            let revision = asked_diagram.revision;
-            let tools = QuestionTools::new(asked_diagram, mark, clock, import_places);
-            Ok((revision, tools, request))
+            let tools =
+                QuestionTools::new(asked_diagram, tools_mark, self.clock, self.import_places);
+            Ok::<_, AppError>(tools)
         })
         .await
-        .map_err(AppError::internal)?
+        .map_err(AppError::internal)??;
+
+        let goes_on = !request.suggested_ops.is_empty();
+        if goes_on {
+            let kept = tools.go_on_after(request.suggested_ops).await?;
+            kept.map_err(|_| AppError::InvalidFields(vec![SUGGESTION_DOES_NOT_FIT]))?;
+        }
+        let question = Question {
+            messages: request.messages,
+            selected_table_ids: request.selected_table_ids,
+            goes_on,
+        };
+        let seen_diagram = Arc::clone(tools.seen_diagram());
+        let revision = seen_diagram.revision;
+        let request = spawn_blocking(move || request_for_question(question, &seen_diagram, &mark))
+            .await
+            .map_err(AppError::internal)??;
+        Ok(PreparedQuestion {
+            revision,
+            tools,
+            request,
+        })
     }
 }
 
@@ -179,8 +243,9 @@ enum Interruption {
     Provider(ProviderFailure),
     /// The model declined, or it took too long.
     Assistant(AssistantFailure),
-    /// The person may not ask about this diagram any more.
-    AccessLost(AppError),
+    /// The person may not ask any more: their session or their level is gone, or the last of today's
+    /// messages went to another question.
+    Refused(AppError),
     /// This server failed.
     Server(AppError),
 }
@@ -193,7 +258,10 @@ impl From<ProviderFailure> for Interruption {
 
 impl From<AppError> for Interruption {
     fn from(error: AppError) -> Self {
-        Self::Server(error)
+        match error {
+            AppError::AssistantLimitReached { .. } => Self::Refused(error),
+            error => Self::Server(error),
+        }
     }
 }
 
@@ -203,15 +271,15 @@ struct Answer {
     current_user: CurrentUser,
     diagram_id: String,
     provider: AskedProvider,
+    /// The person's message, which counts once the browser gets something of the answer.
+    message: AskedMessage,
     /// The revision of the diagram the question is about.
     revision: i64,
     tools: QuestionTools,
     /// The next request: the first one, with the turns since then.
     request: AssistantRequest,
     sender: AnswerSender,
-    /// Whether the browser got anything of the answer.
-    has_shown_something: bool,
-    /// Whether a text was among it.
+    /// Whether the browser got a text.
     has_text: bool,
     has_tried_again: bool,
 }
@@ -227,7 +295,7 @@ impl Answer {
             self.conclude(outcome).await;
             drop(place);
             self.tell(&AnswerMessage::Ended {
-                messages_left: None,
+                messages_left: self.message.messages_left(),
             });
         };
         tokio::select! {
@@ -274,16 +342,14 @@ impl Answer {
     async fn check_access(&self) -> Result<(), Interruption> {
         let session_token_hash = &self.current_user.session_token_hash;
         if !self.service.sessions.is_working(session_token_hash).await? {
-            return Err(Interruption::AccessLost(AppError::Unauthenticated));
+            return Err(Interruption::Refused(AppError::Unauthenticated));
         }
         let level = self
             .service
             .require_edit(&self.current_user, &self.diagram_id)
             .await;
         level.map_err(|error| match error {
-            AppError::NotFound { .. } | AppError::Forbidden { .. } => {
-                Interruption::AccessLost(error)
-            }
+            AppError::NotFound { .. } | AppError::Forbidden { .. } => Interruption::Refused(error),
             error => Interruption::Server(error),
         })
     }
@@ -291,7 +357,7 @@ impl Answer {
     fn may_try_again(&self, failure: &ProviderFailure) -> bool {
         AssistantFailure::of(failure) == AssistantFailure::Busy
             && !self.has_tried_again
-            && !self.has_shown_something
+            && !self.message.is_counted()
     }
 
     /// Sends one request and does what the model asks for as it comes. `None` when the model waits for
@@ -314,7 +380,7 @@ impl Answer {
             match event {
                 AnswerEvent::Text(piece) if piece.is_empty() => {}
                 AnswerEvent::Text(piece) => {
-                    self.show_text(&piece, text.is_empty())?;
+                    self.show_text(&piece, text.is_empty()).await?;
                     text.push_str(&piece);
                 }
                 AnswerEvent::ToolCall(call) => {
@@ -322,7 +388,7 @@ impl Answer {
                     tool_calls.push(call);
                 }
                 AnswerEvent::Turn(turn) => answered_turn = Some(turn),
-                AnswerEvent::Usage(_) => {}
+                AnswerEvent::Usage(tokens) => self.count_tokens(tokens).await,
                 AnswerEvent::Ended(end) => break end,
             }
         };
@@ -348,13 +414,20 @@ impl Answer {
         Ok(None)
     }
 
-    fn show_text(&mut self, piece: &str, is_first_of_turn: bool) -> Result<(), AppError> {
+    /// Keeps what the request used. The answer goes on when that fails: the person cannot help it.
+    async fn count_tokens(&self, tokens: TokenUsage) {
+        if let Err(error) = self.message.add_tokens(tokens).await {
+            tracing::warn!(%error, "the tokens of a question could not be counted");
+        }
+    }
+
+    async fn show_text(&mut self, piece: &str, is_first_of_turn: bool) -> Result<(), AppError> {
+        self.message.count().await?;
         if is_first_of_turn && self.has_text {
             self.sender.send(&AnswerMessage::Text {
                 text: BETWEEN_TURNS,
             })?;
         }
-        self.has_shown_something = true;
         self.has_text = true;
         self.sender.send(&AnswerMessage::Text { text: piece })
     }
@@ -368,7 +441,7 @@ impl Answer {
 
         let suggestion = self.tools.suggestion();
         if suggestion.part_count() > part_count {
-            self.has_shown_something = true;
+            self.message.count().await?;
             self.sender.send(&AnswerMessage::Part {
                 part_count: suggestion.part_count(),
                 added_table_count: suggestion.added_table_count(),
@@ -376,13 +449,13 @@ impl Answer {
         }
         let findings = &self.tools.findings()[finding_count..];
         if !findings.is_empty() {
-            self.has_shown_something = true;
+            self.message.count().await?;
             self.sender.send(&AnswerMessage::Findings { findings })?;
         }
         if let Some(new_layout) = self.tools.layout()
             && layout.as_ref() != Some(new_layout)
         {
-            self.has_shown_something = true;
+            self.message.count().await?;
             self.sender.send(&AnswerMessage::Layout(new_layout))?;
         }
         Ok(result)
@@ -391,8 +464,8 @@ impl Answer {
     /// Gives the parts that fit, also after a failure, and says how it ended.
     async fn conclude(&self, outcome: Result<WholeEnd, Interruption>) {
         let outcome = match outcome {
-            // Who may not see the diagram any more gets nothing that was made of it.
-            Err(Interruption::AccessLost(_)) => outcome,
+            // Who may not ask any more gets nothing of what was made.
+            Err(Interruption::Refused(_)) => outcome,
             outcome => match (self.show_suggestion().await, outcome) {
                 (Err(error), Ok(_)) => Err(Interruption::Server(error)),
                 (Err(error), outcome) => {
@@ -410,7 +483,7 @@ impl Answer {
                     .await;
             }
             Err(Interruption::Assistant(failure)) => self.fail(failure, None).await,
-            Err(Interruption::AccessLost(error) | Interruption::Server(error)) => {
+            Err(Interruption::Refused(error) | Interruption::Server(error)) => {
                 log_internal_error(&error);
                 self.tell_failure(&error);
             }

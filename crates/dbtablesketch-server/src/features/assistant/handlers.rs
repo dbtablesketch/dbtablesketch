@@ -78,7 +78,7 @@ pub async fn answer_question(
     OriginalUri(original_uri): OriginalUri,
     request: Result<Json<QuestionRequest>, JsonRejection>,
 ) -> Result<Response, AppError> {
-    let provider = answering_service
+    let provider_now = answering_service
         .provider_now()
         .await?
         .ok_or_else(|| no_endpoint(&original_uri))?;
@@ -87,7 +87,7 @@ pub async fn answer_question(
         .await?;
     let Json(request) = request.map_err(question_rejection_error)?;
     let events = answering_service
-        .begin_answer(current_user, diagram_id, provider, request)
+        .begin_answer(current_user, diagram_id, provider_now, request)
         .await?;
     let headers = [
         (CONTENT_TYPE.as_str(), EVENT_STREAM),

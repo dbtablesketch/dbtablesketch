@@ -67,6 +67,14 @@ export const assistantSettingsMessages = {
   otherFailure: "The question failed.",
   failureStatusAndCode: (status: number | null, code: string) =>
     status === null ? `Code ${code}, without a status.` : `Status ${status}, code ${code}.`,
+  recentUsageHeading: "Last 30 days",
+  recentUsageHint: "Of everybody together. Tokens are counted as far as the provider tells them.",
+  recentUsageLabels: {
+    messages: "Messages",
+    inputTokens: "Tokens read by the model",
+    outputTokens: "Tokens written by the model",
+  },
+  usageCount: (count: number) => count.toLocaleString("en"),
   sendTest: "Send a test request",
   sendingTest: "Testing...",
   testHint:

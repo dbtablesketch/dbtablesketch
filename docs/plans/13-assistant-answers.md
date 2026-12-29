@@ -17,10 +17,29 @@ answer while it is written. Server mode only (D32). The server's side is in
 | `revision` | The last revision the editor has confirmed, after its own waiting changes are stored |
 | `messages` | The chat, oldest first, each with `author` (`person` or `assistant`) and `text`; the last one is the question |
 | `selected_table_ids` | The ids of the selected tables; may be left out |
+| `suggested_ops` | Only after `cut_off`, for Continue: the `ops` of the `suggestion` that came before it |
 
 Any other field is refused, so nobody who asks can name a model, an address
 or a header. The server keeps nothing between two questions: the browser
 sends the chat again each time.
+
+### Continue
+
+An answer that ended with `cut_off` goes on with a new question: the chat
+with the text so far as the assistant's message, a last message of the person
+such as "Continue", and `suggested_ops`. The server runs these operations
+again on the stored diagram, as it would the model's, and trusts nothing in
+them. The model gets the diagram with these changes, whose ids it can use,
+and is told to suggest only the rest.
+
+- The new `suggestion` has the old changes too, with new ids, and takes the
+  place of the old one. They count as one part in `part_count`, and for the
+  500 tables and the 10 MB.
+- Once the person has applied the old suggestion, `suggested_ops` is left
+  out: the diagram has the changes then.
+- When the new answer is refused or its stream breaks off, the old suggestion
+  is still good, so the panel keeps it until a new one is there.
+- It is a message of the day like any other.
 
 ## Refusals
 
@@ -33,12 +52,13 @@ one that holds is the answer:
 | 401 | `unauthenticated` | No session; an API token is none |
 | 404 | `not_found` | The assistant is off: the same answer as for a path nobody has |
 | 404, 403 | `not_found`, `forbidden` | No level on the diagram, or one below edit |
-| 413, 400 | `body_too_large`, `invalid_json` | A body over 2 MiB, or not the object above |
+| 413, 400 | `body_too_large`, `invalid_json` | A body over 12 MiB, or not the object above |
 | 409 | `provider_changed` | `provider_host` is not where questions go now: show the notice again |
+| 429 | `assistant_limit_reached` | The person has no message left today; `Retry-After` has the seconds until midnight UTC |
 | 409 | `assistant_answering` | The person's last question is still being answered, in any tab |
 | 503 | `busy` | 20 answers are open on the server; has `Retry-After` |
 | 409 | `revision_conflict` | The stored diagram is older than `revision` |
-| 422 | `invalid_fields` | The last message is empty, not the person's, or longer than 10,000 characters |
+| 422 | `invalid_fields` | The last message is empty, not the person's, or longer than 10,000 characters; or `suggested_ops` do not fit the diagram (any more), with the field's code `suggestion_does_not_fit` |
 
 After Stop the place of the old answer is free as soon as the server notices
 that the connection is gone. A question sent at that moment can still get
@@ -60,15 +80,19 @@ with `:` is a sign of life, sent every 15 seconds, and is passed over.
 | `left_out` | `reasons` | The parts that did not fit the diagram, one reason for each |
 | `cut_off` | none | The answer reached its longest length |
 | `failed` | `code`, `message` | The answer failed; `message` is for the person |
-| `ended` | `messages_left` | Always the last event; `null` when there is no limit for a day |
+| `ended` | `messages_left` | Always the last event, with the messages the person has left today; `null` when there is no limit |
 
 - `suggestion` and `left_out` come before `cut_off` and `failed`, so what was
   complete stays after a failure. The browser reviews `ops` with
   `patch.review` on the document it has by then and applies them with that
   `digest`.
 - `failed` has one of the provider's codes (AI-11.3), or `busy`, `internal`,
-  `unauthenticated`, `forbidden` or `not_found`. When the person lost their
-  session or their level while the answer ran, no `suggestion` comes.
+  `unauthenticated`, `forbidden`, `not_found` or `assistant_limit_reached`.
+  When the person lost their session or their level while the answer ran, or
+  another server counted their last message of the day meanwhile, no
+  `suggestion` comes.
+- A message counts for the day once a text, a part, findings or a layout is
+  there, and it belongs to the day on which it was asked (AI-11.6).
 - A stream that ends without `ended` broke off: the connection was lost or
   the server stopped.
 - Closing the connection stops the answer and the request to the provider.

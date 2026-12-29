@@ -1,7 +1,8 @@
 <script lang="ts">
-  // The Assistant section of /settings/instance (AI-01.1 to AI-01.3, AI-11.1 to AI-11.3): the provider,
-  // whether the assistant is on, the last failure and Send a test request. The key is never filled in,
-  // and what the environment sets can be read but not changed. Only the design preview shows it yet.
+  // The Assistant section of /settings/instance (AI-01.1 to AI-01.3, AI-11.1 to AI-11.3, AI-11.8): the
+  // provider, whether the assistant is on, the last failure, the numbers of 30 days and Send a test
+  // request. The key is never filled in, and what the environment sets can be read but not changed. Only
+  // the design preview shows it yet.
   import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
   import { tick } from "svelte";
 
@@ -29,6 +30,8 @@
   const isBusy = $derived(assistantState.isSaving || assistantState.isSendingTest);
   const problem = $derived(assistantState.saved?.problem ?? null);
   const lastFailure = $derived(assistantState.saved?.lastFailure ?? null);
+  const recentUsage = $derived(assistantState.saved?.recentUsage ?? null);
+  const usageRows = ["messages", "inputTokens", "outputTokens"] as const;
   const keyHint = $derived.by(() => {
     if (assistantState.isKeyNeededAgain) {
       return labels.keyAgain;
@@ -231,6 +234,21 @@
           <time datetime={lastFailure.at}>{describeCheckTime(lastFailure.at)}</time>.
           {labels.failureStatusAndCode(lastFailure.status, lastFailure.code)}
         </p>
+      </div>
+    {/if}
+
+    {#if recentUsage !== null}
+      <div class="mt-6 grid gap-2 border-t pt-6 text-sm" data-testid="assistant-recent-usage">
+        <h3 class="font-medium">{labels.recentUsageHeading}</h3>
+        <dl class="grid gap-3 sm:grid-cols-3">
+          {#each usageRows as row (row)}
+            <div>
+              <dt class="text-xs text-muted-foreground">{labels.recentUsageLabels[row]}</dt>
+              <dd class="tabular-nums">{labels.usageCount(recentUsage[row])}</dd>
+            </div>
+          {/each}
+        </dl>
+        <p class="text-xs text-muted-foreground">{labels.recentUsageHint}</p>
       </div>
     {/if}
   {:else if assistantState.loadState === "failed"}

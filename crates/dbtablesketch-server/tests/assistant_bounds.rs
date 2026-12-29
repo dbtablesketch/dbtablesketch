@@ -220,7 +220,7 @@ async fn ai_11_7_a_question_that_is_too_long_or_wrong_sends_nothing_and_keeps_no
         (with("model", json!("another-model")), &invalid_json),
         (json!({}), &invalid_json),
         (
-            with("messages", of_person(&"a".repeat(3 * 1024 * 1024))),
+            with("messages", of_person(&"a".repeat(13 * 1024 * 1024))),
             &refused(StatusCode::PAYLOAD_TOO_LARGE, "body_too_large"),
         ),
     ] {

@@ -14,6 +14,7 @@ use super::repository::AssistantSettingsRepository;
 use super::settings::{
     AssistantProblem, AssistantSettings, GivenAssistantSettings, StoredAssistantSettings,
 };
+use super::usage::UsageService;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 use crate::features::audit::event::AuditSource;
@@ -26,6 +27,7 @@ use crate::state::AppState;
 #[derive(Clone)]
 pub struct AssistantSettingsService {
     assistant_settings: Arc<dyn AssistantSettingsRepository>,
+    usage: UsageService,
     clock: Arc<dyn Clock>,
     instance_key: InstanceKey,
     given: Arc<GivenAssistantSettings>,
@@ -35,6 +37,7 @@ impl FromRef<AppState> for AssistantSettingsService {
     fn from_ref(state: &AppState) -> Self {
         Self {
             assistant_settings: state.assistant_settings.clone(),
+            usage: UsageService::from_ref(state),
             clock: state.clock.clone(),
             instance_key: state.instance_key.clone(),
             given: state.given_assistant_settings.clone(),
@@ -176,6 +179,7 @@ impl AssistantSettingsService {
             self.settings_in_use(stored),
             self.given.field_names(),
             last_failure,
+            self.usage.recent_numbers().await?,
         )
     }
 }

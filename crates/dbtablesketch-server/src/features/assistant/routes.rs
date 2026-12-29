@@ -6,12 +6,14 @@ use axum::http::Method;
 use super::handlers::{
     answer_question, read_assistant_settings, save_assistant_settings, send_test_request,
 };
+use super::suggestion::LARGEST_SUGGESTION_BYTES;
 use crate::features::access::route_rules::{DiagramRouter, ROUTE_RULES};
 use crate::features::instance::route_rules::{INSTANCE_ROUTE_RULES, InstanceRouter};
 use crate::state::AppState;
 
-/// The largest body of a question: 2 MiB, far above the part of a chat that is sent.
-pub const QUESTION_BODY_LIMIT_BYTES: usize = 2 * 1024 * 1024;
+/// The largest body of a question: the largest suggestion to go on with, and 2 MiB, far above the part
+/// of a chat that is sent.
+pub const QUESTION_BODY_LIMIT_BYTES: usize = LARGEST_SUGGESTION_BYTES + 2 * 1024 * 1024;
 
 /// `GET` and `PUT /instance/assistant` (AI-01.1), `POST /instance/assistant/test` (AI-11.1) and `POST
 /// /diagrams/{diagram_id}/assistant/answers` (AI-01.5).

@@ -1,5 +1,5 @@
-// The Assistant section in the design preview (AI-01.1, AI-11.1 to AI-11.3), the only place that shows
-// it until there is an assistant to ask.
+// The Assistant section in the design preview (AI-01.1, AI-11.1 to AI-11.3, AI-11.8), the only place
+// that shows it until there is an assistant to ask.
 import { expect, test, type Page } from "@playwright/test";
 
 import { basePath } from "../../playwright.config";
@@ -80,4 +80,13 @@ test("AI-01.1 the reasoning effort is asked for only where it is sent", async ({
   await page.getByRole("combobox", { name: "Kind of provider" }).selectOption("anthropic");
   await expect(reasoningEffort).toHaveCount(0);
   await expect(section(page)).toContainText("https://api.anthropic.com/v1");
+});
+
+test("AI-11.8 the admin sees what everybody together used in the last 30 days", async ({
+  page,
+}) => {
+  await page.goto(`${previewAddress}/on`);
+  const recentUsage = page.getByTestId("assistant-recent-usage");
+  await expect(recentUsage.getByRole("heading", { name: "Last 30 days" })).toBeVisible();
+  await expect(recentUsage.getByRole("definition")).toHaveText(["128", "3,950,400", "86,200"]);
 });

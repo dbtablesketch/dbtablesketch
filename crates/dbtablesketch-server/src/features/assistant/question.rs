@@ -23,6 +23,15 @@ pub const LONGEST_CHAT: usize = 60_000;
 /// What stands between two messages of the same author.
 const BETWEEN_MESSAGES: &str = "\n\n";
 
+/// What stands before the diagram.
+const DIAGRAM_AS_IT_IS: &str = "This is the diagram as it is now.";
+
+/// The same when the model goes on with an answer (AI-03.5).
+const DIAGRAM_WITH_KEPT_CHANGES: &str = "Your last answer reached its longest length, and you go on \
+    with it now. The changes you suggested in it are kept, and the person has not applied them yet. Do \
+    not suggest them again: suggest only what is still missing, and use the ids of what they made.\n\n\
+    This is the diagram with these changes.";
+
 const MESSAGE_MISSING: FieldError = FieldError {
     field: Cow::Borrowed("messages"),
     code: "message_missing",
@@ -64,10 +73,13 @@ pub struct Question {
     /// The ids of the tables selected in the editor. One that the diagram does not have is passed over:
     /// somebody else can have deleted the table.
     pub selected_table_ids: Vec<String>,
+    /// Whether it goes on with an answer that was cut off, whose changes the diagram given with the
+    /// question has already.
+    pub goes_on: bool,
 }
 
-/// The request a question begins with, with the tools of every question. 422 `invalid_fields` when the last message is
-/// not one of the person's or is too long. The mark is a new one for each request.
+/// The request a question begins with, with the tools of every question. 422 `invalid_fields` when the
+/// last message is not one of the person's or is too long. The mark is a new one for each request.
 pub fn request_for_question(
     question: Question,
     asked_diagram: &AskedDiagram,
@@ -77,7 +89,17 @@ pub fn request_for_question(
     let Some(AssistantMessage::Person(last_message)) = messages.last_mut() else {
         return Err(AppError::InvalidFields(vec![MESSAGE_MISSING]));
     };
-    let diagram_part = diagram_part(asked_diagram, &question.selected_table_ids, mark)?;
+    let introduction = if question.goes_on {
+        DIAGRAM_WITH_KEPT_CHANGES
+    } else {
+        DIAGRAM_AS_IT_IS
+    };
+    let diagram_part = diagram_part(
+        introduction,
+        asked_diagram,
+        &question.selected_table_ids,
+        mark,
+    )?;
     *last_message = format!("{diagram_part}\nThe person's message:\n\n{last_message}");
     Ok(AssistantRequest {
         instructions: instructions().to_owned(),
@@ -142,13 +164,14 @@ fn message_of_turn(turn: ChatMessage) -> AssistantMessage {
 /// The diagram as it is now, and what is selected in it. Everything people typed stands between marks,
 /// the names of the selected tables too.
 fn diagram_part(
+    introduction: &str,
     asked_diagram: &AskedDiagram,
     selected_table_ids: &[String],
     mark: &RequestMark,
 ) -> Result<String, AppError> {
     let schema = asked_diagram.schema_text(mark)?;
     let mut part = format!(
-        "This is the diagram as it is now. Its database is {}.\n\n{}",
+        "{introduction} Its database is {}.\n\n{}",
         asked_diagram.diagram.dialect.display_name(),
         schema.text
     );

@@ -1,16 +1,21 @@
-//! The assistant's settings in SQLite.
+//! The assistant's settings and the numbers of its use in SQLite.
 
 use async_trait::async_trait;
+use time::Date;
 
 use super::SqliteDatabase;
 use super::audit_events::insert_audit_event;
 use crate::error::AppError;
 use crate::features::assistant::failure::LastFailure;
+use crate::features::assistant::provider::TokenUsage;
 use crate::features::assistant::repository::{AssistantChangesReader, AssistantSettingsRepository};
 use crate::features::assistant::settings::StoredAssistantSettings;
+use crate::features::assistant::usage::{AssistantUsageRepository, UsageNumbers};
 use crate::features::audit::event::{AuditEvent, AuditSource};
 use crate::features::audit::kind::AuditKind;
-use crate::infrastructure::db::assistant_sql::{self, AssistantSettingsRow, LastFailureRow};
+use crate::infrastructure::db::assistant_sql::{
+    self, AssistantSettingsRow, LastFailureRow, UsageRow,
+};
 use crate::infrastructure::db::stored_time;
 
 #[async_trait]
@@ -76,5 +81,72 @@ impl AssistantSettingsRepository for SqliteDatabase {
             .await
             .map_err(AppError::internal)?;
         Ok(())
+    }
+}
+
+#[async_trait]
+impl AssistantUsageRepository for SqliteDatabase {
+    async fn count_message(
+        &self,
+        user_id: &str,
+        day: Date,
+        most: Option<u32>,
+    ) -> Result<Option<u32>, AppError> {
+        let count = sqlx::query_scalar::<_, i64>(assistant_sql::COUNT_MESSAGE)
+            .bind(user_id)
+            .bind(day.to_string())
+            .bind(most.map(i64::from))
+            .fetch_optional(&self.writer)
+            .await
+            .map_err(AppError::internal)?;
+        count
+            .map(u32::try_from)
+            .transpose()
+            .map_err(AppError::internal)
+    }
+
+    async fn count_of_day(&self, user_id: &str, day: Date) -> Result<u32, AppError> {
+        let count = sqlx::query_scalar::<_, i64>(assistant_sql::SELECT_COUNT_OF_DAY)
+            .bind(user_id)
+            .bind(day.to_string())
+            .fetch_optional(&self.readers)
+            .await
+            .map_err(AppError::internal)?;
+        u32::try_from(count.unwrap_or_default()).map_err(AppError::internal)
+    }
+
+    async fn add_tokens(
+        &self,
+        user_id: &str,
+        day: Date,
+        tokens: TokenUsage,
+    ) -> Result<(), AppError> {
+        sqlx::query(assistant_sql::ADD_TOKENS)
+            .bind(user_id)
+            .bind(day.to_string())
+            .bind(assistant_sql::stored_tokens(tokens.input_tokens))
+            .bind(assistant_sql::stored_tokens(tokens.output_tokens))
+            .execute(&self.writer)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(())
+    }
+
+    async fn numbers_since(&self, first_day: Date) -> Result<UsageNumbers, AppError> {
+        let row = sqlx::query_as::<_, UsageRow>(assistant_sql::SELECT_NUMBERS)
+            .bind(first_day.to_string())
+            .fetch_one(&self.readers)
+            .await
+            .map_err(AppError::internal)?;
+        assistant_sql::usage_numbers(row)
+    }
+
+    async fn delete_before(&self, first_day: Date) -> Result<u64, AppError> {
+        let deleted = sqlx::query(assistant_sql::DELETE_OLD_USAGE)
+            .bind(first_day.to_string())
+            .execute(&self.writer)
+            .await
+            .map_err(AppError::internal)?;
+        Ok(deleted.rows_affected())
     }
 }

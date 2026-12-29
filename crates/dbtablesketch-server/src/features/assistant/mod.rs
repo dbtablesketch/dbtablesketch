@@ -3,6 +3,7 @@
 
 pub mod answer_events;
 pub mod answering;
+pub mod daily_clean_up;
 pub mod dto;
 pub mod failure;
 pub mod findings;
@@ -19,3 +20,4 @@ pub mod settings;
 pub mod suggestion;
 pub mod test_request;
 pub mod tools;
+pub mod usage;

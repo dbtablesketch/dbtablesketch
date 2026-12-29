@@ -643,6 +643,13 @@ pub enum AppError {
     /// The person's last question is still being answered: 409, code `assistant_answering` (AI-11.7).
     #[error("the assistant is answering this person")]
     AssistantAnswering,
+    /// The person has sent as many messages today as the admin allows: 429, code
+    /// `assistant_limit_reached`, with `Retry-After` (AI-11.6).
+    #[error("no messages to the assistant left today")]
+    AssistantLimitReached {
+        /// Whole seconds until the next day begins in UTC, at least 1.
+        retry_after_seconds: u64,
+    },
     /// As many questions are being answered as the server takes: 503, code `busy`, with `Retry-After`
     /// (AI-11.7).
     #[error("too many answers of the assistant are open")]
@@ -772,6 +779,7 @@ impl AppError {
             Self::Assistant(failure) => failure.code(),
             Self::ProviderChanged => "provider_changed",
             Self::AssistantAnswering => "assistant_answering",
+            Self::AssistantLimitReached { .. } => "assistant_limit_reached",
             Self::AnswersBusy { .. } => "busy",
             Self::AssistantTestFailed { .. } => "assistant_failed",
             Self::Internal(_) => "internal",
@@ -867,7 +875,8 @@ impl AppError {
             | Self::TooManySignIns { .. }
             | Self::TooManySnapshots { .. }
             | Self::TooManyPasswordResets { .. }
-            | Self::TooManyEmailConfirmations { .. } => StatusCode::TOO_MANY_REQUESTS,
+            | Self::TooManyEmailConfirmations { .. }
+            | Self::AssistantLimitReached { .. } => StatusCode::TOO_MANY_REQUESTS,
             Self::ImportsBusy { .. } | Self::AnswersBusy { .. } => StatusCode::SERVICE_UNAVAILABLE,
             Self::SnapshotExpired => StatusCode::GONE,
             Self::EmailFailed { .. } | Self::Assistant(_) | Self::AssistantTestFailed { .. } => {
@@ -1079,6 +1088,10 @@ impl AppError {
                  again before you ask."
             }
             Self::AssistantAnswering => "The assistant is still answering your last message.",
+            Self::AssistantLimitReached { .. } => {
+                "You have no messages to the assistant left today. You can ask again after midnight \
+                 UTC."
+            }
             Self::AnswersBusy { .. } => {
                 "The assistant is answering as many people as this server takes. Try again later."
             }
@@ -1168,6 +1181,9 @@ impl IntoResponse for AppError {
             ..
         }
         | Self::ImportsBusy {
+            retry_after_seconds,
+        }
+        | Self::AssistantLimitReached {
             retry_after_seconds,
         }
         | Self::AnswersBusy {

@@ -141,6 +141,7 @@ use crate::features::accounts::repository::UserRepository;
 use crate::features::api::idempotency::IdempotencyKeyRepository;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::assistant::repository::AssistantSettingsRepository;
+use crate::features::assistant::usage::AssistantUsageRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::repository::{SessionRepository, SetupState};
 use crate::features::diagrams::repository::DiagramRepository;
@@ -222,6 +223,8 @@ pub struct AppDatabase {
     pub instance_settings: Arc<dyn InstanceSettingsRepository>,
     /// Where the assistant's settings are stored.
     pub assistant_settings: Arc<dyn AssistantSettingsRepository>,
+    /// Where the numbers of the assistant's use are stored.
+    pub assistant_usage: Arc<dyn AssistantUsageRepository>,
     /// Where the audit log is read, and old events are deleted.
     pub audit: Arc<dyn AuditRepository>,
     connections: DatabaseConnections,
@@ -274,6 +277,7 @@ impl From<SqliteDatabase> for AppDatabase {
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             assistant_settings: ports.clone(),
+            assistant_usage: ports.clone(),
             audit: ports,
             connections: DatabaseConnections::Sqlite(database),
         }
@@ -310,6 +314,7 @@ impl From<PostgresDatabase> for AppDatabase {
             snapshots: ports.clone(),
             instance_settings: ports.clone(),
             assistant_settings: ports.clone(),
+            assistant_usage: ports.clone(),
             audit: ports,
             connections: DatabaseConnections::Postgres(database),
         }

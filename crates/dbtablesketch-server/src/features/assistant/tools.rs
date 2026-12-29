@@ -8,7 +8,7 @@ use std::sync::Arc;
 use dbtablesketch_core::export::LONGEST_AGENT_TEXT;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::task::spawn_blocking;
 
 use super::findings::{
@@ -132,6 +132,8 @@ struct TableNames {
 /// The tools of one question, with what the model has suggested by now.
 pub struct QuestionTools {
     asked_diagram: Arc<AskedDiagram>,
+    /// What the model knows as the diagram and reads tables of.
+    seen_diagram: Arc<AskedDiagram>,
     mark: Arc<RequestMark>,
     suggestion: SuggestionSoFar,
     findings: Vec<Finding>,
@@ -149,11 +151,33 @@ impl QuestionTools {
     ) -> Self {
         Self {
             suggestion: SuggestionSoFar::new(&asked_diagram, clock, import_places),
+            seen_diagram: Arc::clone(&asked_diagram),
             asked_diagram,
             mark,
             findings: Vec::new(),
             layout: None,
         }
+    }
+
+    /// Goes on with an answer that was cut off, whose parts so far are these operations (AI-03.5). The
+    /// model then sees the diagram with them, so that it can use what they made.
+    pub async fn go_on_after(
+        &mut self,
+        operations: Vec<Value>,
+    ) -> Result<Result<(), RefusedPart>, AppError> {
+        if let Err(refused_part) = self.suggestion.begin_with(operations).await? {
+            return Ok(Err(refused_part));
+        }
+        self.seen_diagram = Arc::new(AskedDiagram {
+            diagram: self.suggestion.diagram_with_parts().await?,
+            revision: self.asked_diagram.revision,
+        });
+        Ok(Ok(()))
+    }
+
+    /// The diagram to show the model: the stored one, with the parts of an answer it goes on with.
+    pub fn seen_diagram(&self) -> &Arc<AskedDiagram> {
+        &self.seen_diagram
     }
 
     /// Does what the call asks for. It fails only when the server does.
@@ -207,8 +231,8 @@ impl QuestionTools {
         if name_characters > LONGEST_AGENT_TEXT {
             return Ok("These are too many names. Ask for fewer tables.".to_owned());
         }
-        let (asked_diagram, mark) = (self.asked_diagram.clone(), self.mark.clone());
-        spawn_blocking(move || asked_diagram.text_of_tables_named(&names, &mark))
+        let (seen_diagram, mark) = (self.seen_diagram.clone(), self.mark.clone());
+        spawn_blocking(move || seen_diagram.text_of_tables_named(&names, &mark))
             .await
             .map_err(AppError::internal)?
     }

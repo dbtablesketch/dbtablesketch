@@ -22,6 +22,7 @@ const workingSettings: AssistantSettings = {
   messagesPerDay: null,
   fieldsSetByEnvironment: [],
   lastFailure: null,
+  recentUsage: { messages: 0, inputTokens: 0, outputTokens: 0 },
 };
 
 const typedKey = "provider key ".repeat(2);

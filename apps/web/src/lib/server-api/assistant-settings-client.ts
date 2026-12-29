@@ -32,6 +32,14 @@ export type AssistantFailure = {
   code: string;
 };
 
+/** What everybody together used in the last 30 days (AI-11.8), never by person. */
+export type AssistantUsage = {
+  messages: number;
+  /** As far as the provider told them. */
+  inputTokens: number;
+  outputTokens: number;
+};
+
 /** The settings in use, as the server answers them. */
 export type AssistantSettings = {
   isEnabled: boolean;
@@ -49,6 +57,7 @@ export type AssistantSettings = {
   /** The fields the environment sets, which cannot be saved (AI-01.3). */
   fieldsSetByEnvironment: AssistantField[];
   lastFailure: AssistantFailure | null;
+  recentUsage: AssistantUsage;
 };
 
 /** What a save changes; a field left out keeps its value. */
@@ -124,6 +133,20 @@ function assistantSettingsOf(answer: Record<string, unknown>): AssistantSettings
       (field) => wireKeysSetByEnvironment.includes(assistantFieldWireKeys[field]),
     ),
     lastFailure: lastFailureOf(answer.last_failure),
+    recentUsage: usageOf(answer.last_30_days),
+  };
+}
+
+function usageOf(value: unknown): AssistantUsage {
+  const usage = (typeof value === "object" && value !== null ? value : {}) as Record<
+    string,
+    unknown
+  >;
+  const numberOf = (count: unknown) => (typeof count === "number" ? count : 0);
+  return {
+    messages: numberOf(usage.messages),
+    inputTokens: numberOf(usage.input_tokens),
+    outputTokens: numberOf(usage.output_tokens),
   };
 }
 

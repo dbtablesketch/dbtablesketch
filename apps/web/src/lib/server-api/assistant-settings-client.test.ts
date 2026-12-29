@@ -17,6 +17,7 @@ const wireSettings = {
   messages_per_day: 50,
   set_by_environment: ["model", "a_later_field"],
   last_failure: { at: "2026-12-30T09:30:00Z", status: 401, code: "assistant_key_refused" },
+  last_30_days: { messages: 128, input_tokens: 3_950_400, output_tokens: 86_200 },
 };
 
 function clientAnswering(status: number, body: unknown) {
@@ -32,7 +33,7 @@ function clientAnswering(status: number, body: unknown) {
   return { client: new AssistantSettingsClient(clientMessages, fetchFunction), requests };
 }
 
-test("AI-01.1 the settings are read with the last failure and what the environment sets", async () => {
+test("AI-01.1, AI-11.8 the settings are read with the last failure, the numbers and what the environment sets", async () => {
   const { client, requests } = clientAnswering(200, wireSettings);
   expect(await client.readSettings()).toEqual({
     isEnabled: true,
@@ -46,6 +47,7 @@ test("AI-01.1 the settings are read with the last failure and what the environme
     messagesPerDay: 50,
     fieldsSetByEnvironment: ["model"],
     lastFailure: { at: "2026-12-30T09:30:00Z", status: 401, code: "assistant_key_refused" },
+    recentUsage: { messages: 128, inputTokens: 3_950_400, outputTokens: 86_200 },
   });
   expect(requests).toEqual([{ method: "GET", path: "/api/instance/assistant", body: null }]);
 });

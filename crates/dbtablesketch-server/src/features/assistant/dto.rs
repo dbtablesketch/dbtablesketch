@@ -12,6 +12,7 @@ use super::settings::{
     is_model, is_provider_key, is_reasoning_effort, max_answer_tokens_of, messages_per_day_of,
     provider_address_of,
 };
+use super::usage::UsageNumbers;
 use crate::config::SecretSetting;
 use crate::error::{AppError, FieldError};
 use crate::features::diagrams::dto::wire_time;
@@ -35,6 +36,9 @@ pub struct QuestionRequest {
     /// The ids of the tables selected in the editor.
     #[serde(default)]
     pub selected_table_ids: Vec<String>,
+    /// The operations of the suggestion to go on with, after an answer that was cut off (AI-03.5).
+    #[serde(default)]
+    pub suggested_ops: Vec<Value>,
 }
 
 /// The answer of `GET` and `PUT /api/instance/assistant`. It never holds the key (AI-01.2).
@@ -63,6 +67,29 @@ pub struct AssistantSettingsBody {
     pub set_by_environment: Vec<&'static str>,
     /// The last failure of a question, null before the first (AI-11.3).
     pub last_failure: Option<LastFailureBody>,
+    /// What everybody together used in the last 30 days, today among them (AI-11.8).
+    pub last_30_days: UsageBody,
+}
+
+/// The numbers of some days. They are never by person.
+#[derive(Debug, Serialize)]
+pub struct UsageBody {
+    /// The messages that got something of an answer.
+    pub messages: u64,
+    /// The tokens the models read, as far as the provider told.
+    pub input_tokens: u64,
+    /// The tokens they wrote.
+    pub output_tokens: u64,
+}
+
+impl From<UsageNumbers> for UsageBody {
+    fn from(numbers: UsageNumbers) -> Self {
+        Self {
+            messages: numbers.messages,
+            input_tokens: numbers.input_tokens,
+            output_tokens: numbers.output_tokens,
+        }
+    }
 }
 
 /// The answer of `POST /api/instance/assistant/test`.
@@ -99,6 +126,7 @@ impl AssistantSettingsBody {
         settings: AssistantSettings,
         set_by_environment: Vec<&'static str>,
         last_failure: Option<LastFailure>,
+        recent_numbers: UsageNumbers,
     ) -> Result<Self, AppError> {
         Ok(Self {
             enabled: settings.is_on,
@@ -112,6 +140,7 @@ impl AssistantSettingsBody {
             messages_per_day: settings.messages_per_day,
             set_by_environment,
             last_failure: last_failure.map(LastFailureBody::new).transpose()?,
+            last_30_days: recent_numbers.into(),
         })
     }
 }

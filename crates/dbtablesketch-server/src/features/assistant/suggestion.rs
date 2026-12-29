@@ -7,10 +7,12 @@
 use std::sync::Arc;
 
 use dbtablesketch_core::editing::{REFUSED_IN_PROPOSALS, REFUSED_OPERATIONS};
-use dbtablesketch_core::file_format::write_document;
+use dbtablesketch_core::file_format::{read_document, write_document};
 use dbtablesketch_core::import::LARGEST_IMPORT_BYTES;
+use dbtablesketch_core::model::Diagram;
 use dbtablesketch_core::protocol::{Bytes, CoreFailure};
-use serde_json::Value;
+use serde_json::{Value, json};
+use tokio::task::spawn_blocking;
 
 use super::schema_for_a_model::AskedDiagram;
 use crate::error::AppError;
@@ -119,6 +121,28 @@ impl SuggestionSoFar {
             waiting_parts: Vec::new(),
             left_out_parts: Vec::new(),
         }
+    }
+
+    /// Runs the parts of an answer that was cut off again, as one part before all others. They come
+    /// from the browser, so anybody could have written them: whatever a part of the model is refused
+    /// for, they are refused for too, and they count for the same bounds.
+    pub async fn begin_with(
+        &mut self,
+        operations: Vec<Value>,
+    ) -> Result<Result<(), RefusedPart>, AppError> {
+        match operations_of_patch(json!({ "ops": operations })) {
+            Ok(operations) => self.try_operations(operations).await,
+            Err(refused_part) => Ok(Err(refused_part)),
+        }
+    }
+
+    /// The diagram with the parts so far, in which new objects have the ids their writer gave.
+    pub async fn diagram_with_parts(&self) -> Result<Diagram, AppError> {
+        let document_with_parts = self.document_with_parts.clone();
+        // Reading a large document takes many milliseconds.
+        spawn_blocking(move || read_reviewed_document(&document_with_parts))
+            .await
+            .map_err(AppError::internal)?
     }
 
     /// Says that the model gets the results of its calls now and answers again. All parts that fail in
@@ -261,10 +285,23 @@ impl SuggestionSoFar {
     }
 }
 
+/// The diagram in the document of the core's review.
+fn read_reviewed_document(document: &Value) -> Result<Diagram, AppError> {
+    let not_readable = || AppError::internal("the core's review has no readable document");
+    let Bytes(document) = Bytes::from_json(document).ok_or_else(not_readable)?;
+    let read = read_document(&document).map_err(|_| not_readable())?;
+    Ok(read.diagram)
+}
+
 /// The operations in the arguments of a call, which can be anything.
 fn operations_of_part(arguments: &str) -> Result<Vec<Value>, RefusedPart> {
     let patch: Value = serde_json::from_str(arguments)
         .map_err(|_| RefusedPart::whole("It is not JSON, or is nested too deep."))?;
+    operations_of_patch(patch)
+}
+
+/// The operations of a patch, whose shape and size are checked here and each operation by the core.
+fn operations_of_patch(patch: Value) -> Result<Vec<Value>, RefusedPart> {
     let operations = read_patch(patch).map_err(|problem| {
         RefusedPart::whole(match problem {
             PatchProblem::TooLarge => "It is larger than 10 MB.",
