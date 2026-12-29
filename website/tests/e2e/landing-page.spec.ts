@@ -52,7 +52,7 @@ test.describe("Landing page", () => {
       "works-with",
       "features",
       "templates",
-      ...((await hasShownRelease(page)) ? ["work-together"] : []),
+      ...((await hasShownRelease(page)) ? ["work-together", "compare"] : []),
       "open-source",
     ]);
 

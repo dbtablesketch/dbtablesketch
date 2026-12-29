@@ -112,6 +112,13 @@ Branches and releases
 - Every user-visible change adds a line under `## [Unreleased]` in
   `CHANGELOG.md` in the same pull request, written for users. Never edit a
   version number, a dated changelog section or a release's notes by hand.
+- A feature that is added, renamed or removed also changes its row in the
+  landing page's comparison of Browser and Self-Hosted, in the same pull
+  request (owner, 2026-12-30): `website/lib/landing/feature-comparison.ts`,
+  `inBoth`, `onServer` or `differs` in the right group. Wrap a feature that no
+  release has yet in `mergedAfter("<newest release>", ...)`; it then says
+  "Next release" under Self-Hosted until the next one is out. Small details
+  and fixes need no row.
 - Releases are cut by workflows (Prepare release), never by hand.
 - `develop` and `main` are protected by the "Core Protection" ruleset:
   pull request, merge commit only, every check and CodeQL results required.

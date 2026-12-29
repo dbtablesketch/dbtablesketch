@@ -132,6 +132,35 @@ test.describe("Landing page self-hosting", () => {
   );
 
   test(
+    "WS-07.9 with a release every feature of both editions is compared, more on demand",
+    { tag: "@with-release" },
+    async ({ page }) => {
+      await page.goto(`${basePath}/`);
+      const compare = page.locator("section#compare");
+      const shownRows = compare.locator("[data-compared-feature]:visible");
+      const allRows = compare.locator("[data-compared-feature]");
+      const totalCount = await allRows.count();
+      await expect(shownRows).toHaveCount(12);
+      await expect(compare.getByRole("button", { name: "Show less" })).toHaveCount(0);
+
+      await compare.getByRole("button", { name: "Show 25 more" }).click();
+      await expect(shownRows).toHaveCount(37);
+      await compare.getByRole("button", { name: "Show all" }).click();
+      await expect(shownRows).toHaveCount(totalCount);
+      await compare.getByRole("button", { name: "Show less" }).click();
+      await expect(shownRows).toHaveCount(12);
+      await expect(compare.getByRole("heading", { level: 2 })).toBeVisible();
+
+      // Differences leaves out what both have in the same way.
+      await compare.getByRole("button", { name: "Differences" }).click();
+      await expect(compare.locator('[data-compared-feature="Minimap"]')).toHaveCount(0);
+      await expect(
+        compare.locator('[data-compared-feature="Several people edit one diagram at once"]'),
+      ).toBeVisible();
+    },
+  );
+
+  test(
     "WS-07.9 with a release the team demo plays in view and can be paused",
     { tag: "@with-release" },
     async ({ page }) => {
@@ -164,6 +193,7 @@ test.describe("Landing page self-hosting", () => {
       await expect(hero.getByRole("link", { name: "Self-host" })).toHaveCount(0);
       await expect(page.locator("body")).not.toContainText("Self-host");
       await expect(page.locator("section#work-together")).toHaveCount(0);
+      await expect(page.locator("section#compare")).toHaveCount(0);
       await expect(page.locator("section#editions")).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^Self-Hosted/ })).toHaveCount(0);
 

@@ -1,4 +1,5 @@
 import { AiSection } from "@/components/landing/ai-section";
+import { CompareSection } from "@/components/landing/compare-section";
 import { EditionsSection } from "@/components/landing/editions-section";
 import { FeaturesSection } from "@/components/landing/features-section";
 import { HeroSection } from "@/components/landing/hero-section";
@@ -32,6 +33,7 @@ export default function HomePage() {
       <FeaturesSection />
       <TemplatesSection />
       {shownRelease !== null && <WorkTogetherSection shownRelease={shownRelease} />}
+      {shownRelease !== null && <CompareSection shownRelease={shownRelease} />}
       <OpenSourceSection shownRelease={shownRelease} />
     </div>
   );

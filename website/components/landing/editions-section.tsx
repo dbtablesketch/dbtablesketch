@@ -257,6 +257,11 @@ export function EditionsSection() {
           <ComparisonTable />
         </div>
       </div>
+      <div className="mt-5 flex">
+        <ArrowLinkButton href="#compare" tint={tintStyle("blue")}>
+          Compare every feature
+        </ArrowLinkButton>
+      </div>
     </section>
   );
 }
