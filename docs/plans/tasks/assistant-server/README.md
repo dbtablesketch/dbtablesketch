@@ -50,6 +50,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The section of the settings page is in no page of the app until `assistant-panel`: it is built and shown in the design preview only. No text for users, no changelog line and no doc says that there is an assistant.
 - A new Rust test file is named in `scripts/ci/server-tests-on-both-databases.ts`. A migration takes the next free number when it is merged, so look at develop again before the last part.
 - Another task runs beside this one on the server (`/v1` and proposals): leave `features/api/`, `features/proposals/` and `features/diagram_making/` alone but for calling them.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
