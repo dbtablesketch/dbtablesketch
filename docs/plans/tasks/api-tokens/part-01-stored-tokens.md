@@ -14,6 +14,8 @@ A token exists as a hash, and disappears with its person or their place in the t
 
 ## Known facts
 
+- The newest migration on develop is `0023_discussion_reply_mails` (2026-12-29), so this one is 0024.
+- `release-upgrades` (#1300) runs beside this task and works in `scripts/release/`, `scripts/ci/changes.ts` and `.github/workflows/`: leave those alone.
 - `features/embeds/embed_token.rs` and `infrastructure/db/*/embed_tokens.rs` are the closest pattern: random bytes, a hash, a port, two databases.
 - The membership is `team_members` with `team_id` and `user_id`: a foreign key over both with `ON DELETE CASCADE` ends the tokens of whoever leaves, however they leave. A personal token has no `team_id`, so that key does not apply to it; check that both databases treat a null in it so, and that SQLite has foreign keys on.
 - Suspending ends sessions in one transaction (`grep -rn suspended crates/dbtablesketch-server/src/infrastructure/db`): the tokens go there too. Deleting an account goes through `account_deletion.rs`.

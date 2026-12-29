@@ -50,6 +50,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - The design preview gets each page first, from the same components, which take props and know no request.
 - A new Rust test file is named in `scripts/ci/server-tests-on-both-databases.ts`; a new route has its row in a table of rights, its audit kinds and, below `/v1`, its place in the OpenAPI document.
 - Other tasks run beside this one: leave `features/discussions/`, `features/live/`, `features/canvas/` and the discussions of the app alone. A migration takes the next free number when it is merged, so look at develop again before the last part.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
