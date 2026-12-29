@@ -18,6 +18,11 @@ A script sends its dump and gets the address of a diagram.
 - `JsonBody` (`crates/dbtablesketch-server/src/features/api/json_body.rs`) reads a body and names unknown fields; no route has used it yet. A JSON text of 10 MB of SQL is larger than 10 MB: the body's limit is `DBTABLESKETCH_MAX_DIAGRAM_BYTES`, the text's own limit is part 4's.
 - The editor's rule for a diagram's name: look at how the app and the core check it (`diagram.update`), and take the core's.
 - The time of a stored diagram is the server's clock, also inside the document.
+- Hold your first push until `rust (windows-latest)`, `rust (ubuntu-latest)` and `docker image` have ended on part 1's commit: `deep_inputs.rs` has never run, and a push cancels it. Write into Handoff how long it takes on Windows and what the image weighs with the `import` feature. When a deep input overflows there, that is the first thing to cure.
+- `make_diagram` (`features/diagram_making/`) is the one way in. Its `RefusedInput.message` is the core's and can quote the input: the answer has words of its own for each `RefusalReason`, with `line` and `column`. `warnings` and `skipped` quote names and statements on purpose (AP-06.5), so they belong in the answer and in no log line.
+- The name is checked before `make_diagram`; for a patch a name the core refuses would be a 500.
+- An import has no bound on how many run at once until part 4: that is known, and nothing is released before.
+- Begin with the check runs of `a73e05f8`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
