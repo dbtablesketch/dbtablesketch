@@ -18,12 +18,24 @@ export const diagramLinkMessages = {
     label: "Open a link",
     notJson: (reason: string) => `The changes in this link are not valid JSON: ${reason}`,
     wrongShape: 'The changes in this link must be written as { "ops": [...] }, with at least one.',
+    /** A patch of another version of the format (AL-03.4). */
+    otherVersion: "This link was written for another version of the app.",
     tooDeep: "The changes in this link are nested too deep.",
     tooLarge: "The input is over the 10 MB import limit",
     noName: 'it has no name in "op"',
     failed: (place: number, reason: string) => `Change ${place} could not be made: ${reason}`,
     unknownDriver: (driver: string) =>
       `"${driver}" is not a database DBTableSketch knows, so the diagram is for MySQL.`,
+  },
+  /** Changes pasted into Import (AL-01.4), where the words of a link do not fit. */
+  pastedChanges: {
+    notJson: (reason: string) => `The changes are not valid JSON: ${reason}`,
+    wrongShape: 'The changes must be written as { "ops": [...] }, with at least one.',
+    otherVersion: "These changes were written for another version of the app.",
+    tooDeep: "The changes are nested too deep.",
+    /** Changes of the diagram itself, which Import never makes on one that has objects. */
+    diagramLeftAsItIs:
+      "The changes also set the name, description, settings or database of a diagram. Those of this diagram stay as they are.",
   },
   logTitle: "Diagram opened from a link",
   logDescription: "Some of the schema was read differently than written, or skipped.",

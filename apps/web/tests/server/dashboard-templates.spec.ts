@@ -235,6 +235,7 @@ test("IM-12.5 the dashboard has the section Tools, and a card opens its page", a
     "SQL to diagram",
     "DBML to diagram",
     "SQL formatter",
+    "AI prompts",
   ]);
   const addresses = await page
     .locator("a[href]")

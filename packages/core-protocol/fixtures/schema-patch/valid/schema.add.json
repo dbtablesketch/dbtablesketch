@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "ops": [
+    {
+      "op": "schema.add",
+      "schema": {
+        "id": "sales",
+        "name": "sales",
+        "comment": "Orders"
+      }
+    }
+  ]
+}

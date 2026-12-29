@@ -48,7 +48,10 @@ export async function crawlSite(
     if (isAppPath) {
       continue;
     }
-    if (path.endsWith(".txt")) {
+    if (path.endsWith(".json")) {
+      continue;
+    }
+    if (path.endsWith(".txt") || path.endsWith(".md")) {
       const markdownLinks = [...(await response.text()).matchAll(/\]\((\/[^)\s]+)\)/g)];
       for (const markdownLink of markdownLinks) {
         // The targets are absolute paths; drop any # part.

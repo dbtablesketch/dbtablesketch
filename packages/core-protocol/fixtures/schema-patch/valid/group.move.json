@@ -1,0 +1,53 @@
+{
+  "ops": [
+    {
+      "op": "table.add",
+      "table": {
+        "id": "users",
+        "name": "users",
+        "columns": [
+          {
+            "id": "users.id",
+            "name": "id",
+            "type": {
+              "name": "bigint",
+              "params": [],
+              "array_dims": 0
+            },
+            "primary_key": true
+          },
+          {
+            "id": "users.email",
+            "name": "email",
+            "type": {
+              "name": "varchar",
+              "params": [120],
+              "array_dims": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "op": "group.add",
+      "group": {
+        "id": "people",
+        "name": "People"
+      },
+      "member_ids": ["users"]
+    },
+    {
+      "op": "group.add",
+      "group": {
+        "id": "content",
+        "name": "Content"
+      },
+      "member_ids": []
+    },
+    {
+      "op": "group.move",
+      "id": "content",
+      "index": 0
+    }
+  ]
+}

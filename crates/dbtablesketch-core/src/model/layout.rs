@@ -76,6 +76,7 @@ pub struct NoteLayout {
 /// The point a dragged line is routed through, from the automatic route's middle.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Bend {
     /// The horizontal offset, in canvas units.
@@ -87,6 +88,7 @@ pub struct Bend {
 /// A table side a line leaves or enters by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RouteSide {
     /// The left side.
@@ -101,6 +103,13 @@ pub enum RouteSide {
 /// column rows, so the line follows its tables when they move.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
+#[cfg_attr(
+    feature = "patch-contract",
+    schemars(
+        description = "A line shaped by hand: the table sides it leaves and enters by, the x of each vertical run and the y of each horizontal run between them, one fewer than the vertical ones."
+    )
+)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipRoute {
     /// The side of the `from` table the line leaves by.

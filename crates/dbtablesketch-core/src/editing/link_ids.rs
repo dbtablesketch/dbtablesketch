@@ -119,7 +119,7 @@ fn replace_text(value: &mut Value, from: &str, to: &str) {
 
 /// Whether a field other than `id` holds the id of another object, or a list of them. The columns
 /// of sample rows are ids too, where a table's own `columns` are objects.
-fn names_other_objects(field: &str) -> bool {
+pub(crate) fn names_other_objects(field: &str) -> bool {
     field.ends_with("_id") || field == "ids" || field.ends_with("_ids") || field == "columns"
 }
 

@@ -1,0 +1,10 @@
+{
+  "ops": [
+    {
+      "op": "note.add",
+      "note": {
+        "id": "todo"
+      }
+    }
+  ]
+}

@@ -27,6 +27,8 @@ pub mod live;
 pub mod model;
 pub mod mysql_reserved_words;
 pub mod operations;
+#[cfg(feature = "patch-contract")]
+pub mod patch_contract;
 pub mod postgresql_names;
 pub mod protocol;
 pub mod rendering;

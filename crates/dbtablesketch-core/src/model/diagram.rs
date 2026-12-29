@@ -7,6 +7,7 @@ use super::{ColumnType, Group, Id, Layout, Note, Relationship, Table};
 /// The database a diagram is designed for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum Dialect {
     /// MySQL.
@@ -77,6 +78,7 @@ pub struct Diagram {
 /// How relationship lines show their cardinality.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum RelationshipStyle {
     /// Text labels such as `1` and `*` at the line ends.
@@ -88,6 +90,7 @@ pub enum RelationshipStyle {
 /// Where code mode writes a relationship (CM-13).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum CodeRelationships {
     /// As a `Ref` of its own.
@@ -176,9 +179,11 @@ pub struct Schema {
 /// One value of a named enum type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct EnumValue {
     /// The value.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub name: String,
     /// A free text comment.
     pub comment: String,

@@ -14,10 +14,13 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::model::{
-    Bend, Check, CodeRelationships, ColumnDefault, ColumnType, Dialect, Enum, EnumValue, FontSize,
-    Id, Identity, Index, IndexKind, IndexPart, RecordValue, Records, ReferentialAction,
-    RelationshipEnd, RelationshipKind, RelationshipRoute, RelationshipStyle, Schema,
+    Bend, Check, CodeRelationships, ColumnDefault, ColumnType, Dialect, EnumValue, FontSize, Id,
+    Identity, Index, IndexKind, IndexPart, RecordValue, Records, ReferentialAction,
+    RelationshipEnd, RelationshipKind, RelationshipRoute, RelationshipStyle,
 };
+
+#[cfg(feature = "patch-contract")]
+use crate::patch_contract::{COLOR_PATTERN, COLOR_SETTING_PATTERN, NOTE_COLOR_DESCRIPTION};
 
 /// Reads a field that is present as `Some`, even when its value is `null` (`Some(None)`), so a
 /// field left out (`None`, from `default`) differs from one set to `null`.
@@ -36,156 +39,108 @@ where
     derive(ts_rs::TS),
     ts(export, rename = "Operation")
 )]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(tag = "op")]
+#[expect(missing_docs, reason = "each operation's own type says what it does")]
 pub enum OperationPayload {
-    /// `diagram.update`.
     #[serde(rename = "diagram.update")]
     DiagramUpdate(DiagramUpdateOperation),
-    /// `settings.update`.
     #[serde(rename = "settings.update")]
     SettingsUpdate(SettingsUpdateOperation),
-    /// `dialect.change`.
     #[serde(rename = "dialect.change")]
     DialectChange(DialectChangeOperation),
-    /// `document.replace`.
     #[serde(rename = "document.replace")]
     DocumentReplace(DocumentReplaceOperation),
-    /// `schema.add`.
     #[serde(rename = "schema.add")]
     SchemaAdd(SchemaAddOperation),
-    /// `schema.update`.
     #[serde(rename = "schema.update")]
     SchemaUpdate(SchemaUpdateOperation),
-    /// `schema.delete`.
     #[serde(rename = "schema.delete")]
     SchemaDelete(SchemaDeleteOperation),
-    /// `enum.add`.
     #[serde(rename = "enum.add")]
     EnumAdd(EnumAddOperation),
-    /// `enum.update`.
     #[serde(rename = "enum.update")]
     EnumUpdate(EnumUpdateOperation),
-    /// `enum.delete`.
     #[serde(rename = "enum.delete")]
     EnumDelete(EnumDeleteOperation),
-    /// `table.add`.
     #[serde(rename = "table.add")]
     TableAdd(TableAddOperation),
-    /// `table.update`.
     #[serde(rename = "table.update")]
     TableUpdate(TableUpdateOperation),
-    /// `table.delete`.
     #[serde(rename = "table.delete")]
     TableDelete(TableDeleteOperation),
-    /// `table.duplicate`.
     #[serde(rename = "table.duplicate")]
     TableDuplicate(TableDuplicateOperation),
-    /// `column.add`.
     #[serde(rename = "column.add")]
     ColumnAdd(ColumnAddOperation),
-    /// `column.update`.
     #[serde(rename = "column.update")]
     ColumnUpdate(ColumnUpdateOperation),
-    /// `column.delete`.
     #[serde(rename = "column.delete")]
     ColumnDelete(ColumnDeleteOperation),
-    /// `column.move`.
     #[serde(rename = "column.move")]
     ColumnMove(ColumnMoveOperation),
-    /// `index.add`.
     #[serde(rename = "index.add")]
     IndexAdd(IndexAddOperation),
-    /// `index.update`.
     #[serde(rename = "index.update")]
     IndexUpdate(IndexUpdateOperation),
-    /// `index.delete`.
     #[serde(rename = "index.delete")]
     IndexDelete(IndexDeleteOperation),
-    /// `index.move`.
     #[serde(rename = "index.move")]
     IndexMove(IndexMoveOperation),
-    /// `check.add`.
     #[serde(rename = "check.add")]
     CheckAdd(CheckAddOperation),
-    /// `check.update`.
     #[serde(rename = "check.update")]
     CheckUpdate(CheckUpdateOperation),
-    /// `check.delete`.
     #[serde(rename = "check.delete")]
     CheckDelete(CheckDeleteOperation),
-    /// `relationship.add`.
     #[serde(rename = "relationship.add")]
     RelationshipAdd(RelationshipAddOperation),
-    /// `relationship.update`.
     #[serde(rename = "relationship.update")]
     RelationshipUpdate(RelationshipUpdateOperation),
-    /// `relationship.swap`.
     #[serde(rename = "relationship.swap")]
     RelationshipSwap(RelationshipSwapOperation),
-    /// `relationship.delete`.
     #[serde(rename = "relationship.delete")]
     RelationshipDelete(RelationshipDeleteOperation),
-    /// `group.add`.
     #[serde(rename = "group.add")]
     GroupAdd(GroupAddOperation),
-    /// `group.update`.
     #[serde(rename = "group.update")]
     GroupUpdate(GroupUpdateOperation),
-    /// `group.delete`.
     #[serde(rename = "group.delete")]
     GroupDelete(GroupDeleteOperation),
-    /// `group.set_members`.
     #[serde(rename = "group.set_members")]
     GroupSetMembers(GroupSetMembersOperation),
-    /// `group.move`.
     #[serde(rename = "group.move")]
     GroupMove(GroupMoveOperation),
-    /// `note.add`.
     #[serde(rename = "note.add")]
     NoteAdd(NoteAddOperation),
-    /// `note.update`.
     #[serde(rename = "note.update")]
     NoteUpdate(NoteUpdateOperation),
-    /// `note.delete`.
     #[serde(rename = "note.delete")]
     NoteDelete(NoteDeleteOperation),
-    /// `records.set`.
     #[serde(rename = "records.set")]
     RecordsSet(RecordsSetOperation),
-    /// `records.update_cells`.
     #[serde(rename = "records.update_cells")]
     RecordsUpdateCells(RecordsUpdateCellsOperation),
-    /// `layout.move`.
     #[serde(rename = "layout.move")]
     LayoutMove(LayoutMoveOperation),
-    /// `layout.resize`.
     #[serde(rename = "layout.resize")]
     LayoutResize(LayoutResizeOperation),
-    /// `layout.collapse`.
     #[serde(rename = "layout.collapse")]
     LayoutCollapse(LayoutCollapseOperation),
-    /// `layout.bend`.
     #[serde(rename = "layout.bend")]
     LayoutBend(LayoutBendOperation),
-    /// `layout.route`.
     #[serde(rename = "layout.route")]
     LayoutRoute(LayoutRouteOperation),
-    /// `layout.flow`.
     #[serde(rename = "layout.flow")]
     LayoutFlow(LayoutFlowOperation),
-    /// `layout.lock`.
     #[serde(rename = "layout.lock")]
     LayoutLock(LayoutLockOperation),
-    /// `objects.delete`.
     #[serde(rename = "objects.delete")]
     ObjectsDelete(ObjectsDeleteOperation),
-    /// `objects.recolor`.
     #[serde(rename = "objects.recolor")]
     ObjectsRecolor(ObjectsRecolorOperation),
-    /// `objects.paste`.
     #[serde(rename = "objects.paste")]
     ObjectsPaste(ObjectsPasteOperation),
-    /// `changes.revert`.
     #[serde(rename = "changes.revert")]
     ChangesRevert(ChangesRevertOperation),
 }
@@ -193,6 +148,7 @@ pub enum OperationPayload {
 /// A point on the canvas, in canvas units.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct Position {
     /// The horizontal position.
@@ -206,6 +162,7 @@ pub struct Position {
 /// Renames the diagram or changes its description.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct DiagramUpdateOperation {
     /// The fields that change.
@@ -215,11 +172,13 @@ pub struct DiagramUpdateOperation {
 /// The diagram fields `diagram.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct DiagramChanges {
     /// The diagram's new name.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = r"\S")))]
     pub name: Option<String>,
     /// The diagram's new description.
     #[serde(default)]
@@ -230,6 +189,7 @@ pub struct DiagramChanges {
 /// Changes diagram-wide settings.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SettingsUpdateOperation {
     /// The settings that change.
@@ -239,11 +199,13 @@ pub struct SettingsUpdateOperation {
 /// The settings `settings.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SettingsChanges {
     /// The color new tables get: a hex color, or `auto` for one picked per table.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = COLOR_SETTING_PATTERN)))]
     pub default_table_color: Option<String>,
     /// The type new columns get.
     #[serde(default)]
@@ -255,7 +217,9 @@ pub struct SettingsChanges {
     pub comments_collapsed: Option<bool>,
     /// Seconds between automatic saves, or `null` to turn autosave off.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("type" = ["integer", "null"], "minimum" = 0)))]
     pub autosave_seconds: Option<Option<f64>>,
     /// How relationship lines show their cardinality.
     #[serde(default)]
@@ -270,6 +234,7 @@ pub struct SettingsChanges {
 /// Changes the diagram's dialect.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct DialectChangeOperation {
     /// The new dialect.
@@ -279,6 +244,7 @@ pub struct DialectChangeOperation {
 /// Replaces everything of the open document but its id with another document.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct DocumentReplaceOperation {
     /// The other document, as the text of a `.dbts.json` file; an older format version is
@@ -295,15 +261,34 @@ pub struct DocumentReplaceOperation {
 /// Adds a database schema.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SchemaAddOperation {
     /// The new schema, with a client-made id.
-    pub schema: Schema,
+    pub schema: NewSchema,
+}
+
+/// A new schema: a client-made id and a name, and a comment, which may be left out.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct NewSchema {
+    /// The schema's id.
+    pub id: Id,
+    /// The schema's name.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
+    pub name: String,
+    /// A free text comment.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub comment: Option<String>,
 }
 
 /// Renames a schema or changes its comment.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SchemaUpdateOperation {
     /// The schema's id.
@@ -315,11 +300,13 @@ pub struct SchemaUpdateOperation {
 /// The schema fields `schema.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SchemaChanges {
     /// The schema's new name.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub name: Option<String>,
     /// The new comment.
     #[serde(default)]
@@ -330,6 +317,7 @@ pub struct SchemaChanges {
 /// Deletes a schema.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct SchemaDeleteOperation {
     /// The schema's id.
@@ -339,16 +327,44 @@ pub struct SchemaDeleteOperation {
 /// Adds a named enum type.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct EnumAddOperation {
     /// The new enum, with a client-made id.
     #[serde(rename = "enum")]
-    pub named_enum: Enum,
+    pub named_enum: NewEnum,
+}
+
+/// A new enum: a client-made id and a name, and any other field; those left out take defaults.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct NewEnum {
+    /// The enum's id.
+    pub id: Id,
+    /// The schema it belongs to, or `null` for none.
+    #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub schema_id: Option<Option<Id>>,
+    /// The enum's name.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
+    pub name: String,
+    /// Its values, in order.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub values: Option<Vec<EnumValue>>,
+    /// A free text comment.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub comment: Option<String>,
 }
 
 /// Changes a named enum type.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct EnumUpdateOperation {
     /// The enum's id.
@@ -360,15 +376,18 @@ pub struct EnumUpdateOperation {
 /// The enum fields `enum.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct EnumChanges {
     /// The schema it moves to, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub schema_id: Option<Option<Id>>,
     /// The enum's new name.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub name: Option<String>,
     /// Its new values, in order.
     #[serde(default)]
@@ -383,6 +402,7 @@ pub struct EnumChanges {
 /// Deletes a named enum type.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct EnumDeleteOperation {
     /// The enum's id.
@@ -394,6 +414,7 @@ pub struct EnumDeleteOperation {
 /// Adds a table.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TableAddOperation {
     /// The new table.
@@ -407,18 +428,21 @@ pub struct TableAddOperation {
 /// A new table: a client-made id and a name, and any other field; those left out take defaults.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewTable {
     /// The table's id.
     pub id: Id,
     /// The schema it belongs to, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub schema_id: Option<Option<Id>>,
     /// The table's name.
     pub name: String,
     /// A short alias, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub alias: Option<Option<String>>,
     /// A free text comment.
@@ -427,14 +451,18 @@ pub struct NewTable {
     pub comment: Option<String>,
     /// The header color, or `null` for the diagram's default.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = COLOR_PATTERN)))]
     pub color: Option<Option<String>>,
     /// The group the table is in, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub group_id: Option<Option<Id>>,
     /// Sample rows, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub records: Option<Option<Records>>,
     /// Columns, in order.
@@ -454,6 +482,7 @@ pub struct NewTable {
 /// Changes a table's own fields (its columns, indexes and checks have operations of their own).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TableUpdateOperation {
     /// The table's id.
@@ -465,6 +494,7 @@ pub struct TableUpdateOperation {
 /// The table fields `table.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TableChanges {
     /// The table's new name.
@@ -477,14 +507,18 @@ pub struct TableChanges {
     pub comment: Option<String>,
     /// The new header color, or `null` for the diagram's default.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = COLOR_PATTERN)))]
     pub color: Option<Option<String>>,
     /// The new alias, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub alias: Option<Option<String>>,
     /// The schema it moves to, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub schema_id: Option<Option<Id>>,
 }
@@ -492,6 +526,7 @@ pub struct TableChanges {
 /// Deletes a table with its relationships and layout entries.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TableDeleteOperation {
     /// The table's id.
@@ -501,6 +536,7 @@ pub struct TableDeleteOperation {
 /// Copies a table under new ids.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct TableDuplicateOperation {
     /// The id of the table to copy.
@@ -520,6 +556,7 @@ pub struct TableDuplicateOperation {
 /// Adds a column to a table.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ColumnAddOperation {
     /// The table's id.
@@ -536,6 +573,7 @@ pub struct ColumnAddOperation {
 /// `type` defaults to the diagram's `default_column_type` setting (CO-18.2).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewColumn {
     /// The column's id.
@@ -564,6 +602,7 @@ pub struct NewColumn {
     pub auto_increment: Option<bool>,
     /// The identity's seed and increment, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub identity: Option<Option<Identity>>,
     /// Whether a number column is unsigned.
@@ -572,6 +611,7 @@ pub struct NewColumn {
     pub unsigned: Option<bool>,
     /// The default value, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub default: Option<Option<ColumnDefault>>,
     /// Column-level check constraints.
@@ -587,6 +627,7 @@ pub struct NewColumn {
 /// Changes a column.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ColumnUpdateOperation {
     /// The column's id.
@@ -598,6 +639,7 @@ pub struct ColumnUpdateOperation {
 /// The column fields `column.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ColumnChanges {
     /// The column's new name.
@@ -626,6 +668,7 @@ pub struct ColumnChanges {
     pub auto_increment: Option<bool>,
     /// The identity's seed and increment, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub identity: Option<Option<Identity>>,
     /// Whether a number column is unsigned.
@@ -634,6 +677,7 @@ pub struct ColumnChanges {
     pub unsigned: Option<bool>,
     /// The default value, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub default: Option<Option<ColumnDefault>>,
     /// Column-level check constraints.
@@ -649,6 +693,7 @@ pub struct ColumnChanges {
 /// Deletes a column.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ColumnDeleteOperation {
     /// The column's id.
@@ -658,6 +703,7 @@ pub struct ColumnDeleteOperation {
 /// Moves a column to another place in its table.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ColumnMoveOperation {
     /// The column's id.
@@ -671,6 +717,7 @@ pub struct ColumnMoveOperation {
 /// Adds an index to a table.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct IndexAddOperation {
     /// The table's id.
@@ -682,6 +729,7 @@ pub struct IndexAddOperation {
 /// Changes an index.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct IndexUpdateOperation {
     /// The index's id.
@@ -693,10 +741,12 @@ pub struct IndexUpdateOperation {
 /// The index fields `index.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct IndexChanges {
     /// The index's new name, or `null` for a generated one.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub name: Option<Option<String>>,
     /// What the index enforces.
@@ -705,11 +755,13 @@ pub struct IndexChanges {
     pub kind: Option<IndexKind>,
     /// The index method such as `btree`, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub method: Option<Option<String>>,
     /// The columns and expressions, in order.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minItems" = 1)))]
     pub parts: Option<Vec<IndexPart>>,
     /// The new comment.
     #[serde(default)]
@@ -720,6 +772,7 @@ pub struct IndexChanges {
 /// Deletes an index.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct IndexDeleteOperation {
     /// The index's id.
@@ -729,6 +782,7 @@ pub struct IndexDeleteOperation {
 /// Moves an index to another place in its table.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct IndexMoveOperation {
     /// The index's id.
@@ -740,6 +794,7 @@ pub struct IndexMoveOperation {
 /// Adds a check constraint to a table or a column.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CheckAddOperation {
     /// The id of the table or column it belongs to.
@@ -751,6 +806,7 @@ pub struct CheckAddOperation {
 /// Changes a check constraint.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CheckUpdateOperation {
     /// The check's id.
@@ -762,21 +818,25 @@ pub struct CheckUpdateOperation {
 /// The check fields `check.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CheckChanges {
     /// The constraint's new name, or `null` for a generated one.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub name: Option<Option<String>>,
     /// The new SQL expression.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub expression: Option<String>,
 }
 
 /// Deletes a check constraint.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct CheckDeleteOperation {
     /// The check's id.
@@ -788,6 +848,7 @@ pub struct CheckDeleteOperation {
 /// Adds a relationship.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipAddOperation {
     /// The new relationship.
@@ -798,12 +859,14 @@ pub struct RelationshipAddOperation {
 /// out take defaults.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewRelationship {
     /// The relationship's id.
     pub id: Id,
     /// The constraint's name, or `null` for a generated one.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub name: Option<Option<String>>,
     /// How many rows of each end it links.
@@ -822,15 +885,19 @@ pub struct NewRelationship {
     pub to_optional: Option<bool>,
     /// The action on delete, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub on_delete: Option<Option<ReferentialAction>>,
     /// The action on update, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub on_update: Option<Option<ReferentialAction>>,
     /// The line color, or `null` for the default.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = COLOR_PATTERN)))]
     pub color: Option<Option<String>>,
     /// A free text comment.
     #[serde(default)]
@@ -841,6 +908,7 @@ pub struct NewRelationship {
 /// Changes a relationship (its ends stay; `relationship.swap` turns them around).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipUpdateOperation {
     /// The relationship's id.
@@ -852,6 +920,7 @@ pub struct RelationshipUpdateOperation {
 /// The relationship fields `relationship.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipChanges {
     /// How many rows of each end it links.
@@ -868,19 +937,24 @@ pub struct RelationshipChanges {
     pub to_optional: Option<bool>,
     /// The action on delete, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub on_delete: Option<Option<ReferentialAction>>,
     /// The action on update, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub on_update: Option<Option<ReferentialAction>>,
     /// The constraint's new name, or `null` for a generated one.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub name: Option<Option<String>>,
     /// The new line color, or `null` for the default.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = COLOR_PATTERN)))]
     pub color: Option<Option<String>>,
     /// The new comment.
     #[serde(default)]
@@ -891,6 +965,7 @@ pub struct RelationshipChanges {
 /// Turns a relationship's ends around.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipSwapOperation {
     /// The relationship's id.
@@ -900,6 +975,7 @@ pub struct RelationshipSwapOperation {
 /// Deletes a relationship.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipDeleteOperation {
     /// The relationship's id.
@@ -911,6 +987,7 @@ pub struct RelationshipDeleteOperation {
 /// Adds a group around tables and notes.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct GroupAddOperation {
     /// The new group.
@@ -922,6 +999,7 @@ pub struct GroupAddOperation {
 /// A new group: a client-made id and a name, and any other field; those left out take defaults.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewGroup {
     /// The group's id.
@@ -930,7 +1008,9 @@ pub struct NewGroup {
     pub name: String,
     /// The group's color, or `null` for the default.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = COLOR_PATTERN)))]
     pub color: Option<Option<String>>,
     /// A free text comment.
     #[serde(default)]
@@ -941,6 +1021,7 @@ pub struct NewGroup {
 /// Changes a group.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct GroupUpdateOperation {
     /// The group's id.
@@ -952,6 +1033,7 @@ pub struct GroupUpdateOperation {
 /// The group fields `group.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct GroupChanges {
     /// The group's new name.
@@ -960,7 +1042,9 @@ pub struct GroupChanges {
     pub name: Option<String>,
     /// The group's new color, or `null` for the default.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("pattern" = COLOR_PATTERN)))]
     pub color: Option<Option<String>>,
     /// The new comment.
     #[serde(default)]
@@ -971,6 +1055,7 @@ pub struct GroupChanges {
 /// What deleting a group does with the tables and notes in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum GroupMembersOnDelete {
     /// The members stay, outside any group.
@@ -982,6 +1067,7 @@ pub enum GroupMembersOnDelete {
 /// Deletes a group.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct GroupDeleteOperation {
     /// The group's id.
@@ -993,6 +1079,7 @@ pub struct GroupDeleteOperation {
 /// Sets which tables and notes a group holds.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct GroupSetMembersOperation {
     /// The group's id.
@@ -1004,6 +1091,11 @@ pub struct GroupSetMembersOperation {
 /// Moves a group to another place in the list of groups (the Tables list's order, GR-10).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
+#[cfg_attr(
+    feature = "patch-contract",
+    schemars(description = "Moves a group to another place in the list of groups.")
+)]
 #[serde(deny_unknown_fields)]
 pub struct GroupMoveOperation {
     /// The group's id.
@@ -1017,6 +1109,7 @@ pub struct GroupMoveOperation {
 /// Adds a sticky note.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NoteAddOperation {
     /// The new note.
@@ -1030,12 +1123,14 @@ pub struct NoteAddOperation {
 /// A new note: a client-made id, and any other field; those left out take defaults.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NewNote {
     /// The note's id.
     pub id: Id,
     /// The note's name, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub name: Option<Option<String>>,
     /// The note's text.
@@ -1045,6 +1140,8 @@ pub struct NewNote {
     /// The note's palette color.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
+    #[cfg_attr(feature = "patch-contract", schemars(description = NOTE_COLOR_DESCRIPTION))]
     pub color: Option<String>,
     /// The text size.
     #[serde(default)]
@@ -1052,6 +1149,7 @@ pub struct NewNote {
     pub font_size: Option<FontSize>,
     /// The group the note is in, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub group_id: Option<Option<Id>>,
 }
@@ -1059,6 +1157,7 @@ pub struct NewNote {
 /// Changes a note.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NoteUpdateOperation {
     /// The note's id.
@@ -1070,10 +1169,12 @@ pub struct NoteUpdateOperation {
 /// The note fields `note.update` changes; each one left out stays as it is.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NoteChanges {
     /// The note's new name, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub name: Option<Option<String>>,
     /// The note's new text.
@@ -1083,6 +1184,8 @@ pub struct NoteChanges {
     /// The note's new palette color.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
+    #[cfg_attr(feature = "patch-contract", schemars(description = NOTE_COLOR_DESCRIPTION))]
     pub color: Option<String>,
     /// The new text size.
     #[serde(default)]
@@ -1090,6 +1193,7 @@ pub struct NoteChanges {
     pub font_size: Option<FontSize>,
     /// The group the note moves to, or `null` for none.
     #[serde(default, deserialize_with = "present_value")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "optional")))]
     #[cfg_attr(feature = "typescript", ts(optional))]
     pub group_id: Option<Option<Id>>,
 }
@@ -1097,6 +1201,7 @@ pub struct NoteChanges {
 /// Deletes a note.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct NoteDeleteOperation {
     /// The note's id.
@@ -1108,18 +1213,21 @@ pub struct NoteDeleteOperation {
 /// Sets a table's sample rows, or removes them with `null`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RecordsSetOperation {
     /// The table's id.
     pub table_id: Id,
     /// The rows, or `null` for none.
     #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
     pub records: Option<Records>,
 }
 
 /// Changes cells of a table's sample rows.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RecordsUpdateCellsOperation {
     /// The table's id.
@@ -1131,6 +1239,7 @@ pub struct RecordsUpdateCellsOperation {
 /// One cell `records.update_cells` changes.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct RecordCellChange {
     /// The row's place, from 0.
@@ -1146,6 +1255,7 @@ pub struct RecordCellChange {
 /// Moves tables, groups and notes on the canvas.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LayoutMoveOperation {
     /// Each object's new position.
@@ -1155,6 +1265,7 @@ pub struct LayoutMoveOperation {
 /// Where `layout.move` puts one table, group or note.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ObjectMove {
     /// The object's id.
@@ -1168,22 +1279,26 @@ pub struct ObjectMove {
 /// Sets a table's width, or a group's or note's size.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LayoutResizeOperation {
     /// The object's id.
     pub id: Id,
     /// The new width.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("exclusiveMinimum" = 0)))]
     pub width: f64,
     /// A group's or note's new height, or left out to keep it; a table has none (its height
     /// comes from its columns).
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("exclusiveMinimum" = 0)))]
     pub height: Option<f64>,
 }
 
 /// Collapses tables or groups, or expands them with false.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LayoutCollapseOperation {
     /// The objects' ids.
@@ -1196,12 +1311,14 @@ pub struct LayoutCollapseOperation {
 /// line back on its automatic route (removes both).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LayoutBendOperation {
     /// The relationship's id.
     pub id: Id,
     /// The bend point, or `null` for the automatic route.
     #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
     pub bend: Option<Bend>,
 }
 
@@ -1209,18 +1326,21 @@ pub struct LayoutBendOperation {
 /// back on its automatic route (removes both).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LayoutRouteOperation {
     /// The relationship's id.
     pub id: Id,
     /// The route, or `null` for the automatic route.
     #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
     pub route: Option<RelationshipRoute>,
 }
 
 /// Reverses the way a selected line's dashes flow (RL-04.2), or puts them back with false.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LayoutFlowOperation {
     /// The relationship's id.
@@ -1232,6 +1352,7 @@ pub struct LayoutFlowOperation {
 /// Locks tables in place (TB-14), or unlocks them with false.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct LayoutLockOperation {
     /// The tables' ids.
@@ -1245,21 +1366,27 @@ pub struct LayoutLockOperation {
 /// Deletes tables, relationships, groups and notes together.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ObjectsDeleteOperation {
     /// The objects' ids.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minItems" = 1)))]
     pub ids: Vec<Id>,
 }
 
 /// Sets the color of tables, relationships, groups and notes together.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ObjectsRecolorOperation {
     /// The objects' ids.
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minItems" = 1)))]
     pub ids: Vec<Id>,
     /// A hex color (a note takes a note color), or `null` for each object's default.
     #[serde(deserialize_with = "Option::deserialize")]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("nullable" = "required")))]
+    #[cfg_attr(feature = "patch-contract", schemars(extend("minLength" = 1)))]
     pub color: Option<String>,
 }
 
@@ -1268,6 +1395,7 @@ pub struct ObjectsRecolorOperation {
 /// preview's paste does (SE-03.1, owner 2026-12-02); without it a free name is kept (imports).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ObjectsPasteOperation {
     /// The clipboard payload, as JSON text.
@@ -1294,6 +1422,7 @@ pub struct ObjectsPasteOperation {
 /// Takes the changes of a step back, which others may have changed since (RT-05).
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ChangesRevertOperation {
     /// The changes, oldest first.
@@ -1305,6 +1434,7 @@ pub struct ChangesRevertOperation {
 /// What a revert does when something is no longer as the changes left it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum ChangesRevertMode {
     /// It stays, and the rest goes back; with nothing left the batch fails with `conflict`.
@@ -1316,6 +1446,7 @@ pub enum ChangesRevertMode {
 /// A field that changed, or without `field` an object that came or went.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[cfg_attr(feature = "patch-contract", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields)]
 pub struct ChangeToTakeBack {
     /// The object's kind: `diagram`, `schema`, `enum`, `table`, `column`, `index`, `check`,

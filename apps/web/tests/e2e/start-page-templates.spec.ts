@@ -405,12 +405,12 @@ test.describe("tools on the start page", () => {
     await openStartPage(page);
     await expect(page.getByRole("heading", { level: 2, name: "Tools" })).toBeVisible();
     const cards = startPageTools(page).getByRole("listitem");
-    await expect(cards).toHaveCount(3);
+    await expect(cards).toHaveCount(4);
     const cardTexts = await cards.allInnerTexts();
 
     await page.goto(`${basePath}/tools`);
     const toolsPageCards = page.getByRole("list", { name: "Tools" }).getByRole("listitem");
-    await expect(toolsPageCards).toHaveCount(3);
+    await expect(toolsPageCards).toHaveCount(4);
     expect(cardTexts).toEqual(await toolsPageCards.allInnerTexts());
   });
 
@@ -418,6 +418,7 @@ test.describe("tools on the start page", () => {
     ["SQL to diagram", "sql-to-diagram"],
     ["DBML to diagram", "dbml-to-diagram"],
     ["SQL formatter", "sql-formatter"],
+    ["AI prompts", "ai-prompts"],
   ] as const) {
     test(`IM-12.5 the card ${title} opens its page`, async ({ page }) => {
       await openStartPage(page);

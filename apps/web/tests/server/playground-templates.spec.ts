@@ -60,6 +60,7 @@ test("IM-12.5 /draw has the section Tools, and a card opens its page", async ({
     "SQL to diagram",
     "DBML to diagram",
     "SQL formatter",
+    "AI prompts",
   ]);
   await startPageTools(page).getByRole("link", { name: "SQL formatter" }).click();
   await expect(page).toHaveURL("/tools/sql-formatter");
