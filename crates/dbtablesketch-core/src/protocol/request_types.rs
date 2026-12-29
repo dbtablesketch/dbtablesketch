@@ -308,7 +308,8 @@ pub struct ApplyResult {
 
 /// `patch.apply`: the operations of a link, with ids the link chose, as one undo step on a diagram
 /// without objects (PG-04.3). The core gives every object a new id and lays out the tables and
-/// notes without a position. It answers as `apply` does.
+/// notes without a position. With `digest` they are the operations of a review, for any diagram:
+/// they keep their ids and are one step that goes back only whole. It answers as `apply` does.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
 #[serde(deny_unknown_fields)]
@@ -317,6 +318,11 @@ pub struct PatchApplyPayload {
     pub ops: Vec<OperationPayload>,
     /// The undo step's name.
     pub label: String,
+    /// The `digest` of the review that was seen: when the operations would do anything else by now,
+    /// they fail with `conflict`.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub digest: Option<String>,
     /// The grid positions are rounded to; whole units when `null` or left out.
     #[serde(default)]
     #[cfg_attr(feature = "typescript", ts(optional, type = "number | null"))]

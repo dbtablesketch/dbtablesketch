@@ -594,14 +594,14 @@ pub(crate) fn apply_own_step(
     label: &str,
     merge_key: Option<String>,
     operations: &[Value],
-    is_import: bool,
+    is_whole: bool,
 ) -> Result<AppliedStep, CoreFailure> {
     require_edit_access(state)?;
     let (result, text) = run_own_with_text(state, environment, operations)?;
     let dialect_change = result.change.dialect_change().cloned();
     let run = LastRun::from(result);
     let created_ids = run.created_ids.clone();
-    let mode = if is_import || run.changes.iter().any(Change::needs_whole_step) {
+    let mode = if is_whole || run.changes.iter().any(Change::needs_whole_step) {
         RevertMode::Whole
     } else {
         RevertMode::Fields

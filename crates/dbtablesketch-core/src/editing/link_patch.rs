@@ -1,6 +1,7 @@
 //! `patch.apply` (`09-core-interface.md`, Editing; PG-04.3): the operations of a link, with ids the
 //! link chose, as one undo step on a new diagram. The core gives every object a new id and places
-//! the tables and notes the link gives no position.
+//! the tables and notes the link gives no position. With `digest` they are the operations of a review
+//! (`patch_review.rs`), for any diagram.
 
 use std::collections::HashSet;
 
@@ -12,6 +13,7 @@ use super::apply::{
 use super::link_ids::LinkIds;
 use super::link_layout::{GroupsInTheWay, move_unplaced};
 use super::patch_fields::require_known_fields;
+use super::patch_review::apply_reviewed_patch;
 use crate::core::CoreEnvironment;
 use crate::model::{Diagram, Id};
 use crate::protocol::{CoreFailure, ErrorCode};
@@ -35,6 +37,9 @@ pub(super) fn patch_apply_request(
             "patch.apply needs a label for the undo history",
         ));
     };
+    if let Some(seen_digest) = payload.get("digest") {
+        return apply_reviewed_patch(payload, label, seen_digest, state, environment);
+    }
     let snap_step = require_snap_step(payload)?;
     let mut operations = require_patch_operations(payload, REQUEST, &REFUSED_OPERATIONS)?;
     if has_objects(document) {

@@ -124,6 +124,55 @@ export const patchChecks: ConformanceCheck[] = [
     },
   },
   {
+    name: "AI-08.3 patch.apply with a review's digest gives the diagram the review showed as one undo step, and nothing once the changes are others",
+    requires: ["patch.apply", "patch.review"],
+    covers: {
+      requests: ["patch.apply", "patch.review"],
+      errors: ["conflict", "invalid_request"],
+    },
+    async run(session) {
+      await session.call("open", { bytes: encodeDocument(blogDiagramWithGroupAndNote()) });
+      const before = await session.document();
+      const { ops, digest, bytes } = await session.call("patch.review", {
+        ops: [
+          { op: "table.add", table: { id: "tags", name: "tags" } },
+          { op: "table.update", id: "t-users", set: { name: "accounts" } },
+        ],
+        gives_ids: true,
+        snap_step: 20,
+      });
+      const reviewed = decodeDocument(bytes);
+      const applyLabel = "Apply changes";
+      await session.call("patch.apply", { label: applyLabel, ops, digest, snap_step: 20 });
+      const applied = await session.document();
+      expect(
+        sameJson(applied.schema, reviewed.schema) && sameJson(applied.layout, reviewed.layout),
+        "the diagram is not the one the review showed",
+      );
+      await session.call("undo", {});
+      const undone = await session.document();
+      expect(
+        sameJson(undone.schema, before.schema) && sameJson(undone.layout, before.layout),
+        "one undo did not take everything back",
+      );
+
+      await session.call("apply", {
+        label: "Rename",
+        merge_key: null,
+        ops: [{ op: "table.update", id: "t-users", set: { name: "people" } }],
+      });
+      const renamed = await session.document();
+      await session.refuse("patch.apply", { label: applyLabel, ops, digest }, "conflict");
+      const notDigest = 7 as unknown as string;
+      await session.refuse(
+        "patch.apply",
+        { label: applyLabel, ops, digest: notDigest },
+        "invalid_request",
+      );
+      expect(sameJson(await session.document(), renamed), "refused changes were made");
+    },
+  },
+  {
     name: "PR-03.5 patch.review lists named schemas, looks, issues and what was edited since, and its digest is the same in every core",
     requires: ["patch.review"],
     covers: { requests: ["patch.review"], errors: ["invalid_request"] },

@@ -4,7 +4,8 @@ import type { Operation } from "./Operation";
 /**
  * `patch.apply`: the operations of a link, with ids the link chose, as one undo step on a diagram
  * without objects (PG-04.3). The core gives every object a new id and lays out the tables and
- * notes without a position. It answers as `apply` does.
+ * notes without a position. With `digest` they are the operations of a review, for any diagram:
+ * they keep their ids and are one step that goes back only whole. It answers as `apply` does.
  */
 export type PatchApplyPayload = { 
 /**
@@ -15,6 +16,11 @@ ops: Array<Operation>,
  * The undo step's name.
  */
 label: string, 
+/**
+ * The `digest` of the review that was seen: when the operations would do anything else by now,
+ * they fail with `conflict`.
+ */
+digest?: string, 
 /**
  * The grid positions are rounded to; whole units when `null` or left out.
  */

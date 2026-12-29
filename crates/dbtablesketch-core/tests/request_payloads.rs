@@ -416,6 +416,10 @@ fn every_request_payload_and_answer_reads_as_its_type() {
         "patch.review",
         json!({ "ops": [new_table], "gives_ids": true, "snap_step": null }),
     );
+    session.call(
+        "patch.apply",
+        json!({ "ops": changing, "label": "Apply changes", "digest": everything["digest"] }),
+    );
     session.call("open", json!({ "bytes": saved["bytes"] }));
 
     // Import: a parse cancelled while it runs, a parse discarded, a parse applied.

@@ -699,7 +699,7 @@ from the canvas, which only holds what is on screen
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
 | `patch.review` | `{ ops, gives_ids?, first_changes?, snap_step? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops }`: what a patch would do to the open document, which stays as it is (D30, AI-08; settled below) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
-| `patch.apply` | `{ ops, label, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing) |
+| `patch.apply` | `{ ops, label, digest?, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing), or with `digest` those of a review on any diagram (AI-08.3; settled below) |
 
 `sql.format` (settled 2026-12-24, TL-01) changes white space and, where asked,
 the case of words, and nothing else:
@@ -804,6 +804,28 @@ history and its revision stay as they are, and no event goes out.
   document's objects in place of their ids (`users.email` for a column), and
   the ids the patch's writer chose as they were written; `details.id` is the id
 - The TypeScript core answers `unsupported`
+
+`patch.apply` with `digest` applies what a review showed (2026-12-29, D30,
+AI-08.3). `ops` and `digest` are those of its answer.
+
+- The review is made again on the document as it is, waiting batches included,
+  with the ids as they are. When its digest is another one, the request fails
+  with `conflict`, changes nothing and announces nothing. Somebody who moved a
+  table or changed something that is not listed is not in the way
+- An operation that no longer runs fails as in `patch.review`, with
+  `details.op_index`: `not_found` for a table that was deleted since. So the app
+  makes a new review after any failure but `unsupported`
+- The document may have objects, and what `patch.review` refuses is refused.
+  What has no position is placed as there; the operations of a review bring
+  their places along
+- It is one undo step that goes back whole or not at all, as an import
+  (RT-05.5). In a live document it is sent as one batch, which the server takes
+  or refuses like any other. A change of somebody else that reaches the server at
+  the same moment meets it as it meets any batch (RT-01.3 to RT-01.6)
+- A `digest` that is no text, `null` too, fails with `invalid_request`, so a
+  caller that lost it never applies changes nobody saw. A diagram that is open
+  read-only, or that this person may not change, refuses with `unsupported`
+  before anything is tried
 
 Issue codes (settled 2026-11-30, `06-data-model.md`, Validation): errors
 `missing_reference`, `duplicate_table_name` (same schema, names compared
@@ -1551,10 +1573,7 @@ listed changes when it was sent. `gives_ids: true` is for an answer pasted from 
 the ids with the same function for proposals and for the assistant.
 
 Applying a suggestion of the assistant or a pasted answer (Phase 4, D32) is
-`patch.apply` with `digest`, on a diagram that has objects. It takes the ids as
-they are, fails with `conflict` when the digest is another one by
-then, places what has no position as above, and is one undo step that goes back
-whole. In a live diagram it is sent as a batch like any other.
+`patch.apply` with `digest`, which is in Tools too.
 
 ## Temporary TypeScript core
 
