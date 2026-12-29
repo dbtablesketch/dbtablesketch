@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 A file of each release (2026-12-29; CI on its commit still open)
 - [x] Part 2 The upgrade on SQLite (2026-12-29; CI on its commit still open)
 - [x] Part 3 The upgrade on PostgreSQL (2026-12-29; CI on its commit still open)
-- [ ] Part 4 The backup page's commands, and ready
+- [x] Part 4 The backup page's commands, and ready (2026-12-29; the pull request is marked ready once every check on the head commit has passed)
 
 ## Decisions
 
@@ -93,10 +93,13 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Part 4 is in progress: the code is written and format, lint and types are checked here; CI has not run it yet. Not run: `backup-page.test.ts`, the new cases in `docker-workflow.test.ts` and `workflow-gates.test.ts`, and the step "The backup page's commands restore a server and go back a release (DR-08.2)" of `docker image`.
-- Done: `scripts/ci/backup-page.ts` reads the commands out of three pages and follows them for SQLite in Docker and PostgreSQL with Compose; develop is merged; the page's way back was wrong and is corrected (D11).
-- `docker image` took 11 min 37 s, 13 min 39 s and 11 min 44 s on the last three runs of `develop` before.
-- Left: read CI on the head commit, write the time `docker image` takes now, tick the part, the pull request's description and `gh pr ready`. 0.1.0-beta.3 was not published yet.
+- Done: part 4, the last one. `scripts/ci/backup-page.ts` reads the commands out of three pages of `docs/wiki/self-hosting/` and follows them in the job `docker image`, for SQLite in Docker and PostgreSQL with Compose: start the published beta, back up, change and delete diagrams, restore, upgrade to the image of the commit, go back. A block that is gone fails with its page and heading (DR-08.2).
+- Proven on `5d87fae5`: `docker image` passed, with three `ok` lines for each database (the restore, the upgrade, back on 0.1.0-beta.2 with 14 answers as before), in 6.3 s and 13.4 s. The job took 13 min 23 s; on `develop` before, 11 min 37 s, 13 min 39 s and 11 min 44 s.
+- Part 3 on `19ad8884`: `server tests (PostgreSQL 15)` passed with two `ok` lines for each beta, each with the old server's refusal.
+- The page's way back was wrong and is corrected (D11), with a line in the changelog.
+- No image was pushed and no registry logged in to: the beta is pulled without an account, and `docker-workflow.test.ts` still finds no login or push outside the release jobs.
+- CI on the commit with this Handoff was still open when it was written. `gh pr view 1300 --json isDraft` tells how it ended: the pull request is marked ready only after every check has passed.
+- Left, for the adviser: 0.1.0-beta.3 was not published yet. If it is before the merge, this branch needs its diagram file from its tag (or develop, once that has it), else the upgrades and the backup page fail with its name.
 - Decisions: D1 to D13.
-- Files: `scripts/ci/backup-page.ts` and its test, `scripts/release/release-upgrades.ts` (exports), `scripts/ci/changes.ts`, `.github/workflows/docker.yml`, `docs/wiki/self-hosting/backup-and-upgrade.md`.
+- Files: `scripts/ci/backup-page.ts` and its test, `scripts/release/release-upgrades.ts` (exports), `scripts/ci/changes.ts`, `.github/workflows/docker.yml`, `docs/wiki/self-hosting/backup-and-upgrade.md`, `docs/plans/08-releases.md`.
 - Open questions: none.
