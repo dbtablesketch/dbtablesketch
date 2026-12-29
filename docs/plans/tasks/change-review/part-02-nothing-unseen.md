@@ -19,6 +19,9 @@ Whatever a patch can do shows up in the answer, and one short text stands for al
 - Issues come from `crates/dbtablesketch-core/src/validation/`; the open document's are in the state already.
 - The digest must be the same on the server and in the browser: numbers, the order of keys and of the lists, and text with any characters. `serde_json` keeps the order in which a map was filled.
 - `first_changes` is for a proposal that was sent some time ago; no browser asks for it before `proposals-panel`.
+- Part 1 wrote two generated type files by hand in the generator's format: the CI step "Protocol types match their Rust source" says whether they are right. Its new Rust tests and conformance check have no result yet either.
+- `core.wasm` stands at 476,027 bytes after part 1 (478,000 allowed, D9), and the four modules together may have 2,000,000: measure the digest before anything else is added.
+- Begin with the check runs of `c31f4939`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
