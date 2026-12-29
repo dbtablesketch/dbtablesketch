@@ -137,7 +137,7 @@
   async function openView() {
     await Promise.all([tokensState.load(), providerState.load()]);
     if (openedView === "revoke") {
-      tokensState.askToRevoke(sampleTokens[0] as ApiToken);
+      tokensState.revocation.ask(sampleTokens[0] as ApiToken);
     } else if (openedView === "made" || openedView.startsWith("new")) {
       newTokenState.open();
       if (openedView !== "new") {

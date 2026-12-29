@@ -76,4 +76,19 @@ export const apiTokenMessages = {
     `The token ending in ${lastCharacters} has expired and opens nothing any more. Revoking it takes it off the list.`,
   revoking: "Revoking...",
   revoked: (tokenName: string) => `${tokenName} is revoked.`,
+
+  /** The tokens of a team, for its owners and admins (AP-01.7). */
+  team: {
+    description:
+      "With each of these tokens, a program can list this team's diagrams and read what each of them is. It acts as the person who made it and never opens more than they can open.",
+    howToMake: "Everybody in the team can make a token for it, at API tokens in their settings.",
+    loadFailed: "Could not load the team's tokens.",
+    noTokens: "Nobody has a token for this team.",
+    you: (personName: string) => `${personName} (you)`,
+    revokeNamed: (tokenName: string, personName: string) => `Revoke ${tokenName} of ${personName}`,
+    revokeDescription: (personName: string, lastCharacters: string) =>
+      `This token of ${personName} ends in ${lastCharacters}. Every program that uses it stops working at once. A revoked token cannot be brought back.`,
+    revokeExpiredDescription: (personName: string, lastCharacters: string) =>
+      `This token of ${personName} ends in ${lastCharacters}. It has expired and opens nothing any more. Revoking it takes it off the list.`,
+  },
 };

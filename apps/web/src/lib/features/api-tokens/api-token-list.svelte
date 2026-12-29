@@ -3,8 +3,8 @@
   export const revokeButtonId = (tokenId: string) => `revoke-token-${tokenId}`;
 </script>
 
-<script lang="ts">
-  // The tokens with what tells them apart (AP-01.8): name, place, scope, last characters, expiry and last
+<script lang="ts" generics="Token extends ApiToken">
+  // The tokens with what tells them apart (AP-01.8): name, place or person, scope, last characters, expiry and last
   // use, each with Revoke. An expired one is marked.
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
 
@@ -16,13 +16,22 @@
   import type { ApiToken } from "#lib/server-api/api-tokens-client.ts";
 
   type Props = {
-    tokens: ApiToken[];
-    placeNameOf: (token: ApiToken) => string;
-    isExpired: (token: ApiToken) => boolean;
-    onRevoke: (token: ApiToken) => void;
+    tokens: Token[];
+    /** The place it opens in one's own list, and its person in a team's. */
+    belongingOf: (token: Token) => string;
+    isExpired: (token: Token) => boolean;
+    /** What the token's Revoke is called, for whoever does not see its row. */
+    revokeLabelOf?: (token: Token) => string;
+    onRevoke: (token: Token) => void;
   };
 
-  let { tokens, placeNameOf, isExpired, onRevoke }: Props = $props();
+  let {
+    tokens,
+    belongingOf,
+    isExpired,
+    revokeLabelOf = ({ name }) => labels.revokeNamed(name),
+    onRevoke,
+  }: Props = $props();
 </script>
 
 <ul class="divide-y rounded-md border" aria-label={labels.heading}>
@@ -39,7 +48,7 @@
           {/if}
         </p>
         <p class="flex flex-wrap gap-x-3 gap-y-0.5 text-muted-foreground">
-          <span class="wrap-anywhere">{placeNameOf(token)}</span>
+          <span class="wrap-anywhere">{belongingOf(token)}</span>
           <span>{labels.scopeNames[token.scope]}</span>
           <span>{labels.endsIn(token.lastCharacters)}</span>
         </p>
@@ -60,7 +69,7 @@
         id={revokeButtonId(token.id)}
         variant="outline"
         size="sm"
-        aria-label={labels.revokeNamed(token.name)}
+        aria-label={revokeLabelOf(token)}
         onclick={() => onRevoke(token)}>{labels.revoke}</Button
       >
     </li>

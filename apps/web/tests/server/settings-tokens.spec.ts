@@ -1,7 +1,5 @@
 // One's own API tokens at /settings/tokens (AP-01.8, AP-10.8), against the real binary. No assertion
 // prints a token.
-import type { Page } from "@playwright/test";
-
 import { expectNoSidewaysScroll } from "../e2e/invitation-mails-pages";
 import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import {
@@ -13,6 +11,15 @@ import {
   signInPage,
   signUpMemberInPage,
 } from "./account-steps";
+import {
+  dialog,
+  issuedToken,
+  makeToken,
+  newToken,
+  statusForProgram,
+  tokenRow,
+  waitUntilStill,
+} from "./api-token-steps";
 import { recordRequests } from "./mail-steps";
 import {
   adaAtProvider,
@@ -23,41 +30,6 @@ import {
 } from "./provider-steps";
 import { expect, test } from "./server-fixture";
 import { createTeam, joinTeam } from "./team-steps";
-
-const dialog = (page: Page) => page.getByRole("dialog");
-const newToken = (page: Page) => page.getByRole("button", { name: "New token" });
-const tokenRow = (page: Page, name: string) =>
-  page.getByRole("list", { name: "API tokens" }).getByRole("listitem").filter({ hasText: name });
-const issuedToken = (page: Page) => dialog(page).getByLabel("Token", { exact: true });
-
-/** What `/v1/diagrams` answers a program with this token; the cookie of the page is not sent. */
-async function statusForProgram(origin: string, tokenText: string): Promise<number> {
-  const answer = await fetch(`${origin}/v1/diagrams`, {
-    headers: { Authorization: `Bearer ${tokenText}` },
-  });
-  return answer.status;
-}
-
-/** Makes a token in the open page, whose dialog then shows it. */
-async function makeToken(page: Page, name: string, password: string): Promise<string> {
-  await newToken(page).click();
-  await dialog(page).getByLabel("Name").fill(name);
-  await dialog(page).getByLabel("Your password").fill(password);
-  await dialog(page).getByRole("button", { name: "Make token" }).click();
-  await expect(issuedToken(page)).toBeVisible();
-  return issuedToken(page).inputValue();
-}
-
-/** Waits until nothing fades any more, which has too little contrast until then. */
-async function waitUntilStill(page: Page): Promise<void> {
-  await expect
-    .poll(() =>
-      page.evaluate(() =>
-        document.getAnimations().every((animation) => animation.playState === "finished"),
-      ),
-    )
-    .toBe(true);
-}
 
 test("AP-01.8 a token for a team is made and revoked by keyboard, and is nowhere after a reload", async ({
   page,

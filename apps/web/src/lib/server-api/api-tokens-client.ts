@@ -1,5 +1,5 @@
-// The signed-in person's own API tokens (AP-01.1, AP-01.2, AP-01.7) for /settings/tokens. Only the answer
-// to making one has the token itself. Every failure is an `AuthRequestError` (server-api-request.ts).
+// The signed-in person's own API tokens (AP-01.1, AP-01.2, AP-01.7) for /settings/tokens, and a team's for
+// its owners and admins. Only the answer to making one has the token itself. Every failure is an `AuthRequestError` (server-api-request.ts).
 import {
   AuthRequestError,
   ServerApiRequester,
@@ -32,6 +32,9 @@ export type ApiToken = {
   lastUsedAt: string | null;
 };
 
+/** A token that opens a team, with the person it acts for. */
+export type TeamApiToken = ApiToken & { person: { id: string; name: string } };
+
 /** What makes a token; an account without a password leaves it out (TM-08.9). */
 export type NewApiToken = {
   name: string;
@@ -55,9 +58,12 @@ type ApiTokenAnswer = {
   last_used_at: string | null;
 };
 
-const ownTokensPath = "/api/account/tokens";
+type TeamApiTokenAnswer = ApiTokenAnswer & { person: { id: string; name: string } };
 
-/** The endpoints of one's own tokens, on a `fetch` that tests can replace. */
+const ownTokensPath = "/api/account/tokens";
+const teamTokensPath = (teamId: string) => `/api/teams/${encodeURIComponent(teamId)}/tokens`;
+
+/** The endpoints of one's own tokens and of a team's, on a `fetch` that tests can replace. */
 export class ApiTokensClient {
   readonly #requester: ServerApiRequester;
   readonly #messages: AuthClientMessages;
@@ -69,11 +75,19 @@ export class ApiTokensClient {
 
   /** `GET /api/account/tokens`: the newest first. */
   async listOwnTokens(): Promise<ApiToken[]> {
-    const answer = await this.#requester.send<unknown>("GET", ownTokensPath);
-    if (!Array.isArray(answer)) {
-      throw this.#unexpectedAnswer();
-    }
-    return (answer as ApiTokenAnswer[]).map(apiTokenOf);
+    return (await this.#readList<ApiTokenAnswer>(ownTokensPath)).map(apiTokenOf);
+  }
+
+  /**
+   * `GET /api/teams/{team_id}/tokens`: the newest first; 403 `forbidden` for a member, 404 `not_found` for
+   * a team the person is not in.
+   */
+  async listTeamTokens(teamId: string): Promise<TeamApiToken[]> {
+    const answers = await this.#readList<TeamApiTokenAnswer>(teamTokensPath(teamId));
+    return answers.map((answer) => ({
+      ...apiTokenOf(answer),
+      person: { id: answer.person.id, name: answer.person.name },
+    }));
   }
 
   /**
@@ -104,6 +118,22 @@ export class ApiTokensClient {
       "DELETE",
       `${ownTokensPath}/${encodeURIComponent(tokenId)}`,
     );
+  }
+
+  /** `DELETE /api/teams/{team_id}/tokens/{token_id}`: 403 `forbidden`, 404 `not_found`. */
+  async revokeTeamToken(teamId: string, tokenId: string): Promise<void> {
+    await this.#requester.sendWithoutAnswer(
+      "DELETE",
+      `${teamTokensPath(teamId)}/${encodeURIComponent(tokenId)}`,
+    );
+  }
+
+  async #readList<Answer>(path: string): Promise<Answer[]> {
+    const answer = await this.#requester.send<unknown>("GET", path);
+    if (!Array.isArray(answer)) {
+      throw this.#unexpectedAnswer();
+    }
+    return answer as Answer[];
   }
 
   #unexpectedAnswer(): AuthRequestError {

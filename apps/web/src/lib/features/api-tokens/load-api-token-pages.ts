@@ -6,6 +6,12 @@ export const loadOwnApiTokensStartPage =
     ? async () => (await import("./own-api-tokens-start-page.svelte")).default
     : undefined;
 
+/** Loads the page of a team's tokens, /settings/teams/<team id>/tokens; undefined in the static build. */
+export const loadTeamApiTokensStartPage =
+  __APP_MODE__ === "server"
+    ? async () => (await import("./team-api-tokens-start-page.svelte")).default
+    : undefined;
+
 /** Loads the design preview's pages; undefined in a build without the preview. */
 export const loadPreviewApiTokens = __HAS_DESIGN_PREVIEW__
   ? () => import("#lib/features/design-preview/preview-api-tokens.svelte")

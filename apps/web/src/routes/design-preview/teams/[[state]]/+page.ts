@@ -18,6 +18,10 @@ const viewNames = [
   "provider-empty",
   "groups",
   "groups-member",
+  "tokens",
+  "tokens-empty",
+  "tokens-member",
+  "tokens-revoke",
 ] as const;
 
 export const load: PageLoad = ({ params }) => {

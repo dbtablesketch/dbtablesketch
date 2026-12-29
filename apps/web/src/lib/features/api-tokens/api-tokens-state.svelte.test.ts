@@ -71,17 +71,17 @@ test("AP-10.8 the list says whether the API is on", async () => {
 test("AP-01.8 nothing is revoked before the question is answered", async () => {
   const { state, ports } = stateWith();
   await state.load();
-  state.askToRevoke(report);
-  state.cancelRevoking();
-  await state.revoke();
+  state.revocation.ask(report);
+  state.revocation.cancel();
+  await state.revocation.revoke();
   expect(ports.revokeToken).not.toHaveBeenCalled();
   expect(listedNames(state)).toEqual(["Report", "Backup"]);
 
-  state.askToRevoke(report);
-  await state.revoke();
+  state.revocation.ask(report);
+  await state.revocation.revoke();
   expect(ports.revokeToken).toHaveBeenCalledExactlyOnceWith("Report");
   expect(listedNames(state)).toEqual(["Backup"]);
-  expect([state.tokenToRevoke, state.revokedName]).toEqual([null, "Report"]);
+  expect([state.revocation.token, state.revocation.revokedName]).toEqual([null, "Report"]);
 });
 
 test("AP-01.8 a token that is gone already leaves the list, and another failure keeps it", async () => {
@@ -92,13 +92,13 @@ test("AP-01.8 a token that is gone already leaves the list, and another failure 
     },
   });
   await state.load();
-  state.askToRevoke(report);
-  await state.revoke();
-  expect(state.revokeProblem).toBe("The server says internal.");
-  expect(state.tokenToRevoke).toEqual(report);
+  state.revocation.ask(report);
+  await state.revocation.revoke();
+  expect(state.revocation.problem).toBe("The server says internal.");
+  expect(state.revocation.token).toEqual(report);
   expect(listedNames(state)).toEqual(["Report", "Backup"]);
-  await state.revoke();
-  expect(state.revokeProblem).toBeNull();
+  await state.revocation.revoke();
+  expect(state.revocation.problem).toBeNull();
   expect(listedNames(state)).toEqual(["Backup"]);
 });
 

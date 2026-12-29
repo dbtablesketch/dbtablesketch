@@ -1,22 +1,25 @@
-<script lang="ts">
+<script lang="ts" generics="Token extends ApiToken">
   // Asks before a token is revoked and says what stops working (AP-01.8).
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
   import FormProblem from "#lib/features/accounts/form-problem.svelte";
   import { apiTokenMessages as labels } from "#lib/i18n/api-token-messages.ts";
+  import type { ApiToken } from "#lib/server-api/api-tokens-client.ts";
 
-  import type { ApiTokensState } from "./api-tokens-state.svelte.ts";
+  import type { ApiTokenRevocation } from "./api-token-revocation.svelte.ts";
 
   type Props = {
-    tokensState: ApiTokensState;
+    revocation: ApiTokenRevocation<Token>;
+    /** Whose token it is, where that has to be said, and what revoking it does. */
+    descriptionOf: (token: Token) => string;
     /** Called once the dialog is gone, to say where the focus goes. */
     onClosed: () => void;
   };
 
-  let { tokensState, onClosed }: Props = $props();
+  let { revocation, descriptionOf, onClosed }: Props = $props();
 
-  const token = $derived(tokensState.tokenToRevoke);
+  const token = $derived(revocation.token);
 </script>
 
 <!-- Bound by functions, so a dialog whose request runs stays open. -->
@@ -25,7 +28,7 @@
     () => token !== null,
     (isOpen) => {
       if (!isOpen) {
-        tokensState.cancelRevoking();
+        revocation.cancel();
       }
     }
   }
@@ -41,26 +44,24 @@
       <Dialog.Header>
         <Dialog.Title class="wrap-anywhere">{labels.revokeTitle(token.name)}</Dialog.Title>
         <Dialog.Description class="text-sm text-muted-foreground">
-          {tokensState.isExpired(token)
-            ? labels.revokeExpiredDescription(token.lastCharacters)
-            : labels.revokeDescription(token.lastCharacters)}
+          {descriptionOf(token)}
         </Dialog.Description>
       </Dialog.Header>
-      {#if tokensState.revokeProblem !== null}
-        <FormProblem lines={[tokensState.revokeProblem]} />
+      {#if revocation.problem !== null}
+        <FormProblem lines={[revocation.problem]} />
       {/if}
       <Dialog.Footer>
         <Button
           variant="outline"
-          disabled={tokensState.isRevoking}
-          onclick={() => tokensState.cancelRevoking()}>{labels.cancel}</Button
+          disabled={revocation.isRunning}
+          onclick={() => revocation.cancel()}>{labels.cancel}</Button
         >
         <Button
           variant="destructive"
-          disabled={tokensState.isRevoking}
-          aria-busy={tokensState.isRevoking}
-          onclick={() => void tokensState.revoke()}
-          >{tokensState.isRevoking ? labels.revoking : labels.revoke}</Button
+          disabled={revocation.isRunning}
+          aria-busy={revocation.isRunning}
+          onclick={() => void revocation.revoke()}
+          >{revocation.isRunning ? labels.revoking : labels.revoke}</Button
         >
       </Dialog.Footer>
     {/if}

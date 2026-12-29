@@ -37,7 +37,7 @@
 
   function askToRevoke(token: ApiToken) {
     askedToken = token;
-    tokensState.askToRevoke(token);
+    tokensState.revocation.ask(token);
   }
 
   /** To the button that asked, or to New token when that went with its token. */
@@ -89,7 +89,7 @@
       {:else}
         <ApiTokenList
           tokens={view.tokens}
-          placeNameOf={(token) => tokensState.placeNameOf(token)}
+          belongingOf={(token) => tokensState.placeNameOf(token)}
           isExpired={(token) => tokensState.isExpired(token)}
           onRevoke={askToRevoke}
         />
@@ -99,7 +99,9 @@
         role="status"
         data-testid="token-revoked"
       >
-        {tokensState.revokedName === null ? "" : labels.revoked(tokensState.revokedName)}
+        {tokensState.revocation.revokedName === null
+          ? ""
+          : labels.revoked(tokensState.revocation.revokedName)}
       </p>
     {/if}
   </div>
@@ -115,4 +117,11 @@
   {onSignInAgain}
   onClosed={() => newTokenButton?.focus()}
 />
-<RevokeApiTokenDialog {tokensState} onClosed={() => void focusAfterQuestion()} />
+<RevokeApiTokenDialog
+  revocation={tokensState.revocation}
+  descriptionOf={(token) =>
+    tokensState.isExpired(token)
+      ? labels.revokeExpiredDescription(token.lastCharacters)
+      : labels.revokeDescription(token.lastCharacters)}
+  onClosed={() => void focusAfterQuestion()}
+/>

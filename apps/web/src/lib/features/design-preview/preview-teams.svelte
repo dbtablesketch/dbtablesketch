@@ -4,6 +4,8 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
 
+  import { TeamApiTokensState } from "#lib/features/api-tokens/team-api-tokens-state.svelte.ts";
+  import TeamApiTokens from "#lib/features/api-tokens/team-api-tokens.svelte";
   import SettingsFrame from "#lib/features/settings/settings-frame.svelte";
   import { ProviderMembersState } from "#lib/features/teams/provider-members-state.svelte.ts";
   import ProviderMembers from "#lib/features/teams/provider-members.svelte";
@@ -16,6 +18,7 @@
   import { messages } from "#lib/i18n/en.ts";
   import { peopleMessages } from "#lib/i18n/people-messages.ts";
   import { singleSignOnMessages } from "#lib/i18n/single-sign-on-messages.ts";
+  import type { TeamApiToken } from "#lib/server-api/api-tokens-client.ts";
   import type { TeamRole } from "#lib/server-api/teams-client.ts";
 
   import {
@@ -23,6 +26,7 @@
     previewProviderRequests,
     previewTeamRequests,
     previewTeams,
+    previewTokenRequests,
     previewUserIds,
   } from "./preview-team.ts";
 
@@ -34,6 +38,10 @@
     | "owner-email"
     | "provider"
     | "provider-empty"
+    | "tokens"
+    | "tokens-empty"
+    | "tokens-member"
+    | "tokens-revoke"
     | TeamRole;
 
   let { viewName }: { viewName: ViewName } = $props();
@@ -106,6 +114,20 @@
     return groupsState;
   }
 
+  function openTokens(): TeamApiTokensState {
+    const tokensState = new TeamApiTokensState(
+      previewUserIds.owner,
+      { ...previewTokenRequests(openedView), onSignedOut: () => {} },
+      unexpectedAnswer,
+    );
+    void tokensState.load().then(() => {
+      if (openedView === "tokens-revoke" && tokensState.view.kind === "ready") {
+        tokensState.revocation.ask(tokensState.view.tokens[0] as TeamApiToken);
+      }
+    });
+    return tokensState;
+  }
+
   function openView() {
     switch (openedView) {
       case "list":
@@ -115,6 +137,12 @@
         return { groupsState: openGroups("owner"), teamHref: previewAddress("owner") };
       case "groups-member":
         return { groupsState: openGroups("member"), teamHref: previewAddress("member") };
+      case "tokens":
+      case "tokens-empty":
+      case "tokens-revoke":
+        return { tokensState: openTokens(), teamHref: previewAddress("owner") };
+      case "tokens-member":
+        return { tokensState: openTokens(), teamHref: previewAddress("member") };
       case "owner-email":
         return { teamState: openTeam("owner", true), groupsHref: previewAddress("groups") };
       case "provider":
@@ -151,6 +179,7 @@
       teamListHref={previewAddress("list")}
       groupsHref={shown.groupsHref}
       auditHref={resolve("/design-preview/audit/[[state]]", { state: "team" })}
+      tokensHref={previewAddress("tokens")}
     >
       {#snippet providerMembers()}
         <ProviderMembers {providerMembersState} />
@@ -158,5 +187,7 @@
     </TeamSettings>
   {:else if shown.groupsState}
     <TeamGroups groupsState={shown.groupsState} teamHref={shown.teamHref} />
+  {:else if shown.tokensState}
+    <TeamApiTokens tokensState={shown.tokensState} teamHref={shown.teamHref} />
   {/if}
 </SettingsFrame>

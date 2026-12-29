@@ -1,8 +1,10 @@
 // The sample team of the design preview (TM-02.6), kept in the page: its buttons work, but nothing is
 // asked of a server and nothing outlives a reload.
+import type { TeamApiTokensPorts } from "#lib/features/api-tokens/team-api-tokens-state.svelte.ts";
 import type { ProviderMembersPorts } from "#lib/features/teams/provider-members-state.svelte.ts";
 import type { TeamGroupsPorts } from "#lib/features/teams/team-groups-state.svelte.ts";
 import type { TeamSettingsPorts } from "#lib/features/teams/team-settings-state.svelte.ts";
+import type { TeamApiToken } from "#lib/server-api/api-tokens-client.ts";
 import type {
   InvitedRole,
   ListedUserGroup,
@@ -214,6 +216,67 @@ export function previewGroupRequests(viewerRole: TeamRole): Omit<TeamGroupsPorts
         memberUserIds: group.memberUserIds.filter((memberUserId) => memberUserId !== userId),
       }));
     },
+  };
+}
+
+const dayMilliseconds = 24 * 60 * 60 * 1000;
+const daysFromNow = (days: number) => new Date(Date.now() + days * dayMilliseconds).toISOString();
+
+/** The tokens that open the sample team: another person's, one's own and an expired one. */
+function previewTeamTokens(): TeamApiToken[] {
+  const teamId = "preview-team";
+  return [
+    {
+      id: "nightly-report",
+      name: "Nightly report",
+      teamId,
+      scope: "read",
+      lastCharacters: "9f3c",
+      createdAt: daysFromNow(-10),
+      expiresAt: daysFromNow(80),
+      lastUsedAt: daysFromNow(-0.5),
+      person: { id: "bea", name: "Bea Member" },
+    },
+    {
+      id: "wiki",
+      name: "Wiki page of our databases",
+      teamId,
+      scope: "read_write",
+      lastCharacters: "07be",
+      createdAt: daysFromNow(-20),
+      expiresAt: daysFromNow(345),
+      lastUsedAt: null,
+      person: { id: previewUserIds.owner, name: "Ada Admin" },
+    },
+    {
+      id: "old-laptop",
+      name: "Old laptop",
+      teamId,
+      scope: "read",
+      lastCharacters: "51d2",
+      createdAt: daysFromNow(-35),
+      expiresAt: daysFromNow(-5),
+      lastUsedAt: daysFromNow(-9),
+      person: { id: "cleo", name: "Cleo Example" },
+    },
+  ];
+}
+
+/** The requests of the page of the sample team's API tokens (AP-01.8), as the server would answer them. */
+export function previewTokenRequests(viewName: string): Omit<TeamApiTokensPorts, "onSignedOut"> {
+  return {
+    readTeamName: async () => previewTeamName,
+    listTokens: async () => {
+      if (viewName === "tokens-member") {
+        throw new AuthRequestError({
+          code: "forbidden",
+          message: "Your role in this team does not allow this.",
+          status: 403,
+        });
+      }
+      return viewName === "tokens-empty" ? [] : previewTeamTokens();
+    },
+    revokeToken: async () => {},
   };
 }
 

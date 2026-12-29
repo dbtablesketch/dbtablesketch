@@ -1078,7 +1078,9 @@ token (AP-01.5):
   `team_id` of null for Personal too; `current_password` is left out by an
   account without one (TM-08.9). A field's codes are `name_required`,
   `name_too_long`, `team_id_invalid`, `scope_invalid` and `expiry_invalid`
-- An expired token stays in both lists until it is deleted
+- An expired token stays in both lists until it is deleted, 30 days after its end
+- `/settings/tokens` uses the first three requests and
+  `/settings/teams/<team id>/tokens` the last two (AP-01.8)
 
 The API for programs (D29, server mode only) has these requests. The file
 `crates/dbtablesketch-server/openapi/v1.json` describes each answer (AP-11), and

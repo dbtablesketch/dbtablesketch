@@ -50,7 +50,7 @@ for (const { criterion, name, role, text } of states) {
 test("AP-01.8 the static build has no API tokens in its settings, nor their page", async ({
   page,
 }) => {
-  for (const path of ["settings", "settings/tokens"]) {
+  for (const path of ["settings", "settings/tokens", "settings/teams/some-team/tokens"]) {
     await page.goto(`${basePath}/${path}`);
     await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
     await expect(page.getByText("API tokens")).toHaveCount(0);

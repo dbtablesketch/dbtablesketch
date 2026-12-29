@@ -1,4 +1,4 @@
-// The client of one's own API tokens on a fake `fetch` that records each request.
+// The client of one's own API tokens and a team's on a fake `fetch` that records each request.
 import { expect, test } from "vitest";
 
 import { ApiTokensClient } from "./api-tokens-client.ts";
@@ -83,4 +83,16 @@ test("AP-01.8 an answer of another shape is a failure", async () => {
   await expect(
     client.makeToken({ name: "Script", teamId: null, scope: "read", lifetimeInDays: 30 }),
   ).rejects.toMatchObject({ code: "unexpected_answer" });
+});
+
+test("AP-01.7 a team's list says whose each token is, and revoking names the team and the token", async () => {
+  const person = { id: "bea", name: "Bea Member" };
+  const { client, requests } = clientAnswering(200, [{ ...answeredToken, person }]);
+  expect(await client.listTeamTokens("shop/1")).toEqual([{ ...storedToken, person }]);
+  const revoking = clientAnswering(204, null);
+  await revoking.client.revokeTeamToken("shop/1", "one/two");
+  expect([...requests, ...revoking.requests].map(({ path, init }) => [init.method, path])).toEqual([
+    ["GET", "/api/teams/shop%2F1/tokens"],
+    ["DELETE", "/api/teams/shop%2F1/tokens/one%2Ftwo"],
+  ]);
 });
