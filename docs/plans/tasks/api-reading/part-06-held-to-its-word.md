@@ -16,6 +16,12 @@ What the document says is what programs get, today and after 1.0.0.
 - `v1_get` in the server's tests already checks each answer it gets against the document: what is missing is that every listed code was met once by some test. Rust runs each test file as a program of its own, so a list in memory does not reach across them: a file in the target folder that a CI step reads afterwards does.
 - `scripts/ci/stable-patch-fixtures.ts` finds the last stable release and passes when there is none: the same question, already answered once.
 - A new CI job needs `bun scripts/ci/sync-required-checks.ts <pull request> --apply` once it has passed; a step in a job there is needs nothing.
+- First commit, `fix:[#208]`: D13 is taken back (the adviser, whose hint it was). `check_address` goes: a working token always counts for itself alone, wherever it comes from, and only a request without a working token is counted for its address and gets the 429. Reason: 64 random hexadecimal digits cannot be guessed at any speed, while one script with an old token behind a proxy would shut out every program (AP-10.4: a token at its limit slows no other one). Replace D13's text, its test, `at_limit` when nothing uses it any more, and the sentence in `openapi/v1.json`; add a test where an address is far above the limit and a working token from there is answered with its own count.
+- `core.wasm` is 486,426 bytes on develop without this task, and the budget is 488,000: read it in the job `wasm` first. When `array_suffix` or the merge takes it above, make it small first, then raise the budget by the rule in `performance-budgets.json` with the numbers in a decision.
+- PF-04.1 (`pictures-speed.spec.ts`) failed once on develop with 53 ms of 50 on a commit of docs alone: re-run once when it is the only failure; no limit is widened.
+- The app's TypeScript and its unbounded `[]` stay as they are here: a small task of its own.
+- Handoff needs, for the fold: which criteria of Base are proved whole, and which wait and for what (AP-05.2, AP-09.1, AP-10.1's row T6, AP-11.3's routes to come), and whether AL-03.1 is whole now.
+- Begin with the check runs of `9fa3a3cc`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

@@ -102,6 +102,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI on part 5's push is open and runs everything: part 6 begins with its check runs.
 - Sizes on `455a4db9`: image 21,891,301 bytes (gzip, budget 23,750,000), `core.wasm` 471,865 bytes gzip. Part 5 adds no crate.
 - Merged `develop` in with `change-review` (#1323, `b4f2ed16`). The one conflict, in `markdown_ai_exporter.rs`, is solved as planned: `with_ids` with `level` `simple` lists the ids of what the short text shows alone, with a new test in `markdown_levels.rs`, which has not run yet. The server's `schema_markdown.rs` needed nothing.
+- Checked by the adviser on the commits 9c101cc1, 22c0bfd3 and 9fa3a3cc and their files; one change is asked of part 6 (D13); their CI was still open.
 - Left: part 6.
 - For part 6: the new code is `rate_limited` (429, response `TooManyRequests`), on every route with a token; `v1_request_limit.rs` gets it on each of them. The three `X-RateLimit-` headers are described on every counted answer and are not `required`, since the limit can be off. No route needs `read_write` yet, so `insufficient_scope` is not in the document.
 - For `mcp-server` (MC-06.1): count with the same `api_request_limiter` and the same `CountedKey`, then `/v1` and `/mcp` share one count.
