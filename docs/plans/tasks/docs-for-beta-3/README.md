@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 Teams, access and folders
 - [x] Part 2 Live editing and discussions
 - [x] Part 3 Accounts, users and email
-- [ ] Part 4 Single sign-on, the audit log and the proxy
+- [x] Part 4 Single sign-on, the audit log and the proxy
 - [ ] Part 5 What is new in the editor, and the whole
 
 ## Decisions
@@ -85,61 +85,49 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 3. Part 3 wrote `self-hosting/users.md` and `email.md`, both
-  in the sidebar after `accounts-and-settings.md`, which is up to date: the three
-  ways in, Accounts by invitation, one's own account, a forgotten password, the
-  dashboard with its places, and every instance setting. The table was compared by
-  hand with `INSTANCE_SETTINGS` in `features/instance/settings.rs` and with the
-  page: seven settings, then the sections Email, Single sign-on and Updates.
-- Beside them: `configuration.md` links the pages and says Star on GitHub;
-  `backup-and-upgrade.md` said that everything is in the database, and now names
-  `secret.key`, which a PostgreSQL dump does not have; `https-and-proxy.md` says
-  that links in emails need the public address; `docker.md`, `teams.md` and
-  `discussions.md` link the new pages.
+- Done: parts 1 to 4. Part 4 wrote `self-hosting/single-sign-on.md` and
+  `audit-log.md`, both in the sidebar after `email.md`, and Live connections in
+  `https-and-proxy.md`: WebSocket in the nginx example (Caddy needs nothing), how
+  to see that it works, and what a proxy's headers do to embeds.
+- Beside them: `database.md` has Several servers on one database; everything in
+  the list "For part 4" is in `accounts-and-settings.md`, `email.md`,
+  `configuration.md`, `live-editing.md` and `teams.md`; `users.md` says that a
+  suspended person cannot sign in at the provider either.
+- Every `DBTABLESKETCH_SSO_*` variable (ten) has its row in the table of
+  `configuration.md`, compared with `config.rs` by hand.
 - What shows it (`crates/dbtablesketch-server/tests/` unless named):
-  - Users: `instance_invitations.rs`, `user_suspension.rs`, `instance_admins.rs`,
-    `account_deletion_by_admin.rs`, `account_deletion_teams.rs`, and the
-    `users-*` specs in `apps/web/tests/server/`.
-  - Email: `email_settings.rs`, `email_queue.rs`, `invitation_mails.rs`,
-    `password_reset.rs`, `email_confirmation.rs`, `notifications.rs`; every kind
-    of mail in `src/features/email/mail_text.rs`, the limits in
-    `invitations/mail_limits.rs`, `password_reset/requests.rs` and
-    `email_confirmation/mail_limit.rs`.
-- CI: `187e1a78` had no failure when this part pushed; `wasm` and one CodeQL
-  analysis ran and the website and app jobs had not started, and the push cancels
-  them. CI on this part's commit is open: part 4 reads it first. Not run yet:
+  - Single sign-on: `single_sign_on*.rs`, `password_sign_in_off.rs`,
+    `apps/web/tests/server/single-sign-on-*.spec.ts` and
+    `settings-single-sign-on.spec.ts`. The steps for Keycloak follow
+    `real-provider/realm.json`, with the names of buttons and fields from the
+    source of its admin console at 26.8.4, not clicked through.
+  - Audit log: `audit_*.rs`, `apps/web/tests/server/audit-log.spec.ts`, the kinds
+    in `features/audit/kind.rs`.
+  - Live connections: `live_connection.rs`, `features/live/connection.rs` (a ping
+    every 19 seconds), two servers in `live_order.rs` (RT-04.9). The lines for
+    nginx are those of its own documentation. No test runs nginx or Caddy, and
+    none sends `Cross-Origin-Opener-Policy`: that it can break the private embed
+    follows from its window using `window.opener`.
+- CI: `99ce77a1` had no failure when this part pushed; the e2e jobs, `server e2e`,
+  `js` and `website build` had not finished, and the push cancels them.
+  CI on this part's commit is open: part 5 reads it first. Not run yet:
   `configuration-page.test.ts` and `docs-page-order.test.ts` with the changed
   pages. Passed here: format, lint, the site's type check, `links.ts` and
   `no-em-dash.ts`. The type check of `apps/web` was not run (no WASM here).
-- Checked by the adviser on the commit `99ce77a1`: the pages on accounts, users and email agree with the limits, link lifetimes, retries and names of buttons in the server and the app.
-- Left: parts 4 and 5.
-- For part 4:
-  - `accounts-and-settings.md` names **Single sign-on** (below the table of
-    settings), **Keep log for days** and "a sign-in provider" (end of Updates)
-    without links: add them. Its Signing in says 30 days, which is not so after
-    signing in at the provider, and Your account leaves out connecting to it and
-    accounts without a password.
-  - `email.md` has the notice about connecting a provider, but not that Forgot
-    password sends an account without a password a mail that names the provider in
-    place of a link (`NoPasswordMail`). Its section The secret key speaks of the
-    mail server's password; the provider's client secret is encrypted with it too.
-  - `configuration.md` links email from `DBTABLESKETCH_SMTP_HOST`: do the same
-    for `DBTABLESKETCH_SSO_ISSUER`.
-  - From part 2: `live-editing.md#live-editing-is-not-available` says that a proxy
-    often does not let the live connection through, without a link: add one to what
-    a proxy has to pass (WebSocket on `/api/diagrams/<id>/live`). `teams.md` has
-    the team's audit log in its roles table without a link, and says nothing about
-    members from the sign-in provider.
-- For the adviser, wordings in the app:
-  - `adminCannotDeleteAccount` in `en.ts` says "The instance admin cannot delete
-    their account.", but only the last admin sees it, and another admin can delete
-    theirs. The menu under Users says it right: "You are the last admin. Make
-    somebody else an admin first."
-  - From part 2: the notice "Others see your changes after a reload."
-    (`live-messages.ts`, `unavailable`) is not what happens when only this person
-    has no live connection: others who are live see the save at once, and this
-    person sees theirs only after a reload (`live-unavailable.spec.ts`).
+- Left: part 5.
+- For part 5:
+  - Two wordings of the app to mend. `adminCannotDeleteAccount` in `en.ts` says
+    "The instance admin cannot delete their account.", but only the last admin
+    sees it, and another admin can delete theirs. The menu under Users says it
+    right: "You are the last admin. Make somebody else an admin first."
+  - The notice "Others see your changes after a reload." (`live-messages.ts`,
+    `unavailable`) is not what happens when only this person has no live
+    connection: others who are live see the save at once, and this person sees
+    theirs only after a reload (`live-unavailable.spec.ts`).
+    `https-and-proxy.md` quotes only its first sentence.
+  - `getting-started.md` lists the self-hosting pages and has none of the new
+    ones; look whether it should.
 - Decisions: D1 to D4, none new.
 - Files: `docs/wiki/self-hosting/`, `docs/wiki/working-together/teams.md`,
-  `docs/wiki/working-together/discussions.md`.
+  `docs/wiki/working-together/live-editing.md`.
 - Open questions: none.
