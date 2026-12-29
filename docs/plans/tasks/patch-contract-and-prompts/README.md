@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 One truth, one version (2026-12-29)
 - [x] Part 3 The prompts (2026-12-29)
 - [x] Part 4 The page (2026-12-29)
-- [ ] Part 5 The file for agents, and ready
+- [x] Part 5 The file for agents, and ready (2026-12-29)
 
 ## Decisions
 
@@ -99,12 +99,12 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 4, and the code of part 5:
+- Done: parts 1 to 5. Part 5:
   - `/agents.md` (`website/lib/agents/agents-text.ts`, 8,619 characters on the site) from `packages/core-protocol/src/link-prompts/`; `/llms.txt` links it and the contract (AL-02.3's link; its reference pages come with `mcp-setup-and-reference`). The link check reads `.md` as it does `.txt`.
   - An import of a patch looks again before it is applied: a diagram that got its first object since then gets more objects, as one with some does (`editor-import-source.ts`).
   - Tests: `agents-text.test.ts`, `agents-file.spec.ts`, `tools-ai-prompts-whole.spec.ts` (copy, follow, open, save), `live-patch-import.spec.ts` (two browsers, one undo) and one more in `editor-patch-import.test.ts`.
 - Develop is merged in (`6fe25a74`). Its run, the first of part 4's tests, found that "Open a new PostgreSQL diagram" on the page led to the start page and opened nothing: `?driver=` was read only when the app was entered. `start-page-arrival.svelte.ts` now reads it after a link inside the app too. In the same shard `version-restore.spec.ts` (VH-04.1, an unknown version) failed once and passed on its retry; this branch changes nothing there. `server e2e` failed because `tests/server/tools-ai-prompts.spec.ts` chose Save as, which a server's editor does not have; it now saves and compares what the server stores. There DS-10.5 (54 ms, 50 allowed) passed on its retry.
-- Left: every check on the head commit, then the pull request's description and `gh pr ready`.
+- Left: the merge. The pull request is marked ready only once every check on the head commit has passed; while it is a draft, they have not.
 - Decisions: D1 to D19.
 - Files: those above, `website/app/agents.md/route.ts`, `website/lib/llms/llms-text.ts`, `website/tests/e2e/site-crawl.ts`, `link-rules.ts`, `examples.ts`, `diagram-link.ts`, `docs/plans/07-site.md`, `CHANGELOG.md`.
 - Open, for the adviser: AL-03.1's server route waits for `api-reading`, AL-03.4's `/v1` for `api-creating`, AL-02.2 and AL-02.3 for `mcp-setup-and-reference`.
