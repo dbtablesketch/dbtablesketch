@@ -38,8 +38,9 @@ is there as done by **The operator of the server**.
 - who joined, left, was removed, was invited or got another role;
 - changes of the team's name, its groups and who is in them;
 - who got access to a diagram, lost it or got another level, guests too;
-- diagrams made public or private, moved into the team or out of it, and
-  deleted, and deleted versions of other people.
+- diagrams made public or private, and public links that were replaced;
+- diagrams moved into the team or out of it, or deleted, and deleted versions of
+  other people.
 
 A team's log has no network addresses.
 

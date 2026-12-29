@@ -117,8 +117,8 @@ usual limit of 60 seconds for a silent connection does not end it.
 To see that it works, open a diagram on the server:
 
 - If the proxy does not let the connection through, a message says "Live editing
-  is not available." People can still edit and save, but see the changes of
-  others only after a reload.
+  is not available. You see the changes of others after a reload." People can
+  still edit and save.
 - If it does, **File > Diagram settings** says "Changes are saved as you make
   them." under **Autosave**.
 

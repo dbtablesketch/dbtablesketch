@@ -118,7 +118,8 @@ or click **Stop presenting** to return to the editor.
 - The panel on the left has **Tables** and **Inspector**. Drag its edge to
   resize it. Ctrl+Shift+`\` (Cmd+Shift+`\`) shows or hides it.
 - The panel on the right has [Issues](./issues.md) and
-  [History](./versions.md#the-history-tab). **View > Toggle the right panel**
-  shows or hides it.
+  [History](./versions.md#the-history-tab), and on a self-hosted server
+  [Discussions](../working-together/discussions.md). **View > Toggle the right
+  panel** shows or hides it.
 - **View > Fullscreen** fills the screen with the editor. It is missing in
   browsers that cannot do that.

@@ -1,6 +1,6 @@
 ---
 title: Export
-description: Get SQL, DBML, Laravel or AdonisJS files, documentation or an image out of a diagram, for all of it or a part, and what each format can and cannot hold.
+description: Get SQL, DBML, Laravel or AdonisJS files, documentation, an image or a PDF out of a diagram, for all of it or a part, and what each format can and cannot hold.
 ---
 
 Choose **File > Export** (Ctrl+E, or Cmd+E on a Mac), then a format. The
@@ -27,6 +27,7 @@ A diagram with [issues](./issues.md) can be exported too.
 | To give the schema to an AI assistant | [Markdown for AI](#markdown-for-ai) |
 | A document to read or print | [Data dictionary (PDF)](#data-dictionary-pdf) |
 | A picture | [An image](#images) |
+| The diagram on one page, to print or send | [PDF](#pdf) |
 
 ## A part of the diagram
 
@@ -158,7 +159,29 @@ The image shows every table in full, also those outside the view.
 
 An image can have up to 25 megapixels, and 16,384 pixels on each side. The
 dialog says when it is too large: choose the smaller scale, export a group,
-or use SVG.
+or use SVG or [PDF](#pdf).
 
 If an SVG looks different on another computer, that computer has other fonts:
 the file does not contain any.
+
+## PDF
+
+**PDF**, under **Image**, writes the diagram on one page, as the canvas shows
+it. Shapes stay sharp at any size, and you can search and copy the text. Every
+table is there in full, also those outside the view.
+
+- **Style**: **Online docs** or **Print**, as for [images](#images).
+- **Page size**: **Fit to diagram** makes a page as large as the diagram. **A4**
+  and **A3** make a large diagram smaller to fit on the paper, upright or on its
+  side. A small one is not enlarged.
+
+The dialog says how large the page is, and at how many percent the diagram is
+drawn when it is made smaller. If the names get too small to read on paper,
+export a group or the selected tables, or choose A3.
+
+The fonts are in the file, so it looks the same on every computer. They have the
+same letters as the [documentation as PDF](./docs-view.md#download-as-pdf):
+others are drawn as boxes, and a message says which.
+
+For a list of the tables with their columns and comments, use the
+[data dictionary](#data-dictionary-pdf).

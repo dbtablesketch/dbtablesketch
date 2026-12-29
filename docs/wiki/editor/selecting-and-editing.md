@@ -6,7 +6,8 @@ description: Select several tables, line them up, copy and paste, undo and redo,
 ## Select
 
 - **Click** a table, a group's header, a note or a line.
-- **Shift-click** a table to add it to the selection, or to take it out.
+- **Shift-click** a table, on its name or on a column, to add it to the
+  selection, or to take it out.
 - **Shift-drag** on empty canvas to draw a box. Every table it touches is
   selected.
 - **Ctrl+A** (Cmd+A on a Mac) selects every table.

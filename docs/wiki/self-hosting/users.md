@@ -9,7 +9,8 @@ everybody with an account, by name, with the day the account was made and the
 last sign-in. **Search** finds a person by a part of their name or email.
 
 An admin runs the server and its accounts. The page does not show anybody's
-diagrams or teams, and being an admin does not open them.
+diagrams, and being an admin does not open them. Of teams it names only those
+that need a new owner when you delete an account.
 
 ## Invite a person
 

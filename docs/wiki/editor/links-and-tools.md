@@ -132,7 +132,8 @@ This one makes two tables and a relationship between them:
 
 ## Tools
 
-**Tools**, on the list of your diagrams, has three small pages. They work
+**Tools**, at the top of the list of your diagrams, leads to three small pages,
+and below the list each has a card. They work
 without opening the editor, and what you paste stays in your browser. On a
 self-hosted server they open without signing in.
 

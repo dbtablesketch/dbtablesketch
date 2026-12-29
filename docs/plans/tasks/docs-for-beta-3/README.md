@@ -74,7 +74,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 2 Live editing and discussions
 - [x] Part 3 Accounts, users and email
 - [x] Part 4 Single sign-on, the audit log and the proxy
-- [ ] Part 5 What is new in the editor, and the whole
+- [x] Part 5 What is new in the editor, and the whole
 
 ## Decisions
 
@@ -85,7 +85,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 5. Part 5 read all 38 pages of `docs/wiki/` and corrected these:
+- Done: parts 1 to 5. Part 5 read all 40 pages of `docs/wiki/` and corrected these:
   - `editor/export.md` has PDF; `editor/saving.md` has Start from a template, and
     `index.md` and `getting-started.md` link it.
   - `getting-started.md` has Work together, and names Users and Email among the

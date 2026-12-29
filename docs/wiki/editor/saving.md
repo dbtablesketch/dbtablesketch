@@ -105,8 +105,9 @@ program does the rest.
 On the other computer, open the file with **File > Open > This device**. A
 diagram opened from the list shows that browser's own copy, which can be
 older than the file. When the browser may read the file without asking you, a
-message says that the file changed, with **Open the file's version**. Let the program finish syncing before you switch
-computers, and do not edit the diagram on both at the same time.
+message says that the file changed, with **Open the file's version**. Let the
+program finish syncing before you switch computers, and do not edit the diagram
+on both at the same time.
 
 ## Open a diagram
 
@@ -126,6 +127,22 @@ you drop a file to open it in a new tab.
 
 The app opens the diagram you had open last. To get back to the list,
 choose **File > Close** or click the logo at the top left.
+
+### Start from a template
+
+**Templates**, below the list of your diagrams, has five complete diagrams:
+**Online shop**, **Blog**, **Team project tracker**, **Booking** and **School**.
+They have groups, notes and sample rows. School is for MySQL, the others are for
+PostgreSQL. Online shop has every kind of object to try.
+
+Click one, and it opens as a diagram of your own. Click it again for a fresh
+copy; the first one stays as you left it.
+
+- **On this site**, it is saved in this browser right away, whatever you chose
+  for new diagrams. To keep it in a file, use **File > Save as**.
+- **On a self-hosted server**, it is saved in your account. If you are in a
+  [team](../working-together/teams.md), the app asks whether it goes to
+  **Personal** or a team.
 
 ### Go to another diagram
 
