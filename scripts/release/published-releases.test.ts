@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import {
   checksumProblem,
+  copyBinaryFromImage,
   downloadReleaseBinary,
   fetchPublishedReleases,
   type GitHubRelease,
@@ -65,8 +66,20 @@ describe("DR-08.1 the list of published releases", () => {
       gitHubRelease("0.1.0-beta.3", { tag_name: "nightly" }),
     ];
     expect(() => publishedReleases(releases)).toThrow(
-      /0\.1\.0-beta\.2 has no dbtablesketch-0\.1\.0-beta\.2-\S+ and no SHA256SUMS.*not there yet.*nightly/,
+      /0\.1\.0-beta\.2 has no SHA256SUMS.*not there yet.*nightly/,
     );
+  });
+
+  test("DR-08.1 a release that comes as the Docker image alone is in the list without an archive", () => {
+    const [withArchive, imageOnly] = publishedReleases([
+      gitHubRelease("0.1.0-beta.3"),
+      gitHubRelease("0.1.0-beta.4", {
+        assets: [{ name: sumsFileName, browser_download_url: "https://downloads.example/sums" }],
+      }),
+    ]);
+    expect(withArchive?.archiveUrl).not.toBeNull();
+    expect(imageOnly?.name).toBe("0.1.0-beta.4");
+    expect(imageOnly?.archiveUrl).toBeNull();
   });
 
   test("DR-08.1 every page of the list is read", async () => {
@@ -98,6 +111,35 @@ describe("DR-08.1 the checksum of a release's archive", () => {
     expect(checksumProblem("server.tar.gz", content, "")).toContain("0 times");
     expect(checksumProblem("server.tar.gz", content, `${line}${line}`)).toContain("2 times");
     expect(checksumProblem("tar.gz", content, line)).toContain("0 times");
+  });
+});
+
+describe("DR-08.1 the server in a release's image", () => {
+  const image = "ghcr.io/shibbirweb/dbtablesketch:0.1.0-beta.4";
+
+  test("DR-08.1 it is copied out of the image, and the container is taken away", () => {
+    const folder = join(mkdtempSync(join(tmpdir(), "release-image-")), "release");
+    const commands: string[][] = [];
+    const binaryPath = copyBinaryFromImage("0.1.0-beta.4", folder, (commandArguments) => {
+      commands.push(commandArguments);
+      return "container-1";
+    });
+    expect(binaryPath).toBe(join(folder, "dbtablesketch"));
+    expect(commands).toEqual([
+      ["create", "--quiet", "--platform", "linux/amd64", image],
+      ["cp", "container-1:/usr/local/bin/dbtablesketch", binaryPath],
+      ["rm", "container-1"],
+    ]);
+  });
+
+  test("DR-08.1 an image that is not there fails and is named", () => {
+    const folder = join(tmpdir(), "never-made");
+    expect(() =>
+      copyBinaryFromImage("0.1.0-beta.4", folder, () => {
+        throw new Error("manifest unknown");
+      }),
+    ).toThrow(`${image}: manifest unknown`);
+    expect(existsSync(folder)).toBe(false);
   });
 });
 

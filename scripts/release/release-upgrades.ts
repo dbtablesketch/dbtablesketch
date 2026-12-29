@@ -7,7 +7,7 @@
 // The variable names a PostgreSQL server on which databases may be made; each upgrade gets an empty
 // one, dropped afterwards. Each release GitHub lists is upgraded on SQLite and on PostgreSQL.
 //
-// For each it starts the release's Linux binary on an empty data folder and database,
+// For each it starts the release's Linux binary, from its archive or its Docker image, on an empty data folder and database,
 // makes accounts, settings, diagrams, versions, a share link and a snapshot over the release's own
 // API and reads them all. Then it stops the server, starts the new binary on the same folder and
 // reads them again with the same session cookies: every value has to be there still. It saves a
