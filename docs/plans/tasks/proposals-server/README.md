@@ -119,6 +119,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not run yet, CI runs them for the first time: `tests/v1_proposals.rs`, `tests/v1_proposal_reading.rs`, the new tests in `v1_idempotency.rs`, `v1_entity_tags.rs`, `v1_bodies.rs`, `v1_deep_bodies.rs`, `proposal_patches.rs` and `diagram_making.rs`, the unit tests in `proposal_texts.rs`, `idempotency.rs` and `dto.rs`, and the tests over every route of `/v1` with the two new ones.
 - CI: open on this part's commit. On `c2ae40dc`, which the part began with, `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` passed, so the tests of parts 1 and 2 ran to their end on both databases and line tables alone leave the disk enough room. Nothing had failed there; `server e2e` still ran when this part pushed.
 - For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
+- Checked by the adviser on 2026-12-30: the commit, both routes, the service, the keys and the bound on what a patch adds were read; the tests of parts 1 and 2 passed on both databases on `c2ae40dc`, those of part 3 run on `4d137acd`.
 - Left: parts 4 to 8.
 - Decisions: D1 to D15, D13 to D15 new.
 - Files: `features/proposals/service.rs`, `proposal_texts.rs`, `tried_patch.rs`, `features/api/proposals.rs`, `patch_field.rs`, `idempotency.rs`, `openapi/v1.json`, the core's `editing/link_patch.rs`.

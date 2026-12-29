@@ -18,6 +18,11 @@ A signed-in person can do everything with a proposal but apply it.
 - `write_discussion` (`crates/dbtablesketch-server/src/features/live/service.rs`) runs a write to its end and tells the open diagram: part 7 wants the same for proposals, so keep each write in one method of the service.
 - The list names who sent and who closed (`null` for a deleted account) and through what; it never names the token (D30).
 - Reopening counts for the 100.
+- Push nothing until the jobs `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit named below have ended. GitHub's queue is long today, so write the whole part first and look at the jobs then.
+- #1385 (`chore/split-rust-ci`) changes the CI jobs: the Rust tests run in `rust tests (SQLite)`, and `server e2e` becomes `server e2e build` with `server e2e (1/5)` to `(5/5)`. When it has merged, bring `develop` in before your push (`git merge origin/develop -m "chore:[#184] merge develop into feat/proposals-server"`); from then on these are the names to look for.
+- The license of the project becomes Apache-2.0 (D38, #1389): no code from a GPL or AGPL project, and no such dependency.
+- A title, a message and a reason for declining were typed by people or programs: they are in no log line and in no error's text.
+- Begin with the check runs of `4d137acd`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
