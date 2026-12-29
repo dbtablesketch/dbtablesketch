@@ -144,6 +144,8 @@ export const databaseTestFiles = [
   "v1_list",
   "v1_rights",
   "v1_schema",
+  "v1_schema_markdown",
+  "v1_whole_document",
   "version_api",
   "version_repository",
 ];

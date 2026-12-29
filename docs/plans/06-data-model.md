@@ -178,7 +178,7 @@ None) maps onto this: "Index" adds or removes a one-column index entry.
 | --- | --- | --- |
 | `name` | string | Type name in the diagram's dialect, from the type catalog; unknown names are kept as typed (custom types) |
 | `params` | array of numbers or strings | Length, precision and scale |
-| `array_dims` | integer | PostgreSQL arrays: 1 for `text[]`, 2 for `int[][]` (CO-11) |
+| `array_dims` | integer | PostgreSQL arrays: 1 for `text[]`, 2 for `int[][]` (CO-11); a written type has at most 100 `[]` |
 | `values` | array of strings | Inline MySQL `ENUM` / `SET` values (CO-09, CO-10) |
 | `enum_id` | id | Instead of `name`: column uses a named enum |
 

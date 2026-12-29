@@ -6,8 +6,6 @@
 mod common;
 
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::Path;
 
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -15,9 +13,10 @@ use serde_json::{Value, json};
 use common::live_client::{LiveServer, batch_message, rename_diagram};
 use common::openapi_answers::assert_described;
 use common::sharing_server::SharingServer;
+use common::v1_diagrams::{
+    EVERY_FIELD_PATH, create_diagram, delete_diagram, read_repository_json, schema_path,
+};
 use common::v1_requests::{assert_v1_answer, make_api_token, v1_get, v1_library_path, v1_request};
-
-const EVERY_FIELD_PATH: &str = "packages/file-format/fixtures/valid/every-field.dbts.json";
 
 /// Each case of the golden files with its diagram.
 const GOLDEN_CASES: [(&str, &str); 6] = [
@@ -76,44 +75,10 @@ const DETAILED_FIELDS: [&str; 11] = [
     "nullable",
 ];
 
-/// Reads a file by its path from the repository's root.
-fn read_repository_json(relative_path: &str) -> Value {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(relative_path);
-    let text = fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{} can be read: {error}", path.display()));
-    serde_json::from_str(&text).expect("the file is JSON")
-}
-
 fn golden_answer(case_name: &str, level: &str) -> Value {
     read_repository_json(&format!(
         "crates/dbtablesketch-server/tests/fixtures/v1-schema/{case_name}-{level}.json"
     ))
-}
-
-fn schema_path(document: &Value) -> String {
-    let id = document["id"].as_str().expect("a document has an id");
-    format!("/v1/diagrams/{id}/schema")
-}
-
-async fn create(server: &SharingServer, document: &Value) {
-    let body = document.to_string();
-    let owner_token = Some(server.owner_token.as_str());
-    let created = server
-        .send(Method::POST, "/api/diagrams", Some(&body), owner_token)
-        .await;
-    assert_eq!(created.status, StatusCode::CREATED);
-}
-
-async fn delete(server: &SharingServer, document: &Value) {
-    let path = format!(
-        "/api/diagrams/{}",
-        document["id"].as_str().expect("a document has an id")
-    );
-    let owner_token = Some(server.owner_token.as_str());
-    let deleted = server.send(Method::DELETE, &path, None, owner_token).await;
-    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
 }
 
 async fn read_answer(server: &SharingServer, path: &str, token: &str) -> Value {
@@ -156,7 +121,7 @@ async fn ap_04_1_each_dialect_and_every_field_have_their_golden_answers() {
     let made = make_api_token(&server, &server.owner_token, None, "read").await;
     for (case_name, diagram_path) in GOLDEN_CASES {
         let document = read_repository_json(diagram_path);
-        create(&server, &document).await;
+        create_diagram(&server, &document).await;
         let path = schema_path(&document);
         for (query, level) in [
             ("", "detailed"),
@@ -171,7 +136,7 @@ async fn ap_04_1_each_dialect_and_every_field_have_their_golden_answers() {
             );
         }
         // The online shops have one id.
-        delete(&server, &document).await;
+        delete_diagram(&server, &document).await;
     }
 }
 
@@ -205,7 +170,7 @@ async fn ap_04_1_an_id_tells_two_tables_of_one_name_apart() {
     let profiles = first_with_name(&mut document["schema"]["tables"], "profiles");
     profiles["name"] = json!("customers");
     let profiles_id = profiles["id"].as_str().expect("an id").to_owned();
-    create(&server, &document).await;
+    create_diagram(&server, &document).await;
 
     let answer = read_answer(&server, &schema_path(&document), &made.token).await;
     let data = &answer["data"];
@@ -252,7 +217,7 @@ async fn ap_04_1_what_refers_to_a_missing_object_is_answered_without_it() {
     );
     // More dimensions than a text could show.
     status["type"]["array_dims"] = json!(4_000_000_000_u32);
-    create(&server, &document).await;
+    create_diagram(&server, &document).await;
 
     let answer = read_answer(&server, &schema_path(&document), &made.token).await;
     let mut data = answer["data"].clone();
@@ -273,7 +238,7 @@ async fn ap_04_2_the_drawing_and_the_rows_change_only_the_revision() {
     let server = SharingServer::start("v1-schema-drawing").await;
     let made = make_api_token(&server, &server.owner_token, None, "read").await;
     let mut document = read_repository_json(EVERY_FIELD_PATH);
-    create(&server, &document).await;
+    create_diagram(&server, &document).await;
     let path = schema_path(&document);
     let simple_path = format!("{path}?level=simple");
     let mut detailed_before = read_answer(&server, &path, &made.token).await;

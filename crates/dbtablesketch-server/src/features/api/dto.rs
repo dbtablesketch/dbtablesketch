@@ -3,12 +3,13 @@
 
 use axum::extract::FromRef;
 use serde::Serialize;
+use serde_json::value::RawValue;
 
 use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::auth::guards::percent_encoded;
 use crate::features::diagrams::dto::wire_time;
-use crate::features::diagrams::repository::DiagramListEntry;
+use crate::features::diagrams::repository::{DiagramListEntry, StoredDiagram};
 use crate::features::sharing::routes::{EMBED_PATH_PREFIX, SHARED_VIEW_PATH_PREFIX};
 use crate::state::AppState;
 
@@ -110,6 +111,29 @@ impl V1DiagramBody {
             updated_at: wire_time(entry.updated_at)?,
             visibility: entry.access.visibility.as_str(),
             access: entry.level,
+        })
+    }
+}
+
+/// One diagram with everything that is drawn (AP-05.1), and nothing that stands beside the document
+/// (AP-05.3).
+#[derive(Debug, Serialize)]
+pub struct WholeDocumentBody {
+    /// 1 when created, one more at each change.
+    pub revision: i64,
+    /// When it was last changed, as RFC 3339 text.
+    pub updated_at: String,
+    /// The document as it is stored, not read and written again.
+    pub document: Box<RawValue>,
+}
+
+impl WholeDocumentBody {
+    /// The answer for a stored diagram.
+    pub fn from_stored(stored: StoredDiagram) -> Result<Self, AppError> {
+        Ok(Self {
+            revision: stored.revision,
+            updated_at: wire_time(stored.updated_at)?,
+            document: RawValue::from_string(stored.document).map_err(AppError::internal)?,
         })
     }
 }

@@ -6,72 +6,26 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use axum::extract::Query;
-use axum::extract::rejection::QueryRejection;
 use dbtablesketch_core::export::{SchemaLevel, simple_diagram};
-use dbtablesketch_core::file_format::{read_document, write_compact_json};
+use dbtablesketch_core::file_format::write_compact_json;
 use dbtablesketch_core::model::{
     Check, Column, ColumnDefault, ColumnType, Diagram, Dialect, Enum, EnumValue, Group, Index,
     IndexKind, IndexPart, Note, ReferentialAction, Relationship, RelationshipEnd, RelationshipKind,
     SortOrder, Table,
 };
 use dbtablesketch_core::rendering::format_column_type;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 use super::dto::DataBody;
-use crate::error::{AppError, FieldError};
 
-/// The most `[]` a type's text has. The document's number has no bound, and the text of a very large
-/// one would take all the memory.
-const MOST_ARRAY_DIMENSIONS: u32 = 100;
-
-const LEVEL_INVALID: FieldError = FieldError {
-    field: Cow::Borrowed("level"),
-    code: "level_invalid",
-    message: "Give simple or detailed.",
-};
-
-/// What a query that cannot be read at all answers with, one that gives a field twice for example.
-const QUERY_INVALID: FieldError = FieldError {
-    field: Cow::Borrowed("query"),
-    code: "query_invalid",
-    message: "Give level once.",
-};
-
-/// The query of a schema, as it was sent.
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct SchemaQuery {
-    /// How much of the schema to answer.
-    pub level: Option<String>,
-}
-
-impl SchemaQuery {
-    /// The level a query names, `detailed` without one; 422 `invalid_fields` for another one.
-    pub fn read(query: Result<Query<Self>, QueryRejection>) -> Result<SchemaLevel, AppError> {
-        let Query(query) = query.map_err(|_| AppError::InvalidFields(vec![QUERY_INVALID]))?;
-        match query.level.as_deref() {
-            None => Ok(SchemaLevel::Detailed),
-            Some(name) => SchemaLevel::from_name(name)
-                .ok_or_else(|| AppError::InvalidFields(vec![LEVEL_INVALID])),
-        }
-    }
-}
-
-/// The answer's text for a stored document at this revision. Takes many milliseconds on a large
-/// diagram, so callers run it with `tokio::task::spawn_blocking`.
-pub fn schema_answer(
-    document: &str,
-    revision: i64,
-    level: SchemaLevel,
-) -> Result<String, AppError> {
-    let read = read_document(document.as_bytes())
-        .map_err(|_| AppError::internal("a stored document is not readable"))?;
+/// The answer's text for a diagram at this revision. Takes many milliseconds on a large one.
+pub fn schema_json(diagram: &Diagram, revision: i64, level: SchemaLevel) -> String {
     let diagram = match level {
-        SchemaLevel::Simple => simple_diagram(&read.diagram),
-        SchemaLevel::Detailed => read.diagram,
+        SchemaLevel::Simple => Cow::Owned(simple_diagram(diagram)),
+        SchemaLevel::Detailed => Cow::Borrowed(diagram),
     };
     let data = SchemaNames::of(&diagram).schema_body(revision, level);
-    Ok(write_compact_json(&DataBody { data }))
+    write_compact_json(&DataBody { data })
 }
 
 #[derive(Serialize)]
@@ -441,15 +395,7 @@ impl<'diagram> SchemaNames<'diagram> {
 
     /// The type as the canvas and Markdown for AI write it; only MySQL and MariaDB have `unsigned`.
     fn type_text(&self, column: &Column) -> String {
-        let mut column_type = Cow::Borrowed(&column.column_type);
-        let (ColumnType::NamedEnum { array_dims, .. } | ColumnType::Named { array_dims, .. }) =
-            &column.column_type;
-        if *array_dims > MOST_ARRAY_DIMENSIONS {
-            let (ColumnType::NamedEnum { array_dims, .. } | ColumnType::Named { array_dims, .. }) =
-                column_type.to_mut();
-            *array_dims = MOST_ARRAY_DIMENSIONS;
-        }
-        let mut text = format_column_type(&column_type, &self.enum_names);
+        let mut text = format_column_type(&column.column_type, &self.enum_names);
         let has_unsigned = matches!(self.diagram.dialect, Dialect::Mysql | Dialect::Mariadb);
         if column.unsigned && has_unsigned {
             text.push_str(" unsigned");

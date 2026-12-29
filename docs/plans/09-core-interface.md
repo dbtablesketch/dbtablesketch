@@ -1098,7 +1098,8 @@ tests compare it with the router's table and with the answers:
 | `GET /v1/openapi.json` | anybody, no token, also while the API is closed | 200 the file, without an envelope |
 | `GET /v1/diagrams` with `limit` and `cursor` | a token with `read` | 200 `{ data, next_cursor }`; 422 `invalid_fields` |
 | `GET /v1/diagrams/{diagram_id}` | a token with `read` | 200 `{ data }`; 404 `not_found` |
-| `GET /v1/diagrams/{diagram_id}/schema` with `level` | a token with `read` | 200 `{ data }`, the schema by names; 404 `not_found`; 422 `invalid_fields` |
+| `GET /v1/diagrams/{diagram_id}/schema` with `level`, and `format` or `Accept` | a token with `read` | 200 `{ data }`, the schema by names, or `text/markdown`, Markdown for AI without an envelope; 404 `not_found`; 422 `invalid_fields` |
+| `GET /v1/diagrams/{diagram_id}/schema-full` | a token with `read` | 200 `{ data }` with `revision`, `updated_at` and `document`, the bytes `GET /api/diagrams/{diagram_id}` has; 404 `not_found` |
 
 - With a token also 401 `unauthenticated` or `invalid_token`, and 403
   `api_closed` or `sign_in_again`; every path answers 409 `setup_required`
