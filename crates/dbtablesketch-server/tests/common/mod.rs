@@ -59,6 +59,7 @@ use dbtablesketch_server::features::api_tokens::repository::{
     ApiTokenRepository, FoundApiToken, NewApiToken, StoredApiToken, TeamApiToken,
     api_token_not_found,
 };
+use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 use dbtablesketch_server::features::audit::export::ExportFormat;
 use dbtablesketch_server::features::audit::filter::AuditFilter;
@@ -1898,6 +1899,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         discussions: Arc::new(NoDiscussionRepository),
         embed_tokens: Arc::new(NoEmbedTokenRepository),
         api_tokens: Arc::new(NoApiTokenRepository),
+        api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
         audit: Arc::new(NoAuditRepository),

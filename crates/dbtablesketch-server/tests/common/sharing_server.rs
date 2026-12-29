@@ -2,6 +2,7 @@
 //! requests both and a stranger send.
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use axum::body::Body;
 use axum::http::header::{CONTENT_TYPE, COOKIE, HOST, IF_NONE_MATCH, ORIGIN, SET_COOKIE};
@@ -9,6 +10,7 @@ use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
 use dbtablesketch_server::features::auth::sign_in_limit::SignInLimiter;
@@ -38,6 +40,9 @@ pub const MEMBER_EMAIL: &str = "grace@example.com";
 
 /// A well-formed share id no diagram has.
 pub const UNKNOWN_SHARE_ID: &str = "AAAAAAAAAAAAAAAAAAAAAA";
+
+/// How long the last use of an API token may take to be stored.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 /// What a request answered, its body read.
 #[derive(Debug, PartialEq, Eq)]
@@ -134,6 +139,8 @@ pub struct SharingServer {
     pub sign_in_limiter: Arc<SignInLimiter>,
     /// Shared by every request too, or an event would end with the request it comes from.
     pub failed_sign_in_events: Arc<AfterAnswerTasks>,
+    /// Shared for the same reason.
+    pub api_token_uses: Arc<AfterAnswerTasks>,
     /// What the requests told the open connections, of which this server has none.
     pub access_changes: Arc<RecordedAccessChanges>,
     pub owner_token: String,
@@ -148,6 +155,7 @@ impl SharingServer {
             password_hasher: Arc::new(CountingPasswordHasher::default()),
             sign_in_limiter: Arc::new(SignInLimiter::default()),
             failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
+            api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
             access_changes: Arc::new(RecordedAccessChanges::default()),
             owner_token: String::new(),
             member_token: String::new(),
@@ -176,13 +184,26 @@ impl SharingServer {
             password_hasher: self.password_hasher.clone(),
             sign_in_limiter: self.sign_in_limiter.clone(),
             failed_sign_in_events: self.failed_sign_in_events.clone(),
+            api_token_uses: self.api_token_uses.clone(),
             access_changes: self.access_changes.clone(),
             ..self.database.state()
         }
     }
 
+    /// What the server answers, once the use of an API token is stored too.
     pub async fn send_request(&self, request: Request<Body>) -> Answer {
-        answer_of(self.state(), request).await
+        let answer = answer_of(self.state(), request).await;
+        self.settle_api_token_uses().await;
+        answer
+    }
+
+    /// Waits until the last use of every API token is stored.
+    pub async fn settle_api_token_uses(&self) {
+        let started_at = Instant::now();
+        while self.api_token_uses.task_count() > 0 {
+            assert!(started_at.elapsed() < PATIENCE, "a use is never stored");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
     }
 
     pub async fn send(

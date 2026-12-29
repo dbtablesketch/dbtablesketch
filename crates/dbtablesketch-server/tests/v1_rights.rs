@@ -28,6 +28,8 @@ const SECOND_TEAM_ID: &str = "second-team";
 /// Sends every line of the table with a token that must not find the library: each route below a
 /// diagram answers as for an unknown id, any other one does not name it, and nothing changes.
 async fn assert_library_is_missing(server: &SharingServer, token: &str, case: &str) {
+    // The first request stores when the token was used, and those after it at the same time do not.
+    v1_get(server, "/v1/diagrams", Some(token)).await;
     let contents_before = server.database.contents().await;
     for rule in V1_ROUTE_RULES {
         let path = example_path(rule);

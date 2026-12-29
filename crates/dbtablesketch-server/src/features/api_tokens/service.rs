@@ -1,4 +1,4 @@
-//! Making, checking, listing and revoking API tokens (AP-01.1, AP-01.3, AP-01.7).
+//! Making, checking, listing, revoking and cleaning up API tokens (AP-01.1, AP-01.3, AP-01.6, AP-01.7).
 
 use std::borrow::Cow;
 use std::net::IpAddr;
@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use axum::extract::FromRef;
 use serde_json::Value;
-use time::Duration;
+use time::{Duration, OffsetDateTime};
 
 use super::api_token::{ApiToken, ApiTokenScope};
 use super::repository::{
@@ -17,15 +17,33 @@ use crate::features::accounts::name_field_error;
 use crate::features::accounts::person_check::PersonCheckService;
 use crate::features::accounts::repository::User;
 use crate::features::accounts::security_notices::SecurityNoticeService;
+use crate::features::after_answer::AfterAnswerTasks;
 use crate::features::audit::event::AuditSource;
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::auth::current_user::CurrentUser;
 use crate::features::email::mail_text::AccountChange;
+use crate::features::single_sign_on::settings_service::SingleSignOnSettingsService;
 use crate::features::teams::role::{RoleCheck, TeamRole};
 use crate::state::AppState;
 
 /// After how many days a token may stop working. There is none that never does.
 pub const API_TOKEN_LIFETIMES_IN_DAYS: [i64; 4] = [30, 90, 365, 730];
+
+/// How long after their last sign-in the tokens of a person work who cannot sign in with a password
+/// (AP-01.6). Nobody tells the server when the provider takes a person away, so a sign-in there has to
+/// show now and then that it has not. No session from a provider lasts longer.
+pub const WORKS_AFTER_SIGN_IN_FOR: Duration = Duration::days(30);
+
+/// How old the stored last use of a token gets before a request writes it anew, so a busy program
+/// writes to the database at most this often.
+pub const LAST_USE_EXACT_TO: Duration = Duration::minutes(5);
+
+/// How long an expired token stays in the lists, marked as expired, before it is deleted (AP-01.8).
+pub const EXPIRED_TOKENS_KEPT_FOR: Duration = Duration::days(30);
+
+/// The most last uses that wait to be stored, with the one that is. One beyond them is left out, and
+/// the token's next request writes it.
+pub const API_TOKEN_USE_CAPACITY: usize = 100;
 
 /// What somebody sends to make a token, its fields not judged yet: a value of another type is a wrong
 /// value of its field. Not `Debug`, so the password never reaches a log line.
@@ -66,6 +84,8 @@ pub struct ApiTokenService {
     api_tokens: Arc<dyn ApiTokenRepository>,
     person_check: PersonCheckService,
     security_notices: SecurityNoticeService,
+    single_sign_on_settings: SingleSignOnSettingsService,
+    token_uses: Arc<AfterAnswerTasks>,
     clock: Arc<dyn Clock>,
 }
 
@@ -75,6 +95,8 @@ impl FromRef<AppState> for ApiTokenService {
             api_tokens: state.api_tokens.clone(),
             person_check: PersonCheckService::from_ref(state),
             security_notices: SecurityNoticeService::from_ref(state),
+            single_sign_on_settings: SingleSignOnSettingsService::from_ref(state),
+            token_uses: state.api_token_uses.clone(),
             clock: state.clock.clone(),
         }
     }
@@ -122,7 +144,8 @@ impl ApiTokenService {
     }
 
     /// The token this text is, with its person, when it works now. A malformed, unknown, revoked and
-    /// expired one are all the same `invalid_token` (AP-01.3).
+    /// expired one are all the same `invalid_token` (AP-01.3), and one that rests is `sign_in_again`
+    /// (AP-01.6). A token that works is used now, which is stored behind the answer.
     pub async fn authenticate(&self, token_text: &str) -> Result<FoundApiToken, AppError> {
         let token = ApiToken::parse(token_text).ok_or(AppError::InvalidApiToken)?;
         let found = self
@@ -130,10 +153,68 @@ impl ApiTokenService {
             .find_api_token(&token.hash())
             .await?
             .ok_or(AppError::InvalidApiToken)?;
-        if found.token.expires_at <= self.clock.now() {
+        let now = self.clock.now();
+        self.check_works_at(&found, now).await?;
+        self.note_use(&found.token, now);
+        Ok(found)
+    }
+
+    /// Whether a stored token works at this time (AP-01.6): not once it has expired, and not while it
+    /// rests, since its person cannot sign in with a password and has not signed in for
+    /// [`WORKS_AFTER_SIGN_IN_FOR`]. The next sign-in wakes it.
+    async fn check_works_at(
+        &self,
+        found: &FoundApiToken,
+        now: OffsetDateTime,
+    ) -> Result<(), AppError> {
+        if found.token.expires_at <= now {
             return Err(AppError::InvalidApiToken);
         }
-        Ok(found)
+        let has_signed_in_lately = found
+            .last_sign_in_at
+            .is_some_and(|last_sign_in_at| now - last_sign_in_at <= WORKS_AFTER_SIGN_IN_FOR);
+        if has_signed_in_lately {
+            return Ok(());
+        }
+        let can_use_password = found.has_password
+            && self
+                .single_sign_on_settings
+                .current_settings()
+                .await?
+                .takes_password_of(&found.person.role);
+        if can_use_password {
+            Ok(())
+        } else {
+            Err(AppError::RestingApiToken)
+        }
+    }
+
+    /// Stores the use in the background when the stored one is older than [`LAST_USE_EXACT_TO`]. The
+    /// request neither waits for it nor fails with it.
+    fn note_use(&self, token: &StoredApiToken, used_at: OffsetDateTime) {
+        let is_noted = token
+            .last_used_at
+            .is_some_and(|last_used_at| used_at - last_used_at < LAST_USE_EXACT_TO);
+        if is_noted {
+            return;
+        }
+        let api_tokens = self.api_tokens.clone();
+        let token_id = token.id.clone();
+        let is_taken = self.token_uses.run(async move {
+            if let Err(error) = api_tokens.note_api_token_use(&token_id, used_at).await {
+                tracing::error!(%error, "the last use of an API token could not be stored");
+            }
+        });
+        if !is_taken {
+            tracing::debug!("too many uses of API tokens wait to be stored, so one is left out");
+        }
+    }
+
+    /// Deletes the tokens that expired [`EXPIRED_TOKENS_KEPT_FOR`] ago or earlier, and answers how many.
+    pub async fn delete_long_expired(&self) -> Result<u64, AppError> {
+        self.api_tokens
+            .delete_api_tokens_expired_by(self.clock.now() - EXPIRED_TOKENS_KEPT_FOR)
+            .await
     }
 
     /// The person's own tokens, for their diagrams and for teams, the newest first.

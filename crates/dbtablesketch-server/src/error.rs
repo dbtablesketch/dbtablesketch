@@ -28,6 +28,7 @@
 //! - `last_sign_in_method` (409): disconnecting would leave no way to sign in (TM-08.6).
 //! - `sign_in_again` (403): an account without a password needs a sign-in at the provider from the last
 //!   minutes in this session, of the identity it is connected to (TM-08.9).
+//!   A route of `/v1` answers it while the API token rests, until its person signs in (AP-01.6).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
 //!   A route of `/v1` answers it to a request without an API token (AP-01.3).
@@ -247,6 +248,10 @@ pub enum AppError {
     /// says why.
     #[error("invalid API token")]
     InvalidApiToken,
+    /// The API token of a request to `/v1` rests until its person signs in: 403, code `sign_in_again`
+    /// (AP-01.6).
+    #[error("resting API token")]
+    RestingApiToken,
     /// The API token's scope is too low for the route: 403, code `insufficient_scope` (AP-01.4).
     #[error("insufficient scope")]
     InsufficientScope {
@@ -566,7 +571,7 @@ impl AppError {
             Self::IdentityInUse => "identity_in_use",
             Self::AlreadyConnected => "already_connected",
             Self::LastSignInMethod => "last_sign_in_method",
-            Self::SignInAgain => "sign_in_again",
+            Self::SignInAgain | Self::RestingApiToken => "sign_in_again",
             Self::Unauthenticated | Self::MissingApiToken => "unauthenticated",
             Self::InvalidApiToken => "invalid_token",
             Self::InsufficientScope { .. } => "insufficient_scope",
@@ -679,6 +684,7 @@ impl AppError {
             | Self::AccountSuspended
             | Self::NoAccount { .. }
             | Self::SignInAgain
+            | Self::RestingApiToken
             | Self::CrossOrigin
             | Self::SignUpClosed
             | Self::InvitationEmailMismatch
@@ -809,6 +815,9 @@ impl AppError {
                 "Send an API token in the Authorization header: Bearer, a space and the token."
             }
             Self::InvalidApiToken => "This API token does not work. It may have expired.",
+            Self::RestingApiToken => {
+                "Sign in to this server in a browser, then this API token works again."
+            }
             Self::InsufficientScope { .. } => "The scope of this API token does not allow this.",
             Self::MethodNotAllowed => "This address does not take this method.",
             Self::Forbidden { message } => message,
