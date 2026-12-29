@@ -32,7 +32,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 | Worktree | `worktrees/api-tokens` | 2026-12-29 |
 | Branch | `feat/api-tokens` from `origin/develop` at `7e36baa1`; each part pulls it first | 2026-12-29 |
 | Commits | `<type>:[#205] summary` | 2026-12-29 |
-| Pull request | PULL_REQUEST (draft; part 9 marks it ready) | 2026-12-29 |
+| Pull request | #1310 (draft; part 9 marks it ready) | 2026-12-29 |
 | CI | every part | 2026-12-29 |
 | Issues | #205 (AP-01), with #206 (AP-02), #207 (AP-03), #213 (AP-09), #214 (AP-10) and #215 (AP-11); part sub-issues #1301 to #1309 (label `part`) | 2026-12-29 |
 | Criteria | AP-01.1 to AP-01.8, AP-02.1 to AP-02.4, AP-03.1 to AP-03.3, AP-09.1 to AP-09.5, AP-10.8, AP-11.1 and AP-11.2; what names `/mcp` (AP-01.5, AP-10.8) or a route of a later task (T2's schema, T3 to T6) is built for the routes that exist and ticked after the task that adds the rest (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
