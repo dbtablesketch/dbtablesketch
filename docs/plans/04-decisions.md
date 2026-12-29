@@ -2009,6 +2009,23 @@ Sources (read 2026-12-28)
 - www.w3.org/TR/png-3/: 11.3.3.4 `iTXt`, 12.10.1 (text for people belongs in
   `iTXt`, not in a private chunk)
 
+**The files for Linux, macOS and Windows come last** (owner, 2026-12-29: "adding
+multiple platforms slows the development", "at the end we will release for
+mac/linux/windows, not now"). Until 1.0.0 the server comes with Docker alone; the
+files are for people who want no Docker.
+- The Rust tests run on Linux. On Windows and macOS they run only on `main`; on a
+  pull request and on `develop` those jobs only report. Before, the Windows tests
+  took 36 minutes of each pull request that changed Rust
+- A beta has no server files. The files of the first three betas stay where they
+  are
+- The upgrade tests (DR-08.1) take the server of a release without files out of its
+  image
+- `gh workflow run release.yml` builds all five by hand, with `-f tag=v<beta>`
+  for a beta
+- `stable-release` runs the tests on Windows and macOS on its branch and builds
+  the five files by hand before anything is promoted, so that what broke since then
+  is found before `main`
+
 ## D34. Building Phase 4 and the stable release
 
 Decided 2026-12-28 (phase-4-criteria part 6). The order itself is in

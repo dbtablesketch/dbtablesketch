@@ -1,19 +1,22 @@
-// Every published release and its Linux binary (DR-08.1): the list comes from GitHub, so a new
+// Every published release and its Linux server (DR-08.1): the list comes from GitHub, so a new
 // release is upgraded in CI without a line added here. Nothing is left out silently: an empty
 // list, a tag that is no version, a release without its files and a wrong checksum all throw and
-// name the release.
+// name the release. A release that comes as the Docker image alone gives the server in that image.
 //
 // The CI job that uses this installs no packages, so it imports nothing that needs one.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { compareVersions, formatVersion, parseVersion, type Version } from "../version";
+import { imageName } from "./docker-tags";
 import { fetchGitHubJson } from "./github-api";
 
 /** The target whose archive the upgrade runs: CI's runners are Linux on x86_64. */
 export const upgradeTarget = "x86_64-unknown-linux-musl";
 const sumsFileName = "SHA256SUMS";
 const binaryName = "dbtablesketch";
+/** Where the image has the server (Dockerfile). */
+const binaryPathInImage = `/usr/local/bin/${binaryName}`;
 
 const releasesPerPage = 100;
 const downloadTimeoutMilliseconds = 120_000;
@@ -30,7 +33,8 @@ export type PublishedRelease = {
   /** The version as text, `0.1.0-beta.1`. */
   name: string;
   archiveName: string;
-  archiveUrl: string;
+  /** Null for a release that comes as the Docker image alone. */
+  archiveUrl: string | null;
   sumsUrl: string;
 };
 
@@ -48,15 +52,11 @@ export function publishedReleases(answer: GitHubRelease[]): PublishedRelease[] {
     const archiveName = `dbtablesketch-${name}-${upgradeTarget}.tar.gz`;
     const urlOf = (fileName: string) =>
       release.assets.find((asset) => asset.name === fileName)?.browser_download_url;
-    const archiveUrl = urlOf(archiveName);
+    const archiveUrl = urlOf(archiveName) ?? null;
     const sumsUrl = urlOf(sumsFileName);
-    if (archiveUrl === undefined || sumsUrl === undefined) {
-      const missingNames = [
-        ...(archiveUrl === undefined ? [archiveName] : []),
-        ...(sumsUrl === undefined ? [sumsFileName] : []),
-      ];
+    if (sumsUrl === undefined) {
       problems.push(
-        `the release ${name} has no ${missingNames.join(" and no ")}. While a release is being published its files are not there yet: that is no fault of the upgrade, so run this job again once they are`,
+        `the release ${name} has no ${sumsFileName}. While a release is being published its files are not there yet: that is no fault of the upgrade, so run this job again once they are`,
       );
       continue;
     }
@@ -112,14 +112,53 @@ async function download(url: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
+/** Runs a Docker command and gives what it prints. */
+function runDocker(commandArguments: string[]): string {
+  const finished = Bun.spawnSync(["docker", ...commandArguments], {
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (finished.exitCode !== 0) {
+    throw new Error(finished.stderr.toString().trim());
+  }
+  return finished.stdout.toString().trim();
+}
+
+/** Copies the server out of a release's image into a new folder; gives the path of the binary. */
+export function copyBinaryFromImage(
+  releaseName: string,
+  folder: string,
+  docker: (commandArguments: string[]) => string = runDocker,
+): string {
+  const image = `${imageName}:${releaseName}`;
+  try {
+    const containerId = docker(["create", "--quiet", "--platform", "linux/amd64", image]);
+    try {
+      mkdirSync(folder);
+      docker(["cp", `${containerId}:${binaryPathInImage}`, join(folder, binaryName)]);
+    } finally {
+      docker(["rm", containerId]);
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`The release ${releaseName} has no server in its image ${image}: ${reason}`, {
+      cause: error,
+    });
+  }
+  return join(folder, binaryName);
+}
+
 /**
  * Downloads a release's archive into a new folder and unpacks it there once its checksum is
- * right; gives the path of the binary.
+ * right, or takes the server out of its image when it has no archive; gives the path of the binary.
  */
 export async function downloadReleaseBinary(
   release: PublishedRelease,
   folder: string,
 ): Promise<string> {
+  if (release.archiveUrl === null) {
+    return copyBinaryFromImage(release.name, folder);
+  }
   const sha256Sums = new TextDecoder().decode(await download(release.sumsUrl));
   const archive = await download(release.archiveUrl);
   const problem = checksumProblem(release.archiveName, archive, sha256Sums);

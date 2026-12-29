@@ -287,7 +287,7 @@ Milestone 1.0.0:
 | A9 | `docs-in-the-palette` | NV-12 | A8 | 3 |
 | A10 | `files-with-the-diagram`: images and an HTML file | EX-13, EX-14 | A8 | 7 |
 | A11 | `offline-app` | PG-18 | A9, B9 | 6 |
-| A12 | `stable-release`: the docs of every feature, the checks that hold a stable back, the design preview out of the builds | WS-03.4, DR-08.4 to DR-08.6 | all others | 6 |
+| A12 | `stable-release`: the docs of every feature, the checks that hold a stable back, the files for Linux, macOS and Windows (D33), the design preview out of the builds | WS-03.4, DR-08.4 to DR-08.6 | all others | 6 |
 | B12 | `canvas-threads`: threads pinned on the canvas, beside the discussions | DS-11, DS-12, DS-13 | B6, B7 | 7 |
 | B13 | `own-ai-key`: a person's own key for the assistant | AI-13 | B5, B7 | 5 |
 | B8 | `diagram-lock` | DM-12 | B6, B7 | 6 |
