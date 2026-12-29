@@ -1110,6 +1110,10 @@ tests compare it with the router's table and with the answers:
   `Cache-Control: private, no-cache`; a matching `If-None-Match` gets 304, after
   the same checks as a 200. The tag is a hash of the server's version, the route,
   its form and level, and what the answer is made from (AP-10.1)
+- With `api_requests_per_minute` set, every answer of a route with a token has
+  `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and above
+  it the answer is 429 `rate_limited` with `Retry-After` (AP-10.4). The file, an
+  unknown path, another method and a closed API are not counted
 - A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
   a new answer field or code fails the tests until the file has it
 

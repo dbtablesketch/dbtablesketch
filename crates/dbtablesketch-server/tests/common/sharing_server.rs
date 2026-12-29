@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, Method, Request, StatusCode};
 use axum::response::Response;
 use dbtablesketch_server::build_router;
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::api::request_limit::RequestLimiter;
 use dbtablesketch_server::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use dbtablesketch_server::features::auth::password::PasswordHasher;
 use dbtablesketch_server::features::auth::session_service::FAILED_SIGN_IN_EVENT_CAPACITY;
@@ -141,6 +142,8 @@ pub struct SharingServer {
     pub failed_sign_in_events: Arc<AfterAnswerTasks>,
     /// Shared for the same reason.
     pub api_token_uses: Arc<AfterAnswerTasks>,
+    /// Shared for the same reason.
+    pub api_request_limiter: Arc<RequestLimiter>,
     /// What the requests told the open connections, of which this server has none.
     pub access_changes: Arc<RecordedAccessChanges>,
     pub owner_token: String,
@@ -156,6 +159,7 @@ impl SharingServer {
             sign_in_limiter: Arc::new(SignInLimiter::default()),
             failed_sign_in_events: Arc::new(AfterAnswerTasks::new(FAILED_SIGN_IN_EVENT_CAPACITY)),
             api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
+            api_request_limiter: Arc::new(RequestLimiter::default()),
             access_changes: Arc::new(RecordedAccessChanges::default()),
             owner_token: String::new(),
             member_token: String::new(),
@@ -185,6 +189,7 @@ impl SharingServer {
             sign_in_limiter: self.sign_in_limiter.clone(),
             failed_sign_in_events: self.failed_sign_in_events.clone(),
             api_token_uses: self.api_token_uses.clone(),
+            api_request_limiter: self.api_request_limiter.clone(),
             access_changes: self.access_changes.clone(),
             ..self.database.state()
         }

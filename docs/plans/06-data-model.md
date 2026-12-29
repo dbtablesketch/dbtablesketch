@@ -491,8 +491,8 @@ The REST API (Phase 4, D29):
   sessions. A key's row is written in the transaction that stores its diagram
 - The instance settings gain `api_open` (on), `api_requests_per_minute`
   (null: no limit) and `mcp_anonymous` (off), each for `/v1` and `/mcp` as D31
-  says. So far there are `api_tokens` and `api_open`; the keys and the other
-  settings come with the tasks that need them
+  says. So far there are `api_tokens`, `api_open` and
+  `api_requests_per_minute`; the keys and the other setting come with the tasks that need them
 - MCP (D31) has no table of its own. A tool that writes makes its key itself,
   `mcp`, a space and the SHA-256 of the tool's name and its arguments with
   sorted keys; no header can hold that space (AP-06.6)

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The instance section (/settings/instance, SV-05.1): the admin's settings for everyone on this
   // server, Public sign-up (SV-05.5), accounts by invitation (TM-01.5), the playground (PG-01.5) with its table cap (PG-02.1) and the
-  // expiry of its snapshot links (PG-05.1), the API for programs (AP-10.8), the update check mode (SV-08.1) and the days the audit
+  // expiry of its snapshot links (PG-05.1), the API for programs (AP-10.8) with its limit (AP-10.3), the update check mode (SV-08.1) and the days the audit
   // log keeps (SV-12.6), then Email
   // (SV-11, email-section.svelte), Single sign-on (TM-08, single-sign-on-section.svelte) and the Updates
   // section (SV-08.2, SV-08.6, SV-08.7): the running version, Check for updates and the last result.
@@ -84,6 +84,8 @@
   let tableCapText = $state("");
   let isSnapshotExpiryOn = $state(false);
   let isApiOpen = $state(true);
+  /** The API's limit as it is typed; empty is no limit. */
+  let apiLimitText = $state("");
   let updateCheck = $state<UpdateCheckMode>("off");
   /** The days as they are typed. */
   let auditDaysText = $state("");
@@ -100,9 +102,15 @@
   let checkProblem = $state<string | null>(null);
 
   /** The typed cap: null for none, NaN for a text that is no such number. */
-  const tableCap = $derived(tableCapText.trim() === "" ? null : wholeNumberOf(tableCapText));
+  const tableCap = $derived(optionalNumberOf(tableCapText));
+  /** The typed limit of the API, read as the cap is. */
+  const apiRequestsPerMinute = $derived(optionalNumberOf(apiLimitText));
   /** The typed days: NaN for a text that is no whole number, also for none. */
   const auditDays = $derived(wholeNumberOf(auditDaysText));
+
+  function optionalNumberOf(text: string): number | null {
+    return text.trim() === "" ? null : wholeNumberOf(text);
+  }
 
   function wholeNumberOf(text: string): number {
     const typedText = text.trim();
@@ -132,6 +140,9 @@
     }
     if (isApiOpen !== savedSettings.isApiOpen) {
       changedSettings.isApiOpen = isApiOpen;
+    }
+    if (apiRequestsPerMinute !== savedSettings.apiRequestsPerMinute) {
+      changedSettings.apiRequestsPerMinute = apiRequestsPerMinute;
     }
     if (updateCheck !== savedSettings.updateCheck) {
       changedSettings.updateCheck = updateCheck;
@@ -177,6 +188,7 @@
     tableCapText = settings.playgroundTableCap?.toString() ?? "";
     isSnapshotExpiryOn = settings.isSnapshotExpiryOn;
     isApiOpen = settings.isApiOpen;
+    apiLimitText = settings.apiRequestsPerMinute?.toString() ?? "";
     updateCheck = settings.updateCheck;
     auditDaysText = settings.auditDays.toString();
   }
@@ -232,11 +244,17 @@
     isSavedNoticeShown = false;
     fieldErrors = {};
     formProblem = null;
-    // JSON has no NaN: it would be sent as null, which is no cap.
+    // JSON has no NaN: it would be sent as null, which is no cap and no limit.
     if (Number.isNaN(tableCap)) {
       fieldErrors[instanceSettingWireKeys.playgroundTableCap] = {
         code: "playground_table_cap_invalid",
         message: labels.playgroundTableCapInvalid,
+      };
+    }
+    if (Number.isNaN(apiRequestsPerMinute)) {
+      fieldErrors[instanceSettingWireKeys.apiRequestsPerMinute] = {
+        code: "api_requests_per_minute_invalid",
+        message: labels.apiRequestsPerMinuteInvalid,
       };
     }
     if (Number.isNaN(auditDays)) {
@@ -362,6 +380,16 @@
             hint={labels.apiOpenHint}
             error={fieldErrors[instanceSettingWireKeys.isApiOpen]?.message}
             bind:isOn={isApiOpen}
+            onChange={changed}
+            isDisabled={isSaving}
+          />
+          <NumberSettingField
+            id="api-requests-per-minute"
+            settingKey={instanceSettingWireKeys.apiRequestsPerMinute}
+            label={labels.apiRequestsPerMinuteLabel}
+            hint={labels.apiRequestsPerMinuteHint}
+            error={fieldErrors[instanceSettingWireKeys.apiRequestsPerMinute]?.message}
+            bind:text={apiLimitText}
             onChange={changed}
             isDisabled={isSaving}
           />

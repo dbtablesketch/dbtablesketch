@@ -7,8 +7,8 @@ use std::convert::Infallible;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 use axum::extract::{ConnectInfo, FromRequestParts};
-use axum::http::HeaderMap;
 use axum::http::request::Parts;
+use axum::http::{Extensions, HeaderMap};
 
 use crate::state::AppState;
 
@@ -30,15 +30,22 @@ impl FromRequestParts<AppState> for ClientAddress {
     type Rejection = Infallible;
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Infallible> {
-        let connection_address = parts
-            .extensions
-            .get::<ConnectInfo<SocketAddr>>()
-            .map_or(UNKNOWN_CLIENT_ADDRESS, |ConnectInfo(address)| address.ip());
-        Ok(Self(client_address(
-            connection_address,
+        Ok(Self::of_request(
+            &parts.extensions,
             &parts.headers,
             state.trust_proxy,
-        )))
+        ))
+    }
+}
+
+impl ClientAddress {
+    /// The address of a request with these extensions and headers, for a layer, which has the whole
+    /// request.
+    pub fn of_request(extensions: &Extensions, headers: &HeaderMap, trust_proxy: bool) -> Self {
+        let connection_address = extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map_or(UNKNOWN_CLIENT_ADDRESS, |ConnectInfo(address)| address.ip());
+        Self(client_address(connection_address, headers, trust_proxy))
     }
 }
 

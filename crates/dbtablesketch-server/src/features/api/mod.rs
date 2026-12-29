@@ -10,6 +10,7 @@ pub mod handlers;
 pub mod json_body;
 pub mod openapi_document;
 pub mod reference;
+pub mod request_limit;
 pub mod route_rules;
 pub mod routes;
 pub mod schema_body;

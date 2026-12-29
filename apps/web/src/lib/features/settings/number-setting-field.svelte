@@ -1,6 +1,7 @@
 <script lang="ts">
   // One setting of /settings/instance that is a number, with its hint and its error below: the
-  // playground's table cap (PG-02.1) and the days the audit log keeps (SV-12.6).
+  // playground's table cap (PG-02.1), the API's limit (AP-10.3) and the days the audit log keeps
+  // (SV-12.6).
   type Props = {
     id: string;
     /** The setting's key in the API, which names its error too. */

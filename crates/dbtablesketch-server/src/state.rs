@@ -8,6 +8,7 @@ use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::after_answer::AfterAnswerTasks;
+use crate::features::api::request_limit::RequestLimiter;
 use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::api_tokens::service::API_TOKEN_USE_CAPACITY;
 use crate::features::audit::repository::AuditRepository;
@@ -124,6 +125,8 @@ pub struct AppState {
     pub api_tokens: Arc<dyn ApiTokenRepository>,
     /// The last uses of API tokens that wait to be stored, shared by every request (AP-01.8).
     pub api_token_uses: Arc<AfterAnswerTasks>,
+    /// The requests to `/v1` that count towards the admin's limit, shared by every request (AP-10.4).
+    pub api_request_limiter: Arc<RequestLimiter>,
     /// Where the playground's snapshots are stored (PG-07).
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored (SV-05).
@@ -221,6 +224,7 @@ impl AppState {
             embed_tokens: database.embed_tokens,
             api_tokens: database.api_tokens,
             api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
+            api_request_limiter: Arc::new(RequestLimiter::default()),
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
             audit: database.audit,

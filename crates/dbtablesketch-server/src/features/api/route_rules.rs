@@ -9,6 +9,7 @@ use axum::http::Method;
 use axum::middleware::from_fn_with_state;
 
 use super::closed_api::refuse_while_closed;
+use super::request_limit::RequestLimitService;
 use super::token_bearer::{TokenCheck, require_token};
 use crate::features::access::route_rules::DIAGRAM_PATH;
 use crate::features::access::ruled_router::{RuledRoute, RuledRouter};
@@ -120,7 +121,8 @@ impl V1Router {
         Self::below("", "V1_ROUTE_RULES (features/api/route_rules.rs)", rules)
     }
 
-    /// Adds a route that answers everybody, also while the API is closed.
+    /// Adds a route that answers everybody, also while the API is closed. The admin's limit does not
+    /// count it.
     ///
     /// # Panics
     ///
@@ -150,7 +152,8 @@ impl V1Router {
     }
 
     /// Adds a route that answers only while the API is open (AP-10.8), and only a working token with the
-    /// scope its row needs. Another method on its path is refused before either is looked at.
+    /// scope its row needs, as often as the admin's limit allows (AP-10.4). Another method on its path is
+    /// refused before any of it is looked at, and is not counted.
     ///
     /// # Panics
     ///
@@ -168,6 +171,7 @@ impl V1Router {
     {
         let api_tokens = ApiTokenService::from_ref(state);
         let instance_settings = InstanceSettingsService::from_ref(state);
+        let request_limit = RequestLimitService::from_ref(state);
         self.route_behind(
             method,
             path,
@@ -178,8 +182,10 @@ impl V1Router {
                 let token_check = TokenCheck {
                     api_tokens,
                     needed_scope,
+                    request_limit,
                 };
-                // The last layer is the first to see a request, so a closed API reads no token.
+                // The last layer is the first to see a request, so a closed API reads no token
+                // and counts nothing.
                 method_router
                     .route_layer(from_fn_with_state(token_check, require_token))
                     .route_layer(from_fn_with_state(instance_settings, refuse_while_closed))

@@ -13,9 +13,12 @@ use axum::http::header::{
 use axum::http::{Method, Request, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::routing::get;
+use dbtablesketch_server::features::api::closed_api::refuse_while_closed;
+use dbtablesketch_server::features::api::request_limit::RequestLimitService;
 use dbtablesketch_server::features::api::token_bearer::{TokenBearer, TokenCheck, require_token};
 use dbtablesketch_server::features::api_tokens::api_token::ApiTokenScope;
 use dbtablesketch_server::features::api_tokens::service::ApiTokenService;
+use dbtablesketch_server::features::instance::service::InstanceSettingsService;
 use time::Duration;
 use tower::ServiceExt;
 
@@ -153,11 +156,14 @@ async fn ap_01_4_the_check_names_the_scope_a_token_lacks() {
     let token_check = TokenCheck {
         api_tokens: ApiTokenService::from_ref(&state),
         needed_scope: ApiTokenScope::ReadWrite,
+        request_limit: RequestLimitService::from_ref(&state),
     };
+    let instance_settings = InstanceSettingsService::from_ref(&state);
     let answer_name = |token_bearer: TokenBearer| async move { token_bearer.person.name };
     let router: Router = Router::new()
         .route("/", get(answer_name))
-        .route_layer(from_fn_with_state(token_check, require_token));
+        .route_layer(from_fn_with_state(token_check, require_token))
+        .route_layer(from_fn_with_state(instance_settings, refuse_while_closed));
     for (scope, status, challenge) in [
         (
             "read",

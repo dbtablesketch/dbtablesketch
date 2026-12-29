@@ -4,7 +4,7 @@
     "title": "DBTableSketch API",
     "version": "1",
     "summary": "Read the diagrams of a DBTableSketch server from a program.",
-    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
+    "description": "A program reads with an API token what the token's person can open in one place: their own diagrams, or those of one team.\n\n**Tokens.** Send the token in the header `Authorization: Bearer <token>` with each request. Nothing else opens this API: no cookie and no parameter of the address. A token never opens more than its person can open at that moment.\n\n**Answers.** An answer is a JSON object with `data`, or with `error`, which has a `code` for the program and a `message` for a person. This description, the format of a patch and a schema as Markdown are the only answers without either. Besides the errors of each request, an address this API does not have answers 404 `not_found`, and another method on one it has answers 405 `method_not_allowed` with the header `Allow`.\n\n**Asking again.** Most answers have a header `ETag`. Send its value back in `If-None-Match`, and as long as the answer would be the same it is 304 without a body, which costs the server little.\n\n**Limits.** A server answers as many requests as it can, unless its admin has set how many a minute may have. Each token then has its own count, and requests without a working token count for the address they come from. The headers `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` say where the count stands. Above the limit the answer is 429 `rate_limited`: wait as many seconds as `Retry-After` says. An address that has sent too many requests without a working token is refused with every token for the rest of the minute. This description is never counted.\n\n**Web pages.** No answer lets a page of another site read it. Call the API from a server or a script, where nobody else can read the token.\n\n**Changes.** From version 1.0.0 of DBTableSketch on, nothing at `/v1` goes away or changes its meaning. Before that a beta can change it, and the changelog says so. New requests, fields, codes and values can come at any time, so a program should pass over what it does not know.",
     "license": { "name": "GNU Affero General Public License v3.0", "identifier": "AGPL-3.0-only" }
   },
   "servers": [{ "url": "/", "description": "The server this description comes from." }],
@@ -49,6 +49,11 @@
         "responses": {
           "200": {
             "description": "One page of diagrams.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/DiagramPage" },
@@ -80,6 +85,11 @@
           "409": { "$ref": "#/components/responses/SetupRequired" },
           "422": {
             "description": "`limit` or `cursor` cannot be read.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/InvalidPageError" },
@@ -98,6 +108,7 @@
               }
             }
           },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -122,7 +133,12 @@
         "responses": {
           "200": {
             "description": "The diagram.",
-            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/EntityTag" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/DiagramAnswer" },
@@ -151,6 +167,11 @@
           "403": { "$ref": "#/components/responses/Refused" },
           "404": {
             "description": "There is no such diagram, it is in another place than the token's, or the token's person cannot open it. The answer does not say which.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/NotFoundError" },
@@ -164,6 +185,7 @@
             }
           },
           "409": { "$ref": "#/components/responses/SetupRequired" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -202,7 +224,10 @@
             "description": "The schema.",
             "headers": {
               "ETag": { "$ref": "#/components/headers/EntityTag" },
-              "Vary": { "$ref": "#/components/headers/VaryAccept" }
+              "Vary": { "$ref": "#/components/headers/VaryAccept" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
             },
             "content": {
               "application/json": {
@@ -343,13 +368,21 @@
             "description": "The answer with the `ETag` of `If-None-Match` is still the one. It has no body.",
             "headers": {
               "ETag": { "$ref": "#/components/headers/EntityTag" },
-              "Vary": { "$ref": "#/components/headers/VaryAccept" }
+              "Vary": { "$ref": "#/components/headers/VaryAccept" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
             }
           },
           "401": { "$ref": "#/components/responses/Unauthenticated" },
           "403": { "$ref": "#/components/responses/Refused" },
           "404": {
             "description": "There is no such diagram, it is in another place than the token's, or the token's person cannot open it. The answer does not say which.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/NotFoundError" },
@@ -362,6 +395,11 @@
           "409": { "$ref": "#/components/responses/SetupRequired" },
           "422": {
             "description": "`level` or `format` cannot be read.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/InvalidSchemaQueryError" },
@@ -377,6 +415,7 @@
               }
             }
           },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -407,7 +446,12 @@
         "responses": {
           "200": {
             "description": "The document.",
-            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/EntityTag" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -471,6 +515,11 @@
           },
           "404": {
             "description": "There is no such diagram, it is in another place than the token's, or the token's person cannot open it. The answer does not say which.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -488,6 +537,7 @@
           "409": {
             "$ref": "#/components/responses/SetupRequired"
           },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": {
             "$ref": "#/components/responses/InternalError"
           }
@@ -516,7 +566,12 @@
         "responses": {
           "200": {
             "description": "The types.",
-            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/EntityTag" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/DataTypesAnswer" },
@@ -546,6 +601,11 @@
           "409": { "$ref": "#/components/responses/SetupRequired" },
           "422": {
             "description": "`dialect` is missing or names no database the app has.",
+            "headers": {
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/InvalidDialectError" },
@@ -564,6 +624,7 @@
               }
             }
           },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         }
       }
@@ -577,13 +638,19 @@
         "responses": {
           "200": {
             "description": "A JSON Schema document (draft 2020-12).",
-            "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } },
+            "headers": {
+              "ETag": { "$ref": "#/components/headers/EntityTag" },
+              "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+              "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+              "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+            },
             "content": { "application/json": { "schema": { "type": "object" } } }
           },
           "304": { "$ref": "#/components/responses/NotModified" },
           "401": { "$ref": "#/components/responses/Unauthenticated" },
           "403": { "$ref": "#/components/responses/Refused" },
           "409": { "$ref": "#/components/responses/SetupRequired" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
           "500": { "$ref": "#/components/responses/InternalError" }
         },
         "parameters": [{ "$ref": "#/components/parameters/IfNoneMatch" }]
@@ -612,6 +679,18 @@
         "required": true,
         "schema": { "type": "string" }
       },
+      "RateLimitLimit": {
+        "description": "How many requests one minute may have. Only there when the admin of the server has set a limit.",
+        "schema": { "type": "integer", "minimum": 1 }
+      },
+      "RateLimitRemaining": {
+        "description": "How many requests are left in this minute. Only there when the admin of the server has set a limit.",
+        "schema": { "type": "integer", "minimum": 0 }
+      },
+      "RateLimitReset": {
+        "description": "When the count begins anew, as Unix time in seconds. Only there when the admin of the server has set a limit.",
+        "schema": { "type": "integer" }
+      },
       "EntityTag": {
         "description": "What this answer was made from, as a short text. Send it back in `If-None-Match` to ask whether the answer is still the same.",
         "required": true,
@@ -622,6 +701,9 @@
       "Unauthenticated": {
         "description": "`unauthenticated`: the request has no token. `invalid_token`: the token does not work. It is unknown, revoked or expired, and the answer does not say which.",
         "headers": {
+          "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+          "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+          "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" },
           "WWW-Authenticate": {
             "description": "`Bearer`, with `error=\"invalid_token\"` when the request had a token.",
             "required": true,
@@ -642,6 +724,11 @@
       },
       "Refused": {
         "description": "`api_closed`: the admin of the server has turned the API off. `sign_in_again`: the token rests, since its person has no password that works here and last signed in more than 30 days ago. It works again once they have signed in.",
+        "headers": {
+          "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+          "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+          "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+        },
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/RefusedError" },
@@ -649,6 +736,30 @@
               "error": {
                 "code": "api_closed",
                 "message": "The admin of this instance has turned the API off."
+              }
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "The admin of the server allows only so many requests a minute, and this one was above it. Nothing was done for it.",
+        "headers": {
+          "Retry-After": {
+            "description": "In how many seconds a request is answered again.",
+            "required": true,
+            "schema": { "type": "integer", "minimum": 1 }
+          },
+          "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+          "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+          "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/RateLimitedError" },
+            "example": {
+              "error": {
+                "code": "rate_limited",
+                "message": "Too many requests in this minute. Try again later."
               }
             }
           }
@@ -681,7 +792,12 @@
       },
       "NotModified": {
         "description": "The answer with the `ETag` of `If-None-Match` is still the one. It has no body.",
-        "headers": { "ETag": { "$ref": "#/components/headers/EntityTag" } }
+        "headers": {
+          "ETag": { "$ref": "#/components/headers/EntityTag" },
+          "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
+          "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
+          "X-RateLimit-Reset": { "$ref": "#/components/headers/RateLimitReset" }
+        }
       }
     },
     "schemas": {
@@ -1337,6 +1453,20 @@
             "required": ["code", "message"],
             "properties": {
               "code": { "type": "string", "enum": ["api_closed", "sign_in_again"] },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "RateLimitedError": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string", "enum": ["rate_limited"] },
               "message": { "type": "string" }
             }
           }

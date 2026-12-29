@@ -1332,6 +1332,10 @@ export const messages = {
     apiOpenLabel: "API for programs",
     apiOpenHint:
       "Programs can list diagrams and read what one of them is, at /v1 with an API token. While it is off, every request there is refused. The tokens are kept and work again once it is on.",
+    apiRequestsPerMinuteLabel: "API requests per minute",
+    apiRequestsPerMinuteHint:
+      "Keeps one program from taking the server for itself: the most requests a minute with one API token, from 1 to 100000. Requests without a working token are counted for the address they come from. Leave it empty for no limit.",
+    apiRequestsPerMinuteInvalid: "Give a whole number from 1 to 100000, or nothing for no limit.",
     auditDaysLabel: "Keep log for days",
     auditDaysHint:
       "How long the audit log of this server and those of its teams keep an event, from 30 to 3650 days. Older events are deleted once a day.",

@@ -32,6 +32,13 @@ pub const SNAPSHOT_EXPIRY_KEY: &str = "snapshot_expiry";
 /// Whether `/v1` answers programs with an API token (AP-10.8).
 pub const API_OPEN_KEY: &str = "api_open";
 
+/// The most requests to `/v1` within a minute for one token or one client address, or null for no limit
+/// (AP-10.3).
+pub const API_REQUESTS_PER_MINUTE_KEY: &str = "api_requests_per_minute";
+
+/// The highest limit an admin may set (AP-10.3).
+const HIGHEST_API_REQUESTS_PER_MINUTE: u32 = 100_000;
+
 /// How the server checks for a newer release (SV-08.1): `off`, `manual` or `daily`.
 pub const UPDATE_CHECK_KEY: &str = "update_check";
 
@@ -97,6 +104,12 @@ pub const INSTANCE_SETTINGS: &[SettingDefinition] = &[
         key: API_OPEN_KEY,
         default_value: api_open_default,
         check: check_api_open,
+        shows_value_in_log: true,
+    },
+    SettingDefinition {
+        key: API_REQUESTS_PER_MINUTE_KEY,
+        default_value: api_requests_per_minute_default,
+        check: check_api_requests_per_minute,
         shows_value_in_log: true,
     },
     SettingDefinition {
@@ -174,6 +187,9 @@ pub struct InstanceSettings {
     pub snapshot_expiry: bool,
     /// Whether `/v1` answers programs with an API token (AP-10.8).
     pub api_open: bool,
+    /// The most requests to `/v1` within a minute for one token or one client address, `None` for no
+    /// limit (AP-10.3).
+    pub api_requests_per_minute: Option<u32>,
     /// How the server checks for a newer release (SV-08).
     pub update_check: UpdateCheckMode,
     /// How many days the audit log keeps an event (SV-12.6).
@@ -210,6 +226,9 @@ impl InstanceSettings {
                 .get(API_OPEN_KEY)
                 .and_then(Value::as_bool)
                 .unwrap_or(true),
+            api_requests_per_minute: values
+                .get(API_REQUESTS_PER_MINUTE_KEY)
+                .and_then(requests_per_minute_of),
             update_check: values
                 .get(UPDATE_CHECK_KEY)
                 .and_then(Value::as_str)
@@ -332,6 +351,29 @@ fn check_api_open(value: &Value) -> Result<(), FieldError> {
     check_boolean(API_OPEN_KEY, value)
 }
 
+fn api_requests_per_minute_default() -> Value {
+    Value::Null
+}
+
+fn check_api_requests_per_minute(value: &Value) -> Result<(), FieldError> {
+    if value.is_null() || requests_per_minute_of(value).is_some() {
+        return Ok(());
+    }
+    Err(FieldError {
+        field: Cow::Borrowed(API_REQUESTS_PER_MINUTE_KEY),
+        code: "api_requests_per_minute_invalid",
+        message: "Give a whole number from 1 to 100000, or nothing for no limit.",
+    })
+}
+
+/// The limit a value gives, `None` when it is not a whole number from 1 to 100000.
+fn requests_per_minute_of(value: &Value) -> Option<u32> {
+    value
+        .as_u64()
+        .and_then(|request_count| u32::try_from(request_count).ok())
+        .filter(|request_count| (1..=HIGHEST_API_REQUESTS_PER_MINUTE).contains(request_count))
+}
+
 fn check_boolean(key: &'static str, value: &Value) -> Result<(), FieldError> {
     if value.is_boolean() {
         return Ok(());
@@ -403,6 +445,7 @@ mod tests {
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
                 "api_open": true,
+                "api_requests_per_minute": null,
                 "update_check": "off",
                 "audit_days": 365,
             })
@@ -416,6 +459,7 @@ mod tests {
                 playground_table_cap: None,
                 snapshot_expiry: false,
                 api_open: true,
+                api_requests_per_minute: None,
                 update_check: UpdateCheckMode::Off,
                 audit_days: 365,
             }
@@ -441,6 +485,7 @@ mod tests {
                 "playground_table_cap": null,
                 "snapshot_expiry": false,
                 "api_open": true,
+                "api_requests_per_minute": null,
                 "update_check": "off",
                 "audit_days": 365,
             })

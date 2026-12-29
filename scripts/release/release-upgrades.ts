@@ -71,6 +71,8 @@ const changedSettings: JsonObject = {
   playground_open: false,
   playground_table_cap: 40,
   snapshot_expiry: true,
+  api_open: false,
+  api_requests_per_minute: 600,
   // Not "daily", with which the server asks GitHub by itself.
   update_check: "manual",
   audit_days: 90,

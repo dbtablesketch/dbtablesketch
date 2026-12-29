@@ -57,6 +57,7 @@ use dbtablesketch_server::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::api::request_limit::RequestLimiter;
 use dbtablesketch_server::features::api_tokens::repository::{
     ApiTokenRepository, FoundApiToken, NewApiToken, StoredApiToken, TeamApiToken,
     api_token_not_found,
@@ -1902,6 +1903,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         embed_tokens: Arc::new(NoEmbedTokenRepository),
         api_tokens: Arc::new(NoApiTokenRepository),
         api_token_uses: Arc::new(AfterAnswerTasks::new(API_TOKEN_USE_CAPACITY)),
+        api_request_limiter: Arc::new(RequestLimiter::default()),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
         audit: Arc::new(NoAuditRepository),
