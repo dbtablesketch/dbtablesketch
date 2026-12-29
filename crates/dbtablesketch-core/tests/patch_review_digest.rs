@@ -1,7 +1,9 @@
 //! The digest of a review (D30): the same for the same listed changes, another one as soon as
-//! anything listed is another, and nothing of the layout in it. The value itself is held for the
-//! native and the WebAssembly core by the conformance check "PR-03.5 patch.review lists ...".
+//! anything listed is another, and nothing of the layout in it. The value itself is held by
+//! `packages/core-protocol/fixtures/patch-digest/`, which the server's tests and the conformance suite
+//! of the WebAssembly core read too.
 
+use dbtablesketch_core::protocol::Bytes;
 use dbtablesketch_core::{Core, CoreEnvironment};
 use serde_json::{Value, json};
 
@@ -103,6 +105,20 @@ fn it_is_sha_256_in_lowercase_hex() {
     assert_eq!(digest.len(), 64);
     let is_hex = |character: char| matches!(character, '0'..='9' | 'a'..='f');
     assert!(digest.chars().all(is_hex), "{digest}");
+}
+
+#[test]
+fn every_build_of_the_core_makes_the_digest_of_the_shared_patch() {
+    let text = include_str!("../../../packages/core-protocol/fixtures/patch-digest/blog.json");
+    let fixture: Value = serde_json::from_str(text).expect("the fixture is JSON");
+    let document = fixture["document"].to_string();
+    let mut session = shop();
+    let bytes = Bytes::marker_of(document.as_bytes());
+    session.call("open", json!({ "bytes": bytes }));
+    assert_eq!(
+        session.digest(fixture["ops"].clone()),
+        fixture["digest"].as_str().expect("a digest")
+    );
 }
 
 #[test]

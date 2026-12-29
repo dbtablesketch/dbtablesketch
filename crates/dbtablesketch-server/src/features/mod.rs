@@ -23,6 +23,7 @@ pub mod live;
 pub mod notifications;
 pub mod password_reset;
 pub mod playground;
+pub mod proposals;
 pub(crate) mod rate_limit;
 pub(crate) mod request_fields;
 pub mod sharing;

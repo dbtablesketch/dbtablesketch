@@ -72,18 +72,24 @@ pub struct KeyedRequest {
     pub body_hash: String,
 }
 
+/// What the first request with a key made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MadeByKey {
+    /// The diagram with this id.
+    Diagram(String),
+    /// The proposal with this id (AP-07.3).
+    Proposal(String),
+}
+
 /// What a key is when a request comes with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeyState {
-    /// It was free and is this request's now, which either stores its diagram with it or frees it.
+    /// It was free and is this request's now, which either stores what it makes with it or frees it.
     Taken,
     /// The first request with it still runs.
     Running,
-    /// The first request with it made this diagram.
-    Made {
-        /// The diagram's id.
-        diagram_id: String,
-    },
+    /// The first request with it made this.
+    Made(MadeByKey),
     /// The first request with it had another body.
     OtherBody,
 }
@@ -94,7 +100,7 @@ pub struct StoredKey {
     /// The hash of the first request's body.
     pub body_hash: String,
     /// What the first request made, `None` while it runs.
-    pub diagram_id: Option<String>,
+    pub made: Option<MadeByKey>,
     /// When the first request came.
     pub created_at: OffsetDateTime,
 }
@@ -107,17 +113,18 @@ impl StoredKey {
         }
         Some(if self.body_hash != body_hash {
             KeyState::OtherBody
-        } else if let Some(diagram_id) = self.diagram_id {
-            KeyState::Made { diagram_id }
+        } else if let Some(made) = self.made {
+            KeyState::Made(made)
         } else {
             KeyState::Running
         })
     }
 }
 
-/// Where keys are stored. They go with their token and with the diagram they made. A key gets its
-/// diagram in the transaction that stores it, by
-/// [`crate::features::diagrams::repository::DiagramRepository::create_for_key`].
+/// Where keys are stored. They go with their token and with what they made. A key gets that in the
+/// transaction that stores it, by
+/// [`crate::features::diagrams::repository::DiagramRepository::create_for_key`] or
+/// [`crate::features::proposals::repository::ProposalRepository::add_proposal`].
 #[async_trait]
 pub trait IdempotencyKeyRepository: Send + Sync {
     /// Takes the key when it is free or too old to count, and answers what it was. Of two requests at the
@@ -128,7 +135,7 @@ pub trait IdempotencyKeyRepository: Send + Sync {
         now: OffsetDateTime,
     ) -> Result<KeyState, AppError>;
 
-    /// Frees the key of a request that made nothing. One that has a diagram stays.
+    /// Frees the key of a request that made nothing. One that made something stays.
     async fn free_idempotency_key(&self, request: &KeyedRequest) -> Result<(), AppError>;
 
     /// Frees every key whose request has made nothing so far, and answers how many.
@@ -158,14 +165,14 @@ impl FromRef<AppState> for IdempotencyService {
 }
 
 impl IdempotencyService {
-    /// Takes the key for this request: `None` when it is the first and has to do its work, and else the id
-    /// of the diagram the first one made. 409 `still_creating` while that runs, 422
+    /// Takes the key for this request: `None` when it is the first and has to do its work, and else what
+    /// the first one made. 409 `still_creating` while that runs, 422
     /// `idempotency_key_reused` when it had another body.
-    pub async fn take(&self, request: &KeyedRequest) -> Result<Option<String>, AppError> {
+    pub async fn take(&self, request: &KeyedRequest) -> Result<Option<MadeByKey>, AppError> {
         let now = self.clock.now();
         match self.keys.take_idempotency_key(request, now).await? {
             KeyState::Taken => Ok(None),
-            KeyState::Made { diagram_id } => Ok(Some(diagram_id)),
+            KeyState::Made(made) => Ok(Some(made)),
             KeyState::Running => Err(AppError::still_creating()),
             KeyState::OtherBody => Err(AppError::IdempotencyKeyReused),
         }

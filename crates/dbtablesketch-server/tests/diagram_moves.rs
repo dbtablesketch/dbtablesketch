@@ -32,7 +32,7 @@ const COLLEAGUE_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000003";
 const GUEST_USER_ID: &str = "0193b8a0-0000-7000-8000-000000000004";
 
 /// The tables whose rows stay with a diagram that moves.
-const STAYING_TABLES: [&str; 9] = [
+const STAYING_TABLES: [&str; 10] = [
     "api_idempotency_keys",
     "diagram_batches",
     "diagram_discussion_reads",
@@ -42,6 +42,7 @@ const STAYING_TABLES: [&str; 9] = [
     "diagram_thumbnails",
     "diagram_versions",
     "discussion_threads",
+    "proposals",
 ];
 
 /// The tables whose rows a diagram loses when it moves.
@@ -374,6 +375,12 @@ async fn fill_library(team_server: &TeamServer) {
          '2026-12-13T09:30:00Z', '2027-12-13T09:30:00Z' FROM users WHERE role = 'admin'",
         "INSERT INTO api_idempotency_keys (token_id, key, body_hash, diagram_id, created_at) \
          SELECT 'token', 'key', 'hash', id, '2026-12-13T09:30:00Z' FROM diagrams",
+        "INSERT INTO proposals (id, diagram_id, title, patch, first_changes, added_count, \
+         changed_count, removed_count, layout_count, sent_by, sent_through, created_at, \
+         expires_at, state) \
+         SELECT 'proposal', diagrams.id, 'Add tags', '[]', '{}', 1, 0, 0, 0, users.id, 'api', \
+         '2026-12-13T09:30:00Z', '2027-01-12T09:30:00Z', 'open' \
+         FROM diagrams CROSS JOIN users WHERE users.role = 'admin'",
     ] {
         database.execute(sql, &[]).await;
     }

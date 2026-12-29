@@ -1,6 +1,7 @@
 // A link with changes (PG-04.3, 09-core-interface.md, Editing), whose whole diagram is in
 // fixtures/link-patch/, and the review of a patch for a diagram that has objects (D30, Tools). Here
 // only what the requests promise around them.
+import patchDigest from "../../fixtures/patch-digest/blog.json";
 import type { Operation } from "../../src/index";
 import { expect } from "../conformance-session";
 import {
@@ -177,17 +178,8 @@ export const patchChecks: ConformanceCheck[] = [
     requires: ["patch.review"],
     covers: { requests: ["patch.review"], errors: ["invalid_request"] },
     async run(session) {
-      await session.call("open", { bytes: encodeDocument(blogDiagramWithGroupAndNote()) });
-      const ops = [
-        { op: "schema.add", schema: { id: "sales", name: "sales" } },
-        { op: "table.update", id: "t-users", set: { name: "accounts", color: "#22c55e" } },
-        {
-          op: "column.update",
-          id: "c-users-email",
-          set: { type: { name: "varchar", params: [320], array_dims: 0 } },
-        },
-        { op: "layout.move", moves: [{ id: "t-users", x: 40, y: 80 }] },
-      ] satisfies Operation[];
+      await session.call("open", { bytes: encodeDocument(patchDigest.document) });
+      const ops = patchDigest.ops as unknown as Operation[];
       const first = await session.call("patch.review", { ops });
       expect(
         sameJson(first.schemas.added, [{ kind: "schema", id: "sales", name: "sales" }]),
@@ -207,11 +199,8 @@ export const patchChecks: ConformanceCheck[] = [
         first.new_issues.errors.length === 0 && first.solved_issues.errors.length === 0,
         "a rename made or solved an error",
       );
-      // SHA-256 of the text that 09-core-interface.md describes, worked out outside the core.
-      expect(
-        first.digest === "89c184c84452836d61b148dfea01080f7e6aeb11eb10e948a551e60dae612a57",
-        `the digest is ${first.digest}`,
-      );
+      // The server's tests hold its core to the same value (fixtures/patch-digest/README.md).
+      expect(first.digest === patchDigest.digest, `the digest is ${first.digest}`);
 
       const { added, changed, removed, schemas } = first;
       const first_changes = { added, changed, removed, schemas };

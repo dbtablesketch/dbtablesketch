@@ -19,11 +19,17 @@ use dbtablesketch_server::infrastructure::db::{
 };
 use sqlx::migrate::Migrator;
 
-use common::{TestDatabase, TestDatabaseKind, fresh_data_folder, test_database};
+use common::{TestDatabase, TestDatabaseKind, fresh_data_folder, old_test_database, test_database};
 
 /// A version no build of DBTableSketch has yet, standing for a migration a newer version added.
 /// The statements that write it below hold it as written.
 const NEWER_MIGRATION_VERSION: i64 = 9999;
+
+/// The last migration of a server without tagged versions.
+const LAST_MIGRATION_BEFORE_VERSIONS: i64 = 7;
+
+/// The last migration of a server without proposals.
+const LAST_MIGRATION_BEFORE_PROPOSALS: i64 = 25;
 
 fn settings_for(data_dir: PathBuf) -> Settings {
     Settings {
@@ -188,38 +194,27 @@ async fn sv_07_3_a_second_start_applies_no_migration() {
 // AC: SV-07.3
 #[tokio::test]
 async fn sv_07_3_a_database_from_before_versions_gets_their_table_and_keeps_its_diagrams() {
-    let mut database = test_database("migrations-before-versions").await;
-    // The database as the version before migration 8 left it, with one diagram.
-    database.execute("DROP TABLE diagram_versions", &[]).await;
-    let forgotten_migrations = database
-        .execute("DELETE FROM _sqlx_migrations WHERE version = 8", &[])
-        .await;
-    assert_eq!(forgotten_migrations, 1);
+    let old_database =
+        old_test_database("migrations-before-versions", LAST_MIGRATION_BEFORE_VERSIONS).await;
     let stored_at = "2026-12-13T09:30:00Z";
-    database
+    old_database
         .execute(
             "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) \
              VALUES ('user', 'Ada Lovelace', 'ada@example.com', 'not-a-hash', 'member', ?, ?)",
             &[stored_at, stored_at],
         )
         .await;
-    database
+    old_database
         .execute(
-            "INSERT INTO diagrams (id, owner_user_id, revision, name, description, dialect, \
-             table_count, created_at, updated_at) \
-             VALUES ('diagram', 'user', 7, 'Caf\u{e9}', '', 'postgresql', 0, ?, ?)",
+            "INSERT INTO diagrams (id, owner_user_id, revision, document, name, description, \
+             dialect, table_count, created_at, updated_at) \
+             VALUES ('diagram', 'user', 7, '{\"name\" : \"Caf\u{e9}\"}', 'Caf\u{e9}', '', \
+             'postgresql', 0, ?, ?)",
             &[stored_at, stored_at],
         )
         .await;
-    database
-        .execute(
-            "INSERT INTO diagram_documents (diagram_id, revision, document) \
-             VALUES ('diagram', 7, '{\"name\" : \"Caf\u{e9}\"}')",
-            &[],
-        )
-        .await;
 
-    database.reopen().await;
+    let database = old_database.upgrade().await;
 
     let diagram = database
         .database
@@ -237,6 +232,47 @@ async fn sv_07_3_a_database_from_before_versions_gets_their_table_and_keeps_its_
         .await
         .expect("the versions are read");
     assert_eq!(versions, Vec::new());
+}
+
+// AC: SV-07.3
+#[tokio::test]
+async fn sv_07_3_the_keys_from_before_proposals_stay_with_what_they_made() {
+    let old_database = old_test_database(
+        "migrations-before-proposals",
+        LAST_MIGRATION_BEFORE_PROPOSALS,
+    )
+    .await;
+    for statement in [
+        "INSERT INTO users (id, name, email, password_hash, role, created_at, updated_at) \
+         VALUES ('user', 'Ada Lovelace', 'ada@example.com', 'not-a-hash', 'member', \
+         '2026-12-13T09:30:00Z', '2026-12-13T09:30:00Z')",
+        "INSERT INTO diagrams (id, owner_user_id, creator_user_id, revision, name, description, \
+         dialect, table_count, created_at, updated_at) \
+         VALUES ('diagram', 'user', 'user', 1, 'Shop', '', 'postgresql', 0, \
+         '2026-12-13T09:30:00Z', '2026-12-13T09:30:00Z')",
+        "INSERT INTO api_tokens (id, token_hash, last_characters, name, user_id, scope, \
+         created_at, expires_at) VALUES ('token', 'hash', 'last', 'Script', 'user', \
+         'read_write', '2026-12-13T09:30:00Z', '2027-12-13T09:30:00Z')",
+        "INSERT INTO api_idempotency_keys (token_id, key, body_hash, diagram_id, created_at) \
+         VALUES ('token', 'made', 'hash', 'diagram', '2026-12-13T09:30:00Z'), \
+         ('token', 'running', 'hash', NULL, '2026-12-13T09:30:00Z')",
+    ] {
+        old_database.execute(statement, &[]).await;
+    }
+
+    let database = old_database.upgrade().await;
+
+    let keys = database
+        .text_rows(
+            "SELECT key, COALESCE(diagram_id, 'none'), COALESCE(proposal_id, 'none') \
+             FROM api_idempotency_keys ORDER BY key",
+            &[],
+        )
+        .await;
+    assert_eq!(
+        keys,
+        [["made", "diagram", "none"], ["running", "none", "none"]]
+    );
 }
 
 // AC: SV-07.3

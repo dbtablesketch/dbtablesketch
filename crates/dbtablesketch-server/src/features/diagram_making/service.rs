@@ -11,7 +11,7 @@ use super::import_places::ImportPlaces;
 use super::{DiagramInput, MadeDiagram, MakingError, make_diagram};
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
-use crate::features::api::idempotency::{IdempotencyService, KeyedRequest};
+use crate::features::api::idempotency::{IdempotencyService, KeyedRequest, MadeByKey};
 use crate::features::auth::clock::Clock;
 use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
@@ -110,11 +110,16 @@ impl DiagramMakingService {
         order: DiagramOrder,
         keyed_request: KeyedRequest,
     ) -> Result<StoredMadeDiagram, MakingError> {
-        if let Some(diagram_id) = self.idempotency.take(&keyed_request).await? {
-            return self
-                .find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
-                .await
-                .map_err(Into::into);
+        match self.idempotency.take(&keyed_request).await? {
+            None => {}
+            Some(MadeByKey::Diagram(diagram_id)) => {
+                return self
+                    .find_first_diagram(&creator, team_id.as_deref(), &diagram_id)
+                    .await
+                    .map_err(Into::into);
+            }
+            // The same body was sent to another route (AP-07.3).
+            Some(MadeByKey::Proposal(_)) => return Err(AppError::IdempotencyKeyReused.into()),
         }
         let service = self.clone();
         let taken_request = keyed_request.clone();

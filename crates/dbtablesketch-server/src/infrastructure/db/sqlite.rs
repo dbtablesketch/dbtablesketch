@@ -16,6 +16,7 @@ mod idempotency_keys;
 mod invitations;
 mod notifications;
 mod password_resets;
+mod proposals;
 mod provider_memberships;
 mod single_sign_on;
 mod teams;
@@ -34,7 +35,7 @@ use time::OffsetDateTime;
 use self::audit_events::{insert_audit_event, insert_diagram_event};
 use self::discussions::keep_last_names;
 use self::documents::read_removed_objects;
-use self::idempotency_keys::give_key_its_diagram;
+use self::idempotency_keys::give_key_what_it_made;
 use self::invitations::find_by_token_hash;
 use super::diagram_list_sql::{
     DiagramListRow, SQLITE_PAGE, diagram_list_entries, diagram_list_entry, list_statement,
@@ -56,7 +57,7 @@ use crate::features::access::repository::{AccessRepository, PersonOnDiagram};
 use crate::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
-use crate::features::api::idempotency::KeyedRequest;
+use crate::features::api::idempotency::{KeyedRequest, MadeByKey};
 use crate::features::audit::event::{
     AccountWay, AuditDetails, AuditEvent, AuditSource, SignInFailure,
 };
@@ -859,7 +860,8 @@ impl SqliteDatabase {
         }
         // The last lock it takes, so it never waits for whoever deletes the key.
         if let Some(keyed_request) = keyed_request {
-            give_key_its_diagram(&mut transaction, keyed_request, &new_diagram.id).await?;
+            let made = MadeByKey::Diagram(new_diagram.id.clone());
+            give_key_what_it_made(&mut transaction, keyed_request, &made).await?;
         }
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(CreateOutcome::Created {

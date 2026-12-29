@@ -72,7 +72,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 Where proposals are kept
+- [x] Part 1 Where proposals are kept (2026-12-30)
 - [ ] Part 2 A patch tried on a copy
 - [ ] Part 3 Sent and read through /v1
 - [ ] Part 4 Read, declined, reopened, deleted
@@ -90,15 +90,27 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-29, adviser): an apply that would change nothing answers 409 `no_changes`, the code sending has for it. Reason: PR-04.6 needs an answer of its own beside `proposal_does_not_fit`.
 - D6 (2026-12-29, adviser): a proposal's `table.add` may carry `records` (the open question of `patch-contract-and-prompts`): they are part of a new object, which the review lists whole and the digest covers. D30's rule is about rows that are there. Part 2 checks that they are in `added` and in the digest, and hands to `proposals-panel` that the review has to say how many there are.
 - D7 (2026-12-29, adviser): the live message `proposal` (`docs/plans/09-core-interface.md`) is built here, with the writes that cause it; PR-02.2 stays `proposals-panel`'s.
+- D8 (2026-12-30, part 1): the table has four columns more than the plan had, `added_count`, `changed_count`, `removed_count` and `layout_count`. Reason: AP-07.4 answers the counts as sent, `first_changes` does not have the layout, and reading them must not read megabytes.
+- D9 (2026-12-30, part 1): `expires_at` is cut to whole seconds, 30 days after the sending. Reason: the times are compared as text in both databases, and texts with and without a part below a second are not in their order. A proposal can so expire up to a second early, never late.
+- D10 (2026-12-30, part 1): reopening one that is open answers it as it is and writes nothing, its expiry neither. Reason: PR-04.6 speaks of closed ones, and a second click must not give more time.
+- D11 (2026-12-30, part 1): there is no lock of its own on a proposal's row: every write locks the diagram's row first, which is enough. `06-data-model.md` says so now.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 8.
-- For part 1: start from this README and the part's Code section.
-- For part 1: `api_idempotency_keys` (migration 0025) has no `proposal_id` yet, and its statements tell a running key by `diagram_id IS NULL` (`idempotency_key_sql.rs`): the Handoff of `docs/plans/tasks/api-creating/README.md` (in `archive/` after its fold) says what has to change.
-- For part 1: `assistant-server` (#1366) runs beside this task and has a migration of its own, 0026 once it brings develop in. Take 0026 here too; whichever task merges second moves its number up.
+- Done: part 1. Proposals are stored, listed, found, declined, reopened and deleted on both databases, and one fixed digest is compared in the core's, the server's and the conformance tests.
+- The port: `ProposalRepository` in `features/proposals/repository.rs`, `proposals` in `AppState`, `NoProposalRepository` in `tests/common/mod.rs`. Every call takes `now`. An outcome is an enum (`AddOutcome`, `DeclineOutcome`, `ReopenOutcome`), not an error: there is no `too_many_proposals` or `proposal_closed` in `error.rs` yet, parts 3 and 4 add them. `NotOpen` and `AlreadyOpen` carry the whole entry, so the state and who closed it are in it.
+- For part 2: `try_patch` hands over what `NewProposal` has: `patch`, `first_changes` and `ChangeCounts` (`added`, `changed` and `removed` with the named schemas).
+- For part 3: `add_proposal` takes the `KeyedRequest` and gives the key its proposal in the same transaction. `IdempotencyService::take` answers a `MadeByKey` (`Diagram` or `Proposal`); a diagram's request that finds a proposal answers `idempotency_key_reused` already (`diagram_making/service.rs`), the other direction is part 3's, and so is a test through the routes. `find_proposal_entry` finds one by its id alone, without the patch.
+- For part 4: a list is in the order of the ids, so `after` is the id of the last entry; an id is made by the clock's UUID v7. `delete_proposal` takes the check for `comment` and judges `edit` itself for somebody else's.
+- For part 5: an apply writes `state`, `closed_at`, `closed_by`, `applied_revision` and `applied_version_id`; the table refuses `applied` without a revision. The version has to be stored before the proposal names it. `state_at` and `proposal_sql.rs` read it already.
+- For parts 3 to 8: `proposals` is in `STAYING_TABLES` of `tests/diagram_moves.rs`, and `proposal_store` and `proposal_digest` are in `scripts/ci/server-tests-on-both-databases.ts`.
+- The migration is 0026 in both folders. `assistant-server` (#1366) has one too: whichever merges second moves its number up, and with it `LAST_MIGRATION_BEFORE_PROPOSALS` in `tests/migrations.rs`.
+- Changed on the way: `sv_07_3_a_database_from_before_versions_gets_their_table_and_keeps_its_diagrams` starts from a real old database now (`old_test_database`), since PostgreSQL does not drop a table that `proposals` refers to.
+- Ran: `cargo check` (the server, its changed test files and the core's digest test), `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here. The SQLite migrations ran once in the `sqlite3` tool.
+- Not run yet, CI runs them for the first time: `proposal_store.rs`, `proposal_digest.rs`, the two changed tests of `migrations.rs`, `diagram_moves.rs`, `v1_idempotency.rs` over the changed key, `every_build_of_the_core_makes_the_digest_of_the_shared_patch`, and the conformance check PR-03.5 with the shared file.
+- CI: open on this part's commit. On `d1ebd89e`, which the part began with, `rust (ubuntu-latest)`, `server tests (PostgreSQL 15)`, server e2e and CodeQL passed and nothing had failed; its e2e shards were still queued when this part pushed.
 - For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
-- Decisions: D1 to D7.
-- Files: none yet.
+- Left: parts 2 to 8.
+- Decisions: D1 to D11, D8 to D11 new.
+- Files: `migrations/*/0026_proposals.sql`, `features/proposals/`, `proposal_sql.rs`, both `proposals.rs`, `idempotency.rs`, `idempotency_key_sql.rs`, both `idempotency_keys.rs`, `packages/core-protocol/fixtures/patch-digest/`, `06-data-model.md`.
 - Open questions: none.
