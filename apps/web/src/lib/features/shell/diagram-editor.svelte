@@ -174,6 +174,7 @@
   import {
     schemaWithIds,
     selectionToTakeOf,
+    type AnswerPorts,
     type TakeToAiSource,
   } from "#lib/features/take-to-ai/take-to-ai-source.ts";
   import {
@@ -1230,6 +1231,28 @@
     },
     readSchema: (scope) => schemaWithIds(session, scope),
   };
+  /** The chat's answer goes to the review of changes, or to Import when it is SQL or DBML. */
+  const answerPorts: AnswerPorts = {
+    readDiagram: () => readOpenDiagram(),
+    review: async (request) => {
+      const outcome = await changeReview.show({ ...request, onShown: takeToAi.close });
+      if (outcome.outcome === "closed" && !host.isBehindDocs) {
+        // The review gives the focus back first, and then the dialog takes it.
+        await tick();
+        void takeToAi.open();
+      }
+      return outcome;
+    },
+    openImport: (text) => {
+      if (!mayImport()) {
+        return false;
+      }
+      takeToAi.close();
+      layout.openImport();
+      void importFlow.readPastedText(text);
+      return true;
+    },
+  };
   const selectionToTake = $derived(selectionToTakeOf(selection.selectedIds, index));
 
   const commands = provideCommandRegistry(new CommandRegistry());
@@ -2190,17 +2213,24 @@
       });
       return;
     }
+    if (mayImport()) {
+      layout.openImport();
+      void importFlow.readFileBytes(file.name, file.bytes);
+    }
+  }
+
+  /** Whether something can be imported now; a toast says why not. */
+  function mayImport(): boolean {
     if (!isEditable()) {
       toast.error(editorMessages.importDialog.readOnlyDiagram);
-      return;
+      return false;
     }
     const pauseReason = schemaPause();
     if (pauseReason !== null) {
       toast(pauseReason);
-      return;
+      return false;
     }
-    layout.openImport();
-    void importFlow.readFileBytes(file.name, file.bytes);
+    return true;
   }
 
   /**
@@ -2767,6 +2797,7 @@
         selection={selectionToTake}
         tableTotal={session.counts.tables}
         revision={session.revision}
+        answerPorts={isChangeAllowed() && !session.isReadOnly ? answerPorts : null}
         isOpen={takeToAi.isOpen}
         onClose={takeToAi.close}
       />

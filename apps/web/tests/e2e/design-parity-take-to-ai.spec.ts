@@ -1,7 +1,9 @@
 // Take to your AI in the editor against the design preview's, pixel for pixel in light and dark
-// (AI-10.1): the dialog on the whole diagram, and with a question on two selected tables.
+// (AI-10.1, AI-10.5): the dialog on the whole diagram, with a question on two selected tables, and
+// with an answer in SQL.
 import { expect, test } from "@playwright/test";
 
+import { readAnswerText } from "./answer-fixtures";
 import { clickHeader, openSample } from "./canvas-behavior-pages";
 import {
   compareElements,
@@ -11,7 +13,13 @@ import {
   themes,
   type Comparison,
 } from "./design-parity-pages";
-import { openTakeToAi, questionField, takeToAiDialog } from "./take-to-ai-pages";
+import {
+  answerFinding,
+  openTakeToAi,
+  questionField,
+  showChangesOf,
+  takeToAiDialog,
+} from "./take-to-ai-pages";
 
 test.use(parityPageOptions);
 
@@ -43,11 +51,15 @@ for (const theme of themes) {
 
     const comparisons: Comparison[] = [];
     const dialog = "[data-take-to-ai]";
-    const compareDialogs = async (label: string, question: string) => {
+    const compareDialogs = async (label: string, question: string, answer?: string) => {
       for (const page of [preview, real]) {
         await page.bringToFront();
         await openTakeToAi(page);
         await questionField(page).fill(question);
+        if (answer !== undefined) {
+          await showChangesOf(page, answer);
+          await expect(answerFinding(page)).toHaveText("This answer has SQL in place of changes.");
+        }
         await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
         await page.mouse.move(0, 0);
         await page.evaluate(() => document.fonts.ready);
@@ -69,6 +81,7 @@ for (const theme of themes) {
       await clickHeader(page, "orders", ["Shift"]);
     }
     await compareDialogs(`two tables and a question, ${theme}`, "What do I need for gift cards?");
+    await compareDialogs(`an answer in SQL, ${theme}`, "", readAnswerText("faulty/sql.md"));
     expectNoDifferences(comparisons);
   });
 }

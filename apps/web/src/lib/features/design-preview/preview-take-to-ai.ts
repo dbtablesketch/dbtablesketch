@@ -4,12 +4,14 @@ import { writeDiagramFile } from "@dbtablesketch/file-format";
 
 import {
   schemaWithIds,
+  type AnswerPorts,
   type SelectionToTake,
   type TakeToAiSource,
 } from "#lib/features/take-to-ai/take-to-ai-source.ts";
 import type { CoreSession } from "#lib/state/core-session.svelte.ts";
 
 import type { EditorPreviewState } from "./editor-preview-state.svelte.ts";
+import type { PreviewReview } from "./preview-changes.ts";
 import { previewDocument } from "./preview-code-document.ts";
 import type { PreviewDiagram } from "./preview-diagram.svelte.ts";
 import { documentGroupId } from "./preview-document.ts";
@@ -31,6 +33,53 @@ export function createPreviewTakeToAiSource(
       } finally {
         session.close();
       }
+    },
+  };
+}
+
+type PreviewAnswerOptions = {
+  diagram: PreviewDiagram;
+  startSession: () => Promise<CoreSession>;
+  gridStep: () => number | null;
+  dialog: { open: () => Promise<void>; close: () => void };
+  /** Shows the review over the preview until its `onEnd` is called. */
+  showReview: (review: PreviewReview) => void;
+  openImport: (text: string) => void;
+};
+
+/** Where an answer pasted into the preview's dialog goes. */
+export function createPreviewAnswerPorts({
+  diagram,
+  startSession,
+  gridStep,
+  dialog,
+  showReview,
+  openImport,
+}: PreviewAnswerOptions): AnswerPorts {
+  return {
+    readDiagram: async () => previewDocument(diagram),
+    review: async ({ title, operations, undoLabel }) => {
+      const { refusedChanges, reviewPreviewChanges } = await import("./preview-changes.ts");
+      let reviewed: PreviewReview["reviewed"];
+      try {
+        const patch = { operations, givesIds: true };
+        reviewed = await reviewPreviewChanges(diagram, patch, startSession, gridStep());
+      } catch (error) {
+        return refusedChanges(error);
+      }
+      dialog.close();
+      const outcome = await new Promise<"applied" | "closed">((resolve) =>
+        showReview({ title, undoLabel, reviewed, onEnd: resolve }),
+      );
+      if (outcome === "closed") {
+        void dialog.open();
+      }
+      return { outcome };
+    },
+    openImport: (text) => {
+      dialog.close();
+      openImport(text);
+      return true;
     },
   };
 }

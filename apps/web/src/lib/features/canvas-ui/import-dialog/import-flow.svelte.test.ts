@@ -358,4 +358,26 @@ describe("import steps", () => {
     expect(failingFlow.stepProblem).toBe("Line 1: no");
     expect(failingFlow.fileName).toBe("orders.sql");
   });
+
+  test("AI-10.5 a text handed over opens Options as if it had been pasted, or Source with the message", async () => {
+    const { source, parseCalls } = fakeSource();
+    const flow = new ImportFlow(source);
+    flow.chooseSource("github");
+    const reading = flow.readPastedText("CREATE TABLE wishlists (id int);");
+    expect(flow.step).toBe("options");
+    await reading;
+    expect(parseCalls).toEqual([
+      { text: "CREATE TABLE wishlists (id int);", format: undefined, dialect: undefined },
+    ]);
+    expect(flow.sourceKind).toBe("paste");
+    expect(flow.canGoNext).toBe(true);
+    flow.goBack();
+    expect(flow.pastedText).toBe("CREATE TABLE wishlists (id int);");
+
+    const failingFlow = new ImportFlow(fakeSource({ problem: "Line 1: no" }).source);
+    await failingFlow.readPastedText("Table wishlists {");
+    expect(failingFlow.step).toBe("source");
+    expect(failingFlow.stepProblem).toBe("Line 1: no");
+    expect(failingFlow.pastedText).toBe("Table wishlists {");
+  });
 });

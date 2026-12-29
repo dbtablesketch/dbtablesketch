@@ -159,7 +159,12 @@
   import { previewJumpCanvas } from "./preview-jump-canvas.ts";
   import { createPreviewExportSource } from "./preview-export-source.ts";
   import { createPreviewImportSource } from "./preview-import-source.ts";
-  import { createPreviewTakeToAiSource, previewSelectionToTake } from "./preview-take-to-ai.ts";
+  import type { PreviewReview } from "./preview-changes.ts";
+  import {
+    createPreviewAnswerPorts,
+    createPreviewTakeToAiSource,
+    previewSelectionToTake,
+  } from "./preview-take-to-ai.ts";
   import { TakeToAiOpening } from "#lib/features/take-to-ai/take-to-ai-opening.svelte.ts";
   import DiagramSettingsDialog from "./diagram-settings-dialog.svelte";
   import ResetPositionsDialog from "./reset-positions-dialog.svelte";
@@ -727,17 +732,22 @@
 
   /** The review of changes before they are applied (AI-08), over the editor as compare mode is. */
   let isReviewOpen = $state(shownOnOpen === "changes");
+  /** The changes of an answer (AI-10.4) while they are reviewed; null for the preview's own. */
+  let answerReview = $state.raw<PreviewReview | null>(null);
   /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
   const isEditorCovered = $derived(comparedVersion !== null || isReviewOpen);
 
-  async function closeReview(): Promise<void> {
+  async function endReview(outcome: "applied" | "closed"): Promise<void> {
+    const endedReview = answerReview;
     isReviewOpen = false;
+    answerReview = null;
     await tick();
-    // The page opened with the review, so the focus was nowhere before it.
+    // The page opened with the review, or from a dialog that is closed by now.
     const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
     if (canvasRegion) {
       focusRegion(canvasRegion);
     }
+    endedReview?.onEnd(outcome);
   }
 
   async function exitCompare(): Promise<void> {
@@ -783,6 +793,20 @@
   const takeToAi = new TakeToAiOpening();
   const takeToAiSource = createPreviewTakeToAiSource(diagram, startShortSession);
   const selectionToTake = $derived(previewSelectionToTake(editor, diagram));
+  const answerPorts = createPreviewAnswerPorts({
+    diagram,
+    startSession: startShortSession,
+    gridStep: () => editor.gridStep,
+    dialog: takeToAi,
+    showReview: (review) => {
+      answerReview = review;
+      isReviewOpen = true;
+    },
+    openImport: (text) => {
+      editor.openImport();
+      void importFlow.readPastedText(text);
+    },
+  });
 
   const commands = provideCommandRegistry(new CommandRegistry());
   const previewCommands: EditorCommand[] = [
@@ -1428,7 +1452,12 @@
 
 {#if isReviewOpen}
   {#await import("./preview-change-review.svelte") then { default: PreviewChangeReview }}
-    <PreviewChangeReview {diagram} gridStep={editor.gridStep} onClose={() => void closeReview()} />
+    <PreviewChangeReview
+      {diagram}
+      gridStep={editor.gridStep}
+      {answerReview}
+      onEnd={(outcome) => void endReview(outcome)}
+    />
   {/await}
 {/if}
 
@@ -1712,6 +1741,7 @@
       selection={selectionToTake}
       tableTotal={diagram.tables.length}
       revision={diagram.changeCount}
+      answerPorts={diagram.isReadOnly ? null : answerPorts}
       isOpen={takeToAi.isOpen}
       onClose={takeToAi.close}
     />

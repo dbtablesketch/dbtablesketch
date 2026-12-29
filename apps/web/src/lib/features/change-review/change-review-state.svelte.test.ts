@@ -104,6 +104,21 @@ afterEach(async () => {
 });
 
 describe("the review over the editor", () => {
+  test("AI-10.4 what handed the changes over is told when the review is there, and not when they are refused", async () => {
+    const { review, core } = openEditor();
+    const onShown = vi.fn(() => expect(review.screen).toBeNull());
+    core.failure = goneError();
+    const refusedOutcome = review.show({ ...request, onShown });
+    await settle();
+    expect((await refusedOutcome).outcome).toBe("refused");
+    expect(onShown).not.toHaveBeenCalled();
+    core.failure = null;
+    void review.show({ ...request, onShown });
+    await settle();
+    expect(onShown).toHaveBeenCalledOnce();
+    expect(review.screen).not.toBeNull();
+  });
+
   test("AI-07.4 Apply sends the operations and the digest that were shown, then says it is done", async () => {
     const { review, session, showApplied, listeners } = openEditor();
     const outcome = review.show(request);

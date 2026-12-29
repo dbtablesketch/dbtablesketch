@@ -1,14 +1,16 @@
 <script lang="ts">
   // Take to your AI (AI-10): what of the diagram to take, a question, and the text for a chat with
-  // Copy. The app and the design preview render it. Nothing here is stored or sent (AI-10.3).
+  // Copy, and a field for the chat's answer, whose changes go to the review. The app and the design
+  // preview render it. Nothing here is stored or sent (AI-10.3).
   import type { Scope } from "@dbtablesketch/core-protocol";
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
   import { onDestroy, untrack } from "svelte";
 
-  import { takeToAiMessages as labels } from "#lib/i18n/take-to-ai-messages.ts";
+  import { answerMessages, takeToAiMessages as labels } from "#lib/i18n/take-to-ai-messages.ts";
 
-  import type { SelectionToTake, TakeToAiSource } from "./take-to-ai-source.ts";
+  import { AnswerState } from "./answer-state.svelte.ts";
+  import type { AnswerPorts, SelectionToTake, TakeToAiSource } from "./take-to-ai-source.ts";
   import { TakeToAiState } from "./take-to-ai-state.svelte.ts";
 
   type Props = {
@@ -17,20 +19,26 @@
     tableTotal: number;
     /** Another number after every change of the diagram. */
     revision: number;
+    /** Null while the person may not edit the diagram: the part for the answer is then not there. */
+    answerPorts: AnswerPorts | null;
     isOpen: boolean;
     onClose: () => void;
   };
   type ScopeName = "selection" | "diagram";
 
-  let { source, selection, tableTotal, revision, isOpen, onClose }: Props = $props();
+  let { source, selection, tableTotal, revision, answerPorts, isOpen, onClose }: Props = $props();
 
   /** How long the button shows Copied. */
   const copiedMilliseconds = 2000;
 
   const takeToAi = new TakeToAiState(() => source);
+  const answer = new AnswerState(() => answerPorts);
   /** What the person chose since the dialog opened; before that, what is selected goes first. */
   let chosenScope = $state<ScopeName | null>(null);
   let questionElement = $state<HTMLTextAreaElement | null>(null);
+  let answerElement = $state<HTMLTextAreaElement | null>(null);
+  /** Whether Import opens in place of the dialog, and takes the focus. */
+  let isImportNext = false;
   let textElement = $state<HTMLElement | null>(null);
   let copyResult = $state<"copied" | "by_hand" | null>(null);
   let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +112,10 @@
 
   onDestroy(() => clearTimeout(copiedTimer));
 
+  function openImport(text: string) {
+    isImportNext = answerPorts?.openImport(text) ?? false;
+  }
+
   function forgetCopy() {
     clearTimeout(copiedTimer);
     copyResult = null;
@@ -145,7 +157,15 @@
     class="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl"
     onOpenAutoFocus={(event) => {
       event.preventDefault();
-      questionElement?.focus();
+      isImportNext = false;
+      // Back from the review, the answer is what the person was at.
+      (answer.text === "" ? questionElement : (answerElement ?? questionElement))?.focus();
+    }}
+    onCloseAutoFocus={(event) => {
+      // The review or Import is there by now and has the focus.
+      if (answer.isShowing || isImportNext) {
+        event.preventDefault();
+      }
     }}
   >
     <Dialog.Header class="border-b p-4 pr-12">
@@ -198,7 +218,7 @@
           aria-multiline="true"
           aria-labelledby="take-to-ai-text-heading"
           aria-busy={takeToAi.textParts === null && takeToAi.problem === null}
-          class="h-56 overflow-y-auto rounded-md border bg-background px-2.5 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          class="h-40 overflow-y-auto rounded-md border bg-background px-2.5 py-2 font-mono text-xs wrap-anywhere whitespace-pre-wrap focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           data-take-to-ai-text
           bind:this={textElement}
         >
@@ -208,6 +228,51 @@
           <p class="text-sm text-destructive" role="alert">{takeToAi.problem}</p>
         {/if}
       </section>
+
+      {#if answerPorts !== null}
+        <section class="flex flex-col gap-1.5 text-sm" data-take-to-ai-answer>
+          <label class="font-medium" for="take-to-ai-answer">{answerMessages.heading}</label>
+          <p id="take-to-ai-answer-hint" class="text-xs text-muted-foreground">
+            {answerMessages.hint}
+          </p>
+          <textarea
+            id="take-to-ai-answer"
+            class="h-24 w-full shrink-0 resize-y rounded-md border bg-background px-2.5 py-2 font-mono text-xs focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            placeholder={answerMessages.placeholder}
+            aria-describedby="take-to-ai-answer-hint"
+            spellcheck="false"
+            bind:this={answerElement}
+            bind:value={answer.text}></textarea>
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0 flex-1 wrap-anywhere" role="status" data-answer-finding>
+              {#if answer.isShowing}
+                <p class="text-muted-foreground">{answerMessages.checking}</p>
+              {:else if answer.finding?.kind === "nothing"}
+                <p>{answerMessages.nothing}</p>
+              {:else if answer.finding?.kind === "schema"}
+                <p>{answerMessages.schemaInstead[answer.finding.language]}</p>
+              {:else if answer.finding?.kind === "refused"}
+                <p class="text-destructive">{answer.finding.reason}</p>
+              {/if}
+            </div>
+            <div class="flex shrink-0 flex-wrap gap-2">
+              {#if answer.finding?.kind === "schema"}
+                {@const { text } = answer.finding}
+                <Button variant="outline" onclick={() => openImport(text)}>
+                  {answerMessages.openInImport}
+                </Button>
+              {/if}
+              <Button
+                variant="outline"
+                disabled={answer.text.trim() === ""}
+                onclick={answer.showChanges}
+              >
+                {answerMessages.showChanges}
+              </Button>
+            </div>
+          </div>
+        </section>
+      {/if}
     </div>
 
     <div

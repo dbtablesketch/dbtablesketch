@@ -30,3 +30,5 @@ Read by:
 
 - `packages/core-protocol/src/link-prompts/answer-text.test.ts` (the contract)
 - `crates/dbtablesketch-core/tests/answer_fixtures.rs` (the core)
+- `apps/web/src/lib/features/take-to-ai/read-answer.test.ts` (what is found in
+  the text) and `apps/web/tests/e2e/take-to-ai-answer.spec.ts` (the editor)

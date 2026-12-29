@@ -40,3 +40,21 @@ export function takenTables(text: string): string[] {
 
 export const readClipboard = (page: Page): Promise<string> =>
   page.evaluate(() => navigator.clipboard.readText());
+
+// --- The chat's answer (AI-10.4 to AI-10.6) ---
+
+export const answerField = (page: Page) =>
+  takeToAiDialog(page).getByRole("textbox", { name: "The answer" });
+export const showChanges = (page: Page) =>
+  takeToAiDialog(page).getByRole("button", { name: "Show changes" });
+/** What was found in the answer in place of changes that run. */
+export const answerFinding = (page: Page) => takeToAiDialog(page).locator("[data-answer-finding]");
+/** A review of an answer has this title, and its undo step this name. */
+export const answerReviewTitle = "Changes from an answer";
+export const answerUndoLabel = "Apply changes from an answer";
+
+/** Pastes an answer into the open dialog and asks for its changes. */
+export async function showChangesOf(page: Page, answer: string): Promise<void> {
+  await answerField(page).fill(answer);
+  await showChanges(page).click();
+}

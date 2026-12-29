@@ -25,6 +25,8 @@ export type ReviewRequest = {
   operations: Operation[];
   /** The undo step's name. */
   undoLabel: string;
+  /** Called just before the review covers the editor, to close what handed the changes over. */
+  onShown?: () => void;
 };
 
 export type ReviewOutcome =
@@ -139,6 +141,7 @@ export class ChangeReviewState {
       }
       visit.operations = reviewed.answer.ops;
       this.reviewed = reviewed;
+      visit.request.onShown?.();
       this.screen = { title: visit.request.title, ChangeReview };
     } catch (error) {
       if (visit === this.#visit) {
@@ -354,7 +357,7 @@ function refused(reason: string, operationIndex: number | null = null): ReviewOu
   return { outcome: "refused", reason, operationIndex };
 }
 
-function operationIndexOf(error: unknown): number | null {
+export function operationIndexOf(error: unknown): number | null {
   const index = error instanceof CoreRequestError ? error.details.op_index : null;
   return typeof index === "number" ? index : null;
 }

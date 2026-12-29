@@ -217,6 +217,17 @@ export class ImportFlow {
     }
   }
 
+  /** Opens Options with a text read as if it had been pasted: the SQL or DBML of an answer (AI-10.5). */
+  async readPastedText(text: string): Promise<void> {
+    this.#fileNumber += 1;
+    this.chooseSource("paste");
+    this.pastedText = text;
+    this.step = "options";
+    if ((await this.#detect(text)) === "failed") {
+      this.step = "source";
+    }
+  }
+
   /**
    * Opens Source on a GitHub address and asks for it at once, as Next does: a link to a repository
    * with several schema files, to pick one of them (PG-04.2, IM-16.2).

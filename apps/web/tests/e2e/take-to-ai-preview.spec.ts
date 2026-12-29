@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openSample, sides } from "./canvas-behavior-pages";
 import { expectNoAxeViolations } from "./manage-access-pages";
 import {
+  answerField,
   copyTaken,
   openTakeToAi,
   questionField,
@@ -83,6 +84,9 @@ for (const side of sides) {
     await page.keyboard.press("Tab");
     await expect(takenText(page)).toBeFocused();
     await expect(copyTaken(page)).toBeEnabled();
+    await page.keyboard.press("Tab");
+    await expect(answerField(page)).toBeFocused();
+    // Show changes is off while there is no answer.
     await page.keyboard.press("Tab");
     await expect(takeToAiDialog(page).getByRole("button", { name: "Close" }).first()).toBeFocused();
     await page.keyboard.press("Tab");
