@@ -697,6 +697,7 @@ from the canvas, which only holds what is on screen
 | `validate` | | current issues (also pushed as `issues`) |
 | `clipboard.copy` | `{ ids }` | `{ json, dbml }`: the UI writes both to the system clipboard (our JSON as a web custom format for exact pasting where the browser supports it, DBML as plain text for text editors and chats; fallback in `11-ui-architecture.md`, Clipboard) |
 | `diff` | `{ base: bytes, other: bytes }` | `{ added, changed, removed }`: what differs from the older file `base` to the newer file `other` (version compare, VH-05; settled below) |
+| `patch.review` | `{ ops, gives_ids?, snap_step? }` | `{ bytes, added, changed, removed, ops }`: what a patch would do to the open document, which stays as it is (D30, AI-08; settled below). `first_changes`, `schemas`, `layout_changes`, `edited_since`, `digest`, `new_issues` and `solved_issues` are planned (Planned requests) |
 | `sql.format` | `{ text, dialect, options? }` | `{ text }`: the SQL laid out anew (SQL formatter, TL-01; settled below). Needs no document |
 | `patch.apply` | `{ ops, label, snap_step? }` | as `apply`: a link's operations on a new diagram, with new ids for the link's own (PG-04.3; settled in Editing) |
 
@@ -754,6 +755,32 @@ storage and sends their bytes: the core knows no version ids.
   `font_size` in the schema section. Neither are the diagram's name, settings
   and `meta`. A named schema is no kind of its own: a table or enum put in
   another one has a changed `schema_id`, and renaming a schema is not listed
+
+The answer of `patch.review` (2026-12-29, D30, PR-01.3, AI-08). The operations
+run on a copy of the open document, waiting batches included; the document, its
+history and its revision stay as they are, and no event goes out.
+
+- `bytes` is the document with them applied, without its code mode text.
+  `added`, `changed` and `removed` are those of `diff` from the document to
+  `bytes`; a patch that changes nothing has all three empty
+- An id the document has means that object. Every other id has to be made by an
+  earlier operation, and none may be made twice, also after its object was
+  deleted (`not_found`, `conflict`). Ids stay as they are; with
+  `gives_ids: true` each made object gets a new one
+- `ops` are the operations with their ids and, last, the `layout.move` that
+  places what had no position. They give the same diagram when they run again
+- New tables and notes without a position are laid out and placed as one block,
+  as an import is: beside the tables they are related to, else beside the
+  tables of their group, else right of the diagram, rounded to `snap_step`. The
+  block lies on nothing that was there, a group counting as the canvas draws
+  it. A copy of a table without a position is placed too, where `patch.apply`
+  leaves it 40 beside its source. Nothing that was there moves
+- What `$defs/proposal` of the patch contract does not allow fails with
+  `invalid_request`, a field nothing reads with `invalid_op` (AL-03.2, AL-03.3)
+- A failure has `details.op_index`. Its `message` has the names of the
+  document's objects in place of their ids (`users.email` for a column), and
+  the ids the patch's writer chose as they were written; `details.id` is the id
+- The TypeScript core answers `unsupported`
 
 Issue codes (settled 2026-11-30, `06-data-model.md`, Validation): errors
 `missing_reference`, `duplicate_table_name` (same schema, names compared
@@ -1491,23 +1518,15 @@ editing, the others to Tools.
 
 | Request | Payload | Result |
 | --- | --- | --- |
-| `patch.review` | `{ ops, first_changes?, gives_ids? }` | `{ bytes, added, changed, removed, schemas, layout_changes, edited_since, digest, new_issues, solved_issues, ops? }`: what a proposal's operations do to the open document, which stays as it is (PR-03, PR-05, Phase 4) |
 | `merge.review` | `{ base: bytes, other: bytes }` | `{ merged, conflicts }`: how many changes of `other` the open document would take, and what needs a choice, each with its object, field and three values (PG-19, Phase 4b, D33). Changes nothing |
 | `merge.apply` | `{ base: bytes, other: bytes, choices, label }` | as `apply`: the merge as one undo step, `choices` naming mine or theirs for each conflict; one left out fails with `invalid_request` (PG-19, Phase 4b) |
 | `naming.count` | | the naming styles of tables, columns and foreign keys with how many follow each, for the assistant's review (AI-04.1, Phase 4) |
 | `live.expect_own` | `{ batch_id, label }` | the batch with this id will come from the server, made there for this tab (an applied proposal, PR-04.4, Phase 4). It becomes an own undo step that goes back only whole |
 
-`patch.review` (D30) runs the operations on a copy of the open document, waiting
-batches included:
-- `bytes` is the document with them applied, for the canvas. `added`, `changed`
-  and `removed` are those of `diff` from the document to `bytes`, `schemas` the
-  same three lists for named schemas, and `layout_changes` lists what `diff`
-  leaves out: place, size, color, collapsed and locked state, line shapes
-- Tables without a position are placed as `patch.apply` does. Ids stay as they
-  are, since the server has given them; the operations a proposal may not hold
-  fail with `invalid_request` (AL-03.2)
-- An operation that cannot run fails the request with its code and
-  `details.op_index`, and `message` has names in the place of ids
+`patch.review` (D30) is there (Tools) without these fields:
+- `schemas` has the three lists of `diff` for named schemas, and
+  `layout_changes` lists what `diff` leaves out: place, size, color, collapsed
+  and locked state, line shapes
 - `first_changes` are the listed changes when the proposal was sent;
   `edited_since` names those whose `before` is another one now, with both values
 - `digest` is a hash of `added`, `changed` with its values, `removed` with the
@@ -1515,9 +1534,9 @@ batches included:
   one with the same core and compares them (PR-05.4)
 - `new_issues` and `solved_issues` are the issues (EX-12) that the operations
   would add and take away (AI-05.3)
-- `gives_ids: true` is for an answer pasted from a chat (AI-10): made objects
-  get new ids as PR-01.3 has them, and `ops` answers the operations with them.
-  The server does it with the same function for proposals and for the assistant
+
+`gives_ids: true` is for an answer pasted from a chat (AI-10). The server gives
+the ids with the same function for proposals and for the assistant.
 
 Applying a suggestion of the assistant or a pasted answer (Phase 4, D32) is
 `patch.apply` with `digest`, on a diagram that has objects. It takes the ids as

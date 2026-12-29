@@ -49,6 +49,8 @@ import type { OpenPayload } from "./generated/OpenPayload";
 import type { OpenResult } from "./generated/OpenResult";
 import type { RedoResult } from "./generated/RedoResult";
 import type { PatchApplyPayload } from "./generated/PatchApplyPayload";
+import type { PatchReviewPayload } from "./generated/PatchReviewPayload";
+import type { PatchReviewResult } from "./generated/PatchReviewResult";
 import type { RenderGetPayload } from "./generated/RenderGetPayload";
 import type { RenderGetResult } from "./generated/RenderGetResult";
 import type { SchemaDetail } from "./generated/SchemaDetail";
@@ -141,6 +143,7 @@ export type RequestMap = {
   validate: { payload: Empty; result: IssueList };
   "clipboard.copy": { payload: ClipboardCopyPayload; result: ClipboardCopyResult };
   diff: { payload: DiffPayload; result: DiffResult };
+  "patch.review": { payload: PatchReviewPayload; result: PatchReviewResult };
   "sql.format": { payload: SqlFormatPayload; result: SqlFormatResult };
 
   // Code mode (Phase 2)
@@ -193,6 +196,7 @@ export const requestTypes = [
   "validate",
   "clipboard.copy",
   "diff",
+  "patch.review",
   "sql.format",
   "dbml.get",
   "dbml.edit",

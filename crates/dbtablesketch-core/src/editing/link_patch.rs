@@ -10,7 +10,7 @@ use super::apply::{
     apply_answer, apply_as_one_step, require_operations, run_operations, with_operation_position,
 };
 use super::link_ids::LinkIds;
-use super::link_layout::move_unplaced;
+use super::link_layout::{GroupsInTheWay, move_unplaced};
 use super::patch_fields::require_known_fields;
 use crate::core::CoreEnvironment;
 use crate::model::{Diagram, Id};
@@ -36,22 +36,7 @@ pub(super) fn patch_apply_request(
         ));
     };
     let snap_step = require_snap_step(payload)?;
-    let mut operations = require_operations(payload.get("ops"), REQUEST)?.clone();
-    for (position, operation) in operations.iter().enumerate() {
-        if let Some(name) = REFUSED_OPERATIONS
-            .into_iter()
-            .find(|name| operation["op"] == *name)
-        {
-            let failure = CoreFailure::with_details(
-                ErrorCode::InvalidRequest,
-                format!("patch.apply does not take {name}"),
-                Map::from_iter([("op".to_string(), json!(name))]),
-            );
-            return Err(with_operation_position(failure, position));
-        }
-        require_known_fields(operation)
-            .map_err(|failure| with_operation_position(failure, position))?;
-    }
+    let mut operations = require_patch_operations(payload, REQUEST, &REFUSED_OPERATIONS)?;
     if has_objects(document) {
         return Err(CoreFailure::new(
             ErrorCode::InvalidRequest,
@@ -61,10 +46,48 @@ pub(super) fn patch_apply_request(
 
     // Tried on a copy first: what has no position is laid out as the last operation leaves it.
     let mut trial = document.clone();
-    let placed_ids = try_operations(&mut trial, &mut operations, environment)?;
-    operations.extend(move_unplaced(&trial, &placed_ids, state.view, snap_step));
+    let mut placed_ids = HashSet::new();
+    try_operations(
+        &mut trial,
+        &mut operations,
+        &mut LinkIds::default(),
+        &mut |operation| note_placed(operation, &mut placed_ids),
+        environment,
+    )?;
+    operations.extend(move_unplaced(
+        &trial,
+        &placed_ids,
+        state.view,
+        snap_step,
+        GroupsInTheWay::OnlyEmpty,
+    ));
     let applied = apply_as_one_step(state, environment, label, None, &operations)?;
     Ok(apply_answer(state, applied))
+}
+
+/// The operations of a patch: none of `refused_operations`, and no field that nothing would read.
+pub(super) fn require_patch_operations(
+    payload: &Map<String, Value>,
+    request_type: &str,
+    refused_operations: &[&str],
+) -> Result<Vec<Value>, CoreFailure> {
+    let operations = require_operations(payload.get("ops"), request_type)?;
+    for (position, operation) in operations.iter().enumerate() {
+        let refused_name = refused_operations
+            .iter()
+            .find(|name| operation["op"] == **name);
+        if let Some(name) = refused_name {
+            let failure = CoreFailure::with_details(
+                ErrorCode::InvalidRequest,
+                format!("{request_type} does not take {name}"),
+                Map::from_iter([("op".to_string(), json!(name))]),
+            );
+            return Err(with_operation_position(failure, position));
+        }
+        require_known_fields(operation)
+            .map_err(|failure| with_operation_position(failure, position))?;
+    }
+    Ok(operations.clone())
 }
 
 fn has_objects(document: &Diagram) -> bool {
@@ -77,15 +100,15 @@ fn has_objects(document: &Diagram) -> bool {
         && schema.notes.is_empty())
 }
 
-/// Puts the new ids into the operations and runs them on `trial`, one by one. Returns the new ids
-/// of the tables and notes the link gave a position.
-fn try_operations(
+/// Puts the new ids into the operations and runs them on `trial`, one by one. `after_operation` sees
+/// each one with its new ids once it ran.
+pub(super) fn try_operations(
     trial: &mut Diagram,
     operations: &mut [Value],
+    link_ids: &mut LinkIds,
+    after_operation: &mut dyn FnMut(&Value),
     environment: &mut dyn CoreEnvironment,
-) -> Result<HashSet<Id>, CoreFailure> {
-    let mut link_ids = LinkIds::default();
-    let mut placed_ids = HashSet::new();
+) -> Result<(), CoreFailure> {
     for (position, operation) in operations.iter_mut().enumerate() {
         let id_problem = link_ids.rewrite(operation, trial, &mut || environment.new_id());
         let one_operation = std::slice::from_ref(operation);
@@ -95,20 +118,27 @@ fn try_operations(
             .map_err(|failure| {
                 with_operation_position(link_ids.in_link_words(failure), position)
             })?;
-        note_placed(operation, &mut placed_ids);
+        after_operation(operation);
     }
-    Ok(placed_ids)
+    Ok(())
 }
 
-/// Adds the ids of what the operation gives a position. A copy of a table goes beside its source,
-/// so without a position of its own it has one when the source does.
+/// `note_positions` for a link, where a copy of a table goes beside its source: without a position of
+/// its own it has one when the source does.
 fn note_placed(operation: &Value, placed_ids: &mut HashSet<Id>) {
-    let has_position = operation.get("position").is_some();
     let is_placed_copy = operation["op"] == "table.duplicate"
         && operation["id"]
             .as_str()
             .is_some_and(|id| placed_ids.contains(id));
-    if has_position || is_placed_copy {
+    if is_placed_copy {
+        placed_ids.extend(operation["new_id"].as_str().map(str::to_string));
+    }
+    note_positions(operation, placed_ids);
+}
+
+/// Adds the ids of what the operation gives a position.
+pub(super) fn note_positions(operation: &Value, placed_ids: &mut HashSet<Id>) {
+    if operation.get("position").is_some() {
         let made_ids = [
             &operation["table"]["id"],
             &operation["note"]["id"],

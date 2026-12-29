@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 A patch on a copy
+- [x] Part 1 A patch on a copy (2026-12-29)
 - [ ] Part 2 Nothing unseen
 - [ ] Part 3 Apply what was seen
 - [ ] Part 4 The schema with ids, and how to answer
@@ -92,12 +92,19 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D5 (2026-12-29, adviser): the text of the ids is a second part behind Markdown for AI, written by the same exporter in `export.wasm` when an option asks for it; without the option the file stays the same bytes. Reason: EX-10's golden files, and MC-03.3 takes the same writer on the server.
 - D6 (2026-12-29, adviser): the undo step of an answer is called "Apply changes from an answer", and goes back only whole, as an import. Reason: AI-07.4's label is the assistant's, and half an answer is nothing anybody saw.
 - D7 (2026-12-29, adviser): a review that is open follows the diagram: after a change it is made anew at most once a second, and Apply waits for the newest. When what is listed has changed, PR-03.6's kind of notice says so. Reason: AI-07.3 wants the new review in place of an error.
+- D8 (2026-12-29, part 1): in a review every group counts as the canvas draws it (GR-01), and a copy of a table without a position is placed as a new table is. For a link both stay as they were: only empty groups are in the way, and a copy goes 40 beside its source. Reason: AI-08.1 wants nothing new on what is there, and `patch.apply` for links answers as before.
+- D9 (2026-12-29, part 1): `coreGzipBytes` goes from 472,000 to 478,000. `core.wasm` is 476,027 bytes with `patch.review` (470,710 before). Reason: the feature needs it (owner, 2026-12-24); parts 2 and 3 measure again.
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 9.
-- For part 1: start from this README and the part's Code section.
-- Decisions: D1 to D7.
-- Files: none yet.
+- Done: part 1. `patch.review { ops, gives_ids?, snap_step? }` answers `{ bytes, added, changed, removed, ops }` from a copy of the open document (`crates/dbtablesketch-core/src/editing/patch_review.rs`). `LinkIds::for_document` holds the document's ids as their own and keeps or replaces what is made; `try_operations` and `require_patch_operations` (`link_patch.rs`) are shared with `patch.apply`; `move_unplaced` takes `GroupsInTheWay`; `document_differences` (`tools/document_diff.rs`) compares two documents in memory. `REFUSED_IN_PROPOSALS` moved from `patch_contract.rs` to `patch_review.rs`, and a test compares it with the contract.
+- Sizes, gzip, measured here: `core.wasm` 476,027 (was 470,710), `live-core.wasm` 555,939 of 600,000.
+- Not run yet, since no test runs on the laptop: every new test, namely `crates/dbtablesketch-core/tests/patch_review.rs`, the `patch.review` lines in `tests/request_payloads.rs`, and the conformance check "AI-08.1 patch.review tries a patch on a copy ..." on the native core and `core.wasm`. The two generated types (`PatchReviewPayload.ts`, `PatchReviewResult.ts`) are written by hand in the generator's form; CI's CR-03.13 step compares them. Checked here: `cargo clippy` (default, `typescript`, `patch-contract` and no features, and the `live` WebAssembly crate), `cargo fmt --check`, formatting, lint and the type check of all but the app's five modules, which are not built in this worktree.
+- CI on the part's commit is still open: part 2 reads its check runs first. On the commit part 1 started from (`3776e7b9`) nothing had failed when last read.
+- Left: parts 2 to 9.
+- For part 2: the answer is built at the end of `patch_review_request`. Values in `added`, `changed` and `removed` come from `serde_json::to_value`, so a whole number there is `40.0` in Rust where a file read again has `40`: the digest needs one form for numbers (`write_compact_json` writes them as JavaScript does). The rows of `patch.review` in `09-core-interface.md` are in Tools (what is there) and Planned requests (what is not).
+- A link's notes without tables are now stacked on the grid when it gives a `snap_step`, as `09-core-interface.md` says; before, the second one was off it.
+- Known limit: a new table in a group goes 80 beside its members, and the group's region then grows over that space. A thing that stands in the space, not in the group, can end up inside the region; an import into a group does the same.
+- Decisions: D1 to D9.
+- Files: those above, `packages/core-protocol/conformance/checks/patch-checks.ts`, `packages/core-protocol/src/requests.ts`, `performance-budgets.json`, `docs/plans/09-core-interface.md`.
 - Open questions: none.

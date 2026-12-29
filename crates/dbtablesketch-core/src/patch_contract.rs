@@ -12,7 +12,7 @@
 use schemars::generate::SchemaSettings;
 use serde_json::{Map, Value, json};
 
-use crate::editing::{REFUSED_OPERATIONS, names_other_objects};
+use crate::editing::{REFUSED_IN_PROPOSALS, REFUSED_OPERATIONS, names_other_objects};
 use crate::operations::OperationPayload;
 
 /// A hex color, as `field_checks::is_color` reads it.
@@ -20,16 +20,6 @@ pub const COLOR_PATTERN: &str = "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$";
 
 /// The color setting of new tables: a hex color or `auto`.
 pub const COLOR_SETTING_PATTERN: &str = "^(auto|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}))$";
-
-/// The operations a patch for an existing diagram may not hold, besides `REFUSED_OPERATIONS`: what
-/// the review of a proposal does not show (D30, What it can hold).
-pub const REFUSED_IN_PROPOSALS: [&str; 5] = [
-    "diagram.update",
-    "settings.update",
-    "dialect.change",
-    "records.set",
-    "records.update_cells",
-];
 
 /// What a note's `color` takes, by the names of `noteColorNames` (`note-styles.ts` in the app).
 pub const NOTE_COLOR_DESCRIPTION: &str =

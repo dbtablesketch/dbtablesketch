@@ -906,6 +906,43 @@ pub struct DiffResult {
     pub removed: Vec<DiffObject>,
 }
 
+/// `patch.review`: what a patch would do to the open diagram, which stays as it is (D30). The
+/// operations run on a copy; an id the diagram has means that object.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct PatchReviewPayload {
+    /// The operations, in order; only those `$defs/proposal` of the patch contract allows.
+    pub ops: Vec<OperationPayload>,
+    /// Whether what the operations make gets new ids (default false: the ids stay as they are).
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional))]
+    pub gives_ids: Option<bool>,
+    /// The grid positions are rounded to; whole units when `null` or left out.
+    #[serde(default)]
+    #[cfg_attr(feature = "typescript", ts(optional, type = "number | null"))]
+    pub snap_step: Option<f64>,
+}
+
+/// `patch.review`'s answer: the diagram with the patch, and what differs as `diff` lists it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[cfg_attr(feature = "typescript", derive(ts_rs::TS), ts(export))]
+#[serde(deny_unknown_fields)]
+pub struct PatchReviewResult {
+    /// The diagram with the operations applied, as a file.
+    #[cfg_attr(feature = "typescript", ts(type = "ArrayBuffer"))]
+    pub bytes: Bytes,
+    /// The objects the patch adds, a table before what is in it.
+    pub added: Vec<DiffObject>,
+    /// The objects of the diagram that the patch changes.
+    pub changed: Vec<DiffChangedObject>,
+    /// The objects of the diagram that the patch removes.
+    pub removed: Vec<DiffObject>,
+    /// The operations with their new ids, and last the `layout.move` that places what had no
+    /// position: they give the same diagram when they run again.
+    pub ops: Vec<OperationPayload>,
+}
+
 // Code mode.
 
 /// `dbml.get`'s answer: the diagram as DBML text.

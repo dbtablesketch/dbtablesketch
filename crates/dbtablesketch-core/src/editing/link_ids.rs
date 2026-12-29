@@ -1,12 +1,15 @@
 //! The ids of a link with changes (PG-04.3): the ones the link's writer chose, which may look like
 //! names (`users`), and the new ids the core gives their objects. Only fields that hold ids are
 //! changed; a name, a comment or a default with the same text stays as it is.
+//!
+//! In a patch for a diagram that has objects (`patch.review`, PR-01.3) an id of the diagram means
+//! its object and stays, and no operation may make it again.
 
 use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value, json};
 
-use crate::document_lookup::find_column;
+use crate::document_lookup::{collect_object_ids, find_column};
 use crate::model::{Diagram, Id};
 use crate::protocol::{CoreFailure, ErrorCode};
 
@@ -21,10 +24,12 @@ enum IdRole {
     NamesOrMakes,
 }
 
-/// The new id of every id the link has chosen so far.
+/// The new id of every id the link has chosen so far, and every id of the diagram, which is its own.
 #[derive(Default)]
 pub(super) struct LinkIds {
     new_ids: HashMap<Id, Id>,
+    /// Whether what the operations make keeps the id its writer gave it.
+    keeps_made_ids: bool,
 }
 
 /// One operation being rewritten.
@@ -38,6 +43,15 @@ struct OperationIds<'link> {
 }
 
 impl LinkIds {
+    /// The ids of a patch for `document`, which may name its objects.
+    pub(super) fn for_document(document: &Diagram, keeps_made_ids: bool) -> Self {
+        let own_ids = collect_object_ids(document).into_keys();
+        Self {
+            new_ids: own_ids.map(|id| (id.to_string(), id.to_string())).collect(),
+            keeps_made_ids,
+        }
+    }
+
     /// Puts the new ids into `operation`, making one for each object it adds; `document` is the
     /// diagram as the operations before it left it. An id that names nothing yet stays as it is,
     /// so the operation refuses it in its own words. Returns the failure for one that does not.
@@ -79,7 +93,8 @@ impl LinkIds {
 
     /// The failure with the link's own ids in place of the new ones, which its writer never saw.
     pub(super) fn in_link_words(&self, mut failure: CoreFailure) -> CoreFailure {
-        for (link_id, new_id) in &self.new_ids {
+        let given_ids = self.new_ids.iter();
+        for (link_id, new_id) in given_ids.filter(|(link_id, new_id)| link_id != new_id) {
             failure.message = failure.message.replace(new_id.as_str(), link_id);
             for detail in failure.details.iter_mut().flat_map(Map::values_mut) {
                 replace_text(detail, new_id, link_id);
@@ -148,7 +163,11 @@ impl OperationIds<'_> {
             );
             return;
         }
-        let new_id = (self.make_id)();
+        let new_id = if self.link_ids.keeps_made_ids {
+            link_id.to_string()
+        } else {
+            (self.make_id)()
+        };
         self.link_ids.new_ids.insert(link_id.to_string(), new_id);
     }
 

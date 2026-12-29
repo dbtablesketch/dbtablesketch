@@ -109,7 +109,7 @@
     "discussionsPanelGzipBytes": 51000
   },
   "wasm": {
-    "coreGzipBytes": 472000,
+    "coreGzipBytes": 478000,
     "liveCoreGzipBytes": 600000,
     "importGzipBytes": 820000,
     "dbmlGzipBytes": 406600,

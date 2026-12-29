@@ -2,12 +2,14 @@
 //! two diagram files, by object id. Both files are read as `open` reads them, a newer app's file
 //! too, and compared as JSON values: one table of the kinds of objects and one list of the fields
 //! that are only looks, so a field added to the model is compared without a change here. It
-//! needs no open document and leaves the one that is open as it is.
+//! needs no open document and leaves the one that is open as it is. `patch.review` compares two
+//! documents in memory the same way (`document_differences`).
 
 use serde_json::{Map, Value};
 
 use crate::core::CoreEnvironment;
 use crate::file_format::{read_document, write_document};
+use crate::model::Diagram;
 use crate::protocol::{CoreFailure, require_bytes};
 use crate::session::CoreState;
 
@@ -36,10 +38,21 @@ pub(super) fn diff_request(
 ) -> Result<Value, CoreFailure> {
     let older = document_json(payload, "base")?;
     let newer = document_json(payload, "other")?;
-    let mut result = differences(&older["schema"], &newer["schema"]);
+    Ok(schema_differences(&older["schema"], &newer["schema"]))
+}
+
+/// What `diff` answers for two documents in memory.
+pub(crate) fn document_differences(older: &Diagram, newer: &Diagram) -> Value {
+    let schema_of = |diagram: &Diagram| serde_json::to_value(&diagram.schema).unwrap_or_default();
+    schema_differences(&schema_of(older), &schema_of(newer))
+}
+
+/// What was added, changed and removed between two schema sections.
+fn schema_differences(older: &Value, newer: &Value) -> Value {
+    let mut result = differences(older, newer);
     // What the older file lost is what it would add to the newer one, in the older file's order.
-    result["removed"] = differences(&newer["schema"], &older["schema"])["added"].take();
-    Ok(result)
+    result["removed"] = differences(newer, older)["added"].take();
+    result
 }
 
 /// What `after` adds to `before` and what it changes.

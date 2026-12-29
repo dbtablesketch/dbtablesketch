@@ -1,6 +1,13 @@
-// A link with changes (PG-04.3, 09-core-interface.md, Editing). The whole diagram one link gives is
-// in fixtures/link-patch/; here only what the request promises around it.
+// A link with changes (PG-04.3, 09-core-interface.md, Editing), whose whole diagram is in
+// fixtures/link-patch/, and the review of a patch for a diagram that has objects (D30, Tools). Here
+// only what the requests promise around them.
 import { expect } from "../conformance-session";
+import {
+  blogDiagramWithGroupAndNote,
+  decodeDocument,
+  encodeDocument,
+  sameJson,
+} from "../documents";
 import type { ConformanceCheck } from "./conformance-check";
 
 const label = "Open a link";
@@ -47,6 +54,72 @@ export const patchChecks: ConformanceCheck[] = [
       await session.refuse("patch.apply", { label, ops: [] }, "invalid_request");
       await session.call("undo", {});
       expect((await session.document()).schema.tables.length === 0, "undo left a table");
+    },
+  },
+  {
+    name: "AI-08.1 patch.review tries a patch on a copy of the open diagram, places and lists what it does, and its operations give the same again",
+    requires: ["patch.review"],
+    covers: { requests: ["patch.review"], errors: ["not_found", "invalid_request"] },
+    async run(session) {
+      await session.call("open", { bytes: encodeDocument(blogDiagramWithGroupAndNote()) });
+      const before = await session.document();
+      const answer = await session.call("patch.review", {
+        ops: [
+          { op: "table.add", table: { id: "tags", name: "tags" } },
+          { op: "column.add", table_id: "tags", column: { id: "label", name: "label" } },
+          { op: "table.update", id: "t-users", set: { name: "accounts" } },
+        ],
+        gives_ids: true,
+        snap_step: 20,
+      });
+      expect(sameJson(await session.document(), before), "a review changed the open diagram");
+
+      const [addedTable, addedColumn] = answer.added;
+      expect(
+        answer.added.length === 2 && addedTable?.name === "tags" && addedColumn?.name === "label",
+        `added is ${JSON.stringify(answer.added)}`,
+      );
+      expect(addedTable!.id !== "tags", "the new table kept the writer's id");
+      expect(
+        answer.changed.length === 1 && answer.changed[0]?.id === "t-users",
+        `changed is ${JSON.stringify(answer.changed)}`,
+      );
+      expect(answer.removed.length === 0, `removed is ${JSON.stringify(answer.removed)}`);
+
+      const reviewed = decodeDocument(answer.bytes);
+      const place = reviewed.layout.tables[addedTable!.id];
+      expect(place !== undefined && place.x > 600, `the new table is at ${JSON.stringify(place)}`);
+      expect(
+        sameJson(reviewed.layout.tables["t-posts"], before.layout.tables["t-posts"]),
+        "a table that was there moved",
+      );
+
+      const again = await session.call("patch.review", { ops: answer.ops, snap_step: 20 });
+      expect(
+        sameJson(decodeDocument(again.bytes), reviewed),
+        "the operations gave another diagram",
+      );
+      expect(sameJson(again.ops, answer.ops), "the operations changed when they ran again");
+
+      const failed = await session.refuse(
+        "patch.review",
+        {
+          ops: [
+            { op: "table.delete", id: "t-users" },
+            { op: "table.update", id: "t-users", set: { name: "accounts" } },
+          ],
+        },
+        "not_found",
+      );
+      expect(
+        failed.details?.op_index === 1 && failed.message.includes("users "),
+        `the failure is ${JSON.stringify(failed)}`,
+      );
+      await session.refuse(
+        "patch.review",
+        { ops: [{ op: "diagram.update", set: { name: "Other" } }] },
+        "invalid_request",
+      );
     },
   },
 ];

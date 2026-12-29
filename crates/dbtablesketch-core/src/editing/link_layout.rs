@@ -1,18 +1,30 @@
 //! Where the tables and notes of a link with changes go when the link gives them no position
 //! (PG-04.3): laid out by their relationships as Reset all positions does (CV-05.2) and placed as
-//! one block beside what the link placed, as an import is (CV-06). What has a position stays.
+//! one block beside what the link placed, as an import is (CV-06). What has a position stays. The
+//! new objects of a patch for a diagram that has objects are placed the same way (AI-08.1).
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::{Value, json};
 
-use crate::geometry::{DEFAULT_NOTE_SIZE, ViewOptions};
+use crate::geometry::{DEFAULT_NOTE_SIZE, ViewOptions, table_height};
 use crate::import::{ImportPlacement, import_position};
-use crate::model::{Diagram, Id, Relationship, SchemaSection};
+use crate::model::{Diagram, GroupLayout, Id, Layout, Relationship, SchemaSection};
+use crate::tools::tidy_layout::{GROUP_HEADER_HEIGHT, GROUP_PADDING};
 use crate::tools::tidy_positions;
 
 /// The space between two notes stacked without a table to go under.
 const NOTE_GAP: f64 = 24.0;
+
+/// Which groups the block of new objects may not lie on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum GroupsInTheWay {
+    /// Those without members, for a link: it brings every group itself.
+    OnlyEmpty,
+    /// Every group as the canvas draws it, for a diagram that has some already. The block then goes
+    /// beside the group its objects are in when no relationship says where.
+    AsDrawn,
+}
 
 /// The `layout.move` that places every table and note not in `placed_ids`; `None` when all are.
 pub(super) fn move_unplaced(
@@ -20,6 +32,7 @@ pub(super) fn move_unplaced(
     placed_ids: &HashSet<Id>,
     view: ViewOptions,
     snap_step: Option<f64>,
+    groups_in_the_way: GroupsInTheWay,
 ) -> Option<Value> {
     let schema = &document.schema;
     let unplaced = SchemaSection {
@@ -62,7 +75,8 @@ pub(super) fn move_unplaced(
                 .notes
                 .get(&note.id)
                 .map_or(DEFAULT_NOTE_SIZE.1, |entry| entry.height);
-            top += height + NOTE_GAP;
+            let next_top = top + height + NOTE_GAP;
+            top = snap_step.map_or(next_top, |step| (next_top / step).ceil() * step);
         }
     }
 
@@ -78,8 +92,56 @@ pub(super) fn move_unplaced(
     if places.is_empty() {
         return None;
     }
-    let block_left = places.iter().map(|place| place.1).fold(f64::MAX, f64::min);
-    let block_top = places.iter().map(|place| place.2).fold(f64::MAX, f64::min);
+
+    let mut beside_table_ids = placed_beside(&schema.relationships, placed_ids);
+    let mut block = SchemaSection {
+        groups: Vec::new(),
+        ..unplaced
+    };
+    let surroundings = (groups_in_the_way == GroupsInTheWay::AsDrawn).then(|| {
+        let their_group_ids: HashSet<&Id> = block
+            .tables
+            .iter()
+            .filter_map(|table| table.group_id.as_ref())
+            .chain(block.notes.iter().filter_map(|note| note.group_id.as_ref()))
+            .collect();
+        let placed_neighbors = schema.tables.iter().filter(|table| {
+            let group_id = table.group_id.as_ref();
+            placed_ids.contains(&table.id)
+                && group_id.is_some_and(|id| their_group_ids.contains(id))
+        });
+        if beside_table_ids.is_empty() {
+            beside_table_ids.extend(placed_neighbors.map(|table| table.id.as_str()));
+        }
+        let mut surroundings = document.clone();
+        surroundings
+            .schema
+            .tables
+            .retain(|table| placed_ids.contains(&table.id));
+        surroundings
+            .schema
+            .notes
+            .retain(|note| placed_ids.contains(&note.id));
+        // A group with only new tables is drawn around them, so it is part of the block.
+        let drawn_around = draw_groups(&surroundings.schema, &mut surroundings.layout, view);
+        let drawn_in_block = draw_groups(&block, &mut layout, view);
+        let is_in_block = |id: &Id| drawn_in_block.contains(id) && !drawn_around.contains(id);
+        let groups = std::mem::take(&mut surroundings.schema.groups);
+        (block.groups, surroundings.schema.groups) =
+            groups.into_iter().partition(|group| is_in_block(&group.id));
+        surroundings
+    });
+    let group_places = block.groups.iter().filter_map(|group| {
+        let entry = layout.groups.get(&group.id)?;
+        Some((entry.x, entry.y))
+    });
+    let (block_left, block_top) = places
+        .iter()
+        .map(|place| (place.1, place.2))
+        .chain(group_places)
+        .fold((f64::MAX, f64::MAX), |(left, top), (x, y)| {
+            (left.min(x), top.min(y))
+        });
 
     // The canvas draws a group around its members, so only an empty group takes up room itself.
     let member_group_ids = schema
@@ -90,21 +152,21 @@ pub(super) fn move_unplaced(
         .notes
         .iter()
         .filter_map(|note| note.group_id.as_deref());
-    let leave_out: HashSet<&str> = places
-        .iter()
-        .map(|place| place.0.as_str())
-        .chain(member_group_ids)
-        .chain(note_group_ids)
-        .collect();
-    let block = SchemaSection {
-        groups: Vec::new(),
-        ..unplaced
+    let leave_out: HashSet<&str> = if surroundings.is_some() {
+        HashSet::new()
+    } else {
+        places
+            .iter()
+            .map(|place| place.0.as_str())
+            .chain(member_group_ids)
+            .chain(note_group_ids)
+            .collect()
     };
     let (x, y) = import_position(&ImportPlacement {
-        document,
+        document: surroundings.as_ref().unwrap_or(document),
         schema: &block,
         layout: &layout,
-        beside_table_ids: &placed_beside(&schema.relationships, placed_ids),
+        beside_table_ids: &beside_table_ids,
         leave_out: &leave_out,
         view,
         snap_step,
@@ -114,6 +176,43 @@ pub(super) fn move_unplaced(
         .map(|(id, left, top)| json!({ "id": id, "x": left - block_left + x, "y": top - block_top + y }))
         .collect();
     Some(json!({ "op": "layout.move", "moves": moves }))
+}
+
+/// Gives each group with tables the place the canvas draws it at (GR-01): around its tables, with the
+/// padding and the header. Returns the ids of those groups.
+fn draw_groups(schema: &SchemaSection, layout: &mut Layout, view: ViewOptions) -> HashSet<Id> {
+    let mut edges_by_group: HashMap<&Id, [f64; 4]> = HashMap::new();
+    for table in &schema.tables {
+        let (Some(group_id), Some(place)) = (&table.group_id, layout.tables.get(&table.id)) else {
+            continue;
+        };
+        let (right, bottom) = (
+            place.x + place.width,
+            place.y + table_height(table, place.collapsed, view),
+        );
+        let edges = edges_by_group
+            .entry(group_id)
+            .or_insert([place.x, place.y, right, bottom]);
+        *edges = [
+            edges[0].min(place.x),
+            edges[1].min(place.y),
+            edges[2].max(right),
+            edges[3].max(bottom),
+        ];
+    }
+    let mut drawn_ids = HashSet::new();
+    for (group_id, [left, top, right, bottom]) in edges_by_group {
+        let drawn = GroupLayout {
+            x: left - GROUP_PADDING,
+            y: top - GROUP_PADDING - GROUP_HEADER_HEIGHT,
+            width: right - left + GROUP_PADDING * 2.0,
+            height: bottom - top + GROUP_PADDING * 2.0 + GROUP_HEADER_HEIGHT,
+            collapsed: false,
+        };
+        layout.groups.insert(group_id.clone(), drawn);
+        drawn_ids.insert(group_id.clone());
+    }
+    drawn_ids
 }
 
 /// The placed tables that a relationship links to one that is not, which the block goes beside.
