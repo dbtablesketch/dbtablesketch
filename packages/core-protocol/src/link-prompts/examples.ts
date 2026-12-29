@@ -180,3 +180,16 @@ export function examplePatch(dialect: Dialect): { version: 1; ops: Operation[] }
 export function exampleText(kind: PromptLinkKind, dialect: Dialect): string {
   return kind === "ddl" ? exampleSql(dialect) : JSON.stringify(examplePatch(dialect));
 }
+
+/** The example's tables in DBML, as PostgreSQL has them. */
+export const exampleDbml = [
+  "Table customers {",
+  "  id bigint [pk, increment]",
+  "  email varchar(255) [not null, unique]",
+  "}",
+  "",
+  "Table orders {",
+  "  id bigint [pk, increment]",
+  "  customer_id bigint [not null, ref: > customers.id]",
+  "}",
+].join("\n");

@@ -183,7 +183,8 @@ function patchInstructions(dialect: Dialect): string[] {
 /** The characters a schema has most, with their codes, so a chat need not work them out. */
 const commonCharacters = [..."\"#%&'()*+,/:;<=>[]_`{}"];
 
-function encodingRules(): string[] {
+/** How a link's text is encoded, as a list in Markdown. */
+export function encodingRules(): string[] {
   const words = plainCharacters.map(({ inWords }) => inWords);
   const codes = commonCharacters.map((character) => `${character} ${encodeLinkText(character)}`);
   return [

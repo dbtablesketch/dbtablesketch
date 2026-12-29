@@ -82,7 +82,9 @@ export function createEditorImportSource({
     apply: async (importId, onConflict) => {
       const isDiagramEmpty = index.bounds() === null;
       const wholePatch = wholePatches.get(importId);
-      if (wholePatch === undefined) {
+      // Somebody else may have added the first object since the changes were read.
+      if (wholePatch === undefined || (await hasObjects(session))) {
+        wholePatches.delete(importId);
         await session.applyImport(importId, onConflict, layout.gridStep);
       } else {
         await applyWholePatch(importId, wholePatch);

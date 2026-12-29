@@ -142,6 +142,28 @@ describe("changes imported into the open diagram", () => {
     expect(session.history.canUndo).toBe(false);
   });
 
+  test("AL-01.4 a diagram that got its first table since the changes were read gets more objects", async () => {
+    const session = await startSession();
+    await session.create("Untitled diagram", "postgresql");
+    const source = await importSourceOf(session);
+    const reading = await source.parse(bytesOf(exampleText("patch", "postgresql")));
+
+    // As when somebody else adds it to a diagram on a server.
+    const firstTable = await session.parseImport(bytesOf("CREATE TABLE visits (id bigint);"));
+    await session.applyImport(firstTable.import_id, "keep_both", 12);
+    await source.apply(reading.import_id, "keep_both");
+
+    const { schema } = await openDiagramOf(session);
+    expect(schema.tables.map(({ name }) => name).sort()).toEqual(["customers", "orders", "visits"]);
+    expect([schema.relationships.length, schema.groups.length, schema.notes.length]).toEqual([
+      1, 1, 1,
+    ]);
+    await session.undo();
+    expect((await openDiagramOf(session)).schema.tables.map(({ name }) => name)).toEqual([
+      "visits",
+    ]);
+  });
+
   test("AL-01.4 changes that cannot be read or made say why, and change nothing", async () => {
     const session = await startSession();
     await session.create("Untitled diagram", "mysql");

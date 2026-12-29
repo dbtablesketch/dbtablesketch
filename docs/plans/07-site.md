@@ -188,6 +188,12 @@ each command and waits for approval, starts the server, checks it works and
 reports the URL, and changes nothing else. `/llms.txt` lists every docs page
 so an agent given only the site address can find its way.
 
+`/agents.md` (AL-02) is for an agent that wants to hand somebody a diagram: how
+to write each kind of link, with an example. `website/lib/agents/agents-text.ts`
+makes it from `packages/core-protocol/src/link-prompts/`, which the app's
+prompts for a chat (AL-01) and its own reader of links use too. `/llms.txt`
+links it and the patch contract.
+
 The prompt comes with the Docker image in Phase 1b (WS-05.2). Its first
 version published a copy of static mode on GitHub Pages; the owner removed
 that guide and the prompt from the docs on 2026-12-12 (Self-host means the

@@ -93,20 +93,20 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D14 (2026-12-29, part 4): one pair of code fences is taken off every pasted text, SQL too; the fence's line stays empty, so the log's line numbers fit. Options calls a patch "Diagram file", and the dialog's other words stay. Reason: the preview's dialog stays as it was, and the page says where to paste.
 - D15 (2026-12-29, part 4): `totalGzipBytes` from 1,046,000 to 1,160,000: 1,052,377 measured, plus about 10%, rounded up to the next 10 kB. Reason: the page and Import's reader of a patch, which both load only on demand.
 - D16 (2026-12-29, part 4): `/tools/ai-prompts` is not prefetched, unlike the other tools pages. Reason: the editor prefetches too, and AL-01.6 wants none of the page's code there; so the page needs the network the first time.
+- D17 (2026-12-29, part 5): the list of links a person can write (`writtenLinkKinds`) is in `link-rules.ts`, and the app's reader takes it from there, with `#snapshot=` beside it, which only the app makes. Reason: AL-02.4, so a new kind of link cannot be missing in `/agents.md`.
+- D18 (2026-12-29, part 5): the addresses in `/agents.md` are whole ones on `https://shibbir.me/dbtablesketch/` (`website/lib/site-address.ts`), as the app's Help link. Reason: an agent hands them to somebody else, and the GitHub Pages address redirects there.
+- D19 (2026-12-29, part 5): the examples of `/agents.md` are opened by the built app in the website's Playwright tests, not in a unit test. Reason: D4, neither workspace imports the other, and it is the app's own reader on the same site.
 
 ## Handoff
 
-- Done: parts 1 to 4. Part 4 is the page and the way back for a long answer:
-  - `features/tools/ai-prompts-page.svelte`, rendered by `routes/tools/ai-prompts/` and by the preview (`/design-preview/tools/ai-prompts`); its strings are in `i18n/ai-prompts-messages.ts`. It is the fourth card of `/tools` and of the start pages.
-  - Import reads a patch: `import-export/patch-input.ts` tells one from the other formats, `diagram-links/patch-as-file.ts` (loaded on demand) makes it, and `editor-import-source.ts` and `preview-import-source.ts` use both. `readLinkChanges` takes the words for a pasted text; those of a link are as before (AL-03.4). `CoreSession.applyPatch` is now tracked as an edit.
-  - `canvas-ui/import-dialog/code-fences.ts` takes the fences off.
-- For part 5: the website does not depend on `@dbtablesketch/core-protocol` yet; add it as `workspace:*` and run `bun install`. The rules, examples and driver names are in `packages/core-protocol/src/link-prompts/` (`@dbtablesketch/core-protocol/link-prompts`).
-- Sizes, measured on a local build, gzip: all JavaScript 1,052,377 bytes (budget now 1,160,000, D15), the chunk with the prompts 6,025, the code editor 137,480 of 150,000. `core.wasm` has not changed: 148 bytes were left on CI. `discussions-live-and-mails` raises `totalGzipBytes` too: whichever merges second takes the higher of the two and measures again.
-- Not run yet, since CI runs them: `code-fences.test.ts`, `patch-input.test.ts`, `editor-patch-import.test.ts` and the new test in `preview-import-source.test.ts`; `tests/e2e/tools-ai-prompts.spec.ts` and `tests/server/tools-ai-prompts.spec.ts`; the changed lists in `start-page-templates.spec.ts`, `dashboard-templates.spec.ts`, `playground-templates.spec.ts` and the website's `pages-app-deploy.spec.ts`. Pictures of the page are in the e2e job's `ai-prompts-*.png`.
-- CI on part 3's work (`6247a1cd`) ran to its end: every check passed, with the prompts' tests, DS-03.7 and `server e2e`, but `performance`, where CV-25.4 (a known flake) dropped 42.1% of the frames at 15% zoom and 42% is its budget. This branch changes nothing on the canvas, so there was nothing to fix, and it was not run again, since the next push runs it.
-- CI on part 4's commit is still open; part 5 reads it first.
-- Decisions: D1 to D16.
-- Files: those above, `app-prefetch.ts`, `tool-pages.ts`, `tool-card-messages.ts`, `diagram-link-messages.ts`, `performance-budgets.json`, `CHANGELOG.md`, `docs/plans/09-core-interface.md`.
+- Done: parts 1 to 4, and the code of part 5:
+  - `/agents.md` (`website/lib/agents/agents-text.ts`, 8,619 characters on the site) from `packages/core-protocol/src/link-prompts/`; `/llms.txt` links it and the contract (AL-02.3's link; its reference pages come with `mcp-setup-and-reference`). The link check reads `.md` as it does `.txt`.
+  - An import of a patch looks again before it is applied: a diagram that got its first object since then gets more objects, as one with some does (`editor-import-source.ts`).
+  - Tests: `agents-text.test.ts`, `agents-file.spec.ts`, `tools-ai-prompts-whole.spec.ts` (copy, follow, open, save), `live-patch-import.spec.ts` (two browsers, one undo) and one more in `editor-patch-import.test.ts`.
+- Develop is merged in (`6fe25a74`).
+- Left: every check on the head commit, then the pull request's description and `gh pr ready`.
+- Decisions: D1 to D19.
+- Files: those above, `website/app/agents.md/route.ts`, `website/lib/llms/llms-text.ts`, `website/tests/e2e/site-crawl.ts`, `link-rules.ts`, `examples.ts`, `diagram-link.ts`, `docs/plans/07-site.md`, `CHANGELOG.md`.
+- Open, for the adviser: AL-03.1's server route waits for `api-reading`, AL-03.4's `/v1` for `api-creating`, AL-02.2 and AL-02.3 for `mcp-setup-and-reference`.
+- `discussions-live-and-mails` raises `totalGzipBytes` too: whichever merges second takes the higher of the two and measures again.
 - Open questions: a proposal's `table.add` may still carry `records`, though D30 says that a proposal cannot change sample rows; AL-03.2 names only the operations. The task that builds proposals decides.
-- Checked by the adviser on the diff of the app, Status, D12 to D16, Handoff and CI on part 3's commit, where everything but the known CV-25.4 passed. Its own new tests have not run: develop conflicts (merged in by part 5 on 2026-12-29, so they run now).
-- Left: part 5.

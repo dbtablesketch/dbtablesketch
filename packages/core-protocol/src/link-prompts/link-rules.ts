@@ -2,8 +2,16 @@
 // lengths and the `?driver=` names for the prompts, the website's file for agents and the app.
 import type { Dialect } from "../generated/Dialect";
 
-/** What a chat's link holds: SQL, or a patch (changes as JSON). */
-export type PromptLinkKind = "ddl" | "patch";
+/**
+ * The links a person or a program can write (PG-04): SQL, DBML, the address of a file or repository
+ * on GitHub, and a patch (changes as JSON). The app itself makes one more kind, a snapshot's.
+ */
+export const writtenLinkKinds = ["ddl", "dbml", "gh", "patch"] as const;
+
+export type WrittenLinkKind = (typeof writtenLinkKinds)[number];
+
+/** What a chat's link holds: SQL, or a patch. */
+export type PromptLinkKind = Extract<WrittenLinkKind, "ddl" | "patch">;
 
 /** The address parameter that names a link's database: `?driver=pgsql` (DB-05.1). */
 export const driverSearchParameter = "driver";
@@ -70,13 +78,13 @@ export function newDiagramAddress(dialect: Dialect, appAddress: string): string 
 }
 
 /** What a link has before its text: `<app address>?driver=pgsql#ddl=`. */
-export function linkStart(kind: PromptLinkKind, dialect: Dialect, appAddress: string): string {
+export function linkStart(kind: WrittenLinkKind, dialect: Dialect, appAddress: string): string {
   return `${newDiagramAddress(dialect, appAddress)}#${kind}=`;
 }
 
 /** The whole link that opens the text as a new diagram. */
 export function writeLink(
-  kind: PromptLinkKind,
+  kind: WrittenLinkKind,
   dialect: Dialect,
   appAddress: string,
   text: string,
