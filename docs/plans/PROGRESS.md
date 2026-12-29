@@ -11,13 +11,13 @@ Format copied from our SendMock project.
 
 | | |
 | --- | --- |
-| **Stage** | Phase 2, milestone 0.4.0; two betas are out, the latest of 2026-12-26 (planning complete 2026-11-29; Phase 0 done, reviewed against its plan 2026-12-10, #512) |
+| **Stage** | Phase 4, milestone 0.5.0; three betas are out, the latest of 2026-12-29 (planning complete 2026-11-29; Phase 0 done, reviewed against its plan 2026-12-10, #512) |
 | **Current phase** | Development resumed 2026-12-05 with the split-plan process (plan folders, a model per part, parts as GitHub sub-issues). Phase 0 merged (W1 to W10); Phase 1 canvas work under way: the real canvas matches the design preview slice by slice (latest: website tests, #501); work runs as small parts on one branch per task, each part a fresh session the adviser starts in an Orca tab (owner, 2026-12-03); the core handoff merged (#459: SQL on real databases, the import and export dialogs and image export on the real editor, crash recovery); saving merged (#480: Save as with This device, Browser or Download, linked folders and files, autosave, open choices, copy into a diagram); Help > About and newer files read-only merged (#489); offline after load and Pages deep links merged (#496: PG-10.1 and PG-10.2, so PG-10 has every criterion ticked); website tests merged (#501: WS-10.1 to WS-10.3, a Lighthouse budget on the landing page); `website live` green again (#505); Phase 0 reviewed against `12-phase-0.md` (#512: 83 promises, the doc's 22 out-of-date points fixed, 3 gaps filed as #513 to #515); D11 and D12 details decided 2026-12-10 (owner); the memory and performance panel merged (#523: PF-02.1 to PF-02.3); tables drawn as rectangles below 15% zoom on large diagrams merged (#529: PF-01.6, and a large diagram keeps its saved view); the acceptance check reads the Playwright, Rust and website test results merged (#536, review gap #514); the dialect criteria merged (#540: DB-04 to DB-08, a `?driver=` link, every built-in type found when typed); schema issues merged (#546: EX-12, the core's twelve issue codes tested, the Issues panel by table); hosted database dumps merged (#556: DB-03, Supabase, Neon, RDS and PlanetScale dumps import with their dialect); performance budgets merged (#557: PF-03, a 1 MB SQL import under 1 s and the bundle size checked in CI); locate and search merged (#570: CV-08, NV-07.1, reworded to the preview), the menu bar and left panel merged (#571: NV-05, NV-01.1, File > New diagram); notes export and tooltips merged (#572: SN-05, NV-06, a shared `InfoTooltip` on both pages), arrange and undo merged (#577: SE-10, SE-04, tests only); the light and dark theme merged (#581: TH-01, the warning and destructive colors the owner approved), keyboard layouts merged (#585: NV-09.2, shortcuts follow the printed character); the release workflows merged (#598: DR-04.1, DR-04.3, DR-04.4; Prepare release, Publish beta, Promote stable, Publish stable, dry runs checked); large diagram rendering merged (#591: PF-01.1, PF-01.2, PF-01.3, PF-01.5; the preview's Table names only card below 25%, the Issues panel windowed, line ends under 500 lines); keyboard and screen readers merged (#604: TH-04.1 to TH-04.5; Tab between tables with a pan, Enter opens the Tables list, F6 between regions, named tables, one live region for every change, axe on every screen and dialog in both themes); canvas pixel parity merged (#614: CV-19.3, CO-12.4, RL-08.2; the open table's Show comment fields and Show link details; CV-19.4 ticked in #625 with D7 taken, the index rows a recorded difference); a steady pan at 2,000 tables merged (#617, #623: PF-01.4 and PF-01.5 pass three runs in a row with no task over 50 ms, no budget raised); the design preview's extra warnings, fixes and link suggestion merged (#630 for #615: EX-12.4, EX-12.5, RL-01.3; three more core warnings, the Issues panel's one-click fixes, "Link to ...?" in the Tables list, a leaner issue badge); the landing page for the first beta merged (#636 for #280: WS-02.1 to WS-02.3; only what works today, no Self-host until the Docker image, the GitHub Pages guide removed from the docs and WS-05.2 unticked, owner 2026-12-12); a MariaDB diagram exports SQL again (#640 for #638, Q2 of the landing page plan); what is left for 0.1.0 is the owner's: the first beta (Next up 1), set aside by the owner on 2026-12-12 ("skip this for now, move on next"); the live site's Cloudflare Web Analytics stays on (owner, 2026-12-16), WS-02.2 reworded and ticked again (#739); milestone 0.2.0 (Phase 1b, server mode) started with spike #306: sqlparser-rs reads real MySQL and PostgreSQL dumps, D3's SQL DDL parsing row decided (sqlparser-rs with named workarounds); spike #307 done: D10's WASM build settings and D11's split and 2 MB gzip target confirmed; the Chromium jobs on Ubuntu 24.04 (#549); e2e runs only in CI, in five shards (#428); finished work is in [HISTORY.md](HISTORY.md) |
-| **Latest release** | `0.1.0-beta.2` (2026-12-26, #1090), a pre-release with all of milestone 0.3.0: Linux and Windows files, the Docker image as `beta`; macOS files follow when GitHub has a Mac |
-| **Next release** | a beta at the end of milestone 0.4.0 (the adviser publishes it; owner, 2026-12-24) |
+| **Latest release** | `0.1.0-beta.3` (2026-12-29, #1313), a pre-release with all of milestone 0.4.0: Linux and Windows files, the Docker image as `beta`; macOS files follow when GitHub has a Mac |
+| **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 238 / 332 features accepted, 1119 / 1397 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 332 features accepted, 1119 / 1397 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -241,20 +241,22 @@ storage model (D7), memory panel (D12, details 2026-12-10), rendering (D11, 2026
 Only what is open or needed next. Finished work and older log lines are
 in [HISTORY.md](HISTORY.md).
 
-- Phase 2 building, independent tasks side by side, at most two part sessions
-  (owner, 2026-12-27). Milestone 0.3.0 is out as
-  `0.1.0-beta.2`, and the user docs describe all of it (#281). Next:
-  milestone 0.4.0 in the order of `03-feature-scope.md`: `teams-and-levels`,
-  `own-undo`, `start-page-templates`, `canvas-pdf` and `email-sending` are
-  merged, and `people-and-guests`, `audit-log`, `live-server`,
-  `user-management`, `places-and-folders`, `private-embeds`, `email-notifications`, `live-code`,
-  `discussions-server`, `single-sign-on`, `live-editor`, `presence`, `discussions-panel`,
-  `discussion-badges`, `large-diagram-pictures` and `discussions-live-and-mails` too, so every task of
-  0.4.0 is merged. Of 0.5.0, `patch-contract-and-prompts` is merged. Running: the
-  docs of 0.4.0, `docs-for-beta-3` (#1293 for #281), and `release-upgrades` (for
-  #1270); then the beta of 0.4.0 and `api-tokens` (for #205), and on in the order of `03-feature-scope.md`,
-  Building order of Phase 4 and Phase 4b; several may run
-  at once (owner, 2026-12-27).
+- Milestone 0.4.0 is out as `0.1.0-beta.3`, and the user docs describe all of it
+  (#1293 for #281). Now milestone 0.5.0, in the order of `03-feature-scope.md`,
+  Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
+  two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`.
+  Running: `release-upgrades` (#1300 for #1270, ready, with beta 3's file),
+  `api-tokens` (#1310 for #205, nine parts) and `change-review` (#1323 for #200,
+  #198 and #186, nine parts); then `webmcp`.
+- The third beta, `0.1.0-beta.3`, is published (#1313, 2026-12-29): notes, files,
+  checksums, attestations, the image and the live app checked. The 40 features it
+  completes are Accepted, CM-03 too: 45 `performance` runs on `develop` passed
+  since the second beta and none failed (#1079, closed).
+  `gh workflow run release.yml -f tag=v0.1.0-beta.3` adds the macOS files once
+  GitHub has Macs; **before 1.0.0 macOS must pass.**
+- To do, small: the prompts page and `/agents.md` do not say that a primary key of
+  several columns is an index of the kind `primary`; two columns with
+  `primary_key` are an error, so a chat's patch can fail there.
 - The criteria of 0.5.0 and 1.0.0 merged and folded (#1254 for #1247, part
   issues #1248 to #1253; plan in `archive/phase-4-criteria/`): 51 features, 285
   criteria, D29 to D34 and 22 tasks in two lanes. What the owner may want to
@@ -403,39 +405,6 @@ in [HISTORY.md](HISTORY.md).
   `/design-preview/teams/owner` and `/design-preview/invitation/`.
 - Tests run only in CI, never on the laptop (owner, 2026-12-27; `AGENTS.md`,
   Keep the laptop responsive).
-- The second beta, `0.1.0-beta.2`, is published (#1090, 2026-12-26): notes,
-  files, checksums, attestations, the image and the live app checked. The 51
-  features it completes are Accepted; CM-03 waits for #1079, since CM-03.6
-  failed on `develop` that day (71 ms) and passed when run again. Notes too
-  long for a pull request no longer stop a release (#1089).
-  `gh workflow run release.yml -f tag=v0.1.0-beta.2` adds the macOS files
-  once GitHub has Macs. CV-25.4 missed its limit once too (42.3% of 42%).
-- Identity columns and switching diagrams merged and folded (#1086 for #37,
-  #101 and #1079, part issues #1082 to #1085; plan in
-  `archive/identity-and-switching/`, choices in its D1 to D9). CM-03.6 had
-  at most 37 ms in three runs then; a failure of it is read, not only run
-  again. For the owner: a look at `/d/online-shop`, whose
-  database menu now has SQL Server and whose File menu has Switch diagram.
-  All JavaScript is at 829,769 of 830,000 bytes and `core.wasm` at 451,677
-  of 452,000, so the next feature raises both limits a little.
-- The repairs after the second beta merged and folded (#1095 for #1079 and
-  #1087, part issues #1092 to #1094 and #1096; plan in
-  `archive/after-beta-2/`, choices in its D1 to D8). At half speed the edit's
-  answer takes about 15 ms (60 before) and the jump's about 31 (52 before);
-  the browser's own collection of memory stays the longest task. #1079 stays
-  open until the next beta: it is closed, and CM-03 Accepted, when no
-  `performance` run on `develop` has failed CM-03.6 by then. The group
-  toolbar never moved by itself, the test tool scrolled the canvas.
-- The repairs before the beta merged and folded (#1078 for #1050, part
-  issues #1074 to #1077; plan in `archive/before-the-beta/`, choices in its
-  D1 to D11). For the owner: a look at `/d/online-shop?show=file-changed`
-  and `?show=newer-file`, and at Help > Keyboard shortcuts there.
-- AdonisJS migrations (#1039 for #139 and #145), the user docs (#1048 for
-  #281) and where code mode writes relationships (#1070 for #1064) merged
-  and folded, plans in `archive/`. Files have format version 8. For the
-  owner: a look at Diagram settings and Split on `/d/online-shop`.
-- The docs of 2,000 tables open and take a save without a task over 50 ms
-  (#1072): the page cuts the document out of the server's answer as bytes.
 - The owner answered every open question up to 1.0.0 (2026-12-24), so
   nothing below waits for them: SQL Server's container is accepted, in CI
   only (DB-15.7, EX-03.4, EX-04.4 can be built); the adviser publishes the
@@ -445,191 +414,14 @@ in [HISTORY.md](HISTORY.md).
   unsigned` for the MySQL id key, AdonisJS 7 and 6); new screens are
   designed, shown in the preview and built at once; D8 decided; no extra
   install channels for 1.0.0.
-- The first beta, `0.1.0-beta.1`, is published (#976, 2026-12-24): notes,
-  files, checksums, attestations and the image checked. Features shipped in
-  it with every criterion ticked are Accepted. `gh workflow run release.yml
-  -f tag=v0.1.0-beta.1` adds the macOS files once GitHub has Macs. **Before
-  1.0.0 macOS must pass.** A test that names version 0.0.0 fails only on a
-  release branch: read the version instead.
-- Snapshot links merged and folded (#1035 for #120 and #118, part issues
-  #1031 to #1034; plan in `archive/snapshot-links/`, choices in its D1 to
-  D17). For the owner: a look at `/d/online-shop?show=playground` and
-  `/design-preview/shared-view/snapshot`. The next beta ships its fix of
-  the client address behind a proxy (SV-04.12).
-- Taking a save into the open docs of 2,000 tables held the page for 53 to
-  72 ms on slow runners, so DC-01.4 failed there (#1049): a list now draws
-  only its changed rows. When the test fails again, its log has the time of
-  each step.
-- Code mode merged and folded (#1005 for #289 to #300, part issues #995 to
-  #1004; plan in `archive/code-mode/`, its Decisions). Files had format version 7 then: an older app opens them
-  read-only and an older server refuses them. For the owner: a look at Code
-  and Split on `/d/online-shop`. `core.wasm` is nearly full (446,809 of
-  450,000).
-- The docs view merged and folded (#1023 for #146 to #152, #143 and #46,
-  part issues #1016 to #1022; plan in `archive/docs-view/`, its Decisions).
-  DC-06.4 reworded: a private diagram's whole Embed entry is disabled. For
-  the owner: a look at `/d/online-shop/docs`; the PDF draws Bengali, Arabic
-  and Chinese letters as boxes, since they need a font engine.
 - A part no longer waits for CI at its end (owner, 2026-12-25): it pushes,
   the next part starts at once and first fixes what the checks found; a
   task's last part and every merge still wait for all of them.
-- The criteria of milestone 0.4.0 merged (#1030 for #1024; plan in
-  `archive/phase-3-criteria/`): 238 criteria for 35 features, D24 to D27 in
-  `04-decisions.md`, and 18 tasks in two lanes in `03-feature-scope.md`. What
-  the owner may want to change is listed in that plan's Handoff.
-- Sharing merged and folded (#1014 for #161 to #164, #109 and #158, part
-  issues #1007 to #1013; plan in `archive/sharing/`, choices in its D1 to
-  D23). For the
-  owner: a look at `/d/online-shop?show=sharing` and
-  `/design-preview/shared-view`. The first load is 164,677 bytes now, with a
-  budget of 190,000 (the file's validator loads later); all JavaScript is at
-  619,344 of 620,000, so code mode raises that budget. The image of 2,000
-  tables still holds the page up for 55 to 74 ms at a time.
-- The playground merged and folded (#988 for #114 to #117 and #119, part
-  issues #983 to #987; plan in `archive/playground/`, choices in its D1 to
-  D9). For the owner:
-  D7 (tagged versions stay in the browser when a diagram moves to an
-  account) and a look at `/d/online-shop?show=playground`.
-- Checks and schemas merged and folded (#994 for #234 and #235, part issues
-  #990 to #993; plan in `archive/checks-and-schemas/`, choices in its D1 to
-  D13). For the owner: D8 (Add check is in the table's menu, not a button).
-- Exports in a module of their own merged and folded (#968 for #964, part
-  issues #965 to #967; plan in `archive/export-module/`, choices in its D1
-  to D7): four WebAssembly modules, `core.wasm` 363,713 of 400,000 bytes,
-  `import.wasm` 729,672 of 820,000, `export.wasm` 238,438 of 250,360. The
-  first SQL export of 2,000 tables takes about 80 ms longer than before.
-- Links and tools pages merged and folded (#975 for #117, #132 and #229,
-  part issues #970 to #974; plan in `archive/links-and-tools/`, choices in
-  its D1 to D17). For the owner: a look at
-  `/design-preview/tools`. The formatter knows SQL Server's statements
-  without a `;` only by some words.
-- SQL Server on a server merged and folded (#982 for #856, #137, #138 and
-  #461, part issues #978 to #981; plan in `archive/sqlserver-on-a-server/`,
-  choices in its D1 to D11): its container runs in CI only, and Laravel
-  reaches it through `pdo_dblib`; Microsoft's own driver has a license of
-  its own and is not installed.
-- Comparing versions merged and folded (#956 for #157 and #160, part
-  issues #951 to #955; plan in `archive/compare-versions/`, choices in its
-  D1 to D17). For the owner: a look at compare mode on the design preview
-  (`/d/online-shop?compare=first-draft`); D10 (tables lose their own colors
-  there) and D14 (what the list leaves out) may change.
-- The import dialog in three steps merged and folded (#961 for #134, #128
-  and #857, part issues #958 to #960; plan in
-  `archive/import-dialog-steps/`, choices in its D1 to D4 and on). Prisma 8
-  (2026-12-22) has no `migrate diff`: the help's entry needs another look
-  once its replacement is documented.
-- Version history merged and folded (#950 for #153 to #156 and #97, part
-  issues #944 to #949; plan in `archive/version-history/`, choices in its
-  D1 to D21): File > Tag a version, the History tab, a read-only page for
-  each version, Restore as one undo step. For the owner: a look at the screens on the
-  design preview, where Restore on a version's page does not ask yet.
-- DBML import merged and folded (#942 for #129, part issues #938 to #941;
-  plan in `archive/dbml-import/`, choices in its D1 to D16): DBML is
-  pasted, uploaded, dropped or opened as a file, read by `dbml.wasm`, a
-  third module fetched only then (175,229 of its 177,955 bytes);
-  `schema.rb` opens as a file too. The owner may change D3 (that module's
-  budget) and D14 (1 MB in 1,500 ms). Left: a file nothing recognizes is
-  refused with "The file is not valid JSON."; `import.wasm` is at 818,317
-  of its 820,000 bytes.
-- Small fixes merged and folded (#930 for #926, part issues #927 to #929
-  and #931; plan in `archive/more-small-fixes/`). Watch CV-25.4 (dropped
-  frames at 15% zoom): it failed once there and passed on a re-run.
-- Laravel Blueprint merged and folded (#937 for #138, part issues #933 to
-  #936; plan in `archive/laravel-blueprint/`, choices in its D1 to D15):
-  File > Export downloads a `draft.yaml` that names in comments what a
-  draft cannot say. EX-04.4 waits for SQL Server's file. `import.wasm` is
-  at 817,108 of its 820,000 bytes: AdonisJS migrations (EX-05) need a
-  module of their own or the owner's yes to a new budget.
-- SQL Server merged and folded (#913 for #856, part issues #914 to #918;
-  plan in `archive/sqlserver-dialect/`, choices in its D1 to D34). **No
-  server has run its SQL export**: starting Microsoft's container accepts
-  its license terms, which waits for the owner's yes. Then a task of its
-  own runs it in the `sql` job (the statements to check are in the
-  plan's Handoff) and closes DB-15.7. The owner may change D7 (text goes
-  to SQL Server as `nvarchar`), D17 (a computed column without a type is
-  `sql_variant`) and D23 (a unique key over a column that may be null is
-  a filtered unique index). Laravel migrations for SQL Server (EX-03.4)
-  can be built now, but for their run on the same server.
-- The Rails import merged and folded (#920 for #130, part issues #921 to
-  #924; plan in `archive/rails-import/`, choices in its D1 to D22): a
-  `schema.rb` is pasted, uploaded or dropped on an open diagram. The owner
-  may change D8 (`string` without a length on PostgreSQL).
-- Imports into a diagram that has tables merged and folded (#901 for #133,
-  #131 and #6, part issues #902 to #905; plan in
-  `archive/import-into-diagram/`, choices in its D1 to D18). The owner may
-  change D7 (SQL goes on joining an enum of the same name) and D8.
-- The storage of tagged versions merged and folded (#907 for #153, part
-  issues #908 to #910; plan in `archive/version-storage/`, choices in its
-  D1 to D9). Nothing in the app shows versions yet: the dialogs and the
-  History panel (VH-01 to VH-04) go into the design preview first.
-- WebAssembly size budgets raised once (owner, 2026-12-23) to 400,000
-  for `core.wasm`, 820,000 for `import.wasm` and 1,220,000 for both, from
-  362,285, 740,703 and 1,102,988 bytes gzip measured in CI on #901 with
-  Laravel merged in.
-- For the owner, before code mode calls the parser: the DBML reader adds
-  95,870 bytes gzip to `core.wasm` (measured 2026-12-23), which the
-  budgets do not cover. Either one more reset (D15) or a module of its
-  own that only code mode loads (the adviser's recommendation, if sending
-  the diagram between the two is fast enough: measure it first). A text
-  of 2,000 tables takes 243 ms in WebAssembly on the busy laptop; CM-03.6
-  allows 300 ms, so measure it in CI early.
-- Laravel migrations merged and folded (#887 for #137, part issues #888
-  to #892 and #899; plan in `archive/laravel-migrations/`, choices in its
-  D1 to D27): File > Export downloads a zip that the `sql` job runs and
-  rolls back in a Laravel 13 app on every database. EX-03.4 (SQL Server)
-  is open. The SQL export no longer writes `enum()` and `SET NULL` where
-  MySQL and MariaDB refuse them (#913).
-- The DBML parser merged and folded (#880 for #291 and #293, part issues
-  #874 to #879 and #886, all on Opus; plan in `archive/dbml-parser/`,
-  choices in its D1 to D40): nothing in the app reads DBML yet, but the
-  DBML export and copied DBML now hold all DBML can say. The owner may
-  change D20 (a sticky note's DBML color is not used), D23, D25 (errors
-  held back, notices) and D31 (a named column check goes to the table).
-- Markdown for AI merged and folded (#882 for #144, part issues #883 to
-  #885; plan in `archive/markdown-for-ai/`, choices in its D1 to D7).
-- SQLite as a diagram dialect merged and folded (#873 for #236, part
-  issues #868 to #872, all on Opus; plan in `archive/sqlite-dialect/`,
-  choices in its D1 to D21): types with their affinity, conversions,
-  `.schema` and dumps detected and imported, SQL export run in `sqlite3`
-  by the new required check `sql (SQLite 3)`, and SQLite in every dialect
-  choice. The owner may change D3 (the preview keeps two databases), D8
-  (UUID defaults become 32 hex digits) and D20 (the templates' types).
-- Small fixes merged (#895 for #894, part issues #896 to #898; plan in
-  `archive/small-fixes/`): a unique index over some rows imports as a
-  plain index with a warning (D2, the owner may change it), Add an id
-  primary key adds a counting `integer` on SQLite, SE-10.1 (the minimap
-  lay over the table it presses) and PG-11.2 no longer flake, and the
-  end-to-end tests run in eight jobs of 4 to 6 minutes. For the owner: on
-  MySQL that id key is a `uuid`, a type MySQL does not have, on both
-  canvases; the adviser recommends the id template's `int unsigned`.
-- For the owner: after a click on Undo in the canvas controls, the undo
-  message covers Redo and stays while the pointer is on it, on both
-  canvases. The message has a Redo button of its own. Moving the message
-  would change the design preview, so it stays until the owner says.
-- MariaDB as its own dialect merged and folded (#864 for #51 and #237,
-  part issues #860 to #863, all on Opus; plan in
-  `archive/mariadb-dialect/`, choices in its D1 to D15): its own type
-  catalog, conversions, dump detection and SQL writer in both cores, and
-  MariaDB in the New diagram dialog, the launchpad, `?driver=mariadb`,
-  the status bar and the import dialog. New required check
-  `sql (MariaDB 12.3)`. The owner may change D3 (the preview's dialect
-  menu keeps two databases), D11 (a dump's JSON columns stay `longtext`
-  with their check) and D14 (SQL export writes only the diagram's own
-  database).
-- The first load is 206,828 of its 210,000 bytes since the editor's own
-  messages are in `i18n/editor-messages.ts`: new editor text goes there.
 - macOS in CI (owner, 2026-12-22): a pull request merges without
   `rust (macos-latest)` when GitHub had no Mac for it, and the job runs
   on `develop` after the merge, where a missing Mac fails: re-run it
   there. A macOS failure always blocks. The check is not in the ruleset;
   the `passed` gate decides (`scripts/ci/gate.ts`).
-- For the owner (not blocking; details in HISTORY.md and the archived
-  plans): the first beta (DR-04.2, Next up 1); #513 Dependabot
-  security updates after 1.0.0; the adviser's choices each archived plan
-  records (for example `landing-page` D3 to D9, `canvas-pixel-parity`
-  D7, `low-zoom-drawing` D3). Flakes re-run once: SE-04.1, SE-10.1, an apt 403 while
-  installing Playwright, `rust (macos-latest)` cancelled waiting for a
-  runner.
 - Split-plan process (owner, 2026-12-05, #436): tasks follow the owner's
   split-plan-skill (`.claude/skills/split-plan-skill/`): a plan folder per
   task, a Model per part (Sonnet only for mechanical parts), every part a
@@ -762,134 +554,6 @@ in [HISTORY.md](HISTORY.md).
 
 Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 
-- 2026-12-22: The owner resumed work with Phase 2. MariaDB as its own
-  dialect planned in four parts (#864 for #51 and #237). Dependabot's
-  #859 redone as our own update for #310: `taiki-e/install-action`
-  2.91.3 and `actions/upload-pages-artifact` 5.0.1, each pinned to its
-  tag's commit.
-- 2026-12-22: MariaDB as its own dialect merged (#864 for #51 and #237,
-  four parts on Opus): DB-02.1 to DB-02.4 and DB-11.1 to DB-11.4 ticked,
-  550 / 843; DB-11.2 names 12.3, the current long-term release; the plan
-  archived. A Mac shortage at GitHub held the merge for hours, so a pull
-  request no longer waits for one (owner). One worktree at a time, no
-  maintenance worktree beside it (owner). Finished bullets and log lines
-  up to 2026-12-18 moved to HISTORY.md. DM-10.2's flaky test, then SQLite
-  next.
-- 2026-12-22: The flaky tests DM-10.2 and RL-09.2 fixed in the tests
-  only. RL-09.2 failed because the undo message covered the Redo button
-  while the pointer was on it. SQLite next.
-- 2026-12-23: SQLite as a diagram dialect merged (#873 for #236, five
-  parts on Opus): DB-10.1 to DB-10.8 ticked, 558 / 843; the plan
-  archived. The `passed` gate accepts a job no Mac took. Two worktrees at
-  once are allowed again for independent tasks (owner): the DBML parser
-  (#880) has its lexer, grammar and mapping, its error messages are in
-  work.
-- 2026-12-23: Markdown for AI (#882 for #144, three parts) and our DBML
-  parser (#880 for #291 and #293, seven parts on Opus) merged: EX-10.1 to
-  EX-10.5, CM-03.1 to CM-03.4 and CM-05.1 to CM-05.3 ticked, 570 / 843;
-  both plans archived. The two ran side by side. SE-10.1 (real) timed out
-  twice on `develop` once and passed on the next commit. Laravel
-  migrations started (#887); EX-03.2 names `rawColumn` now.
-- 2026-12-23: Small fixes merged (#895 for #894, three parts). The
-  required checks name the eight end-to-end jobs.
-- 2026-12-23: Laravel migrations merged (#887 for #137, six parts):
-  EX-03.1 to EX-03.3, EX-03.5 and EX-03.6 ticked, 575 / 843; the plan
-  archived. Running the files on real databases found two forms MySQL and
-  MariaDB refuse. Imports into a diagram that has tables started (#901).
-- 2026-12-23: The owner raised the WebAssembly size budgets (400,000,
-  820,000 and 1,220,000), which #901 needs. The storage of tagged
-  versions started (#907 for #153), its database part done.
-- 2026-12-23: The storage of tagged versions merged (#907 for #153, three
-  parts): VH-01.3, VH-01.5 and VH-02.2 ticked, 578 / 843; the plan
-  archived. Laravel migrations passed on `develop`, macOS too.
-- 2026-12-23: Imports into a diagram that has tables merged (#901 for
-  #133, #131 and #6, four parts): 11 criteria ticked, 589 / 843, IM-13.1
-  waits for DBML and Rails; the plan archived. SQL Server as a dialect
-  started (#913 for #856), its types done.
-- 2026-12-23: The Rails `schema.rb` import merged (#920 for #130, four
-  parts): 7 criteria ticked, 596 / 843, IM-13.1 waits for DBML; the plan
-  archived.
-- 2026-12-23: SQL Server as a dialect merged (#913 for #856, five
-  parts): 8 criteria ticked, 604 / 843, DB-15.7 waits for a run on a
-  server; the plan archived. Small fixes started (#930 for #926).
-- 2026-12-23: Small fixes after the imports and SQL Server merged (#930
-  for #926, four parts); the plan archived. Laravel Blueprint in work
-  (#937 for #138).
-- 2026-12-23: The Laravel Blueprint export merged (#937 for #138, four
-  parts): 5 criteria ticked, 609 / 843; the plan archived.
-- 2026-12-24: The DBML import merged (#942 for #129, four parts): 8
-  criteria ticked, 617 / 843; the plan archived. Version history in work
-  (#950 for #153).
-- 2026-12-24: Version history merged (#950 for #153, six parts): 14 criteria
-  ticked, 631 / 843, VH-02.3 and VH-03.1 wait for Compare with current;
-  the plan archived.
-- 2026-12-24: The TypeScript core's conformance test runs in one worker:
-  it had timed out three times at 30 s on slow runners (#942, #957).
-- 2026-12-24: The Docker image had 439 bytes left of its budget on the
-  comparison branch (#956). The server's binary had no release settings:
-  link-time optimization and no symbols make it smaller, so no budget is
-  raised.
-- 2026-12-24: GitHub had no Mac for days, and `develop`'s gate and every
-  release waited for one. Now only `main` and a stable release do (#276),
-  so the first beta can go out. The owner answered every open question up
-  to 1.0.0 and wants no stop before it.
-- 2026-12-24: Prepare release opened #976 for `0.1.0-beta.1`. Two tests
-  worked only at version 0.0.0 (the core's version test and the app shell's
-  end-to-end test); both are fixed on the release branch, where CI runs at
-  the beta's version.
-- 2026-12-24: The import dialog in three steps merged (#961, three parts): 14
-  criteria ticked, 645 / 843; the plan archived.
-- 2026-12-24: Comparing versions merged (#956, five parts): 9 criteria
-  ticked, 654 / 843; the plan archived.
-- 2026-12-24: Exports in a module of their own merged (#968, three parts), so code
-  mode, the formatter and more have room; the plan archived.
-- 2026-12-24: `0.1.0-beta.1` published. DR-04.2 ticked, 655 / 843; the features
-  it shipped are Accepted (187 of 241) and their issues closed.
-- 2026-12-24: The server test of a revision conflict over compare mode
-  (VH-05.4) no longer depends on autosave being slower than the page: it
-  failed twice on a slow runner.
-- 2026-12-24: The acceptance check knows tests whose title is a template
-  (`(${side})`, `$command`), and its job runs the website's unit tests too.
-  Nothing had been Accepted before, so 71 passing criteria would have been
-  refused.
-- 2026-12-24: Links and tools pages (#975, five parts) and SQL Server on a server
-  (#982, four parts) merged: 18 criteria ticked, 673 / 843; both plans
-  archived. `sql (SQL Server 2022)` is a required check, and the end-to-end
-  tests of the app run in six jobs.
-- 2026-12-24: The playground (#988, five parts) and checks and schemas (#994,
-  four parts) merged: 28 criteria ticked, 701 / 843; both plans
-  archived. Code mode in work (#1005 for #291).
-- 2026-12-24: Sharing (#1014, seven parts) merged: 32 criteria ticked,
-  733 / 843; the plan archived. Code mode's core side is done (parts 1 to 5
-  of #1005), its editor in work.
-- 2026-12-25: Merged code mode (#1005, ten parts) and the docs view (#1023, seven parts):
-  75 criteria ticked, 808 / 843; archived.
-- 2026-12-25: The criteria of milestone 0.4.0 merged (#1030): 808 / 1081 now.
-- 2026-12-25: The owner asked for a comment with the syntax at the top of the
-  code and a setting for where relationships are written: CM-13 and CM-14
-  added to 0.3.0, nine criteria; and a
-  preference for the editor's side in Split: CM-01.5 and CM-01.6, 808 / 1092.
-- 2026-12-25: Merged snapshot links (#1035, four parts): 14 criteria ticked,
-  822 / 1092; archived. The docs' save in short steps merged (#1049).
-- 2026-12-25: The docs of 2,000 tables in shorter steps (#1072 for #146,
-  DC-01.4 and DC-01.6): the first rows are drawn at once and the rest in
-  steps, and the page cuts the document out of the server's answer as
-  bytes instead of reading it and writing it out again.
-- 2026-12-25: Merged AdonisJS (#1039), the user docs (#1048) and code-syntax
-  (#1070): 19 criteria ticked, 841 / 1092; the three plans archived, the
-  roadmap synced.
-- 2026-12-26: Merged the repairs before the beta (#1078, four parts): 2
-  criteria ticked, 843 / 1092; archived, the roadmap synced. CM-03.6's margin
-  is #1079.
-- 2026-12-26: `taiki-e/install-action` 2.91.7 in CI, in place of Dependabot's
-  #1073.
-- 2026-12-26: Merged identity columns and switching diagrams (#1086, four
-  parts): 10 criteria ticked, 853 / 1092; archived, the roadmap synced. Milestone
-  0.3.0 has every task merged.
-- 2026-12-26: Published the second beta, `0.1.0-beta.2` (#1089, #1090): 51
-  features Accepted, 238 / 278, the roadmap synced. The
-  acceptance check reads the `sql` jobs' reports now: five criteria have tests
-  on real databases only.
 - 2026-12-27: Merged the repairs after the second beta (#1095, four parts);
   archived. No criterion ticked.
 - 2026-12-27: The user docs brought up to `0.1.0-beta.2`: Switch diagram,
@@ -957,3 +621,6 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
 - 2026-12-29: Merged the patch format and the prompts (#1285, five parts):
   11 criteria ticked, 1119 / 1389; archived. The first task of 0.5.0.
 - 2026-12-29: Planned WebMCP for the owner: MC-08 (8 criteria), D35, 1119 / 1397.
+- 2026-12-29: Published the third beta, `0.1.0-beta.3` (#1313): 40 features
+  Accepted, 278 / 332. #1079 closed: no `performance` run on `develop` failed
+  since the second beta. This file is short again.
