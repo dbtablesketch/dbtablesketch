@@ -16,6 +16,8 @@ An admin can close the API at once, and nothing is lost by it.
 - Settings are entries of the list in `crates/dbtablesketch-server/src/features/instance/settings.rs`; `playground_open` is a switch of the same kind, with its page's part in `apps/web/src/lib/features/settings/`.
 - The setting may be fixed by an environment variable (SV-05.5): that comes with the list or needs an entry, as `playground_open` has it.
 - The OpenAPI document answers also while the API is closed; its route comes with part 7, so leave the place for it.
+- Beta 3 is merged into develop (`92d999ff`), and `release-upgrades` (#1300) follows within hours: do not merge develop yet unless GitHub shows a conflict.
+- Begin with the check runs of `3f99da34`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

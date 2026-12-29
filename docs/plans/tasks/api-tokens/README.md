@@ -104,6 +104,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - CI of `573773e4` (the code of parts 1 to 4): all 62 checks passed, CodeQL without an open alert, so the tests of parts 3 and 4 have passed on SQLite and PostgreSQL. `DS-02.1`, which had failed on `0847c17e`, passed too.
 - CI of part 5: pushed without waiting. Not run yet: `api_tokens_ending.rs` (new, on both databases), and every test over `SharingServer`, whose requests now wait for the use. `cargo clippy --all-targets`, `cargo fmt --check`, and Prettier, ESLint and the type check of the scripts passed; the type check of `apps/web` was not run, as nothing there changed.
 - Develop was not merged in; the adviser says when.
+- Checked by the adviser on the commits 573773e4 (all 62 checks passed) and 3f99da34, whose CI was still open.
 - Left: parts 6 to 9.
 - For part 6: the switch goes into `v1_routes` as a layer inside `require_setup`; the document of part 7 must stay outside it.
 - For part 7: a route without a token goes in with `RuledRouter::route` and needs a row whose scope is none, which `needed_scope` cannot say yet; `v1_door.rs` expects 401 from every line, so it then has to leave that one out. `JsonBody` (`features/api/json_body.rs`, AP-09.3) reads bodies for the routes of later tasks; no route uses it so far, and its test has a route of its own. The new codes are `invalid_token`, `insufficient_scope`, `sign_in_again` (403, on every route with a token) and `method_not_allowed`, and the field code `unknown_field`.
