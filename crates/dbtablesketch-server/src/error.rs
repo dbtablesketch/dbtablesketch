@@ -12,8 +12,9 @@
 //!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`,
 //!   `api_requests_per_minute_invalid`, an API token's
 //!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
-//!   (AP-09.3), a new diagram's `one_input_required`, `ddl_invalid`, `dbml_invalid`, `name_invalid`
-//!   and `dialect_invalid` there (AP-06), a message's
+//!   (AP-09.3), a new diagram's `one_input_required`, `ddl_invalid`, `dbml_invalid`, `patch_invalid`,
+//!   `patch_too_deep`, `patch_version_unknown`, `name_invalid`, `dialect_invalid`, `dialect_required`
+//!   and `dialect_not_allowed` there (AP-06), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -67,12 +68,12 @@
 //! - `revision_conflict` (409): a save started from an older revision than the stored one, or a
 //!   version is tagged from another one; the answer adds `revision`, the stored revision (SV-06.4,
 //!   VH-01.3).
-//! - `invalid_document` (422): the body is not a DBTableSketch diagram document (SV-06.7).
+//! - `invalid_document` (422): the document is not one of a DBTableSketch diagram (SV-06.7).
 //! - `format_too_new` (422): the document's `format_version` is newer than this server reads
 //!   (SV-06.7).
-//! - `invalid_schema` (422): SQL or DBML sent to `/v1` cannot be read or holds no table; the answer adds
-//!   `line` and `column` when they are known (AP-06.5).
-//! - `schema_too_large` (413): SQL or DBML sent to `/v1` is over the import's limit (AP-10.5).
+//! - `invalid_schema` (422): SQL, DBML or a patch sent to `/v1` cannot be read or holds no table; the
+//!   answer adds `line` and `column` when they are known, or `op_index` for a patch (AP-06.5).
+//! - `schema_too_large` (413): SQL, DBML or a patch sent to `/v1` is over the import's limit (AP-10.5).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -346,7 +347,7 @@ pub enum AppError {
         /// The revision stored now.
         stored_revision: i64,
     },
-    /// The body is not a DBTableSketch diagram document: 422, code `invalid_document`. The core's
+    /// The document is not one of a DBTableSketch diagram: 422, code `invalid_document`. The core's
     /// own problem is never sent, since it can quote the body.
     #[error("invalid document")]
     InvalidDocument,
@@ -354,8 +355,8 @@ pub enum AppError {
     /// `format_too_new`.
     #[error("format too new")]
     FormatTooNew,
-    /// SQL or DBML sent to `/v1` makes no diagram: 422, code `invalid_schema`, with the line and the
-    /// column when they are known (AP-06.5). The core's own words are never sent, since they can quote
+    /// SQL, DBML or a patch sent to `/v1` makes no diagram: 422, code `invalid_schema`, with the line and
+    /// the column, or the operation of the patch, when they are known (AP-06.5). The core's own words are never sent, since they can quote
     /// the input.
     #[error("invalid schema")]
     InvalidSchema {
@@ -365,8 +366,10 @@ pub enum AppError {
         line: Option<u64>,
         /// The column, from 1.
         column: Option<u64>,
+        /// The operation of a patch, from 0: `op_index`.
+        operation_index: Option<u64>,
     },
-    /// SQL or DBML sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
+    /// SQL, DBML or a patch sent to `/v1` over the import's limit: 413, code `schema_too_large` (AP-10.5).
     #[error("schema too large")]
     SchemaTooLarge,
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
@@ -887,7 +890,7 @@ impl AppError {
             Self::TooManySignIns { .. } => "Too many failed sign-ins. Try again later.",
             Self::DiagramExists => "A diagram with this id already exists.",
             Self::RevisionConflict { .. } => "This diagram was changed since you opened it.",
-            Self::InvalidDocument => "The body is not a DBTableSketch diagram document.",
+            Self::InvalidDocument => "The document is not one of a DBTableSketch diagram.",
             Self::FormatTooNew => "This diagram was saved by a newer version of DBTableSketch.",
             Self::InvalidSchema { message, .. } => message,
             Self::SchemaTooLarge => "This input is larger than an import takes.",
@@ -990,8 +993,18 @@ impl IntoResponse for AppError {
         {
             error.insert("revision".to_owned(), json!(stored_revision));
         }
-        if let Self::InvalidSchema { line, column, .. } = &self {
-            let places = [("line", line), ("column", column)];
+        if let Self::InvalidSchema {
+            line,
+            column,
+            operation_index,
+            ..
+        } = &self
+        {
+            let places = [
+                ("line", line),
+                ("column", column),
+                ("op_index", operation_index),
+            ];
             for (name, place) in places {
                 if let Some(place) = place {
                     error.insert(name.to_owned(), json!(place));

@@ -208,7 +208,7 @@ pub fn assert_v1_answer(answer: &Answer, case: &str) {
     error_keys.sort_unstable();
     // Where an input goes wrong is told when it is known.
     if error["code"] == "invalid_schema" {
-        error_keys.retain(|key| !["line", "column"].contains(key));
+        error_keys.retain(|key| !["line", "column", "op_index"].contains(key));
     }
     let expected_keys: &[&str] = if error["code"] == "invalid_fields" {
         &["code", "fields", "message"]

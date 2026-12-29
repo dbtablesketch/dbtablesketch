@@ -7,52 +7,18 @@ use axum::http::header::{CONTENT_TYPE, LOCATION, WWW_AUTHENTICATE};
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use common::sharing_server::{Answer, LIBRARY_ID, SharingServer};
+use common::sharing_server::{LIBRARY_ID, SharingServer};
 use common::team_server::{MEMBER_USER_ID, TeamServer};
-use common::v1_requests::{assert_v1_answer, make_api_token, v1_get, v1_request_with_body};
-
-const CREATE_PATH: &str = "/v1/diagrams";
+use common::v1_new_diagrams::{
+    CREATE_PATH, created, diagram_count, id_of, opened_in_editor, send_new_diagram,
+};
+use common::v1_requests::{make_api_token, v1_get};
 
 const SHOP_SQL: &str = "CREATE TABLE customers (id int PRIMARY KEY);\n\
     CREATE TABLE orders (id int PRIMARY KEY, customer_id int REFERENCES customers (id));\n";
 
 const SHOP_DBML: &str = "Table customers {\n  id int [pk]\n}\n\
     Table orders {\n  id int [pk]\n  customer_id int [ref: > customers.id]\n}\n";
-
-async fn send_new_diagram(server: &SharingServer, token: &str, body: &Value) -> Answer {
-    let request = v1_request_with_body(Method::POST, CREATE_PATH, Some(token), body.to_string());
-    let answer = server.send_request(request).await;
-    assert_v1_answer(&answer, CREATE_PATH);
-    answer
-}
-
-/// The new diagram, once it is made.
-async fn created(server: &SharingServer, token: &str, body: &Value) -> Value {
-    let answer = send_new_diagram(server, token, body).await;
-    assert_eq!(answer.status, StatusCode::CREATED, "{}", answer.json());
-    answer.json()["data"].clone()
-}
-
-fn id_of(diagram: &Value) -> &str {
-    diagram["id"].as_str().expect("a diagram has an id")
-}
-
-async fn diagram_count(server: &SharingServer) -> i64 {
-    server
-        .database
-        .count("SELECT COUNT(*) FROM diagrams", &[])
-        .await
-}
-
-/// The diagram as the editor opens it for a signed-in person.
-async fn opened_in_editor(server: &SharingServer, session_token: &str, diagram_id: &str) -> Value {
-    let path = format!("/api/diagrams/{diagram_id}");
-    let answer = server
-        .send(Method::GET, &path, None, Some(session_token))
-        .await;
-    assert_eq!(answer.status, StatusCode::OK);
-    answer.json()
-}
 
 fn table_names(document: &Value) -> Vec<&str> {
     let tables = document["schema"]["tables"].as_array().expect("tables");

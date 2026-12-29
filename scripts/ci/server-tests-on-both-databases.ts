@@ -140,6 +140,8 @@ export const databaseTestFiles = [
   "v1_bodies",
   "v1_closed",
   "v1_creating",
+  "v1_creating_documents",
+  "v1_creating_patches",
   "v1_diagram",
   "v1_door",
   "v1_entity_tags",

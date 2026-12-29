@@ -1,5 +1,5 @@
-//! `POST /v1/diagrams` (AP-06): a diagram made from SQL or DBML, as the app's import makes it, and stored
-//! in the token's place.
+//! `POST /v1/diagrams` (AP-06): a diagram made from SQL, DBML, a document or a patch, as the app's import
+//! and links make it, and stored in the token's place.
 
 use std::borrow::Cow;
 
@@ -21,6 +21,7 @@ use super::route_rules::DIAGRAMS_PATH;
 use super::routes::V1_PATH;
 use super::token_bearer::TokenBearer;
 use crate::error::{AppError, FieldError};
+use crate::features::diagram_making::patch_input::{PatchProblem, read_patch};
 use crate::features::diagram_making::service::{DiagramMakingService, DiagramOrder};
 use crate::features::diagram_making::{DiagramInput, MakingError, RefusalReason, RefusedInput};
 
@@ -28,7 +29,7 @@ use crate::features::diagram_making::{DiagramInput, MakingError, RefusalReason, 
 const ONE_INPUT_REQUIRED: FieldError = FieldError {
     field: Cow::Borrowed("body"),
     code: "one_input_required",
-    message: "Give either ddl or dbml.",
+    message: "Give exactly one of ddl, dbml, document and patch.",
 };
 
 const DDL_INVALID: FieldError = FieldError {
@@ -43,10 +44,42 @@ const DBML_INVALID: FieldError = FieldError {
     message: "Give the DBML as a text.",
 };
 
+const PATCH_INVALID: FieldError = FieldError {
+    field: Cow::Borrowed("patch"),
+    code: "patch_invalid",
+    message: "Give { \"ops\": [...] } with at least one operation, and no field but version beside it.",
+};
+
+const PATCH_TOO_DEEP: FieldError = FieldError {
+    field: Cow::Borrowed("patch"),
+    code: "patch_too_deep",
+    message: "The operations are nested too deep.",
+};
+
+/// What a patch of another version of the format answers with (AL-03.4).
+const PATCH_VERSION_UNKNOWN: FieldError = FieldError {
+    field: Cow::Borrowed("patch.version"),
+    code: "patch_version_unknown",
+    message: "This server reads version 1 of the patch format.",
+};
+
 const NAME_INVALID: FieldError = FieldError {
     field: Cow::Borrowed("name"),
     code: "name_invalid",
     message: "Give a text that is not blank, or leave name out.",
+};
+
+/// What a patch without a dialect answers with: it shows none that could be found.
+const DIALECT_REQUIRED: FieldError = FieldError {
+    field: Cow::Borrowed("dialect"),
+    code: "dialect_required",
+    message: "A patch needs a dialect: mysql, mariadb, postgresql, sqlserver or sqlite.",
+};
+
+const DIALECT_NOT_ALLOWED: FieldError = FieldError {
+    field: Cow::Borrowed("dialect"),
+    code: "dialect_not_allowed",
+    message: "A document has its own dialect, so leave this one out.",
 };
 
 /// The body as it was sent. A field that is `null` counts as left out.
@@ -55,25 +88,45 @@ const NAME_INVALID: FieldError = FieldError {
 pub struct CreateDiagramFields {
     ddl: Value,
     dbml: Value,
+    document: Value,
+    patch: Value,
     name: Value,
     dialect: Value,
 }
 
 impl RequestFields for CreateDiagramFields {
-    const FIELD_NAMES: &'static [&'static str] = &["ddl", "dbml", "name", "dialect"];
+    const FIELD_NAMES: &'static [&'static str] =
+        &["ddl", "dbml", "document", "patch", "name", "dialect"];
 }
 
 impl CreateDiagramFields {
-    /// What to make; 422 `invalid_fields` with every field that is wrong.
+    /// With more than one input it is open which one is meant, so the dialect is not at fault.
+    fn dialect_rule(&self) -> DialectRule {
+        let has_text = !(self.ddl.is_null() && self.dbml.is_null());
+        match (has_text, self.document.is_null(), self.patch.is_null()) {
+            (false, false, true) => DialectRule::NotAllowed,
+            (false, true, false) => DialectRule::Required,
+            _ => DialectRule::Optional,
+        }
+    }
+
+    /// What to make; 422 `invalid_fields` with every field that is wrong, 413 `schema_too_large` for a
+    /// patch over the import's limit.
     fn read(self) -> Result<DiagramOrder, AppError> {
         let mut field_errors = Vec::new();
-        let input = read_input(self.ddl, self.dbml)
-            .map_err(|error| field_errors.push(error))
-            .ok();
+        let dialect_rule = self.dialect_rule();
+        let input = match read_input(self.ddl, self.dbml, self.document, self.patch) {
+            Ok(input) => Some(input),
+            Err(InputProblem::TooLarge) => return Err(AppError::SchemaTooLarge),
+            Err(InputProblem::Field(error)) => {
+                field_errors.push(error);
+                None
+            }
+        };
         let name = read_name(self.name)
             .map_err(|error| field_errors.push(error))
             .ok();
-        let dialect = read_dialect(self.dialect)
+        let dialect = read_dialect(self.dialect, dialect_rule)
             .map_err(|error| field_errors.push(error))
             .ok();
         match (input, name, dialect) {
@@ -87,14 +140,49 @@ impl CreateDiagramFields {
     }
 }
 
-fn read_input(ddl: Value, dbml: Value) -> Result<DiagramInput, FieldError> {
-    match (ddl, dbml) {
-        (Value::String(text), Value::Null) => Ok(DiagramInput::Sql(text)),
-        (Value::Null, Value::String(text)) => Ok(DiagramInput::Dbml(text)),
-        (Value::Null, Value::Null) => Err(ONE_INPUT_REQUIRED),
-        (_, Value::Null) => Err(DDL_INVALID),
-        (Value::Null, _) => Err(DBML_INVALID),
-        _ => Err(ONE_INPUT_REQUIRED),
+/// Why there is no input to make a diagram from.
+enum InputProblem {
+    Field(FieldError),
+    TooLarge,
+}
+
+impl From<FieldError> for InputProblem {
+    fn from(error: FieldError) -> Self {
+        Self::Field(error)
+    }
+}
+
+impl From<PatchProblem> for InputProblem {
+    fn from(problem: PatchProblem) -> Self {
+        Self::Field(match problem {
+            PatchProblem::TooLarge => return Self::TooLarge,
+            PatchProblem::OtherVersion => PATCH_VERSION_UNKNOWN,
+            PatchProblem::WrongShape => PATCH_INVALID,
+            PatchProblem::TooDeep => PATCH_TOO_DEEP,
+        })
+    }
+}
+
+/// The one input. Whether a document is one the core says, with codes of its own (SV-06.7).
+fn read_input(
+    ddl: Value,
+    dbml: Value,
+    document: Value,
+    patch: Value,
+) -> Result<DiagramInput, InputProblem> {
+    match (ddl, dbml, document, patch) {
+        (Value::String(text), Value::Null, Value::Null, Value::Null) => Ok(DiagramInput::Sql(text)),
+        (Value::Null, Value::String(text), Value::Null, Value::Null) => {
+            Ok(DiagramInput::Dbml(text))
+        }
+        (Value::Null, Value::Null, Value::Null, Value::Null) => Err(ONE_INPUT_REQUIRED.into()),
+        (_, Value::Null, Value::Null, Value::Null) => Err(DDL_INVALID.into()),
+        (Value::Null, _, Value::Null, Value::Null) => Err(DBML_INVALID.into()),
+        (Value::Null, Value::Null, document, Value::Null) => Ok(DiagramInput::Document(document)),
+        (Value::Null, Value::Null, Value::Null, patch) => {
+            Ok(DiagramInput::Patch(read_patch(patch)?))
+        }
+        _ => Err(ONE_INPUT_REQUIRED.into()),
     }
 }
 
@@ -109,8 +197,23 @@ fn read_name(name: Value) -> Result<Option<String>, FieldError> {
     }
 }
 
-fn read_dialect(dialect: Value) -> Result<Option<Dialect>, FieldError> {
-    serde_json::from_value(dialect).map_err(|_| DIALECT_INVALID)
+/// Whether `dialect` goes with the input (AP-06.3).
+#[derive(Clone, Copy)]
+enum DialectRule {
+    /// The text may show one.
+    Optional,
+    /// A patch shows none.
+    Required,
+    /// A document has its own.
+    NotAllowed,
+}
+
+fn read_dialect(dialect: Value, rule: DialectRule) -> Result<Option<Dialect>, FieldError> {
+    match rule {
+        DialectRule::NotAllowed if !dialect.is_null() => Err(DIALECT_NOT_ALLOWED),
+        DialectRule::Required if dialect.is_null() => Err(DIALECT_REQUIRED),
+        _ => serde_json::from_value(dialect).map_err(|_| DIALECT_INVALID),
+    }
 }
 
 /// One entry of the import log.
@@ -151,7 +254,8 @@ struct CreatedDiagramBody {
 
 /// `POST /v1/diagrams` (AP-06.1): 201 with the stored diagram and its address in `Location`; 422
 /// `invalid_fields` for a body without exactly one input, 422 `invalid_schema` for an input that makes no
-/// diagram, 413 `schema_too_large` for one over the import's limit. A refusal stores nothing.
+/// diagram, SV-06.7's codes for a wrong document, 413 `schema_too_large` for an input over the import's
+/// limit. A refusal stores nothing.
 pub async fn create_diagram(
     State(diagram_making): State<DiagramMakingService>,
     State(public_addresses): State<PublicAddresses>,
@@ -183,6 +287,7 @@ fn making_error(error: MakingError) -> AppError {
         reason,
         line,
         column,
+        operation_index,
         ..
     } = match error {
         MakingError::Failed(error) => return error,
@@ -190,13 +295,26 @@ fn making_error(error: MakingError) -> AppError {
     };
     let message = match reason {
         RefusalReason::TooLarge => return AppError::SchemaTooLarge,
-        RefusalReason::NoDialect => return AppError::InvalidFields(vec![DIALECT_INVALID]),
+        RefusalReason::NoDialect => return AppError::InvalidFields(vec![DIALECT_REQUIRED]),
+        RefusalReason::NotADocument => return AppError::InvalidDocument,
+        RefusalReason::DocumentTooNew => return AppError::FormatTooNew,
+        RefusalReason::UnknownObject => {
+            "This operation names an object that no operation before it made."
+        }
+        RefusalReason::Conflict => {
+            "This operation clashes with what the operations before it made."
+        }
+        RefusalReason::Unreadable if operation_index.is_some() => {
+            "This operation is not one of the patch format, or breaks one of its rules."
+        }
         RefusalReason::Unreadable => "The input cannot be read.",
+        RefusalReason::ZeroByte => "The diagram's name or description has a zero byte.",
         RefusalReason::NoTables => "The input holds no table that can be read.",
     };
     AppError::InvalidSchema {
         message,
         line,
         column,
+        operation_index,
     }
 }

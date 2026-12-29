@@ -10,9 +10,10 @@ use dbtablesketch_core::model::Dialect;
 use dbtablesketch_server::features::diagram_making::{
     DiagramInput, MadeDiagram, MakingError, RefusalReason, make_diagram,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use common::FixedClock;
+use common::sharing_server::LIBRARY_DOCUMENT;
 
 const LEVELS: usize = 100_000;
 
@@ -180,4 +181,17 @@ fn ap_10_7_json_that_goes_too_deep_is_no_patch_and_no_document() {
     assert!(serde_json::from_str::<Value>(&patch).is_err());
     let document = format!("{{ \"format\": \"dbtablesketch\", \"schema\": {arrays} }}");
     assert!(read_document(document.as_bytes()).is_err());
+}
+
+// AC: AP-10.7
+#[tokio::test]
+async fn ap_10_7_a_document_and_a_patch_as_deep_as_json_is_read_are_answered() {
+    // The body's JSON is read to 127 levels, so nothing deeper gets here.
+    let deep = (0..120).fold(json!("deep"), |inner, _| json!([inner]));
+    let mut document: Value = serde_json::from_str(LIBRARY_DOCUMENT).expect("the library is JSON");
+    document["schema"]["tables"][0]["columns"] = deep.clone();
+    assert_answered("a document", DiagramInput::Document(document), None).await;
+    let operation = json!({ "op": "table.add", "table": deep });
+    let patch = DiagramInput::Patch(vec![operation]);
+    assert_answered("a patch", patch, Some(Dialect::Mysql)).await;
 }

@@ -5,13 +5,17 @@
 //! `WRITE_LINK_PATCH_FIXTURES=1 cargo test -p dbtablesketch-core --test link_patch_fixtures` writes
 //! the expected diagram again; read what changed before committing.
 
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use dbtablesketch_core::protocol::Bytes;
 use dbtablesketch_core::{Core, CoreEnvironment};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
+
+use numbered_ids::with_numbered_ids;
+
+#[path = "common/numbered_ids.rs"]
+mod numbered_ids;
 
 /// A fixed clock and random bytes that count up, so every id is another.
 struct CountingEnvironment {
@@ -43,39 +47,6 @@ fn read_fixture(file_name: &str) -> Value {
     let text = fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{} can be read: {error}", path.display()));
     serde_json::from_str(&text).expect("a fixture is JSON")
-}
-
-/// The ids of the schema's objects, in the order it holds them.
-fn collect_ids(value: &Value, ids: &mut Vec<String>) {
-    match value {
-        Value::Object(fields) => {
-            if let Some(id) = fields.get("id").and_then(Value::as_str) {
-                ids.push(id.to_string());
-            }
-            fields.values().for_each(|field| collect_ids(field, ids));
-        }
-        Value::Array(items) => items.iter().for_each(|item| collect_ids(item, ids)),
-        _ => {}
-    }
-}
-
-/// The value with every id, also as a key, replaced by its number.
-fn with_numbered_ids(value: &Value, numbers: &HashMap<String, String>) -> Value {
-    let numbered = |text: &str| numbers.get(text).cloned().unwrap_or(text.to_string());
-    match value {
-        Value::String(text) => json!(numbered(text)),
-        Value::Array(items) => items
-            .iter()
-            .map(|item| with_numbered_ids(item, numbers))
-            .collect(),
-        Value::Object(fields) => Value::Object(
-            fields
-                .iter()
-                .map(|(key, field)| (numbered(key), with_numbered_ids(field, numbers)))
-                .collect::<Map<_, _>>(),
-        ),
-        other => other.clone(),
-    }
 }
 
 fn send(
@@ -112,17 +83,8 @@ fn the_shared_link_gives_its_diagram_with_new_ids_and_no_name_changed() {
     let Bytes(bytes) = Bytes::from_json(&saved["bytes"]).expect("the file's bytes");
     let diagram: Value = serde_json::from_slice(&bytes).expect("the file is JSON");
 
-    let mut ids = Vec::new();
-    for kind in ["tables", "relationships", "groups", "notes"] {
-        collect_ids(&diagram["schema"][kind], &mut ids);
-    }
-    let numbers: HashMap<String, String> = ids
-        .into_iter()
-        .enumerate()
-        .map(|(index, id)| (id, format!("id-{}", index + 1)))
-        .collect();
     let contents = json!({ "schema": diagram["schema"], "layout": diagram["layout"] });
-    let answer = with_numbered_ids(&contents, &numbers);
+    let answer = with_numbered_ids(&contents, &diagram["schema"]);
     if std::env::var_os("WRITE_LINK_PATCH_FIXTURES").is_some() {
         let text = serde_json::to_string_pretty(&answer).expect("the diagram is JSON") + "\n";
         fs::write(fixture_path("blog.diagram.json"), text).expect("the fixture can be written");

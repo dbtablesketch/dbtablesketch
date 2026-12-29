@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use dbtablesketch_core::dbml;
-use dbtablesketch_core::file_format::read_document;
+use dbtablesketch_core::file_format::{FileProblemCode, read_document, write_document};
 use dbtablesketch_core::import::sql::detect_sql_dialect;
 use dbtablesketch_core::import::{ImportWarning, SkippedStatement};
 use dbtablesketch_core::model::{Diagram, Dialect};
@@ -37,7 +37,9 @@ pub enum DiagramInput {
     Sql(String),
     /// A text of DBML.
     Dbml(String),
-    /// The operations of a patch (PG-04.3).
+    /// A whole document (D7), which keeps its own dialect.
+    Document(Value),
+    /// The operations of a patch (PG-04.3), which [`read_patch`](super::patch_input::read_patch) gives.
     Patch(Vec<Value>),
 }
 
@@ -76,6 +78,16 @@ pub enum RefusalReason {
     TooLarge,
     /// It cannot be read, or one of its operations cannot be made.
     Unreadable,
+    /// An operation names an object that no operation before it made.
+    UnknownObject,
+    /// An operation clashes with what the operations before it made.
+    Conflict,
+    /// The document is not one of a diagram (SV-06.7).
+    NotADocument,
+    /// The document is of a format newer than the core reads (SV-06.7).
+    DocumentTooNew,
+    /// The diagram's name or description has a zero byte, which PostgreSQL takes in no text.
+    ZeroByte,
     /// It holds no table.
     NoTables,
     /// It is a patch, which shows no dialect, and none is named.
@@ -114,26 +126,30 @@ impl From<AppError> for MakingError {
 
 impl From<CoreFailure> for MakingError {
     fn from(failure: CoreFailure) -> Self {
+        let number = |name: &str| failure.details.as_ref()?.get(name)?.as_u64();
+        let operation_index = number("op_index");
         let reason = match failure.code {
             ErrorCode::Internal | ErrorCode::NoDocument | ErrorCode::Cancelled => {
                 return Self::Failed(AppError::internal(failure.message));
             }
             ErrorCode::TooLarge => RefusalReason::TooLarge,
+            ErrorCode::NotFound if operation_index.is_some() => RefusalReason::UnknownObject,
+            ErrorCode::Conflict if operation_index.is_some() => RefusalReason::Conflict,
             _ => RefusalReason::Unreadable,
         };
-        let number = |name: &str| failure.details.as_ref()?.get(name)?.as_u64();
         Self::Refused(RefusedInput {
             reason,
             line: number("line"),
             column: number("column"),
-            operation_index: number("op_index"),
+            operation_index,
             message: failure.message,
         })
     }
 }
 
 /// Makes the document of a new diagram from the input. The name wins over one in the input, and without
-/// a dialect the text's own is detected. Nothing is stored, and no input ends the process.
+/// a dialect the text's own is detected; a document has its own, and the one given is not looked at.
+/// Nothing is stored, and no input ends the process.
 pub async fn make_diagram(
     input: DiagramInput,
     name: Option<String>,
@@ -152,6 +168,11 @@ fn make_document(
 ) -> Result<MadeDiagram, MakingError> {
     let mut session = CoreSession::new(clock);
     let log = match input {
+        DiagramInput::Document(document) => {
+            let diagram = copy_of_document(document, name, &mut session.environment)?;
+            // Also one without tables: whatever `/schema-full` answers can be sent back (AP-05.2).
+            return made_diagram(write_document(&diagram), &diagram, ImportLog::default());
+        }
         DiagramInput::Sql(text) => {
             let dialect = dialect.or_else(|| detect_sql_dialect(text));
             session.import_text(text, "sql", name, dialect)?
@@ -176,17 +197,67 @@ fn make_document(
     let diagram = read_document(document.as_bytes())
         .map_err(|_| AppError::internal("the document of a made diagram is not readable"))?
         .diagram;
-    let counts = counts_of(&diagram);
-    if counts.tables == 0 {
+    if diagram.schema.tables.is_empty() {
         return Err(without_tables(None));
+    }
+    made_diagram(document, &diagram, log)
+}
+
+/// The diagram with its document, unless it has a text that a database cannot store.
+fn made_diagram(
+    document: String,
+    diagram: &Diagram,
+    log: ImportLog,
+) -> Result<MadeDiagram, MakingError> {
+    // These two are stored beside the document too. Inside it, JSON writes a zero byte in words.
+    if [&diagram.name, &diagram.description]
+        .iter()
+        .any(|text| text.contains('\0'))
+    {
+        return Err(refused(
+            RefusalReason::ZeroByte,
+            "The name or the description has a zero byte",
+        ));
     }
     Ok(MadeDiagram {
         document,
         dialect: diagram.dialect,
-        counts,
+        counts: counts_of(diagram),
         warnings: log.warnings,
         skipped: log.skipped,
     })
+}
+
+/// The document's diagram as a new one, of the current format: with an id of its own, which nothing else
+/// in a document names, and made now. All the rest stays as it is.
+fn copy_of_document(
+    document: &Value,
+    name: Option<&str>,
+    environment: &mut ServerEnvironment,
+) -> Result<Diagram, MakingError> {
+    let bytes = serde_json::to_vec(document).map_err(AppError::internal)?;
+    let too_new = || {
+        refused(
+            RefusalReason::DocumentTooNew,
+            "The document is of a newer format",
+        )
+    };
+    let read = read_document(&bytes).map_err(|problem| match problem.code {
+        FileProblemCode::UnreadableNewerVersion => too_new(),
+        _ => refused(RefusalReason::NotADocument, &problem.message),
+    })?;
+    if read.is_read_only {
+        return Err(too_new());
+    }
+    let mut diagram = read.diagram;
+    diagram.id = environment.new_id();
+    let now = environment.now_text();
+    diagram.meta.created_at.clone_from(&now);
+    diagram.meta.updated_at = now;
+    if let Some(name) = name {
+        name.clone_into(&mut diagram.name);
+    }
+    Ok(diagram)
 }
 
 fn refused(reason: RefusalReason, message: &str) -> MakingError {

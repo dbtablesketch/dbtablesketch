@@ -41,6 +41,7 @@ async fn ap_09_3_no_answer_and_no_log_line_quotes_a_body_that_is_refused() {
     let unsupported = (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type");
     let invalid_fields = (StatusCode::UNPROCESSABLE_ENTITY, "invalid_fields");
     let invalid_schema = (StatusCode::UNPROCESSABLE_ENTITY, "invalid_schema");
+    let invalid_document = (StatusCode::UNPROCESSABLE_ENTITY, "invalid_document");
     let good_body = format!(r#"{{"ddl": "CREATE TABLE {SENT_WORD} (id int);"}}"#);
     for (content_type, body, (status, code)) in [
         (json_type, String::new(), bad_request),
@@ -72,6 +73,28 @@ async fn ap_09_3_no_answer_and_no_log_line_quotes_a_body_that_is_refused() {
         (
             json_type,
             format!(r#"{{"ddl": "CREATE TABLE {SENT_WORD} ({SENT_WORD}"}}"#),
+            invalid_schema,
+        ),
+        (
+            json_type,
+            format!(r#"{{"document": {{"format": "dbtablesketch", "id": "{SENT_WORD}"}}}}"#),
+            invalid_document,
+        ),
+        (
+            json_type,
+            format!(r#"{{"patch": {{"version": "{SENT_WORD}", "ops": []}}, "dialect": "mysql"}}"#),
+            invalid_fields,
+        ),
+        (
+            json_type,
+            format!(
+                r#"{{"patch": {{"ops": [{{"op": "table.delete", "id": "{SENT_WORD}"}}]}}, "dialect": "mysql"}}"#
+            ),
+            invalid_schema,
+        ),
+        (
+            json_type,
+            format!(r#"{{"patch": {{"ops": [{{"op": "{SENT_WORD}"}}]}}, "dialect": "mysql"}}"#),
             invalid_schema,
         ),
     ] {

@@ -114,8 +114,8 @@
       },
       "post": {
         "operationId": "createDiagram",
-        "summary": "Make a diagram from SQL or DBML",
-        "description": "Makes a new diagram as File > Import in the editor does and stores it in the token's place, private and with a new id. In a team, its groups get the access they have to each new diagram. The tables are laid out by the server. The diagram is there when the answer comes, and what the import did not keep is in `warnings` and `skipped`. An answer that is an error has stored nothing. Needs the scope `read_write`.",
+        "summary": "Make a diagram from SQL, DBML, a document or a patch",
+        "description": "Makes a new diagram as File > Import in the editor does and stores it in the token's place, private and with a new id. In a team, its groups get the access they have to each new diagram. Tables without a position are laid out by the server. The diagram is there when the answer comes, and what the import did not keep is in `warnings` and `skipped`. An answer that is an error has stored nothing. Needs the scope `read_write`.",
         "security": [{ "apiToken": ["read_write"] }],
         "requestBody": {
           "required": true,
@@ -213,7 +213,7 @@
           },
           "409": { "$ref": "#/components/responses/SetupRequired" },
           "413": {
-            "description": "`schema_too_large`: `ddl` or `dbml` is larger than an import takes, which is 10 MB. `body_too_large`: the whole body is larger than the admin of the server allows for a diagram.",
+            "description": "`schema_too_large`: `ddl`, `dbml` or `patch` is larger than an import takes, which is 10 MB. `body_too_large`: the whole body is larger than the admin of the server allows for a diagram.",
             "headers": {
               "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
               "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
@@ -251,7 +251,7 @@
             }
           },
           "422": {
-            "description": "`invalid_fields`: a field is wrong, unknown or missing. `invalid_schema`: the input cannot be read, or holds no table.",
+            "description": "`invalid_fields`: a field is wrong, unknown or missing. `invalid_schema`: `ddl`, `dbml` or `patch` cannot be read, or holds no table, or a name or description has a zero byte. `invalid_document`: `document` is not one of a diagram. `format_too_new`: `document` was saved by a newer version of the app than the server's.",
             "headers": {
               "X-RateLimit-Limit": { "$ref": "#/components/headers/RateLimitLimit" },
               "X-RateLimit-Remaining": { "$ref": "#/components/headers/RateLimitRemaining" },
@@ -1041,20 +1041,42 @@
       },
       "NewDiagram": {
         "type": "object",
-        "description": "What to make a diagram from: either `ddl` or `dbml`, not both. A field that is null counts as left out.",
+        "description": "What to make a diagram from: exactly one of `ddl`, `dbml`, `document` and `patch`. A field that is null counts as left out.",
         "properties": {
           "ddl": {
             "type": ["string", "null"],
             "description": "SQL with `CREATE TABLE` statements, a dump for example."
           },
           "dbml": { "type": ["string", "null"], "description": "A schema as DBML." },
+          "document": {
+            "type": ["object", "null"],
+            "description": "A whole document in the app's file format, such as the one `/v1/diagrams/{diagram_id}/schema-full` answers or a file saved from the editor. The new diagram is equal to it but for its id and its times."
+          },
+          "patch": {
+            "type": ["object", "null"],
+            "description": "Operations that make the diagram, in the format that `/v1/schema-patch-contract` answers. It needs a `dialect`.",
+            "required": ["ops"],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "description": "The version of the patch format. Without it, it is 1.",
+                "enum": [1]
+              },
+              "ops": {
+                "type": "array",
+                "description": "The operations, in the order they run. The writer chooses the ids, and the server puts new ones in their place.",
+                "minItems": 1,
+                "items": { "type": "object" }
+              }
+            }
+          },
           "name": {
             "type": ["string", "null"],
-            "description": "The name of the diagram, which is not blank. Without it the diagram is called \"Imported diagram\"."
+            "description": "The name of the diagram, which is not blank. It wins over a name in `document` or `patch`. Without either the diagram is called \"Imported diagram\"."
           },
           "dialect": {
             "type": ["string", "null"],
-            "description": "The database the schema is for. Without it the server finds it in the input, and takes `mysql` when the input does not show one.",
+            "description": "The database the schema is for. Without it the server finds it in the input, and takes `mysql` when the input does not show one. A `patch` needs it, and a `document` has its own, so it is not allowed there.",
             "enum": ["mysql", "mariadb", "postgresql", "sqlserver", "sqlite", null]
           }
         }
@@ -1685,7 +1707,10 @@
             "type": "object",
             "required": ["code", "message"],
             "properties": {
-              "code": { "type": "string", "enum": ["invalid_fields", "invalid_schema"] },
+              "code": {
+                "type": "string",
+                "enum": ["invalid_fields", "invalid_schema", "invalid_document", "format_too_new"]
+              },
               "message": { "type": "string" },
               "fields": {
                 "type": "object",
@@ -1699,7 +1724,7 @@
                       "code": { "type": "string", "enum": ["one_input_required"] },
                       "message": { "type": "string" }
                     },
-                    "description": "The body as a whole: it has neither `ddl` nor `dbml`, or both."
+                    "description": "The body as a whole: it has none of `ddl`, `dbml`, `document` and `patch`, or more than one."
                   },
                   "ddl": {
                     "type": "object",
@@ -1717,6 +1742,23 @@
                       "message": { "type": "string" }
                     }
                   },
+                  "patch": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["patch_invalid", "patch_too_deep"] },
+                      "message": { "type": "string" }
+                    }
+                  },
+                  "patch.version": {
+                    "type": "object",
+                    "required": ["code", "message"],
+                    "properties": {
+                      "code": { "type": "string", "enum": ["patch_version_unknown"] },
+                      "message": { "type": "string" }
+                    },
+                    "description": "The `version` in `patch` is not one the server reads."
+                  },
                   "name": {
                     "type": "object",
                     "required": ["code", "message"],
@@ -1729,7 +1771,10 @@
                     "type": "object",
                     "required": ["code", "message"],
                     "properties": {
-                      "code": { "type": "string", "enum": ["dialect_invalid"] },
+                      "code": {
+                        "type": "string",
+                        "enum": ["dialect_invalid", "dialect_required", "dialect_not_allowed"]
+                      },
                       "message": { "type": "string" }
                     }
                   }
@@ -1753,6 +1798,11 @@
                 "type": "integer",
                 "minimum": 1,
                 "description": "With `invalid_schema`: the column in that line, when that is known."
+              },
+              "op_index": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "With `invalid_schema`: which operation of `patch` failed, counted from 0. None of them was made."
               }
             }
           }

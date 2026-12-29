@@ -205,7 +205,7 @@ async fn an_input_that_makes_no_diagram_says_why_and_where() {
         Some(Dialect::Mysql),
     )
     .await;
-    assert_eq!(refused.reason, RefusalReason::Unreadable);
+    assert_eq!(refused.reason, RefusalReason::UnknownObject);
     assert_eq!(refused.operation_index, Some(failing_index));
     let refused = refusal_of(DiagramInput::Patch(operations), None).await;
     assert_eq!(refused.reason, RefusalReason::NoDialect);
