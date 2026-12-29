@@ -136,6 +136,9 @@ export const databaseTestFiles = [
   "user_groups",
   "user_list",
   "user_suspension",
+  "v1_diagram",
+  "v1_door",
+  "v1_errors",
   "version_api",
   "version_repository",
 ];

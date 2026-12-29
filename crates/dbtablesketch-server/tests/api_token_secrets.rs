@@ -8,16 +8,15 @@ mod common;
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
-use axum::body::Body;
-use axum::http::header::AUTHORIZATION;
-use axum::http::{Method, Request, StatusCode};
+use axum::http::{Method, StatusCode};
 use dbtablesketch_server::config::{LogFormat, LogLevel};
 use dbtablesketch_server::features::api_tokens::api_token::ApiToken;
 use dbtablesketch_server::logging::{REQUEST_LOG_TARGET, log_subscriber};
 use serde_json::{Value, json};
 
 use common::mailing_server::MailingServer;
-use common::sharing_server::answer_of;
+use common::sharing_server::{LIBRARY_ID, answer_of};
+use common::v1_requests::v1_request;
 use common::{fixed_now, valid_password};
 
 const TOKENS_PATH: &str = "/api/account/tokens";
@@ -119,20 +118,24 @@ async fn ap_01_2_only_the_201_ever_holds_a_token() {
         make_token(&mailing, Some(team_id)).await,
     ];
 
-    // Each is sent as a program sends it, to a route that takes none, and its use is stored.
-    for made in &made_tokens {
-        let request = Request::get("/api/diagrams")
-            .header(AUTHORIZATION, format!("Bearer {}", made.token.as_str()))
-            .body(Body::empty())
-            .expect("the request is valid");
-        let answer = answer_of(mailing.server.state(), request).await;
-        assert_eq!(answer.status, StatusCode::UNAUTHORIZED);
-        mailing
-            .server
-            .bodies
-            .lock()
-            .expect("the bodies lock is not poisoned")
-            .push(String::from_utf8_lossy(&answer.body).into_owned());
+    // Each is sent as a program sends it, to a route that takes it and to one that takes none, and its
+    // use is stored. The library is the owner's own, so only the first token reads it.
+    let read_statuses = [StatusCode::OK, StatusCode::NOT_FOUND, StatusCode::NOT_FOUND];
+    for (made, read_status) in made_tokens.iter().zip(read_statuses) {
+        for (path, status) in [
+            (format!("/v1/diagrams/{LIBRARY_ID}"), read_status),
+            ("/api/diagrams".to_owned(), StatusCode::UNAUTHORIZED),
+        ] {
+            let request = v1_request(Method::GET, &path, Some(made.token.as_str()));
+            let answer = answer_of(mailing.server.state(), request).await;
+            assert_eq!(answer.status, status, "{path}");
+            mailing
+                .server
+                .bodies
+                .lock()
+                .expect("the bodies lock is not poisoned")
+                .push(String::from_utf8_lossy(&answer.body).into_owned());
+        }
         let api_tokens = mailing.server.state().api_tokens;
         let found = api_tokens
             .find_api_token(&made.token.hash())

@@ -4,12 +4,14 @@
 //! API promises to keep:
 //!
 //! - `not_found` (404): no such endpoint or resource.
+//! - `method_not_allowed` (405): the path of `/v1` takes other methods, which `Allow` names (AP-09.2).
 //! - `invalid_json` (400): the body is not the JSON object the endpoint takes.
 //! - `invalid_fields` (422): some fields break their rules; the answer adds `fields`, one entry
 //!   per failing field with its own code (`name_required`, `name_too_long`, `email_invalid`,
 //!   `email_required`, `password_length`, `password_required`, `unknown_setting`,
 //!   `setting_boolean_required`, `update_check_invalid`, `audit_days_invalid`, an API token's
-//!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), a message's
+//!   `team_id_invalid`, `scope_invalid` and `expiry_invalid` (AP-01.1), `unknown_field` in `/v1`
+//!   (AP-09.3), a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -28,6 +30,11 @@
 //!   minutes in this session, of the identity it is connected to (TM-08.9).
 //! - `unauthenticated` (401): the endpoint needs a session and the request has no working one
 //!   (SV-04.2).
+//!   A route of `/v1` answers it to a request without an API token (AP-01.3).
+//! - `invalid_token` (401): the API token of a request to `/v1` is malformed, unknown, expired or
+//!   revoked, the same answer for all (AP-01.3).
+//! - `insufficient_scope` (403): the API token may not do this, whatever its person may; the
+//!   `WWW-Authenticate` header names the scope it needs (AP-01.4).
 //! - `last_admin` (409): the last instance admin who is not suspended would be demoted, suspended or
 //!   deleted (SV-10.4, AC-02.5).
 //! - `own_account` (409): an instance admin deletes their own account among those of the others, or asks
@@ -97,7 +104,8 @@
 //! - `too_many_connections` (429): one more live connection of somebody who has as many as one may
 //!   have (RT-04.10).
 //! - `unsupported_media_type` (415): a thumbnail upload whose body is not a WebP image
-//!   (SV-06.13), or a share image upload whose body is not a PNG image (SH-04.2).
+//!   (SV-06.13), a share image upload whose body is not a PNG image (SH-04.2), or a body sent to `/v1`
+//!   that is not said to be JSON (AP-09.3).
 //! - `thumbnail_outdated` (409): a thumbnail upload for an older revision than the stored
 //!   thumbnail's; the answer adds `revision`, the stored thumbnail's revision (SV-06.13).
 //! - `share_image_outdated` (409): a share image upload for an older revision than the stored share
@@ -133,10 +141,12 @@
 use std::borrow::Cow;
 
 use axum::Json;
-use axum::http::header::{CONNECTION, RETRY_AFTER, UPGRADE};
+use axum::http::header::{CONNECTION, RETRY_AFTER, UPGRADE, WWW_AUTHENTICATE};
 use axum::http::{HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Value, json};
+
+use crate::features::api_tokens::api_token::ApiTokenScope;
 
 /// The message an unexpected failure answers with; its cause goes to the log only.
 pub const INTERNAL_ERROR_MESSAGE: &str = "Something went wrong on the server.";
@@ -230,6 +240,23 @@ pub enum AppError {
     /// No working session: 401, code `unauthenticated`.
     #[error("unauthenticated")]
     Unauthenticated,
+    /// A request to `/v1` without an API token: 401, code `unauthenticated` (AP-01.3).
+    #[error("no API token")]
+    MissingApiToken,
+    /// The API token of a request to `/v1` does not work: 401, code `invalid_token` (AP-01.3). It never
+    /// says why.
+    #[error("invalid API token")]
+    InvalidApiToken,
+    /// The API token's scope is too low for the route: 403, code `insufficient_scope` (AP-01.4).
+    #[error("insufficient scope")]
+    InsufficientScope {
+        /// The scope the route needs.
+        needed_scope: ApiTokenScope,
+    },
+    /// A path of `/v1` with a method it does not take: 405, code `method_not_allowed` (AP-09.2). The
+    /// router adds `Allow`.
+    #[error("method not allowed")]
+    MethodNotAllowed,
     /// The signed-in user may not do this: 403, code `forbidden`.
     #[error("forbidden: {message}")]
     Forbidden {
@@ -396,11 +423,11 @@ pub enum AppError {
     #[error("too many connections")]
     TooManyConnections,
 
-    /// An image upload whose content type is not the one the endpoint takes: 415, code
+    /// A body whose content type is not the one the endpoint takes: 415, code
     /// `unsupported_media_type`.
     #[error("unsupported media type")]
     UnsupportedMediaType {
-        /// Which images the endpoint takes, for the person reading the answer.
+        /// What the endpoint takes, for the person reading the answer.
         message: &'static str,
     },
     /// A thumbnail upload for an older revision than the stored thumbnail's: 409, code
@@ -540,7 +567,10 @@ impl AppError {
             Self::AlreadyConnected => "already_connected",
             Self::LastSignInMethod => "last_sign_in_method",
             Self::SignInAgain => "sign_in_again",
-            Self::Unauthenticated => "unauthenticated",
+            Self::Unauthenticated | Self::MissingApiToken => "unauthenticated",
+            Self::InvalidApiToken => "invalid_token",
+            Self::InsufficientScope { .. } => "insufficient_scope",
+            Self::MethodNotAllowed => "method_not_allowed",
             Self::Forbidden { .. } => "forbidden",
             Self::CrossOrigin => "cross_origin",
             Self::SignUpClosed => "sign_up_closed",
@@ -638,10 +668,14 @@ impl AppError {
             | Self::IssuerMismatch
             | Self::PublicUrlRequired
             | Self::TableCap => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::InvalidCredentials | Self::SignInFailed | Self::Unauthenticated => {
-                StatusCode::UNAUTHORIZED
-            }
+            Self::InvalidCredentials
+            | Self::SignInFailed
+            | Self::Unauthenticated
+            | Self::MissingApiToken
+            | Self::InvalidApiToken => StatusCode::UNAUTHORIZED,
+            Self::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::Forbidden { .. }
+            | Self::InsufficientScope { .. }
             | Self::AccountSuspended
             | Self::NoAccount { .. }
             | Self::SignInAgain
@@ -686,6 +720,23 @@ impl AppError {
             Self::EmailFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
+    }
+
+    /// What `WWW-Authenticate` says about the API token of a request (RFC 6750): no error code when it
+    /// had none.
+    fn token_challenge(&self) -> Option<HeaderValue> {
+        let challenge = match self {
+            Self::MissingApiToken => "Bearer",
+            Self::InvalidApiToken => r#"Bearer error="invalid_token""#,
+            Self::InsufficientScope { needed_scope } => match needed_scope {
+                ApiTokenScope::Read => r#"Bearer error="insufficient_scope", scope="read""#,
+                ApiTokenScope::ReadWrite => {
+                    r#"Bearer error="insufficient_scope", scope="read_write""#
+                }
+            },
+            _ => return None,
+        };
+        Some(HeaderValue::from_static(challenge))
     }
 
     /// The fields the answer lists, empty for an error that is about no field.
@@ -754,6 +805,12 @@ impl AppError {
             }
             Self::SignInAgain => "Sign in at the provider again to do this.",
             Self::Unauthenticated => "Sign in to continue.",
+            Self::MissingApiToken => {
+                "Send an API token in the Authorization header: Bearer, a space and the token."
+            }
+            Self::InvalidApiToken => "This API token does not work. It may have expired.",
+            Self::InsufficientScope { .. } => "The scope of this API token does not allow this.",
+            Self::MethodNotAllowed => "This address does not take this method.",
             Self::Forbidden { message } => message,
             Self::CrossOrigin => "This request came from another site.",
             Self::SignUpClosed => {
@@ -881,6 +938,9 @@ impl IntoResponse for AppError {
             error.insert("reply".to_owned(), json!(reply));
         }
         let mut response = (self.status(), Json(json!({ "error": error }))).into_response();
+        if let Some(challenge) = self.token_challenge() {
+            response.headers_mut().insert(WWW_AUTHENTICATE, challenge);
+        }
         if matches!(self, Self::UpgradeRequired) {
             let headers = response.headers_mut();
             headers.insert(CONNECTION, HeaderValue::from_static("upgrade"));

@@ -5,7 +5,8 @@ use crate::error::AppError;
 use crate::features::access::level::AccessLevel;
 use crate::features::diagrams::repository::{DiagramListEntry, DiagramListFields, DiagramPlace};
 
-/// The list of the person `$1` in one place, as [`DiagramListRow`]s. `$place` picks the diagrams.
+/// The list of the person `$1` in one place, or one diagram of it, as [`DiagramListRow`]s. `$place`
+/// picks the diagrams.
 /// A diagram without a level joins nothing, so no list can hold one (DM-06.2).
 macro_rules! diagram_list_sql {
     ($place:literal) => {
@@ -36,6 +37,23 @@ const LIST_SHARED: &str = diagram_list_sql!(
      AND NOT EXISTS (SELECT 1 FROM team_members \
      WHERE team_members.team_id = diagrams.team_id AND team_members.user_id = $1)"
 );
+
+const ONE_PERSONAL: &str = diagram_list_sql!(
+    "diagrams.id = $2 AND levels.diagram_id = $2 AND diagrams.owner_user_id = $1"
+);
+
+const ONE_OF_TEAM: &str =
+    diagram_list_sql!("diagrams.id = $2 AND levels.diagram_id = $2 AND diagrams.team_id = $3");
+
+/// The statement for the diagram `$2` when it is in the team whose id it takes as `$3`, or without a
+/// team among the person's own. A diagram of another place, one without a level and one that does not
+/// exist all have no row.
+pub(super) fn one_in_place_statement(team_id: Option<&str>) -> &'static str {
+    match team_id {
+        Some(_) => ONE_OF_TEAM,
+        None => ONE_PERSONAL,
+    }
+}
 
 /// The statement for this place and the team's id it takes as `$2`, if it takes one.
 pub(super) fn list_statement(place: DiagramPlace<'_>) -> (&'static str, Option<&str>) {
@@ -86,7 +104,8 @@ pub(super) fn diagram_list_entries(
     Ok(entries)
 }
 
-fn diagram_list_entry(
+/// The entry of one row of the list.
+pub(super) fn diagram_list_entry(
     (
         id,
         revision,

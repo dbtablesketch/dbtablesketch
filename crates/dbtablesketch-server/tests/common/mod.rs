@@ -31,6 +31,7 @@ pub mod team_requests;
 pub mod team_server;
 mod test_database;
 pub mod user_requests;
+pub mod v1_requests;
 
 #[allow(unused_imports)]
 pub use running_server::*;
@@ -1586,6 +1587,15 @@ impl DiagramRepository for NoDiagramRepository {
         _place: DiagramPlace<'_>,
     ) -> Result<Vec<DiagramListEntry>, AppError> {
         Ok(Vec::new())
+    }
+
+    async fn find_in_place(
+        &self,
+        _user_id: &str,
+        _team_id: Option<&str>,
+        _diagram_id: &str,
+    ) -> Result<Option<DiagramListEntry>, AppError> {
+        Ok(None)
     }
 
     async fn set_favorite(

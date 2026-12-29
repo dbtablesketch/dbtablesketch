@@ -83,6 +83,9 @@ pub const TESTS_WITHOUT_A_DATABASE: &[&str] = &[
     "migrations::sv_07_4_a_migration_only_one_folder_has_is_named",
     "migrations::sv_07_4_both_migration_folders_hold_the_same_files",
     "migrations::sv_07_4_both_migrators_have_the_same_versions_and_names",
+    // The router over fake ports, and a router with one route that reads a body.
+    "v1_errors::ap_09_2_before_setup_every_path_waits_for_it",
+    "v1_errors::ap_09_3_a_wrong_body_is_refused_without_being_quoted",
     // The password hasher alone.
     "sessions::the_argon2id_dummy_hash_is_made_once_and_matches_no_password",
 ];

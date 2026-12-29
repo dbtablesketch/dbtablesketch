@@ -39,7 +39,10 @@ use self::documents::read_removed_objects;
 use self::invitations::find_by_token_hash;
 use self::place_locks::PlaceLock;
 use self::users::lock_admin_changes;
-use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
+use super::diagram_list_sql::{
+    DiagramListRow, diagram_list_entries, diagram_list_entry, list_statement,
+    one_in_place_statement,
+};
 use super::document_sql::{self, missing_batches};
 use super::email_confirmation_sql;
 use super::user_list_sql;
@@ -997,6 +1000,25 @@ impl DiagramRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         diagram_list_entries(rows)
+    }
+
+    async fn find_in_place(
+        &self,
+        user_id: &str,
+        team_id: Option<&str>,
+        diagram_id: &str,
+    ) -> Result<Option<DiagramListEntry>, AppError> {
+        let mut query = sqlx::query_as::<_, DiagramListRow>(one_in_place_statement(team_id))
+            .bind(user_id)
+            .bind(diagram_id);
+        if let Some(team_id) = team_id {
+            query = query.bind(team_id);
+        }
+        let row = query
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        row.map(diagram_list_entry).transpose()
     }
 
     async fn set_favorite(

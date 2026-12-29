@@ -69,6 +69,23 @@ impl<Row> RuledRouter<Row> {
         self.add(&method, path, method_router)
     }
 
+    /// As [`RuledRouter::route`], with what `guard` puts in front of the handler for the line's row.
+    pub fn route_behind<HandlerArguments, RouteHandler>(
+        self,
+        method: Method,
+        path: &str,
+        guard: impl FnOnce(&Row, MethodRouter<AppState>) -> MethodRouter<AppState>,
+        handler: RouteHandler,
+    ) -> Self
+    where
+        RouteHandler: Handler<HandlerArguments, AppState>,
+        HandlerArguments: 'static,
+    {
+        let row = self.row_of(&method, path);
+        let method_router = guard(row, on(method_filter(&method), handler));
+        self.add(&method, path, method_router)
+    }
+
     /// As [`RuledRouter::route`], for a request whose body has a limit of its own.
     pub fn route_with_body_limit<HandlerArguments, RouteHandler>(
         self,
@@ -86,16 +103,23 @@ impl<Row> RuledRouter<Row> {
         self.add(&method, path, method_router)
     }
 
-    fn add(self, method: &Method, path: &str, method_router: MethodRouter<AppState>) -> Self {
-        let has_row = self
-            .rules
+    /// The row of the first line for this request.
+    fn row_of(&self, method: &Method, path: &str) -> &'static Row {
+        let rules = self.rules;
+        let rule = rules
             .iter()
-            .any(|rule| rule.method == *method && rule.path == path);
-        assert!(
-            has_row,
-            "{method} {}{path} has no row in {}",
-            self.base_path, self.table_name
-        );
+            .find(|rule| rule.method == *method && rule.path == path);
+        match rule {
+            Some(rule) => &rule.row,
+            None => panic!(
+                "{method} {}{path} has no row in {}",
+                self.base_path, self.table_name
+            ),
+        }
+    }
+
+    fn add(self, method: &Method, path: &str, method_router: MethodRouter<AppState>) -> Self {
+        self.row_of(method, path);
         let router = self
             .router
             .route(&format!("{}{path}", self.base_path), method_router);

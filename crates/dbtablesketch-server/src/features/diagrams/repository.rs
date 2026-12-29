@@ -219,6 +219,16 @@ pub trait DiagramRepository: Send + Sync {
         place: DiagramPlace<'_>,
     ) -> Result<Vec<DiagramListEntry>, AppError>;
 
+    /// The diagram as [`DiagramRepository::list`] has it, when it is in the team, or without one among
+    /// the person's own, and the person has a level on it. Place and level are judged in one query, so
+    /// `None` says nothing about which of them was missing.
+    async fn find_in_place(
+        &self,
+        user_id: &str,
+        team_id: Option<&str>,
+        diagram_id: &str,
+    ) -> Result<Option<DiagramListEntry>, AppError>;
+
     /// Marks or unmarks the diagram as one of the person's favorites (DM-10.1). Marking twice or
     /// unmarking an unmarked one changes nothing.
     async fn set_favorite(

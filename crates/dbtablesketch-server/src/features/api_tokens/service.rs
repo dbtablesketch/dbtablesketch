@@ -1,4 +1,4 @@
-//! Making, listing and revoking API tokens (AP-01.1, AP-01.7).
+//! Making, checking, listing and revoking API tokens (AP-01.1, AP-01.3, AP-01.7).
 
 use std::borrow::Cow;
 use std::net::IpAddr;
@@ -9,7 +9,9 @@ use serde_json::Value;
 use time::Duration;
 
 use super::api_token::{ApiToken, ApiTokenScope};
-use super::repository::{ApiTokenRepository, NewApiToken, StoredApiToken, TeamApiToken};
+use super::repository::{
+    ApiTokenRepository, FoundApiToken, NewApiToken, StoredApiToken, TeamApiToken,
+};
 use crate::error::{AppError, FieldError};
 use crate::features::accounts::name_field_error;
 use crate::features::accounts::person_check::PersonCheckService;
@@ -58,7 +60,7 @@ struct CheckedFields {
     lifetime: Duration,
 }
 
-/// Makes and revokes tokens, with the ports it needs.
+/// Makes, checks and revokes tokens, with the ports it needs.
 #[derive(Clone)]
 pub struct ApiTokenService {
     api_tokens: Arc<dyn ApiTokenRepository>,
@@ -117,6 +119,21 @@ impl ApiTokenService {
             .notify(user.email.clone(), AccountChange::ApiTokenCreated)
             .await;
         Ok(IssuedApiToken { token, stored })
+    }
+
+    /// The token this text is, with its person, when it works now. A malformed, unknown, revoked and
+    /// expired one are all the same `invalid_token` (AP-01.3).
+    pub async fn authenticate(&self, token_text: &str) -> Result<FoundApiToken, AppError> {
+        let token = ApiToken::parse(token_text).ok_or(AppError::InvalidApiToken)?;
+        let found = self
+            .api_tokens
+            .find_api_token(&token.hash())
+            .await?
+            .ok_or(AppError::InvalidApiToken)?;
+        if found.token.expires_at <= self.clock.now() {
+            return Err(AppError::InvalidApiToken);
+        }
+        Ok(found)
     }
 
     /// The person's own tokens, for their diagrams and for teams, the newest first.
