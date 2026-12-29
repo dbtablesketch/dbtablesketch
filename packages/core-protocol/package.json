@@ -10,6 +10,7 @@
     "./link-prompts": "./src/link-prompts/index.ts",
     "./link-rules": "./src/link-prompts/link-rules.ts",
     "./conformance": "./conformance/index.ts",
+    "./proposal-limits.json": "./proposal-limits.json",
     "./schema-patch-contract.json": "./schema-patch-contract.json"
   },
   "scripts": {

@@ -101,7 +101,7 @@ discussions, account) is not rendered in static mode.
 
 ```
 +--------------------------------------------------------------------------------+
-| [logo] File Edit View Help | Diagram name   saved 2m ago | [Canvas|Code|Split] [Share] [avatar] |  top bar
+| [logo] File Edit View Help | Diagram name   saved 2m ago | [Canvas|Code|Split] [AI] [Share] [avatar] |  top bar
 +-----------+------------------------------------------------------+-------------+
 | Tables    |  [+Table T] [+Note N] [+Group] [Select|Pan]           | Issues (3)  |
 | Inspector |                                                      | History     |
@@ -119,7 +119,8 @@ discussions, account) is not rendered in static mode.
 - Top bar: the logo and File > Close go back to the diagram list, asking
   first when there are unsaved changes (PG-08.7); menu bar (NV-05), diagram
   name (click to rename), save state
-  (`dirty` event), view switch Canvas / Code / Split (Phase 2), Docs (the
+  (`dirty` event), view switch Canvas / Code / Split (Phase 2), AI (a menu of
+  everything the app has for AI, AI-10.8), Docs (the
   docs view, DC-07, Phase 2), Share and account (server mode); a public
   diagram shows a Public badge beside its name (DM-09, Phase 2), and Share
   opens Manage access, Copy link, Copy as Markdown and Embed (SH-02). In
@@ -695,6 +696,29 @@ const outcome = await changeReview.show({
   The design preview draws the same component (`?show=changes`)
 - `window.reviewChanges` is `show` for the browser tests, only in builds with
   the design preview (`review-hook.ts`)
+
+### Tools for an agent in the browser
+
+A page offers an agent in the person's browser tools (MC-08, decision D35;
+built 2026-12-29), all in `features/agent-tools/`:
+
+- `offerAgentTools(page)` (`load-agent-tools.ts`) is the one call a page
+  makes, and all that is in the first load: it looks whether the browser takes
+  tools. The start page, the tools pages and the editor call it; a shared view,
+  an embed and a snapshot do not
+- `offer-while-allowed.svelte.ts` then asks the switch in Preferences
+  (`agent-tools-preference.svelte.ts`, one for the page, which follows other
+  tabs) and on a server `api_open`. Nothing of the tools is loaded before both
+  say yes (MC-08.7)
+- `agent-tools-state.svelte.ts` offers the tools that fit what the page shows
+  and takes the others away. A tool is a plain function with a name, a text, a
+  JSON Schema and an answer in text (`agent-tool.ts`)
+- `browser-tools.ts` alone knows the browser's API. When its names change, that
+  file changes, and the condition in `load-agent-tools.ts`
+- No tool applies, saves or sends anything: `suggest_changes` opens the review
+  above and answers that the person decides
+- `window.extraAgentTools` gives the browser tests a tool of their own, only in
+  builds with the design preview
 
 ### Image export
 

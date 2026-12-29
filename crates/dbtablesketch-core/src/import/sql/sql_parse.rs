@@ -11,6 +11,7 @@ use sqlparser::tokenizer::TokenWithSpan;
 
 use super::schema_builder::SqlSchemaBuilder;
 use super::source_text::{SourceText, line_starts_of};
+use super::statement_depth::depth_problem;
 use super::statement_kinds::statement_kind_of;
 use super::token_reader::TokenReader;
 use super::{
@@ -139,7 +140,8 @@ fn parse_tokens(tokens: &[TokenWithSpan], flavor: SqlFlavor) -> Result<Vec<State
 
 /// Reads one statement into the builder with the first statement kind that matches it. A kind
 /// that reads the statement into the diagram needs sqlparser to tokenize it and, in most flavors,
-/// to parse it; when it cannot, the statement is a warning and a skipped entry, never a failed file (CR-03.6).
+/// to parse it; when it cannot, or the statement goes too deep, it is a warning and a skipped entry,
+/// never a failed file (CR-03.6).
 fn read_statement(
     statement: &SqlStatement,
     flavor: SqlFlavor,
@@ -152,6 +154,10 @@ fn read_statement(
     if kind.needs_parse(&reader) {
         let failure = match &statement.tokenizer_error {
             Some(message) => Some(message.clone()),
+            None => depth_problem(&statement.tokens),
+        };
+        let failure = match failure {
+            Some(reason) => Some(reason),
             None if flavor.needs_parsed_statements() => {
                 parse_tokens(&statement.tokens, flavor).err()
             }

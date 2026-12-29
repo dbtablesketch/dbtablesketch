@@ -25,8 +25,8 @@ use tower::ServiceExt;
 use common::fixed_now;
 use common::sharing_server::SharingServer;
 use common::v1_requests::{
-    assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_library_path,
-    v1_request,
+    assert_v1_answer, example_path, example_request, make_api_token, routes_with_token, v1_get,
+    v1_library_path, v1_request,
 };
 
 const ANOTHER_SITE: &str = "https://elsewhere.example.org";
@@ -103,7 +103,7 @@ async fn ap_01_3_every_route_refuses_a_request_without_a_working_token() {
             ("a session's", owner_token.clone()),
         ] {
             let case = format!("{} {path} with {case} token", rule.method);
-            let request = v1_request(rule.method.clone(), &path, Some(&token));
+            let request = example_request(rule, Some(&token));
             let answer = server.send_request(request).await;
             assert_v1_answer(&answer, &case);
             assert_eq!(answer.status, StatusCode::UNAUTHORIZED, "{case}");
@@ -125,7 +125,7 @@ async fn ap_01_3_every_route_refuses_a_request_without_a_working_token() {
 
     for rule in routes_with_token() {
         let path = example_path(rule);
-        let request = v1_request(rule.method.clone(), &path, Some(&working.token));
+        let request = example_request(rule, Some(&working.token));
         let answer = server.send_request(request).await;
         assert_v1_answer(&answer, &path);
         assert!(answer.status.is_success(), "{} {path}", rule.method);

@@ -105,6 +105,9 @@ Source: `https://github.com/shibbirweb/sendmock/blob/develop/AGENTS.md` and
 `docs/plans/acceptance/README.md`.
 
 Branches and releases
+- The README, docs, pages and labels ask people for bug reports, feature
+  requests, questions and security reports, and say nothing about pull requests
+  from outside (owner, 2026-12-30).
 - Pull requests go into `develop` (beta line). `main` only takes merges from
   `develop` when a stable release is promoted.
 - Start every change on a new branch from the latest `develop` (`feat/*`,
@@ -241,11 +244,14 @@ Small parts, one session each (owner, 2026-12-03; split-plan-skill since 2026-12
   `git fetch && git merge origin/develop -m "chore:[#N] merge develop into <branch>"`
   (git's default merge message fails the `pr` check).
 - Keep the laptop responsive: run no tests on it, CI runs them all (owner,
-  2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright. Write
+  2026-12-27 and 2026-12-30): no `cargo test`, `vitest`, `bun test` or
+  Playwright. Write
   the tests, push, then read the results with `gh pr checks <n>` and the
   job logs; Handoff names the tests that have not run yet. `bun run check`
   may run locally, and when Rust changed `cargo check`, `cargo clippy` and
-  `cargo fmt --check`, one at a time, then `cargo clean`. In CI the e2e job
+  `cargo fmt --check`, one at a time, then `cargo clean`; `cargo clippy`
+  runs without `--all-targets`, since compiling every test file is what
+  slows the laptop most, and CI lints them. In CI the e2e job
   is split into nine shards that run at the same time (the pixel
   comparisons in three, every other test in six).
 - Small e2e files (owner, 2026-12-04): new end-to-end tests go in a spec

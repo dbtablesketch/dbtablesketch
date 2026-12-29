@@ -7,11 +7,8 @@ import { resolve } from "$app/paths";
 import { copyDocument } from "#lib/features/diagram-links/document-copy.ts";
 import type { OpenedFileHandOff } from "#lib/features/diagrams/opened-files.ts";
 import { shortSessionStarter } from "#lib/features/diagrams/start-short-session.ts";
-import { readToolVisitor } from "#lib/features/tools/tool-visitor.ts";
-import { messages } from "#lib/i18n/en.ts";
-import { AuthClient } from "#lib/server-api/auth-client.ts";
-import { PlaygroundClient } from "#lib/server-api/playground-client.ts";
-import { createPlaygroundPlace, type DiagramPlace } from "#lib/storage/diagram-place.ts";
+import { placeOfVisitor } from "#lib/features/tools/visitor-place.ts";
+import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
 
 /** Opens the document as a new diagram of `place`; throws when it cannot be opened there. */
 export async function openCopyIn(
@@ -38,17 +35,12 @@ export async function openCopyForVisitor(
   handOff: OpenedFileHandOff,
   snapshot: { snapshotId: string; document: ArrayBuffer },
 ): Promise<void> {
-  const playgroundClient = new PlaygroundClient(messages.accountPages);
-  const visitor = await readToolVisitor(new AuthClient(messages.accountPages), playgroundClient);
-  if (visitor === "needs_sign_in") {
+  const place = await placeOfVisitor(serverPlace);
+  if (place === null) {
     const snapshotPage = resolve("/snapshot/[snapshotId]", { snapshotId: snapshot.snapshotId });
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- the resolved sign-in page with its `next`
     await goto(`${resolve("/login")}?next=${encodeURIComponent(snapshotPage)}`);
     return;
   }
-  const place =
-    visitor === "signed_in"
-      ? serverPlace
-      : createPlaygroundPlace(() => playgroundClient.readTableCap());
   await openCopyIn(place, handOff, snapshot.document);
 }

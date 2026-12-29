@@ -526,6 +526,10 @@ Import details (settled 2026-11-30, while building the TypeScript core):
   replaced by the type behind it, with one warning per type. A computed column
   becomes a plain one with a warning: of the type its `CONVERT` or `CAST`
   names, else `sql_variant`
+- A statement with more than 100 brackets inside each other, or natively with an
+  expression of more than 10,000 words and signs, is not read: it is skipped with
+  a warning like any other that cannot be read (AP-10.7). In the browser a chain
+  that overflows the stack is skipped once it has crashed the module (CR-04.7)
 - The input's bytes are UTF-8, or UTF-16 when they start with its byte order
   mark, as SQL Server Management Studio can save a script
 - A foreign key to a table the input does not have is looked up on the
@@ -699,6 +703,21 @@ Export details (settled 2026-11-30, while building the TypeScript core):
   is left out. With `level` `simple` only what that text shows has a line.
   Another type of either fails with `invalid_request`. The
   TypeScript core does not know them and writes the first part alone
+- `markdown_ai` for an agent (added 2026-12-29, MC-03.2, MC-03.5, MC-07.5,
+  MC-07.6, MC-08.2), which only the Rust core knows:
+  - `tables`, a list of names, writes these tables alone, as a scope with
+    their ids does. A name is a table's own or `schema.name`, with the default
+    schema's name too (`public.users`). A name no table has, and one that fits
+    tables of two schemas, fail with `invalid_request` and name it.
+  - `mark`, a random value of 16 to 64 letters and digits from the caller,
+    puts the text between two marks behind a sentence that it is data people
+    typed and no instructions. When the text holds the value, the marks get a
+    number behind it. The answer has at most 48,000 characters
+    (`LONGEST_AGENT_TEXT`): a longer schema is answered as the names of its
+    tables with their number of columns, as many as fit and how many more there
+    are, with what to ask for instead.
+  - `dialect_types`, a dialect, writes that dialect's column types (the fields
+    of `GET /v1/data-types`), one a line, and nothing of the diagram.
 - Both cores write `sql`, `json`, `dbml`, `markdown_ai` and `laravel`; the
   other framework formats are Phase 2 (`03-feature-scope.md`) and fail with `unsupported`
   until then. Images (PNG, JPG, WebP, SVG) and the docs PDF are rendered by
@@ -1181,6 +1200,7 @@ tests compare it with the router's table and with the answers:
 | --- | --- | --- |
 | `GET /v1/openapi.json` | anybody, no token, also while the API is closed | 200 the file, without an envelope |
 | `GET /v1/diagrams` with `limit` and `cursor` | a token with `read` | 200 `{ data, next_cursor }`; 422 `invalid_fields` |
+| `POST /v1/diagrams` with one of `ddl`, `dbml`, `document` and `patch`, and if wanted `name` and `dialect` (needed with `patch`, refused with `document`), and if wanted the header `Idempotency-Key` | a token with `read_write` | 201 `{ data }`, the diagram's fields with `warnings` and `skipped`, and `Location`; 400 `invalid_json`; 403 `insufficient_scope`; 404 `not_found` when the key's diagram cannot be read with the token any more; 409 `still_creating` with `Retry-After` while the key's first request runs; 413 `schema_too_large`, `diagram_too_large` (the body, or the diagram made from it); 415 `unsupported_media_type`; 422 `invalid_fields`, `idempotency_key_reused` for another body, `invalid_schema` with `line` and `column` when known or `op_index` (from 0) for a patch, `invalid_document`, `format_too_new`; 503 `busy` with `Retry-After` when an import waited 30 seconds for its place |
 | `GET /v1/diagrams/{diagram_id}` | a token with `read` | 200 `{ data }`; 404 `not_found` |
 | `GET /v1/diagrams/{diagram_id}/schema` with `level`, and `format` or `Accept` | a token with `read` | 200 `{ data }`, the schema by names, or `text/markdown`, Markdown for AI without an envelope; 404 `not_found`; 422 `invalid_fields` |
 | `GET /v1/diagrams/{diagram_id}/schema-full` | a token with `read` | 200 `{ data }` with `revision`, `updated_at` and `document`, the bytes `GET /api/diagrams/{diagram_id}` has; 404 `not_found` |
@@ -1198,6 +1218,16 @@ tests compare it with the router's table and with the answers:
   `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`, and above
   it the answer is 429 `rate_limited` with `Retry-After` (AP-10.4). The file, an
   unknown path, another method and a closed API are not counted
+- A diagram is made by the core's own requests (`new`, `import.parse`,
+  `import.apply`, `patch.apply`, `serialize`), so it is what the app's import
+  or link makes. The work runs on a thread of its own with a stack of a fixed
+  size, takes one of the places all imports share (half the cores, at least
+  one), and goes on when the client hangs up (AP-06.7, AP-10.6, AP-10.7)
+- An `Idempotency-Key` counts for its token and 24 hours, and only for the same
+  bytes. A request that stores nothing frees it, and so does deleting its
+  diagram. Asked again, the answer has the diagram as it is now, with empty
+  `warnings` and `skipped` (AP-06.6)
+- The file has an example of each input, and a test sends each as it stands
 - A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
   a new answer field or code fails the tests until the file has it. Every answer a
   Rust test gets from `/v1` is compared with the file, in the tests' `answer_of`

@@ -31,12 +31,14 @@ pub fn openapi_document() -> Value {
     serde_json::from_str(OPENAPI_DOCUMENT).expect("the document is JSON")
 }
 
-/// Closes each schema at or below this value that names its properties.
+/// Closes each schema at or below this value that names its properties, but for one that says itself what
+/// any other field is.
 fn refuse_unknown_fields(schema: &mut Value) {
     match schema {
         Value::Object(fields) => {
             if fields.get("type") == Some(&json!("object")) && fields.contains_key("properties") {
-                fields.insert("additionalProperties".to_owned(), json!(false));
+                let unknown_fields = fields.entry("additionalProperties");
+                unknown_fields.or_insert(json!(false));
             }
             fields.values_mut().for_each(refuse_unknown_fields);
         }

@@ -1,6 +1,6 @@
 // The server build's Preferences (CV-25.1, D2 of the canvas-lines-and-detail plan): File >
-// Preferences opens in the editor with only the View section, since the server is the only save
-// place, and its Optimized view switch and the code editor's side in Split (CM-01.5) are remembered
+// Preferences opens in the editor without the Saving section, since the server is the only save
+// place, and View's Optimized view switch and the code editor's side in Split (CM-01.5) are remembered
 // in this browser.
 import type { Page } from "@playwright/test";
 
@@ -23,7 +23,7 @@ async function openPreferences(page: Page): Promise<void> {
   await expect(preferencesDialog(page)).toBeVisible();
 }
 
-test("CV-25.1 CM-01.5 the server editor's Preferences shows only the View section", async ({
+test("CV-25.1 CM-01.5 the server editor's Preferences has View and no Saving section", async ({
   page,
 }) => {
   await openOnlineShopFromServer(page);

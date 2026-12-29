@@ -7,7 +7,6 @@
 #![cfg(feature = "import")]
 
 use std::fs;
-use std::path::Path;
 
 use dbtablesketch_core::CoreEnvironment;
 use dbtablesketch_core::import::{
@@ -15,78 +14,10 @@ use dbtablesketch_core::import::{
 };
 use dbtablesketch_core::jobs::WorkSlice;
 
-/// What CR-03.5 counts in one import.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ImportCounts {
-    tables: usize,
-    columns: usize,
-    relationships: usize,
-    indexes: usize,
-}
+use sql_fixture_counts::{EXPECTED_COUNTS, ImportCounts, sql_fixture_folder};
 
-const fn counts(
-    tables: usize,
-    columns: usize,
-    relationships: usize,
-    indexes: usize,
-) -> ImportCounts {
-    ImportCounts {
-        tables,
-        columns,
-        relationships,
-        indexes,
-    }
-}
-
-/// Each fixture (under `ts-core/import/sql/fixtures/`) with its counts.
-const EXPECTED_COUNTS: [(&str, ImportCounts); 28] = [
-    ("shop-mysql.sql", counts(3, 17, 2, 3)),
-    ("shop-postgresql.sql", counts(3, 15, 2, 4)),
-    ("hosted-dumps/planetscale.sql", counts(4, 18, 3, 3)),
-    ("hosted-dumps/rds-mysql.sql", counts(3, 15, 2, 2)),
-    ("hosted-dumps/neon.sql", counts(3, 14, 3, 3)),
-    ("hosted-dumps/rds-postgresql.sql", counts(3, 14, 2, 3)),
-    ("hosted-dumps/supabase.sql", counts(4, 19, 5, 3)),
-    ("mariadb-dump/library.sql", counts(3, 19, 2, 2)),
-    ("partitioned-tables/mysql.sql", counts(6, 16, 0, 4)),
-    ("partitioned-tables/mariadb.sql", counts(6, 16, 0, 4)),
-    ("sqlite-schema/library.sql", counts(5, 25, 4, 4)),
-    ("real-dumps/sakila/mysql.sql", counts(16, 90, 22, 27)),
-    ("real-dumps/chinook/mysql.sql", counts(11, 64, 11, 12)),
-    ("real-dumps/mediawiki/mysql.sql", counts(66, 400, 0, 146)),
-    ("real-dumps/pagila/postgresql.sql", counts(70, 476, 36, 140)),
-    ("real-dumps/chinook/postgresql.sql", counts(11, 64, 11, 12)),
-    (
-        "real-dumps/adventureworks/postgresql.sql",
-        counts(68, 456, 89, 23),
-    ),
-    (
-        "sqlserver-scripts/adventureworks.sql",
-        counts(71, 486, 90, 69),
-    ),
-    ("sqlserver-scripts/chinook.sql", counts(11, 64, 11, 12)),
-    (
-        "sqlserver-scripts/generate-scripts.sql",
-        counts(3, 27, 2, 2),
-    ),
-    ("sqlserver-scripts/azure-sql.sql", counts(2, 10, 1, 1)),
-    (
-        "dump-commands/show-create-table-mysql.sql",
-        counts(11, 66, 5, 10),
-    ),
-    ("quoted-types/postgresql.sql", counts(2, 18, 0, 0)),
-    ("dump-commands/laravel-mysql.sql", counts(18, 149, 13, 29)),
-    (
-        "dump-commands/laravel-postgresql.sql",
-        counts(22, 166, 7, 10),
-    ),
-    ("dump-commands/prisma-mysql.sql", counts(6, 28, 7, 5)),
-    ("dump-commands/prisma-postgresql.sql", counts(6, 28, 7, 5)),
-    (
-        "dump-commands/rails-postgresql.sql",
-        counts(19, 154, 12, 29),
-    ),
-];
+#[path = "common/sql_fixture_counts.rs"]
+mod sql_fixture_counts;
 
 /// A clock that never moves, so one slice reads the whole input.
 struct StoppedClock;
@@ -136,8 +67,7 @@ fn counts_of(parsed: &ParsedImport) -> ImportCounts {
 // AC: CR-03.12
 #[test]
 fn every_sql_fixture_keeps_its_counts_on_the_pinned_sqlparser() {
-    let fixture_folder = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../apps/web/src/lib/core/ts-core/import/sql/fixtures");
+    let fixture_folder = sql_fixture_folder();
     let mut changed = Vec::new();
     for (fixture_path, expected) in EXPECTED_COUNTS {
         let bytes = fs::read(fixture_folder.join(fixture_path))

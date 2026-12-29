@@ -3,10 +3,7 @@
 // finds the explicit types (DB-07.1).
 import { expect, test, type Page } from "@playwright/test";
 
-import { appOrigin, basePath } from "../../playwright.config";
-
-import { minutesAgo, saveDiagramsInBrowser } from "./browser-storage";
-import { reopenLastDiagramStorageState } from "./first-visit-answered";
+import { basePath } from "../../playwright.config";
 
 const dialectMenuButton = (page: Page, dialectName: string) =>
   page.getByRole("button", { name: `Dialect: ${dialectName}. Change the dialect` });
@@ -70,30 +67,6 @@ test.describe("driver links", () => {
         '"oracle" is not a database DBTableSketch knows, so the new diagram uses MySQL.',
       ),
     ).toBeVisible();
-  });
-});
-
-test.describe("a driver link over the last diagram", () => {
-  test.use({ storageState: reopenLastDiagramStorageState(appOrigin) });
-
-  test("DB-05.1 a driver link wins over reopening the last diagram", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    await expect(page.getByText("No diagrams in this browser yet")).toBeVisible();
-    await saveDiagramsInBrowser(page, [
-      { id: "shop", name: "Shop", dialect: "mysql", tableCount: 6, savedAt: minutesAgo(10) },
-    ]);
-    await page.reload();
-    await page
-      .getByRole("list", { name: "Your diagrams" })
-      .getByRole("link", { name: "Shop" })
-      .click();
-    await expect(page.getByTestId("editor-title")).toHaveText("Shop");
-
-    await openDriverLink(page, "pgsql");
-
-    await expect(page).not.toHaveURL(new RegExp(`${basePath}/d/shop$`));
-    await expect(page.getByTestId("editor-title")).not.toHaveText("Shop");
-    await expect(dialectMenuButton(page, "PostgreSQL")).toBeVisible();
   });
 });
 

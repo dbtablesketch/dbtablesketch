@@ -220,7 +220,7 @@ Phase 2, static and server mode. Plan: [02-feature-inventory.md](../02-feature-i
 
 ## PG-08 Save to browser storage
 
-Phase 1. A diagram made from a template and not changed yet is not one that PG-08.9 reopens (TP-01.3).
+Phase 1.
 
 - [x] PG-08.1 Save (Ctrl/Cmd+S) writes the diagram to IndexedDB; reloading the page and opening it from the list restores it exactly. (#350)
 - [x] PG-08.2 The diagram list shows every saved diagram with name, dialect, table count and last saved time, sorted by last saved; diagrams can be renamed and deleted (with confirmation). (#346)
@@ -230,7 +230,8 @@ Phase 1. A diagram made from a template and not changed yet is not one that PG-0
 - [x] PG-08.6 Opening a diagram that is already open in another tab opens it read-only with a banner; "Edit here" takes over editing, and the first tab turns read-only. (#355)
 - [x] PG-08.7 File > Close and the logo in the top bar take the user back to the diagram list; with unsaved changes the editor first asks to Save, Don't save or Cancel, and Cancel stays in the editor (owner request 2026-12-01). (#382)
 - [x] PG-08.8 The first Save asks the browser to keep the app's storage (`navigator.storage.persist()`), so the browser does not clear saved diagrams to free disk space; if the browser says no, the diagram list shows a short note that the browser may clear saved diagrams and suggests saving a file with Save as (owner request 2026-12-02). (#480)
-- [x] PG-08.9 Opening the app without a diagram link reopens the diagram that was open last; the logo and File > Close still go to the diagram list, and a diagram that no longer exists opens the list (owner request 2026-12-03). (#480)
+- ~~PG-08.9 Opening the app without a diagram link reopens the diagram that was open last; the logo and File > Close still go to the diagram list, and a diagram that no longer exists opens the list (owner request 2026-12-03). (#480)~~ Dropped (owner, 2026-12-30): visiting the app opens no diagram by itself (PG-08.10).
+- [x] PG-08.10 Opening the app without a diagram link shows the start page, the list in static mode and the dashboard on a server, whatever was open last and whatever an earlier version stored in the browser; a link to a diagram still opens it (owner request 2026-12-30; Playwright on both builds). (#1356)
 
 ## PG-09 Open, upload and save to file
 

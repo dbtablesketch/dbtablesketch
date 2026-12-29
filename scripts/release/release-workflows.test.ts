@@ -597,6 +597,10 @@ describe("the release build", () => {
       "Check the manifest against the release",
     );
     expect(verifySteps.indexOf(manifestCheck)).toBeLessThan(verifySteps.indexOf(archiveVerify));
+    // A beta has no archives to attest (DR-05.9).
+    for (const step of [archiveAttest, archiveVerify]) {
+      expect(step.if).toContain("needs.changes.outputs.has_server_files == 'true'");
+    }
   });
 
   test("DR-05.1 every target builds and packs", () => {

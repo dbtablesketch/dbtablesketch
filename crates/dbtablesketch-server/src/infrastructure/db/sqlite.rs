@@ -12,6 +12,7 @@ mod embed_tokens;
 mod folders;
 mod grants;
 mod groups;
+mod idempotency_keys;
 mod invitations;
 mod notifications;
 mod password_resets;
@@ -33,6 +34,7 @@ use time::OffsetDateTime;
 use self::audit_events::{insert_audit_event, insert_diagram_event};
 use self::discussions::keep_last_names;
 use self::documents::read_removed_objects;
+use self::idempotency_keys::give_key_its_diagram;
 use self::invitations::find_by_token_hash;
 use super::diagram_list_sql::{
     DiagramListRow, SQLITE_PAGE, diagram_list_entries, diagram_list_entry, list_statement,
@@ -54,6 +56,7 @@ use crate::features::access::repository::{AccessRepository, PersonOnDiagram};
 use crate::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
+use crate::features::api::idempotency::KeyedRequest;
 use crate::features::audit::event::{
     AccountWay, AuditDetails, AuditEvent, AuditSource, SignInFailure,
 };
@@ -790,9 +793,14 @@ impl AccessRepository for SqliteDatabase {
     }
 }
 
-#[async_trait]
-impl DiagramRepository for SqliteDatabase {
-    async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError> {
+impl SqliteDatabase {
+    /// Stores a new diagram, and gives the key of the request that made it the diagram in the same
+    /// transaction.
+    async fn store_new_diagram(
+        &self,
+        new_diagram: NewDiagram,
+        keyed_request: Option<&KeyedRequest>,
+    ) -> Result<CreateOutcome, AppError> {
         let created_at = stored_time(new_diagram.created_at)?;
         let list_fields = &new_diagram.list_fields;
         let creator_user_id = new_diagram.creator_user_id.as_str();
@@ -849,11 +857,31 @@ impl DiagramRepository for SqliteDatabase {
                     .map_err(AppError::internal)?;
             }
         }
+        // The last lock it takes, so it never waits for whoever deletes the key.
+        if let Some(keyed_request) = keyed_request {
+            give_key_its_diagram(&mut transaction, keyed_request, &new_diagram.id).await?;
+        }
         transaction.commit().await.map_err(AppError::internal)?;
         Ok(CreateOutcome::Created {
             revision: 1,
             updated_at: new_diagram.created_at,
         })
+    }
+}
+
+#[async_trait]
+impl DiagramRepository for SqliteDatabase {
+    async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError> {
+        self.store_new_diagram(new_diagram, None).await
+    }
+
+    async fn create_for_key(
+        &self,
+        new_diagram: NewDiagram,
+        keyed_request: &KeyedRequest,
+    ) -> Result<CreateOutcome, AppError> {
+        self.store_new_diagram(new_diagram, Some(keyed_request))
+            .await
     }
 
     async fn find(&self, diagram_id: &str) -> Result<Option<StoredDiagram>, AppError> {

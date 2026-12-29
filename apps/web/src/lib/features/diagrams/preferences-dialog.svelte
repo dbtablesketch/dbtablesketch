@@ -1,12 +1,15 @@
 <script lang="ts">
   // The Preferences dialog (PG-11.4, PG-17.2, D6 of the saving plan; CV-25.1): where new diagrams
-  // are saved, whether the app asks on the first visit, autosave, and the View section's Optimized
-  // view and side of the code editor (CM-01.5). Each change is remembered at once in this browser, so there is no Save button; Done
-  // closes. The server build has no save places to choose, so it shows only View (D2 of the
-  // canvas-lines-and-detail plan).
+  // are saved, whether the app asks on the first visit, autosave, the View section's Optimized
+  // view and side of the code editor (CM-01.5), and the switch for the tools of an agent in the
+  // browser (MC-08.7). Each change is remembered at once in this browser, so there is no Save button; Done
+  // closes. The server build has no save places to choose, so it shows the other two sections
+  // (D2 of the canvas-lines-and-detail plan).
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import * as Dialog from "@dbtablesketch/ui/components/ui/dialog/index.js";
 
+  import type { AgentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
+  import { agentToolsSwitchMessages } from "#lib/i18n/agent-tools-switch-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
 
   import {
@@ -26,7 +29,8 @@
     preferences: SavingPreferences;
     canWriteFiles: boolean;
     viewPreferences: ViewPreferences;
-    /** False in the server build: only the View section shows. */
+    agentToolsPreference: AgentToolsPreference;
+    /** False in the server build: the Saving section is left out. */
     isSavingShown?: boolean;
   };
 
@@ -36,6 +40,7 @@
     preferences,
     canWriteFiles,
     viewPreferences,
+    agentToolsPreference,
     isSavingShown = true,
   }: Props = $props();
   const labels = messages.preferences;
@@ -153,6 +158,29 @@
             {/each}
           </select>
         </div>
+      </section>
+
+      <section aria-labelledby="preferences-agents-heading" class="flex flex-col gap-4">
+        <h3 id="preferences-agents-heading" class="text-sm font-semibold">
+          {agentToolsSwitchMessages.heading}
+        </h3>
+        <label class="flex cursor-pointer items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            role="switch"
+            aria-labelledby="preferences-agent-tools-label"
+            aria-describedby="preferences-agent-tools-help"
+            class="mt-0.5 size-4 shrink-0 accent-blueprint"
+            checked={agentToolsPreference.isOn}
+            onchange={(event) => agentToolsPreference.setOn(event.currentTarget.checked)}
+          />
+          <span class="flex flex-col gap-0.5">
+            <span id="preferences-agent-tools-label">{agentToolsSwitchMessages.label}</span>
+            <span id="preferences-agent-tools-help" class="text-xs text-muted-foreground">
+              {agentToolsSwitchMessages.help}
+            </span>
+          </span>
+        </label>
       </section>
     </div>
 

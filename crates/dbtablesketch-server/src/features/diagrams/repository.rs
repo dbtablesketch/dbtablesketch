@@ -8,6 +8,7 @@ use time::OffsetDateTime;
 use super::place::{MoveCheck, MoveOutlook};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::api::idempotency::KeyedRequest;
 use crate::features::audit::event::AuditSource;
 use crate::features::discussions::anchor::Anchor;
 use crate::features::sharing::repository::DiagramAccess;
@@ -180,6 +181,15 @@ pub trait DiagramRepository: Send + Sync {
     /// user group gets by default (TM-05.4) and admin for the creator (TM-02.5); a creator who is not
     /// in the team is refused as [`crate::features::teams::role::RoleCheck::judge`] does.
     async fn create(&self, new_diagram: NewDiagram) -> Result<CreateOutcome, AppError>;
+
+    /// As [`DiagramRepository::create`], for the request that has taken this key (AP-06.6): the key gets
+    /// the diagram in the same transaction. When the key is not the request's any more nothing is stored
+    /// and it answers 409 `still_creating`.
+    async fn create_for_key(
+        &self,
+        new_diagram: NewDiagram,
+        keyed_request: &KeyedRequest,
+    ) -> Result<CreateOutcome, AppError>;
 
     /// The diagram with this id and its document, which has every confirmed batch in it (RT-07.3).
     async fn find(&self, diagram_id: &str) -> Result<Option<StoredDiagram>, AppError>;

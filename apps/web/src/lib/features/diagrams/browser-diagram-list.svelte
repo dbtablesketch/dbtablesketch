@@ -14,6 +14,7 @@
   import { Button } from "@dbtablesketch/ui/components/ui/button/index.js";
   import { toast } from "@dbtablesketch/ui/components/ui/sonner/index.js";
 
+  import { agentToolsPreference } from "#lib/features/agent-tools/agent-tools-preference.svelte.ts";
   import { createDiagramFromTemplate } from "#lib/features/templates/create-diagram-from-template.ts";
   import type { DiagramTemplate } from "#lib/features/templates/diagram-templates.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -26,12 +27,6 @@
   import DeleteDiagramDialog from "./delete-diagram-dialog.svelte";
   import { provideDiagramListState } from "./diagram-list-state.svelte.ts";
   import FirstVisitDialog from "./first-visit-dialog.svelte";
-  import {
-    forgetLastDiagram,
-    forgetUnchangedTemplateDiagram,
-    lastDiagramId,
-    noteUnchangedTemplateDiagram,
-  } from "./last-diagram.ts";
   import NewDiagramDialog from "./new-diagram-dialog.svelte";
   import { openFileInEditor } from "./open-file-command.ts";
   import { useOpenedFileHandOff } from "./opened-files.ts";
@@ -45,6 +40,10 @@
   import { followStartPageArrival } from "./start-page-arrival.svelte.ts";
   import StartPageFrame from "./start-page-frame.svelte";
   import { shortSessionStarter, startShortSession } from "./start-short-session.ts";
+  import {
+    forgetUnchangedTemplateDiagram,
+    noteUnchangedTemplateDiagram,
+  } from "./unchanged-templates.ts";
   import { ViewPreferences } from "./view-preferences.svelte.ts";
 
   const storage = useAppStorage();
@@ -82,11 +81,6 @@
     pendingImports: usePendingImportHandOff(),
     openNewDiagramDialog: () => (isNewDiagramOpen = true),
     startDiagram: startDiagramFromDriverLink,
-    isReopenLastDiagramOn: () => savingPreferences.isReopenLastDiagramOn,
-    listedDiagramIds: async () => {
-      await diagramList.load();
-      return diagramList.diagrams.map((diagram) => diagram.id);
-    },
   });
 
   async function startDiagramFromDriverLink(dialect: Dialect) {
@@ -251,9 +245,6 @@
     try {
       await diagramList.remove(diagram.id);
       forgetUnchangedTemplateDiagram(diagram.id, place);
-      if (lastDiagramId(place) === diagram.id) {
-        forgetLastDiagram(place);
-      }
       diagramToDelete = null;
       toast.success(messages.diagramDeleted(diagram.name));
     } catch (error) {
@@ -360,6 +351,7 @@
       preferences={savingPreferences}
       canWriteFiles={storage.files.canChooseFolders}
       {viewPreferences}
+      {agentToolsPreference}
     />
   {/await}
 {/if}

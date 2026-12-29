@@ -1,7 +1,7 @@
 // One validation rule (06-data-model.md, Validation): it reads the document and reports issues
 // with the ids of the objects involved. Rules never block editing. A new rule is a new entry in
 // the registry (./index.ts), never a branch in a growing match.
-import type { Check, Diagram, Id, Issue, Table } from "@dbtablesketch/core-protocol";
+import type { Check, Diagram, Id, Issue, Relationship, Table } from "@dbtablesketch/core-protocol";
 
 import { shownTableName } from "../schema-names";
 
@@ -21,6 +21,25 @@ export function checkLabel(document: Diagram, table: Table, check: Check): strin
   const name = check.name?.trim();
   const tableName = shownTableName(document, table);
   return name ? `Check ${name} of table ${tableName}` : `A check of table ${tableName}`;
+}
+
+/**
+ * What messages call a relationship: by its name when it has one, else by its tables, and by its id
+ * when one of them is missing.
+ */
+export function relationshipLabel(
+  document: Diagram,
+  relationship: Relationship,
+  fromTable: Table | undefined,
+  toTable: Table | undefined,
+): string {
+  const name = relationship.name?.trim();
+  if (name) {
+    return `Relationship ${name}`;
+  }
+  return fromTable && toTable
+    ? `The relationship from ${shownTableName(document, fromTable)} to ${shownTableName(document, toTable)}`
+    : `Relationship ${relationship.id}`;
 }
 
 /** The checks of a table's columns, each with its column's id, then the table's own. */

@@ -5,7 +5,9 @@ use axum::body::Body;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, IF_NONE_MATCH, SET_COOKIE};
 use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::api::reference::SCHEMA_PATCH_CONTRACT;
-use dbtablesketch_server::features::api::route_rules::{DATA_TYPES_PATH, V1_ROUTE_RULES, V1Route};
+use dbtablesketch_server::features::api::route_rules::{
+    DATA_TYPES_PATH, TokenRightsRow, V1_ROUTE_RULES, V1Route,
+};
 use dbtablesketch_server::features::api::routes::V1_PATH;
 use serde_json::json;
 
@@ -131,6 +133,40 @@ pub fn example_path(rule: &V1Route) -> String {
     format!("{V1_PATH}{path}{query}")
 }
 
+/// The body a line of the table cannot go without, `None` for a request that has none. A new request with
+/// a body needs an example here.
+fn example_body(rule: &V1Route) -> Option<String> {
+    match rule.row {
+        TokenRightsRow::CreateDiagram => {
+            Some(json!({ "ddl": "CREATE TABLE examples (id int);" }).to_string())
+        }
+        _ => None,
+    }
+}
+
+/// The request of a line of the table that succeeds with a token that may send it.
+pub fn example_request(rule: &V1Route, token: Option<&str>) -> Request<Body> {
+    let path = example_path(rule);
+    match example_body(rule) {
+        Some(body) => v1_request_with_body(rule.method.clone(), &path, token, body),
+        None => v1_request(rule.method.clone(), &path, token),
+    }
+}
+
+/// A request with this JSON body, with this token when one is given.
+pub fn v1_request_with_body(
+    method: Method,
+    path: &str,
+    token: Option<&str>,
+    body: String,
+) -> Request<Body> {
+    let mut request = v1_request(method, path, token);
+    let content_type = "application/json".parse().expect("the type is a header");
+    request.headers_mut().insert(CONTENT_TYPE, content_type);
+    *request.body_mut() = Body::from(body);
+    request
+}
+
 /// Every answer is JSON with `data` or `error` and never both, a list also has `next_cursor`, an error has
 /// only its own keys, and no answer sets a cookie or lets another site read it. Without an envelope are
 /// the published format of a patch, whole, and a 304, which is empty.
@@ -170,6 +206,10 @@ pub fn assert_v1_answer(answer: &Answer, case: &str) {
     let error = body["error"].as_object().expect("the error is an object");
     let mut error_keys: Vec<&str> = error.keys().map(String::as_str).collect();
     error_keys.sort_unstable();
+    // Where an input goes wrong is told when it is known.
+    if error["code"] == "invalid_schema" {
+        error_keys.retain(|key| !["line", "column", "op_index"].contains(key));
+    }
     let expected_keys: &[&str] = if error["code"] == "invalid_fields" {
         &["code", "fields", "message"]
     } else {
