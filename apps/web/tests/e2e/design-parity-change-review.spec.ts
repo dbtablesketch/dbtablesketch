@@ -53,6 +53,13 @@ for (const theme of themes) {
     await expectReview(review, "Add wishlists");
     await compared.goto(`${basePath}/d/online-shop?compare=first-draft`);
     await expectComparison(compared, "First draft");
+    for (const page of [review, compared]) {
+      // The grid's lines keep their place on the screen, not on the diagram, and show through a
+      // table's edge; the whole canvas is compared with them elsewhere.
+      await page.addStyleTag({
+        content: ".blueprint-grid { background-image: none !important; }",
+      });
+    }
 
     const comparisons: Comparison[] = [];
     for (const [rowText, parts] of [
