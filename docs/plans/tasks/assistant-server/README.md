@@ -1,0 +1,101 @@
+# assistant-server The assistant on the server (#191)
+
+Task B4 of the building order (`docs/plans/03-feature-scope.md`, Building order of Phase 4 and Phase 4b), milestone 0.5.0, server mode only (decision D32). After it an admin can set a provider up, and one question of a person becomes requests to that provider, checked suggestions and a stream to the browser. The panel that asks is the task `assistant-panel`: until then nothing in the app shows that the assistant exists.
+
+The work is nine parts. Run each one in its own new session so the context stays small.
+
+## How to start a part
+
+The advisor (the adviser session in the main folder) starts each part in a new session by itself, checks it from these files and moves on until the plan is done.
+
+To start a part by hand, start a new session with one line:
+
+```
+Continue assistant-server part N from docs/plans/tasks/assistant-server/README.md.
+```
+
+The session then:
+
+1. Reads this README (rules, formats, Status, Handoff).
+2. Reads `part-NN-*.md` and only the files that part lists under "Read first".
+3. Does the steps in order, writes results into the shared files, ticks the part in Status and rewrites Handoff.
+4. Stops. It does not start the next part. Its last message starts with `Part N done: <one fact>` or `Part N blocked: <reason>`.
+
+From split-plan-skill a part session needs only its runner checklist, `.claude/skills/split-plan-skill/references/running-a-part.md`.
+
+This plan runs in delivery mode: every session also follows `.claude/skills/split-plan-skill/references/delivery-mode.md`, the section for its role.
+
+## Base
+
+| What | Value | Checked |
+|---|---|---|
+| Worktree | `worktrees/assistant-server` | 2026-12-29 |
+| Branch | `feat/assistant-server` from `origin/develop` at `90bc0025`; each part pulls it first | 2026-12-29 |
+| Commits | `<type>:[#191] summary` | 2026-12-29 |
+| Pull request | PULL_REQUEST (draft; part 9 marks it ready) | 2026-12-29 |
+| CI | every part | 2026-12-29 |
+| Issues | #191 (AI-01), with #193 (AI-03), #195 (AI-05), #196 (AI-06), #199 (AI-09) and #201 (AI-11); part sub-issues #1357 to #1365 (label `part`) | 2026-12-29 |
+| Criteria | AI-01.1 to AI-01.3, AI-03.2, AI-05.1, AI-05.4, AI-06.1, AI-06.3 to AI-06.5, AI-09.2, AI-11.1 to AI-11.3, AI-11.5, AI-11.7 to AI-11.9. The server's half of AI-01.4 to AI-01.6, AI-03.3 to AI-03.6, AI-11.4 and AI-11.6 is tested here, and they are ticked after `assistant-panel`; AI-06.2 is ticked once a proposal is in its test's data (tests name them; the adviser ticks them at the fold) | 2026-12-29 |
+
+## Rules for every part
+
+- Follow `docs/plans/tasks/README.md`, Every part session (local checks, tests, commits, CI, end report line).
+- Commit only to `feat/assistant-server`, push only to it, after every commit. Never merge into another branch, never rewrite history. After each push wait for CI on that commit and read its own check runs (`gh api "repos/shibbirweb/dbtablesketch/commits/<sha>/check-runs?per_page=100&filter=latest"`) before writing that CI is green. When a push gets only a few checks, look at `gh pr view <n> --json mergeable`: on a conflict merge develop in yourself (`git merge origin/develop -m "chore:[#191] merge develop into feat/assistant-server"`), keeping both sides. Known flakes, re-run once (`gh run rerun <run> --failed`, newest commit only): SE-04.1, CV-25.4, PF-01.5 on a slow runner, an apt 403 while installing Playwright.
+- Never close or edit the part issues; the adviser closes each once it has checked the part.
+- The laptop has 8 GB of memory: one `cargo` command at a time. Run no tests on it (owner, 2026-12-27): no `cargo test`, `vitest`, `bun test` or Playwright; write them, push, and CI runs them. `cargo check`, `clippy`, `cargo fmt --check` and `bun run check` stay. Human-readable names, no em-dash characters, temp files in `~/prefetch/dbtablesketch/assistant-server/`.
+- A size budget may be raised only when the feature needs it, after making it small, with the numbers in Handoff (owner, 2026-12-24). Speed budgets stay.
+- Nothing here needs the network or a key: the fake provider runs inside the test (AI-11.9). What it answers is copied from the providers' documentation, read on the day with `curl`, with the address and the date in the fixture's comment. Do not write a field from memory.
+- No message of a person, no answer, no suggestion, no key and no text of the provider is in a log line, at `trace` either, or in an error the browser gets.
+- The core judges a patch: `patch.review` runs it, gives the ids and the lists. The model's answer is input like any other.
+- The section of the settings page is in no page of the app until `assistant-panel`: it is built and shown in the design preview only. No text for users, no changelog line and no doc says that there is an assistant.
+- A new Rust test file is named in `scripts/ci/server-tests-on-both-databases.ts`. A migration takes the next free number when it is merged, so look at develop again before the last part.
+- Another task runs beside this one on the server (`/v1` and proposals): leave `features/api/`, `features/proposals/` and `features/diagram_making/` alone but for calling them.
+
+## Shared result files
+
+None: the output is the code and its tests. Handoff carries what the next part needs.
+
+## Parts
+
+| Part | File | Model | Issue | Output |
+|---|---|---|---|---|
+| 1 | `part-01-settings.md` | opus | #1357 | The table, `GET` and `PUT /api/instance/assistant`, the variables (AI-01.1's and AI-01.2's Rust half, AI-01.3) |
+| 2 | `part-02-port-and-openai-compatible.md` | opus | #1358 | `AssistantProvider`, the fake provider, and the adapter for Chat Completions (AI-11.2 and AI-11.9 for this kind) |
+| 3 | `part-03-anthropic-and-failures.md` | opus | #1359 | The adapter for the Messages API, one shared set of tests, and the codes of AI-11.3 (AI-11.9, AI-11.3's table) |
+| 4 | `part-04-test-request-and-section.md` | opus | #1360 | The test route with its six steps, and the settings section in the design preview (AI-11.1, AI-01.1's page) |
+| 5 | `part-05-what-is-sent.md` | opus | #1361 | The request's texts: instructions, contract, schema, marks and bounds (AI-06.1, AI-06.3, AI-06.4) |
+| 6 | `part-06-tools-and-checks.md` | opus | #1362 | The tools, the parts of a suggestion and the tries (AI-03.2, AI-03.3, AI-03.6, AI-05.1, AI-05.4, AI-06.5) |
+| 7 | `part-07-one-question.md` | opus | #1363 | `POST /api/diagrams/{diagram_id}/assistant/answers` with its stream, rights and times (AI-01.4 to AI-01.6 and AI-11.4 on the server, AI-11.5, AI-11.7) |
+| 8 | `part-08-long-answers-and-counts.md` | opus | #1364 | Cut-off answers, many parts, messages a day and the numbers of 30 days (AI-03.4 to AI-03.6 and AI-11.6 on the server, AI-11.8) |
+| 9 | `part-09-kept-private-and-ready.md` | opus | #1365 | The privacy tests, the script for a real provider, the docs, and the pull request ready (AI-06.2, AI-09.2) |
+
+## Status
+
+- [x] Plan drafted 2026-12-29.
+- [ ] Part 1 The provider's settings
+- [ ] Part 2 The provider port, and the first kind
+- [ ] Part 3 The second kind, and every failure
+- [ ] Part 4 Send a test request, and the section
+- [ ] Part 5 What the model gets
+- [ ] Part 6 Four tools, and suggestions that were checked
+- [ ] Part 7 One question, from the browser and back
+- [ ] Part 8 Long answers, limits and numbers
+- [ ] Part 9 Nothing kept, nothing told, and ready
+
+## Decisions
+
+- D1 (2026-12-29, adviser): standing approvals apply (owner, 2026-12-03, 2026-12-05): parts commit and push to `feat/assistant-server`, CI on every part, a draft pull request and part issues; the adviser merges on green. Reason: delivery mode.
+- D2 (2026-12-29, adviser): the answer goes to the browser as `text/event-stream` over the `POST` itself, read with `fetch`. Reason: a sign of life is a comment line there, every proxy knows the type, and the live socket stays what it is, the order of a diagram's changes.
+- D3 (2026-12-29, adviser): the server keeps nothing between two questions: the browser sends the chat's messages and the parts so far each time, and the server reads them as input that anybody could have written. Reason: AI-09.2, and a restart loses nothing.
+- D4 (2026-12-29, adviser): the marks around a diagram's texts, the bound of 48,000 characters and the names in place of a schema that is too long are the core's, made by `webmcp`: the options `mark`, `tables` and `with_ids` of the export `markdown_ai` (`crates/dbtablesketch-core/src/export/agent_text.rs`). The server calls them and writes nothing of it again; what a chat needs beyond them is added there.
+- D5 (2026-12-29, adviser): the two adapters use `hyper` with `rustls`, as the update check does; no crate of a provider is added. Reason: a redirect is then never followed, and the image stays small.
+- D6 (2026-12-29, adviser): `assistant_settings` is a table of its own and not rows of the instance settings. Reason: the last failure is written by the server while an admin edits.
+
+## Handoff
+
+- Done: nothing yet; the plan is written.
+- Left: parts 1 to 9.
+- For part 1: start from this README and the part's Code section.
+- Decisions: D1 to D6.
+- Files: none yet.
+- Open questions: none.
