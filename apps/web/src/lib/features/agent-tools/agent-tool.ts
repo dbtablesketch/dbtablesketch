@@ -1,6 +1,12 @@
 // The shape of a tool that the open page offers an agent in the person's browser (MC-08, decision
 // D35): a plain function with a name, a text, a JSON Schema for its input and an answer in text.
 // What a browser calls these things is known to browser-tools.ts alone.
+import type { Dialect } from "@dbtablesketch/core-protocol";
+
+import type { ImportReading } from "#lib/features/canvas-ui/import-dialog/import-source.ts";
+import type { OpenedFileHandOff } from "#lib/features/diagrams/opened-files.ts";
+import type { EditorImportSource } from "#lib/features/import-export/editor-import-source.ts";
+import type { DiagramPlace } from "#lib/storage/diagram-place.ts";
 
 export type AgentTool = {
   name: string;
@@ -31,11 +37,28 @@ export class AgentToolError extends Error {
   }
 }
 
+/** A page that shows no diagram; its tools open one. */
+export type PageWithoutDiagram = {
+  name: "start" | "tools";
+  /** Where the page's diagrams are kept. */
+  place: DiagramPlace;
+  /** Takes a new diagram to the editor. */
+  handOff: OpenedFileHandOff;
+};
+
+/** An editor. What its functions answer is asked again whenever it changes. */
+export type PageWithDiagram = {
+  name: "diagram";
+  /** Whether the diagram is open and on the screen. */
+  isShown: () => boolean;
+  /** Whether the diagram shows no object and the person may change it now. */
+  isFillable: () => boolean;
+  dialect: () => Dialect;
+  /** File > Import's reading and applying, in the editor's own core session. */
+  importSource: EditorImportSource;
+  /** Tells the person what a text brought, as for a link's (PG-04.1). */
+  reportReading: (reading: ImportReading, logTitle: string) => void;
+};
+
 /** The page that offers tools, with what its tools need to know. */
-export type AgentPage =
-  | { name: "start" | "tools" }
-  | {
-      name: "diagram";
-      /** Whether the diagram is open and on the screen; it is asked again whenever it changes. */
-      isShown: () => boolean;
-    };
+export type AgentPage = PageWithoutDiagram | PageWithDiagram;

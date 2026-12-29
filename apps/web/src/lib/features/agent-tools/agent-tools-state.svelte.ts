@@ -4,6 +4,8 @@
 import type { AgentPage, AgentTool } from "./agent-tool.ts";
 import { extraAgentTools } from "./agent-tools-hook.ts";
 import { offerTool } from "./browser-tools.ts";
+import { fillEmptyDiagram } from "./fill-empty-diagram.ts";
+import { openSchemaTool, type SchemaOpener } from "./open-schema.ts";
 
 export class AgentToolSet {
   // Nothing on the page shows it, so it is no state: the effect below would follow itself.
@@ -31,15 +33,31 @@ export class AgentToolSet {
   }
 }
 
+/** Opens a schema where the page has room for it; what makes a new diagram is loaded by a call. */
+function schemaOpenerOf(page: AgentPage): SchemaOpener {
+  if (page.name === "diagram") {
+    return (schema, signal) => fillEmptyDiagram(page, schema, signal);
+  }
+  return async (schema, signal) => {
+    const { openAsNewDiagram } = await import("./open-as-new-diagram.ts");
+    return openAsNewDiagram(page, schema, signal);
+  };
+}
+
 /** Offers the page's tools while they fit what it shows, until the returned function is called. */
 export function openAgentTools(page: AgentPage): () => void {
   const toolSet = new AgentToolSet();
   // Made once for each opening: a tool reads what it needs when it is called.
-  const tools: AgentTool[] = [...(extraAgentTools?.() ?? [])];
+  const extraTools: AgentTool[] = extraAgentTools?.() ?? [];
+  const openSchema = openSchemaTool(schemaOpenerOf(page));
   const stopFollowing = $effect.root(() => {
     $effect(() => {
-      const isShown = page.name !== "diagram" || page.isShown();
-      toolSet.offer(isShown ? tools : []);
+      if (page.name === "diagram" && !page.isShown()) {
+        toolSet.offer([]);
+        return;
+      }
+      const hasRoomForSchema = page.name !== "diagram" || page.isFillable();
+      toolSet.offer(hasRoomForSchema ? [...extraTools, openSchema] : extraTools);
     });
   });
   return () => {

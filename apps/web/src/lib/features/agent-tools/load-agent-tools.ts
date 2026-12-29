@@ -14,11 +14,14 @@ export function offerAgentTools(page: AgentPage): void {
     }
     let hasLeft = false;
     let endTools: (() => void) | undefined;
-    void import("./agent-tools-state.svelte.ts").then(({ openAgentTools }) => {
-      if (!hasLeft) {
-        endTools = openAgentTools(page);
-      }
-    });
+    import("./agent-tools-state.svelte.ts")
+      .then(({ openAgentTools }) => {
+        if (!hasLeft) {
+          endTools = openAgentTools(page);
+        }
+      })
+      // Nobody at the page asked for tools, so without a network it just has none (MC-08.6).
+      .catch(() => undefined);
     return () => {
       hasLeft = true;
       endTools?.();

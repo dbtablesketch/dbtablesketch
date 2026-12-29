@@ -69,7 +69,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 - [x] Plan drafted 2026-12-29.
 - [x] Part 1 What the browser has (CI on its commit still open)
-- [ ] Part 2 Open a schema
+- [x] Part 2 Open a schema (CI on its commit still open)
 - [ ] Part 3 Suggest changes
 - [ ] Part 4 Read the schema
 - [ ] Part 5 The switch, and ready
@@ -81,27 +81,27 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D3 (2026-12-29, adviser): `GET /api/instance/public` says `api_open` too, asked only in a browser that has the API, and SV-05.7's list gets it. Reason: `/draw` and the tools pages are open without a session, so what only an account's answer says does not reach them.
 - D4 (2026-12-29, adviser): the marks around a diagram's texts (MC-07.5) and the 48,000 characters (MC-07.6) are written in the core's Markdown export as options, with the random value given by the caller. Reason: the server's `/mcp` and the assistant answer the same text later, and the core makes nothing random by itself.
 - D5 (2026-12-29, adviser): `suggest_changes` answers as soon as the review is shown, and does not wait for the person. Reason: a call that stays open for minutes is ended by the browser or the agent, and the agent would take that for a failure.
+- D6 (2026-12-29, part 2): the tools pages offer their tools from `apps/web/src/routes/tools/+layout.svelte`, not from the frame. Reason: only the app has that layout, so the design preview's pages offer nothing without a prop through five components; going from one tools page to another keeps the tool.
 
 ## Handoff
 
-- Done: part 1, in `apps/web/src/lib/features/agent-tools/`.
-  - `load-agent-tools.ts` (first load): `offerAgentTools(page)`, called while a component is made. The start page's frame, the tools pages' frame and the editor call it. It holds the one condition, `"modelContext" in document`, since importing the adapter for it would put the adapter in the first load.
-  - `agent-tools-state.svelte.ts`: `openAgentTools(page)` makes the tools of one opening once, and an effect offers them. `AgentToolSet.offer(tools)` compares by tool object: one that stays is left alone, so its running call goes on.
-  - `browser-tools.ts`: the adapter. A thrown `AgentToolError(code, message)` is answered as `code: message`, any other error as `tool_failed: ...`, a call after the end as `tool_gone: ...`.
-  - `agent-tool.ts`: `AgentTool` and `AgentPage`. Texts: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
-  - `agent-tools-hook.ts`: `window.extraAgentTools` gives the browser tests a tool of their own, in builds with the design preview only. The app itself offers no tool yet.
-- What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; the adapter does not know it, by this part's rule to support released browsers only. Whoever plans 0.5.0 should add it then.
-- Not known yet, since nothing was run here (CI on part 1's commit is open):
-  - No test of this part has run: `browser-tools.test.ts`, `agent-tools-state.svelte.test.ts`, `agent-tools.spec.ts`, `agent-tools-in-browser.spec.ts`.
-  - Whether Playwright's Chromium (159.0.8154.6) gives the API with `--enable-blink-features=WebMCP`. Its source has the feature under that name. If it does not work, `agent-tools-pages.ts` needs a stand-in.
-  - The growth of the first load: a build needs the WebAssembly modules, which this worktree has not built. Compare "first load" in the js job's log with the one of `1673c0fc`.
-- Local checks: Prettier and ESLint on the files of this part, and the type check. The type check's only errors are the five imports of the WebAssembly modules that are not built here.
-- For part 2: read the check runs of part 1's commit first and fix what failed. Then add `open_schema` where `openAgentTools` makes `tools`, and put what it needs into `AgentPage`. The tool closes over that and reads the current state when it is called. Opening a diagram from the start page ends the start page's tools, so `signal` is aborted by the tool's own success: check it before opening, not after.
-- `tools-page-frame.svelte` is also used by the design preview's tools pages, which therefore offer the tools as well; part 2 decides whether `open_schema` belongs there.
-- Files: the ones above, and in `apps/web/tests/e2e/` `agent-tools-pages.ts` (steps: list, call and keep a tool, find the tools' code in the scripts), `agent-tools.spec.ts` (without the API) and `agent-tools-in-browser.spec.ts` (with it).
-- Part 1's commit `1baf51f5`: `js` failed, because `agent-tools-state.svelte.test.ts` read a constant that only a build defines; mended at the start of part 2.
-- Check runs of `1673c0fc` when this part ended: 56 passed, 4 still queued, none failed.
-- Checked by the adviser on the commit 1baf51f5 and its files; one small thing is asked of part 2; its CI was still open.
-- Left: parts 2 to 5.
-- Decisions: D1 to D5.
+- Done: parts 1 and 2, in `apps/web/src/lib/features/agent-tools/`.
+  - Part 1: `load-agent-tools.ts` (first load; `offerAgentTools(page)`), `agent-tools-state.svelte.ts` (offers what fits the page), `browser-tools.ts` (the adapter; a thrown `AgentToolError(code, message)` is answered as `code: message`), `agent-tool.ts` (types), `agent-tools-hook.ts` (`window.extraAgentTools` for the browser tests). The import has a `catch` now.
+  - Part 2: `open-schema.ts` (the tool and its answer), `schema-input.ts` (what it takes), `open-as-new-diagram.ts` (start page and tools pages, loaded by the first call), `fill-empty-diagram.ts` (the open, empty diagram). Texts: `apps/web/src/lib/i18n/agent-tool-messages.ts`.
+  - Shared with the app: `openLinkContent` (`open-diagram-link.ts`, the step after `readDiagramLink`), `importLogEntries` (`import-log-entries.ts`), `placeOfVisitor` (`tools/visitor-place.ts`, also Open a copy of a snapshot) and `isDiagramEmpty` of the editor's import source.
+- For part 3:
+  - `AgentPage` is `PageWithoutDiagram | PageWithDiagram`. In the editor `isFillable` says whether `open_schema` is offered: the schema can be edited, no recovery offer waits, the index is loaded, and there is no table, group, note or enum. `suggest_changes` needs one of its own for the right to edit; add what opens the review beside `importSource`.
+  - `open_schema`'s refusal of a diagram with objects names `suggest_changes`, which does not exist before part 3.
+  - The core is asked for emptiness again right before the schema is applied. An object that arrives in the one round trip after that is not seen; the import then adds beside it, and nothing is lost.
+  - `readLinkChanges` with `diagramLinkMessages.pastedChanges` gives the words for changes that came without a link.
+  - The answer for a filled diagram does not say that nothing is saved: Autosave and live editing save it as any other change.
+  - Import converts to the open diagram's database, so `dialect` there only says how to read the SQL or DBML, and changes ignore it.
+- What Chrome has (D35, corrected): stable 159 has `document.modelContext` only. Chrome 162 (planned 2027-02-02) ships `window.toolManager` with another shape; whoever plans 0.5.0 should add it then. A tool that goes while its call runs does not end the call (Chrome 153 and later), which `open_schema` needs, since its own success takes it away.
+- Not run yet (CI on part 2's commit is open): `schema-input.test.ts`, `open-schema.test.ts`, `fill-empty-diagram.test.ts`, `tests/e2e/agent-open-schema.spec.ts`, `tests/server/agent-open-schema.spec.ts`, and the snapshot and link tests over the shared code.
+- Part 1's commit `1baf51f5`: `js` failed, because `agent-tools-state.svelte.test.ts` read a constant that only a build defines; mended in a commit of its own (the file is mocked there). No size was measured, since that step comes after the tests. All of part 1's browser tests passed: Playwright's Chromium has the API with `--enable-blink-features=WebMCP`, so no stand-in is needed. Three e2e shards, the server e2e and performance had not ended when part 2's push cancelled them, and no other check had failed.
+- Local checks: Prettier and ESLint on the changed files, and the type check, whose only errors are the five imports of the WebAssembly modules that are not built here.
+- For part 3, first: read the check runs of part 2's commit and fix what failed. Compare "first load" in the js job's log with the one of `1673c0fc`.
+- Files: the ones above, `apps/web/src/lib/features/shell/diagram-editor.svelte` (what the editor gives the tools), and the tests named under Not run yet; steps for the browser tests are in `apps/web/tests/e2e/agent-tools-pages.ts`.
+- Left: parts 3 to 5.
+- Decisions: D1 to D6.
 - Open questions: none.

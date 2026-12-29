@@ -1179,10 +1179,6 @@
   if (offerReviewHook) {
     onDestroy(offerReviewHook(changeReview.show));
   }
-  offerAgentTools({
-    name: "diagram",
-    isShown: () => controller.status === "ready" && !host.isBehindDocs,
-  });
   /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
   const isEditorCovered = $derived(comparedVersion !== null || changeReview.screen !== null);
 
@@ -1198,15 +1194,28 @@
   });
 
   /** File > Import (IM-01): read and applied by the editor's own core session. */
-  const importFlow = new ImportFlow(
-    createEditorImportSource({
-      session,
-      layout,
-      index,
-      viewport,
-      startSession: startShortSession,
-    }),
-  );
+  const importSource = createEditorImportSource({
+    session,
+    layout,
+    index,
+    viewport,
+    startSession: startShortSession,
+  });
+  const importFlow = new ImportFlow(importSource);
+  // An offer to bring changes back is answered before anything fills the diagram.
+  offerAgentTools({
+    name: "diagram",
+    isShown: () => controller.status === "ready" && !host.isBehindDocs,
+    isFillable: () =>
+      isSchemaEditable() &&
+      controller.recoveryDraft === null &&
+      documentVersion === session.openCount &&
+      index.entries.size === 0 &&
+      namedEnums.enums.length === 0,
+    dialect: () => controller.dialect as Dialect,
+    importSource,
+    reportReading: reportLinkReading,
+  });
   /** The open diagram with its unsaved changes, for the docs and the data dictionary. */
   const readOpenDiagram = async (options?: { waitsForCode: boolean }): Promise<Diagram> =>
     JSON.parse(new TextDecoder().decode(await controller.readOpenDocument(options)));
@@ -1708,13 +1717,16 @@
 
   /** The reading of the link this diagram was opened from, while its log is shown (PG-04.1). */
   let openedLinkReading = $state.raw<ImportReading | null>(null);
+  /** The log's title when no link brought the reading. */
+  let openedLogTitle = $state<string | undefined>();
   /** The log's dialog is loaded when a link has one, and then stays on the page. */
   let isOpenedLinkLogNeeded = $state(false);
 
   /** Says once what a link brought: its log when there is one, else the counts (PG-04.1). */
-  function reportLinkReading(reading: ImportReading) {
+  function reportLinkReading(reading: ImportReading, logTitle?: string) {
     if (reading.warnings.length + reading.skipped.length > 0) {
       openedLinkReading = reading;
+      openedLogTitle = logTitle;
       isOpenedLinkLogNeeded = true;
       return;
     }
@@ -1761,7 +1773,7 @@
             openPendingImport(pendingImport);
           }
           if (openedLink?.reading) {
-            reportLinkReading(openedLink.reading);
+            reportLinkReading(openedLink.reading, openedLink.logTitle);
           }
           if (isMoveRequested) {
             void saveToAccount({ isBackFromSigningIn: true });
@@ -2981,6 +2993,7 @@
   {#await loadOpenedLinkLog() then { default: OpenedLinkLog }}
     <OpenedLinkLog
       reading={isFirstVisitOpen || isEditorCovered || isCompareRequested ? null : openedLinkReading}
+      title={openedLogTitle}
       onClose={() => (openedLinkReading = null)}
     />
   {/await}

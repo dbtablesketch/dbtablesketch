@@ -3,6 +3,7 @@
   // line order. The import dialog's Review and a diagram opened from a link (PG-04.1) show it.
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
 
+  import { importLogEntries } from "./import-log-entries.ts";
   import type { ImportReading } from "./import-source.ts";
 
   type Props = { reading: Pick<ImportReading, "warnings" | "skipped"> };
@@ -10,22 +11,7 @@
   let { reading }: Props = $props();
   const labels = editorMessages.importDialog;
 
-  const logEntries = $derived(
-    [
-      ...reading.warnings.map((warning, index) => ({
-        key: `warning-${index}`,
-        line: warning.line,
-        text: warning.message,
-        statement: null,
-      })),
-      ...reading.skipped.map((skipped, index) => ({
-        key: `skipped-${index}`,
-        line: skipped.line,
-        text: null,
-        statement: skipped.statement,
-      })),
-    ].sort((first, second) => (first.line ?? 0) - (second.line ?? 0)),
-  );
+  const logEntries = $derived(importLogEntries(reading));
 </script>
 
 <!-- A long log scrolls, so the keyboard can reach it. -->

@@ -36,7 +36,7 @@ function isOfOtherVersion(content: unknown): boolean {
   return version !== undefined && version !== patchVersion;
 }
 
-type ChangesWords = Pick<
+export type ChangesWords = Pick<
   typeof diagramLinkMessages.changes,
   "notJson" | "wrongShape" | "otherVersion" | "tooDeep"
 >;
