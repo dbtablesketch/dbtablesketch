@@ -17,6 +17,12 @@ An agent reads the text the app exports, and a script takes a copy of everything
 - `document` holds the bytes SV-06.2 answers: put them into the envelope as they are, without reading and writing them again, or numbers and the order of keys may change.
 - A refusal is JSON also when Markdown was asked for, and `Vary: Accept` stands on it too.
 - AP-05.2 needs `POST /v1/diagrams`: leave a note for `api-creating` in Handoff.
+- The bound for `array_dims` is this part's first commit, `fix:[#208]`, in the core's `array_suffix` with a core test, so that every writer has it; then the server's own `MOST_ARRAY_DIMENSIONS` goes. `core.wasm` has a budget of its own: the change has to stay a few bytes. Look whether PostgreSQL's reader or our schema already says a sensible highest number, and take that one.
+- `/schema` finds its place and level with `open_in_place`: `/schema-full` takes the same function.
+- For part 2's change a list of what refers by `id`, `schema` and `name` is D7; the Markdown stays the core's text and gets none of it.
+- When #1323 is merged by the time this part starts (`gh pr view 1323 --json state`), merge develop in first and solve the conflict as Handoff says; otherwise leave it to part 4.
+- CI's runs of parts 1 and 2 were cancelled by the pushes after them, so hold this part's first push until every job on the starting commit has ended, and mend what failed there first.
+- Begin with the check runs of `cab4ddd4`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
