@@ -915,6 +915,7 @@ lib/
 │   ├── code-mode/              CodeMirror editor (Phase 2)
 │   ├── live/                   the live connection and saving through it (server mode, Phase 3)
 │   ├── presence/               who else is here (server mode, Phase 3)
+│   ├── change-review/          changes seen before they are applied: canvas, list, Apply (Phase 4)
 │   ├── proposals/              Proposals panel and the review on compare mode (server mode, Phase 4)
 │   ├── command-palette/        (Phase 2)
 │   └── memory-panel/

@@ -9,15 +9,10 @@
   import type { CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
   import { compareListMessages as labels } from "#lib/i18n/compare-list-messages.ts";
 
-  import {
-    changeListRows,
-    listOffsets,
-    listWindow,
-    type ChangeListRow,
-    type ObjectRow,
-  } from "./change-list-rows.ts";
+  import { changeListRows, type ChangeListRow, type ObjectRow } from "./change-list-rows.ts";
   import { createChangeWords, type SideText } from "./change-words.ts";
   import type { Comparison } from "./compare-marks.ts";
+  import { WindowedRows } from "./windowed-rows.svelte.ts";
 
   type Props = {
     /** The same while the list is on the page. */
@@ -51,56 +46,15 @@
   // --- The rows near the view ---
 
   let scroller = $state<HTMLDivElement | null>(null);
-  let scrollTop = $state(0);
-  let viewHeight = $state(0);
-  // Not reactive itself: `heightsVersion` is.
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  const measuredHeights = new Map<string, number>();
-  let heightsVersion = $state(0);
-
-  const offsets = $derived.by(() => {
-    void heightsVersion;
-    return listOffsets(rows, measuredHeights);
-  });
-  const drawn = $derived(listWindow(offsets, scrollTop, viewHeight));
-  const drawnRows = $derived(rows.slice(drawn.start, drawn.end));
-
-  const rowObserver =
-    typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver((entries) => {
-          let hasChanged = false;
-          for (const { target } of entries) {
-            const rowKey = (target as HTMLElement).dataset.rowKey;
-            const height = target.getBoundingClientRect().height;
-            if (rowKey && height > 0 && measuredHeights.get(rowKey) !== height) {
-              measuredHeights.set(rowKey, height);
-              hasChanged = true;
-            }
-          }
-          if (hasChanged) {
-            heightsVersion += 1;
-          }
-        });
-
-  /** Measures a drawn row (an attachment), so the space for the rows not drawn stays right. */
-  function measured(element: HTMLElement) {
-    rowObserver?.observe(element);
-    return () => rowObserver?.unobserve(element);
-  }
+  const windowed = new WindowedRows(() => rows);
+  const drawn = $derived(windowed.drawn);
 
   onMount(() => {
-    const list = scroller!;
-    const viewObserver = new ResizeObserver(() => (viewHeight = list.clientHeight));
-    viewObserver.observe(list);
-    viewHeight = list.clientHeight;
+    const stopObserving = windowed.observe(scroller!);
     if (startScrollTop > 0) {
-      void tick().then(() => (list.scrollTop = startScrollTop));
+      void tick().then(() => scroller && (scroller.scrollTop = startScrollTop));
     }
-    return () => {
-      viewObserver.disconnect();
-      rowObserver?.disconnect();
-    };
+    return stopObserving;
   });
 
   // --- Previous and Next ---
@@ -114,19 +68,9 @@
 
   async function bringIntoView(changeIndex: number): Promise<void> {
     await tick();
-    const position = rows.findIndex(
-      (row) => row.type === "object" && row.changeIndex === changeIndex,
+    await windowed.bringIntoView(
+      rows.findIndex((row) => row.type === "object" && row.changeIndex === changeIndex),
     );
-    const row = rows[position];
-    if (!scroller || !row) {
-      return;
-    }
-    if (position < drawn.start || position >= drawn.end) {
-      scroller.scrollTop = Math.max(0, offsets[position]! - viewHeight / 2);
-      scrollTop = scroller.scrollTop;
-      await tick();
-    }
-    scroller?.querySelector(`[data-row-key="${row.key}"]`)?.scrollIntoView({ block: "nearest" });
   }
 
   // --- What a row shows ---
@@ -207,7 +151,7 @@
 
 {#snippet listRow(row: ChangeListRow, drawnPosition: number)}
   {#if row.type === "heading"}
-    <tr data-row-key={row.key} aria-rowindex={rowNumber(drawnPosition)} {@attach measured}>
+    <tr data-row-key={row.key} aria-rowindex={rowNumber(drawnPosition)} {@attach windowed.measured}>
       <th
         colspan="2"
         scope="colgroup"
@@ -225,7 +169,7 @@
       class="scroll-mt-10 scroll-mb-2 {row.mark
         ? 'bg-[color-mix(in_oklab,var(--change-color)_12%,var(--card))]'
         : 'bg-card'} {isCurrent ? 'outline-2 -outline-offset-2 outline-blueprint' : ''}"
-      {@attach measured}
+      {@attach windowed.measured}
     >
       {@render objectCell(row, "base")}
       {@render objectCell(row, "other")}
@@ -244,8 +188,8 @@
   data-testid="compare-list"
   class="h-full overflow-y-auto bg-background focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
   onscroll={(event) => {
-    scrollTop = event.currentTarget.scrollTop;
-    onScroll?.(scrollTop);
+    windowed.followScroll();
+    onScroll?.(event.currentTarget.scrollTop);
   }}
 >
   <table
@@ -270,7 +214,7 @@
       {#if drawn.spaceAbove > 0}
         <tr aria-hidden="true"><td colspan="2" style="height: {drawn.spaceAbove}px;"></td></tr>
       {/if}
-      {#each drawnRows as row, drawnPosition (row.key)}
+      {#each windowed.drawnRows as row, drawnPosition (row.key)}
         {@render listRow(row, drawnPosition)}
       {/each}
       {#if drawn.spaceBelow > 0}

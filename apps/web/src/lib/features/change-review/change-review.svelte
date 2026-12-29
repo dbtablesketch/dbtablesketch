@@ -1,0 +1,235 @@
+<script lang="ts">
+  // Changes seen before they are applied (PR-03, AI-07.2, AI-08): the diagram as it would be, drawn
+  // as compare mode draws it, with everything the changes do listed beside it. Nothing is changed
+  // before Apply. It works in a core session of its own, so the open diagram is not touched. It
+  // knows nothing of where the changes come from: the caller has the core try them, says what Apply
+  // does, and may hand over a newer review at any time, which takes the place of the one shown.
+  import "#lib/features/canvas-ui/change-marks.css";
+  import "./change-review.css";
+
+  import { onMount, untrack } from "svelte";
+
+  import { appVersion } from "#lib/app-info.ts";
+  import { startCoreWorker } from "#lib/core";
+  import ReadOnlyCanvas, { type CanvasPlace } from "#lib/features/shell/read-only-canvas.svelte";
+  import { changeReviewMessages as labels } from "#lib/i18n/change-review-messages.ts";
+  import { CoreSession } from "#lib/state/core-session.svelte.ts";
+  import type { Viewport } from "#lib/state/viewport-state.svelte.ts";
+
+  import ChangeReviewBar from "./change-review-bar.svelte";
+  import ChangeReviewList from "./change-review-list.svelte";
+  import {
+    reviewedChanges,
+    type ReviewedChanges,
+    type ReviewedPatch,
+    type ReviewEntryRow,
+  } from "./reviewed-changes.ts";
+
+  type Props = {
+    title: string;
+    /** The patch as the core tried it; null until it has, or when it does not run. */
+    reviewed: ReviewedPatch | null;
+    /** Why the changes cannot be applied, in words; Apply is then disabled. */
+    refusal?: string | null;
+    /** Applies the review that is on the screen. Apply waits until it is done. */
+    onApply: (reviewed: ReviewedPatch) => Promise<void>;
+    /** Close and Escape. The caller puts the focus back to where it was. */
+    onClose: () => void;
+    class?: string;
+  };
+
+  let {
+    title,
+    reviewed,
+    refusal = null,
+    onApply,
+    onClose,
+    class: extraClass = "",
+  }: Props = $props();
+
+  const session = new CoreSession(startCoreWorker());
+  const started = session.start(appVersion);
+  // Told by the drawing that waits for it.
+  started.catch(() => undefined);
+
+  let screen = $state<HTMLElement | null>(null);
+  let canvas = $state<ReadOnlyCanvas | null>(null);
+  /** What is on the screen; a newer review takes its place once its document is open. */
+  let shown = $state.raw<{ reviewed: ReviewedPatch; changes: ReviewedChanges } | null>(null);
+  /** Why the newest review could not be drawn. */
+  let problem = $state<string | null>(null);
+  /** Where the canvas looked, for the next review's canvas. */
+  let canvasView = $state.raw<Viewport | null>(null);
+  let areLayoutChangesShown = $state(false);
+  let currentKey = $state<string | null>(null);
+  let isApplying = $state(false);
+  let lastDrawing = 0;
+  let isClosed = false;
+
+  onMount(() => {
+    screen?.focus();
+    return () => {
+      isClosed = true;
+      session.close();
+    };
+  });
+
+  $effect(() => {
+    const newest = reviewed;
+    if (newest) {
+      untrack(() => void draw(newest));
+    }
+  });
+
+  async function draw(newest: ReviewedPatch): Promise<void> {
+    lastDrawing += 1;
+    const drawing = lastDrawing;
+    const isDropped = () => isClosed || drawing !== lastDrawing;
+    problem = null;
+    try {
+      await started;
+      if (isDropped()) {
+        return;
+      }
+      const changes = reviewedChanges(newest);
+      await session.open(
+        new TextEncoder().encode(JSON.stringify(changes.comparison.document)).buffer as ArrayBuffer,
+      );
+      // Shown even when a newer one came meanwhile: it is what the session has open now.
+      if (!isClosed) {
+        canvasView = canvas?.currentView() ?? canvasView;
+        shown = { reviewed: newest, changes };
+      }
+    } catch (error) {
+      if (!isDropped()) {
+        problem = error instanceof Error ? error.message : String(error);
+      }
+    }
+  }
+
+  // --- The list and its steps ---
+
+  const rows = $derived(shown?.changes.rows(areLayoutChangesShown) ?? []);
+  const steps = $derived(
+    rows.filter((row): row is ReviewEntryRow => row.type !== "heading" && row.isStep),
+  );
+  const currentIndex = $derived(steps.findIndex(({ key }) => key === currentKey));
+  const currentStep = $derived.by(() => {
+    const row = steps[currentIndex];
+    return row && shown ? { index: currentIndex, text: shown.changes.textOf(row).sentence } : null;
+  });
+
+  /** Goes to the next or the previous change, round at the ends, and shows it. */
+  function step(direction: 1 | -1): void {
+    if (steps.length === 0) {
+      return;
+    }
+    const start = currentIndex === -1 && direction === -1 ? 0 : currentIndex;
+    show(steps[(start + direction + steps.length) % steps.length]!);
+  }
+
+  function show(row: ReviewEntryRow): void {
+    if (!shown) {
+      return;
+    }
+    currentKey = row.key;
+    const place: CanvasPlace = shown.changes.textOf(row).place;
+    if (place.objectIds.length > 0) {
+      canvas?.locate(place);
+    }
+  }
+
+  // --- Apply and Close ---
+
+  const shownRefusal = $derived(
+    refusal ?? problem ?? (shown?.changes.isEmpty ? labels.nothingToApply : null),
+  );
+  /** Only what is on the screen is applied, so Apply waits for a newer review to be drawn. */
+  const canApply = $derived(
+    shown !== null && shown.reviewed === reviewed && shownRefusal === null && !isApplying,
+  );
+
+  async function apply(): Promise<void> {
+    if (!canApply || !shown) {
+      return;
+    }
+    isApplying = true;
+    try {
+      await onApply(shown.reviewed);
+    } finally {
+      isApplying = false;
+    }
+  }
+
+  /** A line's popup is a dialog too, on this canvas or the one behind, but no question. */
+  function isMenuOrQuestionOpen(): boolean {
+    return [...document.querySelectorAll("[role=menu], [role=dialog]")].some(
+      (element) => element.closest("[inert], [data-change-review]") === null,
+    );
+  }
+
+  /**
+   * Escape closes, before the canvas would clear its selection, but first closes an open menu or a
+   * question the editor behind asks. While the changes are applied it does nothing.
+   */
+  function closeOnEscape(event: KeyboardEvent): void {
+    if (event.key !== "Escape" || event.defaultPrevented || isMenuOrQuestionOpen()) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (!isApplying) {
+      onClose();
+    }
+  }
+</script>
+
+<svelte:window onkeydowncapture={closeOnEscape} />
+
+<div
+  bind:this={screen}
+  tabindex="-1"
+  data-change-review
+  class="flex h-dvh flex-col overflow-hidden bg-background outline-none {extraClass}"
+>
+  <ChangeReviewBar
+    {title}
+    changes={shown?.changes ?? null}
+    isLoading={shown === null && shownRefusal === null}
+    {currentStep}
+    stepCount={steps.length}
+    {areLayoutChangesShown}
+    onShowLayoutChanges={(areShown) => (areLayoutChangesShown = areShown)}
+    refusal={shown ? shownRefusal : null}
+    {canApply}
+    {isApplying}
+    onPrevious={() => step(-1)}
+    onNext={() => step(1)}
+    onApply={() => void apply()}
+    {onClose}
+  />
+  <main class="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
+    {#if shown}
+      <div class="isolate flex min-h-0 min-w-0 flex-1">
+        {#key shown}
+          <ReadOnlyCanvas
+            bind:this={canvas}
+            {session}
+            changeMarks={shown.changes.comparison.marks}
+            startView={canvasView}
+          />
+        {/key}
+      </div>
+      {#if rows.length > 0}
+        <div class="h-2/5 shrink-0 border-t md:h-auto md:w-96 md:border-t-0 md:border-l">
+          <ChangeReviewList changes={shown.changes} {rows} {currentKey} onChoose={show} />
+        </div>
+      {/if}
+    {:else if shownRefusal !== null}
+      <div role="alert" class="m-auto max-w-md p-6 text-center text-sm">
+        <p class="font-medium">{problem === null ? labels.notApplicable : labels.failed}</p>
+        <p class="mt-1 wrap-anywhere text-muted-foreground">{shownRefusal}</p>
+      </div>
+    {/if}
+  </main>
+</div>

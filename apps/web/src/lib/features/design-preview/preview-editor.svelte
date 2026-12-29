@@ -90,7 +90,7 @@
   } from "#lib/features/version-history/version-addresses.ts";
   import type { VersionDialog } from "#lib/features/version-history/version-dialog.ts";
   import { focusCanvasRegionFromInside } from "#lib/features/shell/focus-outside-region.ts";
-  import { focusNextRegion } from "#lib/features/shell/region-cycle.ts";
+  import { focusNextRegion, focusRegion } from "#lib/features/shell/region-cycle.ts";
   import { editorMessages } from "#lib/i18n/editor-messages.ts";
   import { codeModeMessages } from "#lib/i18n/code-mode-messages.ts";
   import { messages } from "#lib/i18n/en.ts";
@@ -313,7 +313,8 @@
    * `?show=discussions` opens the Discussions tab (DS-02), in a build for a server, and
    * `?show=discussion-badges` has more discussions and their badges on the canvas (DS-03), with
    * `&people` beside the three others, and `?show=live-discussions` has others who answer the open
-   * discussion and delete it once something is typed (RT-03.4). Read once, when the preview opens.
+   * discussion and delete it once something is typed (RT-03.4). `?show=changes` reviews changes
+   * before they are applied (AI-08). Read once, when the preview opens.
    */
   const shownOnOpen = page.url.searchParams.get("show");
 
@@ -722,6 +723,21 @@
     ) ?? null,
   );
 
+  /** The review of changes before they are applied (AI-08), over the editor as compare mode is. */
+  let isReviewOpen = $state(shownOnOpen === "changes");
+  /** Whether a screen of its own is over the editor, whose keys and dialogs then wait. */
+  const isEditorCovered = $derived(comparedVersion !== null || isReviewOpen);
+
+  async function closeReview(): Promise<void> {
+    isReviewOpen = false;
+    await tick();
+    // The page opened with the review, so the focus was nowhere before it.
+    const canvasRegion = document.querySelector<HTMLElement>("[data-editor-region=canvas]");
+    if (canvasRegion) {
+      focusRegion(canvasRegion);
+    }
+  }
+
   async function exitCompare(): Promise<void> {
     const versionId = comparedVersion?.id;
     comparedVersion = null;
@@ -1098,12 +1114,7 @@
 
   function handleShortcut(event: KeyboardEvent) {
     // Compare mode and the docs have their own keys, and nothing behind them changes (VH-05.4).
-    if (
-      comparedVersion !== null ||
-      isSignInStepShown ||
-      host.isBehindDocs ||
-      isUsedByCodeEditor(event)
-    ) {
+    if (isEditorCovered || isSignInStepShown || host.isBehindDocs || isUsedByCodeEditor(event)) {
       return;
     }
     if (editor.isPresenting) {
@@ -1378,7 +1389,7 @@
 <FileDropTarget
   onFile={importDroppedFile}
   dropMessage={editorMessages.importDialog.dropToImport}
-  isIgnored={comparedVersion !== null || host.isBehindDocs}
+  isIgnored={isEditorCovered || host.isBehindDocs}
 />
 
 {#if comparedVersion}
@@ -1396,6 +1407,12 @@
   {/await}
 {/if}
 
+{#if isReviewOpen}
+  {#await import("./preview-change-review.svelte") then { default: PreviewChangeReview }}
+    <PreviewChangeReview {diagram} gridStep={editor.gridStep} onClose={() => void closeReview()} />
+  {/await}
+{/if}
+
 {#if isSignInStepShown}
   {#await import("./preview-sign-in-step.svelte") then { default: PreviewSignInStep }}
     <PreviewSignInStep
@@ -1406,10 +1423,10 @@
 {/if}
 
 <div
-  class="flex h-dvh flex-col overflow-hidden {comparedVersion || isSignInStepShown
+  class="flex h-dvh flex-col overflow-hidden {isEditorCovered || isSignInStepShown
     ? 'invisible'
     : ''}"
-  inert={comparedVersion !== null || isSignInStepShown}
+  inert={isEditorCovered || isSignInStepShown}
 >
   {#if !editor.isPresenting}
     <EditorTopBar
@@ -1707,7 +1724,7 @@
     onSaveAndOpen={() => void saveAndOpen()}
   />
   <FirstVisitDialog
-    isOpen={isFirstVisitOpen && comparedVersion === null && !host.isBehindDocs}
+    isOpen={isFirstVisitOpen && !isEditorCovered && !host.isBehindDocs}
     canWriteFiles={storage.files.canWriteFiles}
     onAnswer={answerFirstVisit}
   />

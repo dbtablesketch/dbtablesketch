@@ -1,0 +1,60 @@
+/* What a review of changes draws in its own way (PR-03.1), on top of compare mode's marks
+   (change-marks.css): what is added has a dashed outline, and what stays the same is faded, so the
+   changes stand out. Faded text keeps a color that can be read (4.5 to 1), so it is no opacity. */
+
+/* Added */
+[data-change-review] [data-table-node][data-change="added"],
+[data-change-review] [data-note-node][data-change="added"] {
+  outline: 2px dashed var(--change-color);
+  outline-offset: 2px;
+}
+/* A new column in a table that was there. Its outline is the selected column's, so the dashes are
+   drawn over the row. */
+[data-change-review]
+  [data-table-node]:not([data-change="added"])
+  [data-column-row][data-change="added"]::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 1px dashed var(--change-color);
+  pointer-events: none;
+}
+/* The three states of a line are told apart without color: dashed, whole and dotted. */
+[data-change-review] .relationship-line[data-change="added"]:not(.relationship-line-selected),
+[data-change-review] [data-change="added"] > .relationship-line:not(.relationship-line-selected) {
+  stroke-dasharray: 9 5;
+}
+[data-change-review] .relationship-line[data-change="removed"]:not(.relationship-line-selected),
+[data-change-review] [data-change="removed"] > .relationship-line:not(.relationship-line-selected) {
+  stroke-dasharray: 2 4;
+}
+
+/* The same as before */
+[data-change-review] [data-table-node]:not([data-change]),
+[data-change-review] [data-group-region]:not([data-change]) {
+  --foreground: var(--muted-foreground);
+  --card-foreground: var(--muted-foreground);
+  --key: var(--muted-foreground);
+  color: var(--muted-foreground);
+}
+[data-change-review] [data-table-node]:not([data-change]) {
+  --row-alternate: transparent;
+  /* The shadow alone: a selected one keeps its ring. */
+  --tw-shadow: 0 0 #0000;
+}
+[data-change-review] [data-group-region]:not([data-change]) [data-group-border] {
+  opacity: 0.5;
+}
+[data-change-review] [data-note-node]:not([data-change]) {
+  color: color-mix(in oklab, var(--note-foreground) 75%, var(--note-gray));
+  --tw-shadow: 0 0 #0000;
+}
+[data-change-review]
+  :not([data-change])
+  > .relationship-line:not([data-change], .relationship-line-selected),
+[data-change-review]
+  :not([data-change])
+  > .relationship-line:not([data-change], .relationship-line-selected)
+  ~ :is(path, circle):not([data-change]) {
+  opacity: 0.45;
+}
