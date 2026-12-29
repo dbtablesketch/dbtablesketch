@@ -5,11 +5,14 @@ import { newestReleaseCount, olderPageCount } from "@/lib/changelog/changelog-pa
 import { countByHeading } from "@/lib/changelog/changelog-view";
 import { loadChangelog } from "@/lib/changelog/load-changelog";
 import { repositoryUrl } from "@/lib/community-links";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
+  path: "/changelog/",
   title: "Changelog",
-  description: "What changed in each DBTableSketch release.",
-};
+  description:
+    "What is new in each release of DBTableSketch, the open source ER diagram tool: features, changes and fixes, with a search.",
+});
 
 /** Without JavaScript nothing opens, so every entry shows whole and the tools are left out. */
 const noScriptStyle = `

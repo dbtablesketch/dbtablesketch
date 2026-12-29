@@ -8,14 +8,17 @@ import { DockerSection } from "@/components/download/docker-section";
 import { InstallWithAi } from "@/components/download/install-with-ai";
 import { OlderVersions } from "@/components/download/older-versions";
 import { loadShownRelease } from "@/lib/download/load-shown-release";
+import { pageMetadata } from "@/lib/page-metadata";
 import { appUrl } from "@/lib/layout.shared";
 import { selfHostedTint } from "@/components/landing/table-tint";
 import { readableDate } from "@/lib/readable-date";
 
-export const metadata: Metadata = {
-  title: "Download",
-  description: "Run DBTableSketch on your own server with Docker.",
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/download/",
+  title: "Download and self-host",
+  description:
+    "Run DBTableSketch, the open source ER diagram tool, on your own server with one Docker command or Docker Compose. Free, with every feature.",
+});
 
 /**
  * The Download page (WS-07): the shown release's Docker command, then its binaries while it

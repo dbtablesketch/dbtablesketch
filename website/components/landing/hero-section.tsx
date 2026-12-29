@@ -37,8 +37,9 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             <span className="font-mono font-semibold text-blueprint">code</span>
           </h1>
           <p className="max-w-xl text-lg text-fd-muted-foreground">
-            An open source database diagram tool. Draw tables on the canvas or write them as DBML,
-            start from a schema you already have, and export SQL, migrations or an image.
+            An open source ER diagram tool for your database. Draw tables on the canvas or write
+            them as DBML, start from a schema you already have, and export SQL, migrations or an
+            image.
           </p>
           <div className="flex w-full items-center gap-3 max-sm:flex-wrap max-sm:*:flex-1 max-sm:*:whitespace-nowrap">
             <a href={appUrl} className={buttonClassName("primary", "large")}>
