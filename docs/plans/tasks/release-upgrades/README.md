@@ -52,6 +52,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - A check that finds a real fault in the upgrade is not made weaker: the fault is fixed here when it is small, else the part ends as blocked with what it found.
 - Decisions are pure functions with unit tests that name their criterion, as in `scripts/release/release-decisions.ts`; a test in `release-workflows.test.ts` or `workflow-gates.test.ts` proves that the workflow runs the script.
 - `docs/wiki/` changes only where a command on the backup page is wrong.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 

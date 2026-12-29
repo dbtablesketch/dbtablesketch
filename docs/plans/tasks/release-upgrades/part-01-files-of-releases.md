@@ -14,6 +14,7 @@ A diagram saved with any published release opens with everything in it.
 
 ## Known facts
 
+- A third beta (0.1.0-beta.3, milestone 0.4.0) is likely to be published while this task runs, before Prepare release copies the file. When it is there (`gh release list`), its file is added from its tag like the other two, by whichever part is running then.
 - The releases are v0.1.0-beta.1 (format version 6) and v0.1.0-beta.2 (format version 8); the current format version is 8. `git show v0.1.0-beta.1:packages/file-format/fixtures/valid/every-field.dbts.json` gives the first one's file (`git fetch --tags` first).
 - Both readers open files: `packages/file-format/src/read.ts` and the Rust core's `file_format::read_document`; `crates/dbtablesketch-core/tests/file_format_upgrades.rs` and `packages/file-format/src/file-format.test.ts` are the patterns, and `fixtures/` is walked by tests that may expect only the four folders.
 - `release-prepare.yml` commits with `git commit --all`, which leaves out a new file: it needs `git add` of that path. Its dry run shows `git diff --stat`, which does not show a new file either.
