@@ -51,6 +51,7 @@ This plan runs in delivery mode: every session also follows `.claude/skills/spli
 - A page says who can do a thing (owner, admin, member, guest, the server's admin) and that it needs a server, once, at its beginning.
 - A page that moves or splits keeps its address or leaves none behind: look at who links it (`grep -rn` in `docs/wiki`, `website`, `apps/web/src` and `crates`), since the app links to some pages.
 - A new page is in its folder's `meta.json`, and its order fits `website/lib/docs/docs-page-order.test.ts`. `llms.txt` lists it by itself: look.
+- Do not wait for CI at the end of a part (owner, 2026-12-25). This goes before what the rules above and the part files say about waiting: run the local checks, push, tick the part, write in Handoff that CI on the commit is still open, and end. A part begins with the check runs of the commit it starts from: it fixes what failed there first, in a commit of its own, and says so in Handoff. The last part waits until every check on the head commit has passed before `gh pr ready`.
 
 ## Shared result files
 
