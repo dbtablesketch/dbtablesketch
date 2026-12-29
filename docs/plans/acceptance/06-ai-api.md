@@ -59,10 +59,10 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T2. What a program or an agent needs to know of the database, without the drawing.
 
-- [ ] AP-04.1 `GET /v1/diagrams/{diagram_id}/schema` answers 200 with `revision`, `name`, `description`, `dialect`, `tables` (schema, name, comment, columns, indexes, checks), `relationships`, `enums`, `groups` and `notes`. Tables, columns and enums are named by name wherever something refers to them, and every object also has its `id` from the document, which a proposal needs; the online shop fixture gives its golden file in each dialect.
-- [ ] AP-04.2 No position, size, color or sample row is in it: moving tables, changing colors and adding rows to a table's records give the same `data` apart from `revision` (a Rust test).
-- [ ] AP-04.3 With `Accept: text/markdown` or `?format=markdown` the answer is `text/markdown` and equals the bytes of Markdown for AI (EX-10) for the whole diagram. `?format=` wins over `Accept`, `?format=json` is the default, `Vary: Accept` is on both, and an error stays JSON.
-- [ ] AP-04.4 `?level=simple` leaves out comments, defaults, indexes, checks, groups and notes, in JSON and in Markdown, and keeps tables, columns with type and key, relationships and enums; `detailed` is the default. The large fixture has its golden size, which is smaller. Another `level` or `format` answers 422 `invalid_fields`.
+- [x] AP-04.1 `GET /v1/diagrams/{diagram_id}/schema` answers 200 with `revision`, `name`, `description`, `dialect`, `tables` (schema, name, comment, columns, indexes, checks), `relationships`, `enums`, `groups` and `notes`. Tables, columns and enums are named by name wherever something refers to them, and every object also has its `id` from the document, which a proposal needs; the online shop fixture gives its golden file in each dialect. (#1332)
+- [x] AP-04.2 No position, size, color or sample row is in it: moving tables, changing colors and adding rows to a table's records give the same `data` apart from `revision` (a Rust test). (#1332)
+- [x] AP-04.3 With `Accept: text/markdown` or `?format=markdown` the answer is `text/markdown` and equals the bytes of Markdown for AI (EX-10) for the whole diagram. `?format=` wins over `Accept`, `?format=json` is the default, `Vary: Accept` is on both, and an error stays JSON. (#1332)
+- [x] AP-04.4 `?level=simple` leaves out comments, defaults, indexes, checks, groups and notes, in JSON and in Markdown, and keeps tables, columns with type and key, relationships and enums; `detailed` is the default. The large fixture has its golden size, which is smaller. Another `level` or `format` answers 422 `invalid_fields`. (#1332)
 
 Later: only some tables of a schema (after 1.0.0, AP-04).
 
@@ -70,9 +70,9 @@ Later: only some tables of a schema (after 1.0.0, AP-04).
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T2.
 
-- [ ] AP-05.1 `GET /v1/diagrams/{diagram_id}/schema-full` answers 200 with `revision`, `updated_at` and `document`, which holds the bytes that SV-06.2 answers: positions, colors, groups, notes and sample rows included (a Rust test compares them).
+- [x] AP-05.1 `GET /v1/diagrams/{diagram_id}/schema-full` answers 200 with `revision`, `updated_at` and `document`, which holds the bytes that SV-06.2 answers: positions, colors, groups, notes and sample rows included (a Rust test compares them). (#1332)
 - [ ] AP-05.2 That `document` sent to `POST /v1/diagrams` makes a diagram whose document is equal apart from the diagram's id and its times (a Rust test with the fixture that uses every field of the format).
-- [ ] AP-05.3 The answer has nothing that stands beside the document: no version, discussion, person, grant or share id (a Rust test compares the list of keys and looks for a thread's text).
+- [x] AP-05.3 The answer has nothing that stands beside the document: no version, discussion, person, grant or share id (a Rust test compares the list of keys and looks for a thread's text). (#1332)
 
 ## AP-06 Create a diagram
 
@@ -105,9 +105,9 @@ Later: a list of a diagram's proposals, and taking one back with a token (after 
 
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (Reading). Row T4. What a program needs to write input the server takes.
 
-- [ ] AP-08.1 `GET /v1/data-types?dialect=<dialect>` answers the core's type catalog of that dialect ([06-data-model.md](../06-data-model.md#type-catalog-built-into-the-core-not-in-the-document)): each type's name, aliases, family, params, supported settings and description. A Rust test finds each type the editor's type list has, for all five dialects.
-- [ ] AP-08.2 Without `dialect`, or with one that is not in AP-06.3's list, it answers 422 `invalid_fields` with the names it takes.
-- [ ] AP-08.3 `GET /v1/schema-patch-contract` answers the bytes of the published contract (AL-03) as `application/json`, so the contract a server gives is the one of its own version (a Rust test compares it with the file).
+- [x] AP-08.1 `GET /v1/data-types?dialect=<dialect>` answers the core's type catalog of that dialect ([06-data-model.md](../06-data-model.md#type-catalog-built-into-the-core-not-in-the-document)): each type's name, aliases, family, params, supported settings and description. A Rust test finds each type the editor's type list has, for all five dialects. (#1332)
+- [x] AP-08.2 Without `dialect`, or with one that is not in AP-06.3's list, it answers 422 `invalid_fields` with the names it takes. (#1332)
+- [x] AP-08.3 `GET /v1/schema-patch-contract` answers the bytes of the published contract (AL-03) as `application/json`, so the contract a server gives is the one of its own version (a Rust test compares it with the file). (#1332)
 
 ## AP-09 Answers and errors
 
@@ -124,9 +124,9 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#25-rest-api), decision: [D29](../04-decisions.md#d29-the-rest-api) (The outside). No rate limit is on unless the admin sets one; the bounds that keep the server up always are.
 
 - [ ] AP-10.1 Every 200 of rows T2, T4 and T6 has an `ETag`, and the same request with it in `If-None-Match` answers 304 without a body until the answer would differ: a save changes the tag of all three routes of a diagram, a changed visibility or level that of AP-03, and a decision or the expiry that of a proposal. JSON and Markdown, the two levels and two versions of the server never share one (a Rust test).
-- [ ] AP-10.2 Rights come before the tag: with a tag that still fits, a revoked token gets 401 and a person whose level is none by now 404 (a Rust test).
-- [ ] AP-10.3 `api_requests_per_minute` on `/settings/instance` is empty on a new instance, and then no answer is 429 and none has an `X-RateLimit-` header (a test sends 1000 requests). It takes 1 to 100000, else 422 with the field error, by SV-05.2's rights.
-- [ ] AP-10.4 With it on, each token has its own count, and requests without a working token count for their client address (SV-04.12). Every counted answer, 304 included, has `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (Unix time in seconds); above the limit it is 429 `rate_limited` with `Retry-After`, does nothing, and the next one after that time is answered. A token at its limit slows no other one and not the app (a Rust test with a fake clock).
+- [x] AP-10.2 Rights come before the tag: with a tag that still fits, a revoked token gets 401 and a person whose level is none by now 404 (a Rust test). (#1332)
+- [x] AP-10.3 `api_requests_per_minute` on `/settings/instance` is empty on a new instance, and then no answer is 429 and none has an `X-RateLimit-` header (a test sends 1000 requests). It takes 1 to 100000, else 422 with the field error, by SV-05.2's rights. (#1332)
+- [x] AP-10.4 With it on, each token has its own count, and requests without a working token count for their client address (SV-04.12). Every counted answer, 304 included, has `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` (Unix time in seconds); above the limit it is 429 `rate_limited` with `Retry-After`, does nothing, and the next one after that time is answered. A token at its limit slows no other one and not the app (a Rust test with a fake clock). (#1332)
 - [ ] AP-10.5 `ddl` and `dbml` take up to the import's limit (10 MB, IM-06.2) and a `patch` as much, else 413 `schema_too_large` before anything is parsed; a body above `DBTABLESKETCH_MAX_DIAGRAM_BYTES` answers SV-05.8's 413 `diagram_too_large`.
 - [ ] AP-10.6 Imports run beside the requests, at most half as many at once as the machine has cores and at least one: while ten imports of the 1 MB fixture are waiting, `GET /api/health` answers within 1 second. One that has waited 30 seconds answers 503 `busy` with `Retry-After` and stores nothing (a Rust test).
 - [ ] AP-10.7 Input made to break the parser cannot stop the server: SQL, DBML, a `document` and a `patch` nested 100,000 levels deep each answer 4xx, and the next request is answered by the same process (a Rust test that runs the binary).
@@ -139,7 +139,7 @@ Phase 4, server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md
 - [x] AP-11.1 `GET /v1/openapi.json` needs no token and answers the repository's `crates/dbtablesketch-server/openapi/v1.json`, byte for byte; it is a valid OpenAPI 3.1 document by the published schema of that version, checked in CI without the network, and names no instance, person or real token. (#1310)
 - [x] AP-11.2 The paths and methods of the document are those of the router's table, both ways, so a route without its description fails a Rust test, and so does a description without its route; each names the scope it needs. (#1310)
 - [ ] AP-11.3 Every answer the Rust tests of AP-01 to AP-10 get from `/v1` is checked against the document's schema for that route and status: an unknown field, a missing one, another type or a code that is not listed fails the test, and so does a listed error code that no test ever got.
-- [ ] AP-11.4 From 1.0.0 on `/v1` breaks nothing: a CI check compares the document with that of the last stable release and fails when a path, method, answer field, error code or accepted value is gone, a type changed or a request needs something new; adding is allowed. A test runs it on one example of each. Before the first stable release it passes and says that there is nothing to compare with.
+- [x] AP-11.4 From 1.0.0 on `/v1` breaks nothing: a CI check compares the document with that of the last stable release and fails when a path, method, answer field, error code or accepted value is gone, a type changed or a request needs something new; adding is allowed. A test runs it on one example of each. Before the first stable release it passes and says that there is nothing to compare with. (#1332)
 
 Later: a `/v2`, and headers that announce the end of `/v1` (after 1.0.0, AP-11).
 
@@ -264,7 +264,7 @@ Phase 4, website. Plan: [02-feature-inventory.md](../02-feature-inventory.md#24-
 
 Phase 4, static and server mode. Plan: [02-feature-inventory.md](../02-feature-inventory.md#24-ai-link-generation), decision: [D30](../04-decisions.md#d30-proposals) (One patch format), operations: [09-core-interface.md](../09-core-interface.md#operations). One file says what a patch may hold, for links (PG-04.3), AP-06, proposals, MCP and the assistant.
 
-- [ ] AL-03.1 The repository's `packages/core-protocol/schema-patch-contract.json` is a valid JSON Schema (draft 2020-12), checked in CI without the network. The website serves it at `/schema-patch-contract.json` and a server at AP-08.3's route, both the same bytes as the file.
+- [x] AL-03.1 The repository's `packages/core-protocol/schema-patch-contract.json` is a valid JSON Schema (draft 2020-12), checked in CI without the network. The website serves it at `/schema-patch-contract.json` and a server at AP-08.3's route, both the same bytes as the file. (#1332)
 - [x] AL-03.2 It describes a patch for a new diagram and, as `$defs/proposal`, one for an existing diagram, which allows fewer operations: no `diagram.update`, `settings.update`, `dialect.change` or `records.*`. Neither allows `document.replace`, `objects.paste` or `changes.revert`. Each operation and field has a description, and the ids' rule is in it (PR-01.3). (#1285)
 - [x] AL-03.3 The file and the core cannot differ: a test walks the core's list of operations and fails for one that is neither described nor named as refused; the valid fixtures, at least one for each operation, pass both the schema and the core, and the invalid ones (an unknown operation, an unknown field, a wrong type, a refused operation) fail both. (#1285)
 - [ ] AL-03.4 A patch may have `"version": 1` beside `ops`, and without it counts as 1. Another number opens nothing: a link says "This link was written for another version of the app.", and `/v1` answers 422 `invalid_fields` with `patch.version`. Links without a version open as before (Vitest and a Rust test).
