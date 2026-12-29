@@ -19,6 +19,9 @@ Whoever is away hears of it once, and whoever has read it does not.
 - `reply_mailed_at` belongs to `discussion_reads`, whose row may not exist yet; both ways of reading set it null.
 - Whether an answer of one's own marks the thread as read is in `discussion_sql.rs`: look before the rule is written.
 - The address of a thread is the diagram's with `?discussion=<thread id>`; a person who is not signed in comes there after the sign-in.
+- For part 6, from the adviser: hold your first push until js, server e2e, both Rust jobs and server tests (PostgreSQL 15) have ended on `3d15ff19`; the tests of the mentions in the field first run there.
+- TM-08.9 was flaky in two runs although develop has its repair: look at the first try's error in the log of `7012ec9c`, and mend the test when the cause is plain; else write here what it was.
+- Begin with the check runs of `3d15ff19`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 

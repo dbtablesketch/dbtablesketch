@@ -129,6 +129,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not run yet, CI on the part's commit is open: `mention-text.test.ts`, `mention-choice.svelte.test.ts`, new tests in `live-discussions.svelte.test.ts`, `message-drafts.svelte.test.ts`, `fake-discussions.test.ts`, `discussions-client.test.ts` and `message-text/`, and the server e2e files `discussions-mentions.spec.ts` (4 tests) and `discussions-mentions-preview.spec.ts` (light and dark, axe).
 - For part 6, first: read the check runs of part 5's commit and fix what failed. Then: whom a change newly mentions is `new_mentions` in `discussion_sql.rs`, inside the transaction; the service is not told yet.
 - Known limit: without a live connection, a mention that a change adds to a message on an older page that is not loaded is unread until the thread is opened anew.
+- Checked by the adviser on Status, D27 to D31, Handoff and CI on part 4's commit, where every check passed; the diff is read while part 6 runs, and what is found goes into its tab. Its new tests had not run yet
 - Left: parts 6 and 7.
 - Decisions: D1 to D31; D27 to D31 are new.
 - Files: `apps/web/src/lib/features/discussions/`, `apps/web/src/lib/server-api/discussions-client.ts`, `apps/web/src/lib/i18n/discussion-messages.ts`, `apps/web/src/lib/features/design-preview/preview-discussions.ts`, `apps/web/tests/server/`, `performance-budgets.json`, `CHANGELOG.md`.
