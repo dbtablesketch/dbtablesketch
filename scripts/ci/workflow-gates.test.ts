@@ -287,6 +287,21 @@ describe("ci.yml", () => {
     expect(runs).toContain("bun scripts/ci/stable-patch-fixtures.ts");
   });
 
+  test("DR-08.2 the pages with the backup's commands and their check run the image job", () => {
+    for (const file of [
+      "docs/wiki/self-hosting/backup-and-upgrade.md",
+      "docs/wiki/self-hosting/database.md",
+      "docs/wiki/self-hosting/docker.md",
+      "scripts/ci/backup-page.ts",
+      "scripts/release/release-upgrades.ts",
+      "scripts/release/missing-fields.ts",
+      "scripts/release/release-files.ts",
+    ]) {
+      expect(areasFor([file]).docker, file).toBe(true);
+    }
+    expect(areasFor(["docs/wiki/self-hosting/email.md"]).docker).toBe(false);
+  });
+
   test("DR-08.1 the PostgreSQL job upgrades every published release with the server it built", () => {
     for (const scriptName of [
       "release-upgrades",

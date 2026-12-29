@@ -164,7 +164,9 @@ Checked in CI
 - A server of every published release upgrades with all its data, on SQLite and
   PostgreSQL (DR-08.1), and files saved by each one open (DR-08.3); Prepare
   release writes the file of the version it makes
-- A backup is made and restored with the commands of the docs (DR-08.2)
+- A backup is made and restored with the commands of the docs, and the way back
+  to the release before is followed, with the published image and the one built
+  (DR-08.2, `scripts/ci/backup-page.ts` in the job `docker image`)
 - The user docs cover every feature (WS-03.4)
 - The site has the stable release at `/` and the beta at `/next/` (WS-04)
 - The design preview is in no build but `bun run dev` (DR-08.6)

@@ -180,6 +180,7 @@ Every user-visible change adds a line under `[Unreleased]` in the same pull requ
 
 ### Fixed
 
+- The docs say in which order to go back to an older version of a server: first the old version, then the backup. Before, following the page's commands started the new version on the restored backup, which updated it again, and the old version then refused it.
 - On a server, the account page says to the last admin why they cannot delete their account: somebody else has to be made an admin first. Before, it said that no admin can.
 - On a server, the notice that live editing is not available says that you see the changes of others after a reload. Before, it said that others see yours only then, which is not so when their own connection is live.
 - On a server, making the thumbnail of a very large diagram, and the image of a public one, no longer stops the page for a few seconds while you type or move a table: both are drawn in small steps, and look as before.

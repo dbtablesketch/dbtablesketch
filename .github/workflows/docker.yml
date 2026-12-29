@@ -100,7 +100,8 @@ jobs:
 
   # Builds the image, checks its configuration, then runs it: healthy within 30 seconds, as its
   # non-root user, and keeping the admin, the session and a diagram across a new container on
-  # the same volume; then starts it with only a port and a volume and runs the smoke spec.
+  # the same volume; then starts it with only a port and a volume and runs the smoke spec. At last
+  # it follows the backup page of the docs with the published beta and this image.
   image:
     name: docker image
     needs: changes
@@ -200,6 +201,11 @@ jobs:
       - if: always() && needs.changes.outputs.docker == 'true'
         name: Remove the smoke container
         run: docker rm -f dbtablesketch-smoke || true
+      # DR-08.2: the page's own commands, on port 8080, so after the smoke container is gone. The
+      # old server is the published beta, pulled without a login; the new one is the image built.
+      - if: needs.changes.outputs.docker == 'true'
+        name: The backup page's commands restore a server and go back a release (DR-08.2)
+        run: bun scripts/ci/backup-page.ts dbtablesketch:check
 
   # SV-02.7: one job per architecture, each on a runner of that architecture. Each builds the
   # release image, checks it (labels, user, volume, health, `--version` printing the version) and

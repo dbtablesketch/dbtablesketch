@@ -286,14 +286,14 @@ class RunningServer {
 }
 
 /** One person's requests to a server; without a cookie, a visitor's. */
-class ApiClient {
+export class ApiClient {
   constructor(
     private readonly baseUrl: string,
     private readonly sessionCookie: string | null = null,
   ) {}
 
   async send(
-    method: "GET" | "POST" | "PUT",
+    method: "GET" | "POST" | "PUT" | "DELETE",
     path: string,
     expectedStatus: number,
     body?: unknown,
@@ -338,7 +338,7 @@ class ApiClient {
 type Account = { email: string; password: string; sessionCookie: string };
 
 /** What the old server was filled with, by which the new one is asked for it. */
-type MadeContent = {
+export type MadeContent = {
   admin: Account;
   member: Account;
   diagramIds: string[];
@@ -369,9 +369,9 @@ async function makeAccount(
 }
 
 /** Fills the old server over its own API. */
-async function makeContent(
+export async function makeContent(
   baseUrl: string,
-  release: PublishedRelease,
+  release: Pick<PublishedRelease, "name" | "version">,
   secrets: string[],
 ): Promise<MadeContent> {
   const releaseFile = JSON.parse(
@@ -462,7 +462,7 @@ async function makeContent(
 }
 
 /** Asks a server for everything that was made, with the cookies the old server gave. */
-async function readAnswers(baseUrl: string, content: MadeContent): Promise<ServerAnswers> {
+export async function readAnswers(baseUrl: string, content: MadeContent): Promise<ServerAnswers> {
   const adminClient = new ApiClient(baseUrl, content.admin.sessionCookie);
   const memberClient = new ApiClient(baseUrl, content.member.sessionCookie);
   const visitorClient = new ApiClient(baseUrl);
@@ -498,7 +498,7 @@ async function readAnswers(baseUrl: string, content: MadeContent): Promise<Serve
 }
 
 /** Saves a diagram and signs in with the old password on the upgraded server. */
-async function checkWriting(baseUrl: string, content: MadeContent): Promise<void> {
+export async function checkWriting(baseUrl: string, content: MadeContent): Promise<void> {
   const memberClient = new ApiClient(baseUrl, content.member.sessionCookie);
   const diagramPath = `/api/diagrams/${content.memberDiagramId}`;
   type StoredDiagram = { revision: number; document: JsonObject };
