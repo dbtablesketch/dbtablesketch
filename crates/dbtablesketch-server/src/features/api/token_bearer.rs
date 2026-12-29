@@ -36,20 +36,17 @@ pub struct TokenCheck {
     pub request_limit: RequestLimitService,
 }
 
-/// A layer on one route: 401 without a working token and 403 with too low a scope, before anything of
-/// the request but its header is read. It leaves the [`TokenBearer`] for the handler. With the admin's
-/// limit on it also counts the request, for the token when it works and else for the client address:
-/// above the limit it answers 429 and nothing behind it runs, and every counted answer, whatever its
-/// status, says where the count stands (AP-10.4).
+/// A layer on one route: 401 without a working token and 403 with too low a scope, before anything
+/// of the request but its header is read. It leaves the [`TokenBearer`] for the handler. With the
+/// admin's limit on it also counts the request, for the token when it works, wherever it comes
+/// from, and else for the client address: above the limit it answers 429 and nothing behind it
+/// runs, and every counted answer, whatever its status, says where the count stands (AP-10.4).
 pub async fn require_token(
     State(token_check): State<TokenCheck>,
     mut request: Request,
     next: Next,
 ) -> Result<Response, AppError> {
     let counter = token_check.request_limit.counter_of(&request)?;
-    if let Some(counter) = &counter {
-        counter.check_address()?;
-    }
     let found = match find_token(&token_check.api_tokens, bearer_text(request.headers())).await {
         Ok(found) => found,
         // Nobody's request is to blame for it.

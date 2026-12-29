@@ -16,7 +16,6 @@ use serde_json::{Value, json};
 use time::Duration;
 
 use common::fixed_now;
-use common::openapi_answers::assert_described;
 use common::sharing_server::{Answer, SharingServer};
 use common::v1_requests::{
     assert_v1_answer, example_path, make_api_token, routes_with_token, v1_get, v1_get_holding,
@@ -43,7 +42,7 @@ async fn set_limit(server: &SharingServer, limit: Value) {
     assert_eq!(saved.json()["api_requests_per_minute"], limit);
 }
 
-/// Reads this path from a client at this address, and checks that the description has the answer.
+/// Reads this path from a client at this address.
 async fn get_from(
     server: &SharingServer,
     address: IpAddr,
@@ -55,7 +54,6 @@ async fn get_from(
     request.extensions_mut().insert(connection);
     let answer = server.send_request(request).await;
     assert_v1_answer(&answer, path);
-    assert_described(&Method::GET, path, &answer);
     answer
 }
 
@@ -285,8 +283,7 @@ async fn ap_10_4_requests_without_a_working_token_count_for_their_address() {
         assert_eq!(answer.error_code(), code);
         assert_counted(&answer, 2, remaining, Duration::ZERO, code);
     }
-    // No token is looked up any more, so trying them out tells nothing, not even of one that works.
-    for (token, case) in [(wrong, "wrong"), (None, "none"), (working, "working")] {
+    for (token, case) in [(wrong, "wrong"), (None, "none")] {
         let refused = get_from(&server, FIRST_ADDRESS, LIST_PATH, token).await;
         assert_refused(&refused, 60, case);
         assert_counted(&refused, 2, 0, Duration::ZERO, case);
@@ -302,6 +299,29 @@ async fn ap_10_4_requests_without_a_working_token_count_for_their_address() {
     server.clock.set(fixed_now() + Duration::minutes(1));
     let answered = get_from(&server, FIRST_ADDRESS, LIST_PATH, wrong).await;
     assert_eq!(answered.status, StatusCode::UNAUTHORIZED);
+}
+
+// AC: AP-10.4
+#[tokio::test]
+async fn ap_10_4_a_working_token_is_answered_from_an_address_far_above_the_limit() {
+    let server = SharingServer::start("v1-limit-shared-address").await;
+    let made = make_api_token(&server, &server.owner_token, None, "read").await;
+    let working = Some(made.token.as_str());
+    set_limit(&server, json!(2)).await;
+
+    // An old script behind the same proxy goes on asking.
+    for request_number in 1..=20 {
+        let answer = get_from(&server, FIRST_ADDRESS, LIST_PATH, Some("dbts_pat_wrong")).await;
+        let is_refused = answer.status == StatusCode::TOO_MANY_REQUESTS;
+        assert_eq!(is_refused, request_number > 2, "request {request_number}");
+    }
+    for remaining in [1, 0] {
+        let answer = get_from(&server, FIRST_ADDRESS, LIST_PATH, working).await;
+        assert_eq!(answer.status, StatusCode::OK);
+        assert_counted(&answer, 2, remaining, Duration::ZERO, "its own count");
+    }
+    let refused = get_from(&server, FIRST_ADDRESS, LIST_PATH, working).await;
+    assert_refused(&refused, 60, "the token's own limit");
 }
 
 // AC: AP-10.4

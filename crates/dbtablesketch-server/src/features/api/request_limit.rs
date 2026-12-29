@@ -121,23 +121,6 @@ impl RequestLimiter {
         };
         if is_at_limit { Err(count) } else { Ok(count) }
     }
-
-    /// Where this key stands when it is at its limit, `None` when it has a request left. Counts
-    /// nothing.
-    pub fn at_limit(
-        &self,
-        key: &CountedKey,
-        limit: u32,
-        now: OffsetDateTime,
-    ) -> Option<RequestCount> {
-        let windows = self.windows.lock().unwrap_or_else(PoisonError::into_inner);
-        let window = windows.by_key.get(key)?;
-        (window.ends_at > now && window.request_count >= limit).then_some(RequestCount {
-            limit,
-            remaining: 0,
-            resets_at: window.ends_at,
-        })
-    }
 }
 
 /// Makes the [`RequestCounter`] of each request.
@@ -188,15 +171,6 @@ pub struct RequestCounter<'service> {
 }
 
 impl RequestCounter<'_> {
-    /// 429 `rate_limited` when the client address is at its limit. Asked before a token is looked up:
-    /// whoever tries out tokens then learns nothing more within the minute.
-    pub fn check_address(&self) -> Result<(), AppError> {
-        match self.limiter.at_limit(&self.address, self.limit, self.now) {
-            Some(count) => Err(self.refusal(count)),
-            None => Ok(()),
-        }
-    }
-
     /// Counts the request for its client address, since no token of it works.
     pub fn count_for_address(&self) -> Result<RequestCount, AppError> {
         self.count(self.address.clone())
@@ -257,14 +231,8 @@ mod tests {
         let end = NOW + WINDOW;
         assert_eq!(count(NOW), Ok(standing(2, 1, end)));
         let last_moment = end - Duration::nanoseconds(1);
-        assert_eq!(limiter.at_limit(&token_key("a"), 2, last_moment), None);
         assert_eq!(count(last_moment), Ok(standing(2, 0, end)));
         assert_eq!(count(last_moment), Err(standing(2, 0, end)));
-        assert_eq!(
-            limiter.at_limit(&token_key("a"), 2, last_moment),
-            Some(standing(2, 0, end))
-        );
-        assert_eq!(limiter.at_limit(&token_key("a"), 2, end), None);
         assert_eq!(count(end), Ok(standing(2, 1, end + WINDOW)));
     }
 
