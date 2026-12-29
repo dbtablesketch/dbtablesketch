@@ -2126,6 +2126,7 @@ Decided 2026-12-29. The owner's:
 - When that table or group is deleted the pin stays on its spot as a free one
 - Comments have a tab of their own in the right panel, beside Discussions
 - The pin of a resolved comment stays on the canvas, faded
+- One click in the canvas's tools shows or hides the pins
 
 The rest is the adviser's. Criteria: DS-11 to DS-13 in
 `acceptance/05-sharing-teams.md`.
@@ -2175,16 +2176,23 @@ narrow for it the thread opens in the Comments tab.
   comment on an empty spot has no object by which one would find it
 - Pins that would cover each other are drawn as one with their number; a click
   zooms in until they part
-- The one switch of DS-08 hides badges and pins. Reason: who wants a clean
-  canvas wants both gone
+- The canvas's tools have a button for all pins, the faded ones too, beside the
+  menu entry. It is called Show comment pins and has a pin as its icon, since
+  Show comments on the canvas is there already for the comments of tables and
+  columns (CO-12.3), which keeps its name. The badges keep their own switch
+  (DS-08), so nothing changes for the discussions
+- A comment that is asked for shows its pin while its bubble is open, also when
+  pins are hidden, and choosing the Comment tool shows them all again. Reason:
+  nobody should place or open something they cannot see
 - A resolved comment's pin is faded and has a check mark, so its color alone does
   not tell it. Among pins that would cover each other the open ones count
-- Faded pins have no switch of their own. Reason: one more setting for something
-  that is quiet already; the design preview shows whether it is quiet enough
+- The button hides all or nothing. Reason: hiding the resolved ones alone would be
+  a second setting for something that is quiet already; the design preview shows
+  whether it is quiet enough
 
 **No undo step.** Placing, moving and deleting a pin is no change of the
 diagram, like everything of a discussion.
 
-For the owner's look at the preview, nothing waits: the milestone; whether faded
-pins need a switch of their own; whether a pin can be connected to a sticky note
-too.
+For the owner's look at the preview, nothing waits: the milestone; the name Show
+comment pins; whether resolved pins can be hidden alone; whether a pin can be
+connected to a sticky note too.

@@ -479,8 +479,9 @@ Decision: D27 in `04-decisions.md`.
 - DS-12 A pinned comment in a bubble: read and answered beside its pin, and
   listed in a Comments tab of the right panel
 - DS-13 Where pins are, and when they show: a pin stays on its spot, or is
-  connected to a table or a group and moves with it; pins hide with the badges,
-  and are gathered when they would cover each other
+  connected to a table or a group and moves with it; a button in the canvas's
+  tools shows or hides them, and they are gathered when they would cover each
+  other
 
 ## 22. Proposed changes (review flow)
 
