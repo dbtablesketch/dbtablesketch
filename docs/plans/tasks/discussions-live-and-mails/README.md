@@ -131,6 +131,8 @@ None: the output is the code and its tests. Handoff carries what the next part n
   - A line in the changelog for the mails; mentions and live discussions have theirs.
 - Checked on the laptop: `cargo clippy --all-targets`, `cargo fmt --check`, `bun run check`; SQLite prepares the new statements against the migrations.
 - Not run yet, CI on the part's commit is open: `discussion_mails.rs` (8 tests), `discussion_mails_waiting.rs` (12 tests), the test in `hearers.rs`, and `email_queue.rs` with the moved timer. PostgreSQL has not seen the new statements.
+- Part 5's commit (`3d15ff19`): everything passed but `performance`, the new mention tests, both Rust jobs, PostgreSQL 15 and the 734 server e2e tests (none flaky) among it. There CM-03.6 (`code-typing-speed.spec.ts:50`) had one task of 53 ms, over 50, in both of its tries; the three earlier runs looked at had none. Part 5 changed only discussion code and the same typing with somebody else in the text passed, so it looks like a slow runner, which is not proven. Nothing was changed for it: when it fails again on part 6's commit, look for the cause.
+- TM-08.9 (`single-sign-on-account.spec.ts`) was flaky for a plain cause: axe measured Save while it faded back in after the request (contrast 2.36). develop had mended only the dialog of the last test; `waitUntilFadedIn` now serves both.
 - For part 7, first: read the check runs of part 6's commit and fix what failed. Then:
   - The API answers four kinds, but the page and the unsubscribe page know two (`notificationKinds`), so the link in a discussion mail says until then that it does not work.
   - `notifications.spec.ts` compares the switches with `toMatchObject` since there are more kinds.
