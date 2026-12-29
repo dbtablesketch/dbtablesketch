@@ -7,7 +7,13 @@ import { expectNoAxeViolationsInBothThemes } from "../e2e/shared-view-pages";
 import { grantLevel, type Level, removeLevel, shareShopWithMember } from "./access-steps";
 import { member, placesKeeping, signInPage } from "./account-steps";
 import { type FakeMailServer, plainTextOf } from "./fake-mail-server";
-import { linkOfMail, mailTest as test, recordRequests, turnEmailOn } from "./mail-steps";
+import {
+  confirmEmail,
+  linkOfMail,
+  mailTest as test,
+  recordRequests,
+  turnEmailOn,
+} from "./mail-steps";
 import { expect } from "./server-fixture";
 
 const sharedSwitch = (page: Page) => page.getByRole("switch", { name: "Diagrams shared with you" });
@@ -32,12 +38,7 @@ async function openWithConfirmedMember(
 ): Promise<string> {
   const memberId = await shareShopWithMember(page, request, "view");
   await turnEmailOn(request, mailServer);
-  expect((await page.request.post("/api/account/email-confirmation")).status()).toBe(202);
-  const link = await linkOfMail(mailServer, 1, "/confirm-email");
-  const confirmed = await page.request.put("/api/account/email-confirmation", {
-    data: { token: new URL(link).hash.slice(1) },
-  });
-  expect(confirmed.status()).toBe(204);
+  await confirmEmail(page.request, mailServer, 1);
   return memberId;
 }
 

@@ -122,25 +122,13 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: parts 1 to 6. Part 6:
-  - `features/discussions/hearers.rs`: who hears of a new or changed message, each once and by one kind; `Hearers::tell` is called by `start_thread`, `add_message` and `change_message` in `service.rs`. The wait is `DISCUSSION_MAIL_DELAY`, a constant of two minutes.
-  - `features/notifications/discussion_mention.rs` and `discussion_reply.rs`, both in `NOTIFICATION_KINDS`; `NotificationService::notify_after`, and `Notification::take_back` for a mail that was not sent in the end.
-  - `MailQueueService::enqueue_after`, with `DELAYED_MAIL_CAPACITY` places of its own (D33).
-  - Migration `0023_discussion_reply_mails.sql`: `discussion_reads.reply_mailed_number` (D32). The claim is one statement, `CLAIM_REPLY_MAIL` in `discussion_sql.rs`.
-  - Shared by tests now: `tests/common/clock_timer.rs` and `captured_logs.rs` (moved out of `email_queue.rs`), and `tests/common/discussion_mails.rs`.
-  - A line in the changelog for the mails; mentions and live discussions have theirs.
-- Checked on the laptop: `cargo clippy --all-targets`, `cargo fmt --check`, `bun run check`; SQLite prepares the new statements against the migrations.
-- Not run yet, CI on the part's commit is open: `discussion_mails.rs` (8 tests), `discussion_mails_waiting.rs` (12 tests), the test in `hearers.rs`, and `email_queue.rs` with the moved timer. PostgreSQL has not seen the new statements.
-- Part 5's commit (`3d15ff19`): everything passed but `performance`, the new mention tests, both Rust jobs, PostgreSQL 15 and the 734 server e2e tests (none flaky) among it. There CM-03.6 (`code-typing-speed.spec.ts:50`) had one task of 53 ms, over 50, in both of its tries; the three earlier runs looked at had none. Part 5 changed only discussion code and the same typing with somebody else in the text passed, so it looks like a slow runner, which is not proven. Nothing was changed for it: when it fails again on part 6's commit, look for the cause.
-- TM-08.9 (`single-sign-on-account.spec.ts`) was flaky for a plain cause: axe measured Save while it faded back in after the request (contrast 2.36). develop had mended only the dialog of the last test; `waitUntilFadedIn` now serves both.
-- For part 7, first: read the check runs of part 6's commit and fix what failed. Then:
-  - The API answers four kinds, but the page and the unsubscribe page know two (`notificationKinds`), so the link in a discussion mail says until then that it does not work.
-  - `notifications.spec.ts` compares the switches with `toMatchObject` since there are more kinds.
-  - The wait is no setting: a Playwright test waits its two minutes once, or part 7 makes one for test servers alone.
-  - The invited guest of a personal diagram may mention its owner only after the owner has written in its discussions (DS-09.2).
+- Done: parts 1 to 6, and the code of part 7, whose CI is still open:
+  - `notificationKinds` has `discussion_mention` and `discussion_reply`, with their words in `notification-messages.ts`: "Mentions" and "New messages in discussions". The settings, the unsubscribe page and the design preview draw them from there.
+  - `apps/web/tests/server/discussions-mails.spec.ts` (DS-09.7): the whole way on a personal diagram, which waits the two minutes once and checks the switches meanwhile, and a server without email.
+  - `confirmEmail` in `mail-steps.ts`, shared with `notifications.spec.ts`.
+  - `docs/plans/11-ui-architecture.md` as it was built; the changelog has a line each for live discussions, mentions and mails.
 - Known limits: a restart while an answer's mail waits for another try leaves its thread claimed until the person reads it. Without a live connection, a mention that a change adds to a message on an older page that is not loaded is unread until the thread is opened anew.
-- Checked by the adviser on Status, D32 to D36, Handoff and CI on part 5's commit, where everything but performance (CM-03.6, 53 ms of 50) passed; the diff is read while part 7 runs, and what is found goes into its tab. Its new tests had not run yet
-- Left: part 7.
-- Decisions: D1 to D36; D32 to D36 are new.
-- Files: `crates/dbtablesketch-server/` (`migrations/`, `src/features/discussions/`, `src/features/notifications/`, `src/features/email/`, `src/infrastructure/db/`, `tests/`), `scripts/ci/server-tests-on-both-databases.ts`, `apps/web/tests/server/`, `docs/plans/06-data-model.md`, `CHANGELOG.md`.
+- Left: every check on the head commit, the pull request description, `gh pr ready`.
+- Decisions: D1 to D36; part 7 added none.
+- Files: `apps/web/src/lib/server-api/`, `apps/web/src/lib/i18n/`, `apps/web/src/lib/features/notifications/`, `apps/web/src/lib/features/design-preview/`, `apps/web/tests/server/`, `docs/plans/11-ui-architecture.md`, `CHANGELOG.md`.
 - Open questions: none.

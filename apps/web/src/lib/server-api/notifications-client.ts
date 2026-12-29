@@ -3,7 +3,12 @@
 import { ServerApiRequester, type AuthClientMessages } from "#lib/server-api/server-api-request.ts";
 
 /** The kinds as the API names them, in the order the page lists them. */
-export const notificationKinds = ["diagram_shared", "invitation_accepted"] as const;
+export const notificationKinds = [
+  "diagram_shared",
+  "invitation_accepted",
+  "discussion_mention",
+  "discussion_reply",
+] as const;
 
 export type NotificationKind = (typeof notificationKinds)[number];
 

@@ -15,7 +15,12 @@ function clientAnswering(body: unknown) {
 }
 
 test("AC-06.5 the switches are read, and a change sends its own kind only", async () => {
-  const switches = { diagram_shared: true, invitation_accepted: false };
+  const switches = {
+    diagram_shared: true,
+    invitation_accepted: false,
+    discussion_mention: true,
+    discussion_reply: false,
+  };
   const { client, requests } = clientAnswering(switches);
   expect(await client.readSwitches()).toEqual(switches);
   await client.changeSwitch("diagram_shared", false);
@@ -35,6 +40,8 @@ test("AC-06.6 the token goes in the body and in no address", async () => {
 
 test("AC-06.6 a token names its kind before its first dot", () => {
   expect(notificationKindOf("invitation_accepted.ada.signature")).toBe("invitation_accepted");
+  expect(notificationKindOf("discussion_mention.ada.signature")).toBe("discussion_mention");
+  expect(notificationKindOf("discussion_reply.ada.signature")).toBe("discussion_reply");
   expect(notificationKindOf("something_else.ada.signature")).toBeNull();
   expect(notificationKindOf("")).toBeNull();
 });

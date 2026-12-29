@@ -6,9 +6,16 @@ import { AuthRequestError } from "#lib/server-api/server-api-request.ts";
 
 import { NotificationSettingsState } from "./notification-settings-state.svelte.ts";
 
+const everyKindOn = {
+  diagram_shared: true,
+  invitation_accepted: true,
+  discussion_mention: true,
+  discussion_reply: true,
+};
+
 async function loadedState() {
   const ports = {
-    readSwitches: vi.fn(async () => ({ diagram_shared: true, invitation_accepted: true })),
+    readSwitches: vi.fn(async () => ({ ...everyKindOn })),
     changeSwitch: vi.fn<(kind: NotificationKind, isOn: boolean) => Promise<void>>(
       async () => undefined,
     ),
@@ -28,7 +35,7 @@ const lostConnection = new AuthRequestError({
 test("AC-06.5 a change shows at once and is saved", async () => {
   const { state, ports } = await loadedState();
   const change = state.change("diagram_shared", false);
-  expect(state.switches).toEqual({ diagram_shared: false, invitation_accepted: true });
+  expect(state.switches).toEqual({ ...everyKindOn, diagram_shared: false });
   expect(state.isSavedNoticeShown).toBe(false);
   await change;
   expect(ports.changeSwitch).toHaveBeenCalledExactlyOnceWith("diagram_shared", false);

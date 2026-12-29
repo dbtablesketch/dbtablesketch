@@ -4,7 +4,7 @@ import type { NotificationKind } from "#lib/server-api/notifications-client.ts";
 
 export const notificationMessages = {
   description:
-    "The emails you get about diagrams and invitations. You always get one when the password or the email of your account changes.",
+    "The emails you get about diagrams, discussions and invitations. You always get one when the password or the email of your account changes.",
   kinds: {
     diagram_shared: {
       label: "Diagrams shared with you",
@@ -18,6 +18,18 @@ export const notificationMessages = {
       question: "Stop getting an email when somebody accepts your invitation?",
       stopped: "You no longer get an email when somebody accepts your invitation.",
     },
+    discussion_mention: {
+      label: "Mentions",
+      hint: "When somebody mentions you in a discussion.",
+      question: "Stop getting an email when somebody mentions you in a discussion?",
+      stopped: "You no longer get an email when somebody mentions you in a discussion.",
+    },
+    discussion_reply: {
+      label: "New messages in discussions",
+      hint: "When somebody writes in a discussion you take part in, or in one of your personal diagrams.",
+      question: "Stop getting an email when somebody writes in your discussions?",
+      stopped: "You no longer get an email when somebody writes in your discussions.",
+    },
   } satisfies Record<
     NotificationKind,
     { label: string; hint: string; question: string; stopped: string }
@@ -26,7 +38,7 @@ export const notificationMessages = {
   confirmation: {
     confirmed: (email: string) => `${email} is confirmed.`,
     notConfirmed: (email: string) =>
-      `${email} is not confirmed. Until it is, you get no emails about diagrams and invitations.`,
+      `${email} is not confirmed. Until it is, you get no emails about diagrams, discussions and invitations.`,
     send: "Send confirmation",
     sending: "Sending...",
     sendAgain: "Send again",

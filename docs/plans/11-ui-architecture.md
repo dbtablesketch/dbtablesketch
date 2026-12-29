@@ -158,8 +158,13 @@ discussions, account) is not rendered in static mode.
     preview draws the same ones on a pretend server. The editor knows only
     `discussionsInEditor` in `load-discussions-panel.ts`, undefined in the
     static build, which has no file of the panel (DS-07.6)
-  - Until messages come in live (RT-03) it reads again when it opens, after an
-    own write and when the page becomes visible
+  - Messages come in over the live connection (RT-03), and what an event says
+    is taken in without a request. It reads again when it opens, when the page
+    becomes visible and after a connection was lost, and without one every 25
+    seconds while the page is visible
+  - `@` in the message field offers people (DS-09.1): the field stays a
+    `textarea` with a listbox beside it, and shows names while the stored text
+    has ids
   - Only the rows of the list in view are drawn (DS-02.6)
   - By keyboard (DS-02.7): a button whose request runs is `aria-disabled` and
     keeps the focus; what goes away gives it to the field, the menu it came
