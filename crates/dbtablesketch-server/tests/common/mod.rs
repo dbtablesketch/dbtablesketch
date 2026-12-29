@@ -54,6 +54,10 @@ use dbtablesketch_server::features::accounts::repository::{
     NewUser, PasswordSetter, ProfileUpdate, User, UserRepository, UserWithPasswordHash,
 };
 use dbtablesketch_server::features::after_answer::AfterAnswerTasks;
+use dbtablesketch_server::features::api_tokens::repository::{
+    ApiTokenRepository, FoundApiToken, NewApiToken, StoredApiToken, TeamApiToken,
+    api_token_not_found,
+};
 use dbtablesketch_server::features::audit::event::{AccountWay, AuditSource, SignInFailure};
 use dbtablesketch_server::features::audit::export::ExportFormat;
 use dbtablesketch_server::features::audit::filter::AuditFilter;
@@ -1358,6 +1362,67 @@ impl EmbedTokenRepository for NoEmbedTokenRepository {
     }
 }
 
+/// A store of API tokens that keeps nothing, for the router tests over fakes: every token is unknown.
+pub struct NoApiTokenRepository;
+
+#[async_trait]
+impl ApiTokenRepository for NoApiTokenRepository {
+    async fn store_api_token(&self, _new_token: NewApiToken) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn find_api_token(&self, _token_hash: &str) -> Result<Option<FoundApiToken>, AppError> {
+        Ok(None)
+    }
+
+    async fn list_api_tokens_of_person(
+        &self,
+        _user_id: &str,
+    ) -> Result<Vec<StoredApiToken>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn list_api_tokens_of_team(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+    ) -> Result<Vec<TeamApiToken>, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn revoke_own_api_token(
+        &self,
+        _user_id: &str,
+        _token_id: &str,
+    ) -> Result<StoredApiToken, AppError> {
+        Err(api_token_not_found())
+    }
+
+    async fn revoke_api_token_of_team(
+        &self,
+        _role_check: RoleCheck<'_>,
+        _team_id: &str,
+        _token_id: &str,
+    ) -> Result<StoredApiToken, AppError> {
+        Err(team_not_found())
+    }
+
+    async fn note_api_token_use(
+        &self,
+        _token_id: &str,
+        _used_at: OffsetDateTime,
+    ) -> Result<(), AppError> {
+        Ok(())
+    }
+
+    async fn delete_api_tokens_expired_by(
+        &self,
+        _expired_by: OffsetDateTime,
+    ) -> Result<u64, AppError> {
+        Ok(0)
+    }
+}
+
 /// A team store that keeps nothing, for the router tests over fakes: every team is missing.
 pub struct NoTeamRepository;
 
@@ -1806,6 +1871,7 @@ pub fn fixture_state_with(database_answers: bool, setup: FakeSetupState) -> AppS
         sharing: Arc::new(NoSharingRepository),
         discussions: Arc::new(NoDiscussionRepository),
         embed_tokens: Arc::new(NoEmbedTokenRepository),
+        api_tokens: Arc::new(NoApiTokenRepository),
         snapshots: Arc::new(NoSnapshotRepository),
         instance_settings: Arc::new(NoStoredInstanceSettings),
         audit: Arc::new(NoAuditRepository),

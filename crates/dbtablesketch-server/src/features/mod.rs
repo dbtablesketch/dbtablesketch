@@ -3,6 +3,7 @@
 pub mod access;
 pub mod accounts;
 pub mod after_answer;
+pub mod api_tokens;
 pub mod audit;
 pub mod auth;
 pub mod diagrams;

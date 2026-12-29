@@ -1,6 +1,7 @@
 //! The SQLite app database: the file, its connections, the migrations and the ports it implements.
 
 mod account_deletion;
+mod api_tokens;
 mod audit_events;
 mod batches;
 mod diagram_moves;

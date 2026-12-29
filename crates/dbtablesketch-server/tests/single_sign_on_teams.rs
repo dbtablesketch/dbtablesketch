@@ -7,6 +7,8 @@ use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
 use dbtablesketch_server::features::access::access_changes::AccessChange;
+use dbtablesketch_server::features::api_tokens::api_token::{ApiToken, ApiTokenScope};
+use dbtablesketch_server::features::api_tokens::repository::NewApiToken;
 use dbtablesketch_server::features::audit::event::AuditSource;
 use dbtablesketch_server::features::audit::kind::AuditKind;
 use dbtablesketch_server::features::auth::repository::{NewSession, SignInAttempt, SignedInWith};
@@ -770,5 +772,44 @@ async fn rt_04_3_a_sign_in_that_changes_a_membership_tells_the_connections_of_th
             [AccessChange::OfPerson(MEMBER_USER_ID.to_owned())],
             "{groups:?}"
         );
+    }
+}
+
+// AC: AP-01.6
+#[tokio::test]
+async fn ap_01_6_a_sign_in_that_ends_the_membership_ends_the_api_tokens_for_the_team() {
+    let team = FilledTeam::start("api-tokens").await;
+    team.take("designers", "member").await;
+    team.sign_in(&["designers"]).await;
+    let store = team.server.state().api_tokens;
+    let token = ApiToken::generate().expect("the system gives random bytes");
+    let now = fixed_now();
+    let new_token = NewApiToken {
+        id: "0193b8a0-0000-7000-8000-000000000901".to_owned(),
+        token_hash: token.hash(),
+        last_characters: token.last_characters().to_owned(),
+        name: "Schema script".to_owned(),
+        user_id: MEMBER_USER_ID.to_owned(),
+        team_id: Some(team.team_id.clone()),
+        scope: ApiTokenScope::Read,
+        created_at: now,
+        expires_at: now + time::Duration::days(90),
+    };
+    store
+        .store_api_token(new_token)
+        .await
+        .expect("the token is stored");
+
+    for (groups, is_kept, case) in [
+        (&["designers"][..], true, "still in the group"),
+        (&[][..], false, "out of the group"),
+        (&["designers"][..], false, "in it again"),
+    ] {
+        team.sign_in(groups).await;
+        let found = store
+            .find_api_token(&token.hash())
+            .await
+            .expect("the tokens are readable");
+        assert_eq!(found.is_some(), is_kept, "{case}");
     }
 }

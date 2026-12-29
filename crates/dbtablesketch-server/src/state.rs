@@ -8,6 +8,7 @@ use crate::features::access::grants::repository::GrantRepository;
 use crate::features::access::repository::AccessRepository;
 use crate::features::accounts::repository::UserRepository;
 use crate::features::after_answer::AfterAnswerTasks;
+use crate::features::api_tokens::repository::ApiTokenRepository;
 use crate::features::audit::repository::AuditRepository;
 use crate::features::auth::clock::Clock;
 use crate::features::auth::guards::RememberedSetupState;
@@ -118,6 +119,8 @@ pub struct AppState {
     pub discussions: Arc<dyn DiscussionRepository>,
     /// Where the tokens of private embeds are stored (SH-05).
     pub embed_tokens: Arc<dyn EmbedTokenRepository>,
+    /// Where API tokens are stored (AP-01).
+    pub api_tokens: Arc<dyn ApiTokenRepository>,
     /// Where the playground's snapshots are stored (PG-07).
     pub snapshots: Arc<dyn SnapshotRepository>,
     /// Where the instance settings are stored (SV-05).
@@ -213,6 +216,7 @@ impl AppState {
             sharing: database.sharing,
             discussions: database.discussions,
             embed_tokens: database.embed_tokens,
+            api_tokens: database.api_tokens,
             snapshots: database.snapshots,
             instance_settings: database.instance_settings,
             audit: database.audit,

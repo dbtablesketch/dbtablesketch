@@ -2,6 +2,7 @@
 //! the SQLite adapter's behavior value for value (decision D3 of the server-postgres plan).
 
 mod account_deletion;
+mod api_tokens;
 mod audit_events;
 mod batches;
 mod diagram_moves;

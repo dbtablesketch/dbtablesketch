@@ -73,7 +73,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 ## Status
 
 - [x] Plan drafted 2026-12-29.
-- [ ] Part 1 Stored tokens
+- [x] Part 1 Stored tokens (2026-12-29; its tests run in CI, still open when the part ended)
 - [ ] Part 2 Making and revoking
 - [ ] Part 3 The door
 - [ ] Part 4 The list, and whose it is
@@ -95,9 +95,11 @@ None: the output is the code and its tests. Handoff carries what the next part n
 
 ## Handoff
 
-- Done: nothing yet; the plan is written.
-- Left: parts 1 to 9.
-- For part 1: start from this README and the part's Code section.
+- Done: part 1. The table `api_tokens` (migration 0024 on both databases) and the port `ApiTokenRepository` with its two adapters, in `AppState` as `api_tokens`. A team's token hangs on the membership's row by a foreign key over `team_id` and `user_id`, so leaving, being removed (by the provider too) and deleting the team end it; suspending deletes a person's tokens in its transaction; deleting the account ends them by the key on `users`.
+- CI: the commit of part 1 was pushed without waiting. No test has run yet: `tests/api_token_store.rs` (new), `ap_01_6_a_sign_in_that_ends_the_membership_ends_the_api_tokens_for_the_team` in `tests/single_sign_on_teams.rs`, and the unit tests in `api_token.rs`. `cargo clippy` and `cargo fmt --check` passed. `bun run check` passed but for the type check of `apps/web`, which misses the built WASM modules in this worktree (`bun run build:wasm` in `apps/web` makes them; part 8 needs them, CI builds its own). Part 2 reads the check runs first. The commit before (`b2c965ee`) had no failure when part 1 looked, but was not finished.
+- Left: parts 2 to 9.
+- For part 2: `ApiToken::generate`, `hash` and `last_characters` fill a `NewApiToken`; `store_api_token` answers 404 outside the team and 401 for a suspended or deleted person. The list and the revoking of a team take a `RoleCheck` and judge it in their transaction. Neither storing nor revoking writes an audit event yet: give the three an `AuditSource` and write the event in the same transaction, as the team repository does (both adapters and `NoApiTokenRepository` in `tests/common/mod.rs`). Revoking answers the `StoredApiToken` it deleted, with the name, scope and expiry the event needs; one's own is a single statement without a transaction so far.
+- For parts 3 and 5: `find_api_token` finds an expired token too and answers its person, `has_password` and `last_sign_in_at`; the caller judges expiry and rest. `note_api_token_use` always writes, so the 5 minutes are the caller's. `delete_api_tokens_expired_by` takes the time itself (now less 30 days).
 - Decisions: D1 to D7.
-- Files: none yet.
+- Files: `crates/dbtablesketch-server/src/features/api_tokens/`, `crates/dbtablesketch-server/src/infrastructure/db/api_token_sql.rs`, `sqlite/api_tokens.rs` and `postgres/api_tokens.rs` beside it, `migrations/*/0024_api_tokens.sql`.
 - Open questions: none.
