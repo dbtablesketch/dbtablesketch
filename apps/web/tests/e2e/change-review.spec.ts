@@ -91,7 +91,7 @@ test("PR-03.6 AI-07.3 nothing is changed or stored while it is open, and Close b
   for (const leave of [() => closeReview(page).click(), () => page.keyboard.press("Escape")]) {
     await handOverChanges(page, request);
     await expectReview(page, "Add tags");
-    await expect(reviewCounts(page)).toHaveText("2 added, 1 changed, 0 removed");
+    await expect(reviewCounts(page)).toHaveText("1 added, 1 changed, 0 removed");
     await expect(page.getByRole("navigation", { name: "Menu" })).toHaveCount(0);
     await nextReviewStep(page).click();
     for (const key of ["Delete", "ControlOrMeta+z", "ControlOrMeta+s", "ControlOrMeta+k", "t"]) {

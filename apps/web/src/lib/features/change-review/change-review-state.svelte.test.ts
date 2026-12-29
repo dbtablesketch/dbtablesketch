@@ -2,7 +2,6 @@
 // does; the real core and the screen are in tests/e2e/change-review.spec.ts and
 // tests/server/change-review-live.spec.ts.
 import type { Operation } from "@dbtablesketch/core-protocol";
-import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CoreRequestError } from "#lib/core";
@@ -58,20 +57,20 @@ function openEditor() {
   };
   const showApplied = vi.fn();
   const tellClosed = vi.fn();
+  const openDiagram = () => ({
+    openCount: editor.openCount,
+    isEditingHere: editor.isEditingHere,
+  });
   const review = new ChangeReviewState({
     session: session as unknown as CoreSession,
     gridStep: () => 12,
-    openDiagram: () => ({ openCount: editor.openCount, isEditingHere: editor.isEditingHere }),
+    openDiagram,
     isCanvasCovered: () => editor.isCovered,
     changeRefusal: () => editor.refusal,
     showApplied,
     tellClosed,
   });
-  const stopFollowing = $effect.root(() => review.followEditor());
-  cleanups.push(() => {
-    review.stop();
-    stopFollowing();
-  });
+  cleanups.push(() => review.stop());
   return {
     review,
     editor,
@@ -80,6 +79,8 @@ function openEditor() {
     showApplied,
     tellClosed,
     listeners,
+    /** What the effect of `followEditor` does in a browser; effects do not run here. */
+    noteEditor: () => review.noteEditor(openDiagram(), editor.refusal !== null),
     changeDiagram: () => listeners.forEach((listener) => listener()),
   };
 }
@@ -94,8 +95,10 @@ beforeEach(() => {
   vi.stubGlobal("document", { activeElement: null, body: null, querySelector: () => null });
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanups.splice(0).forEach((cleanUp) => cleanUp());
+  // The focus goes back a moment after a review was closed.
+  await settle();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -232,17 +235,17 @@ describe("the review over the editor", () => {
   });
 
   test("RT-04.3 without the right to change the diagram the review stays and Apply goes", async () => {
-    const { review, editor, session } = openEditor();
+    const { review, editor, session, noteEditor } = openEditor();
     void review.show(request);
     await settle();
     editor.refusal = "You can no longer edit this diagram.";
-    flushSync();
+    noteEditor();
     expect(review.refusal).toBe("You can no longer edit this diagram.");
     await review.apply(review.reviewed!);
     expect(session.applyReviewed).not.toHaveBeenCalled();
     expect(review.screen).not.toBeNull();
     editor.refusal = null;
-    flushSync();
+    noteEditor();
     await vi.advanceTimersByTimeAsync(1000);
     expect(review.refusal).toBeNull();
     expect(session.reviewPatch).toHaveBeenCalledTimes(2);
@@ -253,13 +256,13 @@ describe("the review over the editor", () => {
       [{ openCount: 2 }, labels.closedByReopening],
       [{ isEditingHere: false }, labels.closedByTakeOver],
     ] as const) {
-      const { review, editor, tellClosed } = openEditor();
+      const { review, editor, tellClosed, noteEditor } = openEditor();
       const outcome = review.show(request);
       await settle();
-      flushSync();
+      noteEditor();
       expect(tellClosed).not.toHaveBeenCalled();
       Object.assign(editor, change);
-      flushSync();
+      noteEditor();
       expect(await outcome).toEqual({ outcome: "closed" });
       expect(tellClosed).toHaveBeenCalledExactlyOnceWith(reason);
     }

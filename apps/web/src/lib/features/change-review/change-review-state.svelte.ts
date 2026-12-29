@@ -82,6 +82,8 @@ export class ChangeReviewState {
 
   #isLooking = false;
   #isApplying = false;
+  /** Whether the open review waited for the right to change the diagram. */
+  #wasHeldBack = false;
   /** Whether the diagram changed after the last look at it began. */
   #isOutdated = false;
   #lastLookAt = 0;
@@ -230,39 +232,47 @@ export class ChangeReviewState {
     return labels.doesNotFit(operationIndex + 1, reason);
   }
 
-  /**
-   * Called while the editor is made. Closes the review when its diagram is opened again (a core
-   * restart, a conflict's Reload) or another tab takes the editing over, as compare mode closes, and
-   * looks again once the person may change the diagram again.
-   */
+  /** Called while the editor is made: `noteEditor` hears of every change around the review. */
   followEditor(): void {
     $effect(() => {
-      if (this.#visit === null) {
-        return;
-      }
-      const before = this.#visit.diagram;
-      const now = this.#ports.openDiagram();
-      let reason: string;
-      if (now?.openCount !== before.openCount) {
-        reason = labels.closedByReopening;
-      } else if (before.isEditingHere && !now.isEditingHere) {
-        reason = labels.closedByTakeOver;
-      } else {
-        return;
-      }
-      untrack(() => {
-        this.#end({ outcome: "closed" });
-        this.#ports.tellClosed(reason);
-      });
+      const diagram = this.#ports.openDiagram();
+      const isChangeRefused = this.#ports.changeRefusal() !== null;
+      // Heard of too when the review is shown.
+      void this.screen;
+      untrack(() => this.noteEditor(diagram, isChangeRefused));
     });
-    let wasRefused = false;
-    $effect(() => {
-      const isRefused = this.screen !== null && this.#ports.changeRefusal() !== null;
-      if (wasRefused && !isRefused) {
-        untrack(() => this.#noteChange());
-      }
-      wasRefused = isRefused;
-    });
+  }
+
+  /**
+   * Closes the review when its diagram is opened again (a core restart, a conflict's Reload) or
+   * another tab takes the editing over, as compare mode closes, and looks again once the person may
+   * change the diagram again.
+   */
+  noteEditor(diagram: OpenDiagram | null, isChangeRefused: boolean): void {
+    if (this.#visit === null) {
+      this.#wasHeldBack = false;
+      return;
+    }
+    const before = this.#visit.diagram;
+    if (diagram?.openCount !== before.openCount) {
+      this.#closeWith(labels.closedByReopening);
+      return;
+    }
+    if (before.isEditingHere && !diagram.isEditingHere) {
+      this.#closeWith(labels.closedByTakeOver);
+      return;
+    }
+    const isHeldBack = this.screen !== null && isChangeRefused;
+    if (this.#wasHeldBack && !isHeldBack) {
+      this.#noteChange();
+    }
+    this.#wasHeldBack = isHeldBack;
+  }
+
+  #closeWith(reason: string): void {
+    this.#wasHeldBack = false;
+    this.#end({ outcome: "closed" });
+    this.#ports.tellClosed(reason);
   }
 
   // --- Apply and Close ---
