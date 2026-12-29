@@ -1,5 +1,5 @@
 // The server's repository and API tests run on SQLite and on PostgreSQL from one test list
-// (SV-07.5). Reads the cargo-nextest JUnit reports of the SQLite run (the Linux rust job) and the
+// (SV-07.5). Reads the cargo-nextest JUnit reports of the SQLite run (the job `rust-tests`) and the
 // PostgreSQL run (the server-postgres job), and the record the PostgreSQL run's tests wrote
 // (`DBTABLESKETCH_TEST_DATABASE_RECORD`, one `<file>::<test>\t<sqlite|postgres>` line per database
 // opened through `test_database`). Fails when a server test ran or passed on one database only,

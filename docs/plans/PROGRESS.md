@@ -17,7 +17,7 @@ Format copied from our SendMock project.
 | **Next release** | a beta at the end of milestone 0.5.0 (the adviser publishes it; owner, 2026-12-24) |
 | **Blockers** | none |
 | **Live preview** | https://shibbir.me/dbtablesketch/ (`shibbirweb.github.io/dbtablesketch/` redirects there) |
-| **Feature acceptance** | 278 / 336 features accepted, 1173 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
+| **Feature acceptance** | 278 / 336 features accepted, 1186 / 1423 criteria ticked (Phase 0, Phase 1, Phase 1b and Phase 2 criteria written, Phase 2 in #852, 2026-12-19; #658, 2026-12-12; CR-04 ticked, #713, SV-01 ticked, #720, SV-03 and SV-04 ticked, #729, 2026-12-13; SV-07 but SV-07.6 ticked, #735, 2026-12-14; SV-06 and SV-07.6 ticked, #747, SV-05 and AC-01 ticked, #757, DM-03, DM-05.6 and DM-07 ticked, #773, SV-02 ticked, #765, 2026-12-16; SV-08 ticked, #781, AC-02 ticked, #785, DR-05 ticked, #790, SV-09 ticked, #795, DM-01, DM-08 but DM-08.3, DM-10 and DM-11 ticked, #813, DM-05 and DM-08.3 ticked, #801, WS-07 and WS-05.2 ticked, #821, 2026-12-17; CV-03.3 and CV-25 ticked, #832, RL-13 ticked, #840, 2026-12-18; DB-02 and DB-11 ticked, #864, 2026-12-22) |
 | **Repository** | https://github.com/shibbirweb/dbtablesketch (public; `develop` is the default branch, `main` created from the same first commit `c0ae25f`; both protected by the "Core Protection" ruleset since W10) |
 | **Roadmap** | 339 issues (328 features, 11 tasks; PLAN-05 #650 added 2026-12-12) in 7 milestones on the [project board](https://github.com/users/shibbirweb/projects/8), synced by `scripts/roadmap/sync.ts`; board Status follows the acceptance status (#358): 179 Todo, 154 In Progress, 5 Done (PG-11 to PG-16 added as #409 to #414, 2026-12-02; PG-17 to PG-19, DM-12, EX-13 and EX-14 as #415 to #420, 2026-12-03) |
 
@@ -245,13 +245,21 @@ in [HISTORY.md](HISTORY.md).
   (#1293 for #281). Now milestone 0.5.0, in the order of `03-feature-scope.md`,
   Building order of Phase 4 and Phase 4b, independent tasks side by side, at most
   two part sessions (owner, 2026-12-27). Merged: `patch-contract-and-prompts`,
-  `release-upgrades`, `api-tokens`, `change-review`, `api-reading` and
-  `webmcp`. Running: `api-creating` (#1347 for #210, six parts) and
-  `assistant-server` (for #191, nine parts).
+  `release-upgrades`, `api-tokens`, `change-review`, `api-reading`, `webmcp` and
+  `api-creating`. Running: `assistant-server` (#1366 for #191, nine parts) and
+  `proposals-server` (#184, eight parts). From the merge of `proposals-server` until
+  that of `proposals-panel` no beta is released.
+- Making a diagram through `/v1` merged and folded (#1347 for #210, part issues
+  #1341 to #1346; plan in `archive/api-creating/`): SQL, DBML, a document or a
+  patch makes a diagram, laid out; imports have places of their own, and a request
+  sent twice with one `Idempotency-Key` makes one diagram. Not ticked: AP-01.3 to
+  AP-01.5, AP-09.1, AP-10.1 and AP-11.3 (`proposals-server`, `mcp-server`). To do,
+  small: a `#dbml=` link without `?driver=` ignores the text's `database_type`,
+  which needs a decision (D4 of `dbml-import` lets the diagram's dialect win).
 - Reading a schema through `/v1` merged and folded (#1332 for #208, part issues
   #1326 to #1331; plan in `archive/api-reading/`): the schema as JSON or
   Markdown at two levels, the whole document, the types, the patch format,
-  entity tags and the admin's limit. Not ticked: AP-05.2 (`api-creating`),
+  entity tags and the admin's limit. Not ticked:
   AP-10.1 and AP-11.3 (`proposals-server`). To do, small: the app's own
   TypeScript writes `[]` without a bound for a file's `array_dims`
   (`column-types.ts` of the tables panel, `change-words.ts` of the version
@@ -266,11 +274,8 @@ in [HISTORY.md](HISTORY.md).
 - API tokens and the first routes of `/v1` merged and folded (#1310 for #205,
   part issues #1301 to #1309; plan in `archive/api-tokens/`): `/settings/tokens`,
   a team's tokens, the list of diagrams, one diagram, `openapi/v1.json`, and the
-  admin's switch `api_open`. Not ticked: AP-01.3, AP-01.4, AP-01.5, AP-09.1,
-  AP-09.3 and AP-10.8 (`03-feature-scope.md`, Ticked after). Seen, for a later
-  task: the mails of discussions (`mail_at_its_turn.rs`) and the way on after an
-  invitation (`sign_in_service.rs`) put a diagram's id into `/d/<id>` without
-  encoding it. For the owner: a look at `/design-preview/tokens`.
+  admin's switch `api_open`. Not ticked: AP-01.3, AP-01.4, AP-01.5, AP-09.1
+  and AP-10.8 (`03-feature-scope.md`, Ticked after). For the owner: a look at `/design-preview/tokens`.
 - Upgrades of every published release merged and folded (#1300 for #1270, part
   issues #1296 to #1299; plan in `archive/release-upgrades/`). A release needs no
   work for it: Prepare release adds its diagram file, and the list comes from
@@ -296,6 +301,14 @@ in [HISTORY.md](HISTORY.md).
   before 1.0.0, since it wants OAuth; the lock of a diagram guards against slips
   only; from 1.0.0 on the newest work is at `/next/`. No beta between the merges
   of `proposals-server` and `proposals-panel`.
+- The Rust tests have a CI job of their own, `rust tests (SQLite)` (#1384), since the
+  lints, the release builds and 184 test programs filled one runner's disk. Each Rust
+  job prints the room left on its disk. When `rust tests (SQLite)` or `server tests
+  (PostgreSQL 15)` runs short again, it is split by package next. `server e2e` took 46
+  minutes on one runner: `server e2e build` builds the app and the binary once, and five
+  jobs run the tests with them (owner, 2026-12-30). Next, if the packed test programs
+  are small enough: the same for the Rust tests. Once merged: the
+  required checks (`sync-required-checks.ts`), and `develop` into every open branch.
 - A person's own AI key on a self-hosted server is planned (owner, 2026-12-30):
   AI-13, D37, task `own-ai-key` in milestone 1.0.0, after `assistant-panel` and
   `assistant-findings`, not started.
@@ -685,3 +698,11 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
 - 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
   its tables, key marks in the docs view do not break, ids in links are encoded.
+- 2026-12-30: The Rust tests get a CI job with a disk of their own, and the server's
+  Playwright tests run on five runners from one build, as the owner asked (#1384).
+- 2026-12-30: A README with a banner, the features that work today, Self-Hosted, a
+  quick start and links to the docs, as the owner asked (#1371).
+- 2026-12-30: The README and the contributing guide ask people for issues, features
+  and security reports, as the owner decided (#1371).
+- 2026-12-30: Merged making a diagram through `/v1` (#1347, six parts):
+  13 criteria ticked, 1186 / 1423; archived.

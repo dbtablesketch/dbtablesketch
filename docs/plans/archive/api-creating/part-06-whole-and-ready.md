@@ -8,7 +8,7 @@ Somebody with a token and `curl` can do it from the description alone.
 
 1. This plan's README and part 5's Handoff.
 2. Every criterion of Base in its file.
-3. The Handoffs of parts 1 to 5 (`git log -p docs/plans/tasks/api-creating/README.md`).
+3. The Handoffs of parts 1 to 5 (`git log -p docs/plans/archive/api-creating/README.md`).
 4. The files the Code section names.
 
 ## Known facts

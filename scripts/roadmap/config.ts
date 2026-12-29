@@ -20,8 +20,6 @@ export const typeLabels: Label[] = [
   { name: "security", color: "b60205", description: "Security related" },
   { name: "breaking change", color: "e11d21", description: "Changes behavior users rely on" },
   { name: "needs triage", color: "ededed", description: "Not reviewed yet" },
-  { name: "good first issue", color: "7057ff", description: "Good for newcomers" },
-  { name: "help wanted", color: "008672", description: "Extra attention is welcome" },
 ];
 
 export type Area = { name: string; label: string; color: string; prefixes: string[] };

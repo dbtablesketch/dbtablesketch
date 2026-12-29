@@ -133,7 +133,8 @@ describe("WebAssembly build in CI", () => {
       ["js", "bun run check"],
       ["e2e", "bun run test:e2e"],
       ["performance", "bun run test:performance"],
-      ["server-e2e", "bun run build:server"],
+      ["server-e2e-build", "bun run build:server"],
+      ["server-e2e", "bun run test:server-e2e"],
       ["acceptance", "bun test --pass-with-no-tests ./scripts"],
     ] as const) {
       const job = jobOf(jobName);
