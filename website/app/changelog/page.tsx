@@ -1,41 +1,38 @@
 import type { Metadata } from "next";
 
-import { ReleaseSection } from "@/components/changelog/release-section";
-import { repositoryUrl } from "@/lib/community-links";
+import { ChangelogBrowser } from "@/components/changelog/changelog-browser";
 import { loadChangelog } from "@/lib/changelog/load-changelog";
-import { unreleasedVersion } from "@/lib/changelog/parse-changelog";
 
 export const metadata: Metadata = {
   title: "Changelog",
   description: "What changed in each DBTableSketch release.",
 };
 
-/** The changelog, read from the repository's CHANGELOG.md when the site is built (WS-06). */
+/** Without JavaScript nothing opens, so every entry shows whole and the tools are left out. */
+const noScriptStyle = `
+li.changelog-waiting { display: flex; }
+div.changelog-waiting { display: block; }
+.changelog-clamped { display: block; overflow: visible; }
+.changelog-tools, .changelog-more { display: none; }
+`;
+
+/** What each GitHub release changed, read when the site is built (WS-06). */
 export default function ChangelogPage() {
   const releases = loadChangelog();
-  const hasStableRelease = releases.some((release) => release.version !== unreleasedVersion);
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-8 px-4 py-12">
-      <header className="grid gap-2">
-        <h1 className="text-3xl font-bold">Changelog</h1>
-        <p className="text-fd-muted-foreground">
-          What changed in each release, newest first. Unreleased is what the newest beta holds; each
-          stable release lists everything since the one before.
+    <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 pt-12 pb-16 sm:pt-16">
+      <noscript>
+        <style>{noScriptStyle}</style>
+      </noscript>
+      <header className="grid gap-3">
+        <h1 className="text-4xl font-bold tracking-tight">Changelog</h1>
+        <p className="max-w-2xl text-fd-muted-foreground sm:text-lg">
+          What is new in each release, newest first. A beta lists what it adds to the release before
+          it.
         </p>
       </header>
-      {releases.map((release) => (
-        <ReleaseSection key={release.version} release={release} />
-      ))}
-      {hasStableRelease ? null : (
-        <p data-testid="changelog-empty">
-          No release yet. Follow the development on{" "}
-          <a className="underline" href={repositoryUrl}>
-            GitHub
-          </a>
-          .
-        </p>
-      )}
+      {releases.length > 0 && <ChangelogBrowser releases={releases} />}
     </div>
   );
 }

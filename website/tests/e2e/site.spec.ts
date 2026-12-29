@@ -4,7 +4,7 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-import { parseChangelog } from "../../lib/changelog/parse-changelog";
+import { loadChangelog, type ShownChangelogRelease } from "../../lib/changelog/load-changelog";
 import { docsPageOrder, sidebarLinkOrder } from "../../lib/docs/docs-page-order";
 import { basePath } from "../../playwright.config";
 import { createDiagramInApp, expectAppAtDeepLinkDiagram, expectPathname } from "./app-deep-links";
@@ -12,6 +12,11 @@ import { crawlSite, expectEveryDocsPageVisited, siteStartPaths } from "./site-cr
 
 const repositoryFolder = join(import.meta.dirname, "..", "..", "..");
 const wikiFolder = join(repositoryFolder, "docs", "wiki");
+
+/** The releases the tested build shows, or null when a deployed site is tested (SITE_URL). */
+function builtReleases(): ShownChangelogRelease[] | null {
+  return (process.env.SITE_URL ?? "") === "" ? loadChangelog() : null;
+}
 
 /** The `## ` headings of a wiki page, outside code blocks: what its table of contents lists. */
 function secondLevelHeadings(docsUrlPath: string): string[] {
@@ -118,26 +123,97 @@ test.describe("Pages site", () => {
     }
   });
 
-  test("WS-06.1 /changelog/ renders CHANGELOG.md, [Unreleased] first, then each release with its date", async ({
+  test("WS-06.1 /changelog/ shows each GitHub release with its date, newest first", async ({
     page,
   }) => {
-    const releases = parseChangelog(readFileSync(join(repositoryFolder, "CHANGELOG.md"), "utf8"));
-    expect(releases[0]?.version).toBe("Unreleased");
-
     await page.goto(`${basePath}/changelog/`);
     const releaseSections = page.getByTestId("changelog-release");
+    await expect(releaseSections.first()).toBeVisible();
+    const releases = builtReleases();
+    if (releases === null) {
+      // The live site: what its build read is not here, so each release is checked by itself.
+      const newestSection = releaseSections.first();
+      await expect(newestSection.getByRole("heading", { level: 2 })).toHaveText(/^\d+\.\d+\.\d+/);
+      await expect(newestSection.locator("time")).toHaveAttribute(
+        "datetime",
+        /^\d{4}-\d{2}-\d{2}$/,
+      );
+      await expect(newestSection.getByRole("listitem").first()).toBeVisible();
+      return;
+    }
+
+    const showOlder = page.getByRole("button", { name: "Show older releases" });
+    while ((await showOlder.count()) > 0) {
+      await showOlder.click();
+    }
     await expect(releaseSections).toHaveCount(releases.length);
     for (const [index, release] of releases.entries()) {
       const releaseSection = releaseSections.nth(index);
-      const releaseHeading = releaseSection.getByRole("heading", { level: 2 });
-      await expect(releaseHeading).toContainText(release.version);
+      await expect(releaseSection.getByRole("heading", { level: 2 })).toHaveText(release.version);
       if (release.releaseDate !== "") {
-        await expect(releaseHeading).toContainText(release.releaseDate);
+        await expect(releaseSection.locator("time")).toHaveAttribute(
+          "datetime",
+          release.releaseDate,
+        );
+      }
+      // Long lists wait behind a button, and every entry is there once they are shown.
+      const showMore = releaseSection.getByRole("button", { name: /^Show \d+ more$/ });
+      while ((await showMore.count()) > 0) {
+        await showMore.first().click();
       }
       await expect(releaseSection.getByRole("listitem")).toHaveCount(
         release.groups.reduce((count, group) => count + group.entries.length, 0),
       );
     }
+  });
+
+  test("WS-06.1 the changelog is searched, narrowed to one kind and opened entry by entry", async ({
+    page,
+  }) => {
+    await page.goto(`${basePath}/changelog/`);
+    const entries = page.getByTestId("changelog-release").getByRole("listitem");
+    const longEntry = entries.filter({ has: page.getByRole("button") }).first();
+    const closedHeight = (await longEntry.boundingBox())!.height;
+    await longEntry.getByRole("button", { name: "Show all of it" }).click();
+    await expect(longEntry.getByRole("button", { name: "Show less" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect((await longEntry.boundingBox())!.height).toBeGreaterThan(closedHeight);
+
+    await page.getByRole("button", { name: /^Fixed/ }).click();
+    await expect(page.locator("[data-changelog-group]").first()).toHaveAttribute(
+      "data-changelog-group",
+      "Fixed",
+    );
+    await expect(page.locator('[data-changelog-group="Added"]')).toHaveCount(0);
+
+    await page.getByRole("button", { name: /^All/ }).click();
+    const search = page.getByLabel("Search the changelog");
+    await search.fill("dbml");
+    await expect(page.getByRole("status")).toContainText('found for "dbml"');
+    for (const entry of await entries.all()) {
+      await expect(entry).toContainText(/dbml/i);
+    }
+    await search.fill("no entry has these words");
+    await expect(entries).toHaveCount(0);
+    await page.getByRole("button", { name: "Show every change" }).click();
+    await expect(search).toHaveValue("");
+    await expect(entries.first()).toBeVisible();
+  });
+
+  test("WS-06.1 the changelog shows every entry whole without JavaScript", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(`${basePath}/changelog/`);
+    const allEntries = page.getByTestId("changelog-release").locator("li");
+    await expect(allEntries.first()).toBeVisible();
+    // Nothing waits behind a button that would not work.
+    await expect(page.getByTestId("changelog-release").getByRole("listitem")).toHaveCount(
+      await allEntries.count(),
+    );
+    await expect(page.getByLabel("Search the changelog")).toBeHidden();
+    await context.close();
   });
 
   test("WS-05.1 llms.txt links every docs page with its description, llms-full.txt holds their text", async ({

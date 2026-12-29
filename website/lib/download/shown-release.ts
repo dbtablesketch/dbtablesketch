@@ -31,6 +31,8 @@ export type GitHubRelease = {
   published_at: string | null;
   html_url: string;
   assets: GitHubReleaseAsset[];
+  /** The release notes, which the changelog page shows. */
+  body?: string | null;
 };
 
 /** An archive the page lists: the manifest's record and the asset's download link. */
