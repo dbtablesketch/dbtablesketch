@@ -685,3 +685,7 @@ Recent entries; older ones are in [HISTORY.md](HISTORY.md#update-log).
   open last, as the owner asked (#1355, #1356): PG-08.9 dropped, PG-08.10 in its place.
 - 2026-12-30: Small fixes (#1369): warnings name a relationship without a name by
   its tables, key marks in the docs view do not break, ids in links are encoded.
+- 2026-12-30: A README with a banner, the features that work today, Self-Hosted, a
+  quick start and links to the docs, as the owner asked (#1371).
+- 2026-12-30: The README and the contributing guide ask people for issues, features
+  and security reports, as the owner decided (#1371).
