@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 
 import { basePath } from "@/lib/base-path";
 import { type ShowcaseSlide, slideOffset } from "@/lib/landing/showcase-slides";
@@ -15,6 +15,16 @@ const dragStartDistance = 8;
 
 /** How far a slide is dragged before letting go shows the next one, in pixels. */
 const swipeDistance = 40;
+
+/** Fades one direction of the glow out at both ends, softly, so no edge shows. */
+const glowFadeStops =
+  "transparent, rgb(0 0 0 / 0.15) 4%, rgb(0 0 0 / 0.5) 8%, rgb(0 0 0 / 0.85) 12%, black 16%, black 84%, rgb(0 0 0 / 0.85) 88%, rgb(0 0 0 / 0.5) 92%, rgb(0 0 0 / 0.15) 96%, transparent";
+
+/** A rectangular glow: it fades at the sides and at the top and bottom, not in a circle. */
+const glowFade: CSSProperties = {
+  maskImage: `linear-gradient(to right, ${glowFadeStops}), linear-gradient(to bottom, ${glowFadeStops})`,
+  maskComposite: "intersect",
+};
 
 type FeatureShowcaseProps = {
   /** Starts the ids of its tabs and panel, so a page can have more than one. */
@@ -179,20 +189,6 @@ export function FeatureShowcase({
       data-showcase={isPlaying ? "playing" : "paused"}
       className="relative mt-8 sm:mt-10"
     >
-      {slides.map((slide, index) => (
-        <div
-          key={slide.id}
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute inset-x-0 -top-40 -bottom-20 motion-safe:transition-opacity motion-safe:duration-1000",
-            index === frameIndex ? "opacity-35 dark:opacity-30" : "opacity-0",
-          )}
-          style={{
-            background: `radial-gradient(50% 50% at 50% 50%, ${slide.glowColor}, transparent)`,
-          }}
-        />
-      ))}
-
       <div
         id={`${showcaseId}-panel`}
         role="tabpanel"
@@ -215,6 +211,17 @@ export function FeatureShowcase({
           data-showcase-stage
           className="relative mx-auto aspect-square max-w-[1400px] select-none [perspective:1800px] sm:aspect-auto sm:h-[min(56vw,640px,52svh)]"
         >
+          {slides.map((slide, index) => (
+            <div
+              key={slide.id}
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-x-0 -inset-y-14 sm:-inset-y-20 motion-safe:transition-opacity motion-safe:duration-1000",
+                index === frameIndex ? "opacity-10" : "opacity-0",
+              )}
+              style={{ background: slide.glowColor, ...glowFade }}
+            />
+          ))}
           {slides.map((slide, index) => {
             const offset = slideOffset(index, frameIndex, slideCount);
             const isShown = offset === 0;

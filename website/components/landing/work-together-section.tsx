@@ -8,9 +8,15 @@ import {
   UsersIcon,
 } from "lucide-react";
 
-import { downloadPageUrl } from "@/lib/layout.shared";
+import {
+  dockerComposeCommand,
+  dockerComposeFile,
+  dockerRunCommand,
+} from "@/lib/download/download-commands";
+import type { ShownRelease } from "@/lib/download/shown-release";
 
 import { SectionHeading } from "./section-heading";
+import { SelfHostCommand } from "./self-host-command";
 import { TeamDemo } from "./team-demo";
 
 type ServerFeature = { id: string; title: string; description: string; Icon: LucideIcon };
@@ -61,9 +67,10 @@ const serverFeatures: ServerFeature[] = [
 
 /**
  * What people can do together on a server of their own. The page shows it only when a release has
- * the server's Docker image (WS-07.9), since the app in the browser has none of it.
+ * the server's Docker image (WS-07.9), since the app in the browser has none of it. It ends with
+ * the Docker command, from the Download page's own source, or a Compose file.
  */
-export function WorkTogetherSection() {
+export function WorkTogetherSection({ shownRelease }: { shownRelease: ShownRelease }) {
   return (
     <section
       id="work-together"
@@ -100,14 +107,11 @@ export function WorkTogetherSection() {
             ))}
           </ul>
         </div>
-        <div className="mt-8 sm:mt-10">
-          <a
-            href={downloadPageUrl}
-            className="inline-flex items-center gap-2 max-sm:w-full max-sm:justify-center rounded-md bg-self-hosted px-5 py-2.5 max-sm:py-3.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
-          >
-            Run your own server
-          </a>
-        </div>
+        <SelfHostCommand
+          dockerCommand={dockerRunCommand(shownRelease)}
+          composeFile={dockerComposeFile(shownRelease)}
+          composeCommand={dockerComposeCommand}
+        />
       </div>
     </section>
   );

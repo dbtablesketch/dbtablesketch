@@ -21,6 +21,22 @@ const editionChoices: EditionChoice[] = [
   },
 ];
 
+/** The switch in each edition's color: full when chosen, and a hint of it under the pointer. */
+const editionColors = {
+  browser: {
+    chosen: "bg-blueprint-soft ring-blueprint/30",
+    hover: "hover:bg-blueprint-soft/40 hover:ring-blueprint/20",
+    chosenIcon: "text-blueprint",
+    hoverIcon: "group-hover:text-blueprint",
+  },
+  server: {
+    chosen: "bg-self-hosted-soft ring-self-hosted/30",
+    hover: "hover:bg-self-hosted-soft/40 hover:ring-self-hosted/20",
+    chosenIcon: "text-self-hosted",
+    hoverIcon: "group-hover:text-self-hosted",
+  },
+};
+
 /** A server has everything the app on this site has; what it adds comes first. */
 const slidesByEdition = {
   browser: showcaseSlides,
@@ -57,16 +73,25 @@ export function EditionShowcase({ hasServer }: { hasServer: boolean }) {
                   aria-pressed={isChosen}
                   onClick={() => setEdition(choice.edition)}
                   className={cn(
-                    "flex flex-col items-center gap-0.5 rounded-lg px-2 py-2.5 transition-colors",
+                    "group flex flex-col items-center gap-0.5 rounded-lg px-2 py-2.5 ring-1 ring-inset transition-colors duration-200",
                     isChosen
-                      ? choice.edition === "server"
-                        ? "bg-self-hosted-soft text-fd-foreground"
-                        : "bg-blueprint-soft text-fd-foreground"
-                      : "text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-foreground",
+                      ? cn("text-fd-foreground", editionColors[choice.edition].chosen)
+                      : cn(
+                          "cursor-pointer text-fd-muted-foreground ring-transparent hover:text-fd-foreground",
+                          editionColors[choice.edition].hover,
+                        ),
                   )}
                 >
                   <span className="flex items-center gap-2 text-sm font-semibold">
-                    <choice.Icon aria-hidden="true" className="size-4 max-sm:hidden" />
+                    <choice.Icon
+                      aria-hidden="true"
+                      className={cn(
+                        "size-4 transition-colors duration-200 max-sm:hidden",
+                        isChosen
+                          ? editionColors[choice.edition].chosenIcon
+                          : editionColors[choice.edition].hoverIcon,
+                      )}
+                    />
                     {choice.name}
                   </span>
                   <span className="text-xs">{choice.note}</span>

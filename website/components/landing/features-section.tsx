@@ -29,7 +29,7 @@ type FeatureCard = {
 
 const versionChanges = [
   { tableName: "invoices", sign: "+", label: "added", color: "var(--table-green)" },
-  { tableName: "orders", sign: "~", label: "changed", color: "var(--table-amber)" },
+  { tableName: "orders", sign: "~", label: "changed", color: "var(--table-blue)" },
   { tableName: "old_bills", sign: "-", label: "removed", color: "var(--table-rose)" },
 ];
 

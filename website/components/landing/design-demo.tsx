@@ -19,7 +19,7 @@ import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-t
 /** Every line of the finished code, so the panel keeps its height while lines come and go. */
 const finishedLineCount = usersCodeLines.length + finishedDemoFrame.codeLines.length;
 
-/** One line of DBML: keywords in blue, types and comments muted, settings amber. */
+/** One line of DBML: keywords in blue, types and comments muted, settings teal. */
 function DbmlLine({ text }: { text: string }) {
   if (text.startsWith("//")) {
     return <span className="text-fd-muted-foreground">{text}</span>;

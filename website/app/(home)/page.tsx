@@ -5,7 +5,6 @@ import { HeroSection } from "@/components/landing/hero-section";
 import { HowItWorksSection } from "@/components/landing/how-it-works-section";
 import { OpenSourceSection } from "@/components/landing/open-source-section";
 import { PresentationSection } from "@/components/landing/presentation-section";
-import { QuickStartSection } from "@/components/landing/quick-start-section";
 import { ShowcaseSection } from "@/components/landing/showcase-section";
 import { TemplatesSection } from "@/components/landing/templates-section";
 import { TwoWaysSection } from "@/components/landing/two-ways-section";
@@ -15,7 +14,7 @@ import { loadShownRelease } from "@/lib/download/load-shown-release";
 
 /**
  * The landing page (WS-02, docs/plans/07-site.md): only what works today. First the app itself and
- * what it does, then how to start. Self-hosting and working together on a server show only when
+ * what it does, then a server of one's own. Self-hosting and working together on a server show only when
  * the build has a shown release (WS-07.9).
  */
 export default function HomePage() {
@@ -32,8 +31,7 @@ export default function HomePage() {
       <WorksWithSection />
       <FeaturesSection />
       <TemplatesSection />
-      {shownRelease !== null && <WorkTogetherSection />}
-      <QuickStartSection shownRelease={shownRelease} />
+      {shownRelease !== null && <WorkTogetherSection shownRelease={shownRelease} />}
       <OpenSourceSection shownRelease={shownRelease} />
     </div>
   );

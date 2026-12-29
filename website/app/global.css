@@ -1,6 +1,6 @@
 /* DBTableSketch website styles (docs/plans/07-site.md). The look comes from the app's own
    subject: database tables on a canvas grid. A blueprint palette (blue lines on paper, or a
-   neutral near-black at night), amber for primary keys, a monospace face for table and type
+   neutral near-black at night), teal for primary keys, a monospace face for table and type
    labels, and Fumadocs' layout colours mapped onto the same palette. */
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
@@ -43,7 +43,9 @@
 
   --blueprint: #1d4ed8;
   --blueprint-soft: #dbe7fb;
-  --key: #a3530a;
+  --key: #0f766e;
+  /* The dot in the logo keeps the app's amber, as in the app's own logo. */
+  --logo-key: #a3530a;
   /* Self-Hosted, beside blueprint blue for Browser: emerald, 4.5:1 as text on every surface. */
   --self-hosted: #047857;
   --self-hosted-soft: #d5f3e6;
@@ -88,7 +90,8 @@
 
   --blueprint: #6ea8ff;
   --blueprint-soft: #22314b;
-  --key: #fbbf24;
+  --key: #2dd4bf;
+  --logo-key: #fbbf24;
   --self-hosted: #34d399;
   --self-hosted-soft: #17402f;
   --row-alternate: #28292d;
@@ -224,7 +227,7 @@
   background-repeat: space;
 }
 
-/* Quick start (components/landing/quick-start-section.tsx): the caret after the last command
+/* The design demo (components/landing/design-demo.tsx): the caret where the code is typed
    blinks by opacity only; with reduced motion on it stays lit. */
 @keyframes terminal-caret-blink {
   50% {

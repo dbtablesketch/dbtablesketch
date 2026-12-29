@@ -6,6 +6,8 @@ import { fixtureReleaseSource, readShownRelease } from "../../scripts/fetch-show
 import {
   checksumChecks,
   checksumCommand,
+  dockerComposeCommand,
+  dockerComposeFile,
   dockerRunCommand,
   extractAndStartCommands,
   formatFileSize,
@@ -45,6 +47,15 @@ describe("download commands", () => {
       "ghcr.io/shibbirweb/dbtablesketch:latest",
     );
     expect(serverAddress).toBe("http://localhost:8080");
+  });
+
+  test("WS-07.9 the Compose file and its command are the ones of the docs' Docker page", async () => {
+    const dockerPage = readFileSync(
+      join(import.meta.dir, "..", "..", "..", "docs", "wiki", "self-hosting", "docker.md"),
+      "utf8",
+    );
+    expect(dockerPage).toContain(`\`\`\`yaml\n${dockerComposeFile(await betaRelease())}\`\`\``);
+    expect(dockerPage).toContain(`${dockerComposeCommand}\n`);
   });
 
   test("WS-07.4 the archives are grouped by OS in the manifest's order", async () => {

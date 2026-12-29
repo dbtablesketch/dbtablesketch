@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 export type SchemaColumn = {
   name: string;
   type: string;
-  /** A primary key gets an amber key, a foreign key a blue link. */
+  /** A primary key gets a teal key, a foreign key a blue link. */
   key?: "primary" | "foreign";
   /** Marked as just changed, in the design demo. */
   isChanged?: boolean;

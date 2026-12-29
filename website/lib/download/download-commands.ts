@@ -1,7 +1,7 @@
 // Every command the site shows for running a release (WS-07.3, WS-07.4): the Docker command, the
 // address to open, the checksum checks and the commands that unpack and start a binary. One
-// source, so the Download page, the Install with AI prompt (WS-05.2) and the landing page's quick
-// start (WS-07.9) show the same text. Pure logic.
+// source, so the Download page, the Install with AI prompt (WS-05.2) and the landing page's
+// self-host section (WS-07.9) show the same text. Pure logic.
 import type { ShownArchive, ShownRelease } from "./shown-release";
 
 export type ArchiveOs = ShownArchive["os"];
@@ -13,6 +13,30 @@ export const serverAddress = "http://localhost:8080";
 export function dockerRunCommand(release: Pick<ShownRelease, "dockerImage">): string {
   return `docker run -d -p 8080:8080 -v dbtablesketch-data:/data ${release.dockerImage}`;
 }
+
+/** The `compose.yaml` of the docs' Docker page, for the shown release's image. */
+export function dockerComposeFile(release: Pick<ShownRelease, "dockerImage">): string {
+  return `name: dbtablesketch
+
+services:
+  dbtablesketch:
+    image: ${release.dockerImage}
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      DBTABLESKETCH_SETUP_TOKEN: change-me
+    volumes:
+      - dbtablesketch-data:/data
+
+volumes:
+  dbtablesketch-data:
+    name: dbtablesketch-data
+`;
+}
+
+/** Starts the server from the folder that has the `compose.yaml`. */
+export const dockerComposeCommand = "docker compose up -d";
 
 export const osLabels: Record<ArchiveOs, string> = {
   macos: "macOS",

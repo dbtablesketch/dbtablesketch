@@ -53,7 +53,6 @@ test.describe("Landing page", () => {
       "features",
       "templates",
       ...((await hasShownRelease(page)) ? ["work-together"] : []),
-      "quick-start",
       "open-source",
     ]);
 
@@ -410,32 +409,6 @@ test.describe("Landing page", () => {
     // Text badges only: no logos, and every icon is decorative.
     await expect(worksWith.locator("img")).toHaveCount(0);
     await expect(worksWith.locator('svg:not([aria-hidden="true"])')).toHaveCount(0);
-  });
-
-  test("WS-02.1 the quick start opens the app in the browser", async ({ page }) => {
-    await page.goto(`${basePath}/`);
-    const quickStart = page.locator("section#quick-start");
-    await expect(quickStart.getByRole("heading", { level: 2 })).toBeVisible();
-
-    // One Browser panel until a release has a Docker image (D7); with one, a tab list whose first
-    // tab is Browser (WS-07.9, landing-self-host.spec.ts on the fixture builds).
-    const tabs = quickStart.locator("[data-quick-start-tab]");
-    if (await hasShownRelease(page)) {
-      await expect(tabs).toHaveText(["browser", "docker"]);
-      await expect(quickStart.getByRole("tab", { name: "browser" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
-    } else {
-      await expect(tabs).toHaveCount(1);
-      await expect(tabs).toHaveText("browser");
-      await expect(quickStart.getByRole("tablist")).toHaveCount(0);
-      expect(await quickStart.innerText()).not.toContain("Docker");
-    }
-
-    await expect(quickStart.locator('[data-quick-start-steps="browser"] > li')).toHaveCount(3);
-    const openTheApp = quickStart.getByRole("link", { name: "Open the app" });
-    await expect(openTheApp).toHaveAttribute("href", /\/app\/$/);
   });
 
   test("WS-02.1 the features section shows six cards of working features", async ({ page }) => {

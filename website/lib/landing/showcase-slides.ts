@@ -67,7 +67,7 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "A foreign key without an index, a table without a primary key, a missing relationship: fix each one with a click.",
     imageDescription:
       "The Issues panel beside the canvas, with three warnings and a button to fix each.",
-    glowColor: "var(--table-amber)",
+    glowColor: "var(--table-teal)",
     focus: "100% 50%",
     durationMs,
   },

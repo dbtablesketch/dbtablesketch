@@ -14,7 +14,7 @@ const downloadPath = `${basePath}/download/`;
 
 test.describe("Landing page self-hosting", () => {
   test(
-    "WS-07.9 with a release the hero has Self-host and the quick start has a Docker tab",
+    "WS-07.9 with a release the hero has Self-host and the self-host section has the Docker command",
     { tag: "@with-release" },
     async ({ page }) => {
       await page.goto(`${basePath}/`);
@@ -42,61 +42,30 @@ test.describe("Landing page self-hosting", () => {
         editions.locator('[data-edition-features="server"] li').filter(discussionsChip),
       ).toHaveCount(1);
 
-      const quickStart = page.locator("section#quick-start");
-      const tabList = quickStart.getByRole("tablist");
-      await expect(tabList).toBeVisible();
-      const tabs = tabList.getByRole("tab");
-      await expect(tabs).toHaveText(["browser", "docker"]);
-      const browserTab = tabList.getByRole("tab", { name: "browser" });
-      const dockerTab = tabList.getByRole("tab", { name: "docker" });
-      await expect(browserTab).toHaveAttribute("aria-selected", "true");
-      await expect(browserTab).toHaveAttribute("aria-controls", "quick-start-panel-browser");
-      await expect(quickStart.getByRole("tabpanel")).toHaveCount(1);
-      await expect(quickStart.getByRole("tabpanel")).toHaveAttribute(
-        "data-quick-start-panel",
-        "browser",
-      );
+      const dockerCommand = await workTogether.locator("[data-self-host-command]").innerText();
+      expect(dockerCommand).toContain("docker run");
       await expect(
-        quickStart.getByRole("tabpanel").getByRole("link", { name: "Open the app" }),
+        workTogether.getByRole("button", { name: "Copy the Docker command" }),
       ).toBeVisible();
-
-      // Arrow keys move between the tabs and show each one's panel.
-      await browserTab.focus();
-      await page.keyboard.press("ArrowRight");
-      await expect(dockerTab).toBeFocused();
-      await expect(dockerTab).toHaveAttribute("aria-selected", "true");
-      await expect(browserTab).toHaveAttribute("aria-selected", "false");
-      const dockerPanel = quickStart.locator("#quick-start-panel-docker");
-      await expect(dockerPanel).toBeVisible();
-      await expect(quickStart.locator("#quick-start-panel-browser")).toBeHidden();
-      const quickStartDockerCommand = (
-        await dockerPanel.locator("[data-quick-start-command]").first().innerText()
-      )
-        .replace(/^\$\s*/, "")
-        .trim();
-      await expect(dockerPanel).toContainText("Open http://localhost:8080, where setup starts.");
-
-      await page.keyboard.press("ArrowRight");
-      await expect(browserTab).toBeFocused();
-      await page.keyboard.press("ArrowLeft");
-      await expect(dockerTab).toBeFocused();
-      await page.keyboard.press("Home");
-      await expect(browserTab).toBeFocused();
-      await page.keyboard.press("End");
-      await expect(dockerTab).toBeFocused();
-
+      await expect(workTogether).toContainText("http://localhost:8080");
+      // Those who prefer Compose get its file and command in place of it, and can go back.
+      await workTogether.getByRole("button", { name: "Compose", exact: true }).click();
+      await expect(workTogether.locator("[data-self-host-compose-file]")).toContainText(
+        "services:",
+      );
+      await expect(workTogether.locator("[data-self-host-command]")).toHaveText(
+        "docker compose up -d",
+      );
+      await expect(workTogether.getByRole("button", { name: "Copy compose.yaml" })).toBeVisible();
+      await workTogether.getByRole("button", { name: "Docker", exact: true }).click();
+      await expect(workTogether.locator("[data-self-host-command]")).toHaveText(dockerCommand);
       // Docker is the only server download the landing page names until 1.0.0.
-      expect((await quickStart.innerText()).toLowerCase()).not.toContain("binar");
+      expect((await workTogether.innerText()).toLowerCase()).not.toContain("binar");
 
-      // Clicking a tab selects it too.
-      await browserTab.click();
-      await dockerTab.click();
-      await expect(dockerPanel).toBeVisible();
-
-      // The Docker tab's command is the one the Download page shows, from the same source.
+      // The command is the one the Download page shows, from the same source.
       await selfHost.click();
       await expect(page).toHaveURL(new RegExp(`${downloadPath}$`));
-      await expect(page.getByTestId("docker-command-text")).toHaveText(quickStartDockerCommand);
+      await expect(page.getByTestId("docker-command-text")).toHaveText(dockerCommand);
     },
   );
 
@@ -157,23 +126,7 @@ test.describe("Landing page self-hosting", () => {
   );
 
   test(
-    "WS-07.9 with a release every quick start panel shows without JavaScript",
-    { tag: "@with-release" },
-    async ({ browser }) => {
-      const context = await browser.newContext({ javaScriptEnabled: false });
-      const page = await context.newPage();
-      await page.goto(`${basePath}/`);
-      const quickStart = page.locator("section#quick-start");
-      for (const panelId of ["browser", "docker"]) {
-        await expect(quickStart.locator(`#quick-start-panel-${panelId}`)).toBeVisible();
-      }
-      await expect(quickStart.locator("#quick-start-panel-docker")).toContainText("docker run");
-      await context.close();
-    },
-  );
-
-  test(
-    "WS-07.9 without a release there is no Self-host, one Browser panel and no link to /download/ anywhere",
+    "WS-07.9 without a release there is no Self-host, no Docker command and no link to /download/ anywhere",
     { tag: "@without-release" },
     async ({ page }) => {
       await page.goto(`${basePath}/`);
@@ -185,13 +138,8 @@ test.describe("Landing page self-hosting", () => {
       await expect(page.locator("section#editions")).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^Self-Hosted/ })).toHaveCount(0);
 
-      const quickStart = page.locator("section#quick-start");
-      await expect(quickStart.getByRole("tablist")).toHaveCount(0);
-      const tabs = quickStart.locator("[data-quick-start-tab]");
-      await expect(tabs).toHaveCount(1);
-      await expect(tabs).toHaveText("browser");
-      expect(await quickStart.innerText()).not.toContain("Docker");
-      await expect(quickStart.locator('[data-quick-start-steps="browser"] > li')).toHaveCount(3);
+      await expect(page.locator("[data-self-host-command]")).toHaveCount(0);
+      await expect(page.locator("body")).not.toContainText("docker run");
 
       const pagePaths = [
         `${basePath}/`,
