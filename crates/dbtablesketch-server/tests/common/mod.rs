@@ -22,6 +22,7 @@ pub mod live_client;
 pub mod mailing_server;
 pub mod notification_steps;
 pub mod openapi_answers;
+pub mod proposal_steps;
 pub mod provider_sign_in;
 pub mod recorded_access_changes;
 mod running_server;

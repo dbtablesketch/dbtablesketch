@@ -75,7 +75,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 1 Where proposals are kept (2026-12-30)
 - [x] Part 2 A patch tried on a copy (2026-12-30)
 - [x] Part 3 Sent and read through /v1 (2026-12-30)
-- [ ] Part 4 Read, declined, reopened, deleted
+- [x] Part 4 Read, declined, reopened, deleted (2026-12-30)
 - [ ] Part 5 Applied, with its version
 - [ ] Part 6 A diagram that changed meanwhile
 - [ ] Part 7 Told to the right people only
@@ -98,29 +98,33 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D13 (2026-12-30, part 3): what the operations of one patch add is bounded in the core, by the largest diagram and the import limit together, and what an operation takes away makes no room (`CoreEnvironment::most_bytes_added_by_a_patch`). Reason: both ways a program sends a patch go through `try_operations`, and copying and deleting a large table again and again would cost the same work.
 - D14 (2026-12-30, part 3): the hash a key is compared by has the path in it for a proposal, so the same bytes for another diagram are `idempotency_key_reused`, also while the first request runs. `POST /v1/diagrams` keeps its hash of the body alone. Reason: AP-07.3, and keys that are stored already stay good.
 - D15 (2026-12-30, part 3): `closed_at` is null for an expired proposal, since nobody decided; a blank message counts as none. The rights come before the fields of the body, so whoever may not send a proposal hears nothing else.
+- D16 (2026-12-30, part 4): the routes of `/api` name people as discussions do, with id and name, and the patch is answered as `ops` and `first_changes`, the names `patch.review` takes. Reason: the panel knows one's own proposals by the id, and the browser hands both on as they are.
+- D17 (2026-12-30, part 4): a list answers `next_after`, `null` on the last page, and `open_count` whichever list is asked for. A blank reason counts as none, as a blank message does. Reason: the badge needs the number on both tabs, and one more request would only tell what the server knows.
 
 ## Handoff
 
-- Done: parts 1 to 3. A program sends a proposal and reads what became of it.
+- Done: parts 1 to 4. A program sends a proposal and reads what became of it; a signed-in person lists, reads, declines, reopens and deletes proposals through `/api`.
+- The routes are in `features/proposals/routes.rs`, `handlers.rs` and `dto.rs`, with six lines in `ROUTE_RULES`. Each write is one method of `ProposalService` (`decline`, `reopen`, `delete`), and each begins with `require_level_and_id`: the level first, then the id, so whoever has no level hears of no proposal.
+- For part 5: `AppError::ProposalClosed` (409 `proposal_closed`) has `state`, `closed_at` and `closed_by`; `proposal_closed(seen)` in `service.rs` makes it from an entry, without the reason. An applied one gives its `closed_by` and `closed_at` there already. `ProposalBody::from_seen` answers the applied fields too.
+- For part 5, the route `/proposals/{proposal_id}/apply` needs a line in `ROUTE_RULES`, a request in `example_request` of `tests/common/diagram_requests.rs`, and one in `SIGNED_IN_API_ROUTES` (its number too). The two proposals of `RouteServer` (`0xe0` the member's, `0xe8` the owner's) have the patch `[]`, which changes nothing: give them a real one, or its example answers a refusal. `tests/proposal_rights.rs` sends every line of the table that starts with `/proposals` and then takes the new one by itself; it compares every table but `proposals` and `sessions`, so apply has to be left out of that comparison.
+- For part 7: `tests/proposals_api.rs` has the log test (`no_log_line_has_a_title_a_message_or_a_reason`) at `trace`; the live message can join it. `send` runs in a task of its own, the three writes of part 4 do not yet: `write_discussion` is the pattern.
+- `tests/common/proposal_steps.rs` has the steps for `/api` (`read_proposals`, `send_decline`, `declined`, `send_reopen`, `send_delete`, `everything_but_proposals`), and `v1_proposals.rs` has `add_proposal_sent_by`.
 - `ProposalService` (`features/proposals/service.rs`): `find_open_to_proposals` judges place and level, `send` tries and stores, `find_in_place` reads for a token. They answer a `SeenProposal`, the entry with its state at that moment. `proposal_texts.rs` has the rules for title and message. `SentThrough` is in the `ProposalOrder`, for `/mcp`.
 - `/v1`: `features/api/proposals.rs`, the rows `SendProposal` (T5) and `ReadProposal` (T6), `V1ProposalBody` in `dto.rs`, and the field `patch` shared with `creating.rs` in `patch_field.rs`. `IdempotencyService::make_once` runs the first request with a key and frees the key when it fails, for both routes.
 - `try_patch` and `make_diagram` take `max_diagram_bytes`: a patch that copies a large table again and again ends with `schema_too_large` (D13), and a proposal whose diagram would be over the limit and longer than it is with `diagram_too_large`. The length is counted without the DBML text, so an apply can still find the diagram too large.
-- `AppError::TooManyProposals` (409) is there for reopening too; `proposal_closed` is part 4's.
-- For part 4: a table is in `changed` when only something in it changed, so a new column counts as one added and one changed.
+- For `proposals-panel`: a table is in `changed` when only something in it changed, so a new column counts as one added and one changed.
 - For tests: `tests/common/v1_proposals.rs` has the steps (`send_proposal`, `proposal_of`, `decline`, `add_open_proposal`). A test that sends every line of `V1_ROUTE_RULES` and wants success calls `add_example_proposal` first. A new `/v1` error code needs a test that meets it, for each request that lists it.
 - For part 5: `NoChanges` is 422; D5 wants 409 for an apply, so that is an answer of its own. `CoreSession` (`features/diagram_making/core_session.rs`) is the core driven by messages. An apply writes `state`, `closed_at`, `closed_by`, `applied_revision` and `applied_version_id`; the table refuses `applied` without a revision. The version has to be stored before the proposal names it. `state_at` and `proposal_sql.rs` read it already.
 - For part 8: no changelog line was written for the two routes.
 - For `proposals-panel` (D6): the rows of a new table are in the stored patch and in the digest, but `added` names only the table, so the review has to say itself how many rows come with it.
 - From part 1, the port: `ProposalRepository` in `features/proposals/repository.rs`. Every call takes `now`. An outcome is an enum (`AddOutcome`, `DeclineOutcome`, `ReopenOutcome`), not an error. `NotOpen` and `AlreadyOpen` carry the whole entry, so the state and who closed it are in it.
-- For part 4: a list is in the order of the ids, so `after` is the id of the last entry; an id is made by the clock's UUID v7. `delete_proposal` takes the check for `comment` and judges `edit` itself for somebody else's.
 - For parts 4 to 8: `proposals` is in `STAYING_TABLES` of `tests/diagram_moves.rs`. A test file with a database goes into `databaseTestFiles` of `scripts/ci/server-tests-on-both-databases.ts`.
 - The migration is 0026 in both folders. `assistant-server` (#1366) has one too: whichever merges second moves its number up, and with it `LAST_MIGRATION_BEFORE_PROPOSALS` in `tests/migrations.rs`.
-- Ran: `cargo check` (the server and the changed test files), `cargo clippy` (the server, and the core with and without its features), `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here.
-- Not run yet, CI runs them for the first time: `tests/v1_proposals.rs`, `tests/v1_proposal_reading.rs`, the new tests in `v1_idempotency.rs`, `v1_entity_tags.rs`, `v1_bodies.rs`, `v1_deep_bodies.rs`, `proposal_patches.rs` and `diagram_making.rs`, the unit tests in `proposal_texts.rs`, `idempotency.rs` and `dto.rs`, and the tests over every route of `/v1` with the two new ones.
-- CI: open on this part's commit. On `c2ae40dc`, which the part began with, `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` passed, so the tests of parts 1 and 2 ran to their end on both databases and line tables alone leave the disk enough room. Nothing had failed there; `server e2e` still ran when this part pushed.
+- Ran: `cargo check` (the server and six test files), `cargo clippy`, `cargo fmt --check`, and `bun run check`, which has only the five known errors about WASM modules that are not built here.
+- Not run yet, CI runs them for the first time: `tests/proposals_api.rs`, `tests/proposal_rights.rs`, the new unit tests in `proposal_texts.rs` and `dto.rs`, and every test over the table of routes with the new lines (`diagram_route_levels.rs`, `discussion_rights.rs`, `discussions_in_public.rs`, `guests.rs`, `guards.rs`, the audit tests).
+- CI: open on this part's commit. On `4d137acd`, which the part began with, the server tests were still queued when this was written, so what part 3 left there is not known yet.
 - For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
-- Checked by the adviser on 2026-12-30: the commit, both routes, the service, the keys and the bound on what a patch adds were read; the tests of parts 1 and 2 passed on both databases on `c2ae40dc`, those of part 3 run on `4d137acd`.
-- Left: parts 4 to 8.
-- Decisions: D1 to D15, D13 to D15 new.
-- Files: `features/proposals/service.rs`, `proposal_texts.rs`, `tried_patch.rs`, `features/api/proposals.rs`, `patch_field.rs`, `idempotency.rs`, `openapi/v1.json`, the core's `editing/link_patch.rs`.
+- Left: parts 5 to 8.
+- Decisions: D1 to D17, D16 and D17 new.
+- Files: `features/proposals/service.rs`, `handlers.rs`, `routes.rs`, `dto.rs`, `proposal_texts.rs`, `tried_patch.rs`, `features/api/proposals.rs`, `patch_field.rs`, `idempotency.rs`, `openapi/v1.json`, the core's `editing/link_patch.rs`.
 - Open questions: none.

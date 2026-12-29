@@ -17,6 +17,7 @@ use super::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, SharingServer, fake_png, own_page_request,
 };
 use super::team_server::MEMBER_USER_ID;
+use super::v1_proposals::add_proposal_sent_by;
 
 /// A diagram id nobody has.
 pub const MISSING_DIAGRAM_ID: &str = "0193b8a0-0000-7000-8000-0000000000ff";
@@ -30,8 +31,14 @@ const MEMBERS_THREAD_NUMBER: u64 = 0xd0;
 /// The number of the id of the owner's discussion of the library, and of its one message.
 const OWNERS_THREAD_NUMBER: u64 = 0xd8;
 
+/// The number of the id of the member's open proposal for the library.
+const MEMBERS_PROPOSAL_NUMBER: u64 = 0xe0;
+
+/// The number of the id of the owner's open proposal for the library.
+const OWNERS_PROPOSAL_NUMBER: u64 = 0xe8;
+
 /// The library of the server's owner, in a team, with something for every route to find: a thumbnail, the
-/// member's star, a version of the owner's and one of the member's, and a discussion of each.
+/// member's star, a version of the owner's and one of the member's, and a discussion and a proposal of each.
 pub struct RouteServer {
     pub server: SharingServer,
     pub owners_version_id: String,
@@ -89,7 +96,9 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             | "/discussions"
             | "/discussions/summary"
             | "/discussions/people"
-            | "/discussions/{thread_id}",
+            | "/discussions/{thread_id}"
+            | "/proposals"
+            | "/proposals/{proposal_id}",
         ) => ExampleRequest::without_body(StatusCode::OK),
         // Past the level, and no WebSocket: `live_connection.rs` opens real ones (RT-04.1).
         ("GET", "/live") => ExampleRequest::without_body(StatusCode::UPGRADE_REQUIRED),
@@ -152,6 +161,16 @@ pub fn example_request(rule: &RouteRule, diagram_id: &str) -> ExampleRequest {
             "DELETE",
             "/discussions/{thread_id}" | "/discussions/{thread_id}/messages/{message_id}",
         ) => ExampleRequest::without_body(StatusCode::NO_CONTENT),
+        ("DELETE", "/proposals/{proposal_id}") => {
+            ExampleRequest::without_body(StatusCode::NO_CONTENT)
+        }
+        ("POST", "/proposals/{proposal_id}/decline") => ExampleRequest::with_body(
+            "application/json",
+            json!({ "reason": "Not this year." }).to_string(),
+            StatusCode::OK,
+        ),
+        // Open already, which it stays.
+        ("POST", "/proposals/{proposal_id}/reopen") => ExampleRequest::without_body(StatusCode::OK),
         ("PUT", "/discussions/{thread_id}/status") => ExampleRequest::with_body(
             "application/json",
             json!({ "status": "resolved" }).to_string(),
@@ -234,11 +253,20 @@ impl RouteServer {
                 &[LIBRARY_ID, MEMBER_USER_ID],
             )
             .await;
-        for (thread_number, user_id) in [
-            (MEMBERS_THREAD_NUMBER, MEMBER_USER_ID),
-            (OWNERS_THREAD_NUMBER, &owner_user_id(&server).await),
+        for (thread_number, proposal_number, user_id) in [
+            (
+                MEMBERS_THREAD_NUMBER,
+                MEMBERS_PROPOSAL_NUMBER,
+                MEMBER_USER_ID,
+            ),
+            (
+                OWNERS_THREAD_NUMBER,
+                OWNERS_PROPOSAL_NUMBER,
+                &owner_user_id(&server).await,
+            ),
         ] {
             insert_thread(database, &numbered_id(thread_number), LIBRARY_ID, user_id).await;
+            add_proposal_sent_by(&server, &numbered_id(proposal_number), user_id).await;
         }
         let route_server = Self {
             server,
@@ -363,7 +391,7 @@ impl RouteServer {
     }
 
     /// The rule's example request for this diagram. Where the row is about another person's
-    /// version, discussion or message, the request names the owner's, otherwise the member's own.
+    /// version, discussion, message or proposal, the request names the owner's, otherwise the member's own.
     pub async fn send(&self, rule: &RouteRule, diagram_id: &str, session_token: &str) -> Answer {
         let example = example_request(rule, diagram_id);
         let version_id = if rule.row == RightsRow::Administer {
@@ -378,11 +406,17 @@ impl RouteServer {
         } else {
             MEMBERS_THREAD_NUMBER
         });
+        let proposal_id = numbered_id(if is_about_the_owners {
+            OWNERS_PROPOSAL_NUMBER
+        } else {
+            MEMBERS_PROPOSAL_NUMBER
+        });
         let path = format!("/api{DIAGRAM_PATH}{}{}", rule.path, example.query)
             .replace("{diagram_id}", diagram_id)
             .replace("{version_id}", version_id)
             .replace("{thread_id}", &thread_id)
             .replace("{message_id}", &thread_id)
+            .replace("{proposal_id}", &proposal_id)
             .replace("{user_id}", "colleague")
             .replace("{group_id}", "readers")
             .replace("{invitation_id}", "pending");

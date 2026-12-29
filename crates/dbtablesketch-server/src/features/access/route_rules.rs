@@ -16,13 +16,14 @@ pub const DIAGRAM_PATH: &str = "/diagrams/{diagram_id}";
 /// the lowest level that may.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RightsRow {
-    /// A1: open the diagram, its thumbnail, versions and discussions, star it, get a token for its private
-    /// embed, and leave it as a guest.
+    /// A1: open the diagram, its thumbnail, versions, discussions and proposals, star it, get a token for
+    /// its private embed, and leave it as a guest.
     Open,
-    /// A2: take part in its discussions, see who can be mentioned there, and change and delete what one wrote there.
+    /// A2: take part in its discussions, see who can be mentioned there, change and delete what one wrote
+    /// there, and delete one's own proposals.
     Discuss,
-    /// A3: change it, put it in a folder, tag versions and delete one's own, and delete anybody's
-    /// message or discussion.
+    /// A3: change it, put it in a folder, tag versions and delete one's own, delete anybody's
+    /// message, discussion or proposal, and decline and reopen a proposal.
     Change,
     /// A4: decide who has access and who can open it, delete another person's version, and delete the diagram.
     Administer,
@@ -63,7 +64,7 @@ const fn rule(
 
 /// Every route below one diagram. A route whose row depends on what the request names has a line
 /// for each: deleting a version is `Change` for one's own and `Administer` for another person's, and
-/// deleting a message or a discussion `Discuss` for one's own and `Change` for another person's.
+/// deleting a message, a discussion or a proposal `Discuss` for one's own and `Change` for another person's.
 pub const ROUTE_RULES: &[RouteRule] = &[
     rule(Method::GET, "", RightsRow::Open, WRITES_NO_EVENT),
     rule(Method::PUT, "", RightsRow::Change, WRITES_NO_EVENT),
@@ -232,6 +233,37 @@ pub const ROUTE_RULES: &[RouteRule] = &[
     rule(
         Method::DELETE,
         "/discussions/{thread_id}",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
+    rule(Method::GET, "/proposals", RightsRow::Open, WRITES_NO_EVENT),
+    rule(
+        Method::GET,
+        "/proposals/{proposal_id}",
+        RightsRow::Open,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::DELETE,
+        "/proposals/{proposal_id}",
+        RightsRow::Discuss,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::DELETE,
+        "/proposals/{proposal_id}",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::POST,
+        "/proposals/{proposal_id}/decline",
+        RightsRow::Change,
+        WRITES_NO_EVENT,
+    ),
+    rule(
+        Method::POST,
+        "/proposals/{proposal_id}/reopen",
         RightsRow::Change,
         WRITES_NO_EVENT,
     ),

@@ -1,22 +1,36 @@
-//! Sends proposals and reads them, for a program that has a token (PR-01, AP-07).
+//! Sends proposals and reads them, for a program that has a token (PR-01, AP-07), and reads, declines,
+//! reopens and deletes them for a signed-in person (PR-04, PR-06, PR-07.1).
 
 use std::sync::Arc;
 
 use axum::extract::FromRef;
 use serde_json::Value;
+use time::OffsetDateTime;
 
+use super::dto::ProposalListQuery;
 use super::proposal::{ProposalEntry, ProposalState, SentThrough};
-use super::repository::{AddOutcome, NewProposal, ProposalRepository, proposal_not_found};
+use super::proposal_texts::read_reason;
+use super::repository::{
+    AddOutcome, DeclineOutcome, NewProposal, ProposalPage, ProposalRepository, ReopenOutcome,
+    proposal_not_found,
+};
 use super::tried_patch::{TriedPatch, try_patch};
 use crate::error::AppError;
 use crate::features::access::level::{AccessLevel, LevelCheck};
+use crate::features::access::service::AccessService;
 use crate::features::accounts::repository::User;
 use crate::features::api::idempotency::{IdempotencyService, KeyedRequest, MadeByKey, MadeOnce};
 use crate::features::auth::clock::{Clock, uuid_v7_at};
 use crate::features::diagram_making::import_places::ImportPlaces;
+use crate::features::diagrams::dto::wire_time;
 use crate::features::diagrams::repository::DiagramListEntry;
 use crate::features::diagrams::service::DiagramService;
+use crate::features::discussions::dto::ParticipantBody;
+use crate::features::discussions::service::is_uuid_v7;
 use crate::state::AppState;
+
+/// How many proposals a page of a list has (PR-02.1).
+pub const PAGE_PROPOSAL_COUNT: usize = 50;
 
 /// What a program proposes, its texts checked. Not `Debug`, so nothing of it is in a log line.
 pub struct ProposalOrder {
@@ -38,11 +52,32 @@ pub struct SeenProposal {
     pub state: ProposalState,
 }
 
-/// Sends and reads proposals.
+/// A proposal with its patch, as it is at the moment it was read. Not `Debug`, as the entry is not.
+pub struct SeenProposalWithPatch {
+    /// Everything but the patch.
+    pub seen: SeenProposal,
+    /// The operations as JSON, with the ids the server gave.
+    pub patch: String,
+    /// The listed changes with their old values when it was sent, as JSON.
+    pub first_changes: String,
+}
+
+/// One page of a diagram's proposals. Not `Debug`, as the proposals are not.
+pub struct ProposalListPage {
+    /// The proposals, the newest first.
+    pub proposals: Vec<SeenProposal>,
+    /// The id of the last one when there are more after it.
+    pub next_after: Option<String>,
+    /// How many proposals of the diagram are open.
+    pub open_count: i64,
+}
+
+/// Sends and reads proposals, and decides about them.
 #[derive(Clone)]
 pub struct ProposalService {
     proposals: Arc<dyn ProposalRepository>,
     diagrams: DiagramService,
+    access: AccessService,
     idempotency: IdempotencyService,
     clock: Arc<dyn Clock>,
     import_places: Arc<ImportPlaces>,
@@ -55,6 +90,7 @@ impl FromRef<AppState> for ProposalService {
         Self {
             proposals: state.proposals.clone(),
             diagrams: DiagramService::from_ref(state),
+            access: AccessService::from_ref(state),
             idempotency: IdempotencyService::from_ref(state),
             clock: state.clock.clone(),
             import_places: state.import_places.clone(),
@@ -214,8 +250,184 @@ impl ProposalService {
         Ok(self.seen_now(entry))
     }
 
+    /// A page of the diagram's open or closed proposals, for whoever can open it (PR-02.1).
+    pub async fn list(
+        &self,
+        reader: &User,
+        diagram_id: &str,
+        query: &ProposalListQuery,
+    ) -> Result<ProposalListPage, AppError> {
+        self.access
+            .require_level(reader, diagram_id, AccessLevel::View)
+            .await?;
+        let (list, after) = query.read()?;
+        let page = ProposalPage {
+            after,
+            // One more, to know whether there is a next page.
+            most: i64::try_from(PAGE_PROPOSAL_COUNT + 1).unwrap_or(i64::MAX),
+        };
+        let now = self.clock.now();
+        let mut entries = self
+            .proposals
+            .list_proposals(diagram_id, list, page, now)
+            .await?;
+        let open_count = self.proposals.count_open_proposals(diagram_id, now).await?;
+        let has_next_page = entries.len() > PAGE_PROPOSAL_COUNT;
+        entries.truncate(PAGE_PROPOSAL_COUNT);
+        let next_after = entries
+            .last()
+            .filter(|_| has_next_page)
+            .map(|entry| entry.id.clone());
+        Ok(ProposalListPage {
+            proposals: entries
+                .into_iter()
+                .map(|entry| seen_at(entry, now))
+                .collect(),
+            next_after,
+            open_count,
+        })
+    }
+
+    /// The diagram's proposal with its patch, for whoever can open the diagram.
+    pub async fn find_with_patch(
+        &self,
+        reader: &User,
+        diagram_id: &str,
+        proposal_id: &str,
+    ) -> Result<SeenProposalWithPatch, AppError> {
+        self.require_level_and_id(reader, diagram_id, proposal_id, AccessLevel::View)
+            .await?;
+        let proposal = self
+            .proposals
+            .find_proposal(diagram_id, proposal_id)
+            .await?
+            .ok_or_else(proposal_not_found)?;
+        Ok(SeenProposalWithPatch {
+            seen: self.seen_now(proposal.entry),
+            patch: proposal.patch,
+            first_changes: proposal.first_changes,
+        })
+    }
+
+    /// Declines the open proposal (PR-04.5), which needs edit. One that is closed or expired answers 409
+    /// `proposal_closed` and stays as it is (PR-04.7).
+    pub async fn decline(
+        &self,
+        decider: &User,
+        diagram_id: &str,
+        proposal_id: &str,
+        reason: &Value,
+    ) -> Result<SeenProposal, AppError> {
+        self.require_level_and_id(decider, diagram_id, proposal_id, AccessLevel::Edit)
+            .await?;
+        let reason = read_reason(reason)
+            .map_err(|field_error| AppError::InvalidFields(vec![field_error]))?;
+        let now = self.clock.now();
+        let outcome = self
+            .proposals
+            .decline_proposal(
+                LevelCheck::new(&decider.id, AccessLevel::Edit),
+                diagram_id,
+                proposal_id,
+                reason.as_deref(),
+                now,
+            )
+            .await?;
+        match outcome {
+            DeclineOutcome::Declined(entry) => Ok(seen_at(*entry, now)),
+            DeclineOutcome::NotOpen(entry) => Err(proposal_closed(seen_at(*entry, now))),
+        }
+    }
+
+    /// Opens a closed or expired proposal again for 30 days (PR-04.6, PR-06.2), which needs edit. An open
+    /// one stays as it is, and a diagram with 100 open ones answers 409 `too_many_proposals` (PR-01.4).
+    pub async fn reopen(
+        &self,
+        decider: &User,
+        diagram_id: &str,
+        proposal_id: &str,
+    ) -> Result<SeenProposal, AppError> {
+        self.require_level_and_id(decider, diagram_id, proposal_id, AccessLevel::Edit)
+            .await?;
+        let now = self.clock.now();
+        let outcome = self
+            .proposals
+            .reopen_proposal(
+                LevelCheck::new(&decider.id, AccessLevel::Edit),
+                diagram_id,
+                proposal_id,
+                now,
+            )
+            .await?;
+        match outcome {
+            ReopenOutcome::Reopened(entry) | ReopenOutcome::AlreadyOpen(entry) => {
+                Ok(seen_at(*entry, now))
+            }
+            ReopenOutcome::TooManyOpen => Err(AppError::TooManyProposals),
+        }
+    }
+
+    /// Deletes the proposal, open or closed (PR-06.3): one's own with comment, and anybody's with edit,
+    /// which the store judges.
+    pub async fn delete(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        proposal_id: &str,
+    ) -> Result<(), AppError> {
+        self.require_level_and_id(user, diagram_id, proposal_id, AccessLevel::Comment)
+            .await?;
+        self.proposals
+            .delete_proposal(
+                LevelCheck::new(&user.id, AccessLevel::Comment),
+                diagram_id,
+                proposal_id,
+            )
+            .await
+    }
+
+    /// Judges the level first, so whoever has none hears of no proposal. No proposal has another kind of
+    /// id than a UUID v7, and PostgreSQL refuses some texts with an error.
+    async fn require_level_and_id(
+        &self,
+        user: &User,
+        diagram_id: &str,
+        proposal_id: &str,
+        needed_level: AccessLevel,
+    ) -> Result<(), AppError> {
+        self.access
+            .require_level(user, diagram_id, needed_level)
+            .await?;
+        if is_uuid_v7(proposal_id) {
+            Ok(())
+        } else {
+            Err(proposal_not_found())
+        }
+    }
+
     fn seen_now(&self, entry: ProposalEntry) -> SeenProposal {
-        let state = entry.state_at(self.clock.now());
-        SeenProposal { entry, state }
+        seen_at(entry, self.clock.now())
+    }
+}
+
+fn seen_at(entry: ProposalEntry, now: OffsetDateTime) -> SeenProposal {
+    let state = entry.state_at(now);
+    SeenProposal { entry, state }
+}
+
+/// The 409 for a decision about a proposal that is not open any more: the state, and who decided when
+/// (PR-04.7). It says nothing of the reason.
+pub(crate) fn proposal_closed(seen: SeenProposal) -> AppError {
+    let (closed_at, closed_by) = match seen.entry.closing {
+        Some(closing) => (Some(closing.closed_at), closing.closed_by),
+        None => (None, None),
+    };
+    match closed_at.map(wire_time).transpose() {
+        Ok(closed_at) => AppError::ProposalClosed {
+            state: seen.state,
+            closed_at,
+            closed_by: closed_by.map(ParticipantBody::from),
+        },
+        Err(error) => error,
     }
 }

@@ -1,4 +1,5 @@
-//! The rules for what a proposal says about itself (PR-01.4). A character is a Unicode code point.
+//! The rules for what a proposal says about itself (PR-01.4), and for why it is declined (PR-04.5). A
+//! character is a Unicode code point.
 
 use std::borrow::Cow;
 
@@ -11,6 +12,9 @@ pub const TITLE_MAX_CHARACTERS: usize = 80;
 
 /// The most characters of a message.
 pub const MESSAGE_MAX_CHARACTERS: usize = 2_000;
+
+/// The most characters of a reason for declining.
+pub const REASON_MAX_CHARACTERS: usize = 500;
 
 const TITLE_REQUIRED: FieldError = FieldError {
     field: Cow::Borrowed("title"),
@@ -42,6 +46,18 @@ const MESSAGE_INVALID: FieldError = FieldError {
     message: "Give the message as a text without the character U+0000, or leave it out.",
 };
 
+const REASON_TOO_LONG: FieldError = FieldError {
+    field: Cow::Borrowed("reason"),
+    code: "reason_too_long",
+    message: "Use at most 500 characters.",
+};
+
+const REASON_INVALID: FieldError = FieldError {
+    field: Cow::Borrowed("reason"),
+    code: "reason_invalid",
+    message: "Give the reason as a text without the character U+0000, or leave it out.",
+};
+
 /// The title a program sent, trimmed. PostgreSQL takes no text with U+0000, so neither database gets one.
 pub fn read_title(title: &Value) -> Result<String, FieldError> {
     let title = match title {
@@ -62,17 +78,41 @@ pub fn read_title(title: &Value) -> Result<String, FieldError> {
 
 /// The message a program sent, as it was written. A blank one counts as none.
 pub fn read_message(message: &Value) -> Result<Option<String>, FieldError> {
-    let message = match message {
+    read_optional_text(
+        message,
+        MESSAGE_MAX_CHARACTERS,
+        MESSAGE_TOO_LONG,
+        MESSAGE_INVALID,
+    )
+}
+
+/// The reason a person gave for declining, as it was written. A blank one counts as none.
+pub fn read_reason(reason: &Value) -> Result<Option<String>, FieldError> {
+    read_optional_text(
+        reason,
+        REASON_MAX_CHARACTERS,
+        REASON_TOO_LONG,
+        REASON_INVALID,
+    )
+}
+
+fn read_optional_text(
+    text: &Value,
+    most_characters: usize,
+    too_long: FieldError,
+    invalid: FieldError,
+) -> Result<Option<String>, FieldError> {
+    let text = match text {
         Value::Null => return Ok(None),
-        Value::String(message) => message,
-        _ => return Err(MESSAGE_INVALID),
+        Value::String(text) => text,
+        _ => return Err(invalid),
     };
-    if message.chars().count() > MESSAGE_MAX_CHARACTERS {
-        Err(MESSAGE_TOO_LONG)
-    } else if message.contains('\0') {
-        Err(MESSAGE_INVALID)
+    if text.chars().count() > most_characters {
+        Err(too_long)
+    } else if text.contains('\0') {
+        Err(invalid)
     } else {
-        Ok(Some(message.clone()).filter(|message| !message.trim().is_empty()))
+        Ok(Some(text.clone()).filter(|text| !text.trim().is_empty()))
     }
 }
 
@@ -124,6 +164,23 @@ mod tests {
             (json!(7), MESSAGE_INVALID),
         ] {
             assert_eq!(read_message(&message), Err(problem));
+        }
+    }
+
+    // AC: PR-04.5
+    #[test]
+    fn pr_04_5_a_reason_has_at_most_500_characters_or_is_none() {
+        let longest = "\u{1f600}".repeat(REASON_MAX_CHARACTERS);
+        assert_eq!(read_reason(&json!(longest)), Ok(Some(longest.clone())));
+        for blank in [json!(null), json!(""), json!(" \n")] {
+            assert_eq!(read_reason(&blank), Ok(None), "{blank}");
+        }
+        for (reason, problem) in [
+            (json!(format!("{longest}a")), REASON_TOO_LONG),
+            (json!("a\0b"), REASON_INVALID),
+            (json!(["Not now"]), REASON_INVALID),
+        ] {
+            assert_eq!(read_reason(&reason), Err(problem));
         }
     }
 }

@@ -16,7 +16,8 @@
 //!   `patch_too_deep`, `patch_version_unknown`, `name_invalid`, `dialect_invalid`, `dialect_required`
 //!   and `dialect_not_allowed` and a header's `idempotency_key_invalid` there (AP-06), a proposal's
 //!   `title_required`, `title_too_long`, `title_invalid`, `message_too_long` and `message_invalid`
-//!   (PR-01.4), a message's
+//!   (PR-01.4), `reason_too_long` and `reason_invalid` when it is declined (PR-04.5), `state_unknown` and
+//!   `after_invalid` of their list, a message's
 //!   `text_required`, `text_too_long`, `text_invalid` and `id_invalid` (DS-10.4), `count_invalid`
 //!   (DS-03.6), those of the audit log's filter in `features/audit/filter.rs`) and message.
 //! - `invalid_credentials` (401): sign-in with a wrong password or an unknown email, the same
@@ -86,6 +87,8 @@
 //! - `idempotency_key_reused` (422): the first request with this `Idempotency-Key` had another body, or
 //!   went to another address (AP-06.6, AP-07.3).
 //! - `too_many_proposals` (409): the diagram has as many open proposals as it may have (PR-01.4).
+//! - `proposal_closed` (409): somebody has decided about the proposal already, or it is expired; the answer
+//!   adds `state`, and `closed_at` and `closed_by`, both null for an expired one (PR-04.7).
 //! - `invalid_version` (422): a version's name or note breaks its rule; the answer adds `fields`,
 //!   as `invalid_fields` does (`name_required`, `name_too_long`, `note_too_long`) (VH-01.3).
 //! - `anchor_not_found` (422): a discussion is started about an object that the diagram does not have,
@@ -172,6 +175,8 @@ use serde_json::{Map, Value, json};
 use crate::features::api::idempotency::STILL_CREATING_RETRY_SECONDS;
 use crate::features::api::request_limit::RequestCount;
 use crate::features::api_tokens::api_token::ApiTokenScope;
+use crate::features::discussions::dto::ParticipantBody;
+use crate::features::proposals::proposal::ProposalState;
 
 /// The message an unexpected failure answers with; its cause goes to the log only.
 pub const INTERNAL_ERROR_MESSAGE: &str = "Something went wrong on the server.";
@@ -408,6 +413,17 @@ pub enum AppError {
     /// The diagram has as many open proposals as it may have: 409, code `too_many_proposals` (PR-01.4).
     #[error("too many proposals")]
     TooManyProposals,
+    /// The proposal is not open any more: 409, code `proposal_closed`, with the state, who and when
+    /// (PR-04.7).
+    #[error("proposal closed")]
+    ProposalClosed {
+        /// Applied, declined or expired.
+        state: ProposalState,
+        /// When somebody decided, as RFC 3339 text, `None` for an expired one.
+        closed_at: Option<String>,
+        /// Who decided, `None` for an expired one and when the account is deleted.
+        closed_by: Option<ParticipantBody>,
+    },
     /// A version's name or note breaks its rule: 422, code `invalid_version`, with one entry per
     /// field (VH-01.3).
     #[error("invalid version")]
@@ -685,6 +701,7 @@ impl AppError {
             Self::StillCreating { .. } => "still_creating",
             Self::IdempotencyKeyReused => "idempotency_key_reused",
             Self::TooManyProposals => "too_many_proposals",
+            Self::ProposalClosed { .. } => "proposal_closed",
             Self::InvalidVersion(_) => "invalid_version",
             Self::AnchorNotFound => "anchor_not_found",
             Self::MentionNotAllowed => "mention_not_allowed",
@@ -805,6 +822,7 @@ impl AppError {
             | Self::StillCreating { .. }
             | Self::IdTaken
             | Self::TooManyProposals
+            | Self::ProposalClosed { .. }
             | Self::DiagramPrivate
             | Self::RevisionConflict { .. }
             | Self::SetByEnvironment { .. }
@@ -958,6 +976,7 @@ impl AppError {
             Self::TooManyProposals => {
                 "This diagram has 100 open proposals, and no room for another until one of them is closed."
             }
+            Self::ProposalClosed { .. } => "This proposal is not open any more.",
             Self::InvalidVersion(_) => "The version's name or note needs changes.",
             Self::AnchorNotFound => "The diagram has no such object any more.",
             Self::MentionNotAllowed => "Somebody in this message cannot be mentioned here.",
@@ -1074,6 +1093,16 @@ impl IntoResponse for AppError {
                     error.insert(name.to_owned(), json!(place));
                 }
             }
+        }
+        if let Self::ProposalClosed {
+            state,
+            closed_at,
+            closed_by,
+        } = &self
+        {
+            error.insert("state".to_owned(), json!(state));
+            error.insert("closed_at".to_owned(), json!(closed_at));
+            error.insert("closed_by".to_owned(), json!(closed_by));
         }
         if let Self::LastOwnerOfTeams { team_names } = &self {
             error.insert("teams".to_owned(), json!(team_names));

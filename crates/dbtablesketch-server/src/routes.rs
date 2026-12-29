@@ -40,6 +40,7 @@ use crate::features::notifications::routes::notification_routes;
 use crate::features::password_reset::routes::password_reset_routes;
 use crate::features::password_reset::service::RESET_PAGE_PATH;
 use crate::features::playground::routes::playground_routes;
+use crate::features::proposals::routes::proposal_routes;
 use crate::features::sharing::routes::{
     EMBED_PATH_PREFIX, SHARE_ID_PATH_PREFIXES, SHARED_VIEW_PATH_PREFIX, sharing_routes,
 };
@@ -155,6 +156,7 @@ pub fn api_routes(state: &AppState) -> Router<AppState> {
         .merge(version_routes())
         .merge(sharing_routes())
         .merge(discussion_routes())
+        .merge(proposal_routes())
         .merge(embed_routes())
         .merge(grant_routes())
         .merge(team_routes())

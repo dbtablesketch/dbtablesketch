@@ -48,6 +48,18 @@ pub async fn add_open_proposal(server: &SharingServer, proposal_id: &str) {
         .await;
 }
 
+/// As [`add_open_proposal`], sent by this person.
+pub async fn add_proposal_sent_by(server: &SharingServer, proposal_id: &str, user_id: &str) {
+    add_open_proposal(server, proposal_id).await;
+    server
+        .database
+        .execute(
+            "UPDATE proposals SET sent_by = ? WHERE id = ?",
+            &[user_id, proposal_id],
+        )
+        .await;
+}
+
 /// Stores the proposal that the examples name.
 pub async fn add_example_proposal(server: &SharingServer) {
     add_open_proposal(server, EXAMPLE_PROPOSAL_ID).await;

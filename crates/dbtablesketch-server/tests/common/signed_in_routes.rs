@@ -12,7 +12,7 @@ use super::team_server::MEMBER_USER_ID;
 
 /// The API routes that need a signed-in user (SV-04.14). A new route that takes `CurrentUser`
 /// joins this list.
-pub const SIGNED_IN_API_ROUTES: [(&str, &str); 79] = [
+pub const SIGNED_IN_API_ROUTES: [(&str, &str); 84] = [
     ("GET", "/api/auth/session"),
     ("POST", "/api/auth/sign-out-everywhere"),
     ("POST", "/api/account/email-confirmation"),
@@ -67,6 +67,20 @@ pub const SIGNED_IN_API_ROUTES: [(&str, &str); 79] = [
     (
         "DELETE",
         "/api/diagrams/some-diagram/discussions/some-thread",
+    ),
+    ("GET", "/api/diagrams/some-diagram/proposals"),
+    ("GET", "/api/diagrams/some-diagram/proposals/some-proposal"),
+    (
+        "DELETE",
+        "/api/diagrams/some-diagram/proposals/some-proposal",
+    ),
+    (
+        "POST",
+        "/api/diagrams/some-diagram/proposals/some-proposal/decline",
+    ),
+    (
+        "POST",
+        "/api/diagrams/some-diagram/proposals/some-proposal/reopen",
     ),
     ("POST", "/api/diagrams/some-diagram/versions"),
     ("GET", "/api/diagrams/some-diagram/versions"),
@@ -173,6 +187,7 @@ pub fn every_signed_in_request(team_id: &str) -> Vec<(Method, String)> {
             .replace("{version_id}", "some-version")
             .replace("{thread_id}", "some-thread")
             .replace("{message_id}", "some-message")
+            .replace("{proposal_id}", "some-proposal")
             .replace("{group_id}", "some-group")
             .replace("{folder_id}", "some-folder")
             .replace("{invitation_id}", "some-invitation")

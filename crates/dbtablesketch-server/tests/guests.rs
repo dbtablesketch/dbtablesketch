@@ -25,6 +25,7 @@ use common::sharing_server::{
     fake_png, own_page_request,
 };
 use common::team_server::{MEMBER_USER_ID, MISSING_TEAM_ID, TeamServer, grant_path};
+use common::v1_proposals::add_proposal_sent_by;
 
 /// A name that is in no answer by chance, as the short name of the test server's team could be.
 const TEAM_NAME: &str = "Quartz Harbor Works";
@@ -116,6 +117,7 @@ struct SecretiveTeam {
     group_id: String,
     version_id: String,
     thread_id: String,
+    proposal_id: String,
     share_id: String,
 }
 
@@ -169,11 +171,15 @@ impl SecretiveTeam {
             MEMBER_USER_ID,
         )
         .await;
+        // Theirs too, for the same reason.
+        let proposal_id = numbered_id(0xe0);
+        add_proposal_sent_by(&team_server.server, &proposal_id, MEMBER_USER_ID).await;
         Self {
             team_server,
             group_id,
             version_id,
             thread_id,
+            proposal_id,
             share_id,
         }
     }
@@ -207,6 +213,7 @@ impl SecretiveTeam {
             .replace("{thread_id}", &self.thread_id)
             // The discussion's one message has its id.
             .replace("{message_id}", &self.thread_id)
+            .replace("{proposal_id}", &self.proposal_id)
             .replace("{user_id}", COLLEAGUE_USER_ID)
             .replace("{group_id}", &self.group_id)
             .replace("{folder_id}", "some-folder")
