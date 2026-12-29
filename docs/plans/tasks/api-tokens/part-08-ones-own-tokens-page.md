@@ -17,6 +17,8 @@ Making, copying and ending a token takes no explanation.
 - Asking for the password or for TM-08.9's sign-in: Delete account does both (`grep -rln sign_in_again apps/web/src/lib/`).
 - After the sign-in at the provider the page is loaded anew: what was typed for the token is gone unless it is kept in the session storage, without anything secret.
 - The token lives in the component's memory alone: never in an address, a storage, a toast or an error.
+- `CHANGELOG.md` and the texts of the page say only what works: a token lists diagrams and reads what one is; schemas, making diagrams and agents come later.
+- Begin with the check runs of `0ed17ad4`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
