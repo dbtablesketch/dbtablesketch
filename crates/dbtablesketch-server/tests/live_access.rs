@@ -79,6 +79,11 @@ fn can_change_access(kind: AuditKind) -> bool {
         // A value fills the team at the next sign-in, which tells of it.
         | AuditKind::ClaimValueAdded
         | AuditKind::ClaimValueRemoved
+        // An API token opens no live connection.
+        | AuditKind::ApiTokenCreated
+        | AuditKind::ApiTokenRevoked
+        | AuditKind::AccountApiTokenCreated
+        | AuditKind::AccountApiTokenRevoked
         | AuditKind::TeamLogExported
         | AuditKind::InstanceLogExported => false,
     }

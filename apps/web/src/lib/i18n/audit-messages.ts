@@ -44,6 +44,8 @@ export const auditMessages = {
   somebody: "somebody",
   roles: { member: "member", admin: "admin", owner: "owner" },
   visibilities: { private: "private", public: "public" },
+  tokenScopes: { read: "read only", read_write: "read and write" },
+  unnamedToken: "without a name",
   on: "On",
   off: "Off",
   emptyValue: "nothing",
@@ -67,6 +69,8 @@ export const auditMessages = {
     claim_value_removed: "People from the provider no longer taken in",
     invitation_created: "Invited to the team",
     invitation_revoked: "Team invitation revoked",
+    api_token_created: "API token made",
+    api_token_revoked: "API token revoked",
     diagram_access_given: "Diagram access given",
     diagram_access_changed: "Diagram access changed",
     diagram_access_removed: "Diagram access removed",
@@ -87,6 +91,8 @@ export const auditMessages = {
     account_role_changed: "Server admin made or removed",
     account_invitation_created: "Invited to this server",
     account_invitation_revoked: "Server invitation revoked",
+    account_api_token_created: "Personal API token made",
+    account_api_token_revoked: "Personal API token revoked",
     signed_in: "Signed in",
     sign_in_failed: "Sign-in failed",
     signed_out_everywhere: "Signed out everywhere",
@@ -139,6 +145,16 @@ export const auditMessages = {
       `${actor} invited ${invited} to the team as ${role}`,
     invitationRevoked: (actor: string, role: string) =>
       `${actor} revoked an invitation to the team as ${role}`,
+    teamTokenCreated: (person: string, token: string, scope: string) =>
+      `${person} made the API token ${token} for the team: ${scope}`,
+    teamTokenRevoked: (actor: string, person: string, token: string) =>
+      `${actor} revoked the API token ${token} of ${person} for the team`,
+    ownTeamTokenRevoked: (person: string, token: string) =>
+      `${person} revoked their own API token ${token} for the team`,
+    personalTokenCreated: (person: string, token: string, scope: string) =>
+      `${person} made the API token ${token} for their own diagrams: ${scope}`,
+    personalTokenRevoked: (person: string, token: string) =>
+      `${person} revoked the API token ${token} for their own diagrams`,
     accessGiven: (actor: string, who: string, diagram: string, level: string) =>
       `${actor} gave ${who} access to ${diagram}: ${level}`,
     ownAccessGiven: (person: string, diagram: string, level: string) =>

@@ -11,16 +11,11 @@ use axum::http::header::{
 use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::error::AppError;
 use dbtablesketch_server::features::access::level::{AccessLevel, LevelCheck};
-use dbtablesketch_server::features::access::route_rules::{DIAGRAM_PATH, ROUTE_RULES};
 use dbtablesketch_server::features::auth::session_service::session_token_hash;
 use dbtablesketch_server::features::embeds::repository::NewEmbedToken;
 use dbtablesketch_server::features::embeds::service::{
     EMBED_TOKEN_LIFETIME, EMBED_TOKENS_PER_SESSION,
 };
-use dbtablesketch_server::features::instance::route_rules::{
-    INSTANCE_PATH, INSTANCE_ROUTE_RULES, InstanceRightsRow,
-};
-use dbtablesketch_server::features::teams::route_rules::{TEAM_PATH, TEAM_ROUTE_RULES};
 use serde_json::json;
 use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
@@ -31,7 +26,7 @@ use common::embed_requests::{embed_tokens_path, issue_embed_token, read_embedded
 use common::sharing_server::{
     Answer, LIBRARY_DOCUMENT, LIBRARY_ID, MEMBER_EMAIL, SharingServer, session_token,
 };
-use common::signed_in_routes::SIGNED_IN_API_ROUTES;
+use common::signed_in_routes::every_signed_in_request;
 use common::team_server::{MEMBER_USER_ID, TeamServer};
 use common::user_requests::{send_suspension, session_status, sign_in};
 use common::{fixed_now, valid_password};
@@ -273,46 +268,8 @@ async fn sh_05_5_every_other_route_that_needs_a_user_answers_401_to_a_token() {
     let server = &team_server.server;
     let token = issue_embed_token(server, LIBRARY_ID, &server.owner_token).await;
 
-    let mut requests: Vec<(Method, String)> = Vec::new();
-    for rule in ROUTE_RULES {
-        let path = format!("/api{DIAGRAM_PATH}{}", rule.path);
-        requests.push((rule.method.clone(), path));
-    }
-    for rule in TEAM_ROUTE_RULES {
-        let path = format!("/api{TEAM_PATH}{}", rule.path);
-        requests.push((rule.method.clone(), path));
-    }
-    for rule in INSTANCE_ROUTE_RULES {
-        if rule.row != InstanceRightsRow::Anyone {
-            let path = format!("/api{INSTANCE_PATH}{}", rule.path);
-            requests.push((rule.method.clone(), path));
-        }
-    }
-    let other_routes = [
-        ("GET", "/api/diagrams"),
-        ("POST", "/api/diagrams"),
-        ("PATCH", "/api/account"),
-        ("DELETE", "/api/account"),
-        ("POST", "/api/account/password"),
-    ];
-    for (method, path) in SIGNED_IN_API_ROUTES.into_iter().chain(other_routes) {
-        let method = method.parse().expect("the method is valid");
-        requests.push((method, path.to_owned()));
-    }
-
     let contents_before = server.database.contents().await;
-    for (method, path) in requests {
-        let path = path
-            .replace("{diagram_id}", LIBRARY_ID)
-            .replace("{team_id}", &team_server.team_id)
-            .replace("{user_id}", MEMBER_USER_ID)
-            .replace("{version_id}", "some-version")
-            .replace("{thread_id}", "some-thread")
-            .replace("{message_id}", "some-message")
-            .replace("{group_id}", "some-group")
-            .replace("{folder_id}", "some-folder")
-            .replace("{invitation_id}", "some-invitation");
-        assert!(!path.contains('{'), "fill in every id of {path}");
+    for (method, path) in every_signed_in_request(&team_server.team_id) {
         // Neither where the token belongs nor in the place of a session's.
         for (header_name, header_value) in [
             (AUTHORIZATION, format!("Bearer {token}")),

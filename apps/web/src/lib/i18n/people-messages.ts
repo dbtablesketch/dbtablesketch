@@ -173,6 +173,12 @@ export const peopleMessages = {
     linkText: "See who came, left and was given access, and who changed it.",
     link: "See the audit log",
   },
+  /** The way from a team's page to the API tokens that open it (AP-01.8). */
+  teamTokens: {
+    heading: "API tokens",
+    linkText: "See which programs can reach the team's diagrams, whose they are, and stop them.",
+    link: "See the API tokens",
+  },
   /** Leave in a card's menu under Shared with me (TM-06.4). */
   leaveDiagram: {
     menuItem: "Leave",

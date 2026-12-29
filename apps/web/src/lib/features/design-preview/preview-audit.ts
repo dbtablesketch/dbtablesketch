@@ -32,6 +32,8 @@ const pendingInvitation = {
   isDeleted: false,
 };
 const usedInvitation = { ...pendingInvitation, id: previewId(41), name: null, isDeleted: true };
+const apiToken = { type: "api_token", id: previewId(50), name: null, isDeleted: false };
+const scriptToken = { name: "Schema script", scope: "read", expires_at: "2027-03-13T09:30:00Z" };
 const setting = (key: string) => ({ type: "setting", id: key, name: null, isDeleted: false });
 const account = (person: AuditPerson) => ({
   type: "user",
@@ -129,6 +131,23 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   invitation_revoked: [
     { person: cleo, subject: usedInvitation, details: { role: { old: "admin", new: null } } },
+  ],
+  api_token_created: [
+    {
+      person: bea,
+      subject: apiToken,
+      concernedPerson: bea,
+      details: { api_token: scriptToken },
+    },
+  ],
+  api_token_revoked: [
+    { person: ada, subject: apiToken, concernedPerson: bea, details: { api_token: scriptToken } },
+    {
+      person: cleo,
+      subject: apiToken,
+      concernedPerson: cleo,
+      details: { api_token: scriptToken },
+    },
   ],
   diagram_access_given: [
     {
@@ -232,6 +251,17 @@ const sampleEvents: Record<AuditKind, SampleEvent[]> = {
   ],
   account_invitation_created: [{ person: ada, subject: pendingInvitation }],
   account_invitation_revoked: [{ person: ada, subject: usedInvitation }],
+  account_api_token_created: [
+    {
+      person: bea,
+      subject: apiToken,
+      concernedPerson: bea,
+      details: { api_token: { ...scriptToken, scope: "read_write" } },
+    },
+  ],
+  account_api_token_revoked: [
+    { person: bea, subject: apiToken, concernedPerson: bea, details: { api_token: scriptToken } },
+  ],
   account_suspended: [{ person: ada, subject: account(gustav) }],
   account_unsuspended: [{ person: ada, subject: account(gustav) }],
   account_role_changed: [

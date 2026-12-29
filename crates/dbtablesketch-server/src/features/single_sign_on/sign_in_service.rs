@@ -27,7 +27,7 @@ use super::team_memberships::ProviderVisit;
 use crate::error::AppError;
 use crate::features::accounts::repository::User;
 use crate::features::auth::clock::Clock;
-use crate::features::auth::guards::{SIGN_IN_PAGE_PATH, percent_encoded_query_value};
+use crate::features::auth::guards::{SIGN_IN_PAGE_PATH, percent_encoded};
 use crate::features::auth::session_service::{
     SessionService, StartedSession, seconds_until, session_token_hash,
 };
@@ -85,7 +85,7 @@ impl RefusalPage {
                 let next = next
                     .as_deref()
                     .filter(|next| *next != START_PAGE_PATH)
-                    .map(|next| format!("&next={}", percent_encoded_query_value(next)))
+                    .map(|next| format!("&next={}", percent_encoded(next)))
                     .unwrap_or_default();
                 format!("{SIGN_IN_PAGE_PATH}?error={code}{next}")
             }

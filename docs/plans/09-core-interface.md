@@ -1142,6 +1142,45 @@ Sharing (SH-01, D21, server mode only) has these requests:
   `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN`. `/s/`,
   `/embed/` and `/api/shared/` send `X-Robots-Tag: noindex`
 
+API tokens (AP-01, D29, server mode only) have these requests, each with a session and none with a
+token (AP-01.5):
+
+| Request | Who | Answer |
+| --- | --- | --- |
+| `POST /api/account/tokens` with `{ name, team_id, scope, expires_in_days, current_password }` | anybody with an account | 201 the token's fields and `token`, with `Cache-Control: no-store`; checked in this order: 400 `invalid_json`; 422 `invalid_fields`; 429 `too_many_sign_ins`; 422 `wrong_password` or 403 `sign_in_again`; 404 `not_found` for a team the person is not in |
+| `GET /api/account/tokens` | anybody with an account | 200 a list of one's own tokens, newest first |
+| `DELETE /api/account/tokens/{token_id}` | the token's person | 204; 404 `not_found`, also for another person's |
+| `GET /api/teams/{team_id}/tokens` | the team's owners and admins | 200 a list of the tokens that open the team, newest first, each also with `person` as `{ id, name }`; 403 `forbidden`; 404 `not_found` |
+| `DELETE /api/teams/{team_id}/tokens/{token_id}` | the team's owners and admins | 204; 403 `forbidden`; 404 `not_found`, also for a token that does not open the team |
+
+- A token's fields are `id`, `name`, `team_id` (null for Personal), `scope`
+  (`read` or `read_write`), `last_characters`, `created_at`, `expires_at` and
+  `last_used_at` (null for never). Only the 201 has `token`; it is stored as a
+  hash, so nothing can show it again (AP-01.2)
+- Every field but `current_password` has to be in the request, a
+  `team_id` of null for Personal too; `current_password` is left out by an
+  account without one (TM-08.9). A field's codes are `name_required`,
+  `name_too_long`, `team_id_invalid`, `scope_invalid` and `expiry_invalid`
+- An expired token stays in both lists until it is deleted, 30 days after its end
+- `/settings/tokens` uses the first three requests and
+  `/settings/teams/<team id>/tokens` the last two (AP-01.8)
+
+The API for programs (D29, server mode only) has these requests. The file
+`crates/dbtablesketch-server/openapi/v1.json` describes each answer (AP-11), and
+tests compare it with the router's table and with the answers:
+
+| Request | Who | Answer |
+| --- | --- | --- |
+| `GET /v1/openapi.json` | anybody, no token, also while the API is closed | 200 the file, without an envelope |
+| `GET /v1/diagrams` with `limit` and `cursor` | a token with `read` | 200 `{ data, next_cursor }`; 422 `invalid_fields` |
+| `GET /v1/diagrams/{diagram_id}` | a token with `read` | 200 `{ data }`; 404 `not_found` |
+
+- With a token also 401 `unauthenticated` or `invalid_token`, and 403
+  `api_closed` or `sign_in_again`; every path answers 409 `setup_required`
+  before setup
+- A new route needs its line in `V1_ROUTE_RULES` and its description in the file;
+  a new answer field or code fails the tests until the file has it
+
 Snapshot links on a server (PG-05, PG-07, D22) have these requests, neither with
 a session:
 

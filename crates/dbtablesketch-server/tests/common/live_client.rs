@@ -4,6 +4,7 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use axum::body::Body;
 use axum::extract::FromRef;
 use axum::http::{Method, Request, StatusCode};
 use dbtablesketch_server::features::live::service::LiveService;
@@ -18,7 +19,7 @@ use tokio_tungstenite::{WebSocketStream, client_async};
 
 use super::fixed_now;
 use super::sharing_server::{
-    Answer, LIBRARY_ID, OWNER_EMAIL, SharingServer, own_page_request, send_to,
+    Answer, LIBRARY_ID, OWNER_EMAIL, SharingServer, answer_of, own_page_request, send_to,
 };
 use super::team_server::MEMBER_USER_ID;
 
@@ -89,6 +90,11 @@ impl LiveServer {
         session_token: &str,
     ) -> Answer {
         send_to(self.state.clone(), method, path, body, Some(session_token)).await
+    }
+
+    /// The same for a request that comes with something else than a session.
+    pub async fn send_request(&self, request: Request<Body>) -> Answer {
+        answer_of(self.state.clone(), request).await
     }
 
     /// Gives the member this level, and none with `None`.

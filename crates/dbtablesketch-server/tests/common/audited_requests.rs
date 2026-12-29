@@ -15,7 +15,7 @@ use super::account_requests::{
 use super::diagram_requests::RouteServer;
 use super::email_server::mail_password;
 use super::sharing_server::{Answer, MEMBER_EMAIL, OWNER_EMAIL, SharingServer};
-use super::team_requests::{member_sends, start_with_colleagues};
+use super::team_requests::{TOKEN_HASH, member_sends, start_with_colleagues};
 use super::team_server::MEMBER_USER_ID;
 use super::{instance_requests, valid_password};
 
@@ -47,6 +47,7 @@ const FORBIDDEN_TEXTS: &[(&str, &str)] = &[
     ("a version's name", "Owner"),
     ("another version's name", "Member"),
     ("a tagged version's name", "Checked"),
+    ("the hash of an API token", TOKEN_HASH),
 ];
 
 /// The secrets an answer gives: the token of an invitation's link and a share id.

@@ -33,13 +33,13 @@ impl From<AuditPerson> for AuditPersonBody {
 /// What an event is about.
 #[derive(Debug, Serialize)]
 pub struct AuditSubjectBody {
-    /// `team`, `user`, `group`, `invitation`, `diagram`, `setting` or `instance`.
+    /// `team`, `user`, `group`, `invitation`, `diagram`, `api_token`, `setting` or `instance`.
     #[serde(rename = "type")]
     pub subject_type: String,
     /// Its id, or a setting's key.
     pub id: String,
     /// The name it has now, for an invitation the email while it is pending. Null for a setting and
-    /// the instance, which have none.
+    /// the instance, which have none, and for an API token, whose name is in the details.
     pub name: Option<String>,
     /// Whether it is gone: deleted, or for an invitation used, revoked or expired.
     pub is_deleted: bool,
@@ -73,9 +73,13 @@ pub struct AuditEventBody {
 impl AuditEventBody {
     /// The event as the API answers it.
     pub fn from_event(event: RecordedEvent) -> Result<Self, AppError> {
-        let has_no_name = [AuditSubject::Setting, AuditSubject::Instance]
-            .iter()
-            .any(|subject| subject.as_str() == event.subject_type);
+        let has_no_name = [
+            AuditSubject::ApiToken,
+            AuditSubject::Setting,
+            AuditSubject::Instance,
+        ]
+        .iter()
+        .any(|subject| subject.as_str() == event.subject_type);
         Ok(Self {
             id: event.id,
             at: wire_time(event.at)?,

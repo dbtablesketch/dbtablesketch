@@ -236,6 +236,12 @@ src/
 │   ├── proposals/          sending, reviewing and applying proposed changes, Phase 4 (D30)
 │   ├── api_tokens/         making, checking and revoking tokens, Phase 4 (D29)
 │   ├── api/                `/v1`: its routes, answers and entity tags over the services above, Phase 4 (D29)
+│   │   ├── route_rules.rs  every route with its row T1 to T6; V1Router builds none without one
+│   │   ├── token_bearer.rs the check in front of each route, and the person a handler gets
+│   │   ├── json_body.rs    a JSON body with its refusals
+│   │   ├── routes.rs
+│   │   ├── handlers.rs
+│   │   └── dto.rs          the `data` envelope and the promised answers
 │   ├── mcp/                `/mcp`: the tools over the same services, with `rmcp`, Phase 4 (D31)
 │   └── assistant/          settings, one question with its requests, checks and limits; port AssistantProvider, Phase 4 (D32)
 └── infrastructure/         adapters that implement the ports

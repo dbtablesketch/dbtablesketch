@@ -60,6 +60,12 @@ export class AccountClient {
     return answer.user;
   }
 
+  /** Whether this server's API for programs is on (AP-10.8), which `GET /api/account` says too. */
+  async readIsApiOpen(): Promise<boolean> {
+    const answer = await this.#requester.send<{ api_open: boolean }>("GET", "/api/account");
+    return answer.api_open;
+  }
+
   /** `PATCH /api/account` with only the given fields; answers the user as stored now. */
   async updateProfile(changes: ProfileChanges): Promise<AccountUser> {
     const body: Record<string, string> = {};

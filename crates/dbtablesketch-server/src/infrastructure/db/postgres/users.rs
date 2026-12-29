@@ -3,6 +3,7 @@
 use async_trait::async_trait;
 use sqlx::PgConnection;
 
+use super::api_tokens::delete_api_tokens;
 use super::audit_events::insert_audit_event;
 use super::{PostgresDatabase, end_sessions};
 use crate::error::AppError;
@@ -89,9 +90,11 @@ impl InstanceUserRepository for PostgresDatabase {
             .execute(&mut *transaction)
             .await
             .map_err(AppError::internal)?;
-        // Once more, for a session that started before the person was locked.
+        // Once more, for a session that started before the person was locked. The API tokens go only
+        // now, since storing one locks the person first.
         if is_suspended {
             end_sessions(&mut transaction, user_id, "").await?;
+            delete_api_tokens(&mut transaction, user_id).await?;
         }
         let event = AuditEvent::of_instance(
             AuditKind::of_suspension(is_suspended),

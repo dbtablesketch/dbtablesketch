@@ -2,6 +2,7 @@
 //! the SQLite adapter's behavior value for value (decision D3 of the server-postgres plan).
 
 mod account_deletion;
+mod api_tokens;
 mod audit_events;
 mod batches;
 mod diagram_moves;
@@ -38,7 +39,10 @@ use self::documents::read_removed_objects;
 use self::invitations::find_by_token_hash;
 use self::place_locks::PlaceLock;
 use self::users::lock_admin_changes;
-use super::diagram_list_sql::{DiagramListRow, diagram_list_entries, list_statement};
+use super::diagram_list_sql::{
+    DiagramListRow, POSTGRES_PAGE, diagram_list_entries, diagram_list_entry, list_statement,
+    one_in_place_statement, page_start,
+};
 use super::document_sql::{self, missing_batches};
 use super::email_confirmation_sql;
 use super::user_list_sql;
@@ -63,8 +67,8 @@ use crate::features::auth::repository::{
 };
 use crate::features::diagrams::place::{MoveCheck, MoveOutlook};
 use crate::features::diagrams::repository::{
-    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramRepository, NewDiagram,
-    SaveOutcome, StoredDiagram, ThumbnailOutcome,
+    CreateOutcome, DiagramChange, DiagramListEntry, DiagramPlace, DiagramPosition,
+    DiagramRepository, NewDiagram, SaveOutcome, StoredDiagram, ThumbnailOutcome,
 };
 use crate::features::diagrams::service::diagram_not_found;
 use crate::features::health::HealthCheck;
@@ -996,6 +1000,48 @@ impl DiagramRepository for PostgresDatabase {
             .await
             .map_err(AppError::internal)?;
         diagram_list_entries(rows)
+    }
+
+    async fn list_page(
+        &self,
+        user_id: &str,
+        team_id: Option<&str>,
+        after: Option<&DiagramPosition>,
+        most: i64,
+    ) -> Result<Vec<DiagramListEntry>, AppError> {
+        let (after_time, after_id) = page_start(after)?;
+        let mut query = sqlx::query_as::<_, DiagramListRow>(POSTGRES_PAGE.of_place(team_id))
+            .bind(user_id)
+            .bind(after_time)
+            .bind(after_id)
+            .bind(most);
+        if let Some(team_id) = team_id {
+            query = query.bind(team_id);
+        }
+        let rows = query
+            .fetch_all(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        rows.into_iter().map(diagram_list_entry).collect()
+    }
+
+    async fn find_in_place(
+        &self,
+        user_id: &str,
+        team_id: Option<&str>,
+        diagram_id: &str,
+    ) -> Result<Option<DiagramListEntry>, AppError> {
+        let mut query = sqlx::query_as::<_, DiagramListRow>(one_in_place_statement(team_id))
+            .bind(user_id)
+            .bind(diagram_id);
+        if let Some(team_id) = team_id {
+            query = query.bind(team_id);
+        }
+        let row = query
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(AppError::internal)?;
+        row.map(diagram_list_entry).transpose()
     }
 
     async fn set_favorite(

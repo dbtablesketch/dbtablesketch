@@ -1,15 +1,12 @@
 //! The secret a private embed reads its diagram with (SH-05.4).
 
 use axum::http::HeaderMap;
-use axum::http::header::AUTHORIZATION;
 
 use crate::error::AppError;
 use crate::features::auth::session_service::{
     SESSION_TOKEN_BYTES, random_token_text, session_token_hash,
 };
-
-/// The scheme of the `Authorization` header a token comes in, matched without case (RFC 9110).
-const BEARER_SCHEME: &str = "bearer";
+use crate::features::bearer::bearer_text;
 
 /// An embed's token: 32 random bytes from the operating system as 64 lowercase hex characters, as a
 /// session's. Whoever has it can read the diagram, so it is not `Debug`.
@@ -32,12 +29,7 @@ impl EmbedToken {
 
     /// The token in the request's `Authorization: Bearer <token>`, `None` without one.
     pub fn from_headers(headers: &HeaderMap) -> Option<Self> {
-        let credentials = headers.get(AUTHORIZATION)?.to_str().ok()?;
-        let (scheme, token) = credentials.split_once(' ')?;
-        if !scheme.eq_ignore_ascii_case(BEARER_SCHEME) {
-            return None;
-        }
-        Self::parse(token.trim())
+        Self::parse(&bearer_text(headers)?)
     }
 
     /// The token as the frame sends it.
@@ -54,6 +46,7 @@ impl EmbedToken {
 #[cfg(test)]
 mod tests {
     use axum::http::HeaderValue;
+    use axum::http::header::AUTHORIZATION;
 
     use super::*;
 
