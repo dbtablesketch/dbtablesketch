@@ -115,6 +115,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - Not run yet, CI runs them for the first time: `tests/proposal_patches.rs` and the three unit tests in `tried_patch.rs`; and what part 1 named, on SQLite.
 - CI: open on this part's commits. On `7169fa8d`, which the part began with, `server tests (PostgreSQL 15)` passed and `rust (ubuntu-latest)` failed without a failed test: the runner had no space left while it built the test programs. That job builds with line tables alone now (`CARGO_PROFILE_DEV_DEBUG` in `ci.yml`), so part 1's tests on SQLite have yet to run to their end. Not measured how much room that gives; if it happens again, the PostgreSQL job may need the same. `server e2e` had not ended when this part pushed.
 - For every part: push nothing until `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit the part began with have ended, so that each part's tests run to their end once.
+- Checked by the adviser on 2026-12-30: the commits, `try_patch`, the shared core session, the refusals and the tests were read; the tests run on `c2ae40dc`.
 - Left: parts 3 to 8.
 - Decisions: D1 to D12, D12 new.
 - Files: `features/proposals/tried_patch.rs`, `features/diagram_making/core_session.rs`, `made_diagram.rs`, `error.rs`, `tests/proposal_patches.rs`.

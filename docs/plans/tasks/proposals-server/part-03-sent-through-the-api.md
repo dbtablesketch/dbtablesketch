@@ -20,6 +20,11 @@ A program sends a change and follows what became of it.
 - `json_unless_held` (`crates/dbtablesketch-server/src/features/api/reference.rs`) makes the tag from the answer's text, so a decision and the expiry change it by themselves.
 - The keys of `api-creating` (`crates/dbtablesketch-server/src/features/api/idempotency.rs`): the same key for another route is `idempotency_key_reused`, so what the row compares has to hold the route too.
 - An error's codes are an `enum` in the description, and `scripts/ci/openapi-codes-met.ts` wants each met by a test. `example_path` needs a value for `{proposal_id}`.
+- Push nothing until the jobs `rust (ubuntu-latest)` and `server tests (PostgreSQL 15)` on the commit named below have ended: the tests of parts 1 and 2 on SQLite run there to their end for the first time, if line tables alone leave the disk enough room. If the disk is full again, look at its annotation (`gh api repos/shibbirweb/dbtablesketch/check-runs/<id>/annotations`) and free room in the job.
+- A patch must not grow without a bound while it is tried. `table.duplicate` copies the sample rows, so a small patch can make a document of many gigabytes in memory before anybody looks at its size, through `try_patch` and through `POST /v1/diagrams`, which is on `develop` already. Bound it before the memory is used, for both ways in one place (in the core's review and apply of a sent patch, or in the check before it: the size a duplicate adds can be counted from the document), with a Rust test that a patch of many copies of a table with many rows is refused quickly with `schema_too_large`. Live batches of the editor keep their own rule, which is not this part's.
+- A tried document over `max_diagram_bytes` is refused at sending with `diagram_too_large`, as live batches are: such a proposal could never be applied.
+- `assistant-server` (#1366) runs beside this part, in `features/assistant/`: leave that folder alone.
+- Begin with the check runs of `c2ae40dc`. The handover commit after it is only local, so that this run goes on: your first push takes it along and cancels the run. Before that push, read once more what has failed there, and push as rarely as you can.
 
 ## Code
 
