@@ -40,11 +40,8 @@ const slidesByEdition = {
   server: [...serverSlides, ...showcaseSlides],
 };
 
-/** From tablet width up, 7 tabs in a row, and for a server 6, then 11; the last row is centered. */
-const tabListClassNames = {
-  browser: "sm:max-w-3xl sm:*:w-[calc(100%/7-0.75rem)]",
-  server: "sm:max-w-6xl sm:*:w-[calc(100%/6-0.75rem)] lg:*:w-[calc(100%/11-0.75rem)]",
-};
+/** From tablet width up, 7 tabs in a row; for a server, its own stand in a row above the others. */
+const tabListClassName = "sm:max-w-3xl sm:*:w-[calc(100%/7-0.75rem)]";
 
 /**
  * The slideshow for either way to run the app. The switch shows only when a release has the
@@ -101,7 +98,7 @@ export function EditionShowcase({ hasServer }: { hasServer: boolean }) {
         edition={edition}
         tabListName={edition === "server" ? "Self-Hosted features" : "Browser features"}
         demoName="the slides"
-        tabListClassName={tabListClassNames[edition]}
+        tabListClassName={tabListClassName}
       />
     </>
   );

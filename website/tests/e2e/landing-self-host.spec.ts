@@ -70,7 +70,9 @@ test.describe("Landing page self-hosting", () => {
       // The command is the one the Download page shows, from the same source.
       await selfHost.click();
       await expect(page).toHaveURL(new RegExp(`${downloadPath}$`));
-      await expect(page.getByTestId("docker-command-text")).toHaveText(dockerCommand);
+      await expect(
+        page.getByTestId("docker-command").locator("[data-self-host-command]"),
+      ).toHaveText(dockerCommand);
     },
   );
 

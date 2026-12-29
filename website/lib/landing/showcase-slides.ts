@@ -149,6 +149,30 @@ export const serverSlides: readonly ShowcaseSlide[] = [
     isServerOnly: true,
     durationMs,
   },
+  {
+    id: "server-public",
+    label: "Public link",
+    title: "Show it to anyone, without an account",
+    description:
+      "Send a link. Visitors look around, open each table and read the docs, but change nothing.",
+    imageDescription:
+      "The page a visitor sees at a public link: the diagram marked View only, and the columns and indexes of the orders table beside it.",
+    focus: "100% 50%",
+    isServerOnly: true,
+    durationMs,
+  },
+  {
+    id: "server-embed",
+    label: "Embed",
+    title: "Live in your wiki and docs",
+    description:
+      "Put the diagram into any page that takes an embed. It follows every save, so nobody reads an old picture.",
+    imageDescription:
+      "A page of a team's handbook called The shop's database, with the whole diagram inside it, to move around and zoom.",
+    focus: "0% 50%",
+    isServerOnly: true,
+    durationMs,
+  },
 ];
 
 /** The soft colors behind the slides: the cool ones among the app's table colors. */

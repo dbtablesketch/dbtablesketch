@@ -2,6 +2,7 @@
 
 import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon } from "lucide-react";
 import {
+  Fragment,
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
@@ -330,51 +331,58 @@ export function FeatureShowcase({
         >
           {slides.map((slide, index) => {
             const isShown = index === frameIndex;
+            const isLastServerSlide =
+              slide.isServerOnly === true && slides[index + 1]?.isServerOnly !== true;
             return (
-              <button
-                key={slide.id}
-                ref={(button) => {
-                  tabButtons.current[index] = button;
-                }}
-                type="button"
-                role="tab"
-                id={`${showcaseId}-tab-${slide.id}`}
-                aria-selected={isShown}
-                aria-controls={`${showcaseId}-panel`}
-                tabIndex={isShown ? 0 : -1}
-                onClick={() => goTo(index)}
-                className={cn(
-                  "flex flex-col gap-2 py-2 text-sm font-medium transition-colors max-sm:min-h-11 max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:px-3",
-                  isShown
-                    ? "font-semibold text-fd-foreground max-sm:border-blueprint/40 max-sm:bg-blueprint-soft"
-                    : "text-fd-muted-foreground hover:text-fd-foreground",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="block h-0.5 w-full overflow-hidden rounded-full bg-fd-border max-sm:hidden"
+              <Fragment key={slide.id}>
+                <button
+                  ref={(button) => {
+                    tabButtons.current[index] = button;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`${showcaseId}-tab-${slide.id}`}
+                  aria-selected={isShown}
+                  aria-controls={`${showcaseId}-panel`}
+                  tabIndex={isShown ? 0 : -1}
+                  onClick={() => goTo(index)}
+                  className={cn(
+                    "flex flex-col gap-2 py-2 text-sm font-medium transition-colors sm:max-md:text-xs max-sm:min-h-11 max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:px-3",
+                    isShown
+                      ? "font-semibold text-fd-foreground max-sm:border-blueprint/40 max-sm:bg-blueprint-soft"
+                      : "text-fd-muted-foreground hover:text-fd-foreground",
+                  )}
                 >
-                  {isShown && (
-                    <span
-                      key={String(isRunning)}
-                      className={cn(
-                        "block h-full",
-                        slide.isServerOnly ? "bg-self-hosted" : "bg-blueprint",
-                        isRunning && "showcase-progress",
-                      )}
-                      style={{ animationDuration: `${slide.durationMs}ms` }}
-                    />
-                  )}
-                </span>
-                <span className="whitespace-nowrap">
-                  {slide.isServerOnly && (
-                    <span aria-hidden="true" className="text-self-hosted">
-                      +{" "}
-                    </span>
-                  )}
-                  {slide.label}
-                </span>
-              </button>
+                  <span
+                    aria-hidden="true"
+                    className="block h-0.5 w-full overflow-hidden rounded-full bg-fd-border max-sm:hidden"
+                  >
+                    {isShown && (
+                      <span
+                        key={String(isRunning)}
+                        className={cn(
+                          "block h-full",
+                          slide.isServerOnly ? "bg-self-hosted" : "bg-blueprint",
+                          isRunning && "showcase-progress",
+                        )}
+                        style={{ animationDuration: `${slide.durationMs}ms` }}
+                      />
+                    )}
+                  </span>
+                  <span className="whitespace-nowrap">
+                    {slide.isServerOnly && (
+                      <span aria-hidden="true" className="text-self-hosted">
+                        +{" "}
+                      </span>
+                    )}
+                    {slide.label}
+                  </span>
+                </button>
+                {/* Starts a new row, so the server's own tabs stand together. */}
+                {isLastServerSlide && index < slideCount - 1 && (
+                  <span aria-hidden="true" className="max-sm:hidden" style={{ width: "100%" }} />
+                )}
+              </Fragment>
             );
           })}
         </div>
