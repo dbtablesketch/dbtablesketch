@@ -1,37 +1,47 @@
+import type { ReactNode } from "react";
+
 import { DbTableSketchLogo } from "@/components/dbtablesketch-logo";
-import { exportFormats, importFormats, type ProductFormat } from "@/lib/landing/product-facts";
+import { exportFormatGroups, exportFormats, importFormats } from "@/lib/landing/product-facts";
 
 import { SectionHeading } from "./section-heading";
 
-type FormatListCardProps = {
-  /** Import lists what goes in, export what comes out; it names the list's data attributes. */
-  direction: "import" | "export";
+type FormatTableProps = {
   headingId: string;
   tableName: string;
-  formats: readonly ProductFormat[];
+  /** What the table holds, such as `4 rows`. */
+  size: string;
+  children: ReactNode;
 };
 
-/**
- * The formats going one way, drawn as a table of rows. Each row carries the format's id
- * (`data-import-format` or `data-export-format`), which the landing page tests count (WS-02.3).
- */
-function FormatListCard({ direction, headingId, tableName, formats }: FormatListCardProps) {
-  const rowLabel = formats.length === 1 ? "row" : "rows";
+/** The frame of a list of formats, drawn as a database table: its name and size on top. */
+function FormatTable({ headingId, tableName, size, children }: FormatTableProps) {
   return (
     <div className="overflow-hidden rounded-lg border bg-fd-card font-mono text-sm shadow-sm">
       <h3
         id={headingId}
         className="border-b bg-blueprint-soft px-4 py-2 text-xs font-normal text-fd-foreground"
       >
-        {tableName} · {formats.length} {rowLabel}
+        {tableName} · {size}
       </h3>
-      <ul data-format-list={direction} aria-labelledby={headingId}>
-        {formats.map((format) => (
-          <li
-            key={format.id}
-            {...{ [`data-${direction}-format`]: format.id }}
-            className="border-b px-4 py-2.5 last:border-b-0 even:bg-row-alternate"
-          >
+      {children}
+    </div>
+  );
+}
+
+const formatRowClassName = "border-b px-4 py-2.5 last:border-b-0 even:bg-row-alternate";
+
+/** What import reads, one row per format. The landing page tests count the rows (WS-02.3). */
+function ImportFormatTable() {
+  const headingId = "import-formats-heading";
+  return (
+    <FormatTable
+      headingId={headingId}
+      tableName="import_formats"
+      size={`${importFormats.length} rows`}
+    >
+      <ul data-format-list="import" aria-labelledby={headingId}>
+        {importFormats.map((format) => (
+          <li key={format.id} data-import-format={format.id} className={formatRowClassName}>
             <span className="block font-semibold text-fd-foreground">{format.name}</span>
             <span className="block font-sans text-xs text-fd-muted-foreground">
               {format.detail}
@@ -39,7 +49,42 @@ function FormatListCard({ direction, headingId, tableName, formats }: FormatList
           </li>
         ))}
       </ul>
-    </div>
+    </FormatTable>
+  );
+}
+
+/**
+ * What export writes, one row per kind with its formats as badges, so the table stays about as
+ * tall as the import one. The landing page tests count the badges (WS-02.3).
+ */
+function ExportFormatTable() {
+  const headingId = "export-formats-heading";
+  return (
+    <FormatTable
+      headingId={headingId}
+      tableName="export_formats"
+      size={`${exportFormats.length} formats`}
+    >
+      <ul data-format-list="export" aria-labelledby={headingId}>
+        {exportFormatGroups.map((group) => (
+          <li key={group.id} data-export-group={group.id} className={formatRowClassName}>
+            <span className="block font-semibold text-fd-foreground">{group.name}</span>
+            <ul aria-label={group.name} className="my-1.5 flex flex-wrap gap-1.5">
+              {group.formats.map((format) => (
+                <li
+                  key={format.id}
+                  data-export-format={format.id}
+                  className="rounded border bg-fd-background px-1.5 py-0.5 text-[11px] text-fd-foreground"
+                >
+                  {format.name}
+                </li>
+              ))}
+            </ul>
+            <span className="block font-sans text-xs text-fd-muted-foreground">{group.detail}</span>
+          </li>
+        ))}
+      </ul>
+    </FormatTable>
   );
 }
 
@@ -68,12 +113,7 @@ export function HowItWorksSection() {
         description="Bring in the schema you have, edit it, then take it out as SQL, migrations for your framework, documentation or an image."
       />
       <div className="mt-10 grid gap-0 lg:grid-cols-[minmax(0,1fr)_4rem_auto_4rem_minmax(0,1fr)] lg:items-center">
-        <FormatListCard
-          direction="import"
-          headingId="import-formats-heading"
-          tableName="import_formats"
-          formats={importFormats}
-        />
+        <ImportFormatTable />
         <FormatFlowLine />
         <div className="blueprint-grid flex flex-col items-center gap-3 rounded-xl border-2 border-blueprint bg-fd-card px-8 py-8 text-center shadow-sm ring-4 ring-blueprint/15">
           <DbTableSketchLogo className="size-12 rounded-lg" />
@@ -81,12 +121,7 @@ export function HowItWorksSection() {
           <p className="font-mono text-xs text-fd-muted-foreground">your diagram, in the browser</p>
         </div>
         <FormatFlowLine />
-        <FormatListCard
-          direction="export"
-          headingId="export-formats-heading"
-          tableName="export_formats"
-          formats={exportFormats}
-        />
+        <ExportFormatTable />
       </div>
     </section>
   );

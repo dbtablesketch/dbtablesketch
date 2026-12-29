@@ -14,11 +14,10 @@ import {
 import type { ReactNode } from "react";
 
 import {
-  exportFormats,
+  exportFormatGroups,
   importFormats,
   importSources,
   namesInSentence,
-  sqlImportDatabases,
 } from "@/lib/landing/product-facts";
 import { cn } from "@/lib/utils";
 
@@ -79,9 +78,9 @@ function ImportAndExportScene() {
       </span>
       <span className="inline-block rotate-90 text-blueprint sm:rotate-0">&rarr;</span>
       <div className="flex max-w-56 flex-wrap justify-center gap-1.5">
-        {exportFormats.map((format) => (
-          <span key={format.id} className={chipClassName}>
-            {format.name}
+        {exportFormatGroups.map((group) => (
+          <span key={group.id} className={chipClassName}>
+            {group.name}
           </span>
         ))}
       </div>
@@ -160,7 +159,7 @@ const featureCards: FeatureCard[] = [
   {
     id: "import-and-export",
     title: "Import and export",
-    description: `Import a SQL dump from ${namesInSentence(sqlImportDatabases)}, DBML, a Rails schema.rb or a diagram saved as JSON, ${namesInSentence(importSources)}, and export ${namesInSentence(exportFormats, "and")}.`,
+    description: `Import a SQL dump, DBML, a Rails schema.rb or a diagram you saved, ${namesInSentence(importSources)}. Export SQL, migrations, documentation or an image.`,
     Icon: ArrowLeftRightIcon,
     scene: ImportAndExportScene,
     isWide: true,

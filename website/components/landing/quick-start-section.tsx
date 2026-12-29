@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 
 import { dockerRunCommand, serverAddress } from "@/lib/download/download-commands";
 import type { ShownRelease } from "@/lib/download/shown-release";
-import { exportFormats, namesInSentence, sqlImportDatabases } from "@/lib/landing/product-facts";
-import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
+import { namesInSentence, sqlImportDatabases } from "@/lib/landing/product-facts";
+import { appUrl } from "@/lib/layout.shared";
 
 import { QuickStartTabs } from "./quick-start-tabs";
 import { SectionHeading } from "./section-heading";
@@ -35,7 +35,8 @@ const browserSteps: QuickStartStep[] = [
   },
   {
     command: "export",
-    sentence: `Export it as ${namesInSentence(exportFormats, "and")}, or keep it saved in the browser.`,
+    sentence:
+      "Export it as SQL, migrations, documentation or an image, or keep it saved in the browser.",
   },
 ];
 
@@ -57,21 +58,6 @@ function dockerSteps(release: ShownRelease): QuickStartStep[] {
     },
   ];
 }
-
-const binariesSteps: QuickStartStep[] = [
-  {
-    command: "download",
-    sentence: (
-      <>
-        Get the file for your OS from the{" "}
-        <a href={downloadPageUrl} className={linkClassName}>
-          Download page
-        </a>
-        , with its size, its SHA-256 and the commands that start it.
-      </>
-    ),
-  },
-];
 
 /** A panel's steps, each a terminal-like line above its sentence; the caret ends the last one. */
 function QuickStartSteps({ panelId, steps }: { panelId: string; steps: QuickStartStep[] }) {
@@ -100,8 +86,8 @@ function QuickStartSteps({ panelId, steps }: { panelId: string; steps: QuickStar
 
 /**
  * The quick start. Without a shown release, one Browser panel, since the app runs in the browser
- * (WS-02.1). Once a release has a Docker image (WS-07.9), a real tab list: Browser, Docker with
- * WS-07.3's command, and Binaries, which links the Download page.
+ * (WS-02.1). Once a release has a Docker image (WS-07.9), a real tab list: Browser, and
+ * Docker with WS-07.3's command. Docker is the only server download it names until 1.0.0 (D33).
  */
 export function QuickStartSection({ shownRelease }: { shownRelease: ShownRelease | null }) {
   return (
@@ -122,7 +108,7 @@ export function QuickStartSection({ shownRelease }: { shownRelease: ShownRelease
           headingId="quick-start-heading"
           query="-- in your browser or on your server"
           title="Start in your browser, or self-host"
-          description="Open the app with nothing to install, or run your own server with Docker or a binary."
+          description="Open the app with nothing to install, or run your own server with Docker."
         />
       )}
       <div className="mt-10 overflow-hidden rounded-lg border bg-fd-card shadow-sm">
@@ -149,10 +135,6 @@ export function QuickStartSection({ shownRelease }: { shownRelease: ShownRelease
               {
                 id: "docker",
                 panel: <QuickStartSteps panelId="docker" steps={dockerSteps(shownRelease)} />,
-              },
-              {
-                id: "binaries",
-                panel: <QuickStartSteps panelId="binaries" steps={binariesSteps} />,
               },
             ]}
           />

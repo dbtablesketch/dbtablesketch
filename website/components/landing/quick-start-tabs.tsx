@@ -5,7 +5,7 @@ import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { WindowDots } from "./window-dots";
 
 export type QuickStartTab = {
-  /** `browser`, `docker` or `binaries`: the tab's label and the end of its ids. */
+  /** `browser` or `docker`: the tab's label and the end of its ids. */
   id: string;
   /** Rendered on the server, so every panel's text is in the page without JavaScript. */
   panel: ReactNode;
@@ -29,8 +29,8 @@ function tabIndexAfterKey(key: string, currentIndex: number, tabCount: number): 
 }
 
 /**
- * The quick start's tab list once a release has a Docker image (WS-07.9): Browser, Docker and
- * Binaries in one window frame. The first tab is selected; the others' panels are hidden by a
+ * The quick start's tab list once a release has a Docker image (WS-07.9): Browser and
+ * Docker in one window frame. The first tab is selected; the others' panels are hidden by a
  * class, which the `noscript` style undoes, so without JavaScript every panel shows, the first one
  * on top.
  */

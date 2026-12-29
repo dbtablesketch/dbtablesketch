@@ -13,7 +13,7 @@ const downloadPath = `${basePath}/download/`;
 
 test.describe("Landing page self-hosting", () => {
   test(
-    "WS-07.9 with a release the hero has Self-host and the quick start has Docker and Binaries tabs",
+    "WS-07.9 with a release the hero has Self-host and the quick start has a Docker tab",
     { tag: "@with-release" },
     async ({ page }) => {
       await page.goto(`${basePath}/`);
@@ -26,10 +26,9 @@ test.describe("Landing page self-hosting", () => {
       const tabList = quickStart.getByRole("tablist");
       await expect(tabList).toBeVisible();
       const tabs = tabList.getByRole("tab");
-      await expect(tabs).toHaveText(["browser", "docker", "binaries"]);
+      await expect(tabs).toHaveText(["browser", "docker"]);
       const browserTab = tabList.getByRole("tab", { name: "browser" });
       const dockerTab = tabList.getByRole("tab", { name: "docker" });
-      const binariesTab = tabList.getByRole("tab", { name: "binaries" });
       await expect(browserTab).toHaveAttribute("aria-selected", "true");
       await expect(browserTab).toHaveAttribute("aria-controls", "quick-start-panel-browser");
       await expect(quickStart.getByRole("tabpanel")).toHaveCount(1);
@@ -58,25 +57,19 @@ test.describe("Landing page self-hosting", () => {
       await expect(dockerPanel).toContainText("Open http://localhost:8080, where setup starts.");
 
       await page.keyboard.press("ArrowRight");
-      await expect(binariesTab).toBeFocused();
-      await expect(binariesTab).toHaveAttribute("aria-selected", "true");
-      const binariesPanel = quickStart.locator("#quick-start-panel-binaries");
-      await expect(binariesPanel).toBeVisible();
-      await expect(binariesPanel.getByRole("link", { name: "Download page" })).toHaveAttribute(
-        "href",
-        downloadPath,
-      );
-
-      await page.keyboard.press("ArrowRight");
       await expect(browserTab).toBeFocused();
       await page.keyboard.press("ArrowLeft");
-      await expect(binariesTab).toBeFocused();
+      await expect(dockerTab).toBeFocused();
       await page.keyboard.press("Home");
       await expect(browserTab).toBeFocused();
       await page.keyboard.press("End");
-      await expect(binariesTab).toBeFocused();
+      await expect(dockerTab).toBeFocused();
+
+      // Docker is the only server download the landing page names until 1.0.0.
+      expect((await quickStart.innerText()).toLowerCase()).not.toContain("binar");
 
       // Clicking a tab selects it too.
+      await browserTab.click();
       await dockerTab.click();
       await expect(dockerPanel).toBeVisible();
 
@@ -95,7 +88,7 @@ test.describe("Landing page self-hosting", () => {
       const page = await context.newPage();
       await page.goto(`${basePath}/`);
       const quickStart = page.locator("section#quick-start");
-      for (const panelId of ["browser", "docker", "binaries"]) {
+      for (const panelId of ["browser", "docker"]) {
         await expect(quickStart.locator(`#quick-start-panel-${panelId}`)).toBeVisible();
       }
       await expect(quickStart.locator("#quick-start-panel-docker")).toContainText("docker run");

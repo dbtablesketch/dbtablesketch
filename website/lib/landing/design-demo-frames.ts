@@ -37,7 +37,7 @@ export const usersTable: DemoTable = {
 };
 
 export const usersCodeLines: readonly string[] = [
-  "// people who sign in",
+  "// one account per email",
   "Table users {",
   "  id bigint [pk]",
   "  email varchar(255) [unique]",

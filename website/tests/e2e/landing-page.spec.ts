@@ -233,7 +233,7 @@ test.describe("Landing page", () => {
       await expect(importItems.nth(index)).toContainText(format.name);
     }
 
-    const exportItems = howItWorks.locator('[data-format-list="export"] > li');
+    const exportItems = howItWorks.locator('[data-format-list="export"] [data-export-format]');
     await expect(exportItems).toHaveCount(exportFormats.length);
     for (const [index, format] of exportFormats.entries()) {
       await expect(exportItems.nth(index)).toHaveAttribute("data-export-format", format.id);
@@ -314,7 +314,7 @@ test.describe("Landing page", () => {
     // tab is Browser (WS-07.9, landing-self-host.spec.ts on the fixture builds).
     const tabs = quickStart.locator("[data-quick-start-tab]");
     if (await hasShownRelease(page)) {
-      await expect(tabs).toHaveText(["browser", "docker", "binaries"]);
+      await expect(tabs).toHaveText(["browser", "docker"]);
       await expect(quickStart.getByRole("tab", { name: "browser" })).toHaveAttribute(
         "aria-selected",
         "true",
