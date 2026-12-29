@@ -1,56 +1,20 @@
 import { HardDriveIcon, MousePointer2Icon, ServerIcon } from "lucide-react";
 
-import { basePath } from "@/lib/base-path";
 import { cn } from "@/lib/utils";
 
-type WindowPictureProps = {
-  /** The screenshot in `public/landing`, without its theme. */
-  screenshot: string;
-  /** Where the picture stands in the window, to show a part of it up close. */
-  imageClassName?: string;
-};
-
-/** The screenshot in the theme in use; the browser loads only that one. */
-function WindowPicture({ screenshot, imageClassName }: WindowPictureProps) {
-  return (["light", "dark"] as const).map((theme) => (
-    // A plain image: the site is a static export with no image service.
-    <img
-      key={theme}
-      src={`${basePath}/landing/${screenshot}-${theme}.webp`}
-      width={2160}
-      height={1290}
-      loading="lazy"
-      decoding="async"
-      alt=""
-      className={cn(
-        "h-auto max-w-none",
-        theme === "light" ? "block dark:hidden" : "hidden dark:block",
-        imageClassName,
-      )}
-    />
-  ));
-}
-
-function WindowBar() {
-  return (
-    <div className="flex items-center gap-1 border-b bg-fd-muted px-2 py-1.5">
-      {[0, 1, 2].map((dot) => (
-        <span key={dot} className="size-1.5 rounded-full bg-fd-muted-foreground/40" />
-      ))}
-    </div>
-  );
-}
+import { selfHostedTint, TintedIcon } from "./table-tint";
+import { WindowBar, WindowPicture } from "./window-picture";
 
 /** A person's initial and name, in their color. */
 function PersonTag({ name, className }: { name: string; className: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-0.5 text-xs font-semibold text-fd-background shadow-md",
-        className,
-      )}
-    >
-      <span className="flex size-5 items-center justify-center rounded-full bg-fd-background text-[11px] text-fd-foreground">
+    <span className="inline-flex items-center gap-1.5 rounded-full border bg-fd-card py-0.5 pr-2.5 pl-0.5 text-xs font-medium shadow-md">
+      <span
+        className={cn(
+          "flex size-5 items-center justify-center rounded-full text-[11px] font-semibold text-fd-background",
+          className,
+        )}
+      >
         {name[0]}
       </span>
       {name}
@@ -67,7 +31,7 @@ export function BrowserEditionPicture() {
       className="flex aspect-[4/3] items-center justify-center p-4 sm:aspect-[16/11] sm:p-6"
     >
       <div className="relative w-full max-w-md">
-        <div className="overflow-hidden rounded-lg border-2 border-blueprint bg-fd-background shadow-xl">
+        <div className="overflow-hidden rounded-xl border border-blueprint/50 bg-fd-background shadow-lg">
           <WindowBar />
           <WindowPicture screenshot="canvas" imageClassName="w-full" />
         </div>
@@ -103,10 +67,10 @@ const teammates = [
   },
   {
     name: "Rezaul",
-    tagClassName: "bg-(--table-violet)",
-    borderClassName: "border-(--table-violet)",
-    pointerClassName: "top-[34%] left-[68%] fill-(--table-violet)",
-    lineColor: "var(--table-violet)",
+    tagClassName: "bg-(--table-slate)",
+    borderClassName: "border-(--table-slate)",
+    pointerClassName: "top-[34%] left-[68%] fill-(--table-slate)",
+    lineColor: "var(--table-slate)",
     line: "M260 4 V26 Q260 40 274 40 H426 Q440 40 440 54 V80",
   },
 ];
@@ -119,10 +83,13 @@ export function SelfHostedEditionPicture() {
       aria-label="One server that keeps the diagram, connected to three people, Shibbir, Raihan and Rezaul, who all have it open at the same time."
       className="flex aspect-[4/3] flex-col items-center justify-center p-4 sm:aspect-[16/11] sm:p-6"
     >
-      <div className="flex items-center gap-3 rounded-xl border-2 border-self-hosted bg-self-hosted-soft px-4 py-2.5 shadow-xl">
-        <ServerIcon aria-hidden="true" className="size-7 text-self-hosted sm:size-8" />
+      <div
+        className="flex items-center gap-3 rounded-xl border border-self-hosted/40 bg-fd-card px-3 py-2.5 shadow-lg"
+        style={selfHostedTint}
+      >
+        <TintedIcon Icon={ServerIcon} />
         <span className="text-left">
-          <span className="block text-sm font-bold">Your server</span>
+          <span className="block text-sm font-semibold">Your server</span>
           <span className="block font-mono text-[11px] text-fd-foreground/80">
             keeps the diagram
           </span>
@@ -145,7 +112,7 @@ export function SelfHostedEditionPicture() {
             key={teammate.name}
             d={teammate.line}
             stroke={teammate.lineColor}
-            strokeWidth="2.5"
+            strokeWidth="1.5"
             vectorEffect="non-scaling-stroke"
             className="relationship-line"
           />
@@ -156,7 +123,7 @@ export function SelfHostedEditionPicture() {
           <div key={teammate.name} className="relative">
             <div
               className={cn(
-                "relative overflow-hidden rounded-lg border-2 bg-fd-background shadow-lg",
+                "relative overflow-hidden rounded-lg border bg-fd-background shadow-lg",
                 teammate.borderClassName,
               )}
             >

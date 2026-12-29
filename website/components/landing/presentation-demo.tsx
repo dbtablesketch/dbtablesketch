@@ -184,9 +184,9 @@ export function PresentationDemo() {
       <div className="relative w-full">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-x-24 -inset-y-20 opacity-30"
+          className="pointer-events-none absolute -inset-x-24 -inset-y-20 opacity-10"
           style={{
-            background: "radial-gradient(50% 50% at 50% 50%, var(--table-rose), transparent)",
+            background: "radial-gradient(50% 50% at 50% 50%, var(--table-blue), transparent)",
           }}
         />
         <div className="relative aspect-square w-full overflow-hidden rounded-xl border bg-fd-background shadow-2xl sm:aspect-[1440/860]">

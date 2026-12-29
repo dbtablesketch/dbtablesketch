@@ -7,6 +7,9 @@ import { serverAddress } from "@/lib/download/download-commands";
 import { downloadPageUrl } from "@/lib/layout.shared";
 import { cn } from "@/lib/utils";
 
+import { ArrowLinkButton } from "./arrow-link-button";
+import { selfHostedTint } from "./table-tint";
+
 type SelfHostCommandProps = {
   dockerCommand: string;
   /** The text of `compose.yaml`. */
@@ -122,12 +125,11 @@ export function SelfHostCommand({
           : "One command, then open "}
         <code className="font-mono">{serverAddress}</code> to set it up.
       </p>
-      <a
-        href={downloadPageUrl}
-        className="mt-5 inline-flex items-center justify-center rounded-md bg-self-hosted px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90 max-sm:w-full max-sm:py-3.5"
-      >
-        Run your own server
-      </a>
+      <div className="mt-5 flex">
+        <ArrowLinkButton href={downloadPageUrl} tint={selfHostedTint}>
+          Run your own server
+        </ArrowLinkButton>
+      </div>
     </div>
   );
 }

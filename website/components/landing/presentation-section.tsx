@@ -2,6 +2,7 @@ import { EraserIcon, LockIcon, type LucideIcon, MaximizeIcon, PenToolIcon } from
 
 import { PresentationDemo } from "./presentation-demo";
 import { SectionHeading } from "./section-heading";
+import { TintedIcon, tintStyle } from "./table-tint";
 
 type PresentationFact = { id: string; title: string; description: string; Icon: LucideIcon };
 
@@ -52,12 +53,13 @@ export function PresentationSection() {
         <PresentationDemo />
         <ul
           data-presentation-fact-list
+          style={tintStyle("blue")}
           className="mt-8 sm:mt-10 grid grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8 sm:gap-y-7 lg:grid-cols-4"
         >
           {presentationFacts.map((fact) => (
             <li key={fact.id} className="flex flex-col gap-1.5">
-              <h3 className="flex items-center gap-2 font-semibold max-sm:text-sm">
-                <fact.Icon aria-hidden="true" className="size-4 shrink-0 text-blueprint" />
+              <h3 className="flex items-center gap-2.5 font-semibold max-sm:text-sm">
+                <TintedIcon Icon={fact.Icon} className="size-8" />
                 {fact.title}
               </h3>
               <p className="text-sm text-fd-muted-foreground max-sm:hidden">{fact.description}</p>

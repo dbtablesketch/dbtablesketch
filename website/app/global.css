@@ -215,18 +215,6 @@
   }
 }
 
-/* Features, Large diagrams (components/landing/features-section.tsx): rows of tiny tables
-   drawn by one element's background, so the page carries no markup per table. Each table is
-   12 by 8 pixels; `space` spreads them evenly over the element. */
-.many-tables-pattern {
-  background-image: linear-gradient(
-    color-mix(in oklab, var(--blueprint) 40%, transparent),
-    color-mix(in oklab, var(--blueprint) 40%, transparent)
-  );
-  background-size: 12px 8px;
-  background-repeat: space;
-}
-
 /* The design demo (components/landing/design-demo.tsx): the caret where the code is typed
    blinks by opacity only; with reduced motion on it stays lit. */
 @keyframes terminal-caret-blink {
@@ -248,16 +236,10 @@
 }
 
 /* The showcase (components/landing/feature-showcase.tsx): the line over the shown slide's tab fills
-   until the next one, and the caption rises as it changes. With reduced motion on, neither moves. */
+   until the next one. With reduced motion on, it does not move. */
 @keyframes showcase-progress {
   from {
     transform: scaleX(0);
-  }
-}
-
-@keyframes showcase-caption-rise {
-  from {
-    transform: translateY(0.75rem);
   }
 }
 
@@ -269,9 +251,24 @@
   .showcase-progress {
     animation: showcase-progress linear both;
   }
+}
 
-  .showcase-caption {
-    animation: showcase-caption-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+/* The landing page's panels rise a little into place as they scroll into view, by CSS alone. Only
+   the place changes, never the opacity, so everything can be read at any moment, and browsers
+   without scroll-driven animations show the panels in place. */
+@keyframes rise-into-view {
+  from {
+    transform: translateY(2.5rem) scale(0.985);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rise-into-view {
+      animation: rise-into-view ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
   }
 }
 

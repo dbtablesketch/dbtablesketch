@@ -1,37 +1,13 @@
 import { DatabaseIcon } from "lucide-react";
-import type { ReactNode } from "react";
 
 import { hostedDatabases, supportedDatabases } from "@/lib/landing/product-facts";
-import { cn } from "@/lib/utils";
 
 import { SectionHeading } from "./section-heading";
-
-const badgeClassName =
-  "inline-flex items-center gap-2 rounded-md border bg-fd-card font-mono text-fd-foreground shadow-sm";
-
-/** A group of text badges under a SQL comment that names it. */
-function BadgeGroup({
-  caption,
-  captionId,
-  children,
-}: {
-  caption: string;
-  captionId: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      <p id={captionId} className="font-mono text-xs text-fd-muted-foreground">
-        -- {caption}
-      </p>
-      {children}
-    </div>
-  );
-}
+import { TintedGrid, tintStyle } from "./table-tint";
 
 /**
- * The databases the editor works with today, as text badges with no logos (07-site.md,
- * Works with). Static and wrapped, so each name is read once and a test can count them (WS-02.3).
+ * The databases the editor works with today, as text with no logos (07-site.md, Works with).
+ * Static, so each name is read once and a test can count them (WS-02.3).
  */
 export function WorksWithSection() {
   return (
@@ -43,40 +19,45 @@ export function WorksWithSection() {
       <SectionHeading
         headingId="works-with-heading"
         query="SELECT name FROM databases;"
-        title="Works with"
+        title="Works with your database"
         description="Draw for these databases, import their dumps and export their SQL."
       />
-      <div className="mt-8 sm:mt-10 flex flex-col gap-8">
-        <BadgeGroup caption="databases" captionId="works-with-databases">
-          <ul
-            data-database-list
-            aria-labelledby="works-with-databases"
-            className="flex flex-wrap gap-3"
-          >
-            {supportedDatabases.map((database) => (
-              <li
-                key={database.id}
-                data-database={database.id}
-                className={cn(badgeClassName, "px-4 py-2.5 text-base font-semibold")}
-              >
-                <DatabaseIcon aria-hidden="true" className="size-4 text-blueprint" />
-                {database.name}
-              </li>
-            ))}
-          </ul>
-        </BadgeGroup>
-        <BadgeGroup
-          caption="schema dumps from hosted databases"
-          captionId="works-with-hosted-databases"
+      <div className="rise-into-view mt-8 overflow-hidden rounded-2xl border bg-fd-card shadow-lg sm:mt-10">
+        <ul
+          data-database-list
+          aria-label="Databases"
+          className="grid grid-cols-2 gap-px bg-fd-border sm:grid-cols-5"
         >
+          {supportedDatabases.map((database) => (
+            <li
+              key={database.id}
+              data-database={database.id}
+              className="relative flex items-center gap-3 bg-fd-card p-4 max-sm:last:col-span-2 sm:flex-col sm:gap-4 sm:py-8"
+              style={tintStyle("blue")}
+            >
+              <TintedGrid gridClassName="[mask-image:linear-gradient(black,transparent_55%)] max-sm:hidden" />
+              <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--tint)/10 text-(--tint) sm:size-16 sm:rounded-2xl">
+                <DatabaseIcon aria-hidden="true" className="size-5 sm:size-8" />
+              </span>
+              <span className="relative font-semibold sm:text-lg">{database.name}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-col gap-3 border-t p-4 sm:p-5 lg:flex-row lg:items-center lg:gap-5">
+          <p id="works-with-hosted-databases" className="text-sm text-fd-muted-foreground">
+            Schema dumps from hosted databases too
+          </p>
           <ul aria-labelledby="works-with-hosted-databases" className="flex flex-wrap gap-2">
             {hostedDatabases.map((hostedDatabase) => (
-              <li key={hostedDatabase} className={cn(badgeClassName, "px-3 py-1.5 text-sm")}>
+              <li
+                key={hostedDatabase}
+                className="rounded-full border bg-fd-background px-3 py-1.5 text-xs font-medium"
+              >
                 {hostedDatabase}
               </li>
             ))}
           </ul>
-        </BadgeGroup>
+        </div>
       </div>
     </section>
   );

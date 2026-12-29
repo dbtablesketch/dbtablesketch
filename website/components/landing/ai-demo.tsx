@@ -20,7 +20,7 @@ function ChatPicture() {
         </span>
       </div>
       <div className="flex max-w-[95%] items-start gap-3 sm:max-w-xl">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--table-violet) text-fd-background sm:size-9">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--table-blue) text-fd-background sm:size-9">
           <SparklesIcon aria-hidden="true" className="size-4" />
         </span>
         <div className="min-w-0 rounded-2xl rounded-tl-sm border bg-fd-card px-4 py-3 text-sm sm:text-base">
@@ -100,9 +100,9 @@ export function AiDemo() {
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-24 -inset-y-20 opacity-30"
+        className="pointer-events-none absolute -inset-x-24 -inset-y-20 opacity-10"
         style={{
-          background: "radial-gradient(50% 50% at 40% 50%, var(--table-violet), transparent)",
+          background: "radial-gradient(50% 50% at 40% 50%, var(--table-blue), transparent)",
         }}
       />
       <div
@@ -157,7 +157,7 @@ export function AiDemo() {
                 <span
                   className={cn(
                     "flex size-7 shrink-0 items-center justify-center rounded-full border font-mono text-xs font-bold",
-                    isShown && "border-transparent bg-(--table-violet) text-fd-background",
+                    isShown && "border-transparent bg-(--table-blue) text-fd-background",
                   )}
                 >
                   {index + 1}
@@ -176,7 +176,7 @@ export function AiDemo() {
                 {isShown && isRunning && (
                   <span
                     aria-hidden="true"
-                    className="showcase-progress absolute inset-x-0 bottom-0 h-0.5 bg-(--table-violet)"
+                    className="showcase-progress absolute inset-x-0 bottom-0 h-0.5 bg-(--table-blue)"
                     style={{ animationDuration: `${step.durationMs}ms` }}
                   />
                 )}

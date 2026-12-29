@@ -17,6 +17,7 @@ import type { ShownRelease } from "@/lib/download/shown-release";
 
 import { SectionHeading } from "./section-heading";
 import { SelfHostCommand } from "./self-host-command";
+import { selfHostedTint, TintedIcon } from "./table-tint";
 import { TeamDemo } from "./team-demo";
 
 type ServerFeature = { id: string; title: string; description: string; Icon: LucideIcon };
@@ -75,7 +76,7 @@ export function WorkTogetherSection({ shownRelease }: { shownRelease: ShownRelea
     <section
       id="work-together"
       aria-labelledby="work-together-heading"
-      className="scroll-mt-20 overflow-hidden border-y bg-fd-card/50 py-14 sm:py-20"
+      className="scroll-mt-20 overflow-hidden py-14 sm:py-20"
     >
       <div className="mx-auto w-full max-w-6xl px-4">
         <SectionHeading
@@ -88,6 +89,7 @@ export function WorkTogetherSection({ shownRelease }: { shownRelease: ShownRelea
           <TeamDemo />
           <ul
             data-server-feature-list
+            style={selfHostedTint}
             className="grid content-center grid-cols-2 gap-x-4 gap-y-4 sm:gap-x-8 sm:gap-y-7"
           >
             {serverFeatures.map((feature) => (
@@ -96,8 +98,8 @@ export function WorkTogetherSection({ shownRelease }: { shownRelease: ShownRelea
                 data-server-feature={feature.id}
                 className="flex flex-col gap-1.5"
               >
-                <h3 className="flex items-center gap-2 font-semibold max-sm:text-sm">
-                  <feature.Icon aria-hidden="true" className="size-4 shrink-0 text-self-hosted" />
+                <h3 className="flex items-center gap-2.5 font-semibold max-sm:text-sm">
+                  <TintedIcon Icon={feature.Icon} className="size-8" />
                   {feature.title}
                 </h3>
                 <p className="text-sm text-fd-muted-foreground max-sm:hidden">

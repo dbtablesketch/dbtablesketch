@@ -4,7 +4,7 @@ import { repositoryUrl } from "@/lib/community-links";
 import type { ShownRelease } from "@/lib/download/shown-release";
 import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
 
-import { ErDiagramIllustration } from "./er-diagram-illustration";
+import { HeroDiagram } from "./hero-diagram";
 
 /**
  * The landing page's first screen: what DBTableSketch does today, beside a schema on its grid.
@@ -13,7 +13,7 @@ import { ErDiagramIllustration } from "./er-diagram-illustration";
  */
 export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | null }) {
   return (
-    <section id="hero" className="relative overflow-hidden border-b">
+    <section id="hero" className="relative overflow-hidden">
       <div
         aria-hidden="true"
         className="blueprint-grid absolute inset-0 -z-10 [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_80%)]"
@@ -22,7 +22,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
         <div className="flex flex-col items-start gap-6">
           <a
             href={repositoryUrl}
-            className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-3 py-1 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
+            className="inline-flex items-center gap-2 rounded-full border bg-fd-card px-3 py-1 font-mono text-xs text-fd-muted-foreground transition-colors hover:text-fd-foreground"
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-key" />
             <span>
@@ -42,7 +42,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
           <div className="flex w-full items-center gap-3 max-sm:flex-wrap max-sm:*:flex-1 max-sm:*:justify-center max-sm:*:py-3.5 max-sm:*:whitespace-nowrap">
             <a
               href={appUrl}
-              className="inline-flex items-center gap-2 rounded-md bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-xl bg-blueprint px-5 py-2.5 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90"
             >
               <MousePointer2Icon aria-hidden="true" className="size-4" />
               Open the app
@@ -50,7 +50,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             {shownRelease !== null && (
               <a
                 href={downloadPageUrl}
-                className="inline-flex items-center gap-2 rounded-md border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground shadow-sm transition-colors hover:bg-fd-accent"
+                className="inline-flex items-center gap-2 rounded-xl border bg-fd-card px-5 py-2.5 text-sm font-medium text-fd-foreground shadow-sm transition-colors hover:bg-fd-accent"
               >
                 <ServerIcon aria-hidden="true" className="size-4" />
                 Self-host
@@ -63,7 +63,7 @@ export function HeroSection({ shownRelease }: { shownRelease: ShownRelease | nul
             <span>AGPL-3.0</span>
           </p>
         </div>
-        <ErDiagramIllustration />
+        <HeroDiagram />
       </div>
     </section>
   );

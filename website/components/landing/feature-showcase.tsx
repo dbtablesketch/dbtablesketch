@@ -1,10 +1,22 @@
 "use client";
 
 import { ChevronLeftIcon, ChevronRightIcon, MaximizeIcon } from "lucide-react";
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { basePath } from "@/lib/base-path";
-import { type ShowcaseSlide, slideOffset } from "@/lib/landing/showcase-slides";
+import {
+  glowColors,
+  nextGlowColor,
+  type ShowcaseSlide,
+  slideOffset,
+} from "@/lib/landing/showcase-slides";
 import { cn } from "@/lib/utils";
 
 import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
@@ -95,7 +107,7 @@ function FullSizeLinks({ slide }: { slide: ShowcaseSlide }) {
 
 /**
  * Features as a stage of real screenshots: one in front, its neighbours turned away
- * beside it, and a glow in the slide's color behind. It moves on by itself while in view, until the
+ * beside it, and a soft glow in a random color behind. It moves on by itself while in view, until the
  * visitor picks a slide or presses Pause; with reduced motion on it only changes when asked to.
  */
 export function FeatureShowcase({
@@ -112,6 +124,17 @@ export function FeatureShowcase({
     useDemoPlayback(slides, { startIndex: 0, firstWaitMs: slides[0]!.durationMs });
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const stage = useRef<HTMLDivElement>(null);
+  const glows = useRef<(HTMLDivElement | null)[]>([]);
+  const lastGlowColor = useRef<string | null>(null);
+
+  // Each slide that comes up glows in a random color. It is set on the element, not while
+  // rendering, so the page built ahead of time and the one in the browser stay the same.
+  useEffect(() => {
+    const color = nextGlowColor(lastGlowColor.current, Math.random());
+    lastGlowColor.current = color;
+    glows.current[frameIndex]?.style.setProperty("background-color", color);
+  }, [frameIndex]);
+
   /** Where the finger or mouse button went down, or null while nothing is held. */
   const dragStart = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   /** Whether the last press moved the slide, so its end is no click on what is below it. */
@@ -214,12 +237,16 @@ export function FeatureShowcase({
           {slides.map((slide, index) => (
             <div
               key={slide.id}
+              ref={(glow) => {
+                glows.current[index] = glow;
+              }}
+              data-showcase-glow
               aria-hidden="true"
               className={cn(
                 "pointer-events-none absolute inset-x-0 -inset-y-14 sm:-inset-y-20 motion-safe:transition-opacity motion-safe:duration-1000",
                 index === frameIndex ? "opacity-10" : "opacity-0",
               )}
-              style={{ background: slide.glowColor, ...glowFade }}
+              style={{ backgroundColor: glowColors[0], ...glowFade }}
             />
           ))}
           {slides.map((slide, index) => {
@@ -267,16 +294,26 @@ export function FeatureShowcase({
           </button>
         </div>
 
-        <div
-          key={frame.id}
-          className="showcase-caption mx-auto mt-5 sm:mt-8 flex min-h-40 max-w-2xl flex-col items-center gap-2 px-4 text-center sm:min-h-36"
-        >
+        <div className="mx-auto mt-5 flex max-w-2xl flex-col items-center gap-4 px-4 text-center sm:mt-8">
           <EditionBadge
             edition={frame.isServerOnly ? "server" : edition === "server" ? "both" : "browser"}
-            className="mb-2"
           />
-          <h3 className="text-xl font-bold tracking-tight sm:text-2xl">{frame.title}</h3>
-          <p className="text-balance text-fd-muted-foreground">{frame.description}</p>
+          {/* Every caption in one place, so the tallest keeps the height and nothing below moves. */}
+          <div className="grid w-full">
+            {slides.map((slide, index) => (
+              <div
+                key={slide.id}
+                data-showcase-caption={slide.id}
+                className={cn(
+                  "col-start-1 row-start-1 flex flex-col items-center gap-2 motion-safe:transition-opacity motion-safe:duration-500",
+                  index === frameIndex ? "opacity-100" : "invisible opacity-0",
+                )}
+              >
+                <h3 className="text-xl font-bold tracking-tight sm:text-2xl">{slide.title}</h3>
+                <p className="text-balance text-fd-muted-foreground">{slide.description}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 

@@ -23,8 +23,10 @@ import type { ReactNode } from "react";
 import { appUrl, downloadPageUrl } from "@/lib/layout.shared";
 import { cn } from "@/lib/utils";
 
+import { ArrowLinkButton } from "./arrow-link-button";
 import { BrowserEditionPicture, SelfHostedEditionPicture } from "./edition-pictures";
 import { SectionHeading } from "./section-heading";
+import { selfHostedTint, TintedIcon, tintStyle } from "./table-tint";
 
 type EditionFeature = { name: string; Icon: LucideIcon };
 
@@ -72,8 +74,8 @@ function FeatureChips({
         <li
           key={name}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-md border bg-fd-background px-2.5 py-1.5 text-xs font-medium",
-            isServerOnly && "border-self-hosted/60",
+            "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium",
+            isServerOnly ? "bg-self-hosted/10" : "bg-blueprint/10",
           )}
         >
           <Icon
@@ -105,19 +107,13 @@ function EditionPanel({ edition, name, deployment, Icon, picture }: EditionPanel
       className={cn(
         "flex flex-col bg-linear-to-b to-transparent",
         isServer
-          ? "from-self-hosted-soft/60 lg:order-2 lg:border-l"
-          : "from-blueprint-soft/60 lg:order-1",
+          ? "from-self-hosted-soft/40 lg:order-2 lg:border-l"
+          : "from-blueprint-soft/40 lg:order-1",
       )}
+      style={isServer ? selfHostedTint : tintStyle("blue")}
     >
       <div className="flex items-center gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
-        <span
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-lg text-fd-background max-[319px]:hidden",
-            isServer ? "bg-self-hosted" : "bg-blueprint",
-          )}
-        >
-          <Icon aria-hidden="true" className="size-6" />
-        </span>
+        <TintedIcon Icon={Icon} className="size-11 rounded-xl max-[319px]:hidden" />
         <div>
           <h3 className="text-xl font-bold tracking-tight whitespace-nowrap sm:text-2xl">
             <span className="sr-only">DBTableSketch </span>
@@ -125,12 +121,7 @@ function EditionPanel({ edition, name, deployment, Icon, picture }: EditionPanel
           </h3>
           <p className="font-mono text-sm text-fd-muted-foreground">{deployment}</p>
         </div>
-        <span
-          className={cn(
-            "ml-auto rounded-full px-3.5 py-1 text-sm font-bold text-fd-background",
-            isServer ? "bg-self-hosted" : "bg-blueprint",
-          )}
-        >
+        <span className="ml-auto rounded-full bg-(--tint)/12 px-3 py-1 text-xs font-semibold">
           Free
         </span>
       </div>
@@ -200,9 +191,6 @@ function ComparisonTable() {
   );
 }
 
-const buttonClassName =
-  "mt-auto inline-flex items-center justify-center gap-2 rounded-md px-5 py-3 text-sm font-medium text-fd-background shadow-sm transition-opacity hover:opacity-90 max-sm:py-3.5";
-
 /**
  * The two ways to run the app in one panel: one person in a browser beside people joined by a
  * server, then what differs, read across, and the features of each. Both are free. Shown only when
@@ -224,7 +212,7 @@ export function EditionsSection() {
       {/* Two cards on narrow screens, so nothing of one stands beside the other; one panel on wide
           ones, where each card's parts join the panel's grid (display: contents). */}
       <div className="mt-8 grid grid-cols-1 gap-6 sm:mt-10 lg:grid-cols-2 lg:gap-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-fd-card lg:shadow-lg">
-        <div className="overflow-hidden rounded-2xl border-2 border-blueprint/60 bg-fd-card shadow-lg lg:contents">
+        <div className="overflow-hidden rounded-2xl border bg-fd-card shadow-lg lg:contents">
           <EditionPanel
             edition="browser"
             name="Browser"
@@ -234,7 +222,7 @@ export function EditionsSection() {
           />
           <div
             data-edition-features="browser"
-            className="flex flex-col gap-4 p-4 sm:p-6 lg:order-4"
+            className="flex flex-col gap-5 p-4 sm:p-6 lg:order-4"
           >
             <EditionFacts edition="browser" />
             <p className="flex items-center gap-2 text-sm font-semibold">
@@ -243,13 +231,12 @@ export function EditionsSection() {
               <span className="max-lg:hidden">In both</span>
             </p>
             <FeatureChips features={sharedFeatures} />
-            <a href={appUrl} className={cn(buttonClassName, "bg-blueprint")}>
-              <MousePointer2Icon aria-hidden="true" className="size-4" />
+            <ArrowLinkButton href={appUrl} tint={tintStyle("blue")}>
               Open the app
-            </a>
+            </ArrowLinkButton>
           </div>
         </div>
-        <div className="overflow-hidden rounded-2xl border-2 border-self-hosted/60 bg-fd-card shadow-lg lg:contents">
+        <div className="overflow-hidden rounded-2xl border bg-fd-card shadow-lg lg:contents">
           <EditionPanel
             edition="server"
             name="Self-Hosted"
@@ -259,7 +246,7 @@ export function EditionsSection() {
           />
           <div
             data-edition-features="server"
-            className="flex flex-col gap-4 p-4 sm:p-6 lg:order-5 lg:border-l"
+            className="flex flex-col gap-5 p-4 sm:p-6 lg:order-5 lg:border-l"
           >
             <EditionFacts edition="server" />
             <p className="flex items-center gap-2 text-sm font-semibold">
@@ -268,10 +255,9 @@ export function EditionsSection() {
               <span className="max-lg:hidden">Only in Self-Hosted</span>
             </p>
             <FeatureChips features={serverFeatures} isServerOnly />
-            <a href={downloadPageUrl} className={cn(buttonClassName, "bg-self-hosted")}>
-              <ServerIcon aria-hidden="true" className="size-4" />
+            <ArrowLinkButton href={downloadPageUrl} tint={selfHostedTint}>
               Run your own server
-            </a>
+            </ArrowLinkButton>
           </div>
         </div>
         <div className="hidden lg:order-3 lg:col-span-2 lg:block">

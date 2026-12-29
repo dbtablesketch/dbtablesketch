@@ -99,11 +99,10 @@ export const importSources: readonly { id: string; name: string }[] = [
 /** A format export writes; its id is the export registry's. */
 export type ExportFormat = { id: string; name: string };
 
-/** Export formats of one kind, with one short line about them. */
+/** Export formats of one kind. */
 export type ExportFormatGroup = {
   id: string;
   name: string;
-  detail: string;
   formats: readonly ExportFormat[];
 };
 
@@ -112,7 +111,6 @@ export const exportFormatGroups: readonly ExportFormatGroup[] = [
   {
     id: "schema",
     name: "Schema",
-    detail: `SQL for ${namesInSentence(sqlExportDatabases)}, DBML, or a JSON file to open again later.`,
     formats: [
       { id: "sql", name: "SQL" },
       { id: "json", name: "JSON" },
@@ -122,7 +120,6 @@ export const exportFormatGroups: readonly ExportFormatGroup[] = [
   {
     id: "documentation",
     name: "Documentation",
-    detail: "Every table and column, to paste into an AI assistant or to read as a PDF.",
     formats: [
       { id: "markdownForAi", name: "Markdown for AI" },
       { id: "dataDictionaryPdf", name: "Data dictionary (PDF)" },
@@ -131,7 +128,6 @@ export const exportFormatGroups: readonly ExportFormatGroup[] = [
   {
     id: "migrations",
     name: "Migrations",
-    detail: "For Laravel 13 and AdonisJS 7 or 6, or a draft.yaml for Laravel Blueprint.",
     formats: [
       { id: "laravelMigrations", name: "Laravel migrations" },
       { id: "laravelBlueprint", name: "Laravel Blueprint" },
@@ -141,7 +137,6 @@ export const exportFormatGroups: readonly ExportFormatGroup[] = [
   {
     id: "images",
     name: "Images",
-    detail: "The diagram as the canvas shows it, for docs, chats or print.",
     formats: [
       { id: "webp", name: "WebP" },
       { id: "png", name: "PNG" },

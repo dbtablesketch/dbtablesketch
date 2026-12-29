@@ -1,5 +1,3 @@
-import { MousePointer2Icon } from "lucide-react";
-
 import {
   diagramTemplates,
   readDrawnBox,
@@ -7,11 +5,18 @@ import {
   templateDrawings,
 } from "@/lib/landing/diagram-templates";
 import { appUrl } from "@/lib/layout.shared";
+import { cn } from "@/lib/utils";
 
+import { ArrowLinkButton } from "./arrow-link-button";
 import { SectionHeading } from "./section-heading";
+import { TintedGrid, tintStyle } from "./table-tint";
+import { WindowPicture } from "./window-picture";
 
 /** A table's header in the app, in diagram units, as the drawings measure it. */
 const drawnHeaderHeight = 34;
+
+/** The template of the page's screenshots, shown large with one of them. */
+const largeTemplateId = "online-shop";
 
 /** The template's own tables and groups, small, as its card in the app draws them. */
 function TemplatePicture({ drawing }: { drawing: TemplateDrawing }) {
@@ -19,7 +24,7 @@ function TemplatePicture({ drawing }: { drawing: TemplateDrawing }) {
     <svg
       aria-hidden="true"
       viewBox={`0 0 ${drawing.width} ${drawing.height}`}
-      className="h-24 w-full overflow-visible"
+      className="relative h-24 w-full overflow-visible opacity-75 saturate-50 transition-[filter,opacity] duration-300 group-hover:opacity-100 group-hover:saturate-100 sm:h-28"
     >
       {drawing.groups.map(readDrawnBox).map(({ color, ...place }, index) => (
         <rect
@@ -66,23 +71,54 @@ export function TemplatesSection() {
       />
       <ul
         data-template-list
-        className="mt-8 sm:mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5"
+        className="mt-8 sm:mt-10 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
       >
         {diagramTemplates.map((template) => {
           const drawing = templateDrawings[template.id];
+          const isLarge = template.id === largeTemplateId;
           return (
             <li
               key={template.id}
               data-template={template.id}
-              className="flex flex-col max-sm:first:col-span-2 overflow-hidden rounded-lg border bg-fd-card shadow-sm"
+              className={cn(
+                "group rise-into-view flex flex-col overflow-hidden rounded-2xl border bg-fd-card shadow-lg transition-[border-color,translate] duration-200 hover:border-(--tint)/50 motion-safe:hover:-translate-y-0.5",
+                isLarge && "col-span-2 lg:row-span-2",
+              )}
+              style={tintStyle("blue")}
             >
-              <div className="blueprint-grid border-b bg-fd-background p-3">
-                {drawing && <TemplatePicture drawing={drawing} />}
+              <div
+                className={cn(
+                  "relative flex items-center border-b bg-fd-background",
+                  isLarge ? "flex-1 overflow-hidden max-lg:aspect-[16/9]" : "p-3 sm:p-4",
+                )}
+              >
+                {isLarge ? (
+                  <WindowPicture
+                    screenshot="stage"
+                    imageClassName="absolute inset-0 h-full w-full object-cover"
+                  />
+                ) : (
+                  <>
+                    <TintedGrid />
+                    {drawing && <TemplatePicture drawing={drawing} />}
+                  </>
+                )}
               </div>
-              <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4">
-                <h3 className="text-sm font-semibold">{template.name}</h3>
-                <p className="text-xs text-fd-muted-foreground max-sm:hidden">{template.summary}</p>
-                <p className="mt-auto sm:pt-2 font-mono text-[11px] text-fd-muted-foreground">
+              <div
+                className={cn("flex flex-col gap-1.5 p-3 sm:p-4", isLarge ? "sm:p-5" : "flex-1")}
+              >
+                <h3 className={cn("font-semibold", isLarge ? "text-lg" : "text-sm")}>
+                  {template.name}
+                </h3>
+                <p
+                  className={cn(
+                    "text-fd-muted-foreground max-sm:hidden",
+                    isLarge ? "text-sm" : "text-xs",
+                  )}
+                >
+                  {template.summary}
+                </p>
+                <p className="mt-auto font-mono text-[11px] text-fd-muted-foreground sm:pt-2">
                   {template.databaseName} · {template.tableCount} tables
                 </p>
               </div>
@@ -90,13 +126,11 @@ export function TemplatesSection() {
           );
         })}
       </ul>
-      <a
-        href={appUrl}
-        className="mt-8 inline-flex items-center gap-2 max-sm:w-full max-sm:justify-center rounded-md border bg-fd-card px-5 py-2.5 max-sm:py-3.5 text-sm font-medium transition-colors hover:bg-fd-accent"
-      >
-        <MousePointer2Icon aria-hidden="true" className="size-4" />
-        Choose one in the app
-      </a>
+      <div className="mt-8 flex">
+        <ArrowLinkButton href={appUrl} tint={tintStyle("blue")}>
+          Choose one in the app
+        </ArrowLinkButton>
+      </div>
     </section>
   );
 }

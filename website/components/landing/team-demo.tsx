@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 
 import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
 import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-table-card";
+import { selfHostedTint, TintedGrid } from "./table-tint";
 
 const firstPerson = {
   name: "Shibbir",
@@ -89,6 +90,7 @@ function TeamBoard({ frame }: { frame: TeamDemoFrame }) {
       />
       <SchemaTableCard
         tableName="invoices"
+        color="teal"
         className={cn("absolute", frame.isInvoicesSelected && "border-key ring-2 ring-key/30")}
         style={{ ...frame.invoicesPlace, width: teamBoard.invoicesWidth }}
         columns={[
@@ -120,7 +122,7 @@ export function TeamDemo() {
     >
       <div
         aria-hidden="true"
-        className="flex flex-1 flex-col overflow-hidden rounded-lg border bg-fd-background shadow-sm"
+        className="flex flex-1 flex-col overflow-hidden rounded-2xl border bg-fd-background shadow-lg"
       >
         <div className="flex items-center border-b px-4 py-2 font-mono text-xs text-fd-muted-foreground">
           billing
@@ -138,7 +140,11 @@ export function TeamDemo() {
             ))}
           </span>
         </div>
-        <div className="blueprint-grid flex flex-1 items-center justify-center overflow-hidden py-8">
+        <div
+          className="relative flex flex-1 items-center justify-center overflow-hidden py-8"
+          style={selfHostedTint}
+        >
+          <TintedGrid />
           <TeamBoard frame={frame} />
         </div>
       </div>

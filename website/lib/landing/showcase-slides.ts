@@ -10,8 +10,6 @@ export type ShowcaseSlide = {
   description: string;
   /** What the screenshot shows, for people who cannot see it. */
   imageDescription: string;
-  /** The color that glows behind the slide: one of the app's table colors, or Self-Hosted's green. */
-  glowColor: string;
   /** The part that stays in view where phones crop the picture (CSS object-position). */
   focus: string;
   /** Whether only a server has it; the app on this site has everything else. */
@@ -31,7 +29,6 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Tables in groups, notes, and relationship lines in 12 colors, so you can follow each one.",
     imageDescription:
       "The editor with 18 tables in four groups, joined by relationship lines in different colors, and the list of tables on the left.",
-    glowColor: "var(--table-blue)",
     focus: "60% 50%",
     durationMs,
   },
@@ -43,7 +40,6 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Set names, types, keys, defaults and indexes in the side panel, and the table on the canvas changes with you.",
     imageDescription:
       "The orders table open in the side panel, with a row to edit each column, its status values and its indexes, and the same table selected on the canvas.",
-    glowColor: "var(--table-sky)",
     focus: "0% 50%",
     durationMs,
   },
@@ -55,7 +51,6 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Split shows the DBML beside the diagram. Select a table on one side and find it on the other.",
     imageDescription:
       "Split view: the DBML of the orders table on the left, and the same table selected on the canvas.",
-    glowColor: "var(--table-violet)",
     focus: "18% 50%",
     durationMs,
   },
@@ -67,7 +62,6 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "A foreign key without an index, a table without a primary key, a missing relationship: fix each one with a click.",
     imageDescription:
       "The Issues panel beside the canvas, with three warnings and a button to fix each.",
-    glowColor: "var(--table-teal)",
     focus: "100% 50%",
     durationMs,
   },
@@ -79,7 +73,6 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Every table with its types, keys and comments, made from the diagram. Search it, or download it as a PDF.",
     imageDescription:
       "The documentation page of the products table: its columns with type, default, key and comment.",
-    glowColor: "var(--table-teal)",
     focus: "55% 50%",
     durationMs,
   },
@@ -91,7 +84,6 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
       "Paste SQL or DBML, upload a file, or fetch one from a public GitHub repository. Review it before anything changes.",
     imageDescription:
       "The Import dialog over the diagram, with the choices Paste text, Upload a file and GitHub, and the SQL of two gift card tables pasted in.",
-    glowColor: "var(--table-rose)",
     focus: "50% 50%",
     durationMs,
   },
@@ -102,7 +94,6 @@ export const showcaseSlides: readonly ShowcaseSlide[] = [
     description: "SQL, migrations, DBML, images and documents, all from one menu.",
     imageDescription:
       "The File menu open at Export, listing SQL for five databases, images, code and documents.",
-    glowColor: "var(--table-green)",
     focus: "22% 50%",
     durationMs,
   },
@@ -118,7 +109,6 @@ export const serverSlides: readonly ShowcaseSlide[] = [
       "See who is here and where they point. Each change shows up for everybody as it is made.",
     imageDescription:
       "The editor on a server: the avatars of Shibbir and Raihan in the top bar, and on the canvas their pointers and what each of them has selected.",
-    glowColor: "var(--self-hosted)",
     focus: "52% 50%",
     isServerOnly: true,
     durationMs,
@@ -131,7 +121,6 @@ export const serverSlides: readonly ShowcaseSlide[] = [
       "Everyone's cursor shows in the DBML too, with their name, and the diagram follows what each of you types.",
     imageDescription:
       "Split view on a server: the cursors of Shibbir and Raihan with their names in the DBML of the orders table, and the same table marked with both names on the canvas.",
-    glowColor: "var(--self-hosted)",
     focus: "12% 50%",
     isServerOnly: true,
     durationMs,
@@ -144,7 +133,6 @@ export const serverSlides: readonly ShowcaseSlide[] = [
       "Let people and groups view, comment or edit, invite a guest, or make a diagram public with a link.",
     imageDescription:
       "The Manage access dialog, with a level for everyone, for a group and for single people, an invited guest, and the choice between private and public.",
-    glowColor: "var(--self-hosted)",
     focus: "50% 50%",
     isServerOnly: true,
     durationMs,
@@ -157,12 +145,25 @@ export const serverSlides: readonly ShowcaseSlide[] = [
       "Ask about a table, answer beside it, and resolve it once it is settled. Badges show where people are talking.",
     imageDescription:
       "A discussion about the orders table in the panel beside the canvas, with messages from Shibbir and Raihan.",
-    glowColor: "var(--self-hosted)",
     focus: "100% 50%",
     isServerOnly: true,
     durationMs,
   },
 ];
+
+/** The soft colors behind the slides: the cool ones among the app's table colors. */
+export const glowColors = [
+  "var(--table-blue)",
+  "var(--table-sky)",
+  "var(--table-cyan)",
+  "var(--table-teal)",
+] as const;
+
+/** A random glow color, never the one before it; `random` is from 0 up to 1, as Math.random gives. */
+export function nextGlowColor(previousColor: string | null, random: number): string {
+  const otherColors = glowColors.filter((color) => color !== previousColor);
+  return otherColors[Math.floor(random * otherColors.length)]!;
+}
 
 /**
  * How many places a slide is from the shown one, the short way round: 0 is shown, -1 stands on its

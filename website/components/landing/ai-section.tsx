@@ -10,6 +10,7 @@ import {
 
 import { AiDemo } from "./ai-demo";
 import { SectionHeading } from "./section-heading";
+import { TintedIcon, tintStyle } from "./table-tint";
 
 const promises: { name: string; Icon: LucideIcon }[] = [
   { name: "No API key", Icon: KeyRoundIcon },
@@ -47,7 +48,7 @@ const aiFeatures: AiFeature[] = [
 /** Working with an AI: the visitor's own chat, and a review before anything changes. */
 export function AiSection() {
   return (
-    <section id="ai" aria-labelledby="ai-heading" className="scroll-mt-20 overflow-hidden border-b">
+    <section id="ai" aria-labelledby="ai-heading" className="scroll-mt-20 overflow-hidden">
       <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:py-20">
         <SectionHeading
           headingId="ai-heading"
@@ -61,7 +62,7 @@ export function AiSection() {
               key={name}
               className="inline-flex items-center gap-1.5 rounded-full border bg-fd-card px-3 py-1.5 text-xs font-medium"
             >
-              <Icon aria-hidden="true" className="size-3.5 text-(--table-violet)" />
+              <Icon aria-hidden="true" className="size-3.5 text-(--table-blue)" />
               {name}
             </li>
           ))}
@@ -69,18 +70,16 @@ export function AiSection() {
         <AiDemo />
         <ul
           data-ai-feature-list
+          style={tintStyle("blue")}
           className="relative mt-8 grid gap-3 sm:mt-10 sm:gap-4 md:grid-cols-3"
         >
           {aiFeatures.map((feature) => (
             <li
               key={feature.id}
-              className="flex flex-col gap-1.5 rounded-lg border bg-fd-card p-4 shadow-sm sm:p-5"
+              className="flex flex-col gap-1.5 rounded-2xl border bg-fd-card p-4 shadow-lg sm:p-5"
             >
-              <h3 className="flex items-center gap-2 font-semibold">
-                <feature.Icon
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-(--table-violet)"
-                />
+              <h3 className="flex items-center gap-2.5 font-semibold">
+                <TintedIcon Icon={feature.Icon} className="size-8" />
                 {feature.title}
               </h3>
               <p className="text-sm text-fd-muted-foreground">{feature.description}</p>

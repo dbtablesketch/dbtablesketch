@@ -158,6 +158,36 @@ test.describe("Landing page", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Your diagrams" })).toBeVisible();
   });
 
+  test("WS-02.1 the hero's diagram switches between canvas, code and split", async ({ page }) => {
+    await page.goto(`${basePath}/`);
+    const hero = page.locator("section#hero");
+    const diagram = hero.locator("[data-hero-view]");
+    const wholeCode = diagram.locator('[data-hero-code="whole"]');
+    const codeWindow = diagram.locator('[data-hero-code="window"]');
+    await expect(diagram).toHaveAttribute("data-hero-view", "split");
+    await expect(codeWindow).toBeVisible();
+    await expect(wholeCode).toBeHidden();
+    // The window opens at the selected table and has the rest of the schema to scroll to.
+    await expect(codeWindow.getByText("Table tables {")).toBeInViewport();
+    const firstLine = codeWindow.getByText("Table users {");
+    await expect(firstLine).not.toBeInViewport();
+    await codeWindow.evaluate((element) => element.scrollTo({ top: 0 }));
+    await expect(firstLine).toBeInViewport();
+
+    await hero.getByRole("button", { name: "Code" }).click();
+    await expect(hero.getByRole("button", { name: "Code" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(wholeCode).toBeVisible();
+    await expect(wholeCode).toContainText("Ref: tables.diagram_id > diagrams.id");
+
+    await hero.getByRole("button", { name: "Canvas" }).click();
+    await expect(wholeCode).toBeHidden();
+    await expect(codeWindow).toBeHidden();
+    await expect(diagram.getByText("owner_id", { exact: true }).first()).toBeVisible();
+  });
+
   test("WS-02.1 the showcase shows its screenshots in the page's theme", async ({ page }) => {
     for (const theme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
@@ -201,6 +231,28 @@ test.describe("Landing page", () => {
     await tabs.last().click();
     await showcase.getByRole("button", { name: "Next screenshot" }).click();
     await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("WS-02.1 the text and tabs under the slides stay in place", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${basePath}/`);
+      const showcase = page.locator("section#showcase");
+      const placeInSection = () =>
+        showcase.evaluate((section) => {
+          const sectionTop = section.getBoundingClientRect().top;
+          return ["[data-showcase-caption]", '[role="tablist"]'].map(
+            (selector) => section.querySelector(selector)!.getBoundingClientRect().top - sectionTop,
+          );
+        });
+      const firstPlace = await placeInSection();
+      for (const slide of showcaseSlides) {
+        await showcase.getByRole("tab", { name: slide.label }).click();
+        await expect(showcase.getByRole("heading", { level: 3 })).toHaveText(slide.title);
+        expect(await placeInSection(), `${slide.id} at ${width}`).toEqual(firstPlace);
+      }
+    }
   });
 
   test("WS-02.1 the showcase is swiped by hand on a phone", async ({ page }) => {

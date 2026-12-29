@@ -22,6 +22,11 @@ test.describe("Landing page self-hosting", () => {
       await expect(hero.getByRole("link", { name: "Open the app" })).toBeVisible();
       const selfHost = hero.getByRole("link", { name: "Self-host" });
       await expect(selfHost).toHaveAttribute("href", downloadPath);
+      const footer = page.getByRole("navigation", { name: "Footer" });
+      await expect(footer.getByRole("link", { name: "Download" })).toHaveAttribute(
+        "href",
+        downloadPath,
+      );
 
       const workTogether = page.locator("section#work-together");
       await expect(workTogether.locator("[data-server-feature-list] > li")).toHaveCount(6);

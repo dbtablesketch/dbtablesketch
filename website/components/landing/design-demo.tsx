@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowLeftIcon, ArrowLeftRightIcon, ArrowRightIcon, MousePointer2Icon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowLeftRightIcon,
+  ArrowRightIcon,
+  CodeIcon,
+  type LucideIcon,
+  MousePointer2Icon,
+  SquareMousePointerIcon,
+} from "lucide-react";
 
 import {
   demoBoard,
@@ -13,38 +21,13 @@ import {
 } from "@/lib/landing/design-demo-frames";
 import { cn } from "@/lib/utils";
 
+import { DbmlLine } from "./dbml-line";
 import { DemoPlayButton, useDemoPlayback } from "./demo-playback";
 import { schemaHeaderHeight, schemaRowHeight, SchemaTableCard } from "./schema-table-card";
+import { type TableColor, TintedGrid, TintedIcon, tintStyle } from "./table-tint";
 
 /** Every line of the finished code, so the panel keeps its height while lines come and go. */
 const finishedLineCount = usersCodeLines.length + finishedDemoFrame.codeLines.length;
-
-/** One line of DBML: keywords in blue, types and comments muted, settings teal. */
-function DbmlLine({ text }: { text: string }) {
-  if (text.startsWith("//")) {
-    return <span className="text-fd-muted-foreground">{text}</span>;
-  }
-  const [, keyword, afterKeyword] = /^(Table|Ref:)(.*)$/.exec(text) ?? [];
-  if (keyword !== undefined) {
-    return (
-      <>
-        <span className="text-blueprint">{keyword}</span>
-        {afterKeyword}
-      </>
-    );
-  }
-  const [, name, type, setting] = /^(\s+\S*)(\s+[^\s[]*)?(\s*\[.*)?$/.exec(text) ?? [];
-  if (name === undefined) {
-    return text;
-  }
-  return (
-    <>
-      {name}
-      <span className="text-fd-muted-foreground">{type}</span>
-      <span className="text-key">{setting}</span>
-    </>
-  );
-}
 
 function CodePanel({ frame }: { frame: DemoFrame }) {
   const lines = [
@@ -113,11 +96,12 @@ function RelationshipLine() {
 function CanvasPanel({ frame }: { frame: DemoFrame }) {
   const changedColumns = new Set(frame.changedColumns);
   return (
-    <div className="blueprint-grid flex flex-1 items-center justify-center py-3 sm:py-6">
+    <div className="relative flex flex-1 items-center justify-center py-3 sm:py-6">
+      <TintedGrid />
       {/* Laid out on a fixed board and scaled to fit phones, as the hero's diagram is. */}
-      <div className="h-[189px] w-[273px] min-[400px]:h-[247px] min-[400px]:w-[357px] sm:h-[290px] sm:w-[420px]">
+      <div className="h-[189px] w-[273px] min-[400px]:h-[247px] min-[400px]:w-[357px] relative sm:h-[290px] sm:w-[420px] max-[319px]:h-[160px] max-[319px]:w-[231px]">
         <div
-          className="relative origin-top-left scale-[0.65] min-[400px]:scale-[0.85] sm:scale-100"
+          className="relative origin-top-left scale-[0.65] max-[319px]:scale-[0.55] min-[400px]:scale-[0.85] sm:scale-100"
           style={{ width: demoBoard.width, height: demoBoard.height }}
         >
           {frame.hasCanvasRelationship && <RelationshipLine />}
@@ -130,6 +114,7 @@ function CanvasPanel({ frame }: { frame: DemoFrame }) {
           {frame.canvasTable !== null && (
             <SchemaTableCard
               tableName={frame.canvasTable.name}
+              color="teal"
               isSelected
               className="absolute"
               style={demoBoard.secondTable}
@@ -151,6 +136,19 @@ function CanvasPanel({ frame }: { frame: DemoFrame }) {
     </div>
   );
 }
+
+/** The name of one side, with its icon in the side's color. */
+function PanelTitle({ Icon, title }: { Icon: LucideIcon; title: string }) {
+  return (
+    <figcaption className="flex items-center gap-2.5 border-b bg-(--tint)/5 px-3 py-2.5 text-sm font-semibold">
+      <TintedIcon Icon={Icon} className="size-7" />
+      {title}
+    </figcaption>
+  );
+}
+
+const canvasColor: TableColor = "blue";
+const codeColor: TableColor = "teal";
 
 function DirectionArrow({ direction }: { direction: DemoDirection }) {
   const Icon =
@@ -183,15 +181,16 @@ export function DesignDemo() {
     >
       <figure
         data-two-ways="canvas"
-        className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-background"
+        className="rise-into-view flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-fd-background shadow-lg"
+        style={tintStyle(canvasColor)}
       >
-        <figcaption className="border-b px-4 py-2 font-mono text-xs text-fd-muted-foreground">
-          canvas
-        </figcaption>
+        <PanelTitle Icon={SquareMousePointerIcon} title="Canvas" />
         <CanvasPanel frame={frame} />
       </figure>
       <div className="flex items-center justify-center gap-2 lg:flex-col lg:gap-1 font-mono text-xs text-fd-muted-foreground">
-        <DirectionArrow direction={frame.direction} />
+        <span className="flex size-11 items-center justify-center rounded-full border bg-fd-card shadow-md">
+          <DirectionArrow direction={frame.direction} />
+        </span>
         <span>{frame.direction === null ? "in sync" : directionLabels[frame.direction]}</span>
         <DemoPlayButton
           isPlaying={isPlaying}
@@ -202,11 +201,10 @@ export function DesignDemo() {
       </div>
       <figure
         data-two-ways="code"
-        className="flex min-w-0 flex-col overflow-hidden rounded-lg border bg-fd-background"
+        className="rise-into-view flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-fd-background shadow-lg"
+        style={tintStyle(codeColor)}
       >
-        <figcaption className="border-b px-4 py-2 font-mono text-xs text-fd-muted-foreground">
-          code · DBML
-        </figcaption>
+        <PanelTitle Icon={CodeIcon} title="Code · DBML" />
         <CodePanel frame={frame} />
         <p className="border-t px-4 py-2 text-xs text-fd-muted-foreground max-sm:hidden">
           With suggestions while you type, and mistakes listed with their line.
