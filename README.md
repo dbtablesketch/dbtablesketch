@@ -22,8 +22,8 @@
     <img alt="Newest release" src="https://img.shields.io/github/v/release/shibbirweb/dbtablesketch?include_prereleases&label=release"></a>
   <a href="https://github.com/shibbirweb/dbtablesketch/actions/workflows/ci.yml">
     <img alt="CI status" src="https://img.shields.io/github/actions/workflow/status/shibbirweb/dbtablesketch/ci.yml?branch=develop&label=ci"></a>
-  <a href=".github/CONTRIBUTING.md">
-    <img alt="Pull requests are welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg"></a>
+  <a href="https://github.com/shibbirweb/dbtablesketch/issues/new/choose">
+    <img alt="Issues and ideas are welcome" src="https://img.shields.io/badge/issues%20and%20ideas-welcome-brightgreen.svg"></a>
 </p>
 
 DBTableSketch is an open source tool for database diagrams (ER diagrams). Draw your tables on a canvas or write them as [DBML](https://shibbir.me/dbtablesketch/docs/editor/code-mode/), and each side follows the other. Use it [in your browser](https://shibbir.me/dbtablesketch/app/) without an account, or run it on your own server and work on a diagram together.
@@ -87,10 +87,14 @@ Then open `http://localhost:8080` and create the admin account. Until you do, an
 
 ## Contributing
 
-- Found a bug, or missing something? [Open an issue](https://github.com/shibbirweb/dbtablesketch/issues).
-- A question or an idea? Start a [discussion](https://github.com/shibbirweb/dbtablesketch/discussions).
-- Want to change the code? Read the [contributing guide](.github/CONTRIBUTING.md) and the [code of conduct](.github/CODE_OF_CONDUCT.md).
-- Found a security problem? Follow the [security policy](.github/SECURITY.md).
+You help most by telling us what is wrong and what is missing:
+
+- **A bug:** [report it](https://github.com/shibbirweb/dbtablesketch/issues/new/choose), with the steps to see it.
+- **A feature you miss:** [request it](https://github.com/shibbirweb/dbtablesketch/issues/new/choose), and say what you want to do with it.
+- **A security problem:** report it privately, as the [security policy](.github/SECURITY.md) says.
+- **A question or an idea:** start a [discussion](https://github.com/shibbirweb/dbtablesketch/discussions).
+
+We do not accept pull requests. The [contributing guide](.github/CONTRIBUTING.md) says what a good report has, and how to build the project yourself.
 
 DBTableSketch is built with Rust, which also runs in the browser as WebAssembly, and with Svelte. The website uses Next.js, and Bun runs all scripts.
 
