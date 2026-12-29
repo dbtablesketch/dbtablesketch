@@ -20,7 +20,7 @@ use super::clock_timer::ClockTimer;
 use super::fake_assistant_provider::{FakeAnswer, FakeAssistantProvider};
 use super::live_client::LiveServer;
 use super::provider_questions::http_client;
-use super::sharing_server::{LIBRARY_ID, request_for};
+use super::sharing_server::{LIBRARY_ID, SharingServer, request_for};
 
 /// How long a test waits for something before it fails. No test waits for this to pass.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -69,6 +69,17 @@ impl AskingServer {
         provider: FakeAssistantProvider,
         http_client: ProviderHttpClient,
     ) -> Self {
+        let server = SharingServer::start(&format!("live-asking-{test_name}")).await;
+        Self::on(server, kind, provider, http_client).await
+    }
+
+    /// The same on a server whose people have done something already.
+    pub async fn on(
+        server: SharingServer,
+        kind: ProviderKind,
+        provider: FakeAssistantProvider,
+        http_client: ProviderHttpClient,
+    ) -> Self {
         let timer = ClockTimer::new();
         let given = GivenAssistantSettings {
             kind: Some(kind),
@@ -77,7 +88,7 @@ impl AskingServer {
             ..GivenAssistantSettings::default()
         };
         let state_timer = timer.clone();
-        let live = LiveServer::start_with(&format!("asking-{test_name}"), |state| {
+        let live = LiveServer::over(server, |state| {
             AppState {
                 timer: state_timer,
                 assistant_provider: Arc::new(ProviderOfEachKind::new(http_client)),

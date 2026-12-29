@@ -42,6 +42,7 @@ export const databaseTestFiles = [
   "assistant_answers",
   "assistant_bounds",
   "assistant_long_answers",
+  "assistant_privacy",
   "assistant_requests",
   "assistant_secrets",
   "assistant_settings",

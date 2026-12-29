@@ -81,7 +81,7 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - [x] Part 6 Four tools, and suggestions that were checked (2026-12-30; CI on the commit still open)
 - [x] Part 7 One question, from the browser and back (2026-12-30; CI on the commit still open)
 - [x] Part 8 Long answers, limits and numbers (2026-12-30; CI on the commit still open)
-- [ ] Part 9 Nothing kept, nothing told, and ready
+- [x] Part 9 Nothing kept, nothing told, and ready (2026-12-30; CI on the commit still open when this was written, and `gh pr ready` runs only after it passed)
 
 ## Decisions
 
@@ -128,21 +128,32 @@ None: the output is the code and its tests. Handoff carries what the next part n
 - D41 (2026-12-30, part 8): tokens are added for each request that tells them, also when its message never counts, since they were paid for. One request adds at most 4,294,967,295 of each. A failed write of them is a warning in the log and the answer goes on.
 - D42 (2026-12-30, part 8): the 30 days are today and the 29 days before it. The admin's `GET` and `PUT` have them as `last_30_days`, and the clean-up deletes what is older once a day.
 - D43 (2026-12-30, part 8): the whole preparation of a question runs in a task that keeps the person's place (`AnswerPlace::keep_for`), so who asks and goes away again and again has one at a time.
+- D44 (2026-12-30, part 9): the script for a real provider starts the real server with a data folder of its own and stands between it and the provider. Reason: what is tried is what people get, and only the requests say which patches were refused; the stream to the browser does not. It keeps the messages without the instructions, and no header, so no key.
+- D45 (2026-12-30, part 9): "refused at the first try" is a patch that is refused in a turn that corrects nothing. The script applies a suggestion as an editor does, as one batch over the live connection, and writes the stored document.
+- D46 (2026-12-30, part 9): a Playwright test runs the whole script against the built server and a provider inside the test, for both kinds. Reason: CI never runs it for real, and nobody would notice when a route it uses changes.
 
 ## Handoff
 
-- Done: part 8. Continue (`suggested_ops`, `SuggestionSoFar::begin_with`, `QuestionTools::go_on_after`), messages a day and the numbers of 30 days (`usage.rs`, `daily_clean_up.rs`), and the place that stays taken while a question is prepared (`AnswerPlace::keep_for`). The section shows the numbers below the last failure. `docs/plans/13-assistant-answers.md` has Continue, the new refusals and `messages_left`.
-- Checked on the laptop: `cargo check` and `cargo clippy` without a warning, `cargo fmt --check`, and `bun run check` but for the five known errors of `apps/web` (generated modules of `src/lib/core/wasm-modules/` that are not built in this worktree).
-- Not run and not compiled yet, CI does both: `tests/assistant_long_answers.rs` (7 tests), `tests/assistant_usage.rs` (6 tests), a unit test in `open_answers.rs` and one in `usage.rs`, the changed lines in `tests/assistant_settings.rs`, `tests/assistant_bounds.rs` (the body over the limit has 13 MiB now) and `tests/assistant_requests.rs`, `assistant-settings-client.test.ts`, and the last test of `assistant-settings-preview.spec.ts`.
-- CI on `b6abc220` (part 7): the Rust tests did not compile, since the fake state in `tests/common/mod.rs` had no `timer` and no `open_answers`. Fixed first in a commit of its own (`9f3450eb`). So no test of part 7 has run yet either: `assistant_answers.rs` (11 tests), `assistant_bounds.rs` (8), the one of SIGTERM in `binary.rs`, the two in `open_answers.rs` and the route tables run for the first time with part 8's commit.
-- CI on the commit of part 8 is open: part 9 begins with its check runs.
-- Checked by the adviser on 2026-12-30: the commits, the daily count, Continue, the kept place and the numbers were read; no test of parts 7 and 8 has run yet.
-- Left: part 9.
-- For the merge with `proposals-server`: `table.duplicate` copies sample rows, so a small patch can make a huge document in the review, before `suggest_changes` counts tables or bytes. That task bounds it in one place for every sent patch; there is no bound here, and a test has to prove it for a suggestion too. Since part 8 a person can send such an operation themselves in `suggested_ops`; it goes through the same review.
-- For part 9: AI-06.2 looks for the diagram's own id too, which no text has; the golden test checks it for a small diagram. `suggested_ops` belongs into the privacy tests, as something a person sends. The migration is `0026_assistant.sql`, and `proposals-server` has a 0026 of its own: who merges second takes the next number; look at develop again before the last part. #1385 gives the Rust tests a job `rust tests (SQLite)` and splits `server e2e` once it has merged. The license becomes Apache-2.0 (#1389): no code from a GPL or AGPL project, and no such dependency.
-- For tests: `AskingServer` in `tests/common/assistant_answers.rs` is one running server with the assistant on, a `FakeAssistantProvider` and a `ClockTimer`; `owner_asks()` gives the open stream, `next_event()` and `rest()` read it, and dropping it is a browser that goes away. Its days go by `server.live.server.clock`. `SharingServer` asks `WordReadingProvider`, so no test of it needs the network. In the fake provider `then_hold` and `release` hold the second half, `hang_up` waits for a closed connection, `filling_in` puts something of the request into the answer, and `questions` has every request; `AnswerWriter` writes an answer in the events of either kind. A test in a database test file that opens none is named in `TESTS_WITHOUT_A_DATABASE`.
-- For the task `assistant-panel`: read `docs/plans/13-assistant-answers.md`, Continue too: once a suggestion was applied, Continue goes without `suggested_ops`. No route tells the browser yet whether the assistant is on, its host, its model and how many messages are left before the first question (AI-01.4, AI-01.6, AI-11.6). `/settings/instance` shows the section with `AssistantSettingsClient`; then `previewOnlyText` leaves `scripts/design-preview-flag.ts`. `apps/web/src/lib/features/audit/describe-audit-event.ts` has no names for the settings `assistant.*` yet and shows their keys; the names would bring the section's texts into the app, so they wait for that task too. The wiki's configuration page gets the assistant's settings then, and `settingsWithoutTheirFeature` leaves its test.
-- Image: 22,073,253 bytes on `d448de8e`, after part 3 (budget 23,750,000). Parts 4 to 8 add no crate; part 5 adds a text of about 4,600 characters.
-- Decisions: D1 to D43.
-- Files: `crates/dbtablesketch-server/src/features/assistant/` (`usage.rs`, `daily_clean_up.rs`, `answering.rs`, `suggestion.rs`, `tools.rs`, `question.rs`, `open_answers.rs`, `dto.rs`, `service.rs`, `routes.rs`), `crates/dbtablesketch-server/src/` (`error.rs`, `state.rs`, `main.rs`, `infrastructure/db/`), `crates/dbtablesketch-server/tests/` (`assistant_long_answers.rs`, `assistant_usage.rs`), `apps/web/src/lib/features/assistant-settings/assistant-section.svelte`, `apps/web/src/lib/server-api/assistant-settings-client.ts`, `docs/plans/13-assistant-answers.md`.
+- Done: all nine parts. Part 9 added `tests/assistant_privacy.rs` (AI-06.2, AI-09.2), `scripts/assistant/try-real-provider.ts` with `fixed-requests.ts` and `provider-recorder.ts`, their test, `apps/web/tests/server/assistant-trying-a-provider.spec.ts`, and the docs 06, 10 and 11 as it was built. It merged develop in with #1385.
+- Left: nothing here. The adviser merges #1366, then ticks and folds.
+- The migration is `0026_assistant.sql`, and 0026 is free on develop (looked on 2026-12-30). `proposals-server` has a 0026 of its own: who merges second takes the next number.
+- Fully tested, to tick at the fold, with the test files (Rust ones in `crates/dbtablesketch-server/tests/`):
+  - AI-01.1, AI-01.2, AI-01.3: `assistant_settings.rs`, `assistant_secrets.rs`, `settings.rs`; the page in `assistant-settings-state.svelte.test.ts`, `assistant-settings-client.test.ts` and `assistant-settings-preview.spec.ts`
+  - AI-03.2: `assistant_suggestions.rs`, `assistant_tools.rs`, `assistant_answers.rs`
+  - AI-05.1, AI-05.4: `assistant_suggestions.rs`, `assistant_long_answers.rs`
+  - AI-06.1, AI-06.3, AI-06.4: `assistant_requests.rs`, `assistant_tools.rs`; AI-06.5: `assistant_tools.rs`
+  - AI-09.2: `assistant_privacy.rs`
+  - AI-11.1: `assistant_test_request.rs` and the page's tests; AI-11.2: `assistant_providers.rs`, `assistant_messages_api.rs`, `assistant_test_request.rs`; AI-11.3: `assistant_failures.rs`, `assistant_settings.rs`
+  - AI-11.5, AI-11.7: `assistant_bounds.rs`, `binary.rs`; AI-11.8: `assistant_usage.rs` and the page's tests; AI-11.9: `assistant_providers.rs`, `assistant_messages_api.rs`
+- Waiting for `proposals-server`: AI-06.2 (`assistant_privacy.rs`) has everything but a proposal. Whoever merges second adds one to `library_with_everything_around_it`: its title, message and id into the list of private texts. The bound on `table.duplicate` comes with that task too, and a test has to prove it for a suggestion and for `suggested_ops`.
+- Waiting for `assistant-panel`, with the server's half tested here: AI-01.4, AI-01.5, AI-01.6 and AI-11.4 (`assistant_answers.rs`), AI-03.3 and AI-03.6 (`assistant_suggestions.rs`, `assistant_answers.rs`), AI-03.4 and AI-03.5 (`assistant_long_answers.rs`), AI-11.6 (`assistant_usage.rs`).
+- For the task `assistant-panel`:
+  - The question, the events, the refusals and Continue are in `docs/plans/13-assistant-answers.md`; how a suggestion goes into the review, and how the section gets onto `/settings/instance`, in `docs/plans/11-ui-architecture.md`, The assistant.
+  - No route tells the browser yet whether the assistant is on, its host, its model and how many messages are left before the first question (AI-01.4, AI-01.6, AI-11.6).
+  - `apps/web/src/lib/features/audit/describe-audit-event.ts` has no names for the settings `assistant.*` yet and shows their keys. The wiki's configuration page gets the assistant's settings then, and `settingsWithoutTheirFeature` leaves its test.
+- For the task `mcp-server`: `docs/plans/10-architecture.md`, A diagram for a model, says how the server asks the core for a schema with marks.
+- For the owner, before a release has the assistant (no release waits for it): run `scripts/assistant/try-real-provider.ts` with a key of your own, for each kind and one local model. Its first lines say how.
+- Tests of the server: `AskingServer::on` takes a `SharingServer` whose people have done something already.
+- Decisions: D1 to D46.
+- Files: `crates/dbtablesketch-server/tests/` (`assistant_privacy.rs`, `common/assistant_answers.rs`), `scripts/assistant/`, `apps/web/tests/server/assistant-trying-a-provider.spec.ts`, `scripts/ci/server-tests-on-both-databases.ts`, `docs/plans/` (`06-data-model.md`, `10-architecture.md`, `11-ui-architecture.md`).
 - Open questions: none.
